@@ -1,9 +1,9 @@
 # The API's four secrets, each in a Secret Manager secret of its own
-# (roadmaps/secret-manager.md). Terraform manages the containers only, never a
-# version: a value is added by hand with `gcloud secrets versions add` (the
-# README's "The API's Secrets"), so it is in no plan, no state and no tfvars.
-# A google_secret_manager_secret_version fed from a variable would put it back
-# in the state, which is two of the three places this is moving it out of.
+# (terraform/README.md, "The API's Secrets"). Terraform manages the containers
+# only, never a version: a value is added by hand with `gcloud secrets versions
+# add`, so it is in no plan, no state and no tfvars. A
+# google_secret_manager_secret_version fed from a variable would put the value
+# back in the state and the tfvars, the two places it was moved out of.
 
 locals {
   api_secrets = {

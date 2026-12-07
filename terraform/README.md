@@ -424,11 +424,40 @@ printf '%s' "$VALUE" | \
   gcloud secrets versions add beats-jwt-secret --data-file=- --project=beats-476914
 ```
 
-The service reads `latest`, so a rotation is a new version followed by a
-redeploy (rerun the last build, § *Rerunning Builds*): the running revision
-keeps the value it started with. Rotating `beats-jwt-secret` signs everyone
-out. Disable the old version once the new revision is serving
-(`gcloud secrets versions disable`).
+An instance reads `latest` when it starts, so a rotation is a new version
+followed by a new revision; a running revision keeps the value it started
+with. Re-running the last build does **not** make one: the image is tagged
+with the commit, so Terraform sees nothing to change. Force it instead:
+
+```bash
+gcloud run services update beats-api --region=europe-west1 \
+  --update-labels=rotated=<date> --project=beats-476914
+```
+
+Terraform does not manage the template's labels, so the next apply removes
+the label again, which costs one more revision and nothing else. Rotating
+`beats-jwt-secret` signs everyone out. Disable the old version once the new
+revision is serving (`gcloud secrets versions disable`).
+
+`DB_DSN` rotates by **user**, not by password: Atlas holds one password per
+user, so changing it in place breaks the running revision until the next one
+starts. Create a new database user with the old one's role, add the DSN with
+only the user and password swapped, roll the revision, and read its startup
+log: startup builds indexes and runs the migrations, so "Application startup
+complete" means the new user can write. Then delete the old user. Rolling
+back until then is pointing the service at the old version.
+
+Nothing outside Secret Manager holds a value. Before the move (2026-11-15)
+they sat in the tfvars secret, the service's spec and the state; the
+revisions that carried them were deleted on 2026-11-15, versions 1–8 of
+`beats-terraform-tfvars` were destroyed on 2026-12-07, and the state
+generations from before the move had already expired under the bucket's
+keep-five rule. A plain `DB_DSN` also survived in local state files from
+before the GCS backend; those were deleted, and the password they held was
+retired the same day (`mongo_user_for_beats` → `beats-api`). No other account
+gets a binding on these secrets, and no one a project-level
+`secretAccessor`: the operator deployment and its job read secrets of their
+own, as Atlas users of their own.
 
 ## Operator Deployment (One-Time Setup)
 
