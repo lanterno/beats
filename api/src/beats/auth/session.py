@@ -285,7 +285,11 @@ class SessionManager:
             )
             exp = payload.get("exp", time.time())
             self._revoked_tokens[token] = float(exp)
-            logger.info("Revoked session token for user: %s", payload.get("sub"))
+            # No account id, and below INFO, which production keeps: a refresh
+            # revokes the token it replaces about hourly while the app is open,
+            # so a line per revocation naming the account would be a log of when
+            # each person works, which PRIVACY.md says the operator cannot read.
+            logger.debug("Revoked a session token")
         except jwt.InvalidTokenError:
             pass  # Invalid token, nothing to revoke
 
