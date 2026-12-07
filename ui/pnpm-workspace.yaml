@@ -24,6 +24,8 @@ overrides:
   "esbuild@>=0.27.3 <0.28.1": ">=0.28.1 <0.29"
   "browserslist@<4.28.7": ">=4.28.7 <5"
   "baseline-browser-mapping@>=2.0.0 <2.11.0": ">=2.11.0 <3"
+  "terser@>=5.0.0 <5.51.3": ">=5.51.3 <6"
+  "minimatch@>=11.0.0 <11.0.10": ">=11.0.10 <12"
   # minimatch's pattern-amplification DoS (GHSA-g3hv-75wg-m249) is fixed only in
   # 11, and glob 11 reads minimatch 10's RegExp parts, so lifting minimatch alone
   # would leave the PWA precaching nothing. workbox-build calls globSync alone,

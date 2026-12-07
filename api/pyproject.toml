@@ -104,7 +104,7 @@ error-on-warning = true
 
 [tool.ty.rules]
 # Suppress false positives from PyMongo/Pydantic dynamic types until ty matures
-unresolved-attribute = "warn"
+missing-attribute = "warn"
 invalid-argument-type = "warn"
 invalid-type-form = "warn"
 no-matching-overload = "warn"

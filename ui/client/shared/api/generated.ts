@@ -4470,7 +4470,10 @@ export interface components {
         };
         /** Body_import_full_json_api_export_import_post */
         Body_import_full_json_api_export_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** BriefFeedbackRequest */
