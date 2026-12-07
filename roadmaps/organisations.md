@@ -1,14 +1,13 @@
 # Organisations — what is left to build
 
 The epic is GitHub issue #353. Four stages of it have shipped, and so have
-fifteen of the sixteen bugs the 2026-10-31 audit found. What is left here
-is **one page for the owner to read and five items that wait on something
-outside the code** — each written out in full below. Nothing here is built
-by hand any more; everything left is a decision, a reading, or a wait.
+all sixteen bugs the 2026-10-31 audit found. What is left here is **five
+items that wait on something outside the code** — each written out in full
+below. Nothing here is built by hand any more; everything left is a
+decision or a wait.
 
 | # | What | Blocked by | Start when |
 |---|------|-----------|------------|
-| 422 | PRIVACY.md, drafted and already public on `main` | The owner reading every sentence | Nothing to start: once it is read, delete its section |
 | 340 | Money behind the organisation's own roles | No organisation-side money exists to guard | Organisation-side money is designed |
 | 341 | Verified email domains for joining | No verified address: the API sends no email, and an account has one address, not many ([account-emails.md](account-emails.md)) | Accounts carry verified secondary addresses |
 | 345 | Per-seat billing | No payment machinery anywhere; the beta runs for months yet ([subscriptions.md](subscriptions.md)) | The end of the beta is decided |
@@ -132,46 +131,6 @@ Two more facts that trip up fixes here:
   repoint rows. The one exception is rows kept under an `erased:`
   tombstone, which go when the organisation is deleted or its retention
   expires. Keep it that way in every fix below.
-
----
-
-## Bugs in what shipped
-
-Found on 2026-10-31 by checking `docs/organisations.md` against the code.
-Fifteen of the sixteen have shipped and their sections are deleted: #404,
-#405, #406, #407, #408, #409, #410, #411, #412, #413, #414, #415, #419,
-#420, #421; what they changed is in
-[docs/organisations.md](../docs/organisations.md). One is open: #422, which
-needs the owner's eyes rather than anybody's hands.
-
-### #422 — PRIVACY.md, drafted and waiting for the owner to read it
-
-`PRIVACY.md` is the owner's promise to users, so **the owner reads every
-sentence of it.** The draft has already shipped: commit `b8dd8f7b`, which
-brought `PRIVACY.md` and `DATA.md` up to what the code does, is on `main`,
-and the homepage's Privacy link opens `PRIVACY.md` on `main`
-(`ui/client/pages/homepage/HomePage.tsx`), so users read it today. The
-owner's reading is the only thing left here; the work is done.
-
-That commit's message lists each change and why, and its diff is where the
-new promises are. For the one promise the code broke — that nothing
-downstream records which door a sign-in used — the owner chose to change
-the code, not the page: `13e6f9d7` took the provider and the person out of
-the sign-in log line in `api/src/beats/api/routers/sso.py`, and the comment
-there and that commit's message say why both had to go.
-
-On 2026-11-15 #480 checked every sentence against the code again and
-changed the ones still wrong: who reads the whole contract and who enters
-time, who gets a copy when an organisation is deleted, the retention
-period, what erasure keeps, and what single sign-on stores. It also took
-the account out of the passkey sign-in and session log lines. #481 did the
-same for the passkey registration line and the join page's copy. Their PR
-bodies say what each sentence was checked against, and the owner's reading
-covers their diffs too.
-
-**When the owner has read it**, delete this section. If a sentence needs
-changing, that is a `docs(legal):` commit of its own, not a reopening of
-the epic.
 
 ---
 
