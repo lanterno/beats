@@ -17,7 +17,13 @@
  *   An in-page anchor changes only the fragment, which the beacon drops;
  * - was not opened from another page of this site. Signing out from the command
  *   palette, or a 401 anywhere, replaces the document with `/`, and the page left
- *   behind — a project, a report link — would be the referrer.
+ *   behind — a project, a report link — would be the referrer;
+ * - was not reloaded. A reload keeps the first document's referrer, so it cannot
+ *   tell the app sending the visitor here from the visitor coming from outside:
+ *   a sign-out while a new release waits lands on `/` as a reload
+ *   (`LoadNewReleaseOnNavigation` in app/App.tsx), and a tab first opened by a
+ *   typed address has no referrer at all. A visitor who reloads the landing page
+ *   by hand goes uncounted for it.
  *
  * `FIRST_PATH` is read when this module is evaluated, which is at startup: the
  * app imports `shared/lib` before it renders.
@@ -39,6 +45,12 @@ function visitorDeclined(): boolean {
 	return nav.globalPrivacyControl === true || nav.doNotTrack === "1";
 }
 
+function reloaded(): boolean {
+	const [entry] = (performance.getEntriesByType?.("navigation") ??
+		[]) as PerformanceNavigationTiming[];
+	return entry?.type === "reload";
+}
+
 function openedFromThisSite(): boolean {
 	if (!document.referrer) return false;
 	try {
@@ -52,7 +64,7 @@ function openedFromThisSite(): boolean {
 export function loadLandingAnalytics(): void {
 	if (loaded || departed || !TOKEN) return;
 	if (FIRST_PATH !== "/" || window.location.pathname !== "/") return;
-	if (openedFromThisSite() || visitorDeclined()) return;
+	if (reloaded() || openedFromThisSite() || visitorDeclined()) return;
 	const script = document.createElement("script");
 	script.defer = true;
 	script.src = BEACON_SRC;
