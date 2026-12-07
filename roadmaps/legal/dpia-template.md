@@ -85,7 +85,7 @@
   Google receives a member's IP address whenever their browser fetches
   them: the first time they open it, and again once its cached copy has
   run out; the phone and Mac apps fetch the same typefaces from Google
-  the first time they open (PRIVACY.md, The website; The phone apps).
+  the first time they open (PRIVACY.md, The website; The apps).
 - **Retention**: the organisation's own setting, counted from each
   record's date and never below the floor of its country (section 3):
   [4 years (ES, art. 34.9 ET) / 2 years (DE, §16(2) ArbZG) / other]. Left
