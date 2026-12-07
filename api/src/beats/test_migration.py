@@ -23,6 +23,7 @@ from beats.domain.models import PairingCode, ProjectKind
 from beats.infrastructure.migrations import (
     clear_personal_goal_on_day_jobs,
     date_pairing_codes,
+    drop_erased_invitees_invites,
     migrate_project_kinds,
 )
 from beats.infrastructure.project_repositories import MongoProjectRepository
@@ -604,3 +605,36 @@ class TestDatePairingCodes:
         report = await date_pairing_codes(db, now=self.NOW)
         assert (report.converted, report.deleted) == (0, 0)
         assert mongo.pairing_codes.count_documents({"expires_at": {"$type": "string"}}) == 0
+
+
+class TestDropErasedInviteesInvites:
+    """Erasure used to keep an accepted invitation's address, which no purge reaches."""
+
+    @pytest.fixture(autouse=True)
+    def _no_invites(self, mongo):
+        mongo.org_invites.delete_many({})
+
+    @staticmethod
+    def _invite(mongo, **fields: Any) -> ObjectId:
+        doc = {
+            "organisation_id": "org",
+            "token": str(ObjectId()),
+            "email": "person@example.com",
+            "created_by": USER,
+            "expires_at": datetime(2026, 11, 1, tzinfo=UTC),
+            **fields,
+        }
+        return mongo.org_invites.insert_one(doc).inserted_id
+
+    async def test_only_the_invitations_an_erasure_left_are_deleted(self, db, mongo):
+        taken = datetime(2026, 10, 20, tzinfo=UTC).isoformat()
+        left = self._invite(mongo, accepted_at=taken)
+        kept = self._invite(mongo, accepted_at=taken, accepted_by=USER)
+        waiting = self._invite(mongo)
+        link = self._invite(mongo, email=None)
+
+        assert await drop_erased_invitees_invites(db) == 1
+        assert mongo.org_invites.find_one({"_id": left}) is None
+        for oid in (kept, waiting, link):
+            assert mongo.org_invites.find_one({"_id": oid}) is not None
+        assert await drop_erased_invitees_invites(db) == 0

@@ -27,6 +27,8 @@ from organisation_helpers import (
     _db,
     _decide_sheet,
     _employed,
+    _invite,
+    _me,
     _member_of,
     _members_of_record,
     _new_user,
@@ -714,6 +716,35 @@ class TestErasure:
         assert row["user_id"].startswith("erased:")
         assert row["balance"] is None
         assert _db().balance_adjustments.count_documents({"project_id": project["id"]}) == 0
+
+    def test_the_invitation_a_person_accepted_goes_with_them(self, client, auth_headers):
+        """The membership keeps the address until the purge; the invitation
+        kept it past the purge, which never reads invitations."""
+        from beats.infrastructure.erasure import erase_account
+
+        org = _create_org(client, auth_headers)
+        member = _new_user()
+        email = _me(client, member)["email"]
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        waiting = _invite(client, auth_headers, org["id"], email="someone-else@example.com")
+        db = _db()
+        assert db.org_invites.count_documents({"email": email}) == 1
+
+        async def run():
+            from pymongo import AsyncMongoClient
+
+            client_ = AsyncMongoClient(os.environ.get("DB_DSN", "mongodb://localhost:27017"))
+            try:
+                return await erase_account(
+                    client_[os.environ.get("DB_NAME", "beats_test")], member_id
+                )
+            finally:
+                await client_.close()
+
+        asyncio.run(run())
+
+        assert db.org_invites.count_documents({"email": email}) == 0
+        assert db.org_invites.find_one({"_id": ObjectId(waiting["id"])}) is not None
 
     def test_a_deciders_erasure_leaves_no_raw_id_anywhere(self, client, auth_headers):
         """The module promises every column in the organisation naming the
