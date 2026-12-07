@@ -6,6 +6,8 @@ and assignments the same way. Not `test_`-prefixed, so pytest does not
 collect it.
 """
 
+import atexit
+import functools
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -145,12 +147,19 @@ def _members_of_record(record: dict, project_id: str) -> list[dict]:
     return project["members"]
 
 
-def _db():
+@functools.cache
+def _client():
+    """One client for every `_db()` call, closed when the run ends. A client per
+    call was never closed: about ninety were left open by the end of a run."""
     from pymongo import MongoClient
 
-    return MongoClient(os.environ.get("DB_DSN", "mongodb://localhost:27017"))[
-        os.environ.get("DB_NAME", "beats_test")
-    ]
+    client = MongoClient(os.environ.get("DB_DSN", "mongodb://localhost:27017"))
+    atexit.register(client.close)
+    return client
+
+
+def _db():
+    return _client()[os.environ.get("DB_NAME", "beats_test")]
 
 
 def _employed(client, admin, member, *, managed: bool = True) -> tuple[dict, dict, str]:
