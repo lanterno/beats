@@ -39,6 +39,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	// Drops the own property, so Document's getter answers again.
 	delete (document as { referrer?: string }).referrer;
 	Object.defineProperty(window, "location", { configurable: true, value: realLocation });
@@ -90,6 +91,18 @@ describe("loadLandingAnalytics", () => {
 		// behind would be the referrer.
 		at("/");
 		referredBy(`${realLocation.origin}/r/secret-token`);
+		const { loadLandingAnalytics } = await loadModule("site-token");
+		loadLandingAnalytics();
+		expect(beacons()).toHaveLength(0);
+	});
+
+	it("adds nothing when / was reloaded, as a sign-out reloads it onto a new release", async () => {
+		// A reload keeps the first document's referrer, which a tab opened by a
+		// typed address never had, so only the navigation type tells it apart.
+		at("/");
+		vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+			{ type: "reload" } as unknown as PerformanceEntry,
+		]);
 		const { loadLandingAnalytics } = await loadModule("site-token");
 		loadLandingAnalytics();
 		expect(beacons()).toHaveLength(0);
