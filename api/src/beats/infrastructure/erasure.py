@@ -280,7 +280,11 @@ async def erase_account(
     requests = await db.org_join_requests.delete_many({"user_id": user_id})
     if requests.deleted_count:
         deleted["org_join_requests"] = deleted.get("org_join_requests", 0) + requests.deleted_count
-    await db.org_invites.update_many({"accepted_by": user_id}, {"$unset": {"accepted_by": ""}})
+    # An accepted invitation still holds the address it was sent to, which no
+    # purge reaches. It goes: the membership already keeps the name and address
+    # the organisation knew the person by, until its purge. Clearing the
+    # address instead would make it an invite link anyone could use.
+    await db.org_invites.delete_many({"accepted_by": user_id})
     # A beat this person entered for a member who has since moved it to a
     # personal project carries no stamp, so no organisation's tombstone
     # fits it. It is nobody's record now, and the only thing left to say

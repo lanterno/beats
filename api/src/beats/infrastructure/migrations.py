@@ -586,3 +586,23 @@ async def date_pairing_codes(db: AsyncDatabase, now: datetime | None = None) -> 
             report.deleted,
         )
     return report
+
+
+async def drop_erased_invitees_invites(db: AsyncDatabase) -> int:
+    """Delete the accepted invitations of accounts erased before erasure did.
+
+    Erasure used to unset an accepted invitation's `accepted_by` and keep the
+    rest, so the address it was sent to outlived the account, and the retention
+    purge, which never reads invitations, never removed it. Erasure now deletes
+    the invitation; this pass deletes the ones it left behind.
+
+    Only an invitation to one address is ever marked accepted, and always with
+    `accepted_by`, so one accepted without it is exactly such a leftover.
+    Idempotent: it deletes what it matches and leaves nothing to match.
+    """
+    result = await db.org_invites.delete_many(
+        {"email": {"$ne": None}, "accepted_at": {"$ne": None}, "accepted_by": {"$exists": False}}
+    )
+    if result.deleted_count:
+        logger.info("invitations: %d accepted by an erased account deleted", result.deleted_count)
+    return result.deleted_count

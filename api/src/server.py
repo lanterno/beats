@@ -60,6 +60,7 @@ from beats.infrastructure.database import Database, ensure_indexes
 from beats.infrastructure.migrations import (
     clear_personal_goal_on_day_jobs,
     date_pairing_codes,
+    drop_erased_invitees_invites,
     mark_connected_assignments,
     migrate_project_kinds,
 )
@@ -188,6 +189,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # Pairing codes were stored with string dates, which their TTL index never
     # expires; give the ones still there dates, or delete them if expired.
     await date_pairing_codes(Database.get_db())
+    # Erasure kept an accepted invitation's address; it now deletes the
+    # invitation, and this deletes the ones it kept before.
+    await drop_erased_invitees_invites(Database.get_db())
     await ensure_mutation_log_indexes()
     yield
     # Shutdown: Disconnect from database
