@@ -488,7 +488,7 @@ revisit if the back office ever needs to deploy apart from the API.
   is the hostname, so a write from it answers 403.
 - **The UI** (`backoffice/`) is its own pnpm workspace on the toolchain `ui/`
   runs — React 19, TypeScript 7, Vite, Tailwind, TanStack Query, Biome, its
-  own `tools/openapi-types` on a TypeScript 5 — generated from
+  own `tools/openapi-types` on a TypeScript below 7 — generated from
   `dump_openapi_operator.py` with a drift check in pre-push and CI
   (`.github/workflows/backoffice.yml`, no deploy job). It **wears the app's
   look**: the sky, the panels and the two hours, with the tokens copied into

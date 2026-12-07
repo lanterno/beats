@@ -64,7 +64,7 @@ pnpm e2e           # Playwright E2E (needs API on :7999 + UI on :8080)
   `gen:types:check` fails on drift, in pre-push and in CI. The generator,
   `openapi-typescript`, drives the TypeScript compiler API that `typescript@7` no
   longer exposes, so it lives in its own workspace package, `tools/openapi-types`,
-  with a TypeScript 5 of its own — a peer dependency cannot be overridden away from
+  with a TypeScript below 7 of its own — a peer dependency cannot be overridden away from
   the root's compiler, and the SPA's compiler stays on 7. The API's own `/docs` sits
   behind the auth middleware and a browser tab carries no bearer token, so it is not
   reachable from the SPA — read `shared/api/openapi.json` instead.

@@ -3,7 +3,7 @@
 # The back office is the root package. tools/openapi-types repeats ui/'s one
 # other package for the same reason: the OpenAPI type generator drives the
 # compiler API that typescript@7 no longer exposes, so it carries a
-# TypeScript 5 of its own. The overrides, allowBuilds and the release-age
+# TypeScript below 7 of its own. The overrides, allowBuilds and the release-age
 # cooldown are copied from ui/pnpm-workspace.yaml — one supply-chain policy,
 # two workspaces.
 packages:
