@@ -52,6 +52,7 @@ vi.mock("@/entities/organisation", async () => {
 		useAbsenceRequests: list,
 		useTimesheets: list,
 		useAuditLog: () => ({ data: { pages: [[]] }, error: null }),
+		useMyAuditLog: () => ({ data: { pages: [[]] }, error: null }),
 		useManagedContract: list,
 		useSaveTeam: idle,
 		useDeleteTeam: idle,
