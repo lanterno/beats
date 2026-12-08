@@ -653,7 +653,7 @@ class TestCoachDeleteAndChatSse:
         self, client, auth_headers, monkeypatch
     ):
         """Any other exception inside the stream → a generic 502
-        error event ("Coach is temporarily unavailable.") rather
+        error event ("… is temporarily unavailable.") rather
         than letting the connection just close. Pin so the UI sees
         a structured error rather than an SSE truncation."""
         from beats.api.routers import coach as coach_router
@@ -878,7 +878,7 @@ class TestCoachBriefErrorPaths:
         """Any other exception inside generate_brief → 502 with a
         SANITIZED message. Pin so the actual exception text
         ("anthropic exploded") doesn't leak to the user — only
-        the canned "the coach is resting" string surfaces."""
+        the canned sentence surfaces."""
         from beats.api.routers import coach as coach_router
 
         async def fake_generate_brief(*args, **kwargs):
@@ -889,7 +889,7 @@ class TestCoachBriefErrorPaths:
         resp = client.post("/api/coach/brief/generate", headers=auth_info["headers"])
         assert resp.status_code == 502
         text = resp.text
-        assert "coach is resting" in text
+        assert resp.json()["code"] == "UPSTREAM_ERROR"
         # Internal exception message MUST NOT leak
         assert "anthropic exploded" not in text
 
