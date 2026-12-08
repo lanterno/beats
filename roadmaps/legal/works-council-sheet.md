@@ -17,7 +17,8 @@ employee connected are what the employee had given it); each entry's start,
 end, duration and note (the web app and the companion say so at the note's
 input, and `beatsd note` says so when it writes one); absences as date, type
 (vacation, sick or other) and whole or half day; the contract a member holds
-on one of its projects — its dated terms with any note on each, holiday
+on one of its projects — its dated terms with any note on each (marked
+the same way), holiday
 region, the company holidays it adds with their names and the public
 holidays it does not give, opening balance, end date and vacation
 entitlement — and its balance; each
