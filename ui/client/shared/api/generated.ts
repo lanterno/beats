@@ -2557,8 +2557,11 @@ export interface paths {
          * Enter Adjustment
          * @description A balance adjustment — a payout, a reset, a cap — on a managed
          *     assignment: the employer's act, audited, on the member's own balance.
-         *     The member's route answers 409 CONTRACT_MANAGED there; this one answers
-         *     409 NOT_MANAGED where the member still writes their own.
+         *     The member's route answers 409 CONTRACT_MANAGED there, but for changing
+         *     the member's own; this one answers 409 NOT_MANAGED where the member still
+         *     writes their own. The adjustment is marked `entered_by` the caller and
+         *     replaces one the employer entered on that day, never the member's own
+         *     (409 MEMBER_ADJUSTMENT).
          */
         post: operations["enter_adjustment_api_organisations__organisation_id__projects__project_id__members__member_user_id__adjustments_post"];
         delete?: never;
@@ -4034,7 +4037,8 @@ export interface components {
          * AdjustmentResponse
          * @description Response schema for a balance adjustment: the record as stored. What
          *     it moved the balance by is the ledger's (`applied`), worked out on every
-         *     read.
+         *     read. `entered_by` is set on one the organisation managing the contract
+         *     entered for the member; None is the member's own.
          */
         AdjustmentResponse: {
             /**
@@ -4042,6 +4046,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Entered By */
+            entered_by?: string | null;
             /** Hours */
             hours: number;
             /** Id */
@@ -5565,6 +5571,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Entered By */
+            entered_by?: string | null;
             /** Hours */
             hours: number;
             /** Id */

@@ -339,12 +339,23 @@
         "type": "string"
       },
       "AdjustmentResponse": {
-        "description": "Response schema for a balance adjustment: the record as stored. What\nit moved the balance by is the ledger's (`applied`), worked out on every\nread.",
+        "description": "Response schema for a balance adjustment: the record as stored. What\nit moved the balance by is the ledger's (`applied`), worked out on every\nread. `entered_by` is set on one the organisation managing the contract\nentered for the member; None is the member's own.",
         "properties": {
           "date": {
             "format": "date",
             "title": "Date",
             "type": "string"
+          },
+          "entered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered By"
           },
           "hours": {
             "title": "Hours",
@@ -4089,6 +4100,17 @@
             "format": "date",
             "title": "Date",
             "type": "string"
+          },
+          "entered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered By"
           },
           "hours": {
             "title": "Hours",
@@ -14275,7 +14297,7 @@
     },
     "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}/adjustments": {
       "post": {
-        "description": "A balance adjustment \u2014 a payout, a reset, a cap \u2014 on a managed\nassignment: the employer's act, audited, on the member's own balance.\nThe member's route answers 409 CONTRACT_MANAGED there; this one answers\n409 NOT_MANAGED where the member still writes their own.",
+        "description": "A balance adjustment \u2014 a payout, a reset, a cap \u2014 on a managed\nassignment: the employer's act, audited, on the member's own balance.\nThe member's route answers 409 CONTRACT_MANAGED there, but for changing\nthe member's own; this one answers 409 NOT_MANAGED where the member still\nwrites their own. The adjustment is marked `entered_by` the caller and\nreplaces one the employer entered on that day, never the member's own\n(409 MEMBER_ADJUSTMENT).",
         "operationId": "enter_adjustment_api_organisations__organisation_id__projects__project_id__members__member_user_id__adjustments_post",
         "parameters": [
           {
