@@ -1,12 +1,12 @@
 # Marketing lifepete.com
 
-**Blocks:** nothing in the code. **Blocked by:** the landing page's four claims
-the product does not keep (below), which come first; the Play launch (#289,
+**Blocks:** nothing in the code. **Blocked by:** the Play launch (#289,
 #290) and Developer ID signing (#300) for the channels that need an installer;
 counsel's review of the legal drafts (#352) for anything aimed at employers.
 
-Written on 2026-12-08 for #280, which asked for a marketing plan. Nothing here is
-started. The plan is ordered by what costs least and is ready soonest, and it is
+Written on 2026-12-08 for #280, which asked for a marketing plan. Its first step,
+making the landing page claim only what the product does, shipped the same day;
+nothing else here is started. The plan is ordered by what costs least and is ready soonest, and it is
 bound by the promises PRIVACY.md already makes: no advertising, no tracking
 beyond the landing page's cookieless visitor counts.
 
@@ -32,24 +32,6 @@ The line that separates LifePete from every competitor in `docs/pricing.md`'s
 table is the one the landing page already draws: "Better than surveillance —
 because we don't watch you." Hubstaff and its kind take screenshots; LifePete
 refuses to, and can be read to prove it.
-
-## First: make the landing page true
-
-A launch sends strangers to `ui/client/pages/homepage/HomePage.tsx`, and four of
-its claims are not what the product does (checked against the code on
-2026-12-08). A privacy product caught overclaiming once loses the argument it
-exists to make.
-
-| The page says | What is true | Where |
-|---|---|---|
-| The daemon "auto-starts a beat", "starts your timer", "Tracked automatically · nothing to log", the extension needs "No buttons to press" | The daemon *suggests* a timer after eight minutes of flow; a person presses Start | `daemon/internal/autotimer/suggest.go`, `POST /api/signals/suggest-timer` |
-| "Real-time WebSocket sync" | No WebSocket anywhere in the API; clients poll | `git grep -i websocket api/src` finds nothing |
-| The VS Code extension has "a status-bar timer and sidebar" | A status-bar item and commands; no view or sidebar is contributed | `integrations/vscode-beats/package.json` § `contributes` |
-| The companion "Pulls sleep, HRV, and activity from HealthKit, Health Connect, Fitbit, and Oura — automatically" | Nothing is pulled from any of them yet | #293, #294, `roadmaps/biometric-sync.md` |
-
-Smaller: "A 6 MB Go binary" (a stripped `beatsd` built on 2026-12-08 is 8.4 MB),
-and "Flutter app on iOS and Android", which leaves out the Mac, where most of
-the companion's desktop work is.
 
 ## The channels, in order
 
@@ -110,7 +92,6 @@ visitors after a quiet spell to wait for a cold start.
 
 ## Work
 
-- [ ] Correct the landing page's four claims above (UI copy, one commit).
 - [ ] Cut a release, so the formula and archives carry what shipped since v0.9.1.
 - [ ] Submit to the self-hosting and time-tracking lists.
 - [ ] Write the launch post; post it to Show HN, r/selfhosted and lobste.rs on
