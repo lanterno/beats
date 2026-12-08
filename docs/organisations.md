@@ -709,8 +709,10 @@ Three questions found re-reading the legal drafts against the code
     when they left can only be declined, approving it is 404
     `NOT_ASSIGNED`), and not the operator. A timer still running on one of
     the organisation's projects when the assignment ends is stopped at that
-    instant, so the entry closes as they leave and then freezes with the
-    rest. A correction after leaving is a statement the organisation keeps
+    instant — by whoever ended it, recorded as `timer.stopped_on_leave` with
+    the member as subject — so the entry closes as they leave and then
+    freezes with the rest; an erasure closes one the same way before it
+    tombstones it. A correction after leaving is a statement the organisation keeps
     outside the record; the legal drafts say so. What still moves the rows
     is named elsewhere and is not an edit of their content: a re-assignment
     reopens them (decision 9), a merge repoints them with their stamps
