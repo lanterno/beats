@@ -209,3 +209,14 @@ variable "operator_domain" {
   type        = string
   default     = "backoffice.lifepete.com"
 }
+
+# The Atlas cluster is resized by hand, not in Terraform, so its storage limit
+# is said here, in the same edit as a change of tier. Atlas's free tier allows
+# 0.5 GB of uncompressed documents plus their indexes, which its tier picker
+# calls 512 MB. Null on a dedicated tier, which has no fixed ceiling.
+variable "database_storage_limit_mb" {
+  description = "The Atlas cluster's storage limit in MB of 1,048,576 bytes, counted as Atlas counts it: uncompressed documents plus indexes. The back office's Capacity page measures the database against it, and its queue has a row from 80%. Null for no limit."
+  type        = number
+  default     = 512
+  nullable    = true
+}

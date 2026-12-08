@@ -154,6 +154,16 @@ resource "google_cloud_run_v2_service" "beats_operator" {
         value = tostring(var.max_instances)
       }
 
+      # Capacity's database tile and the queue's row near the limit
+      # (api/src/beats/operator/reads.py). Left out when null: no ceiling.
+      dynamic "env" {
+        for_each = var.database_storage_limit_mb == null ? [] : [var.database_storage_limit_mb]
+        content {
+          name  = "OPERATOR_DATABASE_STORAGE_LIMIT_MB"
+          value = tostring(env.value)
+        }
+      }
+
       # The API's deploy state (api/src/beats/operator/deploy_state.py): the
       # region its service is read in, with the service named above.
       env {
