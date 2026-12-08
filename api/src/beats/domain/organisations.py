@@ -71,6 +71,7 @@ from beats.domain.organisation_record import (
 )
 from beats.domain.ports import (
     BillingPresence,
+    LeavingTimers,
     OrganisationAbsenceReader,
     OrganisationBeatReader,
     OrganisationRecords,
@@ -127,12 +128,16 @@ class OrganisationService:
         users: UserDirectory,
         billing: BillingPresence,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        timers: LeavingTimers | None = None,
     ):
         self.store = store
         self.records = records
         self.users = users
         self.billing = billing
         self._now = now
+        # Stops a timer left running when an assignment ends. None where no
+        # assignment ends for a person (the operator's twins, the scripts).
+        self.timers = timers
 
     # --- helpers ---------------------------------------------------------------
 
@@ -500,13 +505,15 @@ class OrganisationService:
         return updated
 
     async def _end_membership(
-        self, organisation_id: str, user_id: str, reason: MembershipEnd
+        self, organisation_id: str, user_id: str, reason: MembershipEnd, actor: str
     ) -> OrgMembership:
         """What leaving and removal share: the membership ends, every active
         assignment ends with it, so tracking to the organisation's projects
         stops and they leave the member's list, and they come out of every
-        team. The stamped records stay where they are — the organisation
-        keeps its working-time record, the person keeps their archive of it.
+        team. A timer left running on one of those projects is stopped at
+        that instant (`_stop_timer_on_leave`). The stamped records stay where
+        they are — the organisation keeps its working-time record, the person
+        keeps their archive of it — and nobody changes them from then on.
 
         The teams matter because a team is a manager's scope (decision 25):
         left in one, a person who rejoins is silently back in their old
@@ -523,9 +530,44 @@ class OrganisationService:
             # undone and refused, as the check before it would have.
             await self.store.open_membership(ended.model_copy(update={"left_at": None}))
             raise LastOwner()
+        held = await self.store.list_assignments(organisation_id, user_id=user_id)
         await self.store.end_assignments(organisation_id, user_id, at)
         await self.store.remove_from_teams(organisation_id, user_id)
+        await self._stop_timer_on_leave(
+            organisation_id, actor, user_id, [a.project_id for a in held], at
+        )
         return ended
+
+    async def _stop_timer_on_leave(
+        self,
+        organisation_id: str,
+        actor: str,
+        user_id: str,
+        project_ids: list[str],
+        at: datetime,
+    ) -> None:
+        """Stop the timer a person left running on a project whose assignment
+        has just ended, at the instant it ended: the entry closes when they
+        leave the project and is frozen from then on. Left running it could
+        only be stopped by them, at any time they liked, and it would block
+        every timer they start afterwards (starting one reads the running
+        one's project, which they no longer hold) and the organisation's
+        approval of that month. Called after the assignments end, so no timer
+        can be started on those projects in between."""
+        if self.timers is None or not project_ids:
+            return
+        beat = await self.timers.stop_on(user_id, project_ids, at)
+        if beat is None or beat.end is None:
+            return
+        await self._audit(
+            organisation_id,
+            actor,
+            "timer.stopped_on_leave",
+            project_id=beat.project_id,
+            subject_user_id=user_id,
+            start=beat.start.isoformat(),
+            end=beat.end.isoformat(),
+        )
 
     async def _an_owner_remains(self, organisation_id: str) -> bool:
         """Re-read after a write that may have taken the last owner away. The
@@ -540,7 +582,7 @@ class OrganisationService:
             and await self.store.count_owners(organisation_id) <= 1
         ):
             raise LastOwner()
-        ended = await self._end_membership(organisation_id, user_id, MembershipEnd.LEFT)
+        ended = await self._end_membership(organisation_id, user_id, MembershipEnd.LEFT, user_id)
         await self._audit(organisation_id, user_id, "member.left", subject_user_id=user_id)
         return Member(ended, me.organisation)
 
@@ -554,7 +596,7 @@ class OrganisationService:
                 raise OwnerRoleReserved()
             if await self.store.count_owners(organisation_id) <= 1:
                 raise LastOwner()
-        ended = await self._end_membership(organisation_id, user_id, MembershipEnd.REMOVED)
+        ended = await self._end_membership(organisation_id, user_id, MembershipEnd.REMOVED, actor)
         await self._audit(organisation_id, actor, "member.removed", subject_user_id=user_id)
         return ended
 
@@ -853,7 +895,8 @@ class OrganisationService:
         self, organisation_id: str, actor: str, project_id: str, user_id: str
     ) -> None:
         await self._member(organisation_id, actor, OrgRole.ADMIN)
-        ended = await self.store.end_assignments(organisation_id, user_id, self._now(), project_id)
+        at = self._now()
+        ended = await self.store.end_assignments(organisation_id, user_id, at, project_id)
         if not ended:
             raise NotAssigned()
         await self._audit(
@@ -863,6 +906,7 @@ class OrganisationService:
             project_id=project_id,
             subject_user_id=user_id,
         )
+        await self._stop_timer_on_leave(organisation_id, actor, user_id, [project_id], at)
 
     async def connect_project(
         self,

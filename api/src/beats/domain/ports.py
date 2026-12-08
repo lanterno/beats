@@ -335,6 +335,18 @@ class OrganisationStamper(Protocol):
     async def stamp_organisation(self, project_id: str, organisation_id: str, since) -> int: ...
 
 
+class LeavingTimers(Protocol):
+    """The one write the organisation service makes to a person's timer: when
+    their assignments end, the timer they left running on one of those
+    projects is stopped at that instant, as their own stop would stop it.
+    Returns the stopped beat, or None when nothing was running there. Bound
+    per person by the caller, since the service is not scoped by user."""
+
+    async def stop_on(
+        self, user_id: str, project_ids: Collection[str], at: datetime
+    ) -> Beat | None: ...
+
+
 class OrganisationBeatReader(Protocol):
     """A person's own finished beats stamped as one organisation's — the
     archive they keep after leaving."""

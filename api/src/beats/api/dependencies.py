@@ -1,7 +1,7 @@
 """FastAPI dependency injection configuration."""
 
-from collections.abc import Callable
-from datetime import date, timedelta
+from collections.abc import Callable, Collection
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -14,11 +14,14 @@ from beats.domain.billing_service import BillingService
 from beats.domain.calendar import CalendarService
 from beats.domain.contract_service import ContractService
 from beats.domain.employment import EmploymentService
+from beats.domain.exceptions import NoActiveTimer, TimerChanged
 from beats.domain.fitbit import FitbitService
 from beats.domain.github import GitHubService
 from beats.domain.intelligence import IntelligenceService
+from beats.domain.models import Beat, ExpectedBeat
 from beats.domain.oura import OuraService
 from beats.domain.services import BeatService, ProjectService, TimerService
+from beats.domain.utils import normalize_tz
 from beats.infrastructure.billing_repositories import (
     BillableOverrideRepository,
     BillingBudgetRepository,
@@ -376,6 +379,51 @@ def billing_service_for(user_id: str) -> BillingService:
     )
 
 
+class LeavingTimerStop:
+    """`LeavingTimers` over the person's own repositories: their running
+    beat, if it is on one of the projects, is stopped through `TimerService`
+    exactly as their own stop would be. It gets the same end validation and
+    the same flow tags, and fires a `timer.stop` webhook to the webhooks the
+    person registered. It stops only the session it read: one stopped or
+    replaced in between is left alone."""
+
+    async def stop_on(
+        self, user_id: str, project_ids: Collection[str], at: datetime
+    ) -> Beat | None:
+        db = Database.get_db()
+        beats = MongoBeatRepository(db.timeLogs, user_id=user_id)
+        active = await beats.get_active()
+        if active is None or active.project_id not in project_ids:
+            return None
+        service = TimerService(
+            beat_repo=beats,
+            project_repo=project_repository_for(user_id),
+            flow_repo=MongoFlowWindowRepository(db.flow_windows, user_id=user_id),
+        )
+        try:
+            # A timer started with a time still ahead closes where it began.
+            beat = await service.stop_timer(
+                max(at, normalize_tz(active.start)),
+                expected=ExpectedBeat(project_id=active.project_id, start=active.start),
+            )
+        except NoActiveTimer, TimerChanged:
+            return None
+        # Imported here: the webhooks router imports this module.
+        from beats.api.routers.webhooks import dispatch_webhook_event
+
+        await dispatch_webhook_event(
+            "timer.stop",
+            {
+                "project_id": beat.project_id,
+                "beat_id": beat.id,
+                "duration_minutes": int(beat.duration.total_seconds() / 60),
+            },
+            MongoWebhookRepository(db.webhooks, user_id=user_id),
+            user_id,
+        )
+        return beat
+
+
 def get_organisation_service(
     billing_repo: Annotated[ProjectBillingRepository, Depends(get_project_billing_repository)],
 ) -> EmploymentService:
@@ -391,6 +439,7 @@ def get_organisation_service(
         records=MongoOrganisationRecords(db),
         users=MongoUserRepository(db.users),
         billing=billing_repo,
+        timers=LeavingTimerStop(),
     )
 
 

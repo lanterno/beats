@@ -13,7 +13,8 @@ What survives, and in what shape:
 
 - **Beats** stamped with an organisation: start, end, project and note. The
   tags go — they are derived from how the person worked, not what on
-  (decision 1) — and `user_id` becomes a tombstone no account ever has.
+  (decision 1) — and `user_id` becomes a tombstone no account ever has. One
+  still running is closed at the erasure first, as a leave closes it.
 - **Absences** stamped the same way: date, type, half day. The note goes.
 - **Balance adjustments** on the organisation's projects: date, kind, hours.
   The note goes. They are kept because the balance the employer read is made
@@ -66,6 +67,7 @@ from beats.domain.models import ActorKind, MembershipEnd
 from beats.domain.models_organisations import Organisation, OrgAssignment
 from beats.domain.organisation_record import organisation_zone
 from beats.domain.retention import effective_retention_years, retention_cutoff
+from beats.domain.utils import normalize_tz
 from beats.infrastructure.operator_store import MongoErasureRequests
 from beats.infrastructure.organisation_records import MongoOrganisationRecords
 from beats.infrastructure.organisations import record_org_audit
@@ -121,6 +123,39 @@ async def _withheld_balances(
     return withheld
 
 
+async def _stop_running(
+    db: AsyncDatabase, org_id: str, user_id: str, stone: str, actor_kind: ActorKind
+) -> None:
+    """Close the person's running entry in this organisation's record at the
+    erasure, audited as a leave's stop is (`timer.stopped_on_leave`). No
+    flow tags and no webhook: the tags go with the tombstone and the
+    webhooks with the account."""
+    at = datetime.now(UTC)
+    running = await db.timeLogs.find(
+        {"user_id": user_id, "organisation_id": org_id, "end": None}
+    ).to_list(length=None)
+    for doc in running:
+        start = normalize_tz(doc["start"]) if isinstance(doc["start"], datetime) else None
+        end = max(at, start) if start is not None else at
+        result = await db.timeLogs.update_one(
+            {"_id": doc["_id"], "end": None}, {"$set": {"end": end}}
+        )
+        if not result.modified_count:
+            continue
+        await record_org_audit(
+            db,
+            org_id,
+            "timer.stopped_on_leave",
+            actor_kind=actor_kind,
+            subject_user_id=stone,
+            project_id=doc.get("project_id"),
+            details={
+                "start": start.isoformat() if start is not None else str(doc["start"]),
+                "end": end.isoformat(),
+            },
+        )
+
+
 async def erase_account(
     db: AsyncDatabase, user_id: str, *, actor_kind: ActorKind = "system"
 ) -> ErasureReport:
@@ -150,6 +185,12 @@ async def erase_account(
         project_ids = [a["project_id"] for a in assignment_docs]
         # Asked first, while the kept-back rows that answer it still exist.
         withheld = await _withheld_balances(db, org_id, user_id, assignment_docs)
+
+        # A timer left running on the organisation's project closes here, as
+        # it does when a member leaves: the entry ends when the assignment
+        # does, and the record keeps it finished. Left open under the
+        # tombstone it would never end.
+        await _stop_running(db, org_id, user_id, stone, actor_kind)
 
         beats = await db.timeLogs.update_many(
             {"user_id": user_id, "organisation_id": org_id},

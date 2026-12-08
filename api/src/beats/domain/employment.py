@@ -111,6 +111,7 @@ MEMBER_AUDIT_DETAILS: dict[str, tuple[str, ...]] = {
     "contract.released": ("terms", "superseded_timesheets"),
     "adjustment.entered": ("date", "kind", "hours"),
     "time.entered": ("start", "end"),
+    "timer.stopped_on_leave": ("start", "end"),
     "absence.requested": ("date",),
     "absence.approved": ("date",),
     "absence.declined": ("date",),
