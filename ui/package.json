@@ -20,9 +20,9 @@
     "gen:types:check": "pnpm gen:types && git diff --exit-code client/shared/api/openapi.json client/shared/api/generated.ts"
   },
   "dependencies": {
-    "@radix-ui/react-dialog": "^1.3.2",
-    "@radix-ui/react-slot": "^1.5.1",
-    "@radix-ui/react-tooltip": "^1.4.2",
+    "@radix-ui/react-dialog": "^1.3.3",
+    "@radix-ui/react-slot": "^1.5.2",
+    "@radix-ui/react-tooltip": "^1.4.3",
     "@simplewebauthn/browser": "^14.0.0",
     "@tanstack/react-query": "^5.108.6",
     "class-variance-authority": "^0.7.1",
