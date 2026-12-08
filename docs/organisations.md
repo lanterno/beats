@@ -250,8 +250,9 @@ Then the model's own:
     member can still delete or move an entry that is an organisation's
     record while they are a member: rule 1 says the data is theirs. After
     leaving, the project is no longer found on their routes, so those rows
-    are a read-only archive (decision 9) and a correction goes through the
-    organisation. Stage
+    are a read-only archive (decision 9), and nobody can change them: the
+    organisation enters time only on an active assignment (decision 24) and
+    never edits or deletes an entry. Stage
     3's approved months are where an employer's guarantee begins: inside one,
     the write answers 409 `PERIOD_APPROVED` until the month is reopened
     (decision 23). The erasure pass keeps the record against the account
