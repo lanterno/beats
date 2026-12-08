@@ -1,49 +1,65 @@
-# Sales and legal material — drafts
+# Sales and legal material — interim versions
 
 Three documents the organisations epic owes
-([#352](https://github.com/lanterno/beats/issues/352)). **All are drafts. None
-has been reviewed by counsel, and none may reach a customer first.**
+([#352](https://github.com/lanterno/beats/issues/352)). **They are interim
+versions, usable now, and not reviewed by counsel.** A customer may be given
+them, with that stated when they are handed over: each says so in its own
+header.
 
-They exist so that counsel starts from the product's real architecture rather
-than a generic template — one that would promise things the product
-deliberately does not do, or miss the things it does better than the template
-expects.
+They are written from the product's real architecture rather than a generic
+template — one that would promise things the product deliberately does not
+do, or miss the things it does better than the template expects.
 
 | File | Whose document it is | What it is for |
 |------|---------------------|----------------|
-| [dpa.md](dpa.md) | Ours to offer, the customer's to sign | The art. 28 GDPR processing agreement: the organisation controls its working-time records, we process them |
+| [dpa.md](dpa.md) | Ours to offer, the customer's to sign | The processing agreement (art. 28 GDPR; art. 9 FADP, the operator being a Swiss company): the organisation controls its working-time records, we process them |
 | [works-council-sheet.md](works-council-sheet.md) | Ours, handed to the customer | One page a works council can check rather than trust: what the employer sees, and what it can never see |
 | [dpia-template.md](dpia-template.md) | The **customer's** document (art. 35) | Prefills the parts that describe LifePete so their DPO starts from facts |
 
-## What blocks them
+## The marker
 
-**Counsel review, and nothing else.** The work still owed — counsel, the
-legal facts to re-check and when each was last checked, the re-read against
-the product — is [#352](https://github.com/lanterno/beats/issues/352).
+Where the final text needs a lawyer, the draft does not ask the question: it
+writes the conservative position a small processor can keep, and marks it
+*(interim; for counsel)*. That one marker, in that form, is the list of what
+counsel has to look at. A position is replaced, never left as a question, and
+a new one carries the marker until counsel has read it.
+
+## What is still open
+
+**Counsel review** is the open step:
+[#352](https://github.com/lanterno/beats/issues/352), with the legal facts to
+re-check and when each was last checked. When counsel signs these off, the
+markers go and the files move to `docs/`.
+
+Besides it, the operator fills the [operator: …] brackets once the company is
+registered in Switzerland: its name, seat, address, register number and
+contact address; the database provider's backup window; and whether it names
+an EU representative (art. 27 GDPR).
 
 Every claim in the works-council sheet is meant to be checkable against the
 running product and the open source. That is the point of it, and it is only
-true while the claims match what the code does, so the drafts are re-read
+true while the claims match what the code does, so the documents are re-read
 whenever a decision changes what an organisation sees, reads or keeps. They
 were last re-read against the code on 2026-12-08, through decision 33 of
 [docs/organisations.md](../../docs/organisations.md) and the operator's
-control plane ([docs/backoffice.md](../../docs/backoffice.md)).
+control plane ([docs/backoffice.md](../../docs/backoffice.md)), with two
+changes decided that day and built the same day: a member reads the audit-log
+entries about them, and a balance adjustment the employer enters never
+replaces the member's own. Until both have shipped, the documents say more
+than the product does.
 
 ## If you are editing these
 
-Brackets mark what is filled in later, and stay until then. Most are the
-customer's own; [dpa.md](dpa.md)'s header names its three kinds, the
-operator's to fill and notes for counsel among them. A fact about the
-product is not one of them: it is written in, as dpa.md's regions are.
+Brackets mark what is filled in later, and stay until then: the customer's
+own details, and the operator's facts as above. A fact about the product is
+not one of them: it is written in, as dpa.md's regions are.
 
 Do not add a claim about what the product does without checking it against
 the code and the files that describe it:
 [docs/organisations.md](../../docs/organisations.md) for what an
 organisation sees, [PRIVACY.md](../../PRIVACY.md) for who else does (the
 operator, the hosting providers, the coach) and [DATA.md](../../DATA.md)
-for what is stored. Where they disagree, the draft says what the code does
-and the disagreement is an issue. A sheet whose purpose is "verify this
+for what is stored. Where they disagree, the document says what the code does
+and the disagreement goes into a roadmap. A sheet whose purpose is "verify this
 yourself" fails completely the first time a reader finds one sentence that
 is not true.
-
-When counsel signs these off, they stop being drafts and move to `docs/`.

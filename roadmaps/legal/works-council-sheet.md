@@ -1,8 +1,9 @@
 # What LifePete records — one page for the works council
 
-> **Draft** (#352). Product facts re-read against the code 2026-12-08; have counsel review before it is
-> handed to a customer. Every claim below is checkable against the running
-> product and the open source code, which is the point of it.
+> **Interim version** (#352), not reviewed by a lawyer; a customer receives
+> it with that said. Product facts re-read against the code 2026-12-08.
+> Every claim below is checkable against the running product and the open
+> source code, which is the point of it.
 
 LifePete is a personal time tracker that an employer can read working-time
 records from — not a monitoring tool with a privacy page. The difference is
@@ -39,7 +40,8 @@ viewer reads everyone's entries, absences, balances, timesheets and
 compliance figures, but no contract's terms beyond the opening balance that
 is one of a balance's four figures, no request and no audit log. Managers
 and viewers also see every team and who is in it.
-Any member can read the others' names, addresses, roles and joining days.
+Any member can read the others' names, addresses, roles and joining days,
+and the audit-log entries about themselves.
 
 ## What the employer can never see
 
@@ -71,7 +73,9 @@ data, not a description of it.
    account; leaving touches nothing on personal projects, and the employee
    keeps a read-only copy of their entries and absences on the employer's
    projects (their contract and balance there stay with the ended
-   assignment).
+   assignment). From then on those entries are frozen: neither the
+   employee, the employer nor LifePete changes them, and a correction is a
+   statement the employer keeps beside the record, not an edit to it.
 2. Every project has exactly one owner; what anyone sees follows from that.
 3. Hours, not the person (the lists above).
 4. Nothing is retroactive without consent — connecting an existing project
@@ -113,7 +117,10 @@ data, not a description of it.
   stay the record, and it is marked as changed since approval when the
   new terms can move it. An approved month cannot drift silently. Every
   employer-side act (contract changes, approvals, reopens, admin-entered
-  time) is in an audit log. Reading or exporting the record is not logged.
+  time) is in an audit log, and each employee reads the entries about
+  them. A balance adjustment the employer enters never replaces one the
+  employee made on the same day; only the employee changes their own.
+  Reading or exporting the record is not logged.
 - **Retention**: Spain requires four years (art. 34.9 ET; a missing or
   incorrect register is a serious infringement, LISOS art. 7.5, fined
   €751–7,500 under art. 40.1.b — the "€10,000 per worker" figure sometimes

@@ -1,17 +1,25 @@
-# Data Processing Agreement — draft skeleton
+# Data Processing Agreement — interim version
 
-> **Draft** (#352) — a working skeleton in plain language, **not legal
-> advice and not ready to sign**. It exists so counsel starts from the
-> product's real architecture instead of a generic template that promises
-> things the product deliberately does not do (or misses what it does
-> better). Brackets are of three kinds. [Organisation] is the customer's
-> name, filled per customer. [operator entity] and the breach [hours] are
-> the operator's to fill, not the customer's; today the operator is one
-> person, the one PRIVACY.md names. The rest are notes for whoever writes
-> the final text with counsel.
+> **Interim version** (#352), usable now and **not reviewed by a lawyer**.
+> A customer receives it with that said. It is written in plain language
+> from the product's real architecture, not from a generic template that
+> promises things the product deliberately does not do (or misses what it
+> does better). Where the final text needs counsel, the position written
+> here is the conservative one, marked *(interim; for counsel)*. Brackets
+> are of two kinds: [Organisation] and its own details, filled per
+> customer; and [operator: …], facts the operator fills once its company
+> is registered.
 
 **Parties.** [Organisation] (the **controller** of its working-time
-records) and [operator entity] (the **processor**), under art. 28 GDPR.
+records) and [operator: company name, seat, address, commercial-register
+(UID) number], a company registered in Switzerland (the **processor**).
+For a controller in the EU or EEA this is the agreement art. 28 GDPR
+requires. The processor is also bound by Switzerland's revised Federal
+Act on Data Protection (FADP, in force since 1 September 2023), and for a
+controller in Switzerland this is the agreement of art. 9 FADP. The
+processor's supervisory authority is the Federal Data Protection and
+Information Commissioner (FDPIC); the controller's is its own. Notices
+under this agreement go to [operator: contact address].
 
 ## 1. What is processed, and for whom
 
@@ -26,13 +34,13 @@ audit log; the membership roster (name, email, role, when each joined and
 left); and invitations and join requests (the address an invitation names,
 a requester's name and email).
 
-**Deliberately outside this DPA's scope** because the processor never
+**Deliberately outside this agreement** because the processor never
 makes it available to the controller: everything else in a member's
-account. The member's personal projects, flow scores, biometrics, calendar,
-coach history and tags are processed for the **member as their own
-controller's instruction**, not for the organisation, and no setting of the
-organisation changes that. The DPA should say this plainly: it is the
-product's main privacy property, and it narrows the controller's risk.
+account. The member's personal projects, flow scores, biometrics,
+calendar, coach history and tags are processed for the **member, as their
+own controller**, not for the organisation, and no setting of the
+organisation changes that. This is the product's main privacy property,
+and it narrows the controller's risk.
 
 - Data subjects: the organisation's members, current and former, erased
   ones included (section 3) — the employees and contractors it assigns to
@@ -45,27 +53,34 @@ product's main privacy property, and it narrows the controller's risk.
 - Nature and purpose: recording working time as CJEU C-55/18 and national
   law require, including time a decider enters for a member; timesheet
   approval; absence management; managing a member's contract and balance
-  where the organisation holds them; running the membership (invitations,
-  join requests, roles, teams).
+  where the organisation holds them (a balance adjustment the controller
+  enters never replaces one the member made on the same day; only the
+  member changes their own); running the membership (invitations, join
+  requests, roles, teams).
 
-## 2. Processor obligations (art. 28(3))
+## 2. Processor obligations (art. 28(3) GDPR, art. 9 FADP)
 
 - Process only on documented instruction — here, the product's documented
   reads and writes; anything beyond them is a new instruction in writing.
 - The operator acts inside an organisation only when it has no owner and a
-  member asks by mail: granting the owner role to the requester (only if
-  they hold the highest role among its active members), starting, moving
-  or cancelling a closing notice, and deleting the organisation once the
-  notice has run. It also runs the retention purge (section 3), for any
-  organisation. Each act is in the organisation's audit log, marked as
-  LifePete's rather than a person's (docs/backoffice.md; docs/organisations.md,
-  decisions 10 and 31). [Counsel: whether a member's request is the
-  controller's instruction.]
-- Confidentiality: [who has access at the operator; today a single
-  operator, which PRIVACY.md states outright — keep the DPA as honest. It
-  covers anyone on the control plane's allowlist, which is the operator
-  today and could later name others (docs/backoffice.md)].
-- Security (art. 32): [reference a TOMs annex: passkey (WebAuthn) sign-in —
+  member asks by mail, from the address on their account: granting the
+  owner role to the requester (only if they hold the highest role among
+  its active members), starting, moving or cancelling a closing notice,
+  and deleting the organisation once the notice has run. It also runs the
+  retention purge (section 3), for any organisation. Each act is in the
+  organisation's audit log, marked as LifePete's rather than a person's,
+  except the deletion, which deletes the log with the rest and is kept in
+  the operator's own audit (docs/backoffice.md; docs/organisations.md,
+  decisions 10 and 31). By this agreement the controller instructs the
+  processor to take these acts, and no others, on such a request
+  *(interim; for counsel)*.
+- Confidentiality: access at the processor is limited to the people on the
+  control plane's allowlist — today one person, the operator, who can read
+  every document in the database: there is no privileged-access boundary
+  (PRIVACY.md). Anyone the processor adds is bound to confidentiality in
+  writing before they get access, and the duty outlasts their role
+  *(interim; for counsel)*.
+- Security (art. 32 GDPR, art. 8 FADP): passkey (WebAuthn) sign-in —
   lifepete.com configures no single sign-on provider, and SSO per
   organisation is not built (#342); per-user scoping at the query layer;
   the organisation wall as a separate code path; encrypted transit;
@@ -77,8 +92,9 @@ product's main privacy property, and it narrows the controller's risk.
   database users of its own, which reads only operational metadata: an
   organisation's name and settings, how many members hold each role, and
   its audit events without their details, never entries, notes or the
-  roster (docs/backoffice.md); open source as auditability].
-- Sub-processors (art. 28(2), general authorisation + notice):
+  roster (docs/backoffice.md); open source as auditability.
+- Sub-processors (general authorisation; the processor gives the
+  controller notice of a change and time to object):
   - Google Cloud (API and control-plane hosting: Cloud Run in
     europe-west1, Belgium; request logs in Cloud Logging, kept 30 days,
     whose buckets are `global`. Each logged request holds the visitor's IP
@@ -88,44 +104,59 @@ product's main privacy property, and it narrows the controller's risk.
     over the limit and an erasure — PRIVACY.md § Logs)
   - MongoDB Atlas on Google Cloud (the database, europe-west1 —
     api/README.md § Infrastructure)
-  - Google Firebase (web app hosting)
-  - Anthropic (the coach) — only at the member's own use, and never
+  - Google Firebase (web app hosting), and Google Fonts, from which the
+    web app and the apps take their typefaces, seeing a member's IP
+    address (PRIVACY.md § The website)
+  - Proton (the operator's mail, Switzerland): requests about an
+    organisation with no owner, and erasure requests, arrive at the
+    address PRIVACY.md names
+  - Anthropic (the coach, US) — only at the member's own use, and never
     another member's data, but **not only the member's personal data**: a
     brief or a chat carries the member's own sessions, those on the
     organisation's projects among them with their notes, and the week and
     balance of a day-job contract held on one of its projects
-    (`coach/context.py`). Those rows are also the controller's record.
-    A memory rewrite reads the same sessions. [Counsel: whether this
-    makes Anthropic a sub-processor of the controller's data, or the
-    member's own use of their own data; the product alternative is to
-    leave stamped rows out of what the coach reads.]
-  - The same kind of crossing, at the member's own choice: a webhook the
-    member sets up fires on every timer start and stop, the
-    organisation's projects included: the project's id, its name on a
-    start, the session's id, and its duration on a stop, sent to an
-    address the member chose
-    (PRIVACY.md § Integrations). [Counsel: as for Anthropic.]
+    (`coach/context.py`). Those rows are also the controller's record. A
+    memory rewrite reads the same sessions. Because of that, Anthropic is
+    treated as a sub-processor of the controller's data *(interim; for
+    counsel)*.
+  - Not a sub-processor, but disclosed: a webhook the member sets up fires
+    on every timer start and stop, the organisation's projects included:
+    the project's id, its name on a start, the session's id, and its
+    duration on a stop, sent to an address the member chose (PRIVACY.md §
+    Integrations). The processor engages no one there; the member sends
+    their own entries where they choose *(interim; for counsel)*.
 - Assistance with data-subject rights: a member reads the controller's
   record of them a month at a time on the "What [Organisation] can see"
-  page (the record's own read narrowed to them, with a CSV), and reads
-  their own timesheets and absence requests. The page and the archive of
-  their own rows that are the record, with its CSV, stay open to them
-  after leaving. Two things they cannot read themselves: the audit log,
-  which names them but which only the controller's owners and admins read,
-  and anything once their account is erased, though the controller keeps
-  their rows under a tombstone (section 3). Those requests go to the
-  controller, which answers from its own reads; any further assistance
-  from the processor is [per counsel]. A member corrects their own
-  entries while they are a member, until a month is approved; inside an
-  approved month the controller reopens it first. After leaving, their
-  rows are a read-only archive that neither they nor the controller can
-  change: the controller can only add time for a current member, and
-  never edits an entry (docs/organisations.md, decisions 9, 19, 23 and
-  24). [Counsel: how a former member's right to rectification is met.]
-- Breach notice to the controller without undue delay: [hours] from
-  awareness.
+  page (the record's own read narrowed to them, with a CSV), reads their
+  own timesheets and absence requests, and reads the audit-log entries
+  about them. The page and the archive of their own rows that are the
+  record, with its CSV, stay open to them after leaving. Once their
+  account is erased they can read nothing, though the controller keeps
+  their rows under a tombstone (section 3); those requests go to the
+  controller, which answers from its own reads. On the controller's
+  written request the processor answers, from the database, what the
+  controller's reads do not show, in time for the controller to meet the
+  one-month period of art. 12(3) GDPR *(interim; for counsel)*.
+- Rectification: a member corrects their own entries while they are a
+  member, until a month is approved; inside an approved month the
+  controller reopens it first. **A former member's entries are frozen.**
+  After leaving, nobody changes their entries on the organisation's
+  projects — not they, not the controller, not the processor: the project
+  is no longer found on their routes, and the controller enters time only
+  for a current member and never edits or deletes an entry
+  (docs/organisations.md, decisions 9, 19 and 24). The record stays as it
+  was kept, as a working-time record; a former member who shows it is
+  wrong asks the controller, which records the dispute and the correct
+  figures in its own files, outside the record, and both sides keep their
+  read-only copy *(interim; for counsel to confirm against art. 16 GDPR)*.
+- Breach notice to the controller without undue delay, and within 48
+  hours of the processor becoming aware *(interim; for counsel)*.
 - Audits: for an open-source product, the code and this documentation are
-  the standing audit; on-site audit terms [per counsel].
+  the standing audit, and the processor answers the controller's written
+  questions about them. Beyond that, an audit by the controller or an
+  auditor it names, bound to confidentiality, on 30 days' notice, at most
+  once a year unless after a breach or at a supervisory authority's
+  request, at the controller's cost *(interim; for counsel)*.
 
 ## 3. Retention, return and deletion
 
@@ -172,23 +203,36 @@ product's main privacy property, and it narrows the controller's risk.
   on, outside this agreement, as in section 1), then erases everything
   that was the organisation's, its record and a deleted account's
   tombstoned rows included (docs/organisations.md, decision 29).
+- Backups: the processor takes no backups of its own (DATA.md). Deletion
+  takes effect in the live database at once; a copy the database
+  provider holds in its own backups ages out on that provider's schedule,
+  [operator: the window set on the database cluster], and is never
+  restored into the service to bring deleted data back *(interim; for
+  counsel)*.
 
-## 4. Still to settle with counsel
+## 4. Law and transfers
 
-- Governing law and venue; liability caps; the art. 28(3)(h) audit clause.
-- International transfers. The API and the database are in the EEA. Not
-  bound to it: Anthropic (US); Cloud Logging's `global` buckets and
-  Firebase Hosting, which may store and process data anywhere Google has
-  facilities; and Google Fonts, from which every page of the web app takes
-  its typefaces (PRIVACY.md § The website). For those, SCCs or an adequacy
-  basis. Anthropic needs its own assessment: the member's sessions on the
-  organisation's projects reach it (section 2), so absence of transfer
-  cannot be claimed while the coach reads them.
-- Whether the operator's single-operator honesty (PRIVACY.md) needs a
-  matching confidentiality undertaking in here.
-- Backups. Whether the database provider's backups or snapshots keep
-  deleted and erased rows, and for how long, is not set or documented in
-  this repository; every deletion promise in section 3 depends on it.
-- The operator's mail. Requests about an organisation with no owner, and
-  erasure requests, arrive by mail at the address PRIVACY.md names, which
-  Proton hosts: whether that makes the mail provider a sub-processor.
+- Location: the API and the database are in the EEA (Belgium), held by a
+  processor in Switzerland. The European Commission recognises Switzerland
+  as giving adequate protection (Decision 2000/518/EC), so a controller
+  in the EU makes no restricted transfer by engaging the processor, and
+  Swiss law treats the EEA as adequate for a controller in Switzerland.
+- Not bound to the EEA: Anthropic (US); Cloud Logging's `global` buckets
+  and Firebase Hosting, which may store and process data anywhere Google
+  has facilities; and Google Fonts, from which every page of the web app
+  takes its typefaces (PRIVACY.md § The website). For each, the processor
+  relies on the standard contractual clauses in that provider's own data
+  processing terms, with the adaptations the FDPIC recognises for Swiss
+  law. Since a
+  member's sessions on the organisation's projects reach Anthropic
+  (section 2), no absence of transfer is claimed while the coach reads
+  them *(interim; for counsel)*.
+- EU representative (art. 27 GDPR): [operator: name and address, or
+  none]. Whether a processor established in Switzerland that serves EU
+  customers must name one is open for the operator to settle.
+- Governing law and venue: Swiss law, the courts at the processor's seat,
+  except where the GDPR or the controller's own law mandatorily applies
+  to its duties as controller *(interim; for counsel)*.
+- Liability: neither party limits a liability the law does not let it
+  limit. Any cap belongs in the terms under which the organisation uses
+  LifePete, [operator: not yet written] *(interim; for counsel)*.

@@ -1,13 +1,14 @@
 # DPIA template — LifePete working-time records
 
-> **Draft** (#352), not reviewed by counsel; that review is the whole
-> blocker, and the template must not reach a customer before it. A data
-> protection impact assessment is the **customer organisation's** document
-> (art. 35 GDPR); this template prefills the parts that describe LifePete
-> so their DPO starts from facts. Bracketed parts are the organisation's
-> own, except those marked "counsel", which are questions for counsel
-> before this goes out. Whether a DPIA is required at all is their call —
-> time recording alone usually is not, but co-determination under §87(1)
+> **Interim version** (#352), not reviewed by a lawyer; a customer
+> receives it with that said. A data protection impact assessment is the
+> **customer organisation's** document (art. 35 GDPR); this template
+> prefills the parts that describe LifePete so their DPO starts from
+> facts. Bracketed parts are the organisation's own. A position marked
+> *(interim; for counsel)* is the conservative one, offered until counsel
+> has reviewed it; the organisation's DPO may take another. Whether a
+> DPIA is required at all is their call — time recording alone usually
+> is not, but co-determination under §87(1)
 > Nr. 6 BetrVG and some DPAs' blacklists (systematic monitoring) make
 > having one ready the cheaper path. The AEPD's employment guidance
 > expects a legal-obligation basis and minimisation; both are prefilled
@@ -20,8 +21,8 @@
   approval, absence management.
 - **Legal basis**: art. 6(1)(c) GDPR — the employer's legal obligation to
   record working time. No consent is sought and none is needed for the
-  record itself [AEPD, *La protección de datos en las relaciones
-  laborales*].
+  record itself (AEPD, *La protección de datos en las relaciones
+  laborales*).
 - **History a member chooses to share**: a member who connects a project
   they already tracked picks the day from which its hours are the
   organisation's. Nothing bounds that day but today, so it may lie before
@@ -31,8 +32,12 @@
   withheld from the record while any history before that day is kept
   back (decision 16). The project itself (its name, description, colour,
   category and linked GitHub repository) becomes the organisation's. This history reaches the
-  organisation by the member's choice. [counsel: the basis for history
-  from before the membership.]
+  organisation by the member's choice. History from the start of the
+  employment or engagement is part of the record (art. 6(1)(c)); history
+  from before it rests on the organisation's legitimate interest in a
+  complete record of work done for it (art. 6(1)(f)), never on the
+  member's choice as consent (art. 7(4); the employment relationship)
+  *(interim; for counsel)*.
 - **Categories of data**: per member, on the organisation's projects
   only — entry start/end/duration/note, and who entered an entry when a
   decider did; absence date, type (`vacation`, `sick` or `other`), half
@@ -54,9 +59,11 @@
   diagnosis is held, and the record never shows an absence's note; on a
   contract the organisation manages, though, a day off is asked for with
   a note to the decider, who reads it (docs/organisations.md, decision
-  22). [counsel: whether a `sick` absence is data concerning health
-  under art. 9 GDPR (cf. CJEU C-101/01 *Lindqvist*), and if so the art.
-  9(2) exception relied on under national law.] No location, no device
+  22). A `sick` absence is treated as data concerning health (art. 9
+  GDPR; cf. CJEU C-101/01 *Lindqvist*), processed under art. 9(2)(b),
+  the employer's obligations in employment law, as [the national
+  provision] implements it *(interim; for counsel)*. No location, no
+  device
   telemetry, no app or website activity, no health readings. For the
   person's own use, and structurally unavailable to the organisation —
   document this as a mitigating design fact, not a policy — the product
@@ -80,18 +87,22 @@
   included), the teams, open invitations, join requests and the audit
   log; managers read the record and its CSVs, the contracts, timesheets
   and absence requests of their teams' members, and the teams; viewers
-  read the whole record and its CSVs, the teams and every timesheet.
+  read the whole record and its CSVs, the teams and every timesheet; each
+  member reads the audit-log entries about them.
   **Every member, whatever their role, sees every active member's name,
-  email address, role and join date.** Outside it, the processor and its
-  sub-processors (see the DPA). Separately, a member who uses the coach
+  email address, role and join date.** Outside it, the processor — a
+  company in Switzerland, which the EU recognises as adequate, with the
+  API and database in Belgium — and its sub-processors (see the DPA).
+  Separately, a member who uses the coach
   sends Anthropic, at their own request, their own sessions — those on
   the organisation's projects with the rest: project name, start,
   duration and note — and on a day job the week's figures against its
   contract (PRIVACY.md, The coach). Nothing only the organisation holds
   is sent: not its reads of other members, its roster or its audit log
-  (docs/organisations.md, decision 15). [counsel: whether that is the
-  organisation's processing at all, and the transfer basis for
-  Anthropic.] The web app loads its two typefaces from Google Fonts, so
+  (docs/organisations.md, decision 15). Because those sessions are also
+  the record, the DPA treats Anthropic as a sub-processor, with the
+  transfer to the US on the standard contractual clauses in its terms
+  *(interim; for counsel)*. The web app loads its two typefaces from Google Fonts, so
   Google receives a member's IP address whenever their browser fetches
   them: the first time they open it, and again once its cached copy has
   run out; the phone and Mac apps fetch the same typefaces from Google
@@ -139,7 +150,8 @@
   organisation's Timesheets tab: in words, what the record holds of them
   and that the contract's terms are read as well (deciders read those on
   a route of their own), and behind *See the actual data* the
-  organisation's record narrowed to them, live. [Attach a screenshot;
+  organisation's record narrowed to them, live. Each member also reads
+  the audit-log entries about them. [Attach a screenshot;
   cite it under arts. 12–14 measures.]
 - Accuracy and integrity: approval freezes a month, and every later write
   dated inside it (an entry, an absence, a balance adjustment, time a
@@ -148,11 +160,15 @@
   marks the approved months it moves, which stay locked on their frozen
   figures (docs/organisations.md, decision 23). Until a month is
   approved, a member can correct their entries in it, and those edits are
-  not in the audit log (decision 19). Once they leave, those rows are
-  read-only to them, and nobody in the organisation can change them
-  either: it can add time only for a current member, and edits no entry
-  (decision 24). [counsel: how a former member's right to rectification
-  is met.] Employer-side acts, and LifePete's acts on the organisation,
+  not in the audit log (decision 19). A balance adjustment a decider
+  enters never replaces one the member made on the same day; only the
+  member changes their own. Once a member leaves, their entries are
+  frozen: nobody changes them, not they, not the organisation (which adds
+  time only for a current member and edits no entry, decision 24), not
+  the processor. A correction after leaving is a documented statement
+  the organisation keeps in its own files, outside the record, and both
+  sides keep a read-only copy (art. 16 GDPR) *(interim; for counsel)*.
+  Employer-side acts, and LifePete's acts on the organisation,
   are in an audit log the works council can ask about.
 
 ## 3. Risks, and the measures against them
@@ -163,9 +179,9 @@
 | A member's personal life leaks through a note | Possible, self-inflicted | The session editor and the Mac app's quick note say "[organisation] can read this note", following the project picked; `beatsd note` says so after writing one; the request for time off says "Whoever decides it reads this note: an owner, an admin or your team's manager. The organisation's record never shows it."; a contract term's note and the company holidays, which deciders read with the contract, say "[organisation] can read this note" and "[organisation] can read these names". Any surface that brings back a note input ships with the same marker (docs/organisations.md, decision 1) |
 | Access beyond need inside the organisation | [org-specific] | Roles: managers scoped to their teams; viewers read-only; money (when it exists) read by owners and admins only, a capability of their role rather than a permission of its own (#340); [the organisation's own role assignments here] |
 | Record manipulation before an inspection | Low | Frozen months, reasoned reopens, and an audit log of acts inside the organisation. Not covered: a month not yet approved, which the member can change without a trace while they are a member (docs/organisations.md, decision 19), and a decider approving their own timesheet or absence request (decision 33). [How promptly the organisation approves each month.] |
-| Unlawful retention beyond the statutory period | [org-specific] | A retention period is refused below the floor of the organisation's country, the one holiday country in its settings (Spain 4 years, Germany 2, France and the Netherlands 1, Austria 1 [counsel: §26 AZG names no retention period; the year is the limitation period for administrative penalties], Poland 10; an unknown or unset country gets 4). Every floor, Poland's included, is counted from each record's own date [counsel: art. 94 pkt 9b Kodeks pracy counts Poland's ten years from the end of the calendar year in which the employment ended]. A period never set is four years or the floor, whichever is longer. Expiry removes the organisation's record, not the person: a living member's entries and absences lose the stamp and are theirs alone. What is deleted is what existed only for the record: a deleted account's rows under its tombstone, then its membership (name, email) and assignment (contract) once none of those rows is left; timesheets for months wholly before the cutoff, frozen figures with them; decided absence requests dated before it; and audit events older than it. The purge is an act the operator starts, for one organisation or all, from the control plane (carried out a day later, so it can be cancelled) or from a script. It is recorded in the organisation's audit log as LifePete's act, with counts and the cutoff and no data. Nothing schedules it, so nothing deletes on its own |
-| Processor compromise | Low / high | [TOMs annex of the DPA; passkey (WebAuthn) sign-in and no passwords: lifepete.com configures no single sign-on provider, and SSO per organisation is not built (#342); a paired device (the daemon, a phone or Mac app, the wall clock) holds a device token, minted from a pairing code a signed-in session creates, which reads and writes entries on the organisation's projects like any other and is refused on every organisation route (docs/organisations.md, decision 14); per-user query scoping] |
-| Access by the processor's own staff | [the organisation's assessment] | One operator, who can read and write every document in the database: there is no privileged-access boundary (PRIVACY.md, Who can see your data), and the organisation's audit log does not record the operator's reads. The operator's day-to-day tool, the control plane (behind Google's Identity-Aware Proxy and an allowlist), shows an organisation's name, settings, member counts by role and audit events without their details, never its entries or roster. Its acts on an organisation (granting ownership or closing it only when it has no owner and a member asks, erasing a member's account, the retention purge) appear in the organisation's audit log as LifePete's (docs/backoffice.md). [Confidentiality undertaking per the DPA.] |
+| Unlawful retention beyond the statutory period | [org-specific] | A retention period is refused below the floor of the organisation's country, the one holiday country in its settings (Spain 4 years, Germany 2, France and the Netherlands 1, Austria 1 (§26 AZG names no retention period; the year is the limitation period for administrative penalties *(interim; for counsel)*), Poland 10; an unknown or unset country gets 4). Every floor is counted from each record's own date, but art. 94 pkt 9b Kodeks pracy counts Poland's ten years from the end of the calendar year in which the employment ended, which can be later: until the product counts it that way, the operator leaves organisations in Poland out of the purge *(interim; for counsel)*. A period never set is four years or the floor, whichever is longer. Expiry removes the organisation's record, not the person: a living member's entries and absences lose the stamp and are theirs alone. What is deleted is what existed only for the record: a deleted account's rows under its tombstone, then its membership (name, email) and assignment (contract) once none of those rows is left; timesheets for months wholly before the cutoff, frozen figures with them; decided absence requests dated before it; and audit events older than it. The purge is an act the operator starts, for one organisation or all, from the control plane (carried out a day later, so it can be cancelled) or from a script. It is recorded in the organisation's audit log as LifePete's act, with counts and the cutoff and no data. Nothing schedules it, so nothing deletes on its own |
+| Processor compromise | Low / high | The DPA's security measures (section 2): passkey (WebAuthn) sign-in and no passwords: lifepete.com configures no single sign-on provider, and SSO per organisation is not built (#342); a paired device (the daemon, a phone or Mac app, the wall clock) holds a device token, minted from a pairing code a signed-in session creates, which reads and writes entries on the organisation's projects like any other and is refused on every organisation route (docs/organisations.md, decision 14); per-user query scoping |
+| Access by the processor's own staff | [the organisation's assessment] | One operator, who can read and write every document in the database: there is no privileged-access boundary (PRIVACY.md, Who can see your data), and the organisation's audit log does not record the operator's reads. The operator's day-to-day tool, the control plane (behind Google's Identity-Aware Proxy and an allowlist), shows an organisation's name, settings, member counts by role and audit events without their details, never its entries or roster. Its acts on an organisation (granting ownership or closing it only when it has no owner and a member asks, erasing a member's account, the retention purge) appear in the organisation's audit log as LifePete's (docs/backoffice.md). Anyone given access at the processor is bound to confidentiality in writing first (DPA, section 2) |
 
 ## 4. Sign-off
 
