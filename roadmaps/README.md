@@ -10,7 +10,6 @@ built, and why.
 | [account-emails.md](account-emails.md) | Several verified addresses on one account — what #341 waits on, and the one place decision 11's no-email rule gets revisited |
 | [server-push.md](server-push.md) | APNs and FCM (#298): the channel #351 waits on, and the Cloud Run shape that decides its architecture |
 | [subscriptions.md](subscriptions.md) | Collecting the per-seat price (#345). What to charge is decided in [docs/pricing.md](../docs/pricing.md); this is the machinery |
-| [backoffice-records.md](backoffice-records.md) | Five records the control plane does not keep and nobody has decided whether it should: a reason on every command, incidents, restrictions in force, an audit of each lookup, snoozing a queue row |
 | [database-ceiling.md](database-ceiling.md) | How full the database is against the free tier's 0.5 GB: Capacity draws the pace, and waits on where to learn the limit |
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
@@ -24,8 +23,8 @@ plane, push, an account's addresses, taking money and an identity protocol
 are none of them, and filing them under the epic was shaping each around one
 view of one feature. The control plane has since shipped in full
 ([docs/backoffice.md](../docs/backoffice.md), 2026-11-14) and its file went,
-but for the five records nobody has decided on (backoffice-records.md);
-the four others are above. Three of the epic's own items wait on one of them
+as did the five records it left undecided (decided 2026-12-08, in
+docs/backoffice.md § What it does not keep); the four others are above. Three of the epic's own items wait on one of them
 (#341 on the addresses, #345 on the money, #351 on push), and its file
 keeps, for each of those three, the paragraph saying what stays the epic's
 when the blocker clears.

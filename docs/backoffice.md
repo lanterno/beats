@@ -409,11 +409,19 @@ it straight back. Reopen it only if a real incident shows that reverting on
 ## What it does not keep
 
 The redesign's mock first drew five records that the control plane does not
-keep. Whether to keep any of them is not decided: the owner left it open on
-2026-11-08, and [roadmaps/backoffice-records.md](../roadmaps/backoffice-records.md)
-holds the question and what each would take. Until then no screen assumes
-one, and each says what it does instead, so a screen that offered one would
-be the same bug as a control the API cannot serve.
+keep. **Decided 2026-12-08: none of them is kept.** The owner left the five
+open on 2026-11-08 and on 2026-12-08 handed the call to Claude, to review
+later; this is that call, and a reversal of any one is a new decision. The
+reason is the same for all five: each is a record for a *second* reader —
+another operator taking over, or checking the first — and the control plane
+has one operator. Each would cost a retention figure, a line in PRIVACY.md
+where it is about a person, and an Atlas grant where it is a new
+collection, with nobody to read it. **Look again when a second person is put
+on the allowlist** (§ Authentication), starting with the audit of each
+lookup, the one of the five that protects users rather than the operator.
+Until then no screen assumes one, and each says what it does instead, so a
+screen that offered one would be the same bug as a control the API cannot
+serve.
 
 - **A reason and reference on every command.** The record is you, the
   command, the subject and the two sides. The one command whose reason
