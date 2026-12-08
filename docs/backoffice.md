@@ -563,7 +563,9 @@ cannot keep.
   for the latter — they have an owner — but somebody should know); failed
   jobs, and queued jobs, due when their window ends; approvals superseded and
   never reopened, due 30 days after; absence requests pending, due 14 days
-  after; accounts at 80% of their coach cap. The last two kinds are one row
+  after; accounts at 80% of their coach cap; and the database at 80% of its
+  storage limit (below, *Capacity and cost*), due now. The absence requests
+  and the coach caps are one row
   per organisation, with a count and no member named, and are listed before
   they are due. A row with no stored date is due when it is read and shows as
   today, never overdue. **Nothing is stored**: there is no snooze and no
@@ -771,9 +773,26 @@ cannot keep.
   would wait on too; the restores this month and the largest, which are
   counted in Monitoring and never stored (above), and the link stands in;
   and the mock's sentence that the cluster has no ceiling, which is false on
-  the free tier: Atlas allows 0.5 GB there, measured uncompressed with the
-  indexes, and how the page should learn that limit waits in
-  [roadmaps/database-ceiling.md](../roadmaps/database-ceiling.md).
+  the free tier.
+
+  **The storage limit** (decided 2026-12-08: set, not asked of Atlas, so the
+  operator deployment holds no Atlas key). Atlas's free tier allows 0.5 GB of
+  documents measured uncompressed with their indexes, which its tier picker
+  calls 512 MB. The operator deployment is told the limit in
+  `OPERATOR_DATABASE_STORAGE_LIMIT_MB` (MB of 1,048,576 bytes), fed from
+  Terraform's `database_storage_limit_mb`, default 512, changed by hand in
+  the same edit as the tier, and null on a tier with no fixed ceiling, when
+  the page reads as it did before. The database tile measures `dbStats`'
+  `dataSize` plus `indexSize` — what Atlas counts — against it, rounded down
+  so it never reads 80% before the queue does; the headline says when that
+  figure's own pace, read off the `data_bytes` and `index_bytes` the job
+  runner keeps, reaches the limit. At 80% (`DATABASE_LIMIT_ATTENTION_FRACTION`
+  in `operator/reads.py`) the database is a row on the work queue, due now,
+  with the `database-limit` runbook: move the cluster to a larger tier and
+  change the variable in the same edit. Nothing pages. What Atlas does to a
+  free cluster past the limit is not on its limits page, which is why the
+  row comes at 80% rather than at the limit. A refused `dbStats` is said as
+  such and raises no row.
 - **Live health** (shipped 2026-11-14, stage 4 of what was
   roadmaps/backoffice.md), on Today, and in Capacity's instances and refused
   writes, through `GET /api/operator/health`: availability over the last day

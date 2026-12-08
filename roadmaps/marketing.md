@@ -89,11 +89,11 @@ out. What can be counted:
 ## A launch day is a load test
 
 The production database is on Atlas's free tier, 0.5 GB
-(`roadmaps/database-ceiling.md`), and Cloud Run scales to zero (#402). The back
+(docs/backoffice.md, *The storage limit*), and Cloud Run scales to zero (#402). The back
 office can slow sign-ups to a number an hour without a deploy (the `signups`
 control, `docs/backoffice.md`). Before a launch post: read Capacity, decide the
 number to slow sign-ups to if growth outruns the tier, and expect the first
-visitors after a quiet spell to wait for a cold start.
+visitors after a quiet spell to wait for a cold start. Capacity says how much of the 0.5 GB is used, and the queue has a row from 80%.
 
 ## Work
 
