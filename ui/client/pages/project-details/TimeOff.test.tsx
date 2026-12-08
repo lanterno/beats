@@ -316,7 +316,7 @@ describe("TimeOff", () => {
 		await userEvent.click(ask);
 		const dialog = screen.getByRole("dialog", { name: "Ask for time off" });
 		expect(dialog).toHaveTextContent(
-			"Your manager reads this note; the organisation's record never shows it.",
+			"Whoever decides it reads this note: an owner, an admin or your team's manager. The organisation's record never shows it.",
 		);
 		await userEvent.click(within(dialog).getByRole("button", { name: "Sick" }));
 		await userEvent.click(within(dialog).getByRole("checkbox", { name: "Half day" }));
