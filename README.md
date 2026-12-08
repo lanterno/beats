@@ -47,10 +47,11 @@ when you do your best work.
   app, idle time and context switches. Raw content never leaves your machine.
 - **Auto-timer and distraction shield.** It suggests a timer when you're clearly
   working, and gives you a nudge when you drift during one.
-- **An AI coach.** A morning brief and a chat that know your week, your flow and your
-  recovery.
-- **Body data.** Fitbit, Oura, HealthKit and Health Connect, with sleep set beside the
-  next day's flow, plus chronotype detection.
+- **An AI coach.** A morning brief and a chat that know your week and your flow.
+- **Body data, not yet.** Fitbit and Oura connect, but nothing fetches from them yet, and
+  the apps do not read HealthKit or Health Connect
+  ([roadmaps/biometric-sync.md](roadmaps/biometric-sync.md)). Chronotype detection works
+  from the daemon's flow scores.
 - **Insights.** Contribution heatmap, daily rhythm, streaks, tags derived from flow
   signals, monthly retrospectives and a year in review.
 - **Painted, not plain.** Two hours, afternoon and dusk: a sky over green hills
@@ -63,7 +64,7 @@ when you do your best work.
 | Surface | What it does |
 |---------|--------------|
 | **Web app** ([`ui/`](ui/)) | The full experience: projects, contracts, insights, coach, settings. Installable as a PWA, with an offline timer. |
-| **Desktop app** ([`companion/`](companion/)) | A native Mac window and menu bar item: the timer, flow, coach and body. Quick start, start the last project, stop and add to the note from any app, on keys you choose; a focus mode; and logging time you forgot. Also builds for iOS and Android, where it bridges HealthKit and Health Connect. |
+| **Desktop app** ([`companion/`](companion/)) | A native Mac window and menu bar item: the timer, flow, coach and body. Quick start, start the last project, stop and add to the note from any app, on keys you choose; a focus mode; and logging time you forgot. Also builds for iOS and Android. |
 | **Daemon** ([`daemon/`](daemon/)) | `beatsd`, which runs in the background on macOS and Linux to compute the Flow Score, plus a CLI to query it from the terminal. |
 | **VS Code** ([`integrations/vscode-beats/`](integrations/vscode-beats/)) | Tags flow windows with your repo, branch and language, and shows the live flow score in the status bar. |
 | **Wall clock** ([`wall-clock/`](wall-clock/)) | An ESP32 with LEDs and an e-ink display that shows the day's progress on the wall. |
