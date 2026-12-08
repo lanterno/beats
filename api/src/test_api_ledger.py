@@ -628,6 +628,7 @@ class TestAdjustmentsAPI:
             "kind": "delta",
             "hours": -4,
             "note": "paid",
+            "entered_by": None,
         }
         resp = client.get(f"/api/projects/{project['id']}/contract/week", headers=auth_headers)
         assert resp.status_code == 200, resp.text
@@ -652,6 +653,7 @@ class TestAdjustmentsAPI:
                 "hours": -4,
                 "note": "paid",
                 "applied": -4,
+                "entered_by": None,
             }
         ]
         assert ledger["ended_balance"] is None

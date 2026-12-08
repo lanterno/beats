@@ -1,7 +1,8 @@
 """The startup migrations: the one that gives every project a `kind`, the one
 that then clears the personal goal where the contract has replaced it, the one
 that moves a Sunday-stored plan to its Monday, the one that gives a connected
-assignment back the history it kept, and the one that dates pairing codes.
+assignment back the history it kept, the one that dates pairing codes, and the
+one that says who entered each balance adjustment.
 
 Documents are seeded raw through the synchronous test client and read back
 raw, because what is under test is the on-disk shape: which fields each pass
@@ -638,3 +639,78 @@ class TestDropErasedInviteesInvites:
         for oid in (kept, waiting, link):
             assert mongo.org_invites.find_one({"_id": oid}) is not None
         assert await drop_erased_invitees_invites(db) == 0
+
+
+class TestMarkEnteredAdjustments:
+    """An adjustment did not say who entered it, so the employer's write could
+    not tell the member's own from its own. The audit log has every
+    employer-entered one since stage 3; the rest are the member's."""
+
+    @pytest.fixture(autouse=True)
+    def _fresh_adjustments(self, mongo):
+        for name in ("balance_adjustments", "org_audit"):
+            mongo[name].delete_many({})
+
+    @staticmethod
+    def _adjustment(mongo, day: str, hours: float = -8, project: str = "p1") -> ObjectId:
+        return mongo.balance_adjustments.insert_one(
+            {"user_id": USER, "project_id": project, "date": day, "kind": "delta", "hours": hours}
+        ).inserted_id
+
+    @staticmethod
+    def _event(mongo, event: str, at: str, project: str = "p1", **details: Any) -> None:
+        mongo.org_audit.insert_one(
+            {
+                "organisation_id": "org",
+                "at": at,
+                "actor_user_id": "admin-1",
+                "event": event,
+                "subject_user_id": USER,
+                "project_id": project,
+                "details": details,
+            }
+        )
+
+    def _entered(self, mongo, day: str, at: str, project: str = "p1") -> None:
+        self._event(mongo, "adjustment.entered", at, project, date=day, kind="delta", hours=-8)
+
+    async def test_the_employers_are_marked_and_the_rest_are_the_members(self, db, mongo):
+        from beats.infrastructure.migrations import mark_entered_adjustments
+
+        theirs = self._adjustment(mongo, "2026-03-02")
+        own = self._adjustment(mongo, "2026-03-09", hours=4)
+        self._entered(mongo, "2026-03-02", "2026-03-10T09:00:00+00:00")
+
+        report = await mark_entered_adjustments(db)
+        assert (report.marked, report.own) == (1, 1)
+        assert mongo.balance_adjustments.find_one({"_id": theirs})["entered_by"] == "admin-1"
+        doc = mongo.balance_adjustments.find_one({"_id": own})
+        assert "entered_by" in doc
+        assert doc["entered_by"] is None
+        # Every document now has the field, so the next boot reads nothing.
+        again = await mark_entered_adjustments(db)
+        assert (again.marked, again.own) == (0, 0)
+
+    async def test_where_the_member_may_have_rewritten_it_it_stays_theirs(self, db, mongo):
+        """After the contract was handed back, or the project assigned anew,
+        the member could write on that day again; a document that no longer
+        has the event's hours is a rewrite. Either way it is left as theirs:
+        they can change one wrongly called theirs, never one wrongly called
+        the employer's."""
+        from beats.infrastructure.migrations import mark_entered_adjustments
+
+        released = self._adjustment(mongo, "2026-03-02", project="p-released")
+        self._entered(mongo, "2026-03-02", "2026-03-10T09:00:00+00:00", project="p-released")
+        self._event(mongo, "contract.released", "2026-03-11T09:00:00+00:00", "p-released")
+        rewritten = self._adjustment(mongo, "2026-03-02", hours=-2, project="p-rewritten")
+        self._entered(mongo, "2026-03-02", "2026-03-10T09:00:00+00:00", project="p-rewritten")
+        # An assignment before the entry let nothing be rewritten after it.
+        kept = self._adjustment(mongo, "2026-03-02", project="p-kept")
+        self._event(mongo, "project.assigned", "2026-03-01T09:00:00+00:00", "p-kept")
+        self._entered(mongo, "2026-03-02", "2026-03-10T09:00:00+00:00", project="p-kept")
+
+        report = await mark_entered_adjustments(db)
+        assert (report.marked, report.own) == (1, 2)
+        for oid in (released, rewritten):
+            assert mongo.balance_adjustments.find_one({"_id": oid})["entered_by"] is None
+        assert mongo.balance_adjustments.find_one({"_id": kept})["entered_by"] == "admin-1"

@@ -31,6 +31,7 @@ from organisation_helpers import (
     _record,
     _seeded_id,
     _submit,
+    _user_id,
 )
 
 
@@ -189,6 +190,134 @@ class TestManagedContracts:
             headers=member,
         )
         assert own.status_code == 201, own.text
+
+    @staticmethod
+    def _ledger_adjustments(client, member, project_id: str) -> list[dict]:
+        ledger = client.get(
+            f"/api/projects/{project_id}/ledger",
+            params={"tz": "UTC", "weeks": 104},
+            headers=member,
+        ).json()
+        return [a for w in ledger["weeks"] for a in w["adjustments"]]
+
+    def test_the_employer_never_replaces_the_members_own_adjustment(self, client, auth_headers):
+        """What the member wrote is theirs to change: the employer's write on
+        a day that holds the member's own adjustment is refused, and the
+        employer's own entry on another day is marked as the employer's and
+        replaced by its next write there."""
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        member_url = f"/api/projects/{project['id']}/adjustments"
+        base = f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}"
+        client.put(
+            f"/api/projects/{project['id']}/contract",
+            json={"terms": FULL_TIME, "opening_balance_hours": 2},
+            headers=member,
+        )
+        own = client.post(
+            member_url,
+            params={"tz": "UTC"},
+            json={"date": "2026-03-02", "kind": "delta", "hours": 4, "note": "mine"},
+            headers=member,
+        )
+        assert own.status_code == 201, own.text
+        assert own.json()["entered_by"] is None
+        taken = client.put(
+            f"{base}/contract", json={"contract": None, "managed": True}, headers=auth_headers
+        )
+        assert taken.status_code == 200, taken.text
+
+        refused = client.post(
+            f"{base}/adjustments",
+            json={"date": "2026-03-02", "kind": "reset", "hours": 0},
+            headers=auth_headers,
+        )
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "MEMBER_ADJUSTMENT"
+        [kept] = self._ledger_adjustments(client, member, project["id"])
+        assert (kept["id"], kept["hours"], kept["entered_by"]) == (own.json()["id"], 4, None)
+
+        admin_id = _user_id(client, auth_headers)
+        first = client.post(
+            f"{base}/adjustments",
+            json={"date": "2026-03-09", "kind": "delta", "hours": -8},
+            headers=auth_headers,
+        )
+        assert first.status_code == 201, first.text
+        assert first.json()["entered_by"] == admin_id
+        second = client.post(
+            f"{base}/adjustments",
+            json={"date": "2026-03-09", "kind": "delta", "hours": -6},
+            headers=auth_headers,
+        )
+        assert second.status_code == 201, second.text
+        assert second.json()["id"] == first.json()["id"]
+        by_day = {a["date"]: a for a in self._ledger_adjustments(client, member, project["id"])}
+        assert by_day["2026-03-09"]["hours"] == -6
+        assert by_day["2026-03-09"]["entered_by"] == admin_id
+
+    def test_under_management_the_member_changes_only_their_own(self, client, auth_headers):
+        """The member may change or delete the adjustment they wrote before
+        the contract was taken under management, but make no new one and
+        touch none the employer entered."""
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        member_url = f"/api/projects/{project['id']}/adjustments"
+        base = f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}"
+        client.put(
+            f"/api/projects/{project['id']}/contract",
+            json={"terms": FULL_TIME, "opening_balance_hours": 2},
+            headers=member,
+        )
+        own = client.post(
+            member_url,
+            params={"tz": "UTC"},
+            json={"date": "2026-03-02", "kind": "delta", "hours": 4},
+            headers=member,
+        ).json()
+        client.put(
+            f"{base}/contract", json={"contract": None, "managed": True}, headers=auth_headers
+        )
+        theirs = client.post(
+            f"{base}/adjustments",
+            json={"date": "2026-03-09", "kind": "delta", "hours": -8},
+            headers=auth_headers,
+        ).json()
+
+        changed = client.post(
+            member_url,
+            params={"tz": "UTC"},
+            json={"date": "2026-03-02", "kind": "delta", "hours": 3},
+            headers=member,
+        )
+        assert changed.status_code == 201, changed.text
+        assert (changed.json()["id"], changed.json()["hours"]) == (own["id"], 3)
+        assert changed.json()["entered_by"] is None
+
+        for refused in (
+            # A new one on an empty day.
+            client.post(
+                member_url,
+                params={"tz": "UTC"},
+                json={"date": "2026-03-16", "kind": "delta", "hours": 1},
+                headers=member,
+            ),
+            # The employer's, written over or deleted.
+            client.post(
+                member_url,
+                params={"tz": "UTC"},
+                json={"date": "2026-03-09", "kind": "delta", "hours": 1},
+                headers=member,
+            ),
+            client.delete(f"{member_url}/{theirs['id']}", headers=member),
+        ):
+            assert refused.status_code == 409, refused.text
+            assert refused.json()["code"] == "CONTRACT_MANAGED"
+
+        gone = client.delete(f"{member_url}/{own['id']}", headers=member)
+        assert gone.status_code == 204, gone.text
+        [left] = self._ledger_adjustments(client, member, project["id"])
+        assert (left["id"], left["hours"]) == (theirs["id"], -8)
 
     def test_an_unmanaged_assignment_takes_no_employer_adjustment(self, client, auth_headers):
         member = _new_user()

@@ -764,6 +764,20 @@ class TestErasure:
             headers=decider,
         )
         assert entered.status_code == 201, entered.text
+        # A balance adjustment they entered names them the same way.
+        base = f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}"
+        managed = client.put(
+            f"{base}/contract",
+            json={"contract": {"terms": FULL_TIME}, "managed": True},
+            headers=auth_headers,
+        )
+        assert managed.status_code == 200, managed.text
+        payout = client.post(
+            f"{base}/adjustments",
+            json={"date": "2026-03-02", "kind": "delta", "hours": -8},
+            headers=decider,
+        )
+        assert payout.status_code == 201, payout.text
         sheet = _submit(client, member, org["id"], project["id"], MONTH).json()
         assert (
             _decide_sheet(client, decider, org["id"], sheet["id"], approve=False).status_code == 200
@@ -825,6 +839,8 @@ class TestErasure:
         stamped = db.timeLogs.find_one({"_id": ObjectId(entered.json()["id"])})
         assert stamped["entered_by"].startswith("erased:")
         assert db.timeLogs.find_one({"_id": ObjectId(moved["id"])})["entered_by"] == "erased"
+        adjustment = db.balance_adjustments.find_one({"_id": ObjectId(payout.json()["id"])})
+        assert adjustment["entered_by"] == stamped["entered_by"]
         # The submit is the member's and the decision was the decider's;
         # only the latter is tombstoned.
         history = db.org_timesheets.find_one({})["history"]
