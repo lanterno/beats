@@ -7,6 +7,8 @@ import {
 	dailyCostByFamily,
 	familyOf,
 	growthCell,
+	limitCaption,
+	limitReach,
 	MODEL_FAMILIES,
 	moved,
 	sizeChart,
@@ -107,7 +109,11 @@ describe("sparkPoints", () => {
 });
 
 const MB = 1024 * 1024;
-const size = (day: string, mb: number) => ({ day, storage_bytes: Math.round(mb * MB) });
+const size = (day: string, mb: number) => ({
+	day,
+	storage_bytes: Math.round(mb * MB),
+	counted_bytes: Math.round(mb * MB),
+});
 const collection = (
 	name: string,
 	mb: number,
@@ -120,11 +126,19 @@ const collection = (
 	growth_bytes_a_month: growth.bytes ?? null,
 	growth_share_a_month: growth.share ?? null,
 });
-const growth = (since: string, until: string, change: number, perMonth: number) => ({
+const growth = (
+	since: string,
+	until: string,
+	change: number,
+	perMonth: number,
+	countedPerMonth = perMonth,
+) => ({
 	since,
 	until,
 	change_bytes: change,
 	bytes_a_month: perMonth,
+	counted_change_bytes: change,
+	counted_bytes_a_month: countedPerMonth,
 });
 
 describe("sizeHeadline", () => {
@@ -200,6 +214,131 @@ describe("sizeHeadline", () => {
 			NOON_14TH,
 		);
 		expect(yesterday.lead).not.toContain("last kept");
+	});
+});
+
+const LIMIT = 512 * MB;
+
+describe("limitCaption", () => {
+	it("says nothing without a limit set", () => {
+		expect(
+			limitCaption({ counted_bytes: 400 * MB, storage_limit_bytes: null, growth: null }),
+		).toBeNull();
+	});
+
+	// The queue's row comes at 80%: the tile must not say 80% before it does.
+	it("floors the share, and names what the limit counts", () => {
+		expect(
+			limitCaption({ counted_bytes: 0.7999 * LIMIT, storage_limit_bytes: LIMIT, growth: null }),
+		).toBe(
+			"79% of its 512 MB limit, counting 410 MB of documents uncompressed with their indexes.",
+		);
+	});
+
+	it("says a database past its limit is past it", () => {
+		expect(
+			limitCaption({ counted_bytes: 520 * MB, storage_limit_bytes: LIMIT, growth: null }),
+		).toBe("Past its 512 MB limit, counting 520 MB of documents uncompressed with their indexes.");
+	});
+
+	it("says the database would not say, rather than a figure", () => {
+		expect(limitCaption({ counted_bytes: null, storage_limit_bytes: LIMIT, growth: null })).toBe(
+			"The database didn't say how much of its 512 MB limit is used. That needs the dbStats action on the operator's database user.",
+		);
+	});
+});
+
+describe("limitReach", () => {
+	it("projects the limit at the pace of what it counts, not the size on disk", () => {
+		// 100 MB left at 10 MB a month uncompressed is 300 days; on disk the
+		// database grows 1 MB a month, which would say 2052.
+		const reach = limitReach(
+			{
+				counted_bytes: 412 * MB,
+				storage_limit_bytes: LIMIT,
+				growth: growth("2026-10-15", "2026-11-14", MB, MB, 10 * MB),
+			},
+			NOON_14TH,
+		);
+		expect(reach).toEqual({ kind: "on", day: "2027-09-10" });
+	});
+
+	it("says a database at or past its limit is past it, whatever the pace", () => {
+		expect(
+			limitReach({ counted_bytes: LIMIT, storage_limit_bytes: LIMIT, growth: null }, NOON_14TH),
+		).toEqual({ kind: "past" });
+	});
+
+	it("projects nothing without a limit, a figure, or a growing pace", () => {
+		const growing = growth("2026-10-15", "2026-11-14", MB, MB);
+		const at = (report: Parameters<typeof limitReach>[0]) => limitReach(report, NOON_14TH);
+		expect(at({ counted_bytes: MB, storage_limit_bytes: null, growth: growing })).toBeNull();
+		expect(at({ counted_bytes: null, storage_limit_bytes: LIMIT, growth: growing })).toBeNull();
+		expect(at({ counted_bytes: MB, storage_limit_bytes: LIMIT, growth: null })).toBeNull();
+		expect(
+			at({
+				counted_bytes: MB,
+				storage_limit_bytes: LIMIT,
+				growth: growth("2026-10-15", "2026-11-14", MB, MB, -MB),
+			}),
+		).toBeNull();
+	});
+});
+
+describe("sizeHeadline, with a storage limit", () => {
+	const base = { sizes: [], collections: [] };
+
+	it("says when the pace reaches the limit, and the figure the date is read off", () => {
+		const said = sizeHeadline(
+			{
+				...base,
+				growth: growth("2026-10-15", "2026-11-14", MB, MB, 10 * MB),
+				counted_bytes: 412 * MB,
+				storage_limit_bytes: LIMIT,
+			},
+			NOON_14TH,
+		);
+		expect(said.title).toBe(
+			"The database grows about 1 MB a month, and reaches its 512 MB storage limit around 10 September 2027.",
+		);
+		expect(said.lead).toBe(
+			"No collection grew. The limit counts the documents uncompressed with their indexes, 412 MB now and growing about 10 MB a month. Measured from 15 October to 14 November.",
+		);
+	});
+
+	it("leads with a limit that is passed, before or after there is a pace", () => {
+		const paced = sizeHeadline(
+			{
+				...base,
+				growth: growth("2026-10-15", "2026-11-14", MB, MB),
+				counted_bytes: 520 * MB,
+				storage_limit_bytes: LIMIT,
+			},
+			NOON_14TH,
+		);
+		expect(paced.title).toBe("The database is past its 512 MB storage limit.");
+		expect(paced.lead).toBe(
+			"The database grows about 1 MB a month. No collection grew. Measured from 15 October to 14 November.",
+		);
+		const unpaced = sizeHeadline(
+			{ ...base, growth: null, counted_bytes: 520 * MB, storage_limit_bytes: LIMIT },
+			NOON_14TH,
+		);
+		expect(unpaced.title).toBe("The database is past its 512 MB storage limit.");
+		expect(unpaced.lead).toMatch(/^The database takes up 0 B\. /);
+	});
+
+	it("reads as before when the pace is not growing towards it", () => {
+		const said = sizeHeadline(
+			{
+				...base,
+				growth: growth("2026-10-15", "2026-11-14", 0, 0),
+				counted_bytes: 412 * MB,
+				storage_limit_bytes: LIMIT,
+			},
+			NOON_14TH,
+		);
+		expect(said.title).toBe("The database has kept its size since 15 October.");
 	});
 });
 
