@@ -2249,6 +2249,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organisations/{organisation_id}/audit/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read My Audit
+         * @description The audit log's entries about the caller, newest first — the part of
+         *     "what Acme can see" that is what Acme did: time entered for them, their
+         *     contract written, their months and days off decided, their role changed.
+         *     Only entries whose subject is the caller, and of each only the details
+         *     that are theirs to read. Every role, and former members, as `/visible`.
+         */
+        get: operations["read_my_audit_api_organisations__organisation_id__audit_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organisations/{organisation_id}/close": {
         parameters: {
             query?: never;
@@ -5824,6 +5848,40 @@ export interface components {
             total_minutes: number;
             /** Warnings */
             warnings: string[];
+        };
+        /**
+         * MyAuditEventResponse
+         * @description One entry about the caller, as the caller reads it: no ids of anyone
+         *     else, the acting member by the name they joined under (which every
+         *     member already reads off `/members`, and on their own sheets and
+         *     requests as `decided_by_name`), and only the details a member may read
+         *     (`MEMBER_AUDIT_DETAILS`).
+         */
+        MyAuditEventResponse: {
+            /**
+             * Actor Kind
+             * @enum {string}
+             */
+            actor_kind: "member" | "system" | "operator";
+            /** Actor Name */
+            actor_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By You */
+            by_you: boolean;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Event */
+            event: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Project Name */
+            project_name: string | null;
         };
         /**
          * OrgProject
@@ -10914,6 +10972,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditEventResponse"][];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_my_audit_api_organisations__organisation_id__audit_me_get: {
+        parameters: {
+            query?: {
+                /** @description Only events before this instant; for paging. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAuditEventResponse"][];
                 };
             };
             /** @description Not found */

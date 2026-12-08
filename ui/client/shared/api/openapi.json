@@ -4791,6 +4791,83 @@
         "title": "MonthlyTotalsResponse",
         "type": "object"
       },
+      "MyAuditEventResponse": {
+        "description": "One entry about the caller, as the caller reads it: no ids of anyone\nelse, the acting member by the name they joined under (which every\nmember already reads off `/members`, and on their own sheets and\nrequests as `decided_by_name`), and only the details a member may read\n(`MEMBER_AUDIT_DETAILS`).",
+        "properties": {
+          "actor_kind": {
+            "enum": [
+              "member",
+              "system",
+              "operator"
+            ],
+            "title": "Actor Kind",
+            "type": "string"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by_you": {
+            "title": "By You",
+            "type": "boolean"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          }
+        },
+        "required": [
+          "at",
+          "event",
+          "actor_kind",
+          "by_you",
+          "actor_name",
+          "project_id",
+          "project_name",
+          "details"
+        ],
+        "title": "MyAuditEventResponse",
+        "type": "object"
+      },
       "OrgProject": {
         "description": "An organisation's project as the organisation sees it: the document's\nfields (`ORGANISATION_FIELDS`) and nothing personal, since the personal\nhalf is each member's own.",
         "properties": {
@@ -13223,6 +13300,87 @@
           }
         },
         "summary": "Read Audit",
+        "tags": [
+          "Employment"
+        ]
+      }
+    },
+    "/api/organisations/{organisation_id}/audit/me": {
+      "get": {
+        "description": "The audit log's entries about the caller, newest first \u2014 the part of\n\"what Acme can see\" that is what Acme did: time entered for them, their\ncontract written, their months and days off decided, their role changed.\nOnly entries whose subject is the caller, and of each only the details\nthat are theirs to read. Every role, and former members, as `/visible`.",
+        "operationId": "read_my_audit_api_organisations__organisation_id__audit_me_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only events before this instant; for paging.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only events before this instant; for paging.",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyAuditEventResponse"
+                  },
+                  "title": "Response Read My Audit Api Organisations  Organisation Id  Audit Me Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read My Audit",
         "tags": [
           "Employment"
         ]
