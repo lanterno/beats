@@ -155,6 +155,14 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		to: (row) => `/accounts/${row.subject_id}`,
 		runbook: "coach-cap",
 	},
+	database_near_storage_limit: {
+		title: () => "The database has used 80% of its storage limit",
+		label: "Capacity",
+		why: "Atlas counts the documents uncompressed with their indexes against the cluster's limit, and does not say what a free cluster does once it is past it. Move to a larger tier before then.",
+		next: "Open capacity and cost",
+		to: () => "/capacity",
+		runbook: "database-limit",
+	},
 };
 
 /** How many things are waiting: one a row, as the queue lists them. The

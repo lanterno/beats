@@ -18,6 +18,7 @@ import {
 	coachMonth,
 	dailyCostByFamily,
 	growthCell,
+	limitCaption,
 	longDay,
 	moved,
 	sizeChart,
@@ -72,10 +73,18 @@ function Spark({ values, said }: { values: number[]; said: string }) {
 	);
 }
 
+/**
+ * The database's size on disk, and — with a storage limit set — how much of
+ * the limit is used, measured as the limit counts it: the documents
+ * uncompressed with their indexes, which reads higher than the size on disk.
+ */
 function DatabaseTile({ report, stored }: { report: CapacityReport; stored: number }) {
 	const sizes = report.sizes ?? [];
 	const indexed = report.collections.reduce((sum, c) => sum + c.index_bytes, 0);
 	const first = sizes[0];
+	const limit = report.storage_limit_bytes;
+	const counted = report.counted_bytes;
+	const used = limitCaption(report);
 	return (
 		<Tile label="Database" value={formatBytes(stored)}>
 			{sizes.length > 1 && first ? (
@@ -86,6 +95,14 @@ function DatabaseTile({ report, stored }: { report: CapacityReport; stored: numb
 			) : null}
 			{report.growth ? <p className={caption}>{moved(report.growth)}</p> : null}
 			<p className={caption}>Plus {formatBytes(indexed)} in indexes.</p>
+			{limit && counted !== null && counted !== undefined ? (
+				<Meter
+					value={counted}
+					max={limit}
+					label={`Storage limit: ${formatBytes(counted)} of ${formatBytes(limit)} used`}
+				/>
+			) : null}
+			{used ? <p className={caption}>{used}</p> : null}
 		</Tile>
 	);
 }

@@ -83,6 +83,18 @@ export const RUNBOOKS: Runbook[] = [
 		],
 	},
 	{
+		id: "database-limit",
+		title: "The database is near its storage limit",
+		reviewed_on: "2026-12-08",
+		about:
+			"What Atlas counts against the cluster's storage limit — the documents uncompressed, plus their indexes — has reached 80% of the limit the operator deployment is told. The cluster is resized by hand, so nothing grows it for you.",
+		steps: [
+			"Open Capacity and cost. The database tile says how much of the limit is used, the headline says when the pace reaches it, and the collections say which one is growing.",
+			"If one collection grows out of proportion, find out why before paying for room: Trust and safety shows the accounts furthest from the median.",
+			"Otherwise move the cluster to a larger tier in Atlas. In the same change set database_storage_limit_mb in the tfvars to the new tier's limit, or to null on a dedicated tier with no fixed ceiling, and deploy: until then the page measures against the old one.",
+		],
+	},
+	{
 		id: "organisation-waiting",
 		title: "An organisation is sitting on approvals or absence requests",
 		reviewed_on: "2026-11-14",

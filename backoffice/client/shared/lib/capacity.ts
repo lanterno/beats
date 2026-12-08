@@ -135,18 +135,77 @@ const daysBetween = (from: string, to: string): number =>
 const nextDay = (day: string): string =>
 	new Date(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 
+// ── The storage limit ───────────────────────────────────────────────────
+
+/** What the page reads to measure the database against its storage limit. */
+type Limited = Pick<CapacityReport, "counted_bytes" | "storage_limit_bytes" | "growth">;
+
+const DATE = new Intl.DateTimeFormat("en-GB", {
+	day: "numeric",
+	month: "long",
+	year: "numeric",
+	timeZone: "UTC",
+});
+
+/**
+ * When the database reaches its storage limit: already past it, on a day
+ * at the pace of what the limit counts (the documents uncompressed with
+ * their indexes, never the size on disk, which reads lower), or null — no
+ * limit set, a database that would not say, or a pace that is not growing.
+ */
+export function limitReach(
+	report: Limited,
+	now: Date,
+): { kind: "past" } | { kind: "on"; day: string } | null {
+	const limit = report.storage_limit_bytes;
+	const counted = report.counted_bytes;
+	if (!limit || counted === null || counted === undefined) return null;
+	if (counted >= limit) return { kind: "past" };
+	const pace = report.growth?.counted_bytes_a_month ?? 0;
+	if (pace <= 0) return null;
+	const days = ((limit - counted) / pace) * 30;
+	return { kind: "on", day: new Date(now.getTime() + days * DAY_MS).toISOString().slice(0, 10) };
+}
+
+/**
+ * The database tile's line under its meter: how much of the limit is used,
+ * floored so it never reads 80% before the queue's row does; that the
+ * database would not say, rather than a figure; or null with no limit set.
+ */
+export function limitCaption(report: Limited): string | null {
+	const limit = report.storage_limit_bytes;
+	if (!limit) return null;
+	const counted = report.counted_bytes;
+	if (counted === null || counted === undefined) {
+		return `The database didn't say how much of its ${formatBytes(limit)} limit is used. That needs the dbStats action on the operator's database user.`;
+	}
+	const share = counted >= limit ? "Past" : `${Math.floor((counted / limit) * 100)}% of`;
+	return `${share} its ${formatBytes(limit)} limit, counting ${formatBytes(counted)} of documents uncompressed with their indexes.`;
+}
+
 /**
  * The page's title and lead: the pace in a sentence once the API has read
  * one, and before that where the database stands and when the pace will
- * show — never a pace made up from a single size.
+ * show — never a pace made up from a single size. With a storage limit set,
+ * the title says when the pace reaches it, or that the database is past it.
  */
 export function sizeHeadline(
-	report: Pick<CapacityReport, "sizes" | "growth" | "collections">,
+	report: Pick<CapacityReport, "sizes" | "growth" | "collections"> & Partial<Limited>,
 	now: Date,
 ): { title: string; lead: string } {
 	const collections = [...report.collections].sort((a, b) => b.storage_bytes - a.storage_bytes);
 	const stored = collections.reduce((sum, c) => sum + c.storage_bytes, 0);
 	const growth = report.growth;
+	const reach = limitReach(
+		{
+			counted_bytes: report.counted_bytes,
+			storage_limit_bytes: report.storage_limit_bytes,
+			growth,
+		},
+		now,
+	);
+	const limit = formatBytes(report.storage_limit_bytes ?? 0);
+	const past = `The database is past its ${limit} storage limit.`;
 	if (!growth) {
 		const largest = collections[0];
 		const where = largest
@@ -156,15 +215,30 @@ export function sizeHeadline(
 		const when = first
 			? `Sizes are kept once a day from ${longDay(first.day)}; the pace shows from ${longDay(nextDay(first.day))}, once there are two to compare.`
 			: "The job runner keeps the database's size once a day from its next run; the pace shows the day after, once there are two to compare.";
-		return { title: `The database takes up ${formatBytes(stored)}.`, lead: `${where} ${when}` };
+		const takes = `The database takes up ${formatBytes(stored)}.`;
+		return reach?.kind === "past"
+			? { title: past, lead: `${takes} ${where} ${when}` }
+			: { title: takes, lead: `${where} ${when}` };
 	}
 	const pace = growth.bytes_a_month;
-	const title =
+	const paced =
 		pace > 0
 			? `The database grows about ${formatBytes(pace)} a month.`
 			: pace < 0
 				? `The database shrinks about ${formatBytes(-pace)} a month.`
 				: `The database has kept its size since ${longDay(growth.since)}.`;
+	const title =
+		reach?.kind === "past"
+			? past
+			: reach?.kind === "on"
+				? `${paced.slice(0, -1)}, and reaches its ${limit} storage limit around ${DATE.format(new Date(`${reach.day}T00:00:00Z`))}.`
+				: paced;
+	// The date is read off what the limit counts, which grows at a pace of
+	// its own: say so, or the title's two figures would not add up.
+	const counts =
+		reach?.kind === "on"
+			? ` The limit counts the documents uncompressed with their indexes, ${formatBytes(report.counted_bytes ?? 0)} now and growing about ${formatBytes(growth.counted_bytes_a_month)} a month.`
+			: "";
 	const fastest = collections
 		.filter((c) => (c.growth_bytes_a_month ?? 0) > 0)
 		.sort((a, b) => (b.growth_bytes_a_month ?? 0) - (a.growth_bytes_a_month ?? 0))[0];
@@ -181,7 +255,9 @@ export function sizeHeadline(
 		daysBetween(growth.until, today) > 1
 			? ` The job runner last kept a size on ${longDay(growth.until)}.`
 			: "";
-	return { title, lead: `${who} ${over}${stale}` };
+	// Past the limit, the title says so and the pace leads the rest.
+	const first = reach?.kind === "past" ? `${paced} ` : "";
+	return { title, lead: `${first}${who}${counts} ${over}${stale}` };
 }
 
 /** What the database moved over the pace's days, for the tile under its size. */
