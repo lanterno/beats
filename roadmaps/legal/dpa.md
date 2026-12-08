@@ -52,19 +52,40 @@ product's main privacy property, and it narrows the controller's risk.
 
 - Process only on documented instruction — here, the product's documented
   reads and writes; anything beyond them is a new instruction in writing.
+- The operator acts inside an organisation only when it has no owner and a
+  member asks by mail: granting the owner role to the requester (only if
+  they hold the highest role among its active members), starting, moving
+  or cancelling a closing notice, and deleting the organisation once the
+  notice has run. It also runs the retention purge (section 3), for any
+  organisation. Each act is in the organisation's audit log, marked as
+  LifePete's rather than a person's (docs/backoffice.md; docs/organisations.md,
+  decisions 10 and 31). [Counsel: whether a member's request is the
+  controller's instruction.]
 - Confidentiality: [who has access at the operator; today a single
-  operator, which PRIVACY.md states outright — keep the DPA as honest].
+  operator, which PRIVACY.md states outright — keep the DPA as honest. It
+  covers anyone on the control plane's allowlist, which is the operator
+  today and could later name others (docs/backoffice.md)].
 - Security (art. 32): [reference a TOMs annex: passkey (WebAuthn) sign-in —
   lifepete.com configures no single sign-on provider, and SSO per
   organisation is not built (#342); per-user scoping at the query layer;
   the organisation wall as a separate code path; encrypted transit;
   provider-managed encryption at rest; the organisation's audit log of the
-  acts inside it (docs/organisations.md, decision 12), which does not
-  record the operator's own reads of the database; open source as
-  auditability].
+  acts inside it (docs/organisations.md, decision 12), which records the
+  operator's acts in it, marked as LifePete's, but no reads, neither the
+  controller's nor the operator's; the operator's control plane, a second
+  deployment behind Google's Identity-Aware Proxy with an allowlist and
+  database users of its own, which reads only operational metadata: an
+  organisation's name and settings, how many members hold each role, and
+  its audit events without their details, never entries, notes or the
+  roster (docs/backoffice.md); open source as auditability].
 - Sub-processors (art. 28(2), general authorisation + notice):
-  - Google Cloud (API hosting: Cloud Run in europe-west1, Belgium; its
-    request logs in Cloud Logging, whose buckets are `global`)
+  - Google Cloud (API and control-plane hosting: Cloud Run in
+    europe-west1, Belgium; request logs in Cloud Logging, kept 30 days,
+    whose buckets are `global`. Each logged request holds the visitor's IP
+    address, the full URL, which on an organisation's routes carries the
+    organisation's, a project's and a member's ids, and the user agent; a
+    few of the API's own lines name an account id, such as a refused write
+    over the limit and an erasure — PRIVACY.md § Logs)
   - MongoDB Atlas on Google Cloud (the database, europe-west1 —
     api/README.md § Infrastructure)
   - Google Firebase (web app hosting)
@@ -74,10 +95,16 @@ product's main privacy property, and it narrows the controller's risk.
     organisation's projects among them with their notes, and the week and
     balance of a day-job contract held on one of its projects
     (`coach/context.py`). Those rows are also the controller's record.
-    [Counsel: whether this makes Anthropic a sub-processor of the
-    controller's data, or the member's own use of their own data; the
-    product alternative is to leave stamped rows out of what the coach
-    reads.]
+    A memory rewrite reads the same sessions. [Counsel: whether this
+    makes Anthropic a sub-processor of the controller's data, or the
+    member's own use of their own data; the product alternative is to
+    leave stamped rows out of what the coach reads.]
+  - The same kind of crossing, at the member's own choice: a webhook the
+    member sets up fires on every timer start and stop, the
+    organisation's projects included: the project's id, its name on a
+    start, the session's id, and its duration on a stop, sent to an
+    address the member chose
+    (PRIVACY.md § Integrations). [Counsel: as for Anthropic.]
 - Assistance with data-subject rights: a member reads the controller's
   record of them a month at a time on the "What [Organisation] can see"
   page (the record's own read narrowed to them, with a CSV), and reads
@@ -89,9 +116,12 @@ product's main privacy property, and it narrows the controller's risk.
   their rows under a tombstone (section 3). Those requests go to the
   controller, which answers from its own reads; any further assistance
   from the processor is [per counsel]. A member corrects their own
-  entries, before and after leaving, until a month is approved; inside an
-  approved month the controller reopens it first (docs/organisations.md,
-  decisions 19 and 23).
+  entries while they are a member, until a month is approved; inside an
+  approved month the controller reopens it first. After leaving, their
+  rows are a read-only archive that neither they nor the controller can
+  change: the controller can only add time for a current member, and
+  never edits an entry (docs/organisations.md, decisions 9, 19, 23 and
+  24). [Counsel: how a former member's right to rectification is met.]
 - Breach notice to the controller without undue delay: [hours] from
   awareness.
 - Audits: for an open-source product, the code and this documentation are
@@ -104,10 +134,13 @@ product's main privacy property, and it narrows the controller's risk.
   setting, never below the statutory floor of its country — e.g. four
   years in Spain (art. 34.9 ET), two in Germany (§16(2) ArbZG) — and four
   years by default (docs/organisations.md, decision 30). At expiry a
-  living member's rows lose the organisation's stamp and stay the
-  member's own; only a deleted account's tombstoned rows are deleted.
-  Nothing applies expiry on a schedule: the operator runs the purge by
-  hand, and during the beta nobody does, so a record can outlive its
+  living member's entries and absences lose the organisation's stamp and
+  stay the member's own, and a deleted account's tombstoned rows are
+  deleted. For everyone, the timesheets of months wholly past the period,
+  decided absence requests and audit entries older than it are deleted
+  too. Nothing applies expiry on a schedule: the operator starts the
+  purge, for one organisation or all, from the control plane or a script,
+  and it runs a day later; until it is run, a record can outlive its
   period.
 - A member's account deletion does not delete the controller's record:
   their entries and absences, the contract and adjustments behind a
@@ -115,7 +148,8 @@ product's main privacy property, and it narrows the controller's risk.
   entries naming them survive under a tombstone id that no account has,
   with the roster's name, email and role. Nothing else of the member's
   account does: the notes on those absences and adjustments, their absence
-  and join requests and their place in teams go with it. What survives
+  and join requests, the invitation they accepted, with the address it
+  named, and their place in teams go with it. What survives
   goes row by row as each passes the retention period above, when the
   operator runs the retention purge — the name, email and contract with
   the last row — or all at once when the organisation is deleted (below)
@@ -126,8 +160,13 @@ product's main privacy property, and it narrows the controller's risk.
   organisation runs on notice of at least 30 days (60 by default), during
   which tracking carries on and the controller takes its final
   `record.csv` and `compliance.csv`: that export is the copy which
-  survives, and the processor keeps nothing for the rest of the statutory
-  period. From the closing day, deletion hands each member a personal
+  survives, and the processor keeps none of the record for the rest of
+  the statutory period: its own audit of the deletion holds the
+  organisation's id and counts, never content, and the request logs above
+  age out in 30 days. Nothing deletes an organisation when its closing
+  day passes: from that day an owner can delete it (or the operator, on
+  a member's request, when no owner is left), and until someone does, the
+  organisation and its record stay as they are. Deletion hands each member a personal
   copy of every project they hold rows or a contract on, their rows moved
   onto it and no longer anybody's record (the member's own data from then
   on, outside this agreement, as in section 1), then erases everything
@@ -147,3 +186,9 @@ product's main privacy property, and it narrows the controller's risk.
   cannot be claimed while the coach reads them.
 - Whether the operator's single-operator honesty (PRIVACY.md) needs a
   matching confidentiality undertaking in here.
+- Backups. Whether the database provider's backups or snapshots keep
+  deleted and erased rows, and for how long, is not set or documented in
+  this repository; every deletion promise in section 3 depends on it.
+- The operator's mail. Requests about an organisation with no owner, and
+  erasure requests, arrive by mail at the address PRIVACY.md names, which
+  Proton hosts: whether that makes the mail provider a sub-processor.

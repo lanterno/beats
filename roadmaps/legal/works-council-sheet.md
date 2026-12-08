@@ -1,6 +1,6 @@
 # What LifePete records — one page for the works council
 
-> **Draft** (#352). Facts verified 2026-10; have counsel review before it is
+> **Draft** (#352). Product facts re-read against the code 2026-12-08; have counsel review before it is
 > handed to a customer. Every claim below is checkable against the running
 > product and the open source code, which is the point of it.
 
@@ -11,25 +11,33 @@ can check it rather than trust it.
 
 ## What the employer sees, in full
 
-On **its own projects only**: each entry's start, end, duration and note
-(each input that writes a note says the employer can read it); absences as
-date, type (vacation, sick or other) and whole or half day; the contract a
-member holds on one of its projects — its dated terms, holiday region, the
-company holidays it adds and the public holidays it does not give, opening
-balance, end date and vacation entitlement — and its balance; each
+On **its own projects only**: the project itself (name, description,
+colour, category and linked GitHub repository, which on a project the
+employee connected are what the employee had given it); each entry's start,
+end, duration and note (the web app and the companion say so at the note's
+input, and `beatsd note` says so when it writes one); absences as date, type
+(vacation, sick or other) and whole or half day; the contract a member holds
+on one of its projects — its dated terms with any note on each, holiday
+region, the company holidays it adds with their names and the public
+holidays it does not give, opening balance, end date and vacation
+entitlement — and its balance; each
 timesheet's status and history, who acted at each step and any reason given,
 and the figures frozen when it is approved; a request for a day off, with
 the note addressed to whoever decides it; and, derived from the entries on
 every read, each day's first start, last end, breaks and total on each
 project, and the day's compliance warnings. Of each member: the name and
-email address they joined under, their role and teams, and the day they
-joined. And an audit log of who did what in the organisation, and when. That
-is the entire list.
+email address they joined under, their role and teams, the day they
+joined, and which of its projects they are on and since when. Of people who
+are not members yet, to admins: the name and address of anyone who asks to
+join, and the addresses it invited. And an audit log of who did what in the
+organisation, and when. That is the entire list.
 
 Inside the organisation, owners and admins read all of it. A manager reads
 the same for the members of their teams only, and not the audit log. A
 viewer reads everyone's entries, absences, balances, timesheets and
-compliance figures, but no contract's terms, no request and no audit log.
+compliance figures, but no contract's terms beyond the opening balance that
+is one of a balance's four figures, no request and no audit log. Managers
+and viewers also see every team and who is in it.
 Any member can read the others' names, addresses, roles and joining days.
 
 ## What the employer can never see
@@ -43,8 +51,10 @@ Any member can read the others' names, addresses, roles and joining days.
 - The personal tracker's own data: flow scores, tags, insights, biometrics,
   calendar, the coach, and what the optional `beatsd` daemon samples on the
   person's own computer for their flow score — which app was in front,
-  which repository was open, idle time, and a count of keyboard and mouse
-  events, never which keys. It is collected for the person alone, also
+  which repository, branch and language the editor had open, how often the
+  app changed, when a distracting app was opened during a timer, idle time,
+  and a count of keyboard and mouse events, never which keys. It is
+  collected for the person alone, also
   while a timer runs on the employer's project, and never crosses; no admin
   setting changes this.
 - Personal projects, or that they exist.
@@ -57,14 +67,18 @@ data, not a description of it.
 ## The four rules the code keeps
 
 1. One person, one account, one timeline — joining never creates a work
-   account, leaving loses nothing personal.
+   account; leaving touches nothing on personal projects, and the employee
+   keeps a read-only copy of their entries and absences on the employer's
+   projects (their contract and balance there stay with the ended
+   assignment).
 2. Every project has exactly one owner; what anyone sees follows from that.
 3. Hours, not the person (the lists above).
 4. Nothing is retroactive without consent — connecting an existing project
    shares its entries and absences only from a day the employee chooses.
-   A contract on it crosses whole, every term back to its start and the
-   opening balance included, and its running balance is withheld while an
-   entry or absence from before that day would be in it.
+   A contract on it crosses whole: every term back to its start, the
+   opening balance, and its balance adjustments as one sum. Its running
+   balance is withheld as long as any entry or absence on the project was
+   kept back.
 
 ## Why this satisfies the law — and the council
 
@@ -73,17 +87,23 @@ data, not a description of it.
   record and compliance export are exactly that shape (per member, project
   and day: first start, last end, breaks, total, with rest-period and
   maximum-hours warnings judged over the member's whole day on the
-  employer's projects and derived on every read).
+  employer's projects and derived on every read; rest is judged within the
+  month exported, so the night across a month's end is not checked).
 - **BAG 1 ABR 22/21 (2022)**: German employers must already record working
   time; the works council co-determines **how**. Germany's reform
   (electronic recording) is still a ministry draft as of October 2026; it
-  keeps the two-year retention of §16(2) ArbZG and LifePete already
-  satisfies its electronic, same-day shape.
+  keeps the two-year retention of §16(2) ArbZG. LifePete records
+  electronically, by a running timer or by hand; nothing forces an entry to
+  be made on the day, and the record does not show when an entry was
+  written. Only approving a month stops further changes.
 - **§87(1) Nr. 6 BetrVG** applies to systems that *could* monitor
   behaviour. LifePete is designed so the capability is absent, not merely
   unused: the surveillance signals are never written where an employer can
-  query them, and the read that serves employers is a separate, narrow
-  code path (`/record`) that a council's technical adviser can read.
+  query them, and the reads that serve employers are separate and narrow:
+  one reader for the working-time record (`MongoOrganisationRecords`,
+  behind `/record`), and the organisation's own collections for contracts,
+  timesheets, requests, members and the audit log. A council's technical
+  adviser can read them all.
 - **Approved months freeze**: once a timesheet is approved, every write
   dated inside the month (an entry, an absence, an adjustment, the
   employer's own) is refused until a recorded, reasoned reopen. A change
@@ -92,7 +112,7 @@ data, not a description of it.
   stay the record, and it is marked as changed since approval when the
   new terms can move it. An approved month cannot drift silently. Every
   employer-side act (contract changes, approvals, reopens, admin-entered
-  time) is in an audit log.
+  time) is in an audit log. Reading or exporting the record is not logged.
 - **Retention**: Spain requires four years (art. 34.9 ET; a missing or
   incorrect register is a serious infringement, LISOS art. 7.5, fined
   €751–7,500 under art. 40.1.b — the "€10,000 per worker" figure sometimes
@@ -101,13 +121,18 @@ data, not a description of it.
   the organisation's setting: four years by default, never less than its
   country's statutory period. In Germany that floor is two years, so a
   German employer keeps four unless it lowers the setting — a figure the
-  council may want to agree. Nothing deletes on a schedule: expiry is
-  applied by a script the operator runs, and during the beta nobody runs it.
+  council may want to agree. Nothing deletes on a schedule: expiry is an
+  act the operator starts by hand. It takes the employer's stamp off a
+  current employee's entries and absences, which stay theirs, and deletes
+  the rows kept for deleted accounts, the timesheets of months wholly past
+  the period, decided requests and older audit entries.
   The employee's departure or account deletion does not destroy the record,
   nor extend what the employer sees. The employer can delete it by closing
   the organisation, after at least 30 days' notice every member sees: each
   member keeps their own entries, and the exports taken during the notice
-  are the copy of the record that survives.
+  are the copy of the record that survives. If no owner is left, LifePete's
+  operator does this only when the members ask, on the same notice, and the
+  act is in the organisation's audit log as LifePete's.
 
 ## The line not crossed
 

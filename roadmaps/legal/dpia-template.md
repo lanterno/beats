@@ -27,13 +27,17 @@
   organisation's. Nothing bounds that day but today, so it may lie before
   they joined (docs/organisations.md, rule 4 and decision 8). Entries and
   absences before it stay theirs alone; a contract on the project is
-  shared with it, terms included (decision 32). This history reaches the
+  shared with it, terms included (decision 32), and its balance is
+  withheld from the record while any history before that day is kept
+  back (decision 16). The project itself (its name, description, colour,
+  category and linked GitHub repository) becomes the organisation's. This history reaches the
   organisation by the member's choice. [counsel: the basis for history
   from before the membership.]
 - **Categories of data**: per member, on the organisation's projects
   only — entry start/end/duration/note, and who entered an entry when a
   decider did; absence date, type (`vacation`, `sick` or `other`), half
-  day; the contract (its dated terms, holiday region, company holidays
+  day; the contract (its dated terms, each with the member's note if
+  they wrote one, holiday region, company holidays
   with their names, the region's public holidays it does not give,
   opening balance, end date and vacation entitlement), its balance and
   the adjustments behind it; absence requests (date, type, half day, the
@@ -53,11 +57,17 @@
   22). [counsel: whether a `sick` absence is data concerning health
   under art. 9 GDPR (cf. CJEU C-101/01 *Lindqvist*), and if so the art.
   9(2) exception relied on under national law.] No location, no device
-  telemetry, no app or website activity, no health readings (the product
-  holds sleep, heart-rate variability, resting heart rate, readiness,
-  steps and workouts from a connected health source for the person's own
-  use; it is structurally unavailable to the organisation — document
-  this as a mitigating design fact, not a policy).
+  telemetry, no app or website activity, no health readings. For the
+  person's own use, and structurally unavailable to the organisation —
+  document this as a mitigating design fact, not a policy — the product
+  keeps, from the optional daemon and editor extension, which app was in
+  front each minute, idle time, app switches, flow scores and the
+  repository, branch and language worked in; and it has a place for
+  sleep, heart-rate variability, resting heart rate, readiness, steps
+  and workouts, though no LifePete app or integration fills it yet. The
+  phone and Mac apps keep an offline copy on the device (the last 14
+  days of sessions with their notes, each day job's weeks and balance),
+  deleted on unpairing (PRIVACY.md, The apps).
 - **Data subjects**: [employees / contractors assigned to projects]; those
   who run the organisation (owners, admins, managers, viewers), who may
   hold no assignment; former members, those who deleted their account
@@ -85,7 +95,12 @@
   Google receives a member's IP address whenever their browser fetches
   them: the first time they open it, and again once its cached copy has
   run out; the phone and Mac apps fetch the same typefaces from Google
-  the first time they open (PRIVACY.md, The website; The apps).
+  the first time they open (PRIVACY.md, The website; The apps). Every
+  page of the web app also fetches the public status file from Google
+  Cloud Storage once a minute, and the signed-out home page counts visits
+  with Cloudflare Web Analytics and asks GitHub's API for the project's
+  figures. The host logs every request (IP address, full URL, user
+  agent) for 30 days (PRIVACY.md, Logs).
 - **Retention**: the organisation's own setting, counted from each
   record's date and never below the floor of its country (section 3):
   [4 years (ES, art. 34.9 ET) / 2 years (DE, §16(2) ArbZG) / other]. Left
@@ -97,7 +112,8 @@
   with the address they name, join requests, teams, and each member's
   assignment with the contract on it. A deleted account's membership and
   assignment go once its last row has expired (section 3), and its join
-  requests when the account is erased.
+  requests, absence requests and accepted invitations when the account is
+  erased.
 
 ## 2. Necessity and proportionality
 
@@ -131,22 +147,25 @@
   to the contract's terms, dated inside no month, is not refused: it
   marks the approved months it moves, which stay locked on their frozen
   figures (docs/organisations.md, decision 23). Until a month is
-  approved, its entries are the member's to correct, before and after
-  leaving, and those edits are not in the audit log (decision 19).
-  Employer-side acts are in an audit log the works council can ask
-  about.
+  approved, a member can correct their entries in it, and those edits are
+  not in the audit log (decision 19). Once they leave, those rows are
+  read-only to them, and nobody in the organisation can change them
+  either: it can add time only for a current member, and edits no entry
+  (decision 24). [counsel: how a former member's right to rectification
+  is met.] Employer-side acts, and LifePete's acts on the organisation,
+  are in an audit log the works council can ask about.
 
 ## 3. Risks, and the measures against them
 
 | Risk | Likelihood / severity | Measures |
 |---|---|---|
-| Function creep: the record becomes behaviour monitoring | The classic risk of time tracking | The monitoring signals are never written where the organisation can query them; the employer read is one narrow code path; open source makes the claim checkable; AI-Act art. 5(1)(f) emotion inference is structurally impossible on employer-visible data |
-| A member's personal life leaks through a note | Possible, self-inflicted | Every input whose note someone in the organisation reads says so on the input itself: the session editor ("[organisation] can read this note", following the project picked) and the request for time off ("Your manager reads this note; the organisation's record never shows it"). Any surface that brings back a note input ships with the same marker (docs/organisations.md, decision 1) |
+| Function creep: the record becomes behaviour monitoring | The classic risk of time tracking | The daemon's readings are stored under the person's account, where no organisation read reaches. The tags derived from them (repository and language names) sit on the entry itself, but the organisation's read returns only start, end, duration and note, and an entry kept after erasure loses them. The employer's read of the record is one narrow code path; open source makes the claim checkable; AI-Act art. 5(1)(f) emotion inference is structurally impossible on employer-visible data |
+| A member's personal life leaks through a note | Possible, self-inflicted | The session editor and the Mac app's quick note say "[organisation] can read this note", following the project picked; `beatsd note` says so after writing one; the request for time off says "Your manager reads this note; the organisation's record never shows it", though owners and admins read it too. Not marked: a contract term's note and a company holiday's name, which deciders read with the contract. Any surface that brings back a note input ships with the same marker (docs/organisations.md, decision 1) |
 | Access beyond need inside the organisation | [org-specific] | Roles: managers scoped to their teams; viewers read-only; money (when it exists) read by owners and admins only, a capability of their role rather than a permission of its own (#340); [the organisation's own role assignments here] |
-| Record manipulation before an inspection | Low | Frozen months, reasoned reopens, and an audit log of acts inside the organisation. Not covered: a month not yet approved, which the member can change without a trace (docs/organisations.md, decision 19), and a decider approving their own timesheet or absence request (decision 33). [How promptly the organisation approves each month.] |
-| Unlawful retention beyond the statutory period | [org-specific] | A retention period is refused below the floor of the organisation's country, the one holiday country in its settings (Spain 4 years, Germany 2, France and the Netherlands 1, Austria 1 [counsel: §26 AZG names no retention period; the year is the limitation period for administrative penalties], Poland 10; an unknown or unset country gets 4). Every floor, Poland's included, is counted from each record's own date [counsel: art. 94 pkt 9b Kodeks pracy counts Poland's ten years from the end of the calendar year in which the employment ended]. A period never set is four years or the floor, whichever is longer. Expiry removes the organisation's record, not the person: a living member's entries and absences lose the stamp and are theirs alone. What is deleted is what existed only for the record: a deleted account's rows under its tombstone, then its membership (name, email) and assignment (contract) once none of those rows is left; timesheets for months wholly before the cutoff, frozen figures with them; decided absence requests dated before it; and audit events older than it. The purge is an operator-run script, audited with counts and no data; nothing schedules it, so nothing auto-deletes during the beta |
+| Record manipulation before an inspection | Low | Frozen months, reasoned reopens, and an audit log of acts inside the organisation. Not covered: a month not yet approved, which the member can change without a trace while they are a member (docs/organisations.md, decision 19), and a decider approving their own timesheet or absence request (decision 33). [How promptly the organisation approves each month.] |
+| Unlawful retention beyond the statutory period | [org-specific] | A retention period is refused below the floor of the organisation's country, the one holiday country in its settings (Spain 4 years, Germany 2, France and the Netherlands 1, Austria 1 [counsel: §26 AZG names no retention period; the year is the limitation period for administrative penalties], Poland 10; an unknown or unset country gets 4). Every floor, Poland's included, is counted from each record's own date [counsel: art. 94 pkt 9b Kodeks pracy counts Poland's ten years from the end of the calendar year in which the employment ended]. A period never set is four years or the floor, whichever is longer. Expiry removes the organisation's record, not the person: a living member's entries and absences lose the stamp and are theirs alone. What is deleted is what existed only for the record: a deleted account's rows under its tombstone, then its membership (name, email) and assignment (contract) once none of those rows is left; timesheets for months wholly before the cutoff, frozen figures with them; decided absence requests dated before it; and audit events older than it. The purge is an act the operator starts, for one organisation or all, from the control plane (carried out a day later, so it can be cancelled) or from a script. It is recorded in the organisation's audit log as LifePete's act, with counts and the cutoff and no data. Nothing schedules it, so nothing deletes on its own |
 | Processor compromise | Low / high | [TOMs annex of the DPA; passkey (WebAuthn) sign-in and no passwords: lifepete.com configures no single sign-on provider, and SSO per organisation is not built (#342); a paired device (the daemon, a phone or Mac app, the wall clock) holds a device token, minted from a pairing code a signed-in session creates, which reads and writes entries on the organisation's projects like any other and is refused on every organisation route (docs/organisations.md, decision 14); per-user query scoping] |
-| Access by the processor's own staff | [the organisation's assessment] | One operator, who can read and write every document in the database: there is no privileged-access boundary (PRIVACY.md, Who can see your data), and the organisation's audit log does not record the operator's reads. [Confidentiality undertaking per the DPA.] |
+| Access by the processor's own staff | [the organisation's assessment] | One operator, who can read and write every document in the database: there is no privileged-access boundary (PRIVACY.md, Who can see your data), and the organisation's audit log does not record the operator's reads. The operator's day-to-day tool, the control plane (behind Google's Identity-Aware Proxy and an allowlist), shows an organisation's name, settings, member counts by role and audit events without their details, never its entries or roster. Its acts on an organisation (granting ownership or closing it only when it has no owner and a member asks, erasing a member's account, the retention purge) appear in the organisation's audit log as LifePete's (docs/backoffice.md). [Confidentiality undertaking per the DPA.] |
 
 ## 4. Sign-off
 
