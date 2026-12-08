@@ -15,8 +15,12 @@ MB = 1024 * 1024
 DAY = date(2026, 11, 14)
 
 
-def _day(days_ago: int, mb: float) -> SizeDay:
-    return SizeDay(day=DAY - timedelta(days=days_ago), storage_bytes=int(mb * MB))
+def _day(days_ago: int, mb: float, counted_mb: float | None = None) -> SizeDay:
+    return SizeDay(
+        day=DAY - timedelta(days=days_ago),
+        storage_bytes=int(mb * MB),
+        counted_bytes=int((mb if counted_mb is None else counted_mb) * MB),
+    )
 
 
 class TestPace:
@@ -64,6 +68,15 @@ class TestPace:
         assert growth is not None
         assert growth.change_bytes == -10 * MB
         assert growth.bytes_a_month < 0
+
+    def test_what_the_limit_counts_is_paced_over_the_same_days(self):
+        """Uncompressed, the database grows faster than on disk: the limit is
+        projected with that pace, never the compressed one."""
+        growth = database_growth([_day(10, 10, counted_mb=30), _day(0, 12, counted_mb=40)])
+        assert growth is not None
+        assert growth.change_bytes == 2 * MB
+        assert growth.counted_change_bytes == 10 * MB
+        assert growth.counted_bytes_a_month == pytest.approx(10 * MB * DAYS_A_MONTH / 10)
 
     def test_the_order_and_a_repeated_day_do_not_matter(self):
         """The read hands them oldest first, but the arithmetic does not

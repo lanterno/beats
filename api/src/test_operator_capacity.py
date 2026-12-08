@@ -12,18 +12,23 @@ process.
 
 import asyncio
 import logging
+import math
 import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from bson import ObjectId
+from fastapi import Request
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
 from beats.infrastructure.database_sizes import COLLECTION, MongoDatabaseSizes
+from beats.infrastructure.operator_reads import MongoOperatorReads
 from beats.operator import jobs
+from beats.operator.dependencies import get_operator_reads
 from beats.operator.growth import DAYS_A_MONTH
+from beats.operator.reads import DATABASE_LIMIT_ATTENTION_FRACTION, near_storage_limit
 
 MB = 1024 * 1024
 
@@ -135,7 +140,9 @@ class TestTheRunnerKeepsIt:
         assert mongo[COLLECTION].count_documents({}) == 0
 
 
-def _plant(mongo, days_ago: int, collections: dict[str, int]) -> None:
+def _plant(mongo, days_ago: int, collections: dict[str, int], uncompressed: float = 1) -> None:
+    """A day kept, each collection at `b` on disk, `uncompressed` times that
+    as documents, and a quarter of `b` in indexes."""
     day = (datetime.now(UTC) - timedelta(days=days_ago)).date()
     mongo[COLLECTION].insert_one(
         {
@@ -143,7 +150,13 @@ def _plant(mongo, days_ago: int, collections: dict[str, int]) -> None:
             "taken_at": datetime.now(UTC),
             "expires_at": datetime.now(UTC) + timedelta(days=30),
             "collections": [
-                {"name": n, "documents": 1, "storage_bytes": b, "data_bytes": b, "index_bytes": 0}
+                {
+                    "name": n,
+                    "documents": 1,
+                    "storage_bytes": b,
+                    "data_bytes": int(b * uncompressed),
+                    "index_bytes": b // 4,
+                }
                 for n, b in collections.items()
             ],
         }
@@ -184,6 +197,18 @@ class TestCapacityGrowth:
         assert audit["growth_bytes_a_month"] == pytest.approx(2 * MB * DAYS_A_MONTH / 10)
         assert audit["growth_share_a_month"] == pytest.approx(0.5 * DAYS_A_MONTH / 10)
 
+    def test_what_the_limit_counts_is_kept_beside_the_size_on_disk(self, operator_client, mongo):
+        """The documents uncompressed plus the indexes, every collection's,
+        and its own pace: the figure the storage limit is measured against."""
+        _plant(mongo, 10, {"operator_audit": 4 * MB, "timeLogs": 4 * MB}, uncompressed=3)
+        _plant(mongo, 0, {"operator_audit": 8 * MB, "timeLogs": 4 * MB}, uncompressed=3)
+
+        body = operator_client.get("/api/operator/capacity").json()
+        assert [s["storage_bytes"] for s in body["sizes"]] == [8 * MB, 12 * MB]
+        assert [s["counted_bytes"] for s in body["sizes"]] == [26 * MB, 39 * MB]
+        assert body["growth"]["counted_change_bytes"] == 13 * MB
+        assert body["growth"]["counted_bytes_a_month"] == pytest.approx(13 * MB * DAYS_A_MONTH / 10)
+
 
 class TestConnections:
     def test_the_clusters_connections_are_read(self, operator_client):
@@ -208,3 +233,107 @@ class TestConnections:
         assert resp.status_code == 200
         assert resp.json()["connections"] is None
         assert resp.json()["collections"]
+
+
+def _counted(mongo) -> int:
+    stats = mongo.command("dbStats")
+    return int(stats["dataSize"]) + int(stats["indexSize"])
+
+
+class TestStorageLimit:
+    """The cluster's storage limit, as the operator deployment is told it
+    (OPERATOR_DATABASE_STORAGE_LIMIT_MB): Capacity's share of it, and the
+    queue's row near it."""
+
+    def _limit(self, operator_client, monkeypatch, limit_bytes: int | None) -> None:
+        """The reads with a limit to the byte, which the setting's MB cannot
+        reach on a test database of a few hundred KB."""
+
+        def reads(request: Request) -> MongoOperatorReads:
+            return MongoOperatorReads(
+                request.app.state.operator_db,
+                coach_default_budget=10.0,
+                storage_limit_bytes=limit_bytes,
+            )
+
+        monkeypatch.setitem(operator_client.app.dependency_overrides, get_operator_reads, reads)
+
+    def test_with_no_limit_set_the_size_is_measured_and_there_is_no_share(
+        self, operator_client, mongo
+    ):
+        body = operator_client.get("/api/operator/capacity").json()
+        assert body["counted_bytes"] == pytest.approx(_counted(mongo), rel=0.05)
+        assert body["storage_limit_bytes"] is None
+        assert body["storage_limit_share"] is None
+
+    def test_the_limit_is_set_in_mb_of_1024_squared_bytes(
+        self, operator_client, mongo, monkeypatch
+    ):
+        state = operator_client.app.state
+        monkeypatch.setattr(
+            state,
+            "operator_settings",
+            state.operator_settings.model_copy(update={"database_storage_limit_mb": 512}),
+        )
+        body = operator_client.get("/api/operator/capacity").json()
+        assert body["storage_limit_bytes"] == 512 * MB
+        assert body["storage_limit_share"] == pytest.approx(body["counted_bytes"] / (512 * MB))
+
+    def test_a_database_past_the_share_is_a_row_and_a_count(
+        self, operator_client, mongo, monkeypatch
+    ):
+        self._limit(operator_client, monkeypatch, int(_counted(mongo) / 0.9))
+        assert (
+            operator_client.get("/api/operator/attention").json()["database_near_storage_limit"]
+            == 1
+        )
+        rows = operator_client.get("/api/operator/queue").json()
+        (row,) = [r for r in rows if r["kind"] == "database_near_storage_limit"]
+        assert row["subject_id"] == mongo.name
+        assert row["since"] is None
+
+    def test_a_database_below_the_share_is_no_row(self, operator_client, mongo, monkeypatch):
+        self._limit(operator_client, monkeypatch, _counted(mongo) * 2)
+        assert (
+            operator_client.get("/api/operator/attention").json()["database_near_storage_limit"]
+            == 0
+        )
+        rows = operator_client.get("/api/operator/queue").json()
+        assert not [r for r in rows if r["kind"] == "database_near_storage_limit"]
+
+    def test_a_refused_db_stats_says_nothing_and_raises_no_row(
+        self, operator_client, mongo, monkeypatch
+    ):
+        """Never an invented figure: a database that will not say is no share
+        and no row, and the rest of the page reads."""
+        self._limit(operator_client, monkeypatch, 1)
+        original = AsyncDatabase.command
+
+        async def refuse(self, command, *args, **kwargs):
+            if command == "dbStats":
+                raise OperationFailure("not authorized on beats_test to execute command", code=13)
+            return await original(self, command, *args, **kwargs)
+
+        monkeypatch.setattr(AsyncDatabase, "command", refuse)
+        body = operator_client.get("/api/operator/capacity").json()
+        assert body["counted_bytes"] is None
+        assert body["storage_limit_bytes"] == 1
+        assert body["storage_limit_share"] is None
+        assert body["collections"]
+        rows = operator_client.get("/api/operator/queue").json()
+        assert not [r for r in rows if r["kind"] == "database_near_storage_limit"]
+
+
+class TestNearStorageLimit:
+    """The row's threshold on its boundary, without Mongo."""
+
+    LIMIT = 512 * MB
+
+    def test_the_share_itself_is_a_row_and_a_byte_under_it_is_not(self):
+        at = math.ceil(DATABASE_LIMIT_ATTENTION_FRACTION * self.LIMIT)
+        assert near_storage_limit(at, self.LIMIT)
+        assert not near_storage_limit(at - 1, self.LIMIT)
+
+    def test_no_limit_or_no_measure_is_no_row(self):
+        assert not near_storage_limit(self.LIMIT, None)
+        assert not near_storage_limit(None, self.LIMIT)
