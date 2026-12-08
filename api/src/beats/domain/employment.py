@@ -477,7 +477,10 @@ class EmploymentService(OrganisationService):
     ) -> OrgAbsenceRequest:
         """Approve — which books the absence, stamped, through the asker's
         own repository — or decline. Two deciders racing: the store decides
-        a pending request once."""
+        a pending request once. A request whose asker has since left the
+        project can only be declined (404 NOT_ASSIGNED on approval): their
+        entries there are frozen, and approving would book a day off over
+        them."""
         request = await self.store.get_absence_request(organisation_id, request_id)
         if request is None:
             raise AbsenceRequestNotFound()
@@ -485,6 +488,7 @@ class EmploymentService(OrganisationService):
         if request.status is not RequestStatus.PENDING:
             raise RequestAlreadyDecided()
         if approve:
+            await self._active_assignment(organisation_id, request.project_id, request.user_id)
             await self._refuse_locked_day(request.project_id, request.user_id, request.date, member)
         decided = await self.store.decide_absence_request(
             organisation_id,

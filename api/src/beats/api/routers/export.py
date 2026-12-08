@@ -406,7 +406,10 @@ async def import_full_json(
     A refusal there is that write's error and stops the import, with no
     transaction: the clients and the projects before it in the file stay
     written, and nothing after them is. Then each project's billing, the
-    billing budgets, the beats and the overrides. Absences and adjustments go last, through their
+    billing budgets, the beats and the overrides. A session whose id is an
+    entry in an organisation's record on a project the account is no longer
+    on is left out (ORGANISATION_PROJECT): once a member has left, nobody
+    changes those. Absences and adjustments go last, through their
     own routes' rules, against the projects as restored, and one those rules
     refuse (an absence on a project that is no longer a day job; an
     adjustment outside the contract's first day through today in `tz`) is
@@ -540,13 +543,37 @@ async def import_full_json(
             except BeatNotFound:
                 stored = None
         project = await _owner_of(beat.project_id)
+        held = None
+        if stored is not None and stored.organisation_id is not None:
+            # A stored entry in an organisation's record is overwritten only
+            # while its project is still the caller's in that organisation.
+            # Once they have left, it is frozen, as it is to `PUT /api/beats`;
+            # without this, a file naming its id under another project (or
+            # leaving the project out) rewrote it past every check.
+            held = await _owner_of(stored.project_id)
+            if (
+                held is None
+                or held.organisation is None
+                or held.organisation.id != stored.organisation_id
+            ):
+                skipped.append(
+                    ImportSkip(
+                        collection="beats",
+                        project_id=beat.project_id,
+                        date=normalize_tz(beat.start).date(),
+                        code="ORGANISATION_PROJECT",
+                        detail=(
+                            "an entry in an organisation's record, on a project you are "
+                            "no longer on; nobody can change it"
+                        ),
+                    )
+                )
+                continue
         try:
             if project is not None:
                 await refuse_locked(contract_service.locks, project, beat.start)
-            if stored is not None and stored.organisation_id is not None:
-                held = await _owner_of(stored.project_id)
-                if held is not None:
-                    await refuse_locked(contract_service.locks, held, stored.start)
+            if held is not None and stored is not None:
+                await refuse_locked(contract_service.locks, held, stored.start)
         except PeriodApproved as exc:
             skipped.append(
                 ImportSkip(

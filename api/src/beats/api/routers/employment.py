@@ -451,7 +451,9 @@ async def decide_absence_request(
     service: OrganisationServiceDep,
 ):
     """Approve — which books the absence, stamped as the organisation's — or
-    decline with a comment. Once: a second decision answers 409."""
+    decline with a comment. Once: a second decision answers 409. A request
+    from someone no longer on the project is only declined: approving it
+    answers 404 NOT_ASSIGNED."""
     decided = await service.decide_absence(
         organisation_id,
         user_id,
