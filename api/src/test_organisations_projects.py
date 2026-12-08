@@ -588,6 +588,127 @@ class TestLeavingAndRemoval:
         assert [p["id"] for p in _projects(client, member)] == [project["id"]]
 
 
+class TestAFormerMembersEntriesAreFrozen:
+    """Once a member has left, their entries in the organisation's record are
+    frozen: neither they nor the organisation can change them. The
+    retention purge and an erasure's tombstone are the only writes left."""
+
+    @staticmethod
+    def _import(client, headers, backup: dict):
+        return client.post(
+            "/api/export/import",
+            params={"tz": "UTC"},
+            files={"file": ("backup.json", json.dumps(backup), "application/json")},
+            headers=headers,
+        )
+
+    def test_nobody_changes_them_once_the_member_has_left(self, client, auth_headers):
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        personal = client.post("/api/projects/", json={"name": "Garden"}, headers=member).json()
+        beat = _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+        absence = client.post(
+            f"/api/projects/{project['id']}/absences",
+            json={"date": "2026-03-06", "type": "sick"},
+            headers=member,
+        )
+        assert absence.status_code == 201, absence.text
+        backup = client.get("/api/export/full", headers=member).json()
+        db = _db()
+        stored_beat = db.timeLogs.find_one({"_id": ObjectId(beat["id"])})
+        stored_absence = db.absences.find_one({"_id": ObjectId(absence.json()["id"])})
+        assert stored_beat["organisation_id"] == org["id"]
+        assert stored_absence["organisation_id"] == org["id"]
+
+        assert client.post(f"/api/organisations/{org['id']}/leave", headers=member).status_code
+        assert [p["id"] for p in _projects(client, member)] == [personal["id"]]
+
+        # The former member's own routes: the entry in place, moved to a
+        # project of their own, deleted; the absence written over or deleted.
+        for refused in (
+            client.put(
+                "/api/beats/",
+                json={**beat, "end": "2026-03-03T12:00:00+00:00"},
+                headers=member,
+            ),
+            client.put("/api/beats/", json={**beat, "project_id": personal["id"]}, headers=member),
+            client.delete(f"/api/beats/{beat['id']}", headers=member),
+            client.post(
+                f"/api/projects/{project['id']}/absences",
+                json={"date": "2026-03-06", "type": "vacation"},
+                headers=member,
+            ),
+            client.delete(
+                f"/api/projects/{project['id']}/absences/{absence.json()['id']}", headers=member
+            ),
+        ):
+            assert refused.status_code == 404, refused.text
+
+        # A backup restore that names the entry under a project of their own,
+        # or with the organisation's project left out of the file.
+        own = [p for p in backup["projects"] if p["organisation"] is None]
+        moved = {**backup, "projects": own, "absences": []}
+        moved["beats"] = [{**b, "project_id": personal["id"]} for b in backup["beats"]]
+        omitted = {**backup, "projects": own, "absences": []}
+        omitted["beats"] = [{**b, "note": "rewritten"} for b in backup["beats"]]
+        for file in (moved, omitted):
+            restored = self._import(client, member, file)
+            assert restored.status_code == 200, restored.text
+            assert restored.json()["imported"]["beats"] == 0
+            [skip] = restored.json()["skipped"]
+            assert (skip["collection"], skip["code"]) == ("beats", "ORGANISATION_PROJECT")
+
+        # The organisation's route for entering time on the member's timeline.
+        entered = client.post(
+            f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}/entries",
+            json={"start": "2026-03-04T09:00:00Z", "end": "2026-03-04T10:00:00Z"},
+            headers=auth_headers,
+        )
+        assert entered.status_code == 404, entered.text
+        assert entered.json()["code"] == "NOT_ASSIGNED"
+
+        assert db.timeLogs.find_one({"_id": ObjectId(beat["id"])}) == stored_beat
+        assert db.absences.find_one({"_id": stored_absence["_id"]}) == stored_absence
+        assert db.timeLogs.count_documents({"user_id": _seeded_id(member)}) == 1
+
+    def test_a_request_pending_when_the_member_left_can_only_be_declined(
+        self, client, auth_headers
+    ):
+        """Approving books the day off through the asker's own repository,
+        over whatever absence their record holds on that day."""
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        sick = client.post(
+            f"/api/projects/{project['id']}/absences",
+            json={"date": "2026-03-06", "type": "sick"},
+            headers=member,
+        )
+        assert sick.status_code == 201, sick.text
+        managed = client.put(
+            f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}/contract",
+            json={"contract": {"terms": FULL_TIME}, "managed": True},
+            headers=auth_headers,
+        )
+        assert managed.status_code == 200, managed.text
+        asked = client.post(
+            f"/api/organisations/{org['id']}/absence-requests",
+            json={"project_id": project["id"], "date": "2026-03-06", "type": "vacation"},
+            headers=member,
+        )
+        assert asked.status_code == 201, asked.text
+        assert client.post(f"/api/organisations/{org['id']}/leave", headers=member).status_code
+
+        decision = f"/api/organisations/{org['id']}/absence-requests/{asked.json()['id']}/decision"
+        approved = client.post(decision, json={"approve": True}, headers=auth_headers)
+        assert approved.status_code == 404, approved.text
+        assert approved.json()["code"] == "NOT_ASSIGNED"
+        stored = _db().absences.find_one({"_id": ObjectId(sick.json()["id"])})
+        assert stored["type"] == "sick"
+        declined = client.post(decision, json={"approve": False}, headers=auth_headers)
+        assert declined.status_code == 200, declined.text
+        assert declined.json()["status"] == "declined"
+
+
 class TestErasure:
     """Decision 3: an erased account leaves the organisation its working-time
     rows under a tombstone, with the name it knew the person by, and nothing
