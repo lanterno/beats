@@ -10,7 +10,7 @@ decision or a wait.
 |---|------|-----------|------------|
 | 340 | Money behind the organisation's own roles | No organisation-side money exists to guard | Organisation-side money is designed |
 | 341 | Verified email domains for joining | No verified address: the API sends no email, and an account has one address, not many ([account-emails.md](account-emails.md)) | Accounts carry verified secondary addresses |
-| 345 | Per-seat billing | No payment machinery anywhere; the beta runs for months yet ([subscriptions.md](subscriptions.md)) | The end of the beta is decided |
+| 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | Now: payment has to work by 2027-06-30, when the beta ends at the latest |
 | 351 | Telling people what is missing or waiting | No channel: server push is #298 ([server-push.md](server-push.md)) | #298 ships |
 | 352 | DPA, works-council sheet, DPIA template | Counsel review | The owner takes it up — **they have said it matters** |
 
@@ -201,8 +201,8 @@ organisation because of it.
 **The price is decided** ([docs/pricing.md](../docs/pricing.md), 2026-10-28)
 and **collecting it has a roadmap of its own**:
 [subscriptions.md](subscriptions.md). A payment provider, EU VAT, invoices
-and dunning are not an organisations feature, and the owner has it on hold
-while the beta runs (2026-10-31).
+and dunning are not an organisations feature. The beta ends by 2027-06-30
+(decided 2026-12-08), and collecting has to work by then.
 
 What is this epic's, and is written into that file rather than built here:
 a seat today is counted off `org_members` and `org_assignments`, but a past
