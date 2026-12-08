@@ -11,8 +11,9 @@ an organisations feature.
 
 **Decided 2026-10-31 by the owner**, answering #341: the shape above, one
 main address with verified others beside it, and **the rule is to match a
-verified address**, never a string somebody typed. Where the others are
-stored is still open; the recommendation is below.
+verified address**, never a string somebody typed. **Decided 2026-12-08 by
+the owner:** the others are stored as a list on the user's record (option 2
+below), with pending addresses kept apart from it.
 
 ---
 
@@ -76,33 +77,32 @@ yet verified is never one of them.
 
 `User.email` **stays** as the main address: the unique index stays,
 everything above keeps working, and the change is additive. What is new is
-the set of other addresses, and where it lives is the decision:
+the set of other addresses, and it lives **on the user's record** (decided
+2026-12-08):
 
-1. **A collection, `account_emails`, unique on `address` among verified
-   rows** — each row an address, the account it belongs to, and
-   `verified_at`; the index is partial, over the rows that carry it.
-   Recommended: an address somebody has only asked to add then sits beside
-   the verified ones and holds nothing, and each address keeps its whole
-   life on one row. The account is `user_id`, the string id the account's
-   other collections keep: erasure (`infrastructure/erasure.py`) deletes by
-   `user_id` in every collection there is, so a row keyed any other way
-   outlives its account and keeps its address claimed under the unique
-   index, where nobody can verify it again. `DATA.md` lists the collection
-   in the same change, since its *Deletion* section covers the collections
-   it lists.
-2. An array on the user. Simpler to read with the account, and a unique
-   multikey index keeps an address to one account and serves lookup by
-   address, as it does for `identities` (`infrastructure/database.py`). But
-   a partial filter picks documents, not array elements, so that index would
-   hold pending addresses too — whoever asks first keeps an address from its
-   holder — unless pending ones live somewhere else.
+- **`users.emails`, a list of verified addresses**, each with its
+  `verified_at`, under a unique multikey index that keeps an address to one
+  account and serves lookup by address, as `identities` does
+  (`infrastructure/database.py`). It is read with the account, and erasure
+  takes it with the user document, so nothing outlives the account to keep
+  an address claimed.
+- **Only verified addresses go in it.** A partial filter picks documents,
+  not array elements, so an address somebody has only asked to add would be
+  held by that index — whoever asks first keeps it from its holder. A
+  pending address therefore lives in its own short-lived collection
+  (`email_verifications`: the account's `user_id`, the address, a hashed
+  token, a TTL), and moves into the list in the same request that proves it.
+  Nothing is unique there; a second account asking for the same address
+  simply races to verify it. `DATA.md` lists the collection in the same
+  change, since its *Deletion* section covers the collections it lists, and
+  erasure deletes it by `user_id` like every other.
+- **The main address is mirrored, not moved:** `users.email` keeps it, and a
+  copy sits in the list, which is what lets one index cover the main and the
+  others together. One write to the user keeps the two in step.
 
-Either way the main address is mirrored, not moved: `users.email` keeps it,
-and a copy sits with the others, which is what lets one index cover the
-main and the others together. Two sources for one fact is the cost. Under
-(2) one write to the user keeps them in step; under (1) they sit in two
-collections that no single write keeps in step, and whoever builds it names
-which of the two wins when they disagree.
+The collection of rows, unique on `address` among verified rows, was the
+alternative (recommended before 2026-12-08, for keeping each address's life
+on one row); the owner chose the list for reading with the account.
 
 ## Verification is where the no-email rule gets revisited
 
