@@ -206,7 +206,7 @@ organisation's project with), `describeShareFrom`, `inviteUrl`, and
 `ConnectProjectDialog`. A `Project` carries `organisation` when an organisation owns it
 and a `Session` its `organisationId`. `pages/organisations` is `/organisations` (my
 invitations, my organisations, the ones I left), `/organisations/:id` (the organisation:
-*What Acme can see* and *Leave* for everyone; members, invites, requests, projects,
+*What Acme can see* — ending in `AboutYouLog`, the organisation's audit entries about me, worded by `describeMyAuditEvent` — and *Leave* for everyone; members, invites, requests, projects,
 assignments and settings for admins), `/organisations/:id/record` and `/visible` (one
 component over two hooks: the organisation's read, and the same read narrowed to me),
 `/organisations/:id/archive` (my own rows that are its record, with a CSV) and
