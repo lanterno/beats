@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Stamp the product name from `shared/brand.json` into every surface that shows it.
 
+The same file names the AI assistant (the coach, to the code: Pete, to people)
+and the contact address; those go only into the three code constants. The
+assistant's name is its own value, so either name can change without the other.
+
 The name people see is needed by the SPA, the API and the companion, and the
 companion alone carries it in eight native files — Info.plists, the Android
 manifest, the Windows and Linux runners, its web shell — none of which can
@@ -16,7 +20,7 @@ Run with --check to fail when a target is stale, which is what CI and the
 pre-push hook do. A target whose pattern no longer matches exactly once is an
 error either way: it means the file moved on and the stamp would silently miss.
 
---check also reads the three code trees for the name written out by hand,
+--check also reads the code trees for either name written out by hand,
 which the stamp cannot catch and so used to accumulate (#376 found five in
 one companion screen). A literal is not stale, it is simply not the constant,
 and a rename would leave it saying the old name in the middle of the new one.
@@ -73,6 +77,14 @@ TARGETS: list[tuple[str, str, str]] = [
     ("companion/linux/runner/my_application.cc", r'gtk_window_set_title\(window, "', r'"'),
 ]
 
+# The assistant's name: the coach as people meet it. Only the three code
+# constants carry it; no native file shows it.
+ASSISTANT_TARGETS: list[tuple[str, str, str]] = [
+    ("ui/client/shared/config/brand.ts", r'export const ASSISTANT_NAME = "', r'";'),
+    ("api/src/beats/brand.py", r'ASSISTANT_NAME = "', r'"'),
+    ("companion/lib/brand.dart", r"const String assistantName = '", r"';"),
+]
+
 # The contact address lives only in the three code constants; no native file
 # shows it.
 EMAIL_TARGETS: list[tuple[str, str, str]] = [
@@ -100,7 +112,7 @@ NAMING_FILES = {
 COMMENT = re.compile(r"\s*(//|///|#|\*|/\*)")
 
 
-def literals(name: str) -> list[str]:
+def literals(name: re.Pattern[str]) -> list[str]:
     """Where the name is written out instead of read from the constant."""
     found = []
     for tree in CODE_TREES:
@@ -111,23 +123,24 @@ def literals(name: str) -> list[str]:
             if rel in NAMING_FILES:
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if name in line and not COMMENT.match(line):
+                if name.search(line) and not COMMENT.match(line):
                     found.append(f"{rel}:{number}: {line.strip()}")
     return found
 
 
-def load_brand() -> tuple[str, str]:
+def load_brand() -> tuple[str, str, str]:
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
-    name = data["name"]
-    if not SAFE_NAME.fullmatch(name):
-        raise SystemExit(
-            f"{SOURCE.relative_to(ROOT)}: name {name!r} must be letters, digits, spaces, "
-            "dots or hyphens"
-        )
+    names = (data["name"], data["assistant_name"])
+    for key, name in zip(("name", "assistant_name"), names, strict=True):
+        if not SAFE_NAME.fullmatch(name):
+            raise SystemExit(
+                f"{SOURCE.relative_to(ROOT)}: {key} {name!r} must be letters, digits, spaces, "
+                "dots or hyphens"
+            )
     email = data["contact_email"]
     if not SAFE_EMAIL.fullmatch(email):
         raise SystemExit(f"{SOURCE.relative_to(ROOT)}: contact_email {email!r} is not an address")
-    return name, email
+    return names[0], names[1], email
 
 
 def stamp(text: str, before: str, after: str, name: str, where: str) -> str:
@@ -143,9 +156,13 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="fail if a target is out of date")
     args = parser.parse_args()
 
-    name, email = load_brand()
+    name, assistant, email = load_brand()
     files: dict[str, str] = {}
-    for value, targets in ((name, TARGETS), (email, EMAIL_TARGETS)):
+    for value, targets in (
+        (name, TARGETS),
+        (assistant, ASSISTANT_TARGETS),
+        (email, EMAIL_TARGETS),
+    ):
         for rel, before, after in targets:
             if rel not in files:
                 files[rel] = (ROOT / rel).read_text(encoding="utf-8")
@@ -164,23 +181,33 @@ def main() -> int:
 
     if stale:
         print(
-            "the product name is out of date in:\n  "
+            "shared/brand.json is out of date in:\n  "
             + "\n  ".join(stale)
             + "\nRun: python3 scripts/gen_brand.py",
             file=sys.stderr,
         )
         return 1
     if args.check:
-        written_out = literals(name)
-        if written_out:
-            print(
-                f"the product name is written out rather than read from the constant:\n  "
-                + "\n  ".join(written_out)
-                + "\nRead it from brand.ts / brand.py / brand.dart instead.",
-                file=sys.stderr,
-            )
-            return 1
-        print(f"product name {name!r} is current in {len(files)} files, and written out nowhere")
+        # The product name anywhere in a line; the assistant's only as a word,
+        # since it may sit inside the product name (Pete in LifePete).
+        checks = (
+            ("product name", re.compile(re.escape(name))),
+            ("assistant's name", re.compile(rf"\b{re.escape(assistant)}\b")),
+        )
+        for label, pattern in checks:
+            written_out = literals(pattern)
+            if written_out:
+                print(
+                    f"the {label} is written out rather than read from the constant:\n  "
+                    + "\n  ".join(written_out)
+                    + "\nRead it from brand.ts / brand.py / brand.dart instead.",
+                    file=sys.stderr,
+                )
+                return 1
+        print(
+            f"product name {name!r} and assistant {assistant!r} are current in {len(files)} "
+            "files, and written out nowhere"
+        )
     return 0
 
 

@@ -10,6 +10,13 @@
 export const APP_NAME = "LifePete";
 
 /**
+ * The AI assistant's name, as people see it: the nav label, the brief, the chat.
+ * Code and routes still say coach (`/coach`, `entities/coach`); only what a
+ * person reads says this. Stamped from the same `shared/brand.json`.
+ */
+export const ASSISTANT_NAME = "Pete";
+
+/**
  * Where a person writes to reach the operator — the address PRIVACY.md gives
  * for deletion. Shown beside refusals the API words around it (a suspended
  * account's notice). Stamped from the same `shared/brand.json`.

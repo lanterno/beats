@@ -11,6 +11,10 @@ line.
 
 APP_NAME = "LifePete"
 
+# The AI assistant's name, as people see it: who the coach's prompts say the
+# model is, and who the coach's refusals are about. Code still says coach.
+ASSISTANT_NAME = "Pete"
+
 # Where a person writes to reach the operator: the address PRIVACY.md gives
 # for deletion, and what a suspension's refusal tells the person to write to.
 CONTACT_EMAIL = "ahmed.elghareeb@proton.me"
