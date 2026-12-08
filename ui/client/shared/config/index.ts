@@ -88,4 +88,4 @@ export const config: AppConfig = {
 	statusUrl: ((import.meta.env.VITE_STATUS_URL as string | undefined) ?? "").trim(),
 };
 
-export { APP_NAME } from "./brand";
+export { APP_NAME, ASSISTANT_NAME } from "./brand";

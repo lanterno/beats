@@ -35,6 +35,7 @@ import {
 	useUpdateOrganisation,
 } from "@/entities/organisation";
 import { ApiError, describeError } from "@/shared/api";
+import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Button, Chip, Panel, TabPanel, Tabs, useConfirm } from "@/shared/ui";
 import { AboutYouLog } from "./AboutYouLog";
@@ -381,8 +382,8 @@ export default function Organisation() {
 							</p>
 							<p className="text-[13px] leading-normal font-medium text-foreground">
 								It never sees your flow scores, apps, repositories or idle time; your biometrics,
-								the coach, your calendar or insights; your tags; or any personal project. Nothing
-								about now crosses: a running timer is not in its figures.
+								{ASSISTANT_NAME}, your calendar or insights; your tags; or any personal project.
+								Nothing about now crosses: a running timer is not in its figures.
 							</p>
 							<p className="text-[13px] leading-normal font-medium text-foreground">
 								Its audit log keeps a line for each thing done on your record, by whom and when.

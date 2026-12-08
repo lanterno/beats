@@ -15,6 +15,7 @@ import {
 	useRewriteMemory,
 } from "@/entities/coach";
 import { describeError } from "@/shared/api";
+import { ASSISTANT_NAME } from "@/shared/config";
 import { formatDate } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
 
@@ -56,11 +57,12 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 	const handleDeleteAll = () => {
 		deleteAll.mutate(undefined, {
 			onSuccess: () => {
-				toast.success("All coach data deleted");
+				toast.success(`Everything ${ASSISTANT_NAME} kept is deleted`);
 				setConfirm(null);
 				onClose();
 			},
-			onError: (err) => toast.error(describeError(err, "Failed to delete coach data")),
+			onError: (err) =>
+				toast.error(describeError(err, `Failed to delete ${ASSISTANT_NAME}'s data`)),
 		});
 	};
 
@@ -72,8 +74,8 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 		<Dialog
 			open={open}
 			onClose={onClose}
-			title="Coach memory"
-			description="What the coach remembers about you, built from your recent activity."
+			title={`${ASSISTANT_NAME}'s memory`}
+			description={`What ${ASSISTANT_NAME} remembers about you, built from your recent activity.`}
 		>
 			<div className="rounded-[1.125rem] bg-secondary p-3.5 max-h-64 overflow-y-auto mb-4">
 				{isLoading ? (
@@ -93,8 +95,8 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 					</>
 				) : (
 					<p className="text-sm text-muted-foreground py-4 text-center">
-						The coach hasn't built any memory yet. It learns from your sessions, briefs, and reviews
-						over time.
+						{ASSISTANT_NAME} hasn't built any memory yet. It grows from your sessions, briefs, and
+						reviews over time.
 					</p>
 				)}
 			</div>
@@ -149,8 +151,8 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 							<TriangleAlert className="w-4 h-4 text-destructive-ink shrink-0 mt-0.5" />
 							<div className="flex-1">
 								<p className="text-sm text-foreground">
-									Delete all coach data — memory, briefs, reviews, conversations, and usage. This
-									cannot be undone.
+									Delete everything {ASSISTANT_NAME} has kept — memory, briefs, reviews,
+									conversations, and usage. This cannot be undone.
 								</p>
 								<div className="flex flex-wrap items-center gap-2 mt-2.5">
 									<Button
@@ -180,7 +182,7 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 						onClick={() => setConfirm("all")}
 						className="text-[12.5px] font-bold text-destructive-ink hover:underline underline-offset-[3px] rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 					>
-						Delete all coach data…
+						Delete all of {ASSISTANT_NAME}'s data…
 					</button>
 				)}
 			</div>

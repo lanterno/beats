@@ -17,6 +17,7 @@ import {
 	useCoachStatus,
 	useGenerateBrief,
 } from "@/entities/coach";
+import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 
@@ -43,11 +44,11 @@ export function DailyBrief() {
 			: (brief ?? null);
 
 	return (
-		<section aria-label="Daily Brief">
+		<section aria-label={`${ASSISTANT_NAME}'s brief`}>
 			<Panel className="h-full">
 				<header className="flex items-center gap-2 mb-3">
 					<Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
-					<h2 className={LABEL}>Daily Brief</h2>
+					<h2 className={LABEL}>{ASSISTANT_NAME}&apos;s brief</h2>
 					{selectedDate !== null && (
 						<button
 							type="button"
@@ -65,7 +66,11 @@ export function DailyBrief() {
 						}}
 						disabled={generate.isPending}
 						className="ml-auto grid place-items-center w-7 h-7 -my-1 rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-foreground transition-colors disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-						title={brief ? "Regenerate brief" : "Generate brief"}
+						title={
+							brief
+								? `Ask ${ASSISTANT_NAME} to rewrite the brief`
+								: `Ask ${ASSISTANT_NAME} for a brief`
+						}
 					>
 						{generate.isPending ? (
 							<Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -92,14 +97,14 @@ export function DailyBrief() {
 					</div>
 				) : (
 					<div className="text-[13px] font-medium text-muted-foreground text-center py-4">
-						<p>No brief yet today.</p>
+						<p>{ASSISTANT_NAME} hasn&apos;t written today&apos;s brief yet.</p>
 						<button
 							type="button"
 							onClick={() => generate.mutate(undefined)}
 							disabled={generate.isPending}
 							className={cn(LINKISH, "mt-2")}
 						>
-							{generate.isPending ? "Generating..." : "Generate now"}
+							{generate.isPending ? "Writing…" : "Write it now"}
 						</button>
 					</div>
 				)}

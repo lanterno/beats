@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { AuthModal } from "@/features/auth";
 import { BrandMark, Button, SkyBackdrop } from "@/shared/ui";
 import "./HomePage.css";
-import { APP_NAME } from "@/shared/config";
+import { APP_NAME, ASSISTANT_NAME } from "@/shared/config";
 import { loadLandingAnalytics } from "@/shared/lib";
 
 // lucide-react removed brand-mark icons (trademark policy), so we ship our own
@@ -249,8 +249,8 @@ function Hero({ onPrimary }: { onPrimary: () => void }) {
 					<h1 className="homepage-hero-title">Your time, tracked while you work.</h1>
 					<p className="homepage-hero-subtitle">
 						{APP_NAME} is a free, open-source rhythm system. A background daemon catches your
-						sessions across your editor, desktop, and an optional wall clock — then a coach helps
-						you review the week.
+						sessions across your editor, desktop, and an optional wall clock — then {ASSISTANT_NAME}
+						, its AI assistant, helps you review the week.
 					</p>
 					<div className="homepage-hero-cta">
 						<Button size="lg" onClick={onPrimary} className="homepage-cta-primary">
@@ -529,8 +529,7 @@ const SURFACES: Surface[] = [
 	{
 		n: "4.0",
 		title: "Companion — your timer on your phone and your Mac",
-		outcome:
-			"Flutter app for Android, iPhone and the Mac. Start and stop from the menu bar, see the week against your goals, read the coach's morning brief.",
+		outcome: `Flutter app for Android, iPhone and the Mac. Start and stop from the menu bar, see the week against your goals, read ${ASSISTANT_NAME}'s morning brief.`,
 		detail: "Optional · pairs with a one-time code",
 		sourceLabel: "View companion/",
 		sourceHref: `${GITHUB_URL}/tree/main/companion`,

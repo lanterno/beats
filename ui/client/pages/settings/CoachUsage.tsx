@@ -4,6 +4,7 @@
 
 import { BarChart3, Sparkles } from "lucide-react";
 import { useCoachStatus, useCoachUsage } from "@/entities/coach";
+import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { HEADING, HEADING_ICON, LABEL } from "./styles";
@@ -29,7 +30,7 @@ export function CoachUsage() {
 		<section className="mb-8">
 			<h2 className={HEADING}>
 				<Sparkles className={HEADING_ICON} />
-				Coach Usage
+				{ASSISTANT_NAME}&apos;s usage
 			</h2>
 			<Panel padding="p-5" className="space-y-4">
 				{/* Budget bar */}

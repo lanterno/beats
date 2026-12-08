@@ -5,6 +5,7 @@
 import { Brain, Loader2, RotateCcw, Send, Sparkles, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type ChatMessage, useCoachChat, useCoachStatus } from "@/entities/coach";
+import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import { CoachMemoryDialog } from "./CoachMemoryDialog";
@@ -24,12 +25,12 @@ function CoachNotSetUp() {
 			<header className="flex items-center gap-2 mb-4">
 				<Sparkles className="w-5 h-5 text-muted-foreground" />
 				<h1 className="font-heading text-[22px] font-extrabold tracking-[-0.01em] text-foreground">
-					Coach
+					{ASSISTANT_NAME}
 				</h1>
 			</header>
 			<Panel role="status" padding="px-6 py-[22px]">
 				<p className="font-heading text-lg font-extrabold text-foreground">
-					The coach isn't set up on this server.
+					{ASSISTANT_NAME} isn't set up on this server.
 				</p>
 				<p className="mt-1 text-[12.5px] text-muted-foreground font-medium leading-normal">
 					It needs an Anthropic API key (<code className="font-code">ANTHROPIC_API_KEY</code>) on
@@ -83,14 +84,14 @@ function CoachChat() {
 			<header className="flex items-center gap-2 mb-4">
 				<Sparkles className="w-5 h-5 text-muted-foreground" />
 				<h1 className="font-heading text-[22px] font-extrabold tracking-[-0.01em] text-foreground">
-					Coach
+					{ASSISTANT_NAME}
 				</h1>
 				<div className="ml-auto flex items-center gap-2">
 					<button
 						type="button"
 						onClick={() => setMemoryOpen(true)}
 						className={HEADER_BUTTON}
-						title="Coach memory"
+						title={`${ASSISTANT_NAME}'s memory`}
 					>
 						<Brain className="w-4 h-4" />
 					</button>
@@ -119,10 +120,10 @@ function CoachChat() {
 					<div className="text-center text-muted-foreground mt-20 space-y-2">
 						<Sparkles className="w-8 h-8 mx-auto opacity-60" />
 						<p className="text-sm font-medium text-foreground">
-							Ask the coach anything about your work.
+							Hi, I'm {ASSISTANT_NAME}. Ask me anything about your work.
 						</p>
 						<p className="text-xs text-muted-foreground">
-							It can look up your sessions, projects, patterns, and scores.
+							I can look up your sessions, projects, patterns, and scores.
 						</p>
 					</div>
 				)}
@@ -149,7 +150,7 @@ function CoachChat() {
 						value={input}
 						onChange={(e) => setInput(e.target.value)}
 						onKeyDown={handleKeyDown}
-						placeholder="Ask about your work..."
+						placeholder={`Ask ${ASSISTANT_NAME}…`}
 						rows={1}
 						className={cn(
 							"flex-1 min-w-0 resize-none rounded-[1.25rem] bg-secondary px-3.5 py-2.5",

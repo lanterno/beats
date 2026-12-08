@@ -22,7 +22,7 @@ import { Link, useNavigate } from "react-router";
 import { useCoachStatus } from "@/entities/coach";
 import type { ProjectWithDuration } from "@/entities/project";
 import { useAuth } from "@/features/auth";
-import { APP_NAME } from "@/shared/config";
+import { APP_NAME, ASSISTANT_NAME } from "@/shared/config";
 import { cn, formatSecondsToTime, parseUtcIso, useInstallPrompt } from "@/shared/lib";
 import { signOut } from "@/shared/session";
 import { AnimatedDigits, BrandMark, SyncStatus } from "@/shared/ui";
@@ -45,7 +45,7 @@ const NAV = [
 	{ to: "/clients", title: "Clients", Icon: Briefcase },
 	{ to: "/organisations", title: "Organisations", Icon: Building2 },
 	{ to: "/plan", title: "Weekly Plan", Icon: CalendarDays },
-	{ to: "/coach", title: "Coach", Icon: Sparkles },
+	{ to: "/coach", title: ASSISTANT_NAME, Icon: Sparkles },
 	{ to: "/insights", title: "Insights", Icon: BarChart3 },
 	{ to: "/settings", title: "Settings", Icon: Settings },
 ] as const;

@@ -36,7 +36,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useCoachStatus } from "@/entities/coach";
 import type { ProjectWithDuration } from "@/entities/project";
 import { useAuth } from "@/features/auth";
-import { APP_NAME } from "@/shared/config";
+import { APP_NAME, ASSISTANT_NAME } from "@/shared/config";
 import { cn, useInstallPrompt } from "@/shared/lib";
 import { signOut } from "@/shared/session";
 import { BrandMark, SyncStatus, Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui";
@@ -62,7 +62,7 @@ const NAV = [
 	{ to: "/projects", title: "Projects", Icon: Layers, prefix: true },
 	{ to: "/plan", title: "Weekly plan", Icon: CalendarDays, prefix: false },
 	{ to: "/insights", title: "Insights", Icon: BarChart3, prefix: true },
-	{ to: "/coach", title: "Coach", Icon: Sparkles, prefix: false },
+	{ to: "/coach", title: ASSISTANT_NAME, Icon: Sparkles, prefix: false },
 ] as const;
 
 /** The utilities, the foot row: reached once in a while, not all day. */
