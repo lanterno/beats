@@ -630,6 +630,7 @@ function ContractVariant({
 					}
 					takenDates={otherDates}
 					submitting={anyPending}
+					noteReader={project.organisation?.name}
 					returnFocus={() => changeButton.current}
 					onClose={() => setEditor(null)}
 					onSave={(term, onError) => {

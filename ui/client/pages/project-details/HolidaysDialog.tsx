@@ -43,6 +43,12 @@ export interface HolidaysDialogProps {
 	project: Pick<Project, "id"> & { contract: Contract };
 	todayIso: string;
 	onClose: () => void;
+	/**
+	 * The organisation whose deciders read the days' names, on one of its
+	 * projects: they read the whole contract (docs/organisations.md, decisions
+	 * 1 and 32).
+	 */
+	nameReader?: string;
 }
 
 /** One company day as its inputs hold it. `year` is the page it was listed on. */
@@ -89,7 +95,7 @@ function validate(rows: CompanyRow[], notGiven: Set<string>): Map<number, RowErr
 	return errors;
 }
 
-export function HolidaysDialog({ project, todayIso, onClose }: HolidaysDialogProps) {
+export function HolidaysDialog({ project, todayIso, onClose, nameReader }: HolidaysDialogProps) {
 	const id = useId();
 	const contract = project.contract;
 	const [year, setYear] = useState(Number(todayIso.slice(0, 4)));
@@ -331,6 +337,11 @@ export function HolidaysDialog({ project, todayIso, onClose }: HolidaysDialogPro
 					<h3 id={`${id}-company`} className={LABEL}>
 						Company holidays
 					</h3>
+					{nameReader && (
+						<p className="mt-1 text-[10.5px] font-medium text-muted-foreground">
+							{nameReader} can read these names
+						</p>
+					)}
 					{shown.length === 0 && (
 						<p className="mt-2 text-[12.5px] text-muted-foreground font-medium">None in {year}.</p>
 					)}

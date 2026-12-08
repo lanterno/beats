@@ -32,6 +32,8 @@ export interface ContractTermDialogProps {
 	fieldPrefix?: string;
 	/** Where focus goes on close when the control that opened the dialog has gone. */
 	returnFocus?: () => HTMLElement | null | undefined;
+	/** The organisation that reads the term's note, on one of its projects. */
+	noteReader?: string;
 }
 
 export function ContractTermDialog({
@@ -43,6 +45,7 @@ export function ContractTermDialog({
 	onSave,
 	fieldPrefix = "",
 	returnFocus,
+	noteReader,
 }: ContractTermDialogProps) {
 	const [values, setValues] = useState<TermFormValues>(initial);
 	const [errors, setErrors] = useState<TermFieldErrors>({});
@@ -89,6 +92,7 @@ export function ContractTermDialog({
 					errors={errors}
 					dateLabel="From"
 					withNote
+					noteReader={noteReader}
 					autoFocusField="effectiveFrom"
 				/>
 				{general.length > 0 && (

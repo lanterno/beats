@@ -305,6 +305,7 @@ export default function ProjectDetails() {
 				<HolidaysDialog
 					project={{ id: project.id, contract: project.contract }}
 					todayIso={today}
+					nameReader={project.organisation?.name}
 					onClose={() => setHolidaysOpen(false)}
 				/>
 			)}

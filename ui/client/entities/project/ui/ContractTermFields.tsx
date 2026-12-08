@@ -31,6 +31,11 @@ export interface ContractTermFieldsProps {
 	dateLabel?: string;
 	/** Whether to offer the free-text note. Off in the project form, where the section is long already. */
 	withNote?: boolean;
+	/**
+	 * The organisation whose deciders read the note: on its project they read
+	 * the whole contract (docs/organisations.md, decisions 1 and 32).
+	 */
+	noteReader?: string;
 	autoFocusField?: keyof TermFormValues;
 }
 
@@ -57,6 +62,7 @@ export function ContractTermFields({
 	errors = {},
 	dateLabel = "Effective from",
 	withNote = false,
+	noteReader,
 	autoFocusField,
 }: ContractTermFieldsProps) {
 	const id = useId();
@@ -252,8 +258,17 @@ export function ContractTermFields({
 						value={values.note}
 						onChange={(e) => set("note", e.target.value)}
 						placeholder="e.g. Went to 80% after parental leave"
+						aria-describedby={noteReader ? `${id}-note-reader` : undefined}
 						className={inputCls}
 					/>
+					{noteReader && (
+						<p
+							id={`${id}-note-reader`}
+							className="mt-1 text-[10.5px] font-medium text-muted-foreground"
+						>
+							{noteReader} can read this note
+						</p>
+					)}
 				</div>
 			)}
 		</div>
