@@ -1477,7 +1477,10 @@ export interface paths {
          *     A refusal there is that write's error and stops the import, with no
          *     transaction: the clients and the projects before it in the file stay
          *     written, and nothing after them is. Then each project's billing, the
-         *     billing budgets, the beats and the overrides. Absences and adjustments go last, through their
+         *     billing budgets, the beats and the overrides. A session whose id is an
+         *     entry in an organisation's record on a project the account is no longer
+         *     on is left out (ORGANISATION_PROJECT): once a member has left, nobody
+         *     changes those. Absences and adjustments go last, through their
          *     own routes' rules, against the projects as restored, and one those rules
          *     refuse (an absence on a project that is no longer a day job; an
          *     adjustment outside the contract's first day through today in `tz`) is
@@ -2177,7 +2180,9 @@ export interface paths {
         /**
          * Decide Absence Request
          * @description Approve — which books the absence, stamped as the organisation's — or
-         *     decline with a comment. Once: a second decision answers 409.
+         *     decline with a comment. Once: a second decision answers 409. A request
+         *     from someone no longer on the project is only declined: approving it
+         *     answers 404 NOT_ASSIGNED.
          */
         post: operations["decide_absence_request_api_organisations__organisation_id__absence_requests__request_id__decision_post"];
         delete?: never;
@@ -5350,7 +5355,9 @@ export interface components {
          *     the backup restored is another; an organisation's project the account
          *     is no longer assigned to (ORGANISATION_PROJECT), and every session,
          *     absence and adjustment on it, is a third — a backup does not restore a
-         *     project the organisation owns (docs/organisations.md).
+         *     project the organisation owns (docs/organisations.md) — and so is a
+         *     session that would overwrite an entry in an organisation's record on a
+         *     project the account has left.
          */
         ImportSkip: {
             /** Code */
