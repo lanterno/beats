@@ -92,16 +92,17 @@ same way and move to push when push exists.
 
 ## Work
 
-1. **The rename**: brand.json's `assistant_name`, stamped by
-   `scripts/gen_brand.py`; every user-facing "coach"; the persona in Pete's
-   voice; PRIVACY.md and the READMEs.
-2. **The art, once the owner has approved the concept**: the generator into
+The rename shipped on 2026-12-08: `assistant_name` in brand.json, stamped
+as `ASSISTANT_NAME` by `scripts/gen_brand.py`, every surface's "coach", and
+`COACH_PERSONA` in Pete's voice.
+
+1. **The art, once the owner has approved the concept**: the generator into
    `scripts/` beside `gen_icons.py`, writing the moods and the avatar into
    `shared/brand/pete/`; a `Pete` component on the web (mood as a prop) and
    its twin in the companion; Pete on the chat (thinking while streaming),
    the brief card, the empty states and the landing page.
-3. **Pete speaks first**: the read, its rules and their tests; each kind's
+2. **Pete speaks first**: the read, its rules and their tests; each kind's
    switch in Settings; the companion's poller and the web app raising them.
-4. **Later: the MCP server** (decision 5): what it exposes, and whether Pete
+3. **Later: the MCP server** (decision 5): what it exposes, and whether Pete
    reaches the API through it or the server is for other assistants too.
-   Not started until 1–3 are done.
+   Not started until 1 and 2 are done.
