@@ -145,22 +145,26 @@ job, not a task the request leaves behind.
   `timezone`, which is stored
   ([docs/organisations.md](../docs/organisations.md) § Data model).
 - **Per-platform credentials**: the APNs signing key (a `.p8`, with its key
-  and team ids) is a secret, and there is no pattern to follow yet. A
-  signing key, not a certificate, because Live Activity pushes (#313) are
-  accepted only over a token-based connection. Secret Manager holds one
-  thing, `terraform.tfvars`, as a blob Cloud Build fetches
-  (`terraform/cloudbuild.tf`); the API's own secrets reach Cloud Run as
-  plain environment values (`JWT_SECRET` in `terraform/cloudrun.tf`), and
-  so sit in Terraform state too. Whether the `.p8` follows them or is the
-  first secret mounted from Secret Manager is a decision. FCM needs no key
+  and team ids) is a secret. **Decided 2026-12-08 by the owner: it goes in
+  Secret Manager**, the way the API's four secrets have since 2026-11-15
+  (`terraform/secrets.tf`; terraform/README.md § The API's Secrets): a
+  container in `local.api_secrets`, its value added by hand with `gcloud
+  secrets versions add` so it is in no plan, state or tfvars, read by
+  reference by the `beats-api` account alone. The key and team ids are not
+  secrets and stay plain settings. The owner also asked that any other
+  secret still outside Secret Manager move there: on 2026-12-08 none is —
+  the API's four and the operator's are all read by reference, and the
+  Google Calendar, Fitbit and OIDC client secrets the API can read are not
+  set in production. Whichever of those is turned on first gets a container
+  of its own the same way. FCM needs no key
   if the Android app is registered in the Firebase project that already
   hosts the SPA: that is `beats-476914` (`ui/.firebaserc`), the API's own
   project, so the API calls FCM as the service's identity through
-  Application Default Credentials. That identity is the Compute Engine
-  default service account, which holds Editor on the project, so a send
-  would work today with no grant at all. That is the accident to avoid:
-  the right to message every phone belongs to an account granted it in
-  `terraform/`, not to one that holds Editor.
+  Application Default Credentials. That identity is `beats-api`, the
+  API's own account since 2026-11-15 (`terraform/secrets.tf`), which holds
+  no project role, so the send needs a grant made in `terraform/` for that
+  account alone — never one to the Compute Engine default, which holds
+  Editor and runs other things.
 
 ## What must not happen
 
