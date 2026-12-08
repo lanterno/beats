@@ -57,6 +57,11 @@ first, then the model was built on them.
    the API's wire rule — a string sets, an empty string clears, omitted
    keeps — means a client without the input cannot erase a note.) Any other
    surface that brings a note input back ships the marker the same way.
+   The contract's free text carries it too, since a decider reads the whole
+   contract on an organisation's project (decision 32): a term's note says
+   "Acme can read this note" and the company holidays "Acme can read these
+   names". A request for time off says who reads its note: whoever decides
+   it, an owner, an admin or the member's team's manager.
    Tags are derived from the daemon's flow windows — how someone worked, not
    what on — and stay on the far side with the flow scores. An absence's
    note never crosses either; an absence is its date, type and half day, as
