@@ -1,3 +1,4 @@
+export { describeMyAuditEvent, type MyAuditWords } from "./audit";
 export {
 	toAbsenceRequest,
 	toApiInviteInput,
@@ -15,6 +16,7 @@ export {
 	toManagedContract,
 	toMember,
 	toMembership,
+	toMyAuditEvent,
 	toOrganisation,
 	toOrgProject,
 	toRecord,
@@ -60,6 +62,7 @@ export type {
 	Membership,
 	MembershipEnd,
 	MemberTotals,
+	MyAuditEvent,
 	Organisation,
 	OrganisationCard,
 	OrganisationInput,

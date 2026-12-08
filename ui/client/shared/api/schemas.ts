@@ -1117,6 +1117,21 @@ export const ApiAuditEventSchema = z.object({
 export type ApiAuditEvent = z.infer<typeof ApiAuditEventSchema>;
 export const ApiAuditEventListSchema = z.array(ApiAuditEventSchema);
 
+// One entry about the caller (`/audit/me`): nobody's id, the acting member
+// by name, and only the details a member may read.
+export const ApiMyAuditEventSchema = z.object({
+	at: z.string(),
+	event: z.string(),
+	actor_kind: z.string(),
+	by_you: z.boolean(),
+	actor_name: z.string().nullable().optional(),
+	project_id: z.string().nullable().optional(),
+	project_name: z.string().nullable().optional(),
+	details: z.record(z.string(), z.unknown()),
+});
+export type ApiMyAuditEvent = z.infer<typeof ApiMyAuditEventSchema>;
+export const ApiMyAuditEventListSchema = z.array(ApiMyAuditEventSchema);
+
 export const ApiArchiveSchema = z.object({
 	organisation: OrganisationCardSchema,
 	role: OrgRoleSchema,

@@ -44,6 +44,7 @@ import {
 	fetchMembers,
 	fetchMembership,
 	fetchMemberships,
+	fetchMyAuditLog,
 	fetchOrgProjects,
 	fetchRecord,
 	fetchTeams,
@@ -85,6 +86,7 @@ export const organisationKeys = {
 	managedContract: (id: string, projectId: string, userId: string) =>
 		[...organisationKeys.one(id), "managed-contract", projectId, userId] as const,
 	audit: (id: string) => [...organisationKeys.one(id), "audit"] as const,
+	myAudit: (id: string) => [...organisationKeys.one(id), "my-audit"] as const,
 	visible: (id: string, month: string) => [...organisationKeys.one(id), "visible", month] as const,
 	archive: (id: string) => [...organisationKeys.one(id), "archive"] as const,
 };
@@ -607,6 +609,25 @@ export function useAuditLog(organisationId: string, options: { enabled?: boolean
 		// Newest first: the next page is everything before the oldest shown.
 		getNextPageParam: (lastPage) =>
 			lastPage.length === AUDIT_PAGE ? lastPage[lastPage.length - 1].at : undefined,
+		enabled: options.enabled ?? true,
+		retry: false,
+	});
+}
+
+/**
+ * The audit log's entries about the caller, a few at a time: they sit in a
+ * section that is read rather than searched, so the latest come first and
+ * "Show earlier" pages back by instant.
+ */
+const MY_AUDIT_PAGE = 5;
+
+export function useMyAuditLog(organisationId: string, options: { enabled?: boolean } = {}) {
+	return useInfiniteQuery({
+		queryKey: organisationKeys.myAudit(organisationId),
+		queryFn: ({ pageParam }) => fetchMyAuditLog(organisationId, MY_AUDIT_PAGE, pageParam),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (lastPage) =>
+			lastPage.length === MY_AUDIT_PAGE ? lastPage[lastPage.length - 1].at : undefined,
 		enabled: options.enabled ?? true,
 		retry: false,
 	});

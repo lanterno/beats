@@ -353,3 +353,20 @@ export interface AuditEvent {
 	projectId?: string;
 	details: Record<string, unknown>;
 }
+
+/**
+ * One entry of the audit log about the caller (`/audit/me`): who acted by
+ * name, never by id, and only the details a member may read.
+ */
+export interface MyAuditEvent {
+	at: string;
+	event: string;
+	actorKind: "member" | "system" | "operator";
+	/** The caller acted themselves: joined, submitted, asked for a day off. */
+	byYou: boolean;
+	/** Another member who acted, by the name they joined under. */
+	actorName?: string;
+	projectId?: string;
+	projectName?: string;
+	details: Record<string, unknown>;
+}

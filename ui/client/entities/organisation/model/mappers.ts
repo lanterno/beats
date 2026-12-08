@@ -15,6 +15,7 @@ import type {
 	ApiMember,
 	ApiMemberRecord,
 	ApiMembership,
+	ApiMyAuditEvent,
 	ApiOrganisation,
 	ApiOrgProject,
 	ApiRecord,
@@ -37,6 +38,7 @@ import type {
 	Member,
 	MemberRecord,
 	Membership,
+	MyAuditEvent,
 	Organisation,
 	OrganisationCard,
 	OrganisationInput,
@@ -355,6 +357,20 @@ export function toAuditEvent(api: ApiAuditEvent): AuditEvent {
 		event: api.event,
 		subjectUserId: api.subject_user_id ?? undefined,
 		projectId: api.project_id ?? undefined,
+		details: api.details,
+	};
+}
+
+export function toMyAuditEvent(api: ApiMyAuditEvent): MyAuditEvent {
+	return {
+		at: api.at,
+		event: api.event,
+		// An unknown kind is read as the system's: it names no one.
+		actorKind: ACTOR_KINDS.find((k) => k === api.actor_kind) ?? "system",
+		byYou: api.by_you,
+		actorName: api.actor_name ?? undefined,
+		projectId: api.project_id ?? undefined,
+		projectName: api.project_name ?? undefined,
 		details: api.details,
 	};
 }

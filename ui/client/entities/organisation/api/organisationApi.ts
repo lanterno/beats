@@ -316,6 +316,7 @@ import {
 	ApiAbsenceRequestSchema,
 	ApiAuditEventListSchema,
 	ApiManagedContractSchema,
+	ApiMyAuditEventListSchema,
 	ApiTeamListSchema,
 	ApiTeamSchema,
 	ApiTimesheetListSchema,
@@ -325,6 +326,7 @@ import type {
 	AbsenceRequest,
 	AuditEvent,
 	ManagedContract,
+	MyAuditEvent,
 	Team,
 	TeamInput,
 	Timesheet,
@@ -334,6 +336,7 @@ import {
 	toApiTeamInput,
 	toAuditEvent,
 	toManagedContract,
+	toMyAuditEvent,
 	toTeam,
 	toTimesheet,
 } from "../model";
@@ -505,6 +508,18 @@ export async function fetchAuditLog(
 	const params = before ? `?before=${encodeURIComponent(before)}` : "";
 	const data = await get<unknown>(`${BASE}/${organisationId}/audit${params}`);
 	return parseApiResponse(ApiAuditEventListSchema, data).map(toAuditEvent);
+}
+
+/** The audit log's entries about the caller, newest first; any member, and former ones. */
+export async function fetchMyAuditLog(
+	organisationId: string,
+	limit: number,
+	before?: string,
+): Promise<MyAuditEvent[]> {
+	const params = new URLSearchParams({ limit: String(limit) });
+	if (before) params.set("before", before);
+	const data = await get<unknown>(`${BASE}/${organisationId}/audit/me?${params}`);
+	return parseApiResponse(ApiMyAuditEventListSchema, data).map(toMyAuditEvent);
 }
 
 /** Where the month's record and compliance CSVs are, for `downloadFile`. */

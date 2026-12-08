@@ -37,6 +37,7 @@ import {
 import { ApiError, describeError } from "@/shared/api";
 import { cn } from "@/shared/lib";
 import { Button, Chip, Panel, TabPanel, Tabs, useConfirm } from "@/shared/ui";
+import { AboutYouLog } from "./AboutYouLog";
 import { AbsenceRequestsSection } from "./AbsenceRequestsSection";
 import { AuditSection } from "./AuditSection";
 import { ClosingSection } from "./ClosingSection";
@@ -383,6 +384,11 @@ export default function Organisation() {
 								the coach, your calendar or insights; your tags; or any personal project. Nothing
 								about now crosses: a running timer is not in its figures.
 							</p>
+							<p className="text-[13px] leading-normal font-medium text-foreground">
+								Its audit log keeps a line for each thing done on your record, by whom and when.
+								Those lines are yours to read below.
+							</p>
+							<AboutYouLog organisationId={id} organisationName={org.name} />
 						</Section>
 
 						{!admin && leaveSection}

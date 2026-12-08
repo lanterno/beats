@@ -28,6 +28,7 @@ export {
 	useMembership,
 	useMemberships,
 	useMergeOrgProject,
+	useMyAuditLog,
 	useOrgProjects,
 	useOrgRecord,
 	useRemoveMember,
