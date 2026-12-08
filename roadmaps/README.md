@@ -13,6 +13,7 @@ built, and why.
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
 | [marketing.md](marketing.md) | Marketing lifepete.com (#280): the channels in order of cost and readiness, measured inside PRIVACY.md's promises |
+| [pete.md](pete.md) | Pete, the AI assistant and mascot: the coach renamed, drawn as an anime clock, and speaking first through notifications; an MCP server later |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
 | [legal/](legal/) | Interim legal documents, usable now and not yet reviewed by counsel: for #352 a processing agreement, a works-council sheet and a DPIA template; and the terms of service, which the product does not show yet |
 
