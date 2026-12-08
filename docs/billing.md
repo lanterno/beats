@@ -97,7 +97,13 @@ project's billing is in [project-page.md](project-page.md).
     that would change figures before the 1st of the current month, in the
     request's timezone, needs `rewrite_past: true`, or the API answers 409
     `RETROACTIVE_CHANGE`. Consent that lived only in the UI could be
-    bypassed by a stale tab or a script.
+    bypassed by a stale tab or a script. A report link freezes its range,
+    not its figures, so the warning also names each report link over the
+    months the write changes, by client and range: the first three, then a
+    count (decided 2026-12-08, #337). Only the clients the write moves
+    count — the client for a rate change, the project's client for a terms
+    change or a stop, and both clients for a move — and a link's range is
+    in its own frozen timezone, so one at the edge may be named a day early.
 12. **A client's currency is locked once anything is priced in it**: a rate
     of the client's, or a rate of the project's own on a project billed to
     it (409 `CURRENCY_IN_USE`). A typo made at creation can still be fixed
