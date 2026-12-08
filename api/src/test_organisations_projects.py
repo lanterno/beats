@@ -14,7 +14,7 @@ import csv
 import io
 import json
 import os
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from bson import ObjectId
 
@@ -601,6 +601,98 @@ class TestAFormerMembersEntriesAreFrozen:
             files={"file": ("backup.json", json.dumps(backup), "application/json")},
             headers=headers,
         )
+
+    @staticmethod
+    def _running(client, member, project_id: str) -> dict:
+        started = client.post(
+            f"/api/projects/{project_id}/start",
+            json={"time": "2026-03-03T09:00:00Z"},
+            headers=member,
+        )
+        assert started.status_code == 200, started.text
+        return started.json()
+
+    @staticmethod
+    def _ended_at(org_id: str, project_id: str, member_id: str) -> datetime:
+        doc = _db().org_assignments.find_one(
+            {"organisation_id": org_id, "project_id": project_id, "user_id": member_id}
+        )
+        return datetime.fromisoformat(doc["ended_at"])
+
+    def _closed_at_the_end(self, client, member, org_id, project, member_id, running) -> None:
+        """The entry ends when the assignment did, and the person tracks on."""
+        stored = _db().timeLogs.find_one({"_id": ObjectId(running["id"])})
+        # BSON keeps milliseconds; the assignment's ISO string keeps micro.
+        ended = self._ended_at(org_id, project, member_id)
+        assert abs(stored["end"].replace(tzinfo=UTC) - ended) < timedelta(milliseconds=1)
+        assert stored["organisation_id"] == org_id
+        assert client.get("/api/timer/status", headers=member).json()["isBeating"] is False
+        garden = client.post("/api/projects/", json={"name": "Garden"}, headers=member).json()
+        again = client.post(f"/api/projects/{garden['id']}/start", json={}, headers=member)
+        assert again.status_code == 200, again.text
+
+    def test_a_timer_left_running_stops_when_the_member_leaves(self, client, auth_headers):
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        running = self._running(client, member, project["id"])
+
+        assert client.post(f"/api/organisations/{org['id']}/leave", headers=member).status_code
+        self._closed_at_the_end(client, member, org["id"], project["id"], member_id, running)
+        # The organisation's log says so, and so does the member's own read of it.
+        [stopped] = [
+            e
+            for e in client.get(
+                f"/api/organisations/{org['id']}/audit", headers=auth_headers
+            ).json()
+            if e["event"] == "timer.stopped_on_leave"
+        ]
+        assert (stopped["subject_user_id"], stopped["project_id"]) == (member_id, project["id"])
+        [mine] = [
+            e
+            for e in client.get(f"/api/organisations/{org['id']}/audit/me", headers=member).json()
+            if e["event"] == "timer.stopped_on_leave"
+        ]
+        assert set(mine["details"]) == {"start", "end"}
+
+    def test_a_timer_left_running_stops_when_the_project_is_unassigned(self, client, auth_headers):
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        running = self._running(client, member, project["id"])
+
+        unassigned = client.delete(
+            f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}",
+            headers=auth_headers,
+        )
+        assert unassigned.status_code == 204, unassigned.text
+        self._closed_at_the_end(client, member, org["id"], project["id"], member_id, running)
+
+    def test_an_erasure_closes_a_timer_left_running(self, client, auth_headers):
+        """Left open under the tombstone, it would never end."""
+        from beats.infrastructure.erasure import erase_account
+
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        running = self._running(client, member, project["id"])
+
+        async def run():
+            from pymongo import AsyncMongoClient
+
+            client_ = AsyncMongoClient(os.environ.get("DB_DSN", "mongodb://localhost:27017"))
+            try:
+                return await erase_account(
+                    client_[os.environ.get("DB_NAME", "beats_test")], member_id
+                )
+            finally:
+                await client_.close()
+
+        asyncio.run(run())
+        stored = _db().timeLogs.find_one({"_id": ObjectId(running["id"])})
+        assert stored["user_id"].startswith("erased:")
+        assert stored["end"] is not None
+        [stopped] = _db().org_audit.find(
+            {"organisation_id": org["id"], "event": "timer.stopped_on_leave"}
+        )
+        assert stopped["subject_user_id"] == stored["user_id"]
 
     def test_nobody_changes_them_once_the_member_has_left(self, client, auth_headers):
         member = _new_user()
