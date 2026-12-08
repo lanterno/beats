@@ -49,8 +49,10 @@ refuses to, and can be read to prove it.
 3. **Where developers look for tools.** The VS Code Marketplace and Open VSX:
    the release workflow packages a `.vsix` and deliberately does not publish it
    (`.github/workflows/release-vscode.yml`, line 11). Publishing needs a free
-   publisher account on each and a decision to start. `beatsd` is in this
-   repository's own tap; homebrew-core comes later, once the formula has users.
+   publisher account on each. **Decided 2026-12-08: yes, but not now**; the
+   owner says when. `beatsd` stays in this repository's own tap and never
+   goes to homebrew-core: it is to ship only inside the desktop app
+   ([bundled-daemon.md](bundled-daemon.md), decision 3).
 4. **The stores, when they open.** Google Play after #289 and #290; the Mac app
    after #300, then its Cask (#303). Product Hunt waits for these: a launch
    there with "build it yourself" installers wastes the one launch it allows.
@@ -58,8 +60,11 @@ refuses to, and can be read to prove it.
    length and with sources, things people search for: how a flow score can be
    computed without reading the screen, what Spain's and Germany's working-time
    rules require, why a working-time record is not monitoring. Each is an
-   article with the code as its evidence. The site has no blog; where they live
-   is a decision (below).
+   article with the code as its evidence. They live on lifepete.com (decided
+   2026-12-08); whether as a route in the SPA or static pages beside it on
+   Firebase Hosting is the build's to settle, and static pages are the
+   likelier fit, since an article has to be readable without the app's
+   JavaScript.
 6. **Employers, last.** Works councils, DACH and Spanish SMEs, through the
    works-council sheet and the DPIA template. None of it may reach a customer
    before counsel signs the drafts off (#352), and per-seat collection does not
@@ -96,18 +101,26 @@ visitors after a quiet spell to wait for a cold start.
 - [ ] Submit to the self-hosting and time-tracking lists.
 - [ ] Write the launch post; post it to Show HN, r/selfhosted and lobste.rs on
   one day, with the back office open.
-- [ ] Decide on publishing the VS Code extension to the Marketplace and Open
-  VSX, and if yes, create the two publisher accounts and add the publish step.
+- [ ] When the owner says so: create the Marketplace and Open VSX publisher
+  accounts and add the publish step to `release-vscode.yml`.
+- [ ] Articles on lifepete.com: the first page, and the route or static
+  pages that carry it.
 - [ ] After #289/#290 and #300: the store listings, then Product Hunt.
 - [ ] After #352 and the beta's end: the employer material.
 
-## Decisions for the owner
+## Decided
 
-- **The first audience.** This plan says developers and self-hosters, because
+- **The first audience** (2026-12-08): developers and self-hosters, because
   everything they need exists today. Quantified-self people come after
   biometrics sync; employers after counsel and payments.
-- **Where articles live:** pages on lifepete.com (a route in the SPA, or static
-  pages beside it on Firebase Hosting), or a hosted blog on another domain.
+- **Where articles live** (2026-12-08): on lifepete.com.
+- **Publishing the VS Code extension** (2026-12-08): yes, later.
+
+## Still the owner's
+
 - **The two names.** The product is LifePete; the repository, the binary and
   the database are `beats` (CLAUDE.md, *The product name*). A launch post
   naming one and linking the other needs a sentence saying they are the same.
+  The owner is weighing a new name altogether (2026-12-08), so the launch post
+  waits for that answer: a launch is the one moment a name gets attention,
+  and spending it on a name about to change wastes it.
