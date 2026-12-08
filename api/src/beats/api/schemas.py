@@ -306,7 +306,8 @@ class AbsenceResponse(BaseModel):
 class AdjustmentResponse(BaseModel):
     """Response schema for a balance adjustment: the record as stored. What
     it moved the balance by is the ledger's (`applied`), worked out on every
-    read."""
+    read. `entered_by` is set on one the organisation managing the contract
+    entered for the member; None is the member's own."""
 
     id: str
     project_id: str
@@ -314,6 +315,7 @@ class AdjustmentResponse(BaseModel):
     kind: AdjustmentKind
     hours: float
     note: str | None = None
+    entered_by: str | None = None
 
 
 class CurrencyResponse(BaseModel):

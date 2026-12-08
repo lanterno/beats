@@ -275,6 +275,7 @@ def _week(
                 hours=a.hours,
                 note=a.note,
                 applied=round_hours(applied[a.date]),
+                entered_by=a.entered_by,
             )
             for a in sorted(adjustments, key=lambda a: a.date)
         ],

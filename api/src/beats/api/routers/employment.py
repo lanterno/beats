@@ -344,8 +344,11 @@ async def enter_adjustment(
 ):
     """A balance adjustment — a payout, a reset, a cap — on a managed
     assignment: the employer's act, audited, on the member's own balance.
-    The member's route answers 409 CONTRACT_MANAGED there; this one answers
-    409 NOT_MANAGED where the member still writes their own."""
+    The member's route answers 409 CONTRACT_MANAGED there, but for changing
+    the member's own; this one answers 409 NOT_MANAGED where the member still
+    writes their own. The adjustment is marked `entered_by` the caller and
+    replaces one the employer entered on that day, never the member's own
+    (409 MEMBER_ADJUSTMENT)."""
     saved = await service.enter_adjustment(
         organisation_id,
         user_id,

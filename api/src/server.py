@@ -62,6 +62,7 @@ from beats.infrastructure.migrations import (
     date_pairing_codes,
     drop_erased_invitees_invites,
     mark_connected_assignments,
+    mark_entered_adjustments,
     migrate_project_kinds,
 )
 from beats.infrastructure.plan_migration import move_sunday_plans_to_monday
@@ -192,6 +193,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # Erasure kept an accepted invitation's address; it now deletes the
     # invitation, and this deletes the ones it kept before.
     await drop_erased_invitees_invites(Database.get_db())
+    # A balance adjustment now says who entered it, and the employer's write
+    # never replaces the member's own; read the employer's out of the audit
+    # log and write the rest down as the member's.
+    await mark_entered_adjustments(Database.get_db())
     await ensure_mutation_log_indexes()
     yield
     # Shutdown: Disconnect from database

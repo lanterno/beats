@@ -12,8 +12,10 @@ Two further passes have nothing to do with projects' kinds.
 `mark_connected_assignments` writes `private_before` onto the assignments a
 connect made before that field existed, so rule 4 holds for them too (#404).
 `date_pairing_codes` gives the pairing codes stored with string dates BSON
-dates, so their TTL index can remove them. The reasoning for each is on its
-function, at the end of the module.
+dates, so their TTL index can remove them. `mark_entered_adjustments` gives
+every balance adjustment written before `entered_by` existed one, read out of
+the audit log. The reasoning for each is on its function, at the end of the
+module.
 
 The first pass, `migrate_project_kinds`:
 
@@ -606,3 +608,105 @@ async def drop_erased_invitees_invites(db: AsyncDatabase) -> int:
     if result.deleted_count:
         logger.info("invitations: %d accepted by an erased account deleted", result.deleted_count)
     return result.deleted_count
+
+
+@dataclass
+class EnteredAdjustmentReport:
+    """What the entered-adjustment pass did: adjustments marked as the
+    employer's, and the rest written down as the member's own."""
+
+    marked: int = 0
+    own: int = 0
+
+
+# Events after which the member could have written an adjustment on the day
+# again: the contract handed back, or the project assigned to them anew.
+_MEMBER_WRITES_AGAIN = ("contract.released", "project.assigned")
+
+
+async def mark_entered_adjustments(db: AsyncDatabase) -> EnteredAdjustmentReport:
+    """Give every balance adjustment written before `entered_by` existed one.
+
+    The employer's write used to leave no mark on the adjustment, so the
+    member's own and the employer's looked alike — and the employer's write
+    must never replace the member's own. The audit log has recorded every
+    employer-entered adjustment since stage 3 (`adjustment.entered`, with
+    the member, the project, the date, the kind and the hours), and that is
+    the source here: the latest such event for a day marks the adjustment
+    on it with the event's actor, provided it still has the kind and hours
+    the event wrote, and no later event let the member write on that
+    project again (`contract.released`, `project.assigned`) — after one of
+    those the document may be the member's own rewrite, and it is left as
+    theirs. Where in doubt it errs toward the member: an adjustment wrongly
+    called theirs can be changed by them, one wrongly called the employer's
+    cannot.
+
+    Every other adjustment without the field is the member's own and gets
+    `entered_by: null`. The repository writes the field on every write, so
+    a document without it predates it — the shape this pass acts on — and a
+    second boot finds none. One written without it by the revision being
+    replaced during a rollout reads as the member's own until the next boot
+    marks it.
+    """
+    report = EnteredAdjustmentReport()
+    legacy: dict[str, Any] = {"entered_by": {"$exists": False}}
+    if await db.balance_adjustments.count_documents(legacy, limit=1) == 0:
+        return report
+
+    events = await db.org_audit.find(
+        {"event": {"$in": ["adjustment.entered", *_MEMBER_WRITES_AGAIN]}}
+    ).to_list(length=None)
+    entered: dict[tuple[str, str, str], tuple[datetime, dict[str, Any]]] = {}
+    writes_again: dict[tuple[str, str], list[datetime]] = {}
+    for event in events:
+        subject, project = event.get("subject_user_id"), event.get("project_id")
+        at = _audit_instant(event.get("at"))
+        if not subject or not project or at is None:
+            continue
+        if event.get("event") in _MEMBER_WRITES_AGAIN:
+            writes_again.setdefault((subject, project), []).append(at)
+            continue
+        day = (event.get("details") or {}).get("date")
+        if not isinstance(day, str) or not event.get("actor_user_id"):
+            continue
+        key = (subject, project, day)
+        if key not in entered or entered[key][0] < at:
+            entered[key] = (at, event)
+
+    for (subject, project, day), (at, event) in entered.items():
+        if any(later > at for later in writes_again.get((subject, project), [])):
+            continue
+        details = event.get("details") or {}
+        result = await db.balance_adjustments.update_one(
+            {
+                "user_id": subject,
+                "project_id": project,
+                "date": day,
+                "kind": details.get("kind"),
+                "hours": details.get("hours"),
+                **legacy,
+            },
+            {"$set": {"entered_by": event["actor_user_id"]}},
+        )
+        report.marked += result.modified_count
+
+    rest = await db.balance_adjustments.update_many(legacy, {"$set": {"entered_by": None}})
+    report.own = rest.modified_count
+    logger.info(
+        "balance adjustments: %d marked as entered by the employer, %d as the member's own",
+        report.marked,
+        report.own,
+    )
+    return report
+
+
+def _audit_instant(value: Any) -> datetime | None:
+    """An audit row's `at`, written as an ISO string or a BSON date."""
+    if isinstance(value, datetime):
+        return normalize_tz(value)
+    if isinstance(value, str):
+        try:
+            return normalize_tz(datetime.fromisoformat(value))
+        except ValueError:
+            return None
+    return None

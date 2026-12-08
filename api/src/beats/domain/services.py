@@ -176,11 +176,18 @@ async def reconcile_adjustments(
     return False
 
 
+def _is_managed(project: Project) -> bool:
+    """Whether the employer manages this assignment's contract (stage 3)."""
+    return project.organisation is not None and project.organisation.contract_managed
+
+
 def _refuse_managed(project: Project) -> None:
     """The member's write to a contract the employer manages (stage 3): the
-    contract, the absences and the adjustments are the organisation's to
-    change, and an absence is asked for through a request."""
-    if project.organisation is not None and project.organisation.contract_managed:
+    contract and the absences are the organisation's to change, and an
+    absence is asked for through a request. Balance adjustments are the one
+    record the member keeps a hand in: their own stay theirs to change
+    (`ContractService.record_adjustment`)."""
+    if _is_managed(project):
         raise ContractManaged()
 
 

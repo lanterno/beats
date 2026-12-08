@@ -170,10 +170,13 @@ class _FakeAdjustmentStoreForCoach:
     async def upsert(self, adjustment):
         raise NotImplementedError
 
-    async def delete(self, project_id, adjustment_id):
+    async def replace_own(self, adjustment):
         raise NotImplementedError
 
-    async def day_of(self, project_id, adjustment_id):
+    async def delete(self, project_id, adjustment_id, *, own_only=False):
+        raise NotImplementedError
+
+    async def get(self, project_id, adjustment_id):
         raise NotImplementedError
 
 

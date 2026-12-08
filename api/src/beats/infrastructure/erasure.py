@@ -32,10 +32,10 @@ What survives, and in what shape:
   `erased`.
 - **The audit log**, and every other column in the organisation that names
   the person — who created it, who made an invite, who assigned, who decided
-  a request, who entered a session for a member (`entered_by`, decision 24)
-  and who took each step of a timesheet's history: the organisation's, so
-  they stay; the id becomes the tombstone. The last two were missed until
-  #410, and kept the raw id.
+  a request, who entered a session or a balance adjustment for a member
+  (`entered_by`, decision 24) and who took each step of a timesheet's
+  history: the organisation's, so they stay; the id becomes the tombstone.
+  The last two were missed until #410, and kept the raw id.
 
 A session this person entered for a member who has since moved it to a
 personal project is the exception the tombstone cannot cover: it carries no
@@ -248,6 +248,14 @@ async def erase_account(
             {"organisation_id": org_id, "entered_by": user_id},
             {"$set": {"entered_by": stone}},
         )
+        # The balance adjustments they entered carry no stamp; the
+        # organisation's assignments say which projects are its.
+        org_projects = await db.org_assignments.distinct("project_id", {"organisation_id": org_id})
+        if org_projects:
+            await db.balance_adjustments.update_many(
+                {"project_id": {"$in": org_projects}, "entered_by": user_id},
+                {"$set": {"entered_by": stone}},
+            )
         await db.org_timesheets.update_many(
             {"organisation_id": org_id, "history.by": user_id},
             {"$set": {"history.$[e].by": stone}},
@@ -290,6 +298,9 @@ async def erase_account(
     # fits it. It is nobody's record now, and the only thing left to say
     # about who typed it is that they are gone.
     await db.timeLogs.update_many({"entered_by": user_id}, {"$set": {"entered_by": "erased"}})
+    await db.balance_adjustments.update_many(
+        {"entered_by": user_id}, {"$set": {"entered_by": "erased"}}
+    )
     user: dict[str, Any] | None = None
     if ObjectId.is_valid(user_id):
         user = await db.users.find_one_and_delete({"_id": ObjectId(user_id)})

@@ -728,6 +728,17 @@ class ContractManaged(DomainException):
     code = "CONTRACT_MANAGED"
 
 
+class MemberAdjustment(DomainException):
+    """The employer's balance adjustment on a day that holds the member's own.
+    What a person writes is deleted by them and nobody else (PRIVACY.md), so
+    the employer's write never replaces it; the member changes theirs
+    themselves, which they may do under management too."""
+
+    status_code = 409
+    message = "The member's own balance adjustment is on that day; only they can change it"
+    code = "MEMBER_ADJUSTMENT"
+
+
 class NotManaged(DomainException):
     """An absence request on an assignment the employer does not manage:
     the member books absences directly there."""

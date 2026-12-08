@@ -379,22 +379,30 @@ class _FakeAdjustmentRepo:
         self._adjustments.append(adjustment)
         return adjustment
 
-    async def delete(self, project_id: str, adjustment_id: str) -> bool:
+    async def replace_own(self, adjustment: BalanceAdjustment) -> BalanceAdjustment | None:
+        key = (adjustment.project_id, adjustment.date)
+        if not any(
+            (a.project_id, a.date) == key and a.entered_by is None for a in self._adjustments
+        ):
+            return None
+        return await self.upsert(adjustment)
+
+    async def delete(self, project_id: str, adjustment_id: str, *, own_only: bool = False) -> bool:
         before = len(self._adjustments)
         self._adjustments = [
             a
             for a in self._adjustments
-            if not (a.project_id == project_id and a.id == adjustment_id)
+            if not (
+                a.project_id == project_id
+                and a.id == adjustment_id
+                and (not own_only or a.entered_by is None)
+            )
         ]
         return len(self._adjustments) < before
 
-    async def day_of(self, project_id: str, adjustment_id: str) -> date | None:
+    async def get(self, project_id: str, adjustment_id: str) -> BalanceAdjustment | None:
         return next(
-            (
-                a.date
-                for a in self._adjustments
-                if a.project_id == project_id and a.id == adjustment_id
-            ),
+            (a for a in self._adjustments if a.project_id == project_id and a.id == adjustment_id),
             None,
         )
 

@@ -7,7 +7,10 @@ date replacing what is there, and a delete by id. There is no list: the ledger
 (`GET /{id}/ledger`) carries every adjustment with what it moved the balance
 by, which is all a reader wants of one. Every route answers 404 for a project
 that is not the caller's, never 403, and 409 (NOT_A_DAY_JOB) for a project of
-another kind.
+another kind. Where an organisation manages the contract, the caller changes
+or deletes only their own adjustment — one without `entered_by` — and
+anything else is 409 CONTRACT_MANAGED: a new one, or one the employer
+entered.
 """
 
 import http

@@ -26,6 +26,7 @@ from beats.domain.exceptions import (
     AbsenceNotFound,
     AdjustmentNotFound,
     AdjustmentOutsideBalance,
+    ContractManaged,
     MonthOutsideContract,
     NoContract,
     NotADayJob,
@@ -62,6 +63,7 @@ from beats.domain.ports import (
     ProjectReader,
 )
 from beats.domain.services import (
+    _is_managed,
     _refuse_managed,
     organisation_stamp_for_day,
     refuse_locked,
@@ -464,9 +466,15 @@ class ContractService:
         balance to adjust) and a date from the contract's first day through
         today in `tz`: before the first day it would count for nothing, and a
         future one would move a balance nobody can see yet. After `ended_on`
-        is allowed: that is how a final balance is paid out."""
+        is allowed: that is how a final balance is paid out.
+
+        Where the employer manages the contract the member may still change
+        their own adjustment — what they wrote is theirs to change — but not
+        make a new one, nor touch one the employer entered: 409
+        CONTRACT_MANAGED. The member's write is never `entered_by`, whatever
+        it carried (a backup's restore comes through here)."""
+        adjustment = adjustment.model_copy(update={"entered_by": None})
         project = await self._day_job(adjustment.project_id)
-        _refuse_managed(project)
         await refuse_locked(self.locks, project, None, adjustment.date)
         contract = project.contract
         if contract is None:
@@ -474,19 +482,28 @@ class ContractService:
         today = self._now(tz).date()
         if not contract.starts_on <= adjustment.date <= today:
             raise AdjustmentOutsideBalance()
+        if _is_managed(project):
+            saved = await self.adjustment_repo.replace_own(adjustment)
+            if saved is None:
+                raise ContractManaged()
+            return saved
         return await self.adjustment_repo.upsert(adjustment)
 
     async def remove_adjustment(self, project_id: str, adjustment_id: str) -> None:
         """Remove a balance adjustment; one that is not on this project is
-        not found. On a managed assignment they are the employer's, and one
-        dated inside an approved month is refused: the frozen balance was
-        taken with it counted."""
+        not found. On a managed assignment only the member's own goes, one
+        the employer entered answering 409 CONTRACT_MANAGED; and one dated
+        inside an approved month is refused: the frozen balance was taken
+        with it counted."""
         project = await self._day_job(project_id)
-        _refuse_managed(project)
-        day = await self.adjustment_repo.day_of(project_id, adjustment_id)
-        if day is not None:
-            await refuse_locked(self.locks, project, None, day)
-        if not await self.adjustment_repo.delete(project_id, adjustment_id):
+        managed = _is_managed(project)
+        stored = await self.adjustment_repo.get(project_id, adjustment_id)
+        if stored is None:
+            raise AdjustmentNotFound(adjustment_id)
+        if managed and stored.entered_by is not None:
+            raise ContractManaged()
+        await refuse_locked(self.locks, project, None, stored.date)
+        if not await self.adjustment_repo.delete(project_id, adjustment_id, own_only=managed):
             raise AdjustmentNotFound(adjustment_id)
 
     async def _day_job(self, project_id: str) -> Project:

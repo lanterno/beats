@@ -39,6 +39,7 @@ from beats.domain.billing import utc_range
 from beats.domain.contracts import absences_by_day, contract_diverges_from, expected_on
 from beats.domain.exceptions import (
     AbsenceRequestNotFound,
+    MemberAdjustment,
     MonthNotEnded,
     NotADayJob,
     NotAssigned,
@@ -325,9 +326,13 @@ class EmploymentService(OrganisationService):
         adjustment,
     ):
         """A balance adjustment on a managed assignment — a payout, a reset —
-        is the employer's act (the member's own route answers 409 there).
-        The same date rule as the member's route: the contract's first day
-        through today, here today in the organisation's zone."""
+        is the employer's act (the member's own route answers 409 there for
+        anything but their own). The same date rule as the member's route:
+        the contract's first day through today, here today in the
+        organisation's zone. It is marked `entered_by` the actor, and
+        replaces another the employer entered on that day but never the
+        member's own (409 MEMBER_ADJUSTMENT): what the member wrote is
+        theirs to change."""
         member = await self._decider(organisation_id, actor, user_id)
         assignment = await self._active_assignment(organisation_id, project_id, user_id)
         if not assignment.contract_managed or assignment.contract is None:
@@ -338,7 +343,11 @@ class EmploymentService(OrganisationService):
 
             raise AdjustmentOutsideBalance()
         await self._refuse_locked_day(project_id, user_id, adjustment.date, member)
-        saved = await adjustments.upsert(adjustment)
+        saved = await adjustments.upsert_entered(
+            adjustment.model_copy(update={"entered_by": actor})
+        )
+        if saved is None:
+            raise MemberAdjustment()
         await self._audit(
             organisation_id,
             actor,

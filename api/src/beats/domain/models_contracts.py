@@ -454,12 +454,19 @@ class BalanceAdjustment(BalanceAdjustmentFields):
     """A balance adjustment on record: one per (project, date), so a second
     posted for a day replaces the first, as an absence does. It counts from
     the contract's first day on, whatever `ended_on` says — a payout after
-    the end settles the frozen balance — and is deleted with the contract."""
+    the end settles the frozen balance — and is deleted with the contract.
+
+    `entered_by` is who entered it for the member when an organisation that
+    manages the contract did (`EmploymentService.enter_adjustment`), as a
+    beat's is; None is the member's own. The employer's write never replaces
+    the member's own (409 MEMBER_ADJUSTMENT), and under management the member
+    may still change or delete their own and nothing else."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     id: str | None = None
     project_id: str
+    entered_by: str | None = None
 
 
 class DayAbsence(BaseModel):
@@ -555,6 +562,9 @@ class LedgerAdjustment(BaseModel):
     hours: float
     note: str | None
     applied: float
+    # Who entered it for the member, when the organisation managing the
+    # contract did; None is the member's own (`BalanceAdjustment`).
+    entered_by: str | None = None
 
 
 class LedgerWeek(BaseModel):
