@@ -149,14 +149,18 @@ and it narrows the controller's risk.
   wrong asks the controller, which records the dispute and the correct
   figures in its own files, outside the record, and both sides keep their
   read-only copy *(interim; for counsel to confirm against art. 16 GDPR)*.
-- Breach notice to the controller without undue delay, and within 48
-  hours of the processor becoming aware *(interim; for counsel)*.
-- Audits: for an open-source product, the code and this documentation are
-  the standing audit, and the processor answers the controller's written
-  questions about them. Beyond that, an audit by the controller or an
-  auditor it names, bound to confidentiality, on 30 days' notice, at most
-  once a year unless after a breach or at a supervisory authority's
-  request, at the controller's cost *(interim; for counsel)*.
+- Breach notice to the controller without undue delay after the
+  processor becomes aware of a personal data breach (art. 33(2) GDPR),
+  with what the processor knows of it then and the rest as it learns it.
+- Audits (art. 28(3)(h)): for an open-source product, the code and this
+  documentation are the standing audit, and the processor answers the
+  controller's written questions about them. An inspection beyond that is
+  allowed only where those answers do not show compliance, or where a
+  supervisory authority requires it: by the controller or an auditor it
+  names, bound to confidentiality, on 30 days' notice, remote unless that
+  cannot serve, at most once a year, at the controller's cost. The law
+  does not let a processor refuse audits altogether *(interim; for
+  counsel)*.
 
 ## 3. Retention, return and deletion
 
@@ -164,7 +168,11 @@ and it narrows the controller's risk.
   counted from each record's date. The period is the organisation's own
   setting, never below the statutory floor of its country — e.g. four
   years in Spain (art. 34.9 ET), two in Germany (§16(2) ArbZG) — and four
-  years by default (docs/organisations.md, decision 30). At expiry a
+  years by default (docs/organisations.md, decision 30). The product
+  counts every period from each record's own date. Where the controller's
+  law counts it otherwise — Poland's art. 94 pkt 9b Kodeks pracy counts ten
+  years from the end of the year in which the employment ended — choosing
+  a period long enough is the controller's, as is the period itself. At expiry a
   living member's entries and absences lose the organisation's stamp and
   stay the member's own, and a deleted account's tombstoned rows are
   deleted. For everyone, the timesheets of months wholly past the period,
@@ -233,6 +241,9 @@ and it narrows the controller's risk.
 - Governing law and venue: Swiss law, the courts at the processor's seat,
   except where the GDPR or the controller's own law mandatorily applies
   to its duties as controller *(interim; for counsel)*.
-- Liability: neither party limits a liability the law does not let it
-  limit. Any cap belongs in the terms under which the organisation uses
-  LifePete, [operator: not yet written] *(interim; for counsel)*.
+- Liability: the limits in the terms of service under which the
+  organisation uses LifePete ([terms.md](terms.md), section 10) apply to
+  this agreement too, and the two together are one cap, not two. Neither
+  party limits a liability the law does not let it limit, and nothing
+  here limits what a data subject may claim from either party under art.
+  82 GDPR *(interim; for counsel)*.
