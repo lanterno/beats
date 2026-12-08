@@ -56,9 +56,9 @@ describe("CoachMemoryDialog", () => {
 		expect(deleteMemoryMutate).toHaveBeenCalledTimes(1);
 	});
 
-	it("requires confirmation before wiping all coach data", async () => {
+	it("requires confirmation before wiping all of the assistant's data", async () => {
 		render(<CoachMemoryDialog open onClose={() => {}} />);
-		await userEvent.click(screen.getByRole("button", { name: /Delete all coach data/ }));
+		await userEvent.click(screen.getByRole("button", { name: /Delete all of .+data/ }));
 		expect(deleteAllMutate).not.toHaveBeenCalled();
 		await userEvent.click(screen.getByRole("button", { name: "Delete everything" }));
 		expect(deleteAllMutate).toHaveBeenCalledTimes(1);
