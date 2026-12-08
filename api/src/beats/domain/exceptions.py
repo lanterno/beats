@@ -1,5 +1,7 @@
 """Domain exceptions - unified exception hierarchy for business rule violations."""
 
+import calendar
+from collections.abc import Sequence
 from datetime import date
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -28,6 +30,27 @@ def _spoken(day: date) -> str:
 def _spoken_month(day: date) -> str:
     """The month of `day` the way a message says it, "March 2026"."""
     return f"{_MONTH_NAMES[day.month - 1]} {day.year}"
+
+
+def _spoken_range(first: date, last: date) -> str:
+    """The days `first` through `last` the way a message says them, as short
+    as reads unambiguously: whole months as "Oct 2026", "Sep–Oct 2026" or
+    "Dec 2025–Jan 2026"; any other run as "Mar 2, 2026", "Mar 2–15, 2026",
+    "Sep 20–Oct 15, 2026" or "Dec 20, 2025–Jan 15, 2026"."""
+    month, last_month = _MONTHS[first.month - 1], _MONTHS[last.month - 1]
+    if first.day == 1 and last.day == calendar.monthrange(last.year, last.month)[1]:
+        if first.year != last.year:
+            return f"{month} {first.year}–{last_month} {last.year}"
+        if first.month != last.month:
+            return f"{month}–{last_month} {last.year}"
+        return f"{month} {last.year}"
+    if first.year != last.year:
+        return f"{_spoken(first)}–{_spoken(last)}"
+    if first.month != last.month:
+        return f"{month} {first.day}–{last_month} {last.day}, {last.year}"
+    if first.day != last.day:
+        return f"{month} {first.day}–{last.day}, {last.year}"
+    return _spoken(first)
 
 
 class DomainException(Exception):
@@ -382,17 +405,39 @@ class ProjectHasBilling(DomainException):
 class RetroactiveChange(DomainException):
     """Raised when a write would change billable figures before the current
     month and the caller did not say `rewrite_past`. Those months may have
-    been invoiced; the 409 names the first one touched."""
+    been invoiced; the 409 names the first one touched.
+
+    A report link freezes its range, not its figures, so the same write
+    changes what a link over those months shows its client. `links` — each
+    its client's name and its range — are named after the month: the first
+    `NAMED_LINKS`, then how many more. A link has no label, so its client
+    and its range are what tell it from another."""
 
     status_code = 409
     message = "This changes billable figures in a month that has ended"
     code = "RETROACTIVE_CHANGE"
 
-    def __init__(self, first_day: date):
-        super().__init__(
+    NAMED_LINKS = 3
+
+    def __init__(self, first_day: date, links: Sequence[tuple[str, date, date]] = ()):
+        message = (
             f"This changes billable figures from {_spoken_month(first_day)}, which may "
-            "already have been invoiced. Confirm to apply it."
+            "already have been invoiced."
         )
+        if links:
+            shows = (
+                "what a report link shows"
+                if len(links) == 1
+                else f"what {len(links)} report links show"
+            )
+            named = [
+                f"{name}, {_spoken_range(first, last)}"
+                for name, first, last in links[: self.NAMED_LINKS]
+            ]
+            if len(links) > self.NAMED_LINKS:
+                named.append(f"and {len(links) - self.NAMED_LINKS} more")
+            message += f" It also changes {shows}: {'; '.join(named)}."
+        super().__init__(f"{message} Confirm to apply it.")
 
 
 class ProjectNotBilled(DomainException):

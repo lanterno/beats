@@ -42,7 +42,7 @@ from zoneinfo import ZoneInfo
 
 from beats.domain.currencies import minor_units
 from beats.domain.exceptions import MonthNotStarted
-from beats.domain.models import Beat, Client, Project, ProjectBilling, ProjectKind
+from beats.domain.models import Beat, Client, Project, ProjectBilling, ProjectKind, ReportLink
 from beats.domain.timesheet import month_end
 from beats.domain.utils import local_date
 
@@ -483,3 +483,18 @@ def marked_change(
         ),
         default=None,
     )
+
+
+def report_links_over(
+    links: Iterable[ReportLink], first_day: date, month_start: date
+) -> list[ReportLink]:
+    """The report links in `links` that show a day of the closed past a write
+    changes, from `first_day` up to `month_start`: a link freezes its range,
+    not its figures, so it shows the new ones from its next read. The days
+    are compared as dates, the link's in its frozen zone and the write's in
+    the request's, so two zones apart a link can be a day off the edge.
+
+    Like `past_change`, it over-counts rather than under: a change from
+    `first_day` may leave a later stretch untouched, and what a link named
+    for nothing costs is a longer confirmation."""
+    return [link for link in links if link.first < month_start and link.last >= first_day]

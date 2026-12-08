@@ -11,8 +11,10 @@ there would make every stored record unreadable (`_check_contract` and
 
 A write that would change billable figures before the current month, in
 the request's timezone, needs `rewrite_past` (`past_change`, `link_change`,
-`marked_change`): those months may have been invoiced. Attaching a project
-for the first time is not gated, since no figure existed, and neither is an
+`marked_change`): those months may have been invoiced, and a report link
+over them shows the new figures, so the 409 names those links too.
+Attaching a project for the first time is not gated, since no figure
+existed, and neither is an
 override — editing a past entry is itself the consent. Nor is a billing
 budget: it changes no billable figure, and only its current period is read.
 """
@@ -33,6 +35,7 @@ from beats.domain.billing import (
     marked_change,
     month_range,
     past_change,
+    report_links_over,
     utc_midnight,
     utc_range,
 )
@@ -252,7 +255,13 @@ class BillingService:
             check_currency(fields.currency)
             if record.currency_locked:
                 raise CurrencyInUse()
-        self._gate(past_change(stored.rates, fields.rates, self._month_start(tz)), rewrite_past)
+        month_start = self._month_start(tz)
+        await self._gate(
+            past_change(stored.rates, fields.rates, month_start),
+            month_start,
+            rewrite_past,
+            client_id,
+        )
         client = Client(
             **fields.model_dump(),
             id=stored.id,
@@ -356,7 +365,10 @@ class BillingService:
                     money_billing_budget=_money_billing_budget(budget),
                 )
                 changes += [link_change([*stored.terms, *terms], month_start), marked]
-            self._gate(_earliest(*changes), rewrite_past)
+            # A move changes what both clients' links show.
+            await self._gate(
+                _earliest(*changes), month_start, rewrite_past, stored.client_id, client_id
+            )
         billing = await self.billings.upsert(
             ProjectBilling(project_id=project_id, client_id=client_id, terms=terms)
         )
@@ -386,12 +398,14 @@ class BillingService:
         if budget is not None and not remove_billing_budget:
             raise ProjectHasBillingBudget((await self.projects.get_by_id(project_id)).name)
         month_start = self._month_start(tz)
-        self._gate(
+        await self._gate(
             _earliest(
                 link_change(stored.terms, month_start),
                 await self._marked_change(project_id, month_start, tz),
             ),
+            month_start,
             rewrite_past,
+            stored.client_id,
         )
         if budget is not None:
             await self.budgets.delete(BillingBudgetScope.PROJECT, project_id)
@@ -429,10 +443,33 @@ class BillingService:
             tz,
         )
 
-    @staticmethod
-    def _gate(first_day: date | None, rewrite_past: bool) -> None:
-        if first_day is not None and not rewrite_past:
-            raise RetroactiveChange(first_day)
+    async def _gate(
+        self, first_day: date | None, month_start: date, rewrite_past: bool, *client_ids: str
+    ) -> None:
+        """409 RETROACTIVE_CHANGE when the write changes figures from
+        `first_day`, before `month_start`, and the caller did not say
+        `rewrite_past`. It names the report links of `client_ids` — the
+        clients whose figures the write moves — that show those days
+        (`report_links_over`), by client name and then range. The links and
+        the names are read only on the way to the refusal."""
+        if first_day is None or rewrite_past:
+            return
+        shown = [
+            link
+            for client_id in dict.fromkeys(client_ids)
+            for link in report_links_over(
+                await self.links.list_for_client(client_id), first_day, month_start
+            )
+        ]
+        names = (
+            {client.id: client.name for client in await self.clients.list_all()} if shown else {}
+        )
+        named = [
+            (names[link.client_id], link.first, link.last)
+            for link in shown
+            if link.client_id in names
+        ]
+        raise RetroactiveChange(first_day, sorted(named, key=lambda n: (n[0].casefold(), *n)))
 
     # ------------------------------------------------------------------ #
     # Billable overrides
