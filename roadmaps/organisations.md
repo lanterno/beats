@@ -334,3 +334,29 @@ page that lists what the organisation holds does not show those entries, so
 the member the audit entries about them, or say on that page that the
 organisation keeps a log of what it did on their projects. Found
 2026-11-15 (#480).
+
+### Nobody can correct a former member's entries on the organisation's projects
+Labels: api, decision
+Where: api/src/beats/domain/services.py:~435 (`update_beat`), :~494 (`delete_beat`); api/src/beats/infrastructure/project_repositories.py:~296 (`_assignments`, active only); api/src/beats/domain/employment.py:~337 (`enter_time` requires an active assignment)
+Leaving ends the assignment, so the project is no longer found on the
+former member's routes: editing or deleting one of their stamped entries
+answers 404 (checked 2026-12-08). The organisation cannot fix it either: a
+decider only adds time, on an active assignment, and no route edits or
+deletes an entry. So a wrong row in a former member's record stays wrong,
+which sits badly with the right to rectification (art. 16 GDPR); the legal
+drafts now ask counsel about it (roadmaps/legal/dpa.md § 2). Options: let a
+decider correct an entry on an ended assignment, audited and refused inside
+an approved month; or let the former member correct their own read-only
+archive until the month is approved. It is a decision, not a fix. Found
+2026-12-08 (#352).
+
+### The rest-period warning misses the night across a month's end
+Labels: api, bug
+Where: api/src/beats/domain/employment.py:~811 (the compliance rows; `previous_end` starts at None)
+The compliance export judges the eleven hours' rest within the month it is
+asked for, so the first worked day of each month has no previous end to
+measure from. A short rest from the last day of one month into the first
+day of the next is flagged in neither month's export. Read the last worked
+end before the month starts (one query, on the same stamp) and judge the
+first day against it; test the boundary in `src/beats/test_compliance.py`.
+Found 2026-12-08 (#352).
