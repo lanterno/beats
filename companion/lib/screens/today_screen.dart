@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+import '../brand.dart';
 import '../services/api_client.dart';
 import '../services/body_story.dart';
 import '../services/date_keys.dart';
@@ -974,7 +975,7 @@ class _TodayScreenState extends State<TodayScreen> {
       padding: const EdgeInsets.fromLTRB(24, 22, 24, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: PanelHeading('From your coach', size: 17)),
+          const Expanded(child: PanelHeading('From $assistantName', size: 17)),
           if (created != null)
             Text(formatTimeOfDay(created), style: SkyType.body(12).copyWith(color: p.inkMuted)),
         ]),

@@ -32,7 +32,7 @@ extension on Section {
   String get label => switch (this) {
         Section.today => 'Today',
         Section.flow => 'Flow',
-        Section.coach => 'Coach',
+        Section.coach => assistantName,
         Section.body => 'Body',
       };
 

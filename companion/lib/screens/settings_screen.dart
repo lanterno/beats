@@ -483,7 +483,7 @@ class _NotificationsTabState extends State<_NotificationsTab> {
       _Group([
         _Row(
           title: 'Morning brief',
-          subtitle: 'Your coach\'s note for the day',
+          subtitle: '$assistantName\'s note for the day',
           trailing: toggle(Prefs.notifyBrief, prefs.briefOn),
         ),
         _Row(

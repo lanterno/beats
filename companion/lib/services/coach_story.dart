@@ -4,6 +4,7 @@
 library;
 
 import '../state/week_controller.dart';
+import '../brand.dart';
 import 'api_client.dart';
 import 'time_format.dart';
 
@@ -176,7 +177,7 @@ WeekStanding? standingFor(ProjectWeek w, DateTime now) {
 
 // ── Chat ───────────────────────────────────────────────────────────────
 
-const budgetReachedMessage = 'You\'ve reached this month\'s coach budget.';
+const budgetReachedMessage = '$assistantName has used up this month\'s budget.';
 
 /// The coach's reply as it streams in.
 class ChatReply {
@@ -223,7 +224,7 @@ ChatReply applyChatEvent(ChatReply reply, Map<String, dynamic> event) {
           ? budgetReachedMessage
           : (event['error'] is String && (event['error'] as String).isNotEmpty
               ? event['error'] as String
-              : 'The coach is unavailable right now.');
+              : '$assistantName is unavailable right now.');
       return reply.copyWith(error: message, lookingUp: false);
     case 'done':
       final id = event['conversation_id'];
@@ -249,7 +250,7 @@ String chatFailureText(Object error) {
   if (error is ApiException && (error.statusCode == 429 || error.code == 'BUDGET_EXCEEDED')) {
     return budgetReachedMessage;
   }
-  return 'Couldn\'t reach the coach. Try again in a moment.';
+  return 'Couldn\'t reach $assistantName. Try again in a moment.';
 }
 
 class ChatMessage {

@@ -79,7 +79,7 @@ class _CoachScreenState extends State<CoachScreen> {
     } catch (e) {
       final budget = e is ApiException && e.code == 'BUDGET_EXCEEDED';
       messenger.showSnackBar(SnackBar(
-        content: Text(budget ? 'You\'ve reached this month\'s coach budget.' : 'Couldn\'t write the brief: $e'),
+        content: Text(budget ? budgetReachedMessage : '$assistantName couldn\'t write the brief: $e'),
       ));
     } finally {
       if (mounted) setState(() => _writing = false);
@@ -113,7 +113,7 @@ class _CoachScreenState extends State<CoachScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(28, 24, 28, 18),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('What your coach remembers', style: SkyType.display(20)),
+              Text('What $assistantName remembers', style: SkyType.display(20)),
               if (_memoryUpdated != null) ...[
                 const SizedBox(height: 4),
                 Text('Updated ${DateFormat('d MMMM').format(_memoryUpdated!)}',
@@ -128,7 +128,7 @@ class _CoachScreenState extends State<CoachScreen> {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(
-                  child: Text('Rewrite or clear it from the coach on the web.',
+                  child: Text('Rewrite or clear it from $assistantName on the web.',
                       style: SkyType.body(12).copyWith(color: p.inkMuted)),
                 ),
                 SkyButton(label: 'Close', onPressed: () => Navigator.of(ctx).pop()),
@@ -255,7 +255,7 @@ class _CoachScreenState extends State<CoachScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Semantics(header: true, child: Text('Coach', style: SkyType.display(isCompact(context) ? 30 : 34))),
+              Semantics(header: true, child: Text(assistantName, style: SkyType.display(isCompact(context) ? 30 : 34))),
               const SizedBox(height: 18),
               LayoutBuilder(builder: (context, box) {
                 final left = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -298,8 +298,8 @@ class _CoachScreenState extends State<CoachScreen> {
         child: EmptyNote(
           icon: Icons.wb_twilight_rounded,
           title: 'No brief yet today',
-          body: 'Your coach writes it from your recent days, in a few seconds, '
-              'using a little of this month\'s coach budget.',
+          body: '$assistantName writes it from your recent days, in a few seconds, '
+              'using a little of this month\'s budget.',
           action: SkyButton(
             label: _writing ? 'Writing...' : 'Write today\'s brief',
             icon: Icons.edit_note_rounded,
@@ -319,7 +319,7 @@ class _CoachScreenState extends State<CoachScreen> {
         Row(children: [
           Icon(Icons.wb_twilight_rounded, size: 22, color: p.sunInk),
           const SizedBox(width: 10),
-          Text('Morning brief', style: SkyType.body(14, weight: FontWeight.w700).copyWith(color: p.sunInk)),
+          Text('$assistantName\'s morning brief', style: SkyType.body(14, weight: FontWeight.w700).copyWith(color: p.sunInk)),
           const Spacer(),
           if (created != null)
             Text('${DateFormat('EEEE').format(created)} · ${formatTimeOfDay(created)}',
@@ -482,7 +482,7 @@ class _CoachScreenState extends State<CoachScreen> {
           child: EmptyNote(
             icon: Icons.cloud_off_rounded,
             title: 'Chat needs a newer server',
-            body: 'Update the $appName server to chat with your coach here.',
+            body: 'Update the $appName server to chat with $assistantName here.',
           ),
         ),
       );
@@ -494,14 +494,14 @@ class _CoachScreenState extends State<CoachScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
           child: Row(children: [
-            Expanded(child: Semantics(header: true, child: Text('Ask', style: SkyType.display(19)))),
+            Expanded(child: Semantics(header: true, child: Text('Ask $assistantName', style: SkyType.display(19)))),
             if (memoryChipLabel(_memory) != null)
               ActionChip(
                 label: Text(memoryChipLabel(_memory)!, style: SkyType.body(12)),
                 backgroundColor: p.wash,
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
-                tooltip: 'What your coach remembers',
+                tooltip: 'What $assistantName remembers',
                 onPressed: _showMemory,
               ),
           ]),
@@ -512,7 +512,8 @@ class _CoachScreenState extends State<CoachScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
-                      'Ask about your time: your week, your focus, what to do next.',
+                      'Hi, I\'m $assistantName. Ask me about your time: your week, your focus, '
+                      'what to do next.',
                       textAlign: TextAlign.center,
                       style: SkyType.body(14).copyWith(color: p.inkMuted),
                     ),
@@ -580,7 +581,7 @@ class _CoachScreenState extends State<CoachScreen> {
                   keyboardType: TextInputType.multiline,
                   style: SkyType.body(15).copyWith(color: p.ink),
                   decoration: const InputDecoration(
-                    hintText: 'Ask about your time...',
+                    hintText: 'Ask $assistantName…',
                     filled: false,
                     border: InputBorder.none,
                     focusedBorder: InputBorder.none,

@@ -57,7 +57,7 @@ class NotificationsService {
 
   /// Channel identifiers (Android only — iOS uses a single global channel).
   static const String _channelId = 'beats.coach';
-  static const String _channelName = '$appName Coach';
+  static const String _channelName = '$appName · $assistantName';
   static const String _channelDesc = 'Brief and auto-timer prompts';
 
   /// Streams every tap on a Beats notification. Subscribers get the
@@ -180,9 +180,9 @@ class NotificationsService {
     if (!_ready) await init();
     await _plugin.show(
       id: _idBrief,
-      title: 'Your morning brief is ready',
-      body: preview ?? 'Tap to read what the coach has for you today.',
-      notificationDetails: _details(subtitle: '$appName coach'),
+      title: '$assistantName\'s morning brief is ready',
+      body: preview ?? 'Tap to read what $assistantName has for you today.',
+      notificationDetails: _details(subtitle: assistantName),
       payload: 'brief',
     );
   }
