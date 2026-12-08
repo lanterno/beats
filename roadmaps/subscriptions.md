@@ -10,15 +10,18 @@ organisation that does not pay. **Read it first; none of it is repeated
 here.** What is left is collecting it, and a payment provider, tax,
 invoices and dunning are not an organisations feature in any sense.
 
-**On hold, deliberately.** The owner expects the beta to run for some months
-yet (2026-10-31); what it shows meanwhile is in
-[docs/pricing.md § The beta](../docs/pricing.md#the-beta). **Start when the
-end of the beta is decided** — and the date chosen has to leave room for
-the build, because the grace period an organisation past the free seats
-then gets is time to pay: taking a payment (the provider, tax, invoices)
-has to work the day that period begins, and the read-only gate the day it
-ends. An organisation cannot go read-only for not paying when there was
-never a way to pay.
+**The beta ends by 2027-06-30** (decided by the owner 2026-12-08;
+[docs/pricing.md § The beta](../docs/pricing.md#the-beta)), so this has a
+date. The grace period an organisation past the free seats then gets is
+time to pay: taking a payment (the provider, tax, invoices) has to work on
+**2027-06-30** at the latest, the day that period can begin, and the
+read-only gate 60 days later. An organisation cannot go read-only for not
+paying when there was never a way to pay. Start early enough to test it
+against the provider's test mode for a full renewal cycle before then.
+
+**Also decided 2026-12-08:** the seller is a business **registered in
+Switzerland**, and **the payment provider's VAT handling** is taken rather
+than carried by us (piece 2 below).
 
 ---
 
@@ -40,20 +43,17 @@ epic that priced it.
    carry: per-seat subscriptions with a count that changes mid-period,
    annual and monthly at different unit prices, and a free tier that is a
    real zero rather than an invoice for nothing.
-2. **Tax, which is the part that gets underestimated.** The product is
-   priced in euros and sold to EU businesses. That means VAT, and how it
-   falls turns first on **where the seller is established**, which nothing
-   here says yet ([legal/dpa.md](legal/dpa.md) still names the processor
-   `[operator entity]`). For a seller in the EU, a business in another
-   member state that gives a valid VAT ID is reverse-charged; a customer in
-   the seller's own member state, business or not, pays the seller's VAT;
-   and a customer who gives no VAT ID may be treated as a consumer, charged
-   their own country's rate (past €10,000 a year of such sales) on evidence
-   of where they are, through the one-stop shop's Union scheme. A seller
-   outside the EU has every EU business reverse-charged and declares the
-   rest through the non-Union scheme. Most providers will do this, and the
-   decision is whether to take theirs or carry it — but it is a decision,
-   not a detail.
+2. **Tax: the provider's, decided 2026-12-08.** The product is priced in
+   euros and sold to EU businesses, and the seller is established in
+   Switzerland, outside the EU. So an EU business is reverse-charged, and
+   anything else sold into the EU is declared through the one-stop shop's
+   non-Union scheme; a Swiss customer is a matter of Swiss VAT, which turns
+   on the seller's turnover. The owner chose not to carry any of this: the
+   provider computes, collects and reports the tax, so choosing the provider
+   (piece 1) means choosing one that does, for an EU-facing seller
+   established in Switzerland — a merchant of record, or a tax service that
+   files on the seller's behalf. Which of the two changes who issues the
+   invoice (piece 3) and who keeps it, so it is settled with piece 1.
 3. **Invoices.** Ours, to an organisation; a freelancer's to a client is
    [billing.md](billing.md), issued by the freelancer in their own series.
    Across the EU an invoice is a legal document with a sequential number
