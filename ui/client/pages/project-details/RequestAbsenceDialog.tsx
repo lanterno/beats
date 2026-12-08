@@ -3,7 +3,7 @@
  * (docs/organisations.md, stage 3). The contract is the organisation's to
  * write, so the member does not book: they ask, and a decider approves the
  * request into a real absence. One day, the same type wording as the booking
- * dialog, a half-day, and a note only the manager reads — the organisation's
+ * dialog, a half-day, and a note only its deciders read — the organisation's
  * record never shows it, and the dialog says so.
  */
 
@@ -137,7 +137,8 @@ export function RequestAbsenceDialog({
 						className={cn(FIELD, "font-body font-medium")}
 					/>
 					<p className="mt-1.5 text-xs text-muted-foreground font-medium leading-normal">
-						Your manager reads this note; the organisation's record never shows it.
+						Whoever decides it reads this note: an owner, an admin or your team's manager. The
+						organisation's record never shows it.
 					</p>
 				</div>
 
