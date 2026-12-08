@@ -5,18 +5,29 @@ Split out of `test_api.py` at the size ceiling (CLAUDE.md § Conventions); the
 harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 """
 
+from datetime import date, timedelta
+
 import pytest
 
 from api_helpers import (
+    KITE_RATE,
     _beat,
+    _bill,
+    _billable_from,
     _billed_march,
     _create_client,
     _create_project,
+    _freelance,
+    _last_month,
     _link_body,
     _mint_link,
     _month,
+    _put_client,
     _read_report,
+    _this_month,
 )
+
+DAY = timedelta(days=1)
 
 
 class TestReportLinksAPI:
@@ -323,3 +334,87 @@ class TestReportLinksAPI:
         report = _read_report(client, link["token"]).json()
 
         assert report["billable_hours"] == 3.0
+
+
+def _whole(month: date) -> dict:
+    """A link's range over the whole of `month` (its 1st)."""
+    end = (month + timedelta(days=31)).replace(day=1) - DAY
+    return {"first": str(month), "last": str(end)}
+
+
+def _rate_from(day: date, rate_minor: int) -> list[dict]:
+    return [{"effective_from": str(day), "rate_minor": rate_minor}]
+
+
+class TestPastChangeNamesReportLinks:
+    """A report link freezes its range, not its figures, so a write that
+    changes a month already over also changes what a live link over it shows
+    its client, and the RETROACTIVE_CHANGE 409 names that link. Last month
+    is the closed past here, off the real clock as the service reads it."""
+
+    def _warning(self, resp) -> str:
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["code"] == "RETROACTIVE_CHANGE"
+        return resp.json()["detail"]
+
+    def test_with_no_link_over_the_past_the_warning_is_as_it_was(self, client, auth_headers):
+        kite = _create_client(client, auth_headers, rates=_rate_from(_last_month(), 8500))
+        # A link over this month shows nothing the write changes before it.
+        _mint_link(client, auth_headers, kite["id"], **_whole(_this_month()))
+
+        resp = _put_client(client, auth_headers, kite["id"], rates=_rate_from(_last_month(), 9000))
+
+        assert self._warning(resp) == (
+            f"This changes billable figures from {_last_month():%B %Y}, which may already "
+            "have been invoiced. Confirm to apply it."
+        )
+
+    def test_a_client_write_names_that_clients_live_links_over_the_past(self, client, auth_headers):
+        last = _last_month()
+        kite = _create_client(client, auth_headers, rates=_rate_from(last, 8500))
+        acme = _create_client(client, auth_headers, name="Acme", rates=_rate_from(last, 8500))
+        _mint_link(client, auth_headers, kite["id"], **_whole(last))
+        _mint_link(
+            client, auth_headers, kite["id"], first=str(last + DAY), last=str(last + 14 * DAY)
+        )
+        revoked = _mint_link(client, auth_headers, kite["id"], **_whole(last))
+        resp = client.delete(
+            f"/api/clients/{kite['id']}/links/{revoked['id']}", headers=auth_headers
+        )
+        assert resp.status_code == 204, resp.text
+        # Ending before the first day changed, and another client's: neither moves.
+        _mint_link(client, auth_headers, kite["id"], **_whole((last - DAY).replace(day=1)))
+        _mint_link(client, auth_headers, acme["id"], **_whole(last))
+
+        resp = _put_client(client, auth_headers, kite["id"], rates=_rate_from(last, 9000))
+
+        assert self._warning(resp) == (
+            f"This changes billable figures from {last:%B %Y}, which may already have been "
+            f"invoiced. It also changes what 2 report links show: Studio Kite, {last:%b %Y}; "
+            f"Studio Kite, {last:%b} 2–15, {last.year}. Confirm to apply it."
+        )
+
+    def test_a_project_write_names_its_clients_links(self, client, auth_headers):
+        last = _last_month()
+        kite = _create_client(client, auth_headers, rates=KITE_RATE)
+        acme = _create_client(client, auth_headers, name="Acme", rates=KITE_RATE)
+        globex = _create_client(client, auth_headers, name="Globex", rates=KITE_RATE)
+        for each in (kite, acme, globex):
+            _mint_link(client, auth_headers, each["id"], **_whole(last))
+        project = _freelance(client, auth_headers)
+        terms = _billable_from(last)
+        assert _bill(client, auth_headers, project["id"], kite["id"], terms).status_code == 200
+
+        # A move changes what both clients' links show; Globex's shows nothing it moves.
+        moved = self._warning(_bill(client, auth_headers, project["id"], acme["id"], terms))
+        stopped = self._warning(
+            client.delete(
+                f"/api/billing/projects/{project['id']}",
+                params={"tz": "UTC", "rewrite_past": False, "remove_billing_budget": False},
+                headers=auth_headers,
+            )
+        )
+
+        month = f"{last:%b %Y}"
+        assert f"what 2 report links show: Acme, {month}; Studio Kite, {month}." in moved
+        assert f"what a report link shows: Studio Kite, {month}." in stopped

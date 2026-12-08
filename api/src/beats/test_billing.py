@@ -20,8 +20,10 @@ from beats.domain.billing import (
     assemble_client,
     link_change,
     past_change,
+    report_links_over,
     utc_range,
 )
+from beats.domain.exceptions import RetroactiveChange
 from beats.domain.models import (
     Beat,
     BillingTerm,
@@ -30,6 +32,7 @@ from beats.domain.models import (
     ProjectBilling,
     ProjectKind,
     RateTerm,
+    ReportLink,
 )
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -487,6 +490,60 @@ class TestPastChange:
         terms = [_term(date(2026, 2, 1)), _term(date(2026, 10, 5), billable=False)]
         assert link_change(terms, MONTH) == date(2026, 2, 1)
         assert link_change([_term(date(2026, 10, 5))], MONTH) is None
+
+
+def _link(first: date, last: date) -> ReportLink:
+    return ReportLink(
+        first=first,
+        last=last,
+        tz="UTC",
+        show_amounts=True,
+        show_entries=True,
+        client_id="c1",
+        token=f"t{next(_ids)}",
+    )
+
+
+class TestReportLinksOverThePast:
+    """Which report links a change to the closed past moves, and how the
+    409 names them."""
+
+    def test_a_link_is_named_when_it_shows_a_changed_day_before_the_month(self):
+        first_day = date(2026, 3, 10)
+        before = _link(date(2026, 2, 1), date(2026, 3, 9))
+        reaching = _link(date(2026, 2, 1), first_day)
+        straddling = _link(date(2026, 9, 30), date(2026, 10, 30))
+        current = _link(MONTH, OCT_31)
+
+        shown = report_links_over([before, reaching, straddling, current], first_day, MONTH)
+
+        assert shown == [reaching, straddling]
+
+    @pytest.mark.parametrize(
+        ("first", "last", "spoken"),
+        [
+            (date(2026, 9, 1), date(2026, 9, 30), "Sep 2026"),
+            (date(2026, 9, 1), date(2026, 10, 31), "Sep–Oct 2026"),
+            (date(2025, 12, 1), date(2026, 1, 31), "Dec 2025–Jan 2026"),
+            (date(2026, 2, 1), date(2026, 2, 28), "Feb 2026"),
+            (date(2026, 9, 1), date(2026, 9, 29), "Sep 1–29, 2026"),
+            (date(2026, 9, 3), date(2026, 9, 3), "Sep 3, 2026"),
+            (date(2026, 9, 20), date(2026, 10, 15), "Sep 20–Oct 15, 2026"),
+            (date(2025, 12, 20), date(2026, 1, 15), "Dec 20, 2025–Jan 15, 2026"),
+        ],
+    )
+    def test_the_409_names_a_links_range_as_briefly_as_it_reads(self, first, last, spoken):
+        detail = RetroactiveChange(JAN_1, [("Acme", first, last)]).message
+        assert f"what a report link shows: Acme, {spoken}." in detail
+
+    def test_past_three_links_the_rest_are_counted(self):
+        sept = (date(2026, 9, 1), date(2026, 9, 30))
+        detail = RetroactiveChange(JAN_1, [("Acme", *sept)] * 5).message
+        assert detail == (
+            "This changes billable figures from January 2026, which may already have been "
+            "invoiced. It also changes what 5 report links show: Acme, Sep 2026; "
+            "Acme, Sep 2026; Acme, Sep 2026; and 2 more. Confirm to apply it."
+        )
 
 
 class TestModels:
