@@ -1,9 +1,12 @@
 name: Label pull requests
 # Labels each PR by the surfaces it touches (.github/labeler.yml), which is
-# what sorts the release notes. pull_request_target so a fork's PR can be
-# labelled too; it runs this workflow from main and never checks out the PR.
+# what sorts the release notes. On pull_request, not pull_request_target:
+# GitHub refuses pull_request_target on a public repository unless an Actions
+# policy allows it, and every run failed to start from 2026-12-06. The cost is
+# a fork's PR, whose token is read-only, so it goes unlabelled; label it by hand.
+# The action reads the changed files through the API and checks nothing out.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
