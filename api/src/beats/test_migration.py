@@ -45,7 +45,7 @@ async def db():
 def _fresh(mongo):
     """Each test seeds its own projects; the report's counts must be about them alone."""
     mongo.projects.delete_many({})
-    mongo.beats.delete_many({})
+    mongo.timeLogs.delete_many({})
 
 
 def _seed_project(mongo, **fields: Any) -> ObjectId:
@@ -59,7 +59,7 @@ def _created(day: date) -> ObjectId:
 
 
 def _seed_beat(mongo, project_id: ObjectId, start: Any, end: Any) -> None:
-    mongo.beats.insert_one(
+    mongo.timeLogs.insert_one(
         {"user_id": USER, "project_id": str(project_id), "start": start, "end": end, "tags": []}
     )
 
