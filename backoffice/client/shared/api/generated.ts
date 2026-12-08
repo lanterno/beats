@@ -789,6 +789,8 @@ export interface components {
             approvals_superseded_over_30d: number;
             /** Controls Paused */
             controls_paused: number;
+            /** Database Near Storage Limit */
+            database_near_storage_limit: number;
             /** Erasure Requests Overdue */
             erasure_requests_overdue: number;
             /** Jobs Failed */
@@ -822,9 +824,15 @@ export interface components {
             /** Collections */
             collections: components["schemas"]["CollectionSize"][];
             connections?: components["schemas"]["DatabaseConnections"] | null;
+            /** Counted Bytes */
+            counted_bytes?: number | null;
             growth?: components["schemas"]["DatabaseGrowth"] | null;
             /** Sizes */
             sizes?: components["schemas"]["SizeDay"][];
+            /** Storage Limit Bytes */
+            storage_limit_bytes?: number | null;
+            /** Storage Limit Share */
+            storage_limit_share?: number | null;
         };
         /** ClearStatusArgs */
         ClearStatusArgs: {
@@ -997,6 +1005,10 @@ export interface components {
             bytes_a_month: number;
             /** Change Bytes */
             change_bytes: number;
+            /** Counted Bytes A Month */
+            counted_bytes_a_month: number;
+            /** Counted Change Bytes */
+            counted_change_bytes: number;
             /**
              * Since
              * Format: date
@@ -1419,7 +1431,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "organisation_without_owner" | "organisation_all_owners_suspended" | "job_failed" | "job_queued" | "approvals_superseded" | "absence_requests_pending" | "account_near_coach_cap" | "control_paused" | "control_slowed" | "control_slowed_network" | "erasure_request_open";
+            kind: "organisation_without_owner" | "organisation_all_owners_suspended" | "job_failed" | "job_queued" | "approvals_superseded" | "absence_requests_pending" | "account_near_coach_cap" | "control_paused" | "control_slowed" | "control_slowed_network" | "erasure_request_open" | "database_near_storage_limit";
             /** Since */
             since: string | null;
             /** Subject Id */
@@ -1581,8 +1593,13 @@ export interface components {
          * SizeDay
          * @description The database's size on disk as the job runner kept it that UTC day:
          *     every collection's `storage_bytes` added up, as the page's own total is.
+         *     `counted_bytes` is the same day's documents uncompressed plus their
+         *     indexes — every collection's `data_bytes` and `index_bytes` — which is
+         *     what Atlas's free tier counts against its storage limit.
          */
         SizeDay: {
+            /** Counted Bytes */
+            counted_bytes: number;
             /**
              * Day
              * Format: date

@@ -483,6 +483,10 @@
             "title": "Controls Paused",
             "type": "integer"
           },
+          "database_near_storage_limit": {
+            "title": "Database Near Storage Limit",
+            "type": "integer"
+          },
           "erasure_requests_overdue": {
             "title": "Erasure Requests Overdue",
             "type": "integer"
@@ -513,7 +517,8 @@
           "approvals_superseded_over_30d",
           "absence_requests_pending_over_14d",
           "accounts_near_coach_cap",
-          "erasure_requests_overdue"
+          "erasure_requests_overdue",
+          "database_near_storage_limit"
         ],
         "title": "AttentionCounts",
         "type": "object"
@@ -583,6 +588,17 @@
               }
             ]
           },
+          "counted_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted Bytes"
+          },
           "growth": {
             "anyOf": [
               {
@@ -599,6 +615,28 @@
             },
             "title": "Sizes",
             "type": "array"
+          },
+          "storage_limit_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Limit Bytes"
+          },
+          "storage_limit_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Limit Share"
           }
         },
         "required": [
@@ -996,6 +1034,14 @@
             "title": "Change Bytes",
             "type": "integer"
           },
+          "counted_bytes_a_month": {
+            "title": "Counted Bytes A Month",
+            "type": "number"
+          },
+          "counted_change_bytes": {
+            "title": "Counted Change Bytes",
+            "type": "integer"
+          },
           "since": {
             "format": "date",
             "title": "Since",
@@ -1011,7 +1057,9 @@
           "since",
           "until",
           "change_bytes",
-          "bytes_a_month"
+          "bytes_a_month",
+          "counted_change_bytes",
+          "counted_bytes_a_month"
         ],
         "title": "DatabaseGrowth",
         "type": "object"
@@ -2177,7 +2225,8 @@
               "control_paused",
               "control_slowed",
               "control_slowed_network",
-              "erasure_request_open"
+              "erasure_request_open",
+              "database_near_storage_limit"
             ],
             "title": "Kind",
             "type": "string"
@@ -2621,8 +2670,12 @@
         "type": "object"
       },
       "SizeDay": {
-        "description": "The database's size on disk as the job runner kept it that UTC day:\nevery collection's `storage_bytes` added up, as the page's own total is.",
+        "description": "The database's size on disk as the job runner kept it that UTC day:\nevery collection's `storage_bytes` added up, as the page's own total is.\n`counted_bytes` is the same day's documents uncompressed plus their\nindexes \u2014 every collection's `data_bytes` and `index_bytes` \u2014 which is\nwhat Atlas's free tier counts against its storage limit.",
         "properties": {
+          "counted_bytes": {
+            "title": "Counted Bytes",
+            "type": "integer"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -2635,7 +2688,8 @@
         },
         "required": [
           "day",
-          "storage_bytes"
+          "storage_bytes",
+          "counted_bytes"
         ],
         "title": "SizeDay",
         "type": "object"
