@@ -1,7 +1,8 @@
 # Sales and legal material — interim versions
 
 Three documents the organisations epic owes
-([#352](https://github.com/lanterno/beats/issues/352)). **They are interim
+([#352](https://github.com/lanterno/beats/issues/352)), and the terms of
+service every account accepts. **They are interim
 versions, usable now, and not reviewed by counsel.** A customer may be given
 them, with that stated when they are handed over: each says so in its own
 header.
@@ -15,6 +16,20 @@ do, or miss the things it does better than the template expects.
 | [dpa.md](dpa.md) | Ours to offer, the customer's to sign | The processing agreement (art. 28 GDPR; art. 9 FADP, the operator being a Swiss company): the organisation controls its working-time records, we process them |
 | [works-council-sheet.md](works-council-sheet.md) | Ours, handed to the customer | One page a works council can check rather than trust: what the employer sees, and what it can never see |
 | [dpia-template.md](dpia-template.md) | The **customer's** document (art. 35) | Prefills the parts that describe LifePete so their DPO starts from facts |
+| [terms.md](terms.md) | Ours, accepted by every account | The terms of service: as is, no indirect loss, one cap shared with the DPA, Swiss law |
+
+## How much they promise
+
+Decided by the owner on 2026-12-08: an early company promises the legal
+minimum and disclaims what the law lets it disclaim. So the DPA keeps
+what art. 28 GDPR and art. 9 FADP require and what the product already
+does, and nothing more: breach notice "without undue delay" with no hour
+count, audits by documents and written answers first with an inspection
+only where those do not suffice, and the retention period's length the
+controller's own choice. The terms take the strongest disclaimers that
+hold up. What no contract can remove stays: liability for intent and
+gross negligence, a consumer's mandatory rights, and the duties data
+protection law puts on a processor directly.
 
 ## The marker
 
@@ -33,8 +48,15 @@ markers go and the files move to `docs/`.
 
 Besides it, the operator fills the [operator: …] brackets once the company is
 registered in Switzerland: its name, seat, address, register number and
-contact address; the database provider's backup window; and whether it names
-an EU representative (art. 27 GDPR).
+contact address; the database provider's backup window; whether it names
+an EU representative (art. 27 GDPR); and the date the terms are first
+published.
+
+The terms bind nobody until the product shows them: published at a URL on
+lifepete.com, linked from the site's footer and the apps, and accepted when
+an account is created (one line under the sign-up button, with the date of
+the version accepted kept on the account), with existing accounts told by
+email and in the app 30 days before they apply. None of that is built.
 
 Every claim in the works-council sheet is meant to be checkable against the
 running product and the open source. That is the point of it, and it is only
