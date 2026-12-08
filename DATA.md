@@ -109,8 +109,11 @@ No passwords are stored — Beats does not have a password login path.
   `(user_id, project_id, date)`, so a second absence on a day replaces the first.
 - **Balance adjustments**: one document per dated change to a day job's balance —
   `user_id`, `project_id`, `date`, `kind` (`delta`, `reset`, `cap`), `hours` (signed for a
-  delta, the target for a reset or a cap), `note`. Unique on `(user_id, project_id, date)`,
-  so a second adjustment on a day replaces the first. Deleted with the contract.
+  delta, the target for a reset or a cap), `note`, `entered_by` (the decider's id when an
+  organisation managing the contract entered it, null when it is your own; an erased
+  decider's becomes a tombstone). Unique on `(user_id, project_id, date)`, so a second
+  adjustment on a day replaces the first, except that an organisation's never replaces
+  your own. Deleted with the contract.
 - **Clients**: one document per client you bill — `user_id`, `name`, `contact_name`,
   `contact_email`, `currency` (an ISO 4217 code), `rates[]`, each an `effective_from` and a
   `rate_minor` (the hourly rate in the currency's minor units: cents for EUR), `archived`
