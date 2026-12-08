@@ -5,7 +5,8 @@ the LifePete app and, separately, `beatsd` (Homebrew on the Mac, a release
 archive elsewhere), then pairs each on its own. Each shows up as a device of its
 own in Settings. This plan ships `beatsd` inside the app on macOS, Windows
 and Linux, started by the app, paired by the app, and off until the person turns
-it on.
+it on. Once it ships on a platform it is the only way to get the daemon there
+(decided 2026-12-08, below).
 
 **What blocks it, per platform:**
 
@@ -100,7 +101,7 @@ of device), so the app and its daemon can share one.
 - **Signing.** An unsigned background process that watches the foreground
   window and raw input is what antivirus heuristics flag, on top of
   SmartScreen's warning for the installer. It needs an Authenticode
-  certificate. Nothing is filed for that yet; it is step 5 below.
+  certificate. Nothing is filed for that yet; it is step 4 below.
 
 ### Linux
 
@@ -121,33 +122,35 @@ of device), so the app and its daemon can share one.
   sandbox hides other apps' windows, so a daemon inside one would see nothing;
   there it stays a separate install.
 
-## Three decisions to make first
+## Decided by the owner, 2026-12-08
 
-1. **One device or two.** The recommendation is one: the device is the machine.
-   Revoking "this Mac" in the web's Settings should stop the app and its daemon
-   together, and both already reach the same routes. That leaves the question
-   of how the token crosses from the app to the daemon:
-   - A keychain item that both read works on the Mac only if both are signed
-     into one access group, which needs #300. Otherwise, reading an item another
-     binary wrote raises a prompt.
-   - A cross-platform alternative needs no signing: the app runs
-     `beatsd pair` once, as a child process, handing it the token and the API's
-     address on stdin. The daemon stores them where it always does. Unpairing
-     the app then runs `beatsd unpair` the same way.
-2. **Who raises the daemon's notifications.** Inside the app, the app should
-   raise them. They would then appear under LifePete's name, follow the
-   switches the person already has (`driftOn`, `suggestOn` and `holdingInFlow`
-   in `companion/lib/state/prefs.dart`), and stop the double drift alert from
-   the daemon and the poll. The poll arrives too late for that job (see above),
-   so the daemon needs a local channel to the app. The candidates are the app
-   reading pending alerts from the listener on `127.0.0.1:37499`, or the
-   daemon calling the app. Either way, the daemon gains a setting that hands
-   its alerts over instead of raising them.
-3. **When another `beatsd` already runs**, whether from `brew services` or by
-   hand. The recommendation: the app's copy stands aside, and Settings says
-   which daemon is in use. The app never stops one it did not start. The Cask
-   (#303) does not depend on the formula, and the formula stays for anyone
-   who wants the daemon without the app.
+1. **One device per machine, as many machines as the person likes.** The app
+   and its daemon on one machine are one device: revoking "this Mac" in the
+   web's Settings stops both, and both reach the same routes. The token
+   crosses from the app to the daemon the way that needs no signing: the app
+   runs `beatsd pair` once, as a child process, handing it the token and the
+   API's address on stdin, and the daemon stores them where it always does.
+   Unpairing the app runs `beatsd unpair` the same way. (A keychain item
+   shared through one access group would need #300 first, and on the Mac
+   only.)
+2. **The app raises the daemon's notifications.** They appear under
+   LifePete's name, follow the switches the person already has (`driftOn`,
+   `suggestOn` and `holdingInFlow` in `companion/lib/state/prefs.dart`), and
+   the double drift alert from the daemon and the poll stops. The daemon
+   gains a setting that hands its alerts to the app instead of raising them,
+   over a local channel: the app reading pending alerts from the listener on
+   `127.0.0.1:37499`, or the daemon calling the app — whichever the build
+   finds simpler, decided in step 1's commit.
+3. **One daemon per machine, and it is always the app's.** `beatsd` is no
+   longer installable by itself: it ships inside the app and nowhere else.
+   The Homebrew formula and the release archives are retired on each
+   platform when the bundle ships there; until then they are the only way to
+   get the daemon, so they stay. A daemon already installed on its own (an
+   old `brew services` one) is the one case left: the app does not start
+   its copy beside it, never stops one it did not start, and says in
+   Settings that a separate `beatsd` is running and how to remove it
+   (`brew services stop beatsd && brew uninstall beatsd`); once it is gone,
+   the app's copy starts.
 
 ## What must not happen
 
@@ -170,35 +173,33 @@ of device), so the app and its daemon can share one.
 - **A daemon in the bundle built from another commit than the app.** It is built
   in the same job from the same checkout, so the commit `beatsd version` names
   is the app's.
-- **Dropping the Homebrew formula,** or the release archives. Linux servers,
-  people who only want the CLI, and anyone who prefers to run the daemon
-  themselves still install it on its own.
+- **Retiring the Homebrew formula or the release archives on a platform
+  before the bundle ships there.** Until it does, they are the only way to
+  get the daemon.
 
 ## Work
 
-1. **Decide the three questions above** and write the answers here, in place of
-   the recommendations.
-2. **Daemon changes that every platform needs:**
-   - `beatsd pair` taking a token and API address on stdin (if decision 1 goes
-     that way);
+1. **Daemon changes that every platform needs:**
+   - `beatsd pair` taking a token and API address on stdin (decision 1);
    - a setting that hands alerts to the app instead of raising them;
    - a `-H windowsgui` build for the bundle.
 
    Each goes in its own commit with its tests.
-3. **macOS.** Build, `lipo`, embed and sign `beatsd` in the companion's macOS
+2. **macOS.** Build, `lipo`, embed and sign `beatsd` in the companion's macOS
    build. Add the agent plist and its `SMAppService` registration, and the
    Settings switch: off by default, with its sentence, then the Accessibility
-   step. Restart the agent after an update, stand aside for another daemon,
-   and add *Install command-line tool*. Released once #300 lands, with
-   PRIVACY.md, companion/README.md, daemon/README.md and
-   `HomebrewFormula/README.md`, whose *Notes* then name the bundled copy as
-   the other way to get the daemon on a Mac.
-4. **Linux,** with its first package: embed the binary, write the autostart
+   step. Restart the agent after an update, stand aside for a separately
+   installed daemon (decision 3), and add *Install command-line tool*.
+   Released once #300 lands, with PRIVACY.md, companion/README.md and
+   daemon/README.md; the same release retires the formula
+   (`HomebrewFormula/`, its bump in the release workflow, and the Darwin
+   archives), and `HomebrewFormula/README.md` says where the daemon went.
+3. **Linux,** with its first package, which retires the Linux archives: embed the binary, write the autostart
    entry, declare the dependencies, and show the signal-sources check in
    Settings.
-5. **Windows,** with its first installer: embed the binary, write the Run key,
+4. **Windows,** with its first installer, which retires the Windows archive: embed the binary, write the Run key,
    stop the daemon before updating, and get an Authenticode certificate for
    the app and the daemon both. That certificate needs a paid account, as #300
    does on the Mac.
-6. **When each platform ships,** its part of this file moves to `docs/` and is
+5. **When each platform ships,** its part of this file moves to `docs/` and is
    deleted here (roadmaps/README.md § When something ships).

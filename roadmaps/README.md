@@ -11,7 +11,7 @@ built, and why.
 | [server-push.md](server-push.md) | APNs and FCM (#298): the channel #351 waits on, and the Cloud Run shape that decides its architecture |
 | [subscriptions.md](subscriptions.md) | Collecting the per-seat price (#345). What to charge is decided in [docs/pricing.md](../docs/pricing.md); this is the machinery |
 | [database-ceiling.md](database-ceiling.md) | How full the database is against the free tier's 0.5 GB: Capacity draws the pace, and waits on where to learn the limit |
-| [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
+| [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
 | [marketing.md](marketing.md) | Marketing lifepete.com (#280): the channels in order of cost and readiness, measured inside PRIVACY.md's promises |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
