@@ -248,7 +248,10 @@ Then the model's own:
     cannot strip the record, and an edited one cannot plant it.
 19. **The rows stay the person's to edit, until a month is approved.** A
     member can still delete or move an entry that is an organisation's
-    record, before and after leaving: rule 1 says the data is theirs. Stage
+    record while they are a member: rule 1 says the data is theirs. After
+    leaving, the project is no longer found on their routes, so those rows
+    are a read-only archive (decision 9) and a correction goes through the
+    organisation. Stage
     3's approved months are where an employer's guarantee begins: inside one,
     the write answers 409 `PERIOD_APPROVED` until the month is reopened
     (decision 23). The erasure pass keeps the record against the account
