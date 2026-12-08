@@ -403,7 +403,7 @@ def _terms(overrides: Any, starts_on: date, base_hours: float) -> _Derived:
 
 async def _first_beat_days(db: AsyncDatabase, docs: list[dict[str, Any]]) -> dict[_BeatKey, date]:
     """UTC date of the earliest beat, running or not, per (user, project), for these projects."""
-    cursor = db.beats.find(
+    cursor = db.timeLogs.find(
         {"project_id": {"$in": [str(doc["_id"]) for doc in docs]}},
         projection={"user_id": 1, "project_id": 1, "start": 1},
     )
