@@ -2,6 +2,8 @@
 
 The AI-driven layer of Beats — streaming chat, daily briefs, productivity-context tools, and per-user memory that compacts weekly. Single entry point for every Anthropic call.
 
+To people the coach is **Pete**, LifePete's AI assistant: the name is brand data (`ASSISTANT_NAME` in `beats/brand.py`, stamped from `shared/brand.json`), and the persona in `prompts.py` speaks as Pete. The code, routes, collections and tags still say coach.
+
 The coach is mounted under `/api/coach/*`; this directory is the implementation underneath. See [`api/CLAUDE.md`](../../../CLAUDE.md) for the broader API conventions.
 
 ## Modules

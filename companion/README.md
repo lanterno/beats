@@ -16,11 +16,11 @@ app's sky (afternoon or dusk):
 
 - **Today** — the running timer (Stop, switch, "Started earlier?"), today against
   the week's targets, the day's sessions, flow and calendar on one strip, and the
-  week, the coach's brief and the body in a card each
+  week, Pete's brief and the body in a card each
 - **Flow** — the day's best stretch in a sentence, five-minute flow bars to pick
   through, best repo / language / app, where attention went
-- **Coach** — the brief as a letter (rate it; write today's when there is none), where
-  each project's week stands, what the coach remembers, and streaming chat
+- **Pete** (the coach; `Section.coach` in code) — the brief as a letter (rate it; write today's when there is none), where
+  each project's week stands, what Pete remembers, and streaming chat
 - **Body** — readiness, sleep, HRV, resting heart rate and steps over a week, and
   sleep beside the next day's flow (Oura, Fitbit, HealthKit, Health Connect)
 - **Quick start** (⌘K in the window, ⌃⌥T from any app) — type a project, and a
@@ -44,7 +44,7 @@ app's sky (afternoon or dusk):
 On a phone (or any window under 720 points) the same four places sit behind a
 floating tab bar instead of the sidebar:
 
-- **Tab bar** — Today, Flow, Coach and Body, with a gold start button in the middle;
+- **Tab bar** — Today, Flow, Pete and Body, with a gold start button in the middle;
   away from Today the running timer rides above it as a pill with Stop
 - **Today** — the day ring first: today against the target, the running clock inside
   it and the sun where the arc ends, then one big Stop, Switch and "Started earlier?"

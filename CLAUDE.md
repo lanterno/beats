@@ -201,9 +201,12 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   people see (LifePete), and `scripts/gen_brand.py` stamps it into the SPA's
   `shared/config/brand.ts`, the API's `beats/brand.py`, the companion's `lib/brand.dart`
   and the companion's native manifests and runners. Code reads those constants, never a
-  literal. `--check` runs in pre-push and the Brand workflow. Build identifiers (bundle
-  IDs, package and binary names, `beatsd`, the `beats` repo and database) are not the
-  name and stay put.
+  literal. The AI assistant's name (Pete, what people call the coach) is a second value
+  in the same file, stamped as `ASSISTANT_NAME` (`assistantName` in Dart) into the three
+  code constants only; `--check` flags it written out as a word, so LifePete is no hit.
+  Code, routes, collections and keys still say coach. `--check` runs in pre-push and the
+  Brand workflow. Build identifiers (bundle IDs, package and binary names, `beatsd`, the
+  `beats` repo and database) are not the name and stay put.
 - **The logo**, the day ring, is drawn by hand in `shared/brand/` (the tile, a full-bleed
   copy for launchers that cut their own shape, a tileless 32-grid favicon with its own
   light and dark colours, and the macOS icon on Apple's 1024 grid). `scripts/gen_icons.py`
