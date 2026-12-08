@@ -60,7 +60,8 @@ src/beats/
 │   │                    contract too); a day job whose term governs loses `weekly_goal`;
 │   │                    an assignment made by a connect gets the `private_before` that says
 │   │                    what the member kept back; a pairing code stored with string dates
-│   │                    gets BSON dates, or goes if expired
+│   │                    gets BSON dates, or goes if expired; a balance adjustment gets
+│   │                    `entered_by`, the employer's read off the audit log
 │   ├── plan_migration.py Startup pass: weekly plans stored under a Sunday move to their Monday
 │   ├── organisations.py MongoOrganisationStore — the organisation's own collections, scoped by organisation, never by user_id
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id

@@ -30,7 +30,7 @@ number so the two can be synced by whoever has access. If this file and an
 issue disagree, this file was written later (2026-10-31), but say so to the
 owner rather than picking one silently.
 
-What is already built — the four rules, decisions 1–33, the data model, the
+What is already built — the four rules, decisions 1–36, the data model, the
 HTTP contract and the rules the UI keeps — is
 [docs/organisations.md](../docs/organisations.md). **Read it first.** Items
 below cite its decisions by number.
@@ -288,6 +288,9 @@ fix.
   managed or not, and sharing is not control (decision 32).
 - A decider may approve their own timesheet and absence request, for now
   (decision 33).
+- A former member's entries are frozen; an employer's balance adjustment
+  never replaces the member's own; a member reads the audit entries about
+  them (decisions 34–36, 2026-12-08).
 - The price (`docs/pricing.md`), and the SSO shape
   ([organisation_sso.md](organisation_sso.md)).
 - A contract write is never refused for an approved month; it marks the
@@ -312,43 +315,6 @@ Labels: <surface: api, ui, companion, daemon, docs, …>, <bug | enhancement | d
 Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
-
-### An employer's balance adjustment replaces the member's own on the same day
-Labels: api, decision
-Where: api/src/beats/infrastructure/contract_repositories.py:~138 (`upsert`), api/src/beats/domain/employment.py (adjustments on a managed contract)
-A contract holds one balance adjustment a day, and a write is a replace
-keyed on (user, project, date). Once the organisation manages a contract,
-its adjustment on a day the member had already adjusted, before management,
-silently replaces the member's. PRIVACY.md says what you write is deleted
-by you and by nobody else. Either refuse the employer's write on such a day
-(409, naming the member's entry), or keep both and say which one the
-balance reads; it is a decision, not a fix. Found 2026-11-15 (#480).
-
-### "What it can see" does not show the organisation's audit entries about the member
-Labels: ui, api, enhancement
-Where: ui/client/pages/organisations/Organisation.tsx (§ What … can see)
-The organisation's audit log names the member in entries about them
-(entered time, approvals, contract writes), and admins read it. The member's
-page that lists what the organisation holds does not show those entries, so
-"you can always read exactly what it holds" is not quite so. Either serve
-the member the audit entries about them, or say on that page that the
-organisation keeps a log of what it did on their projects. Found
-2026-11-15 (#480).
-
-### Nobody can correct a former member's entries on the organisation's projects
-Labels: api, decision
-Where: api/src/beats/domain/services.py:~435 (`update_beat`), :~494 (`delete_beat`); api/src/beats/infrastructure/project_repositories.py:~296 (`_assignments`, active only); api/src/beats/domain/employment.py:~337 (`enter_time` requires an active assignment)
-Leaving ends the assignment, so the project is no longer found on the
-former member's routes: editing or deleting one of their stamped entries
-answers 404 (checked 2026-12-08). The organisation cannot fix it either: a
-decider only adds time, on an active assignment, and no route edits or
-deletes an entry. So a wrong row in a former member's record stays wrong,
-which sits badly with the right to rectification (art. 16 GDPR); the legal
-drafts now ask counsel about it (roadmaps/legal/dpa.md § 2). Options: let a
-decider correct an entry on an ended assignment, audited and refused inside
-an approved month; or let the former member correct their own read-only
-archive until the month is approved. It is a decision, not a fix. Found
-2026-12-08 (#352).
 
 ### The rest-period warning misses the night across a month's end
 Labels: api, bug

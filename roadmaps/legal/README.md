@@ -40,7 +40,7 @@ Every claim in the works-council sheet is meant to be checkable against the
 running product and the open source. That is the point of it, and it is only
 true while the claims match what the code does, so the documents are re-read
 whenever a decision changes what an organisation sees, reads or keeps. They
-were last re-read against the code on 2026-12-08, through decision 33 of
+were last re-read against the code on 2026-12-08, through decision 36 of
 [docs/organisations.md](../../docs/organisations.md) and the operator's
 control plane ([docs/backoffice.md](../../docs/backoffice.md)), with two
 changes decided that day and built the same day: a member reads the audit-log

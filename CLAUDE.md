@@ -383,11 +383,13 @@ nothing.
   note, absences without theirs, totals, a contract's balance; no running flag. Connecting
   a project hands the document over and stamps history from the chosen day; leaving ends
   the assignments so the project is not found, and both sides keep the stamped rows.
+  Once the person leaves, those rows are frozen: nobody edits them (decision 34).
   Erasing an account (`infrastructure/erasure.py`, `scripts/erase_account.py`) keeps
   those rows — and the timesheets — under a tombstone and deletes everything else.
   Employment (stages 3–4, `domain/employment.py`): the employer can manage an
-  assignment's contract (member writes answer 409 `CONTRACT_MANAGED`; absences become
-  requests a decider approves), a submitted month is approved into a stored
+  assignment's contract (member writes answer 409 `CONTRACT_MANAGED`, but for changing
+  their own balance adjustments, which the employer's write never replaces: 409
+  `MEMBER_ADJUSTMENT`; absences become requests a decider approves), a submitted month is approved into a stored
   `FrozenMonth` — the one stored derived working-time figure, by decision — after which
   every write dated inside it answers 409 `PERIOD_APPROVED` until a recorded reopen, and a
   contract write, which is dated inside no month, marks the approvals it moves

@@ -9,7 +9,7 @@
 
 This is what the organisations epic (#353) has built: the foundations (stage
 2, decisions 1–20), employment (stage 3) and scale (stage 4, decisions 21–30),
-and three settled after (31–33). It records the decisions the build rests on,
+three settled after (31–33), and three more on 2026-12-08 (34–36). It records the decisions the build rests on,
 so later work does not re-litigate them. Stage 1, clients and billing, is in
 [billing.md](billing.md). What is not built yet, and why each piece waits, is
 in [roadmaps/organisations.md](../roadmaps/organisations.md).
@@ -255,9 +255,8 @@ Then the model's own:
     member can still delete or move an entry that is an organisation's
     record while they are a member: rule 1 says the data is theirs. After
     leaving, the project is no longer found on their routes, so those rows
-    are a read-only archive (decision 9), and nobody can change them: the
-    organisation enters time only on an active assignment (decision 24) and
-    never edits or deletes an entry. Stage
+    are a read-only archive (decision 9), and nobody can change them
+    (decision 34). Stage
     3's approved months are where an employer's guarantee begins: inside one,
     the write answers 409 `PERIOD_APPROVED` until the month is reopened
     (decision 23). The erasure pass keeps the record against the account
@@ -471,7 +470,8 @@ what only matters past a handful of people. Decisions 21–30:
     contract-disagreement question the epic gated this stage on: the
     employer's terms arrive as an audited act, never as a silent recomputation
     of a balance the member relied on. While managed, the member's own
-    contract, absence and adjustment writes answer 409 `CONTRACT_MANAGED`;
+    contract, absence and adjustment writes answer 409 `CONTRACT_MANAGED`
+    (but for changing or deleting their own adjustments, decision 35);
     their week, ledger, balance and vacation reads are untouched. Handing back
     (`managed: false`) returns the pen. Personal day jobs are exactly as they
     were — nothing forces anyone into an organisation
@@ -694,6 +694,53 @@ Three questions the 2026-10-31 audit raised, answered the same day.
 
 The audit log, written since stage 2, is now readable: `GET /{id}/audit`
 (owners and admins), newest first, paged by instant.
+
+### Settled 2026-12-08
+
+Three questions found re-reading the legal drafts against the code
+(roadmaps/legal/, #352), answered by the owner.
+
+34. **A former member's entries are frozen.** Once someone leaves or is
+    removed, nobody changes their entries and absences in the organisation's
+    record: not they (the project is not found on their routes, decision 9,
+    and a backup restore skips such a row with `ORGANISATION_PROJECT`), not
+    the organisation (entered time, decision 24, and approving an absence
+    request, decision 22, both need an active assignment: a request pending
+    when they left can only be declined, approving it is 404
+    `NOT_ASSIGNED`), and not the operator. A timer still running on one of
+    the organisation's projects when the assignment ends is stopped at that
+    instant, so the entry closes as they leave and then freezes with the
+    rest. A correction after leaving is a statement the organisation keeps
+    outside the record; the legal drafts say so. What still moves the rows
+    is named elsewhere and is not an edit of their content: a re-assignment
+    reopens them (decision 9), a merge repoints them with their stamps
+    (decision 28), closing hands them back (decision 29), an erasure
+    tombstones them (decision 3) and retention ends them (decision 30). An
+    unstamped row on the project — one kept back from before the share-from
+    day — is not the record, and stays the person's.
+35. **An employer's balance adjustment never replaces the member's own.** A
+    contract holds one balance adjustment a day, and a balance adjustment
+    carries `entered_by`, as an entered session does (decision 24): the
+    decider's id when the organisation that manages the contract entered
+    it, null when it is the member's own. The employer's write on a day
+    holding the member's own answers 409 `MEMBER_ADJUSTMENT`; over its own,
+    or on an empty day, it writes as before. While the contract is managed
+    the member still changes or deletes their own adjustments — rule 1 and
+    decision 32, the person deletes their own rows — and a new adjustment,
+    or touching the employer's, stays 409 `CONTRACT_MANAGED`. A startup pass
+    (`mark_entered_adjustments`) marked the adjustments entered before the
+    field existed from the audit log's `adjustment.entered`, and where in
+    doubt left them the member's: they can change one wrongly called theirs,
+    and could not change one wrongly called the employer's.
+36. **A member reads the audit log's entries about them.** `GET
+    /{id}/audit/me`, for every role and for a former member: the entries
+    whose subject is the caller, newest first, paged as the admins' read is
+    — who acted (a name, or the operator as LifePete, never an id), what,
+    when, on which project, and only the details `MEMBER_AUDIT_DETAILS`
+    allows for each event, so a detail added later shows a member nothing
+    until it is allowed. "What Acme can see" ends with them. Rule 3's
+    promise that a member can read exactly what the organisation holds
+    about them now covers its log.
 
 ### Stage 4 items that wait
 
