@@ -226,7 +226,7 @@ function DaemonStatusCard() {
 				))}
 			</div>
 			<figcaption className="homepage-daemon-caption">
-				beatsd auto-started this beat from VS Code activity, 2 minutes ago.
+				beatsd offered this beat after eight minutes of VS Code flow; one click started it.
 			</figcaption>
 		</figure>
 	);
@@ -429,12 +429,11 @@ function CompanionMock() {
 					<span className="homepage-mock-phone-title">Today</span>
 					<div className="homepage-mock-bio">
 						<BioRow label="Focus" value="4h 12m" source="beatsd" />
-						<BioRow label="Sleep" value="7h 24m" source="HealthKit" />
-						<BioRow label="HRV" value="58 ms" source="Oura" />
-						<BioRow label="Steps" value="6,421" source="HealthKit" />
+						<BioRow label="Today" value="5h 40m" source="3 sessions" />
+						<BioRow label="Week" value="28h 10m" source="of 40h" />
 					</div>
 					<div className="homepage-mock-phone-cta">
-						<span className="font-mono">Tracked automatically · nothing to log</span>
+						<span className="font-mono">One tap to start · the same timer everywhere</span>
 					</div>
 				</div>
 			</div>
@@ -502,16 +501,16 @@ const SURFACES: Surface[] = [
 		title: "Web — review your rhythm",
 		outcome:
 			"Heatmap, flow score, weekly goals. The pieces you'd rebuild in a spreadsheet, sharper.",
-		detail: "Real-time WebSocket sync · CSV/JSON export · keyboard-first",
+		detail: "Installable · CSV/JSON export · keyboard-first",
 		sourceLabel: "View ui/",
 		sourceHref: `${GITHUB_URL}/tree/main/ui`,
 		mock: <WebMock />,
 	},
 	{
 		n: "2.0",
-		title: "Daemon — beatsd watches your editor, starts your timer",
+		title: "Daemon — beatsd watches your editor, offers your timer",
 		outcome:
-			"A 6 MB Go binary running quietly. Detects editor + git activity, auto-starts a beat, scores the flow.",
+			"A small Go binary running quietly. Notices editor and git activity, scores the flow, and after eight minutes of it offers to start a beat.",
 		detail: "Foreground or LaunchAgent · JSON output for shell pipelines",
 		sourceLabel: "View daemon/",
 		sourceHref: `${GITHUB_URL}/tree/main/daemon`,
@@ -519,9 +518,9 @@ const SURFACES: Surface[] = [
 	},
 	{
 		n: "3.0",
-		title: "Editor — VS Code shows your current beat",
+		title: "Editor — VS Code shows today's flow",
 		outcome:
-			"A status-bar timer and sidebar that surface the beat the daemon already started. No buttons to press.",
+			"A status-bar score for today's flow, and the workspace, branch and language the daemon scores you on.",
 		detail: "Workspace heartbeats · Insights deep-link · zero config",
 		sourceLabel: "View integrations/vscode-beats",
 		sourceHref: `${GITHUB_URL}/tree/main/integrations/vscode-beats`,
@@ -529,10 +528,10 @@ const SURFACES: Surface[] = [
 	},
 	{
 		n: "4.0",
-		title: "Companion — energy, sleep, activity from your phone",
+		title: "Companion — your timer on your phone and your Mac",
 		outcome:
-			"Flutter app on iOS and Android. Pulls sleep, HRV, and activity from HealthKit, Health Connect, Fitbit, and Oura — automatically, nothing to log.",
-		detail: "Optional · biometrics never leave your account",
+			"Flutter app for Android, iPhone and the Mac. Start and stop from the menu bar, see the week against your goals, read the coach's morning brief.",
+		detail: "Optional · pairs with a one-time code",
 		sourceLabel: "View companion/",
 		sourceHref: `${GITHUB_URL}/tree/main/companion`,
 		mock: <CompanionMock />,
@@ -609,17 +608,17 @@ function WhyBeats() {
 				<Contrast
 					label="vs. a spreadsheet"
 					title="Better than a spreadsheet — because you'll forget."
-					proof={`${APP_NAME} records on its own. The spreadsheet only knows the days you remembered to open it.`}
+					proof={`${APP_NAME} notices the work and asks. The spreadsheet only knows the days you remembered to open it.`}
 				/>
 				<Contrast
 					label="vs. a timer"
 					title="Better than a timer — because flow doesn't pause to start one."
-					proof="beatsd detects editor and git activity and starts the beat for you. No buttons, no toggl-style ritual."
+					proof="beatsd notices eight minutes of flow in your editor and offers the timer. One click, no toggl-style ritual."
 				/>
 				<Contrast
 					label="vs. surveillance"
 					title="Better than surveillance — because we don't watch you."
-					proof="No screenshots. No keylogging. Your beats live in your account, exportable as CSV or JSON anytime."
+					proof="No screenshots. No keylogging: the daemon counts key presses, never which keys. Your beats live in your account, exportable as CSV or JSON anytime."
 				/>
 			</div>
 		</section>
