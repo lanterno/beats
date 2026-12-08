@@ -70,13 +70,14 @@ const CONTRACT: Contract = {
 	holidaysNotGiven: [],
 };
 
-function renderDialog(contract: Partial<Contract> = {}) {
+function renderDialog(contract: Partial<Contract> = {}, nameReader?: string) {
 	const onClose = vi.fn();
 	render(
 		<HolidaysDialog
 			project={{ id: "p1", contract: { ...CONTRACT, ...contract } }}
 			todayIso={TODAY}
 			onClose={onClose}
+			nameReader={nameReader}
 		/>,
 	);
 	return onClose;
@@ -93,6 +94,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("HolidaysDialog", () => {
+	it("says who reads the company days' names on an organisation's project, and only there", () => {
+		// Its deciders read the whole contract (docs/organisations.md, decisions 1 and 32).
+		renderDialog({}, "Acme");
+		expect(within(dialog()).getByText("Acme can read these names")).toBeInTheDocument();
+		cleanup();
+		renderDialog();
+		expect(within(dialog()).queryByText(/can read these names/)).toBeNull();
+	});
+
 	it("sends an unticked public holiday as not given, and another year's days untouched", async () => {
 		const nextYear = { date: "2027-12-24", name: "Christmas Eve" };
 		renderDialog({ companyHolidays: [nextYear] });
