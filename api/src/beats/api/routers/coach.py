@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from beats.api.dependencies import CurrentUserId, TimezoneDep
+from beats.brand import ASSISTANT_NAME
 from beats.coach import gateway
 from beats.coach.brief import generate_brief, get_brief, list_briefs
 from beats.coach.chat import handle_chat_turn
@@ -177,7 +178,7 @@ async def trigger_brief_generation(
         logger.exception("Brief generation failed for user=%s", user_id)
         raise HTTPException(
             status_code=502,
-            detail="Brief generation failed — the coach is resting.",
+            detail=f"{ASSISTANT_NAME} couldn't write the brief just now — try again in a moment.",
         ) from exc
 
     return BriefResponse(**doc)
@@ -221,7 +222,11 @@ async def coach_chat(
             yield f"data: {json.dumps(error)}\n\n"
         except Exception:
             logger.exception("Chat stream failed for user=%s", user_id)
-            error = {"type": "error", "error": "Coach is temporarily unavailable.", "code": 502}
+            error = {
+                "type": "error",
+                "error": f"{ASSISTANT_NAME} is temporarily unavailable.",
+                "code": 502,
+            }
             yield f"data: {json.dumps(error)}\n\n"
         yield "data: [DONE]\n\n"
 

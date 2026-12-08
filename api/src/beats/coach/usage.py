@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 from beats import platform_controls
 from beats.auth import account_access
+from beats.brand import ASSISTANT_NAME
 from beats.coach.repos import LLM_USAGE_COLLECTION
 from beats.infrastructure.database import Database
 from beats.settings import settings
@@ -21,7 +22,10 @@ logger = logging.getLogger(__name__)
 
 def budget_message(spent: float, limit: float) -> str:
     """What a client is told when the month's budget is spent."""
-    return f"Monthly LLM budget exceeded: ${spent:.2f} / ${limit:.2f}"
+    return (
+        f"{ASSISTANT_NAME} has used up this month's budget: ${spent:.2f} / ${limit:.2f}. "
+        "It renews on the 1st."
+    )
 
 
 class BudgetExceeded(Exception):

@@ -4,6 +4,8 @@ import calendar
 from collections.abc import Sequence
 from datetime import date
 
+from beats.brand import ASSISTANT_NAME
+
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _MONTH_NAMES = (
     "January",
@@ -713,7 +715,7 @@ class CoachNotConfigured(DomainException):
     coach out rather than offer it and fail."""
 
     status_code = 503
-    message = "The coach is not set up on this server: no ANTHROPIC_API_KEY is configured"
+    message = f"{ASSISTANT_NAME} is not set up on this server: no ANTHROPIC_API_KEY is configured"
     code = "COACH_NOT_CONFIGURED"
 
 

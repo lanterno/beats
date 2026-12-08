@@ -37,6 +37,7 @@ from typing import Literal, get_args
 from pydantic import TypeAdapter
 from pymongo.asynchronous.database import AsyncDatabase
 
+from beats.brand import ASSISTANT_NAME
 from beats.domain.exceptions import DomainException
 
 logger = logging.getLogger(__name__)
@@ -238,7 +239,7 @@ def clear() -> None:
 class CoachPaused(DomainException):
     status_code = 409
     code = "COACH_PAUSED"
-    message = "The coach is paused for everyone at the moment. Try again later."
+    message = f"{ASSISTANT_NAME} is paused for everyone at the moment. Try again later."
 
 
 class ImportsPaused(DomainException):
