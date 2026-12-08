@@ -9,10 +9,11 @@ default — or its country's floor, where the law asks for longer than the
 default does. What the record is actually kept for is
 `effective_retention_years`, never the stored field: the write-time refusal
 only ever sees a period somebody typed.
-Nothing in here deletes: the enforcement is the operator-run purge
-(`infrastructure/retention.py`, `scripts/retention_purge.py`), so the
-setting never promises what no machinery honours — and during the beta the
-purge is run by nobody.
+Nothing in here deletes: the enforcement is the purge the operator starts,
+from the control plane (`retention.purge`, run a day later by the job runner)
+or `scripts/retention_purge.py`, both through `infrastructure/retention.py`.
+Nothing schedules it, so the setting never promises what no machinery
+honours, and a record can outlive its period until the purge is next run.
 
 The floors are the working-time statutes' own, verified October 2026:
 Spain keeps the register four years (art. 34.9 ET); Germany two
