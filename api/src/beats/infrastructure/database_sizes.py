@@ -16,15 +16,18 @@ the TTL index on `expires_at` that `ensure_indexes` builds — the public API
 holds the index grant; the job's database user creates none.
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 from pymongo.asynchronous.database import AsyncDatabase
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from beats.operator.reads import SIZE_KEEP_DAYS, SizeDay
 
 COLLECTION = "database_sizes"
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,27 @@ async def collection_stats(db: AsyncDatabase) -> list[CollectionStats]:
             )
         )
     return out
+
+
+async def counted_bytes(db: AsyncDatabase) -> int | None:
+    """What Atlas's free tier counts against its storage limit, now: "the
+    bytes of all uncompressed BSON documents stored in all collections, plus
+    the bytes stored in their associated indexes" — `dbStats`' `dataSize`
+    plus `indexSize`, one command, which the operator's database user is
+    granted (terraform/README.md). This database only: another database on
+    the same cluster would count against the limit too, and is not read.
+
+    None when the server refuses: the pages say they cannot tell rather
+    than failing whole, the way the connections do."""
+    try:
+        stats = await db.command("dbStats")
+    except PyMongoError as e:
+        logger.warning("dbStats refused: %s", f"{type(e).__name__}: {e}"[:300])
+        return None
+    data, index = stats.get("dataSize"), stats.get("indexSize")
+    if not isinstance(data, int | float) or not isinstance(index, int | float):
+        return None
+    return int(data) + int(index)
 
 
 class MongoDatabaseSizes:
@@ -101,17 +125,32 @@ class MongoDatabaseSizes:
 
     async def series(self) -> list[SizeDay]:
         """Every day kept, oldest first: the collections' sizes on disk
-        added up, the way the page adds up today's."""
+        added up, the way the page adds up today's, and beside them what the
+        storage limit counts — their documents uncompressed and indexes."""
         cursor = await self._col.aggregate(
             [
                 {"$sort": {"_id": -1}},
                 {"$limit": SIZE_KEEP_DAYS},
-                {"$project": {"storage_bytes": {"$sum": "$collections.storage_bytes"}}},
+                {
+                    "$project": {
+                        "storage_bytes": {"$sum": "$collections.storage_bytes"},
+                        "counted_bytes": {
+                            "$add": [
+                                {"$sum": "$collections.data_bytes"},
+                                {"$sum": "$collections.index_bytes"},
+                            ]
+                        },
+                    }
+                },
                 {"$sort": {"_id": 1}},
             ]
         )
         return [
-            SizeDay(day=date.fromisoformat(doc["_id"]), storage_bytes=int(doc["storage_bytes"]))
+            SizeDay(
+                day=date.fromisoformat(doc["_id"]),
+                storage_bytes=int(doc["storage_bytes"]),
+                counted_bytes=int(doc["counted_bytes"]),
+            )
             async for doc in cursor
         ]
 

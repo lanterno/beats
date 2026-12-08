@@ -47,8 +47,11 @@ CurrentOperator = Annotated[OperatorIdentity, Depends(get_current_operator)]
 
 
 def get_operator_reads(request: Request, db: OperatorDbDep) -> OperatorReads:
+    settings = request.app.state.operator_settings
     return MongoOperatorReads(
-        db, coach_default_budget=request.app.state.operator_settings.coach_monthly_budget_usd
+        db,
+        coach_default_budget=settings.coach_monthly_budget_usd,
+        storage_limit_bytes=settings.database_storage_limit_bytes,
     )
 
 

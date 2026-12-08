@@ -95,6 +95,17 @@ class OperatorSettings(BaseSettings):
         default=None, validation_alias="OPERATOR_API_MAX_INSTANCES"
     )
 
+    # The cluster's storage limit, in MB of 1,048,576 bytes, as Atlas counts
+    # it: the documents uncompressed plus their indexes (Capacity's database
+    # tile, and a row on the queue near it — operator/reads.py). Set by
+    # Terraform, whose default is the free tier's 512 MB, and changed in the
+    # same edit as the tier, which is resized by hand in Atlas: nothing asks
+    # Atlas, so no Atlas key is held here. Unset is no ceiling, as on a
+    # dedicated tier sized by hand.
+    database_storage_limit_mb: int | None = Field(
+        default=None, gt=0, validation_alias="OPERATOR_DATABASE_STORAGE_LIMIT_MB"
+    )
+
     # The API's deploy state (operator/deploy_state.py): the region its
     # service is read in, set by Terraform. Unset, the state reads as
     # "unavailable", and so does the API's commit on the releases page.
@@ -125,6 +136,12 @@ class OperatorSettings(BaseSettings):
         if duplicates:
             raise ValueError(f"OPERATOR_ALLOWLIST repeats the sub(s): {', '.join(duplicates)}")
         return self
+
+    @property
+    def database_storage_limit_bytes(self) -> int | None:
+        if self.database_storage_limit_mb is None:
+            return None
+        return self.database_storage_limit_mb * 1024 * 1024
 
     def identity_for(self, sub: str) -> OperatorIdentity | None:
         return next((i for i in self.allowlist if i.sub == sub), None)

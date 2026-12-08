@@ -35,18 +35,23 @@ def pace_window(sizes: Sequence[SizeDay]) -> tuple[SizeDay, SizeDay] | None:
 
 
 def database_growth(sizes: Sequence[SizeDay]) -> DatabaseGrowth | None:
-    """The database's pace, or None below two days kept."""
+    """The database's pace, or None below two days kept: of its size on
+    disk, which the page draws, and of what the storage limit counts, which
+    the page projects the limit with — over the same two days."""
     window = pace_window(sizes)
     if window is None:
         return None
     first, last = window
     days = (last.day - first.day).days
     change = last.storage_bytes - first.storage_bytes
+    counted = last.counted_bytes - first.counted_bytes
     return DatabaseGrowth(
         since=first.day,
         until=last.day,
         change_bytes=change,
         bytes_a_month=change * DAYS_A_MONTH / days,
+        counted_change_bytes=counted,
+        counted_bytes_a_month=counted * DAYS_A_MONTH / days,
     )
 
 

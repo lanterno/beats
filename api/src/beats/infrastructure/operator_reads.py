@@ -26,7 +26,11 @@ from pymongo.errors import PyMongoError
 
 from beats.coach.pricing import cache_saving_usd
 from beats.infrastructure import operator_usage
-from beats.infrastructure.database_sizes import MongoDatabaseSizes, collection_stats
+from beats.infrastructure.database_sizes import (
+    MongoDatabaseSizes,
+    collection_stats,
+    counted_bytes,
+)
 from beats.operator.growth import database_growth, with_growth
 from beats.operator.reads import (
     ABSENCE_REQUEST_ATTENTION_DAYS,
@@ -61,6 +65,7 @@ from beats.operator.reads import (
     QueueKind,
     QueueRow,
     SignupWave,
+    near_storage_limit,
     queue_due,
     signups_above_usual,
 )
@@ -134,9 +139,18 @@ def url_domain(url: str) -> str:
 
 
 class MongoOperatorReads:
-    def __init__(self, db: AsyncDatabase, *, coach_default_budget: float):
+    def __init__(
+        self,
+        db: AsyncDatabase,
+        *,
+        coach_default_budget: float,
+        storage_limit_bytes: int | None = None,
+    ):
         self._db = db
         self._coach_default_budget = coach_default_budget
+        # The cluster's storage limit as the operator deployment is told it
+        # (`OPERATOR_DATABASE_STORAGE_LIMIT_MB`); None is no ceiling.
+        self._storage_limit_bytes = storage_limit_bytes
 
     # ── helpers ─────────────────────────────────────────────────────
 
@@ -177,6 +191,13 @@ class MongoOperatorReads:
             projection=["user_id", "coach_monthly_budget_usd"],
         )
         return {doc["user_id"]: float(doc["coach_monthly_budget_usd"]) async for doc in cursor}
+
+    async def _near_storage_limit(self) -> bool:
+        """Whether the database has reached the attention share of its
+        storage limit. With no limit set nothing is measured."""
+        if not self._storage_limit_bytes:
+            return False
+        return near_storage_limit(await counted_bytes(self._db), self._storage_limit_bytes)
 
     # ── the landing page ────────────────────────────────────────────
 
@@ -236,6 +257,7 @@ class MongoOperatorReads:
             absence_requests_pending_over_14d=pending,
             accounts_near_coach_cap=near_cap,
             erasure_requests_overdue=erasure_overdue,
+            database_near_storage_limit=int(await self._near_storage_limit()),
         )
 
     async def _controls_in_force(self):
@@ -406,6 +428,10 @@ class MongoOperatorReads:
             if request.status == "open":
                 received = datetime.combine(request.received_on, datetime.min.time(), tzinfo=UTC)
                 row("erasure_request_open", request.id, received)
+
+        if await self._near_storage_limit():
+            # Undated: nothing stores when it crossed, so it is due now.
+            row("database_near_storage_limit", self._db.name, None)
 
         rows.sort(key=lambda r: r.due)
         return rows
@@ -911,12 +937,17 @@ class MongoOperatorReads:
             )
             async for d in cursor
         ]
+        counted = await counted_bytes(self._db)
+        limit = self._storage_limit_bytes or None
         return CapacityReport(
             collections=collections,
             coach_cost=coach_cost,
             sizes=series,
             growth=growth,
             connections=await self._connections(),
+            counted_bytes=counted,
+            storage_limit_bytes=limit,
+            storage_limit_share=counted / limit if counted is not None and limit else None,
         )
 
     async def _connections(self) -> DatabaseConnections | None:

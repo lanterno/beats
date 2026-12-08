@@ -31,6 +31,13 @@ ABSENCE_REQUEST_ATTENTION_DAYS = 14
 # `deadlineOf`), 28 days at its shortest: 14 here and the 7 of the window
 # are 21, inside it.
 ERASURE_REQUEST_ATTENTION_DAYS = 14
+# The database is a row once what its storage limit counts reaches this share
+# of the limit set (`OPERATOR_DATABASE_STORAGE_LIMIT_MB`). Atlas does not say
+# what a free cluster does past its limit, so the row comes early: a fifth of
+# the limit is room to move to a larger tier by hand, which is a change of
+# cluster rather than a deploy. On 512 MB it is about 410 MB — under even a
+# decimal reading of Atlas's "0.5 GB".
+DATABASE_LIMIT_ATTENTION_FRACTION = 0.8
 
 # How much of one account's coach spend its page draws. Long enough to show
 # the shape of a month that is running away, short enough that the answer
@@ -67,6 +74,9 @@ class AttentionCounts:
     absence_requests_pending_over_14d: int
     accounts_near_coach_cap: int
     erasure_requests_overdue: int
+    # 1 when the database has reached `DATABASE_LIMIT_ATTENTION_FRACTION` of
+    # its storage limit, else 0; always 0 when no limit is set.
+    database_near_storage_limit: int
 
 
 QueueKind = Literal[
@@ -81,6 +91,7 @@ QueueKind = Literal[
     "control_slowed",
     "control_slowed_network",
     "erasure_request_open",
+    "database_near_storage_limit",
 ]
 
 
@@ -114,7 +125,8 @@ def queue_due(kind: QueueKind, since: datetime | None, now: datetime) -> datetim
     it was made — the moment Attention starts counting it. A queued job is
     due when its window ends, the last moment it can still be cancelled
     (`since` is its `run_after`). Everything else needs somebody now: a
-    failed job, an organisation nobody can manage, a coach cap in reach.
+    failed job, an organisation nobody can manage, a coach cap in reach, a
+    database near its storage limit.
     A control is due when it ends (`since` is its `until`): until then it
     stands on purpose, and the row says so. A condition with no stored date
     is due `now`."""
@@ -127,6 +139,16 @@ def queue_due(kind: QueueKind, since: datetime | None, now: datetime) -> datetim
     if kind == "erasure_request_open":
         return since + timedelta(days=ERASURE_REQUEST_ATTENTION_DAYS)
     return since
+
+
+def near_storage_limit(counted_bytes: int | None, limit_bytes: int | None) -> bool:
+    """Whether the database is a row on the queue: a limit is set, the
+    database answered with its size, and that size has reached
+    `DATABASE_LIMIT_ATTENTION_FRACTION` of the limit. No limit, or no
+    answer, is no row — never an invented figure."""
+    if counted_bytes is None or not limit_bytes:
+        return False
+    return counted_bytes >= DATABASE_LIMIT_ATTENTION_FRACTION * limit_bytes
 
 
 @dataclass(frozen=True)
@@ -347,10 +369,14 @@ class CollectionSize:
 @dataclass(frozen=True)
 class SizeDay:
     """The database's size on disk as the job runner kept it that UTC day:
-    every collection's `storage_bytes` added up, as the page's own total is."""
+    every collection's `storage_bytes` added up, as the page's own total is.
+    `counted_bytes` is the same day's documents uncompressed plus their
+    indexes — every collection's `data_bytes` and `index_bytes` — which is
+    what Atlas's free tier counts against its storage limit."""
 
     day: date
     storage_bytes: int
+    counted_bytes: int
 
 
 @dataclass(frozen=True)
@@ -364,6 +390,10 @@ class DatabaseGrowth:
     until: date
     change_bytes: int
     bytes_a_month: float
+    # The same pace, of what the storage limit counts (`SizeDay.counted_bytes`)
+    # rather than the size on disk: the one to project the limit with.
+    counted_change_bytes: int
+    counted_bytes_a_month: float
 
 
 @dataclass(frozen=True)
@@ -406,6 +436,16 @@ class CapacityReport:
     # None when the cluster would not say: a database user without the
     # serverStatus action, or a server that refuses the command.
     connections: DatabaseConnections | None = None
+    # What the storage limit counts, now: `dbStats`' `dataSize` plus
+    # `indexSize` — the documents uncompressed and their indexes, in this
+    # database. None when the database would not say.
+    counted_bytes: int | None = None
+    # The limit set on the operator deployment
+    # (`OPERATOR_DATABASE_STORAGE_LIMIT_MB`), in bytes; None when none is set,
+    # which is a cluster with no ceiling to measure against.
+    storage_limit_bytes: int | None = None
+    # `counted_bytes` over the limit; None without both.
+    storage_limit_share: float | None = None
 
 
 # Hours logged are read in buckets of one of these units, UTC, and this many
