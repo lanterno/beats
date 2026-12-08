@@ -43,6 +43,7 @@ from beats.domain.exceptions import (
     NotADayJob,
     NotAssigned,
     NotManaged,
+    OrganisationNotFound,
     OrganisationRoleRequired,
     OutsideManagerScope,
     PeriodApproved,
@@ -92,6 +93,41 @@ def month_of(day: date) -> date:
 
 def next_month(month: date) -> date:
     return (month.replace(day=28) + timedelta(days=7)).replace(day=1)
+
+
+# The details a member may read on an entry about them, by event: an
+# allowlist, so an event added later shows its member nothing until someone
+# decides what of it is theirs. Every key here is about the member's own
+# record — dates, hours, a role, a count — or something they already read
+# elsewhere: a reopen's reason is the sheet's comment on their timesheet, a
+# connected project's name is their own. What is left out is an internal id
+# (`member.joined`'s invite) or a repeat of what the entry already says (the
+# organisation's own name on `project.connected`). Events with a subject and
+# no row here (left, removed, requested, a join request decided, assigned,
+# unassigned, a withdrawn absence, an erased account) carry nothing else.
+MEMBER_AUDIT_DETAILS: dict[str, tuple[str, ...]] = {
+    "contract.managed": ("terms", "superseded_timesheets"),
+    "contract.released": ("terms", "superseded_timesheets"),
+    "adjustment.entered": ("date", "kind", "hours"),
+    "time.entered": ("start", "end"),
+    "absence.requested": ("date",),
+    "absence.approved": ("date",),
+    "absence.declined": ("date",),
+    "timesheet.submitted": ("month",),
+    "timesheet.approved": ("month",),
+    "timesheet.changes_requested": ("month",),
+    "timesheet.reopened": ("month", "reason"),
+    "member.role_changed": ("role", "was"),
+    "member.joined": ("role",),
+    "project.connected": ("shared_from", "name"),
+}
+
+
+def member_facing(event: OrgAuditEvent) -> OrgAuditEvent:
+    """The entry as its subject reads it: the allowlisted details only."""
+    keep = MEMBER_AUDIT_DETAILS.get(event.event, ())
+    details = {k: v for k, v in event.details.items() if k in keep}
+    return event.model_copy(update={"details": details})
 
 
 class EmploymentService(OrganisationService):
@@ -702,6 +738,23 @@ class EmploymentService(OrganisationService):
     ) -> list[OrgAuditEvent]:
         await self._member(organisation_id, actor, OrgRole.ADMIN)
         return await self.store.list_audit(organisation_id, before=before, limit=limit)
+
+    async def my_audit_log(
+        self, organisation_id: str, user_id: str, *, before: datetime | None, limit: int
+    ) -> list[OrgAuditEvent]:
+        """The entries about the caller — `subject_user_id` theirs, filtered
+        in the query — each with only the details `MEMBER_AUDIT_DETAILS`
+        lets a member read. Members and former members alike, as `visible`:
+        the log is part of what the organisation holds about them, and it
+        keeps holding it after they leave."""
+        membership = await self.store.membership(organisation_id, user_id)
+        organisation = await self.store.get_organisation(organisation_id)
+        if membership is None or organisation is None:
+            raise OrganisationNotFound()
+        events = await self.store.list_audit(
+            organisation_id, before=before, limit=limit, subject_user_id=user_id
+        )
+        return [member_facing(e) for e in events]
 
     # --- the record, scoped (stage 4) -------------------------------------------------
 

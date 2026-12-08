@@ -258,7 +258,8 @@ class OrgAuditEvent(TzNormalizedModel):
     account, and from stage 3 on contracts, requests, timesheets, entered
     time, teams, merges, closing and retention. Kept from stage 2, before
     anything read it, because it is cheap to write and impossible to
-    backfill; owners and admins read it (`GET /{id}/audit`)."""
+    backfill; owners and admins read it (`GET /{id}/audit`), and each member
+    the entries about them (`GET /{id}/audit/me`, `MEMBER_AUDIT_DETAILS`)."""
 
     id: str | None = None
     organisation_id: str

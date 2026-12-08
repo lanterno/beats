@@ -979,11 +979,19 @@ class MongoOrganisationStore:
         await self.audit.insert_one(_dump(event))
 
     async def list_audit(
-        self, organisation_id: str, *, before: datetime | None = None, limit: int = 100
+        self,
+        organisation_id: str,
+        *,
+        before: datetime | None = None,
+        limit: int = 100,
+        subject_user_id: str | None = None,
     ) -> list[OrgAuditEvent]:
         """The log, newest first, paged by instant: written since stage 2,
-        read from stage 4 on."""
+        read from stage 4 on. With `subject_user_id`, only the entries about
+        that person — a member's own read, filtered in the query."""
         query: dict[str, Any] = {"organisation_id": organisation_id}
+        if subject_user_id is not None:
+            query["subject_user_id"] = subject_user_id
         if before is not None:
             query["at"] = {"$lt": before.isoformat()}
         docs = (

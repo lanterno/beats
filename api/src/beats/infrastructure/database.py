@@ -83,6 +83,9 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     await db.org_assignments.create_index([("user_id", 1), ("ended_at", 1)])
     await db.org_assignments.create_index("organisation_id")
     await db.org_audit.create_index([("organisation_id", 1), ("at", -1)])
+    # A member's own entries (`GET /{id}/audit/me`): one person's few rows
+    # out of the whole organisation's log, without scanning the rest.
+    await db.org_audit.create_index([("organisation_id", 1), ("subject_user_id", 1), ("at", -1)])
     # Stage 3: one timesheet per member per project per month — a project is
     # one organisation's, so the organisation needs no place in the key —
     # and the lock check reads the same three fields plus the status.

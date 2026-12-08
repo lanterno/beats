@@ -30,6 +30,7 @@ from beats.api.schemas import AdjustmentResponse
 from beats.domain.employment import compliance_csv, record_csv
 from beats.domain.models import (
     AbsenceType,
+    ActorKind,
     BalanceAdjustment,
     BalanceAdjustmentFields,
     Contract,
@@ -167,6 +168,28 @@ class AuditEventResponse(BaseModel):
     event: str
     subject_user_id: str | None
     project_id: str | None
+    details: dict
+
+
+class MyAuditEventResponse(BaseModel):
+    """One entry about the caller, as the caller reads it: no ids of anyone
+    else, the acting member by the name they joined under (which every
+    member already reads off `/members`, and on their own sheets and
+    requests as `decided_by_name`), and only the details a member may read
+    (`MEMBER_AUDIT_DETAILS`)."""
+
+    at: datetime
+    event: str
+    # member | system | operator. An operator's act names no one: its id is
+    # never in the organisation's log.
+    actor_kind: ActorKind
+    by_you: bool
+    # A member's name when a member other than the caller acted; None for the
+    # caller's own acts, the system's and the operator's, and an actor whose
+    # account was erased.
+    actor_name: str | None
+    project_id: str | None
+    project_name: str | None
     details: dict
 
 
@@ -540,6 +563,42 @@ async def read_audit(
             event=e.event,
             subject_user_id=e.subject_user_id,
             project_id=e.project_id,
+            details=e.details,
+        )
+        for e in events
+    ]
+
+
+@router.get("/{organisation_id}/audit/me", response_model=list[MyAuditEventResponse])
+async def read_my_audit(
+    organisation_id: str,
+    user_id: CurrentUserId,
+    service: OrganisationServiceDep,
+    before: Annotated[
+        datetime | None, Query(description="Only events before this instant; for paging.")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+):
+    """The audit log's entries about the caller, newest first — the part of
+    "what Acme can see" that is what Acme did: time entered for them, their
+    contract written, their months and days off decided, their role changed.
+    Only entries whose subject is the caller, and of each only the details
+    that are theirs to read. Every role, and former members, as `/visible`."""
+    events = await service.my_audit_log(organisation_id, user_id, before=before, limit=limit)
+    labels = await service.labels(organisation_id)
+    return [
+        MyAuditEventResponse(
+            at=e.at,
+            event=e.event,
+            actor_kind=e.actor_kind or "system",
+            by_you=e.actor_user_id == user_id,
+            actor_name=(
+                labels.members.get(e.actor_user_id)
+                if e.actor_kind == "member" and e.actor_user_id and e.actor_user_id != user_id
+                else None
+            ),
+            project_id=e.project_id,
+            project_name=labels.projects.get(e.project_id) if e.project_id else None,
             details=e.details,
         )
         for e in events
