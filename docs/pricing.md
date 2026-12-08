@@ -42,7 +42,8 @@ the organisation reads, or who runs the organisation. Specifically:
 
 Everything is free during the beta, framed as a **100% beta discount with the
 real price shown struck through**, so no one builds on a price they have not
-seen. When the beta ends:
+seen. **The beta ends by 2027-06-30** (decided by the owner 2026-12-08).
+When it ends:
 
 - organisations over 5 seats get **notice and a grace period (60 days)**;
 - an organisation that does not pay degrades to **read-only — never deletion**.
