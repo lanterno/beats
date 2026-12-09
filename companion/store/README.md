@@ -41,13 +41,16 @@ Google reviews it and it goes out on approval; to hold a production rollout or
 stage it, use the console. `versionCode` is the workflow's run number,
 `versionName` the tag without `companion-v`.
 
-*What's new* lists the titles of the PRs merged since the previous `companion-v`
-release that changed the app — not its store docs, tests or release scripts —
-since the release's GitHub notes cover the whole repo (the very first release,
-with no tag to count from, uses those). `android/play_notes.py` turns them into
+*What's new* lists what changed the app since the previous version's release
+(an `-rc` of the same version does not count, so a full release lists everything
+its testers have not had): the title of each merged PR, and the subject of each
+commit pushed straight to main, leaving out the app's store docs, tests and
+release scripts and any `test`, `docs`, `chore`, `ci`, `build` or `style`
+commit. The release's GitHub notes cover the whole repo, so they are used only
+by the very first release, with no tag to count from. `android/play_notes.py` turns them into
 plain text within Play's 500 characters: it drops prefixes like `fix(ui):`, and
 when the list runs long keeps whole lines and ends with "…and more". So a PR
-that changes the app wants a title someone can read on a phone.
+or commit that changes the app wants a title someone can read on a phone.
 
 Run by hand from the Actions tab, the workflow only builds and keeps the bundle
 as an artifact.
