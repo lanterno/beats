@@ -174,13 +174,26 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
           BODY: ${{ github.event.release.body }}
         run: |
+          # The release before this version: an rc of the same version is not
+          # it, so a full release lists everything since the last version.
+          base=${TAG%%-rc.*}
           prev=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' 'refs/tags/companion-v*' \
-            | grep -vxF "$TAG" | head -1 || true)
+            | grep -vxF "$TAG" | grep -vxF "$base" | grep -v "^$base-rc\." | head -1 || true)
           if [ -n "$prev" ]; then
             echo "Changes since $prev"
-            NOTES=$(git log --first-parent --merges --format='- %b' "$prev..$TAG" -- companion \
+            # One line per change on main's first-parent line: a merged PR's
+            # title (its body's first line), or the subject of a commit pushed
+            # straight to main. Tests, docs and chores are not news on a phone.
+            NOTES=$(git log --first-parent --format='%H %P' "$prev..$TAG" -- companion \
               ':!companion/store' ':!companion/test' ':!companion/*.md' \
-              ':!companion/android/*.py' ':!companion/android/*.sh' | grep -v '^[[:space:]]*$' || true)
+              ':!companion/android/*.py' ':!companion/android/*.sh' |
+              while read -r sha _ merged; do
+                if [ -n "$merged" ]; then
+                  git log -1 --format='%b' "$sha" | grep -v '^[[:space:]]*$' | head -1
+                else
+                  git log -1 --format='%s' "$sha"
+                fi
+              done | grep -Ev '^(test|docs|chore|ci|build|style)(\([^)]*\))?!?:' | sed 's/^/- /' || true)
           else
             echo "No earlier companion release: using the release notes"
             NOTES=$BODY
