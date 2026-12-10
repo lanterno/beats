@@ -4890,6 +4890,60 @@
         "title": "MyAuditEventResponse",
         "type": "object"
       },
+      "NudgeKind": {
+        "enum": [
+          "goal_slipping",
+          "goal_met",
+          "balance_high",
+          "balance_owed",
+          "late_timer"
+        ],
+        "title": "NudgeKind",
+        "type": "string"
+      },
+      "NudgeResponse": {
+        "description": "One thing Pete would say right now (coach/nudges.py). A device raises\nit once per `key`, which is new exactly when the nudge is.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NudgeKind"
+          },
+          "mood": {
+            "$ref": "#/components/schemas/PeteMood"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "mood",
+          "title",
+          "body"
+        ],
+        "title": "NudgeResponse",
+        "type": "object"
+      },
       "OrgProject": {
         "description": "An organisation's project as the organisation sees it: the document's\nfields (`ORGANISATION_FIELDS`) and nothing personal, since the personal\nhalf is each member's own.",
         "properties": {
@@ -5471,6 +5525,18 @@
         ],
         "title": "PendingSuggestionsResponse",
         "type": "object"
+      },
+      "PeteMood": {
+        "description": "Pete's face, as the art draws it (roadmaps/pete.md, *The character*).",
+        "enum": [
+          "happy",
+          "thinking",
+          "joy",
+          "worried",
+          "sleepy"
+        ],
+        "title": "PeteMood",
+        "type": "string"
       },
       "PostDriftEventRequest": {
         "properties": {
@@ -11027,6 +11093,62 @@
           }
         },
         "summary": "Rewrite Memory",
+        "tags": [
+          "coach"
+        ]
+      }
+    },
+    "/api/coach/nudges": {
+      "get": {
+        "description": "What Pete would tell the person right now, by rules over the project\npage's figures and never a model call: a goal slipping or met, a day\njob's balance far over or owed by Sunday, a timer running late. ``tz``\nnames today and the week. A paired device polls it.",
+        "operationId": "get_nudges_api_coach_nudges_get",
+        "parameters": [
+          {
+            "description": "IANA timezone name (e.g. America/New_York). Defaults to UTC.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA timezone name (e.g. America/New_York). Defaults to UTC.",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NudgeResponse"
+                  },
+                  "title": "Response Get Nudges Api Coach Nudges Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Nudges",
         "tags": [
           "coach"
         ]

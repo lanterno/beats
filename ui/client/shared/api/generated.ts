@@ -1184,6 +1184,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coach/nudges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Nudges
+         * @description What Pete would tell the person right now, by rules over the project
+         *     page's figures and never a model call: a goal slipping or met, a day
+         *     job's balance far over or owed by Sunday, a timer running late. ``tz``
+         *     names today and the week. A paired device polls it.
+         */
+        get: operations["get_nudges_api_coach_nudges_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/coach/status": {
         parameters: {
             query?: never;
@@ -5899,6 +5922,28 @@ export interface components {
             project_name: string | null;
         };
         /**
+         * NudgeKind
+         * @enum {string}
+         */
+        NudgeKind: "goal_slipping" | "goal_met" | "balance_high" | "balance_owed" | "late_timer";
+        /**
+         * NudgeResponse
+         * @description One thing Pete would say right now (coach/nudges.py). A device raises
+         *     it once per `key`, which is new exactly when the nudge is.
+         */
+        NudgeResponse: {
+            /** Body */
+            body: string;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["NudgeKind"];
+            mood: components["schemas"]["PeteMood"];
+            /** Project Id */
+            project_id?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
          * OrgProject
          * @description An organisation's project as the organisation sees it: the document's
          *     fields (`ORGANISATION_FIELDS`) and nothing personal, since the personal
@@ -6120,6 +6165,12 @@ export interface components {
             /** Suggestions */
             suggestions: components["schemas"]["PendingSuggestionResponse"][];
         };
+        /**
+         * PeteMood
+         * @description Pete's face, as the art draws it (roadmaps/pete.md, *The character*).
+         * @enum {string}
+         */
+        PeteMood: "happy" | "thinking" | "joy" | "worried" | "sleepy";
         /** PostDriftEventRequest */
         PostDriftEventRequest: {
             /** Bundle Id */
@@ -9391,6 +9442,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_nudges_api_coach_nudges_get: {
+        parameters: {
+            query?: {
+                /** @description IANA timezone name (e.g. America/New_York). Defaults to UTC. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NudgeResponse"][];
                 };
             };
             /** @description Validation Error */
