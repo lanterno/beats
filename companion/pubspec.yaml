@@ -48,6 +48,8 @@ dependencies:
   material_ui: ^1.8.0
   sqflite: ^2.4.5
   tray_manager: ^0.9.0
+  # Pete's drawings (assets/pete/): paths, circles and rotations, no filters.
+  flutter_svg: ^2.5.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
