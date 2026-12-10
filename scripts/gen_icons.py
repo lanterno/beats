@@ -14,7 +14,9 @@ The mark is drawn once, by hand, in four SVGs:
 This script copies or rasterizes them into the SPA's `public/` and every
 target of the companion: the macOS and iOS AppIcon sets, Android's launcher
 mipmaps, the Windows .ico and the Flutter web shell. Android's adaptive icon
-is a vector drawable kept by hand beside the mipmaps, not rendered here.
+is a vector drawable kept by hand beside the mipmaps, not rendered here. It
+also rasterizes Pete's avatars (`shared/brand/pete/`, drawn by gen_pete.py)
+into PNGs for notification icons.
 Change an SVG, run this, commit what it wrote.
 Rasterizing needs `rsvg-convert` (`brew install librsvg`).
 """
@@ -30,6 +32,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from gen_pete import MOODS as PETE_MOODS  # the script beside this one
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "shared" / "brand"
 PUBLIC = ROOT / "ui" / "public"
@@ -38,6 +42,9 @@ COMPANION = ROOT / "companion"
 APPICON = COMPANION / "macos" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
 IOS_APPICON = COMPANION / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
 ANDROID_RES = COMPANION / "android" / "app" / "src" / "main" / "res"
+# A notification icon of 256 px is Android's large icon at its biggest
+# density with room to spare.
+PETE_ICON_SIZE = 256
 WINDOWS_ICO = COMPANION / "windows" / "runner" / "resources" / "app_icon.ico"
 COMPANION_WEB = COMPANION / "web"
 
@@ -114,6 +121,15 @@ def main() -> int:
 
     for bucket, size in ANDROID_SIZES.items():
         render(SOURCE / "mark.svg", size, ANDROID_RES / f"mipmap-{bucket}" / "ic_launcher.png")
+
+    # Pete's face as a notification's icon: the web app's (`Notification`'s
+    # `icon`) and the companion's (Android's large icon, an attachment on
+    # Apple's). Notification icons take rasters, so each mood's avatar is
+    # rendered here beside the SVGs gen_pete.py writes.
+    for mood in PETE_MOODS:
+        avatar = SOURCE / "pete" / f"avatar-{mood}.svg"
+        for folder in (PUBLIC / "pete", COMPANION / "assets" / "pete"):
+            render(avatar, PETE_ICON_SIZE, folder / f"avatar-{mood}.png")
 
     render(SOURCE / "favicon.svg", 16, COMPANION_WEB / "favicon.png")
     for size in (192, 512):
