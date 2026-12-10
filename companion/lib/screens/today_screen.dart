@@ -16,6 +16,7 @@ import '../state/timer_controller.dart';
 import '../state/week_controller.dart';
 import '../theme/sky.dart';
 import '../ui/kit.dart';
+import '../ui/pete.dart';
 import '../ui/sync_note.dart';
 import 'log_session_dialog.dart';
 import 'timer_actions.dart';
@@ -975,6 +976,8 @@ class _TodayScreenState extends State<TodayScreen> {
       padding: const EdgeInsets.fromLTRB(24, 22, 24, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
+          const Pete(size: 26),
+          const SizedBox(width: 10),
           const Expanded(child: PanelHeading('From $assistantName', size: 17)),
           if (created != null)
             Text(formatTimeOfDay(created), style: SkyType.body(12).copyWith(color: p.inkMuted)),

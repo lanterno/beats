@@ -5,6 +5,7 @@ library;
 
 import '../state/week_controller.dart';
 import '../brand.dart';
+import '../ui/pete.dart' show PeteMood;
 import 'api_client.dart';
 import 'time_format.dart';
 
@@ -251,6 +252,18 @@ String chatFailureText(Object error) {
     return budgetReachedMessage;
   }
   return 'Couldn\'t reach $assistantName. Try again in a moment.';
+}
+
+/// Pete's face beside the chat's latest word: sleepy once the month's budget
+/// is spent, worried on any other failure, thinking while a reply streams,
+/// happy otherwise. [error] is the text the chat shows; both ways a send can
+/// run out of budget (a 429 event mid-stream, a refused request) show
+/// [budgetReachedMessage], so it is told apart by that.
+PeteMood chatMood({required bool streaming, String? error}) {
+  if (error == budgetReachedMessage) return PeteMood.sleepy;
+  if (error != null) return PeteMood.worried;
+  if (streaming) return PeteMood.thinking;
+  return PeteMood.happy;
 }
 
 class ChatMessage {

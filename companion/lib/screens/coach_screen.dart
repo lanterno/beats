@@ -14,6 +14,7 @@ import '../state/timer_controller.dart';
 import '../state/week_controller.dart';
 import '../theme/sky.dart';
 import '../ui/kit.dart';
+import '../ui/pete.dart';
 import 'timer_actions.dart';
 
 /// Coach: the morning brief as a letter, where each project's week stands,
@@ -296,7 +297,7 @@ class _CoachScreenState extends State<CoachScreen> {
       return Panel(
         raised: true,
         child: EmptyNote(
-          icon: Icons.wb_twilight_rounded,
+          mark: Pete(mood: _writing ? PeteMood.thinking : PeteMood.happy, size: 48),
           title: 'No brief yet today',
           body: '$assistantName writes it from your recent days, in a few seconds, '
               'using a little of this month\'s budget.',
@@ -317,7 +318,7 @@ class _CoachScreenState extends State<CoachScreen> {
       padding: isCompact(context) ? const EdgeInsets.fromLTRB(20, 22, 20, 20) : const EdgeInsets.fromLTRB(34, 30, 34, 28),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.wb_twilight_rounded, size: 22, color: p.sunInk),
+          const Pete(size: 28),
           const SizedBox(width: 10),
           Text('$assistantName\'s morning brief', style: SkyType.body(14, weight: FontWeight.w700).copyWith(color: p.sunInk)),
           const Spacer(),
@@ -509,14 +510,18 @@ class _CoachScreenState extends State<CoachScreen> {
         Expanded(
           child: _messages.isEmpty && reply == null
               ? Center(
-                  child: Padding(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      'Hi, I\'m $assistantName. Ask me about your time: your week, your focus, '
-                      'what to do next.',
-                      textAlign: TextAlign.center,
-                      style: SkyType.body(14).copyWith(color: p.inkMuted),
-                    ),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Pete(crop: PeteCrop.figure, size: 120),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Hi, I\'m $assistantName. Ask me about your time: your week, your focus, '
+                        'what to do next.',
+                        textAlign: TextAlign.center,
+                        style: SkyType.body(14).copyWith(color: p.inkMuted),
+                      ),
+                    ]),
                   ),
                 )
               : ListView(
@@ -528,7 +533,13 @@ class _CoachScreenState extends State<CoachScreen> {
                     if (reply == null && _lastError != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(_lastError!, style: SkyType.body(13).copyWith(color: p.persimmonInk)),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Pete(mood: chatMood(streaming: false, error: _lastError), size: _avatarSize),
+                          const SizedBox(width: _avatarGap),
+                          Expanded(
+                            child: Text(_lastError!, style: SkyType.body(13).copyWith(color: p.persimmonInk)),
+                          ),
+                        ]),
                       ),
                   ],
                 ),
@@ -610,33 +621,49 @@ class _CoachScreenState extends State<CoachScreen> {
 
   void _sendSuggestion(String q) => _send(q);
 
-  Widget _bubble(BuildContext context, {required bool fromUser, required String text, Widget? child}) {
+  static const double _avatarSize = 28;
+  static const double _avatarGap = 8;
+
+  /// One turn of the chat. Pete's carry his avatar, in [mood], at the foot of
+  /// the bubble beside its tail.
+  Widget _bubble(
+    BuildContext context, {
+    required bool fromUser,
+    required String text,
+    Widget? child,
+    PeteMood mood = PeteMood.happy,
+  }) {
     final p = context.sky;
-    return Align(
-      alignment: fromUser ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: fromUser ? 360 : 420),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: fromUser ? p.ink : p.wash,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(20),
-              topRight: const Radius.circular(20),
-              bottomLeft: Radius.circular(fromUser ? 20 : 6),
-              bottomRight: Radius.circular(fromUser ? 6 : 20),
-            ),
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: fromUser ? 360 : 420),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: fromUser ? p.ink : p.wash,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(20),
+            topRight: const Radius.circular(20),
+            bottomLeft: Radius.circular(fromUser ? 20 : 6),
+            bottomRight: Radius.circular(fromUser ? 6 : 20),
           ),
-          child: child ??
-              SelectableText(
-                text,
-                style: SkyType.body(15, height: 1.6)
-                    .copyWith(color: fromUser ? p.panel.withValues(alpha: 1) : p.ink),
-              ),
         ),
+        child: child ??
+            SelectableText(
+              text,
+              style: SkyType.body(15, height: 1.6)
+                  .copyWith(color: fromUser ? p.panel.withValues(alpha: 1) : p.ink),
+            ),
       ),
     );
+    if (fromUser) return Align(alignment: Alignment.centerRight, child: bubble);
+    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10, right: _avatarGap),
+        child: Pete(mood: mood, size: _avatarSize),
+      ),
+      Flexible(child: bubble),
+    ]);
   }
 
   Widget _replyBubble(BuildContext context, ChatReply reply) {
@@ -646,6 +673,7 @@ class _CoachScreenState extends State<CoachScreen> {
       context,
       fromUser: false,
       text: reply.text,
+      mood: chatMood(streaming: _streaming, error: reply.error),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (reply.text.isNotEmpty) Text(reply.text, style: SkyType.body(15, height: 1.6).copyWith(color: p.ink)),
         if (reply.lookingUp)

@@ -484,11 +484,15 @@ class PanelHeading extends StatelessWidget {
 
 /// Centered message for a screen or panel with nothing to show yet.
 class EmptyNote extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+
+  /// Drawn instead of [icon]: a picture rather than a glyph, such as Pete.
+  final Widget? mark;
   final String title;
   final String? body;
   final Widget? action;
-  const EmptyNote({super.key, required this.icon, required this.title, this.body, this.action});
+  const EmptyNote({super.key, this.icon, this.mark, required this.title, this.body, this.action})
+      : assert(icon != null || mark != null);
 
   @override
   Widget build(BuildContext context) {
@@ -498,7 +502,7 @@ class EmptyNote extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 30, color: p.inkMuted),
+          mark ?? Icon(icon, size: 30, color: p.inkMuted),
           const SizedBox(height: 10),
           Text(title, textAlign: TextAlign.center, style: SkyType.display(17)),
           if (body != null) ...[
