@@ -15,6 +15,7 @@ export { EmptyState } from "./empty-state";
 export { FocusMode } from "./focus-mode";
 export { GoalRing } from "./goal-ring";
 export { Panel, type PanelProps } from "./panel";
+export { Pete, type PeteCrop, type PeteMood } from "./pete";
 
 export { SkyBackdrop } from "./sky-backdrop";
 export { Toaster } from "./sonner";

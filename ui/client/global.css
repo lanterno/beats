@@ -432,6 +432,24 @@
 	}
 }
 
+/* Pete while he works (`<Pete bob>`): a slow two-pixel bob, and none at all
+   under reduced motion. */
+@keyframes peteBob {
+	0%,
+	100% {
+		transform: translateY(0);
+	}
+	50% {
+		transform: translateY(-2px);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.pete-bob {
+		animation: peteBob 1.6s ease-in-out infinite;
+	}
+}
+
 @layer base {
 	html {
 		font-size: 16px;

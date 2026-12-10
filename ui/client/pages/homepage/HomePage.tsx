@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AuthModal } from "@/features/auth";
-import { BrandMark, Button, SkyBackdrop } from "@/shared/ui";
+import { BrandMark, Button, Pete, SkyBackdrop } from "@/shared/ui";
 import "./HomePage.css";
 import { APP_NAME, ASSISTANT_NAME } from "@/shared/config";
 import { loadLandingAnalytics } from "@/shared/lib";
@@ -247,11 +247,14 @@ function Hero({ onPrimary }: { onPrimary: () => void }) {
 				<div className="homepage-hero-text">
 					<GhBadgeRow />
 					<h1 className="homepage-hero-title">Your time, tracked while you work.</h1>
-					<p className="homepage-hero-subtitle">
-						{APP_NAME} is a free, open-source rhythm system. A background daemon catches your
-						sessions across your editor, desktop, and an optional wall clock — then {ASSISTANT_NAME}
-						, its AI assistant, helps you review the week.
-					</p>
+					<div className="homepage-hero-intro">
+						<p className="homepage-hero-subtitle">
+							{APP_NAME} is a free, open-source rhythm system. A background daemon catches your
+							sessions across your editor, desktop, and an optional wall clock — then{" "}
+							{ASSISTANT_NAME}, its AI assistant, helps you review the week.
+						</p>
+						<Pete crop="figure" size={112} className="homepage-hero-pete" />
+					</div>
 					<div className="homepage-hero-cta">
 						<Button size="lg" onClick={onPrimary} className="homepage-cta-primary">
 							<KeyRound className="w-4 h-4" aria-hidden />

@@ -23,6 +23,44 @@ export interface ChatMessage {
 	role: "user" | "assistant";
 	content: string;
 	toolCalls?: Array<{ name: string; input: Record<string, unknown>; result?: string }>;
+	/** Set on a reply that is a refusal or a failure rather than an answer. */
+	failure?: ChatFailure;
+}
+
+/**
+ * Why a reply is not an answer: the month's budget is spent, the assistant is
+ * paused for everyone or not set up on this server, or anything else.
+ */
+export type ChatFailure = "budget" | "unavailable" | "error";
+
+/**
+ * Read a refusal's status and code, from the HTTP response or from the
+ * stream's error event (which carries the status as `code`). A 429 is the
+ * budget unless its code says otherwise: the stream's says nothing, and the
+ * request limiter's is RATE_LIMITED.
+ */
+export function chatFailure(status: number | undefined, code?: string): ChatFailure {
+	if (code === "BUDGET_EXCEEDED" || (status === 429 && code === undefined)) return "budget";
+	// 503 COACH_NOT_CONFIGURED, 409 COACH_PAUSED.
+	if (status === 503 || status === 409) return "unavailable";
+	return "error";
+}
+
+/** The `detail` and `code` of the API's error envelope, if the body is one. */
+function errorEnvelope(body: string): { detail?: string; code?: string } {
+	try {
+		const parsed: unknown = JSON.parse(body);
+		if (parsed && typeof parsed === "object") {
+			const { detail, code } = parsed as Record<string, unknown>;
+			return {
+				detail: typeof detail === "string" ? detail : undefined,
+				code: typeof code === "string" ? code : undefined,
+			};
+		}
+	} catch {
+		// Not JSON: a proxy's page, or nothing.
+	}
+	return {};
 }
 
 /**
@@ -137,6 +175,7 @@ export function useCoachChat() {
 
 				if (!res.ok || !res.body) {
 					const errText = await res.text().catch(() => "Chat failed");
+					const { detail, code } = errorEnvelope(errText);
 					setState((prev) => ({
 						...prev,
 						streaming: false,
@@ -145,7 +184,9 @@ export function useCoachChat() {
 							{
 								id: `err-${Date.now()}`,
 								role: "assistant",
-								content: `Error: ${errText}`,
+								// The API's sentence when it sent one, not its JSON.
+								content: detail ?? `Error: ${errText}`,
+								failure: chatFailure(res.status, code),
 							},
 						],
 					}));
@@ -208,7 +249,9 @@ export function useCoachChat() {
 							}
 
 							if (event.type === "error") {
-								assistantText += `\n\n${event.error ?? "Something went wrong."}`;
+								// A paragraph after what was already written; alone, no gap above it.
+								const error = event.error ?? "Something went wrong.";
+								assistantText = assistantText ? `${assistantText}\n\n${error}` : error;
 								setState((prev) => {
 									const msgs = [...prev.messages];
 									const existing = msgs.findIndex((m) => m.id === assistantId);
@@ -216,6 +259,7 @@ export function useCoachChat() {
 										id: assistantId,
 										role: "assistant",
 										content: assistantText,
+										failure: chatFailure(event.code),
 									};
 									if (existing >= 0) {
 										msgs[existing] = msg;
@@ -251,6 +295,7 @@ export function useCoachChat() {
 								id: `err-${Date.now()}`,
 								role: "assistant",
 								content: "Connection lost. Try again.",
+								failure: "error",
 							},
 						],
 					}));

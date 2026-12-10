@@ -6,7 +6,7 @@
  * the next one.
  */
 
-import { Loader2, RefreshCw, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Loader2, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import {
 	type BriefRating,
@@ -19,7 +19,7 @@ import {
 } from "@/entities/coach";
 import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
-import { Panel } from "@/shared/ui";
+import { Panel, Pete, type PeteMood } from "@/shared/ui";
 
 /** The mockup's `.lbl`: a panel's heading. */
 const LABEL = "font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground";
@@ -42,12 +42,18 @@ export function DailyBrief() {
 		selectedDate !== null
 			? (history?.find((b) => b.date === selectedDate) ?? null)
 			: (brief ?? null);
+	// Thinking while he writes one; asleep while today's is still unwritten.
+	const mood: PeteMood = generate.isPending
+		? "thinking"
+		: selectedDate === null && !brief?.body
+			? "sleepy"
+			: "happy";
 
 	return (
 		<section aria-label={`${ASSISTANT_NAME}'s brief`}>
 			<Panel className="h-full">
 				<header className="flex items-center gap-2 mb-3">
-					<Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
+					<Pete mood={mood} size={24} bob={generate.isPending} className="-my-1" />
 					<h2 className={LABEL}>{ASSISTANT_NAME}&apos;s brief</h2>
 					{selectedDate !== null && (
 						<button

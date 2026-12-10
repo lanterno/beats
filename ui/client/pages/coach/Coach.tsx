@@ -2,13 +2,14 @@
  * Coach page — AI chat with streaming + tool-use visualization.
  */
 
-import { Brain, Loader2, RotateCcw, Send, Sparkles, Wrench } from "lucide-react";
+import { Brain, Loader2, RotateCcw, Send, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type ChatMessage, useCoachChat, useCoachStatus } from "@/entities/coach";
 import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
-import { Button, Panel } from "@/shared/ui";
+import { Button, Panel, Pete } from "@/shared/ui";
 import { CoachMemoryDialog } from "./CoachMemoryDialog";
+import { replyMood } from "./replyMood";
 
 export default function Coach() {
 	const { configured } = useCoachStatus();
@@ -23,7 +24,7 @@ function CoachNotSetUp() {
 	return (
 		<div className="max-w-3xl mx-auto px-6 py-6">
 			<header className="flex items-center gap-2 mb-4">
-				<Sparkles className="w-5 h-5 text-muted-foreground" />
+				<Pete mood="sleepy" size={28} />
 				<h1 className="font-heading text-[22px] font-extrabold tracking-[-0.01em] text-foreground">
 					{ASSISTANT_NAME}
 				</h1>
@@ -48,6 +49,7 @@ function CoachChat() {
 	const [memoryOpen, setMemoryOpen] = useState(false);
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
+	const lastRole = messages[messages.length - 1]?.role;
 
 	const handleSend = useCallback(() => {
 		const text = input.trim();
@@ -82,7 +84,7 @@ function CoachChat() {
 		<div className="max-w-3xl mx-auto px-6 py-6 flex flex-col h-[calc(100vh-3rem)]">
 			{/* Header */}
 			<header className="flex items-center gap-2 mb-4">
-				<Sparkles className="w-5 h-5 text-muted-foreground" />
+				<Pete size={28} />
 				<h1 className="font-heading text-[22px] font-extrabold tracking-[-0.01em] text-foreground">
 					{ASSISTANT_NAME}
 				</h1>
@@ -117,8 +119,8 @@ function CoachChat() {
 				)}
 
 				{!loadingHistory && messages.length === 0 && !streaming && (
-					<div className="text-center text-muted-foreground mt-20 space-y-2">
-						<Sparkles className="w-8 h-8 mx-auto opacity-60" />
+					<div className="text-center text-muted-foreground mt-12 space-y-2">
+						<Pete crop="figure" size={112} className="mx-auto mb-4" />
 						<p className="text-sm font-medium text-foreground">
 							Hi, I'm {ASSISTANT_NAME}. Ask me anything about your work.
 						</p>
@@ -128,14 +130,30 @@ function CoachChat() {
 					</div>
 				)}
 
-				{messages.map((msg) => (
-					<MessageBubble key={msg.id} message={msg} />
+				{messages.map((msg, i) => (
+					<MessageBubble
+						key={msg.id}
+						message={msg}
+						streaming={streaming && i === messages.length - 1}
+					/>
 				))}
 
-				{currentTool && (
-					<div className="flex items-center gap-2 text-[12.5px] font-medium text-muted-foreground px-3 py-2">
+				{/* Before the reply's first word Pete is already at it: his face, thinking,
+				    where the reply will appear. */}
+				{streaming && lastRole !== "assistant" && (
+					<div className="flex items-center gap-2.5">
+						<Pete mood="thinking" size={AVATAR} bob />
+						<span className="text-[12.5px] font-medium text-muted-foreground">
+							{currentTool ? `Looking up ${currentTool}…` : "Thinking…"}
+						</span>
+					</div>
+				)}
+
+				{currentTool && lastRole === "assistant" && (
+					// pl-10: under the reply, past Pete's face (AVATAR and the gap).
+					<div className="flex items-center gap-2 text-[12.5px] font-medium text-muted-foreground py-1 pl-10">
 						<Wrench className="w-3 h-3 animate-pulse" />
-						Looking up {currentTool}...
+						Looking up {currentTool}…
 					</div>
 				)}
 
@@ -190,11 +208,20 @@ function CoachChat() {
 const HEADER_BUTTON =
 	"grid place-items-center w-9 h-9 rounded-full bg-card text-muted-foreground shadow-soft hover:text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+/** Pete's face beside his replies, in px. */
+const AVATAR = 30;
+
+/** `streaming`: this is the reply still being written. */
+function MessageBubble({ message, streaming }: { message: ChatMessage; streaming: boolean }) {
 	const isUser = message.role === "user";
+	const live = streaming && !isUser;
 
 	return (
-		<div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
+		<div className={cn("flex items-start gap-2.5", isUser ? "justify-end" : "justify-start")}>
+			{/* mt-1.5: his face level with the reply's first line. */}
+			{!isUser && (
+				<Pete mood={replyMood(message, live)} size={AVATAR} bob={live} className="mt-1.5" />
+			)}
 			<div
 				className={cn(
 					"max-w-[85%] rounded-[1.25rem] px-4 py-2.5 text-sm leading-relaxed text-foreground",
