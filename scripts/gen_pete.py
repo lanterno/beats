@@ -303,7 +303,7 @@ def outputs() -> dict[str, str]:
     out: dict[str, str] = {}
     for mood in MOODS:
         out[f"pete-{mood}.svg"] = svg("-8 -8 216 226", figure(mood), f"Pete, {mood}")
-        out[f"avatar-{mood}.svg"] = svg("17 14 166 166", head(mood), f"Pete, {mood}")
+        out[f"avatar-{mood}.svg"] = svg("10 14 180 180", head(mood), f"Pete, {mood}")
     return out
 
 
