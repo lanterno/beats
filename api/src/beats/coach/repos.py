@@ -62,8 +62,13 @@ class CoachRepos:
 
 
 def fmt_minutes(minutes: float) -> str:
-    h, m = divmod(int(minutes), 60)
-    return f"{h}h {m}m" if h > 0 else f"{m}m"
+    """A minute count as Pete writes it: "45m", "2h", "2h 15m". Whole minutes,
+    rounded half up, so 59.6 reads as "1h"; the twin of the SPA's
+    `formatDuration` (shared/lib/format.ts), which people read beside it."""
+    h, m = divmod(int(minutes + 0.5), 60)
+    if h == 0:
+        return f"{m}m"
+    return f"{h}h {m}m" if m else f"{h}h"
 
 
 def fmt_percent(fraction: float) -> str:
