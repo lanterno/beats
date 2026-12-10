@@ -110,7 +110,7 @@ describe("useCoachChat sending", () => {
 	});
 
 	it("shows the envelope's sentence when the request itself is refused", async () => {
-		const envelope = { detail: "Pete is paused for everyone at the moment.", code: "COACH_PAUSED" };
+		const envelope = { detail: "Paused for everyone at the moment.", code: "COACH_PAUSED" };
 		vi.stubGlobal(
 			"fetch",
 			vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope), { status: 409 })),
@@ -122,7 +122,7 @@ describe("useCoachChat sending", () => {
 
 		await waitFor(() => expect(result.current.messages).toHaveLength(2));
 		expect(result.current.messages[1]).toMatchObject({
-			content: "Pete is paused for everyone at the moment.",
+			content: "Paused for everyone at the moment.",
 			failure: "unavailable",
 		});
 	});
