@@ -6,12 +6,14 @@ import { parseUtcIso } from "./date";
  * @returns Formatted string like "2h 30m" or "45m"
  */
 export function formatDuration(minutes: number): string {
-	const mins = minutes || 0;
-	const hours = Math.floor(mins / 60);
-	const remainingMins = mins % 60;
-	if (hours === 0) return `${remainingMins.toFixed(2)}m`;
+	// Whole minutes: a fraction of one is noise beside the hours ("2h 15m", not
+	// "2h 15.00m"), and rounding the total first lets 59.6 read as "1h".
+	const total = Math.round(minutes || 0);
+	const hours = Math.floor(total / 60);
+	const remainingMins = total % 60;
+	if (hours === 0) return `${remainingMins}m`;
 	if (remainingMins === 0) return `${hours}h`;
-	return `${hours}h ${remainingMins.toFixed(2)}m`;
+	return `${hours}h ${remainingMins}m`;
 }
 
 /** "41.5 h", "6 h", "3.25 h": the API's hundredths, without trailing zeros. */
