@@ -33,8 +33,11 @@ app's sky (afternoon or dusk):
 - **Log time you forgot** (⌘L) — a past session, refused if it overlaps one already there
 - **Time away** (optional) — when the timer ran through ten minutes with no keyboard or
   mouse, asks whether to keep that time or take it off
-- **Notifications** — the morning brief, drift nudges and auto-timer suggestions,
-  each switchable, and held while you're in flow
+- **Notifications** — the morning brief, drift nudges, auto-timer suggestions and
+  Pete's nudges (`GET /api/coach/nudges`: a goal slipping or met, a day job's balance
+  far off, a timer running late), each switchable, and all but the suggestions held
+  while you're in flow. A nudge is raised once per key, in the API's words; a tap on
+  the late timer opens Today, any other opens Pete
 - **Offline** — the timer, the projects and today's sessions open without a network; a
   start, a stop, a session logged after the fact or a moved start waits on the device and
   syncs, at the time you pressed, once the server answers again. The sidebar says what
@@ -130,7 +133,7 @@ flutter build appbundle --release --dart-define-from-file=config/lifepete.json
 flutter build macos --release --dart-define-from-file=config/lifepete.json
 
 flutter analyze             # zero issues expected
-flutter test                # widget + unit tests (361)
+flutter test                # widget + unit tests (426)
 
 # A debug build opens on any surface, for looking at one without clicking:
 open --env LIFEPETE_SECTION=flow   build/macos/Build/Products/Debug/beats_companion.app
@@ -240,7 +243,8 @@ Tests cover the logic, not the widgets:
 - The global shortcuts' keys as Settings stores, reads back and refuses them; which
   project is the last one; and a line added to the running session's note, which is
   never queued offline
-- API error envelope parsing, notification preferences and dedupe, the Insights URL
+- API error envelope parsing, notification preferences and dedupe, which of Pete's
+  nudges are raised, the Insights URL
 - Bundle labels, repo paths and status-bar formatting, with parity tests against
   the daemon (Go) and the VS Code extension (TypeScript)
 - The pairing screen renders and refuses a short code

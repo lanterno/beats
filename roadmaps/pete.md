@@ -102,9 +102,13 @@ page.
 
 1. **Pete speaks first**: the read shipped on 2026-12-11 (`GET
    /api/coach/nudges`, api/src/beats/coach/README.md § *Pete speaks first*)
-   with four of the first kinds; still owed are the brief-is-ready kind,
-   each kind's switch in Settings, and the companion's poller and the web
-   app raising them.
+   with four of the first kinds, and the companion raises them, with a
+   switch per kind in Settings (companion/README.md, *Notifications*). The
+   brief being ready is not a nudge: the companion already raises it from
+   its own poll of the brief, in Pete's name. Still owed: the web app
+   raising the nudges, with its own switches; and Pete's avatar as the
+   companion's notification icon, which needs a PNG of it written beside
+   the others `gen_icons.py` rasterizes.
 2. **Later: the MCP server** (decision 5): what it exposes, and whether Pete
    reaches the API through it or the server is for other assistants too.
    Not started until 1 is done.
