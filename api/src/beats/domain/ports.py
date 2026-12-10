@@ -31,6 +31,7 @@ from beats.domain.models import (
     ContractWeek,
     FlowWindow,
     JoinDecision,
+    Ledger,
     MembershipEnd,
     MemberTotals,
     OrgAbsenceRequest,
@@ -222,6 +223,28 @@ class CoachContractReader(ContractWeeksReader, WeekExpectationReader, Protocol):
     day context, and each week's adjusted expectation for the pattern tool,
     whose pacing and stale-project cards quote it as the Inbox's do.
     `ContractService` is both."""
+
+
+class LedgerReader(Protocol):
+    """A project's last `weeks` weeks as the project page reads them
+    (`ContractService.ledger`): each week's goal, its expectation on a day
+    job, and the hours worked, a running timer included."""
+
+    async def ledger(self, project_id: str, weeks: int, tz: ZoneInfo) -> Ledger: ...
+
+
+class NudgeContractReader(ContractWeeksReader, LedgerReader, Protocol):
+    """What Pete's nudges read of the project page (coach/nudges.py): this
+    week's goal and hours from the ledger, and a day job's current week for
+    its by-Sunday projection. `ContractService` is both, and nothing here
+    writes."""
+
+
+class RunningBeatReader(Protocol):
+    """The open beat, if there is one, and nothing else of the beats: what
+    the late-timer nudge reads."""
+
+    async def get_active(self) -> Beat | None: ...
 
 
 class BillingPresence(Protocol):

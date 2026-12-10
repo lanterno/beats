@@ -7,7 +7,10 @@ Centralizing here avoids duplicating the constructor calls.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from beats.domain.contract_service import ContractService
 from beats.domain.models import ContractTerm, ScheduleType
@@ -15,7 +18,9 @@ from beats.domain.ports import (
     CoachContractReader,
     CompletedBeatReader,
     FlowWindowReader,
+    NudgeContractReader,
     ProjectLister,
+    RunningBeatReader,
 )
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
@@ -116,4 +121,39 @@ async def build_repos(user_id: str) -> CoachRepos:
             absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id),
             adjustment_repo=MongoAdjustmentRepository(db.balance_adjustments, user_id=user_id),
         ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class NudgeRepos:
+    """What Pete's nudges read (coach/nudges.py): the project list, the
+    project page's ledger and current week, and the open beat. Typed by the
+    narrow ports, so the path that decides a nudge cannot write."""
+
+    project: ProjectLister
+    contracts: NudgeContractReader
+    timer: RunningBeatReader
+
+
+def build_nudge_repos(
+    user_id: str, now: Callable[[ZoneInfo], datetime] = datetime.now
+) -> NudgeRepos:
+    """The nudges' user-scoped reads. `now` is the contract service's clock;
+    the route hands it the request's instant, so the ledger's week, the
+    current week's gate and the rules all read one today."""
+    db = Database.get_db()
+    # The member's organisation projects merged in, as every read the person
+    # makes: an assigned project's goal is the member's own (PERSONAL_FIELDS).
+    projects = project_repository_for(db, user_id)
+    beats = MongoBeatRepository(db.timeLogs, user_id=user_id)
+    return NudgeRepos(
+        project=projects,
+        contracts=ContractService(
+            project_repo=projects,
+            beat_repo=beats,
+            absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id),
+            adjustment_repo=MongoAdjustmentRepository(db.balance_adjustments, user_id=user_id),
+            now=now,
+        ),
+        timer=beats,
     )

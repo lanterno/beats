@@ -129,6 +129,10 @@ DEVICE_ALLOWED_PREFIXES = (
     # stop through POST and PUT /api/beats/.
     "/api/beats",
     "/api/coach/brief",
+    # The companion polls what Pete would say and raises it as a notification.
+    # A read of rules over figures the device already reads through
+    # /api/projects; it spends no coach budget.
+    "/api/coach/nudges",
     # Companion timer screen renders today/week totals + streak from the heatmap.
     # Other /api/analytics/* endpoints remain off-limits.
     "/api/analytics/heatmap",

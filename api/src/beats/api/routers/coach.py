@@ -1,10 +1,10 @@
-"""Coach API router — briefs, chat, usage, and memory."""
+"""Coach API router — briefs, nudges, chat, usage, and memory."""
 
 from __future__ import annotations
 
 import json
 import logging
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
@@ -19,11 +19,13 @@ from beats.coach.chat import handle_chat_turn
 from beats.coach.feedback import BriefRating, set_brief_feedback
 from beats.coach.memory import MemoryStore
 from beats.coach.memory_rewrite import rewrite_coach_memory
+from beats.coach.nudges import NudgeKind, PeteMood, gather_nudges
 from beats.coach.repos import (
     COACH_CONVERSATIONS_COLLECTION,
     COACH_MEMORY_COLLECTION,
     DAILY_BRIEFS_COLLECTION,
     LLM_USAGE_COLLECTION,
+    build_nudge_repos,
 )
 from beats.coach.usage import BudgetExceeded, UsageTracker, budget_message
 from beats.domain.exceptions import CoachNotConfigured
@@ -87,6 +89,18 @@ class CoachStatusResponse(BaseModel):
     leaves the coach out rather than offer it and fail."""
 
     configured: bool
+
+
+class NudgeResponse(BaseModel):
+    """One thing Pete would say right now (coach/nudges.py). A device raises
+    it once per `key`, which is new exactly when the nudge is."""
+
+    key: str
+    kind: NudgeKind
+    mood: PeteMood
+    title: str
+    body: str
+    project_id: str | None = None
 
 
 class MemoryResponse(BaseModel):
@@ -182,6 +196,35 @@ async def trigger_brief_generation(
         ) from exc
 
     return BriefResponse(**doc)
+
+
+# ── Nudges ───────────────────────────────────────────────────────────
+
+
+def nudge_clock() -> datetime:
+    """The instant the nudges are decided at; a test pins it."""
+    return datetime.now(UTC)
+
+
+@router.get("/nudges", response_model=list[NudgeResponse])
+async def get_nudges(user_id: CurrentUserId, tz: TimezoneDep) -> list[NudgeResponse]:
+    """What Pete would tell the person right now, by rules over the project
+    page's figures and never a model call: a goal slipping or met, a day
+    job's balance far over or owed by Sunday, a timer running late. ``tz``
+    names today and the week. A paired device polls it."""
+    now = nudge_clock()
+    repos = build_nudge_repos(user_id, now=lambda zone: now.astimezone(zone))
+    return [
+        NudgeResponse(
+            key=n.key,
+            kind=n.kind,
+            mood=n.mood,
+            title=n.title,
+            body=n.body,
+            project_id=n.project_id,
+        )
+        for n in await gather_nudges(repos, tz, now)
+    ]
 
 
 # ── Chat ─────────────────────────────────────────────────────────────
