@@ -95,8 +95,8 @@ class TestGoalSlipping:
         [nudge] = goal_nudges(_week(35, 4.5), _at(_day(3), 10), UTC_TZ)
         assert "4h 30m" in nudge.body
         assert "35h" in nudge.body
-        assert "15h 0m" in nudge.body
-        assert "7h 37m" in nudge.body  # 30.5 h ÷ 4 days
+        assert "near 15h by now" in nudge.body
+        assert "7h 38m" in nudge.body  # 30.5 h ÷ 4 days, rounded up from 457.5 minutes
         assert "Acme" in nudge.title
 
     def test_the_timezone_decides_which_day_today_is(self):
@@ -289,7 +289,7 @@ class TestLateTimer:
         assert nudge.key == "late_timer:2026-12-10"
         assert nudge.project_id == "p1"
         assert "22:00" in nudge.body
-        assert "3h 0m" in nudge.body
+        assert "running for 3h." in nudge.body
 
     def test_started_at_least_an_hour_before(self):
         now = _at(_day(3), 22, 30)

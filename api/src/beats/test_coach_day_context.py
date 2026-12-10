@@ -147,7 +147,7 @@ class TestBuildDayContext:
         # Split on the today header to verify the beat is in
         # yesterday's section, not today's
         yesterday_block, _, today_block = out.partition("### Today's sessions so far")
-        assert "14:00 — Alpha (1h 0m)" in yesterday_block
+        assert "14:00 — Alpha (1h)" in yesterday_block
         assert "Alpha" not in today_block
 
     async def test_beat_with_note_renders_note_suffix(self):
@@ -818,4 +818,4 @@ class TestBuildDayContext:
         )
 
         assert CONTRACT_HEADER not in out
-        assert "08:00 — Acme (3h 0m)" in out
+        assert "08:00 — Acme (3h)" in out

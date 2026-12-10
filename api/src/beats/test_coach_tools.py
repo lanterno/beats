@@ -114,7 +114,7 @@ class TestToolsDispatch:
         )
         # The session line + the summary footer.
         assert "Alpha" in result
-        assert "1h 0m" in result or "60m" in result
+        assert "| 1h" in result
         assert "1 sessions, 1.0h total" in result or "1 sessions, 1.0" in result
 
     async def test_get_beats_filters_by_project_name_case_insensitive(self):
@@ -170,8 +170,8 @@ class TestToolsDispatch:
             tz=tokyo,
         )
 
-        assert default.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h 0m"
-        assert monday.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h 0m"
+        assert default.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h"
+        assert monday.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h"
 
     async def test_get_beats_empty_returns_friendly_text(self):
         repos = _fake_coach_repos(projects=[], beats=[])
