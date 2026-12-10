@@ -1,9 +1,9 @@
 name: Brand
 on:
   push:
-    paths: [shared/brand.json, scripts/gen_brand.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
+    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
   pull_request:
-    paths: [shared/brand.json, scripts/gen_brand.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
+    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
 
 # Read the code, nothing more; a job that needs a write asks for it itself.
 permissions:
@@ -18,3 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/gen_brand.py --check
+
+  # Pete is drawn by scripts/gen_pete.py and copied into the SPA and the
+  # companion; a hand edit to a copy, or a drawing not regenerated, fails here.
+  pete-is-current:
+    name: Pete's drawings are current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/gen_pete.py --check
