@@ -185,7 +185,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 - **Companion tests** are in `companion/test/` (flutter_test) — 402 of them. Pure helpers — bundle labels, repo path shortening, brief preview, tray icons — have parity tests that mirror the equivalent Go and TypeScript tests.
   The SDK is the Homebrew install at `/opt/homebrew/share/flutter`, on
   `PATH` through `/opt/homebrew/bin`, which the lefthook gates inherit from the
-  shell that runs `git`. It has to be the version `companion/.fvmrc` pins (3.50.0),
+  shell that runs `git`. It has to be the version `companion/.fvmrc` pins (3.50.2),
   the one CI runs and `pubspec.lock` is resolved on: `pubspec.yaml` refuses anything
   older, and a newer stable can stop the locked packages compiling, as 3.50 did to
   the tray plugin's `nativeapi` (companion/README.md § *Running*). So the cask moves
