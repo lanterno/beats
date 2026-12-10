@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatHistoryMessage } from "./api/coachApi";
-import { useCoachChat } from "./useCoachChat";
+import { chatFailure, useCoachChat } from "./useCoachChat";
 
 const fetchChatHistoryMock = vi.fn();
 
@@ -86,5 +86,60 @@ describe("useCoachChat sending", () => {
 		const url = new URL(String(fetchMock.mock.calls[0][0]), "http://localhost");
 		expect(url.pathname).toBe("/api/coach/chat");
 		expect(url.searchParams.get("tz")).toBe("Pacific/Auckland");
+	});
+
+	it("marks a refusal in the stream as the budget, with no gap above its sentence", async () => {
+		// The status has gone once the stream began, so the budget arrives as an
+		// error event carrying 429; nothing was written before it.
+		const event = { type: "error", error: "This month's budget is used up.", code: 429 };
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`)),
+		);
+
+		const { result } = renderHook(() => useCoachChat());
+		await waitFor(() => expect(result.current.loadingHistory).toBe(false));
+		await result.current.sendMessage("hi");
+
+		await waitFor(() => expect(result.current.messages).toHaveLength(2));
+		expect(result.current.messages[1]).toMatchObject({
+			role: "assistant",
+			content: "This month's budget is used up.",
+			failure: "budget",
+		});
+	});
+
+	it("shows the envelope's sentence when the request itself is refused", async () => {
+		const envelope = { detail: "Pete is paused for everyone at the moment.", code: "COACH_PAUSED" };
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response(JSON.stringify(envelope), { status: 409 })),
+		);
+
+		const { result } = renderHook(() => useCoachChat());
+		await waitFor(() => expect(result.current.loadingHistory).toBe(false));
+		await result.current.sendMessage("hi");
+
+		await waitFor(() => expect(result.current.messages).toHaveLength(2));
+		expect(result.current.messages[1]).toMatchObject({
+			content: "Pete is paused for everyone at the moment.",
+			failure: "unavailable",
+		});
+	});
+});
+
+describe("chatFailure", () => {
+	it("reads a 429 as the month's budget unless its code names the request limiter", () => {
+		expect(chatFailure(429)).toBe("budget");
+		expect(chatFailure(429, "BUDGET_EXCEEDED")).toBe("budget");
+		expect(chatFailure(429, "RATE_LIMITED")).toBe("error");
+	});
+
+	it("reads not set up and paused as unavailable, anything else as an error", () => {
+		expect(chatFailure(503, "COACH_NOT_CONFIGURED")).toBe("unavailable");
+		expect(chatFailure(409, "COACH_PAUSED")).toBe("unavailable");
+		expect(chatFailure(502)).toBe("error");
+		expect(chatFailure(401, "UNAUTHORIZED")).toBe("error");
+		expect(chatFailure(undefined)).toBe("error");
 	});
 });
