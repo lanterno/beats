@@ -2,6 +2,7 @@ import 'package:beats_companion/services/api_client.dart';
 import 'package:beats_companion/services/coach_story.dart';
 import 'package:beats_companion/state/timer_controller.dart';
 import 'package:beats_companion/state/week_controller.dart';
+import 'package:beats_companion/ui/pete.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -156,6 +157,26 @@ void main() {
     test('a budget refusal before the stream reads as the budget', () {
       expect(chatFailureText(ApiException(429, 'x', code: 'BUDGET_EXCEEDED')), budgetReachedMessage);
       expect(chatFailureText(Exception('offline')), contains('Try again'));
+    });
+  });
+
+  group('chatMood', () {
+    test('thinking while a reply streams, happy once it is in', () {
+      expect(chatMood(streaming: true), PeteMood.thinking);
+      expect(chatMood(streaming: false), PeteMood.happy);
+    });
+
+    test('a failure worries Pete at once, mid-stream or after', () {
+      final down = applyChatEvent(const ChatReply(), {'type': 'error', 'error': 'Down.', 'code': 502});
+      expect(chatMood(streaming: true, error: down.error), PeteMood.worried);
+      expect(chatMood(streaming: false, error: chatFailureText(Exception('offline'))), PeteMood.worried);
+    });
+
+    test('a spent budget is sleepy, whichever way the send learned it', () {
+      final midStream = applyChatEvent(const ChatReply(), {'type': 'error', 'error': 'x', 'code': 429});
+      expect(chatMood(streaming: true, error: midStream.error), PeteMood.sleepy);
+      final refused = chatFailureText(ApiException(429, 'x', code: 'BUDGET_EXCEEDED'));
+      expect(chatMood(streaming: false, error: refused), PeteMood.sleepy);
     });
   });
 
