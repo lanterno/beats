@@ -24,6 +24,8 @@ coach/
 ├── contract_section.py The day context's day-job lines: the week after holidays
 │                        and days off, the balance, its by-Sunday projection, and
 │                        describe_balance (the SPA's describeBalance, in Python)
+├── nudges.py           What Pete would say now (GET /nudges): pure rules over the
+│                        project page's figures, and the gather step over NudgeRepos
 ├── brief.py            generate_brief / get_brief / list_briefs
 ├── chat.py             handle_chat_turn — the streaming tool-use loop
 ├── tools.py            TOOL_SCHEMAS + per-tool dispatch handlers + execute_tool
@@ -43,6 +45,27 @@ coach/
 - **The page's figures, as the page shows them.** Expected, worked and what is left are the API's own `expected`, `worked` and `remaining`, each printed as the page's `hours1` prints it (`_hours`: one decimal, `toFixed` on the binary value), never read back off the other two. The page rounds each on its own, so 8.545 h of 40 reads 8.5 worked and 31.4 to go there, and the coach says the same rather than something that adds up; a brute-force test over whole seconds holds the two to the same tenth. Worked is the page's, the whole week's; on a week the contract starts or ends inside, what is left counts only the contract's days, and the line says "(the contract counts only its own days this week)".
 - **An ended contract is not live.** Once `ended_on` is before today nothing more counts, so a contract that ended earlier this week sends only "final balance: … (contract ended …)": no "to go", no today line, no projection, as the project page shows it. The last day stays live, here as on the page, since its hours still count and its expectation is charged the next morning; its projection is where the contract closes. The page reads the end with `balanceIsFinal`, the twin of the section's `ended_on < today`.
 - Best-effort, like the calendar and biometric sections: a failing read drops the section, not the brief. Within the calendar's, an event whose time does not parse drops that event alone, and the five events shown are the first five that read.
+
+## Pete speaks first: nudges
+
+`GET /api/coach/nudges?tz=` answers what Pete would tell the person right now, as a list of `{key, kind, mood, title, body, project_id}`. The devices poll it and raise each nudge once per `key`, which carries the kind, the subject's id and the period (`goal_slipping:<project>:2026-W50`, `late_timer:2026-12-10`), so it is new exactly when the nudge is. A paired device's token reaches it (`DEVICE_ALLOWED_PREFIXES`).
+
+- **Rules, never a model.** `nudges.py` decides every nudge from figures the API already has, and the words are templates in Pete's voice: first person, the real figures, no emoji. It spends no coach budget and works without `ANTHROPIC_API_KEY`.
+- **The project page's figures.** A week's goal is what the page sets the week's hours against (`weekGoalView` in the SPA): on a day job the contract governs, its expectation after holidays and days off (the ledger's `contract_expected`), else the goal resolved for the Monday. Only a target is a goal; a cap says nothing here. The hours are the ledger's `worked`, a running timer included. A day job's projection is `_by_sunday`, under the contract section's rules: nothing in the contract's first week, nothing once it has ended.
+- **The kinds**, each once per subject and period:
+
+  | Kind | Mood | When |
+  |------|------|------|
+  | `goal_slipping` | worried | Wednesday to Saturday, the week's hours behind the pace (goal × whole days before today ÷ 7) by more than max(1 h, 15% of the goal) |
+  | `goal_met` | joy | the week's hours reach its goal, any day |
+  | `balance_high` | worried | stopping now would still close the week more than 10 h over |
+  | `balance_owed` | worried | meeting the rest of the week would still close it more than 10 h owed |
+  | `late_timer` | sleepy | a timer running from 22:00 until 05:00 that started at least an hour ago; keyed on the evening, so one a night |
+
+  Each balance kind reads the projection's figure that holds whatever the person does next; the other swings with the week still to work. The thresholds are named constants at the top of `nudges.py`, each with its reason.
+- **What it reads.** `NudgeRepos` (`repos.py`): the project list (an organisation's project the member is assigned to among them, archived ones not), `ContractService.ledger` and `current_weeks`, and the open beat, all through the narrow ports, so nothing on this path writes. A project with no goal and no contract is not read at all.
+- **Best-effort.** A read that fails costs its own nudge, logged, never the response, as the brief's sections do.
+- **The request's timezone** decides today, the week (Monday to Sunday) and the evening. Nothing new leaves the server: the nudges go to the person's own devices.
 
 ## Streaming protocol (UI-facing)
 

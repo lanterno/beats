@@ -101,8 +101,11 @@ as `ASSISTANT_NAME` by `scripts/gen_brand.py`, every surface's "coach", and
    `shared/brand/pete/`; a `Pete` component on the web (mood as a prop) and
    its twin in the companion; Pete on the chat (thinking while streaming),
    the brief card, the empty states and the landing page.
-2. **Pete speaks first**: the read, its rules and their tests; each kind's
-   switch in Settings; the companion's poller and the web app raising them.
+2. **Pete speaks first**: the read shipped on 2026-12-11 (`GET
+   /api/coach/nudges`, api/src/beats/coach/README.md § *Pete speaks first*)
+   with four of the first kinds; still owed are the brief-is-ready kind,
+   each kind's switch in Settings, and the companion's poller and the web
+   app raising them.
 3. **Later: the MCP server** (decision 5): what it exposes, and whether Pete
    reaches the API through it or the server is for other assistants too.
    Not started until 1 and 2 are done.
