@@ -508,6 +508,29 @@ class _NotificationsTabState extends State<_NotificationsTab> {
             trailing: toggle(Prefs.askOnIdle, prefs.askingOnIdle),
           ),
       ]),
+      _SectionLabel('$assistantName\'s nudges'),
+      _Group([
+        _Row(
+          title: 'Goal slipping',
+          subtitle: 'Behind a week\'s goal, with days left to catch up',
+          trailing: toggle(Prefs.notifyGoalSlipping, prefs.nudgeOn('goal_slipping')),
+        ),
+        _Row(
+          title: 'Goal met',
+          subtitle: 'A week\'s hours reach the goal',
+          trailing: toggle(Prefs.notifyGoalMet, prefs.nudgeOn('goal_met')),
+        ),
+        _Row(
+          title: 'Balance far off',
+          subtitle: 'A day job\'s week closing well over, or well owed',
+          trailing: toggle(Prefs.notifyBalance, prefs.nudgeOn('balance_high')),
+        ),
+        _Row(
+          title: 'Timer running late',
+          subtitle: 'Still going late in the evening',
+          trailing: toggle(Prefs.notifyLateTimer, prefs.nudgeOn('late_timer')),
+        ),
+      ]),
       if (Platform.isMacOS)
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),

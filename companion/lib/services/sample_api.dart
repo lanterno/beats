@@ -357,6 +357,9 @@ class SampleApi extends ApiClient {
   Future<Map<String, dynamic>> generateBrief({required String? timezone}) async => _brief;
 
   @override
+  Future<List<Map<String, dynamic>>> getNudges({required String? timezone}) async => [];
+
+  @override
   Future<Map<String, dynamic>> setBriefFeedback(String date, String? rating) async {
     _feedback = rating;
     return _brief;

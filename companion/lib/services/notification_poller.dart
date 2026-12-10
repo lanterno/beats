@@ -57,6 +57,8 @@ class NotificationPoller {
       await Future.wait([
         if (prefs.briefOn && !hold) _pollBrief(),
         if (prefs.driftOn && !hold) _pollDrift(),
+        // A nudge is never urgent: a goal or a balance keeps until flow drops.
+        if (prefs.anyNudgeOn && !hold) _pollNudges(prefs),
         // A suggestion is about time going untracked, which flow doesn't
         // make less urgent.
         if (prefs.suggestOn) _pollAutoTimer(),
@@ -93,6 +95,31 @@ class NotificationPoller {
       await _dedupe.markNotified('brief', id);
     } catch (_) {
       // Network blips, daemon offline, etc. — silent, retry next tick.
+    }
+  }
+
+  /// Polls `/api/coach/nudges` and raises each nudge whose kind is switched
+  /// on and whose key hasn't been raised. The key is new exactly when the
+  /// nudge is, so it is the dedupe id. A nudge that is incomplete, or whose
+  /// kind is off, is not marked: it can still be raised once it arrives
+  /// whole, or once its switch is turned on while it still holds.
+  Future<void> _pollNudges(Prefs prefs) async {
+    try {
+      final nudges = await client.getNudges(timezone: await localTimezone());
+      for (final raw in nudges) {
+        final nudge = parseNudge(raw);
+        if (nudge == null || !prefs.nudgeOn(nudge.kind)) continue;
+        if (await _dedupe.alreadyNotified('nudge', nudge.key)) continue;
+        await notifications.notifyNudge(
+          key: nudge.key,
+          kind: nudge.kind,
+          title: nudge.title,
+          body: nudge.body,
+        );
+        await _dedupe.markNotified('nudge', nudge.key);
+      }
+    } catch (_) {
+      // Best-effort — same as the other polls.
     }
   }
 
@@ -160,6 +187,33 @@ class NotificationPoller {
       // Best-effort — same logic as the other polls.
     }
   }
+}
+
+/// One of Pete's nudges as the poller raises it. The API's `mood` and
+/// `project_id` are not read: the notification carries no face, and the
+/// companion has no project page to open.
+class Nudge {
+  final String key;
+  final String kind;
+  final String title;
+  final String body;
+  const Nudge({required this.key, required this.kind, required this.title, required this.body});
+}
+
+/// Reads one entry of `/api/coach/nudges`, or null when the key, the kind,
+/// the title or the body is missing, empty or not a string: there is
+/// nothing to dedupe on, nothing to filter by, or nothing to say.
+Nudge? parseNudge(Map<String, dynamic> json) {
+  String? text(String field) => switch (json[field]) {
+        final String s when s.trim().isNotEmpty => s,
+        _ => null,
+      };
+  final key = text('key');
+  final kind = text('kind');
+  final title = text('title');
+  final body = text('body');
+  if (key == null || kind == null || title == null || body == null) return null;
+  return Nudge(key: key, kind: kind, title: title, body: body);
 }
 
 /// Turns a brief's full body into the ~80-char preview the

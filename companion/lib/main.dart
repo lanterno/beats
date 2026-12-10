@@ -273,8 +273,9 @@ class _AppShellState extends State<AppShell> {
   ///   `kStartAutoTimerActionId` actionId. We start the suggested project
   ///   (switching from whatever runs) without bringing a screen forward;
   ///   a confirmation lands on whatever screen the user is already on.
-  /// - Body taps on any other notification (`brief`, plain `auto-timer:*`)
-  ///   open the Coach.
+  /// - A nudge about a timer running late opens Today, where its Stop is.
+  /// - Body taps on any other notification (`brief`, plain `auto-timer:*`,
+  ///   Pete's other nudges) open the Coach, which has each project's week.
   Future<void> _initNotifications() async {
     final svc = NotificationsService.instance;
     await svc.init();
@@ -293,7 +294,7 @@ class _AppShellState extends State<AppShell> {
         _idle?.takeOff();
         return;
       }
-      if (tap.payload == 'away') {
+      if (tap.payload == 'away' || tap.payload == '${kNudgePayloadPrefix}late_timer') {
         _window.currentState?.show(Section.today);
         return;
       }

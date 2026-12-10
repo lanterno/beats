@@ -33,6 +33,9 @@ const String _autoTimerCategoryId = 'beats.auto-timer';
 const String kTakeOffAwayActionId = 'take-off-away';
 const String _awayCategoryId = 'lifepete.away';
 
+/// What a nudge's payload starts with; the kind follows it.
+const String kNudgePayloadPrefix = 'nudge:';
+
 /// Singleton wrapper around `flutter_local_notifications` that handles init,
 /// permission, scheduling, and tap routing.
 ///
@@ -59,6 +62,14 @@ class NotificationsService {
   static const String _channelId = 'beats.coach';
   static const String _channelName = '$appName · $assistantName';
   static const String _channelDesc = 'Brief and auto-timer prompts';
+
+  /// Pete's nudges have a channel of their own on Android, so the system's
+  /// settings can silence them apart from the brief, and a thread of their
+  /// own on iOS and macOS, so they stack together.
+  static const String _nudgeChannelId = 'lifepete.nudges';
+  static const String _nudgeChannelName = '$assistantName\'s nudges';
+  static const String _nudgeChannelDesc = 'A goal slipping or met, a balance far off, a timer running late';
+  static const String _nudgeThreadId = 'lifepete.nudges';
 
   /// Streams every tap on a Beats notification. Subscribers get the
   /// payload + the optional actionId (null when the user tapped the body
@@ -153,12 +164,16 @@ class NotificationsService {
     String? subtitle,
     List<AndroidNotificationAction>? androidActions,
     String? darwinCategoryIdentifier,
+    String channelId = _channelId,
+    String channelName = _channelName,
+    String channelDescription = _channelDesc,
+    String? threadIdentifier,
   }) =>
       NotificationDetails(
         android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: _channelDesc,
+          channelId,
+          channelName,
+          channelDescription: channelDescription,
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           actions: androidActions,
@@ -166,10 +181,12 @@ class NotificationsService {
         iOS: DarwinNotificationDetails(
           subtitle: subtitle,
           categoryIdentifier: darwinCategoryIdentifier,
+          threadIdentifier: threadIdentifier,
         ),
         macOS: DarwinNotificationDetails(
           subtitle: subtitle,
           categoryIdentifier: darwinCategoryIdentifier,
+          threadIdentifier: threadIdentifier,
         ),
         linux: const LinuxNotificationDetails(),
       );
@@ -185,6 +202,45 @@ class NotificationsService {
       notificationDetails: _details(subtitle: assistantName),
       payload: 'brief',
     );
+  }
+
+  /// One of Pete's nudges (`GET /api/coach/nudges`), in the API's own
+  /// words: [title] and [body] are already in Pete's voice, so they are
+  /// shown as they come. Each nudge has its own notification id, read off
+  /// its [key], so two at once (one project slipping, another met) both
+  /// stay. The payload is `nudge:<kind>`, which the tap router reads to
+  /// pick the place to open. Caller is responsible for de-duplication.
+  Future<void> notifyNudge({
+    required String key,
+    required String kind,
+    required String title,
+    required String body,
+  }) async {
+    if (!_ready) await init();
+    await _plugin.show(
+      id: _nudgeId(key),
+      title: title,
+      body: body,
+      notificationDetails: _details(
+        subtitle: assistantName,
+        channelId: _nudgeChannelId,
+        channelName: _nudgeChannelName,
+        channelDescription: _nudgeChannelDesc,
+        threadIdentifier: _nudgeThreadId,
+      ),
+      payload: '$kNudgePayloadPrefix$kind',
+    );
+  }
+
+  /// A nudge's notification id: an FNV-1a hash of its key, above the fixed
+  /// ids the other notifications use. A key is fixed text, so the id is the
+  /// same on every run, and Android needs it to fit in 32 bits.
+  static int _nudgeId(String key) {
+    var hash = 0x811c9dc5;
+    for (final unit in key.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return 1000 + hash % 1000000000;
   }
 
   /// Fired when the API surfaces a pending auto-timer suggestion. The

@@ -11,6 +11,10 @@ class Prefs {
   static const notifyBrief = 'lifepete_notify_brief';
   static const notifySuggest = 'lifepete_notify_suggest';
   static const notifyDrift = 'lifepete_notify_drift';
+  static const notifyGoalSlipping = 'lifepete_notify_goal_slipping';
+  static const notifyGoalMet = 'lifepete_notify_goal_met';
+  static const notifyBalance = 'lifepete_notify_balance';
+  static const notifyLateTimer = 'lifepete_notify_late_timer';
   static const holdInFlow = 'lifepete_hold_in_flow';
   static const askOnIdle = 'lifepete_ask_on_idle';
   static const menuBar = 'lifepete_menu_bar';
@@ -28,6 +32,29 @@ class Prefs {
   bool get suggestOn => _notify(notifySuggest);
   bool get driftOn => _notify(notifyDrift);
   bool get holdingInFlow => _p.getBool(holdInFlow) ?? true;
+
+  /// Whether a nudge of [kind] (the API's `kind`) may be raised: its switch
+  /// is on. A kind this build has no switch for is never raised, since
+  /// nothing here could turn it off.
+  bool nudgeOn(String kind) {
+    final key = nudgeSwitch(kind);
+    return key != null && _notify(key);
+  }
+
+  /// Whether any nudge switch is on, so the poller can skip the read.
+  bool get anyNudgeOn =>
+      [notifyGoalSlipping, notifyGoalMet, notifyBalance, notifyLateTimer].any(_notify);
+
+  /// The switch that answers for a nudge's [kind]: one per kind, but for the
+  /// day job's balance, whose two kinds (well over, well owed) share one.
+  /// Null for a kind this build does not know.
+  static String? nudgeSwitch(String kind) => switch (kind) {
+        'goal_slipping' => notifyGoalSlipping,
+        'goal_met' => notifyGoalMet,
+        'balance_high' || 'balance_owed' => notifyBalance,
+        'late_timer' => notifyLateTimer,
+        _ => null,
+      };
 
   /// Off by default: asking about time away is something to opt into.
   bool get askingOnIdle => _p.getBool(askOnIdle) ?? false;

@@ -389,6 +389,25 @@ class ApiClient {
     return jsonDecode(body);
   }
 
+  /// What Pete would tell the person right now (`GET /api/coach/nudges`):
+  /// each a map of `key`, `kind`, `mood`, `title`, `body` and `project_id`,
+  /// read in [timezone]'s today and week. Entries that are not objects are
+  /// dropped here; the poller's `parseNudge` reads the rest. Throws [ApiException] on
+  /// non-200.
+  Future<List<Map<String, dynamic>>> getNudges({required String? timezone}) async {
+    final resp = await http.get(
+      Uri.parse('$baseUrl/api/coach/nudges')
+          .replace(queryParameters: timezone == null ? null : {'tz': timezone}),
+      headers: _headers,
+    );
+    if (resp.statusCode != 200) {
+      throw _apiError(resp, 'Nudges failed');
+    }
+    final list = jsonDecode(resp.body);
+    if (list is! List) return const [];
+    return list.whereType<Map<String, dynamic>>().toList();
+  }
+
   /// Asks the coach to write today's brief now. Spends a little of the
   /// month's coach budget (429 BUDGET_EXCEEDED once it is spent).
   Future<Map<String, dynamic>> generateBrief({required String? timezone}) async {
