@@ -10,7 +10,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from api_helpers import (
+    _beat,
+    _create_project,
     _day_job,
+    _pair_device,
 )
 
 
@@ -923,3 +926,89 @@ class TestCoachBriefErrorPaths:
         text = resp.text
         # Sanitized message; internal text not leaked
         assert "memory rewrite blew up" not in text
+
+
+class TestNudges:
+    """GET /api/coach/nudges: what Pete would say now, by rules over the
+    project page's figures (coach/nudges.py, where the boundaries are
+    tested). Pinned to Thursday 2026-03-05 at 22:30 UTC, in the week of
+    `WEEK`, a day job's ninth under `FULL_TIME`."""
+
+    NOW = datetime(2026, 3, 5, 22, 30, tzinfo=UTC)
+
+    @pytest.fixture(autouse=True)
+    def _pinned(self, monkeypatch, auth_info):
+        import os
+
+        from pymongo import MongoClient
+
+        from beats.api.routers import coach as coach_router
+
+        monkeypatch.setattr(coach_router, "nudge_clock", lambda: self.NOW)
+        sync = MongoClient(os.environ.get("DB_DSN", "mongodb://localhost:27017"))
+        db = sync[os.environ.get("DB_NAME", "beats_test")]
+        db.projects.delete_many({"user_id": auth_info["user_id"]})
+        db.timeLogs.delete_many({"user_id": auth_info["user_id"]})
+        sync.close()
+
+    def test_each_kind_from_the_figures(self, client, auth_info):
+        h = auth_info["headers"]
+        # No hours on the day job: behind this week's pace, and the balance
+        # 344 h owed after eight weeks and three days of none, 320 h by
+        # Sunday even if the whole 40 h week is worked from here.
+        job = _day_job(client, h)
+        side = _create_project(client, h, name="Side", weekly_goal=2)
+        _beat(client, h, side["id"], "2026-03-02T09:00:00", 150)
+        late = _create_project(client, h, name="Late")
+        _beat(client, h, late["id"], "2026-03-05T20:00:00", None)
+        # Archived, its goal met: says nothing.
+        old = _create_project(client, h, name="Old", weekly_goal=1)
+        _beat(client, h, old["id"], "2026-03-03T09:00:00", 120)
+        archived = client.put(
+            "/api/projects/", json={"id": old["id"], "name": "Old", "archived": True}, headers=h
+        )
+        assert archived.status_code == 200, archived.text
+
+        resp = client.get("/api/coach/nudges", params={"tz": "UTC"}, headers=h)
+        assert resp.status_code == 200, resp.text
+        by_kind = {n["kind"]: n for n in resp.json()}
+        assert set(by_kind) == {"goal_slipping", "balance_owed", "goal_met", "late_timer"}
+        assert by_kind["goal_slipping"]["key"] == f"goal_slipping:{job['id']}:2026-W10"
+        assert by_kind["balance_owed"]["key"] == f"balance_owed:{job['id']}:2026-W10"
+        assert "320.0h owed" in by_kind["balance_owed"]["body"]
+        met = by_kind["goal_met"]
+        assert set(met) == {"key", "kind", "mood", "title", "body", "project_id"}
+        assert (met["key"], met["mood"], met["project_id"]) == (
+            f"goal_met:{side['id']}:2026-W10",
+            "joy",
+            side["id"],
+        )
+        assert "2h 30m" in met["body"]
+        assert by_kind["late_timer"]["key"] == "late_timer:2026-03-05"
+        assert by_kind["late_timer"]["mood"] == "sleepy"
+        assert by_kind["late_timer"]["project_id"] == late["id"]
+
+    def test_nothing_to_say_is_an_empty_list_and_tz_defaults_to_utc(self, client, auth_info):
+        resp = client.get("/api/coach/nudges", headers=auth_info["headers"])
+        assert resp.status_code == 200
+        assert resp.json() == []
+
+    def test_the_timezone_decides_the_evening(self, client, auth_info):
+        h = auth_info["headers"]
+        late = _create_project(client, h, name="Late")
+        _beat(client, h, late["id"], "2026-03-05T20:00:00", None)
+        # 22:30 UTC is 14:30 in Los Angeles: not late there.
+        resp = client.get("/api/coach/nudges", params={"tz": "America/Los_Angeles"}, headers=h)
+        assert resp.json() == []
+
+    def test_an_unknown_timezone_is_400(self, client, auth_info):
+        resp = client.get(
+            "/api/coach/nudges", params={"tz": "Not/AZone"}, headers=auth_info["headers"]
+        )
+        assert resp.status_code == 400
+        assert resp.json()["code"] == "INVALID_TIMEZONE"
+
+    def test_requires_auth_and_a_paired_device_may_read(self, client, auth_info):
+        assert client.get("/api/coach/nudges").status_code == 401
+        _, device = _pair_device(client, auth_info["headers"])
+        assert client.get("/api/coach/nudges", headers=device).status_code == 200
