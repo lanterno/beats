@@ -61,9 +61,8 @@ rather than decoration:
 The avatar is the head alone, cropped square, for the chat's speaker mark
 and the notification icon; it reads down to 20 px.
 
-The first concept was rendered on 2026-12-08 and is with the owner. Its
-source is a small generator, not a hand-edited file, so a change to the eyes
-is made once and lands in every mood.
+Its source is a generator, `scripts/gen_pete.py`, not a hand-edited file,
+so a change to the eyes is made once and lands in every mood and crop.
 
 ## Pete speaks first
 
@@ -94,18 +93,18 @@ same way and move to push when push exists.
 
 The rename shipped on 2026-12-08: `assistant_name` in brand.json, stamped
 as `ASSISTANT_NAME` by `scripts/gen_brand.py`, every surface's "coach", and
-`COACH_PERSONA` in Pete's voice.
+`COACH_PERSONA` in Pete's voice. The art shipped on 2026-12-11:
+`scripts/gen_pete.py` draws the five moods and the avatar into
+`shared/brand/pete/` and copies them to the SPA and the companion, whose
+`Pete` component and widget show him on the chat (his face following the
+reply), the brief, Today's card, the web app's navigation and the landing
+page.
 
-1. **The art, once the owner has approved the concept**: the generator into
-   `scripts/` beside `gen_icons.py`, writing the moods and the avatar into
-   `shared/brand/pete/`; a `Pete` component on the web (mood as a prop) and
-   its twin in the companion; Pete on the chat (thinking while streaming),
-   the brief card, the empty states and the landing page.
-2. **Pete speaks first**: the read shipped on 2026-12-11 (`GET
+1. **Pete speaks first**: the read shipped on 2026-12-11 (`GET
    /api/coach/nudges`, api/src/beats/coach/README.md § *Pete speaks first*)
    with four of the first kinds; still owed are the brief-is-ready kind,
    each kind's switch in Settings, and the companion's poller and the web
    app raising them.
-3. **Later: the MCP server** (decision 5): what it exposes, and whether Pete
+2. **Later: the MCP server** (decision 5): what it exposes, and whether Pete
    reaches the API through it or the server is for other assistants too.
-   Not started until 1 and 2 are done.
+   Not started until 1 is done.
