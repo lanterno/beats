@@ -108,12 +108,28 @@ NAMING_FILES = {
 # A comment may say the name — it is prose about the product, not text anyone
 # reads in the app. Crude but on the right side of the mistake: a false
 # negative here is a literal that stays, a false positive is a failing check
-# nobody can satisfy.
-COMMENT = re.compile(r"\s*(//|///|#|\*|/\*)")
+# nobody can satisfy. A Python docstring is prose the same way, and so is a
+# JSX comment.
+COMMENT = re.compile(r"\s*(//|///|#|\*|/\*|\{/\*)")
+# A string literal on one line: double-quoted, backticked, or single-quoted
+# where the quote does not follow a letter (so "reply's" opens nothing).
+STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"|`[^`\n]*`|(?<![A-Za-z])\'(?:[^\'\\\n]|\\.)*\'')
+# Text between two JSX tags on one line.
+JSX_TEXT = re.compile(r">([^<>{}]+)<")
 
 
-def literals(name: re.Pattern[str]) -> list[str]:
-    """Where the name is written out instead of read from the constant."""
+def _shown(line: str) -> list[str]:
+    """The parts of a line a person could read: its string literals and its
+    JSX text."""
+    return [m.group(0) for m in STRING.finditer(line)] + JSX_TEXT.findall(line)
+
+
+def literals(name: re.Pattern[str], strings_only: bool = False) -> list[str]:
+    """Where the name is written out instead of read from the constant.
+
+    With `strings_only`, only inside a string literal or JSX text: the
+    assistant's name is also the mascot's component and class, which is code
+    naming him, not text anyone reads."""
     found = []
     for tree in CODE_TREES:
         for path in sorted((ROOT / tree).rglob("*")):
@@ -122,8 +138,15 @@ def literals(name: re.Pattern[str]) -> list[str]:
             rel = path.relative_to(ROOT).as_posix()
             if rel in NAMING_FILES:
                 continue
+            in_docstring = False
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if name.search(line) and not COMMENT.match(line):
+                if path.suffix == ".py" and line.count('"""') % 2 == 1:
+                    in_docstring = not in_docstring
+                    continue
+                if in_docstring or COMMENT.match(line) or '"""' in line:
+                    continue
+                parts = _shown(line) if strings_only else [line]
+                if any(name.search(part) for part in parts):
                     found.append(f"{rel}:{number}: {line.strip()}")
     return found
 
@@ -188,14 +211,19 @@ def main() -> int:
         )
         return 1
     if args.check:
-        # The product name anywhere in a line; the assistant's only as a word,
-        # since it may sit inside the product name (Pete in LifePete).
+        # The product name anywhere in a line. The assistant's only as a word
+        # (Pete sits inside LifePete), and only where people would read it: in
+        # a string literal or a JSX text node. Pete is also the mascot's
+        # component and class, and docstrings may talk about him; neither is
+        # text anyone reads in the app, so a triple-quoted docstring is not a
+        # literal here either.
+        word = re.compile(rf"\b{re.escape(assistant)}\b")
         checks = (
-            ("product name", re.compile(re.escape(name))),
-            ("assistant's name", re.compile(rf"\b{re.escape(assistant)}\b")),
+            ("product name", re.compile(re.escape(name)), False),
+            ("assistant's name", word, True),
         )
-        for label, pattern in checks:
-            written_out = literals(pattern)
+        for label, pattern, strings_only in checks:
+            written_out = literals(pattern, strings_only=strings_only)
             if written_out:
                 print(
                     f"the {label} is written out rather than read from the constant:\n  "
