@@ -9,7 +9,7 @@ import {
 
 describe("formatDuration", () => {
 	it("returns minutes only when under an hour", () => {
-		expect(formatDuration(45)).toBe("45.00m");
+		expect(formatDuration(45)).toBe("45m");
 	});
 
 	it("returns hours only when minutes are zero", () => {
@@ -17,19 +17,20 @@ describe("formatDuration", () => {
 	});
 
 	it("returns hours and minutes", () => {
-		expect(formatDuration(150)).toBe("2h 30.00m");
+		expect(formatDuration(150)).toBe("2h 30m");
 	});
 
 	it("handles zero", () => {
-		expect(formatDuration(0)).toBe("0.00m");
+		expect(formatDuration(0)).toBe("0m");
 	});
 
 	it("handles falsy input (NaN treated as 0)", () => {
-		expect(formatDuration(NaN)).toBe("0.00m");
+		expect(formatDuration(NaN)).toBe("0m");
 	});
 
-	it("handles fractional minutes", () => {
-		expect(formatDuration(90.5)).toBe("1h 30.50m");
+	it("rounds to whole minutes, carrying into the hour", () => {
+		expect(formatDuration(90.4)).toBe("1h 30m");
+		expect(formatDuration(59.6)).toBe("1h");
 	});
 });
 
