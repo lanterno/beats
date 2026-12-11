@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../brand.dart';
+import '../ui/pete.dart' show Pete, PeteMood;
 
 /// One tap event from the notification surface. [actionId] is null when
 /// the user tapped the notification body itself (rather than a specific
@@ -50,6 +53,11 @@ class NotificationsService {
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
+
+  /// Pete's face in each mood as a PNG file, written out of the asset bundle
+  /// the first time a notification asks for it and kept for the launch; null
+  /// when it couldn't be written, and then not tried again until the next.
+  final Map<PeteMood, Future<String?>> _faceFiles = {};
 
   /// Notification IDs are stable so re-firing a notification overwrites
   /// the previous one rather than stacking duplicates.
@@ -168,45 +176,131 @@ class NotificationsService {
     String channelName = _channelName,
     String channelDescription = _channelDesc,
     String? threadIdentifier,
-  }) =>
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          channelId,
-          channelName,
-          channelDescription: channelDescription,
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
-          actions: androidActions,
-        ),
-        iOS: DarwinNotificationDetails(
-          subtitle: subtitle,
-          categoryIdentifier: darwinCategoryIdentifier,
-          threadIdentifier: threadIdentifier,
-        ),
-        macOS: DarwinNotificationDetails(
-          subtitle: subtitle,
-          categoryIdentifier: darwinCategoryIdentifier,
-          threadIdentifier: threadIdentifier,
-        ),
-        linux: const LinuxNotificationDetails(),
-      );
+    _Face face = _Face.none,
+  }) {
+    final attachments = [
+      if (face.attachment case final path?) DarwinNotificationAttachment(path),
+    ];
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        actions: androidActions,
+        largeIcon: switch (face.file) {
+          final path? => FilePathAndroidBitmap(path),
+          null => null,
+        },
+      ),
+      iOS: DarwinNotificationDetails(
+        subtitle: subtitle,
+        categoryIdentifier: darwinCategoryIdentifier,
+        threadIdentifier: threadIdentifier,
+        attachments: attachments,
+      ),
+      macOS: DarwinNotificationDetails(
+        subtitle: subtitle,
+        categoryIdentifier: darwinCategoryIdentifier,
+        threadIdentifier: threadIdentifier,
+        attachments: attachments,
+      ),
+      linux: LinuxNotificationDetails(
+        icon: switch (face.file) {
+          final path? => FilePathLinuxIcon(path),
+          null => null,
+        },
+      ),
+    );
+  }
 
-  /// One-shot "your morning brief is ready" prompt. Caller is responsible
-  /// for de-duplication (only call once per brief).
+  /// Shows a notification of Pete's with his face in [mood]: Android's
+  /// large icon, a thumbnail on iOS and macOS, the icon on Linux. The small
+  /// icon stays the monochrome one Android requires. When the face can't be
+  /// had, or the platform refuses the picture, the words go out without it.
+  Future<void> _showAsPete({
+    required int id,
+    required String title,
+    required String body,
+    required String payload,
+    required PeteMood mood,
+    required NotificationDetails Function(_Face face) details,
+  }) async {
+    final face = await _face(mood, id);
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details(face),
+        payload: payload,
+      );
+    } catch (_) {
+      if (identical(face, _Face.none)) rethrow;
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details(_Face.none),
+        payload: payload,
+      );
+    }
+  }
+
+  /// The face in [mood] for notification [id]. Android and Linux read the
+  /// launch's file as it is. iOS and macOS move an attachment's file into
+  /// their own store once the notification is added, so each one is handed
+  /// a copy of that file rather than the file itself.
+  Future<_Face> _face(PeteMood mood, int id) async {
+    final file = await (_faceFiles[mood] ??= _writeFace(mood));
+    if (file == null) return _Face.none;
+    if (!Platform.isIOS && !Platform.isMacOS) return _Face(file: file);
+    try {
+      final copy = await File(file).copy('${File(file).parent.path}/sent-$id.png');
+      return _Face(file: file, attachment: copy.path);
+    } catch (_) {
+      return _Face.none;
+    }
+  }
+
+  /// Writes Pete's face in [mood] out of the asset bundle, which no
+  /// platform's notifications can read, to a file in the temporary
+  /// directory; null when that fails.
+  static Future<String?> _writeFace(PeteMood mood) async {
+    try {
+      final png = await rootBundle.load(Pete.avatarPng(mood));
+      final dir = Directory('${(await getTemporaryDirectory()).path}/pete_faces');
+      await dir.create(recursive: true);
+      final file = File('${dir.path}/avatar-${mood.name}.png');
+      await file.writeAsBytes(
+        png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+        flush: true,
+      );
+      return file.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// One-shot "your morning brief is ready" prompt, with Pete's face at
+  /// rest. Caller is responsible for de-duplication (only call once per
+  /// brief).
   Future<void> notifyBriefAvailable({String? preview}) async {
     if (!_ready) await init();
-    await _plugin.show(
+    await _showAsPete(
       id: _idBrief,
       title: '$assistantName\'s morning brief is ready',
       body: preview ?? 'Tap to read what $assistantName has for you today.',
-      notificationDetails: _details(subtitle: assistantName),
       payload: 'brief',
+      mood: PeteMood.happy,
+      details: (face) => _details(subtitle: assistantName, face: face),
     );
   }
 
   /// One of Pete's nudges (`GET /api/coach/nudges`), in the API's own
-  /// words: [title] and [body] are already in Pete's voice, so they are
-  /// shown as they come. Each nudge has its own notification id, read off
+  /// words and with his face in the nudge's [mood]: [title] and [body] are
+  /// already in Pete's voice, so they are shown as they come. Each nudge has its own notification id, read off
   /// its [key], so two at once (one project slipping, another met) both
   /// stay. The payload is `nudge:<kind>`, which the tap router reads to
   /// pick the place to open. Caller is responsible for de-duplication.
@@ -215,20 +309,23 @@ class NotificationsService {
     required String kind,
     required String title,
     required String body,
+    required PeteMood mood,
   }) async {
     if (!_ready) await init();
-    await _plugin.show(
+    await _showAsPete(
       id: _nudgeId(key),
       title: title,
       body: body,
-      notificationDetails: _details(
+      payload: '$kNudgePayloadPrefix$kind',
+      mood: mood,
+      details: (face) => _details(
         subtitle: assistantName,
         channelId: _nudgeChannelId,
         channelName: _nudgeChannelName,
         channelDescription: _nudgeChannelDesc,
         threadIdentifier: _nudgeThreadId,
+        face: face,
       ),
-      payload: '$kNudgePayloadPrefix$kind',
     );
   }
 
@@ -328,6 +425,17 @@ class NotificationsService {
   Future<void> dispose() async {
     await _taps.close();
   }
+}
+
+/// Pete's face as one notification carries it: [file] is the launch's PNG,
+/// which Android and Linux read; [attachment] is the copy iOS and macOS take
+/// away with the notification.
+class _Face {
+  final String? file;
+  final String? attachment;
+  const _Face({this.file, this.attachment});
+
+  static const none = _Face();
 }
 
 /// Parsed `auto-timer` payload. `null` from [parseAutoTimerPayload] means

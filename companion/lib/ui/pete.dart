@@ -17,7 +17,11 @@ enum PeteMood {
   worried,
 
   /// Out of budget, a rest day, a nudge to stop.
-  sleepy,
+  sleepy;
+
+  /// The mood the API names (a nudge's `mood`), or [happy] when it names
+  /// none this build draws.
+  static PeteMood fromName(String? name) => values.asNameMap()[name] ?? happy;
 }
 
 /// How much of Pete is drawn: the whole figure, or the head alone on a
@@ -52,6 +56,10 @@ class Pete extends StatelessWidget {
         PeteCrop.figure => 'assets/pete/pete-${mood.name}.svg',
         PeteCrop.avatar => 'assets/pete/avatar-${mood.name}.svg',
       };
+
+  /// The avatar for [mood] as a 256 px PNG, rasterized by
+  /// `scripts/gen_icons.py` for what takes no SVG: a notification's picture.
+  static String avatarPng(PeteMood mood) => 'assets/pete/avatar-${mood.name}.png';
 
   // The square box holds the layout still while the drawing decodes, and
   // keeps the figure, a little taller than wide, on the same footprint.

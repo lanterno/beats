@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../state/prefs.dart';
+import '../ui/pete.dart' show PeteMood;
 import 'api_client.dart';
 import 'local_timezone.dart';
 import 'notification_dedupe.dart';
@@ -115,6 +116,7 @@ class NotificationPoller {
           kind: nudge.kind,
           title: nudge.title,
           body: nudge.body,
+          mood: nudge.mood,
         );
         await _dedupe.markNotified('nudge', nudge.key);
       }
@@ -189,20 +191,28 @@ class NotificationPoller {
   }
 }
 
-/// One of Pete's nudges as the poller raises it. The API's `mood` and
-/// `project_id` are not read: the notification carries no face, and the
-/// companion has no project page to open.
+/// One of Pete's nudges as the poller raises it, with his face in [mood].
+/// The API's `project_id` is not read: the companion has no project page to
+/// open.
 class Nudge {
   final String key;
   final String kind;
   final String title;
   final String body;
-  const Nudge({required this.key, required this.kind, required this.title, required this.body});
+  final PeteMood mood;
+  const Nudge({
+    required this.key,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.mood,
+  });
 }
 
 /// Reads one entry of `/api/coach/nudges`, or null when the key, the kind,
 /// the title or the body is missing, empty or not a string: there is
-/// nothing to dedupe on, nothing to filter by, or nothing to say.
+/// nothing to dedupe on, nothing to filter by, or nothing to say. A mood
+/// that is missing, or one this build doesn't draw, is Pete at rest.
 Nudge? parseNudge(Map<String, dynamic> json) {
   String? text(String field) => switch (json[field]) {
         final String s when s.trim().isNotEmpty => s,
@@ -212,8 +222,18 @@ Nudge? parseNudge(Map<String, dynamic> json) {
   final kind = text('kind');
   final title = text('title');
   final body = text('body');
+  final mood = switch (json['mood']) {
+    final String name => name,
+    _ => null,
+  };
   if (key == null || kind == null || title == null || body == null) return null;
-  return Nudge(key: key, kind: kind, title: title, body: body);
+  return Nudge(
+    key: key,
+    kind: kind,
+    title: title,
+    body: body,
+    mood: PeteMood.fromName(mood),
+  );
 }
 
 /// Turns a brief's full body into the ~80-char preview the
