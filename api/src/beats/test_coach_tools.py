@@ -399,3 +399,90 @@ class TestToolsDispatch:
         )
         assert "nonsense" in result
         assert "No sessions matching" in result
+
+
+class TestTheReadsOfNow:
+    """get_week, get_today and get_nudges: the project page's figures and
+    the devices' nudges, read at one instant (`now`), the contract
+    service's clock fixed at the same Thursday, 28 May 2026 in Zürich."""
+
+    @staticmethod
+    def _running(start_iso: str, project_id: str):
+        from beats.domain.models import Beat
+
+        return Beat(
+            id="running",
+            project_id=project_id,
+            start=datetime.fromisoformat(start_iso).replace(tzinfo=UTC),
+        )
+
+    async def _call(self, name: str, repos, projects, *, door="pete", **tool_input):
+        return await tools_module.execute_tool(
+            "user-1",
+            name,
+            tool_input,
+            repos=repos,
+            projects=projects,
+            tz=ZURICH,
+            door=door,
+            now=CONTRACT_NOW,
+        )
+
+    async def test_get_week_sets_a_day_job_against_its_shortened_week(self):
+        """Pentecost Monday takes 8 h off a 40 h week: 18 h worked is set
+        against the 32 h the contract expects, not the term's 40, and the
+        balance lines follow. A cap reads as a ceiling, not a target."""
+        job = _contract_job()
+        side = _project("side", "Side", weekly_goal=5, goal_type="cap")
+        beats = [
+            _completed_beat("2026-05-26T07:00:00", 600, "job"),
+            _completed_beat("2026-05-27T07:00:00", 480, "job"),
+            _completed_beat("2026-05-27T18:00:00", 90, "side"),
+        ]
+        repos = _fake_coach_repos(projects=[job, side], beats=beats)
+
+        result = await self._call("get_week", repos, [job, side], door="mcp")
+
+        assert "Week of 2026-05-25" in result
+        assert "- Acme: 18h of 32h expected by the contract, 14h left" in result
+        assert "- Side: 1h 30m of a 5h cap" in result
+        assert "### Day-job contracts" in result
+
+    async def test_get_today_counts_a_timer_only_on_the_day_it_started(self):
+        """The ledger's rule: a session belongs to the local day it started
+        on. A finished one at 01:30 Zürich (23:30 UTC the day before) is
+        today's; a timer started at 23:00 last night is reported, dated,
+        and kept out of today's totals."""
+        job = _contract_job()
+        beats = [
+            _completed_beat("2026-05-27T23:30:00", 60, "job"),
+            _completed_beat("2026-05-27T19:00:00", 60, "job"),  # 21:00 yesterday
+            self._running("2026-05-27T21:00:00", "job"),  # 23:00 yesterday
+        ]
+        repos = _fake_coach_repos(projects=[job], beats=beats)
+
+        result = await self._call("get_today", repos, [job])
+
+        assert "Timer running: Acme, since 2026-05-27 23:00 (13h so far)" in result
+        assert "- 01:30 Acme, 1h" in result
+        assert "21:00" not in result
+        assert "Totals: Acme 1h. In all 1h." in result
+
+    async def test_get_nudges_answers_what_the_devices_would_raise(self):
+        """Thursday, 3 h of a 32 h week: behind the pace by far more than
+        15% of the goal, so the slipping nudge, in its own words."""
+        job = _contract_job()
+        repos = _fake_coach_repos(
+            projects=[job], beats=[_completed_beat("2026-05-26T07:00:00", 180, "job")]
+        )
+
+        result = await self._call("get_nudges", repos, [job], door="mcp")
+
+        assert result.startswith("- [goal_slipping] Acme is slipping behind: I make it 3h")
+
+    async def test_get_nudges_with_nothing_to_raise(self):
+        repos = _fake_coach_repos(projects=[_project("p1", "Alpha")])
+
+        result = await self._call("get_nudges", repos, [_project("p1", "Alpha")])
+
+        assert result == "Nothing to raise right now."
