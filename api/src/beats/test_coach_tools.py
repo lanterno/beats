@@ -42,6 +42,37 @@ class TestToolsDispatch:
         assert "Unknown tool" in result
         assert "non_existent_tool" in result
 
+    async def test_a_tool_is_reached_only_through_a_door_that_offers_it(self, monkeypatch):
+        """The door is the boundary the MCP server will rest on: an outside
+        assistant naming a tool only Pete is offered gets the unknown-tool
+        answer, and its handler never runs."""
+        ran: list[str] = []
+
+        async def handler(_ctx, _input):
+            ran.append("pete_only")
+            return "private"
+
+        pete_only = tools_module.Tool(
+            name="pete_only",
+            description="Only for the chat loop.",
+            input_schema={"type": "object", "properties": {}, "required": []},
+            handler=handler,
+            doors=frozenset({"pete"}),
+        )
+        monkeypatch.setitem(tools_module._BY_NAME, "pete_only", pete_only)
+        repos = _fake_coach_repos()
+
+        refused = await tools_module.execute_tool(
+            "user-1", "pete_only", {}, repos=repos, projects=[], door="mcp"
+        )
+        assert refused == "Unknown tool: pete_only"
+        assert ran == []
+
+        answered = await tools_module.execute_tool(
+            "user-1", "pete_only", {}, repos=repos, projects=[], door="pete"
+        )
+        assert answered == "private"
+
     # -- get_projects --
 
     async def test_get_projects_lists_active_with_goal_lines(self):
