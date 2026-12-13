@@ -4,8 +4,8 @@ Pete, the assistant and mascot, is built: his name, voice, drawings and
 nudges are in [docs/pete.md](../docs/pete.md). What the owner decided on
 2026-12-08 and left for after the rest is **an MCP server for LifePete that
 Pete talks to** (decision 5). This file is its design, drafted 2026-12-13
-for the owner's review; nothing below is built, and nothing is until the
-questions at the end are answered.
+and decided by the owner the same day (*Decided*, below); nothing of it is
+built yet.
 
 ## What it is for
 
@@ -100,20 +100,38 @@ provider, under the person's own account and terms there, not LifePete's.
 PRIVACY.md gains a section saying so, and what the tools return, before the
 server ships; the token page in Settings says it too, in a sentence.
 
-## Questions for the owner
+## Decided by the owner, 2026-12-13
 
-1. **One set of tools, two doors** (Pete in process, the MCP server for
-   outside assistants), rather than Pete reaching LifePete through the
-   connector?
-2. **Reads only** in the first cut, writes later behind their own scope?
-3. **Which data**: the list above, without biometrics, calendar and memory?
-4. **Pasted token first, OAuth second**, or OAuth from the start so
-   claude.ai and Claude Desktop work on day one?
-5. **For whom**: every account, or behind a plan once pricing
-   (docs/pricing.md) has one?
+1. **One set of tools, two doors.** Pete keeps calling his tools in process;
+   the MCP server opens the same tools to outside assistants. What makes the
+   tools easy to manage is the one registry both doors read, not the
+   transport, and Pete going through MCP would only add a network hop, a
+   token sent on each turn and a beta to the chat path, while losing the
+   per-turn tool cap and budget the chat loop holds today. MCP becomes Pete's
+   way in only if Pete ever runs outside the API.
+2. **Reads only** in the first cut; writes later, behind a scope of their own.
+3. **The data listed above**, without billing, an organisation's record,
+   biometrics, calendar or coach memory, for now.
+4. **A pasted bearer token first**; OAuth, for claude.ai's and Claude
+   Desktop's one-click connectors, is a later step.
+5. **Every account**, for now.
 
 ## Work
 
-1. **The owner answers the questions above.** Then this design is cut into
-   steps here: the shared tool registry, the token, the server, PRIVACY.md,
-   and OAuth if chosen.
+1. **One tool registry.** Each tool once, in `coach/`: its name, description,
+   input schema, handler, and which doors offer it (Pete, MCP or both).
+   `chat.py` reads its tools from it; Pete's behaviour does not change.
+2. **The three new reads** in the registry, on both doors: the week against
+   the goal or contract (the ledger's week), today (running timer, totals),
+   and the nudges.
+3. **MCP tokens.** Created, named, listed with when each was last used, and
+   revoked in Settings; stored hashed; the middleware lets one reach
+   `/api/mcp` and nothing else. API, then the Settings page.
+4. **The server** at `/api/mcp`: Streamable HTTP with the `mcp` Python SDK,
+   stateless, rate-limited per token, serving the registry's MCP tools for
+   the token's account.
+5. **Before it ships:** PRIVACY.md's section on outside assistants, the
+   sentence on the token page, and how to add LifePete to Claude Code and
+   Claude Desktop with a pasted token, checked against their current docs.
+6. **Later: OAuth 2.1** so claude.ai and Claude Desktop connect with a click;
+   then writes, behind their own scope.
