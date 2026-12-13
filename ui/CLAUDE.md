@@ -240,6 +240,19 @@ only while managed, since the terms are otherwise the member's own. On a managed
 organisation as the terms' owner, and the rail's Organisation panel carries the project's
 timesheets and submit; a decider-entered session wears "entered for you".
 
+## Pete's nudges
+
+`useNudgeNotifications` (`entities/coach/model`, mounted in `Layout` beside
+`useTimerNotification`) polls `/api/coach/nudges` every five minutes while the tab is
+visible and raises each nudge as a browser notification, once per `key`: the raised keys
+are stored per account and checked under a Web Lock, so two tabs raise one nudge once,
+and the notification's `tag` is the key as a backstop. A click opens the project, a late
+timer Today, anything else the coach's page. Settings → Notifications has the
+companion's four switches, per account in this browser and **off by default**: turning
+one on is the only place the app asks for permission, and a refusal is said beside them.
+The rules (`parseNudge`, `nudgeSwitchFor`, `nudgesToRaise`, `nudgeTarget`) are pure in
+`nudges.ts`, mirroring the companion's poller.
+
 ## Testing
 
 - Unit tests: `client/**/*.test.{ts,tsx}` (Vitest, jsdom). `.ts` files cover
