@@ -36,8 +36,10 @@ app's sky (afternoon or dusk):
 - **Notifications** — the morning brief, drift nudges, auto-timer suggestions and
   Pete's nudges (`GET /api/coach/nudges`: a goal slipping or met, a day job's balance
   far off, a timer running late), each switchable, and all but the suggestions held
-  while you're in flow. A nudge is raised once per key, in the API's words; a tap on
-  the late timer opens Today, any other opens Pete
+  while you're in flow. A nudge is raised once per key, in the API's words and with
+  Pete's face in its mood (the brief's is happy): Android's large icon, a thumbnail
+  on iOS and macOS, the icon on Linux, nothing on Windows. A tap on the late timer
+  opens Today, any other opens Pete
 - **Offline** — the timer, the projects and today's sessions open without a network; a
   start, a stop, a session logged after the fact or a moved start waits on the device and
   syncs, at the time you pressed, once the server answers again. The sidebar says what
