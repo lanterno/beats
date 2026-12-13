@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw Pete, the assistant's mascot, into every surface that shows him.
 
-Pete is an anime alarm clock grown from the logo (roadmaps/pete.md, *The
+Pete is an anime alarm clock grown from the logo (docs/pete.md, *The
 character*): the day ring as his rim, its gold arc ending in the sun dot, a
 cream face that carries the mood, alarm bells for buns, an ahoge, stubby arms
 and two feet. He is drawn here, in code, rather than by hand in an editor, so
