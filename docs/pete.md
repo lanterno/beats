@@ -46,7 +46,11 @@ them, "2h 15m", whole minutes rounded half up (`fmt_minutes`, the twin of
 
 Pete answers a question about the person's time by calling tools: small
 reads over their own data (projects, sessions, the score, patterns, a
-search), run by the chat loop inside the API. Each is defined once, in a
+search, this week against each goal or contract, today with the running
+timer, and the nudges he would raise now), run by the chat loop inside the
+API. The week and the nudges are the project page's figures, read the way
+the nudges read them, so the chat, the page and a notification never
+disagree. Each is defined once, in a
 registry (`coach/tools.py`), with the **doors** that offer it: Pete's chat
 loop, and the MCP server that will open the same tools to assistants outside
 LifePete. One definition serves both, so a tool added for one is there for

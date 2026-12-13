@@ -162,7 +162,7 @@ Every `gateway.complete()` / `stream()` call carries a `purpose` tag persisted o
 
 ## Tools
 
-The chat coach can call five tools via Anthropic's tool-use API. Each is a small async function over the user's repos:
+The chat coach can call eight tools via Anthropic's tool-use API. Each is a small async function over the user's repos:
 
 | Name | Purpose |
 |------|---------|
@@ -171,10 +171,13 @@ The chat coach can call five tools via Anthropic's tool-use API. Each is a small
 | `get_productivity_score` | Score 0-100 with consistency / goals / quality components |
 | `get_patterns` | Detected patterns (day patterns, peak hours, stale projects, session trends) |
 | `search_beats` | Sessions whose notes or tags match a query (case-insensitive) |
+| `get_week` | This week for each active project, optionally one by name: the ledger's hours (a running timer included) against the goal the project page uses — on a day job the contract's expectation after holidays and days off — then the day context's contract section for the day jobs |
+| `get_today` | The running timer (project, start, how long), today's finished sessions by the local day each started on, and the totals per project and in all; a timer started yesterday is reported and left out of today's totals |
+| `get_nudges` | What `gather_nudges` answers now (`nudges.py`): the same rules and words the devices raise as notifications |
 
-A tool exception becomes `"Error: <msg>"` in the `tool_result` SSE event — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. All five tools are read-only over the repos.
+A tool exception becomes `"Error: <msg>"` in the `tool_result` SSE event — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. All eight tools are read-only over the repos.
 
-Each tool is one `Tool` in `tools.py`, defined beside its handler: name, description, input schema, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server still to come (docs/pete.md, *Pete's tools*). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool is on both doors today.
+Each tool is one `Tool` in `tools.py`, defined beside its handler: name, description, input schema, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server still to come (docs/pete.md, *Pete's tools*). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool is on both doors today. `execute_tool` takes `now`, the instant `get_week`, `get_today` and `get_nudges` read as today (the clock's unless given), so a test fixes it beside the contract service's clock.
 
 ## Persistence
 
@@ -220,6 +223,6 @@ Constants (in source):
 ## Conventions
 
 - **No raw Anthropic calls outside `gateway.py`.** Every LLM call goes through `complete()` or `stream()` so caching, cost, retries, and budget enforcement are consistent. Adding a new coach feature means adding a `purpose` tag, not bypassing the gateway.
-- **No tool with side effects on user data.** All five tools are read-only over the repos. A tool that mutated state would need to plumb through the API's auth/idempotency middleware, not the coach loop.
+- **No tool with side effects on user data.** All eight tools are read-only over the repos. A tool that mutated state would need to plumb through the API's auth/idempotency middleware, not the coach loop.
 - **Markdown out, structured JSON for tool_use only.** Coach text replies are Markdown so the UI can render rich formatting. Tool inputs and outputs use the typed Anthropic tool-use protocol; the schemas in `TOOL_SCHEMAS` are the contract.
 - **`purpose` tag on every call.** Distinguishes the cost buckets in the dashboard. New coach surfaces should pick a unique purpose value rather than reusing an existing one.

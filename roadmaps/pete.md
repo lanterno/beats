@@ -120,19 +120,17 @@ server ships; the token page in Settings says it too, in a sentence.
 ## Work
 
 The tool registry shipped on 2026-12-13 (`coach/tools.py`; docs/pete.md,
-*Pete's tools*): every tool is defined once, with the doors that offer it.
+*Pete's tools*): every tool is defined once, with the doors that offer it,
+and the first cut's eight reads are in it, on both doors.
 
-1. **The three new reads** in the registry, on both doors: the week against
-   the goal or contract (the ledger's week), today (running timer, totals),
-   and the nudges.
-2. **MCP tokens.** Created, named, listed with when each was last used, and
+1. **MCP tokens.** Created, named, listed with when each was last used, and
    revoked in Settings; stored hashed; the middleware lets one reach
    `/api/mcp` and nothing else. API, then the Settings page.
-3. **The server** at `/api/mcp`: Streamable HTTP with the `mcp` Python SDK,
+2. **The server** at `/api/mcp`: Streamable HTTP with the `mcp` Python SDK,
    stateless, rate-limited per token, serving the registry's MCP tools for
    the token's account.
-4. **Before it ships:** PRIVACY.md's section on outside assistants, the
+3. **Before it ships:** PRIVACY.md's section on outside assistants, the
    sentence on the token page, and how to add LifePete to Claude Code and
    Claude Desktop with a pasted token, checked against their current docs.
-5. **Later: OAuth 2.1** so claude.ai and Claude Desktop connect with a click;
+4. **Later: OAuth 2.1** so claude.ai and Claude Desktop connect with a click;
    then writes, behind their own scope.
