@@ -1,6 +1,6 @@
 /**
- * Pete's nudges: a switch per kind, as the companion has (roadmaps/pete.md,
- * *Pete speaks first*). Stored per account in this browser and off until
+ * Pete's nudges: a switch per kind, as the companion has (docs/pete.md,
+ * *Pete speaks first: nudges*). Stored per account in this browser and off until
  * turned on; turning one on is what asks the browser for permission, and
  * when the browser says no the panel says so in words.
  */

@@ -6167,7 +6167,7 @@ export interface components {
         };
         /**
          * PeteMood
-         * @description Pete's face, as the art draws it (roadmaps/pete.md, *The character*).
+         * @description Pete's face, as the art draws it (docs/pete.md, *The character*).
          * @enum {string}
          */
         PeteMood: "happy" | "thinking" | "joy" | "worried" | "sleepy";

@@ -1,6 +1,6 @@
 /**
  * Raises Pete's nudges as browser notifications from an open tab, as the
- * companion raises them from its poll (roadmaps/pete.md, *Pete speaks first*).
+ * companion raises them from its poll (docs/pete.md, *Pete speaks first: nudges*).
  * Mounted once, in the authenticated layout.
  *
  * Reads only while a switch is on and the browser lets the page notify; it

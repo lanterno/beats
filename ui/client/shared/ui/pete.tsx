@@ -1,6 +1,6 @@
 /**
  * Pete, the assistant, as drawn by `scripts/gen_pete.py` into `public/pete/`
- * (roadmaps/pete.md, *The character*): the whole figure or the head alone, in
+ * (docs/pete.md, *The character*): the whole figure or the head alone, in
  * one of five moods. The mood says what Pete is doing, so a caller picks it
  * from state, never for variety.
  *
