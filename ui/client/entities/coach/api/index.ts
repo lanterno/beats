@@ -16,5 +16,6 @@ export {
 	useDeleteCoachData,
 	useDeleteMemory,
 	useGenerateBrief,
+	useNudges,
 	useRewriteMemory,
 } from "./queries";

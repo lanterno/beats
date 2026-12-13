@@ -12,6 +12,7 @@ import {
 	fetchBriefHistory,
 	fetchCoachStatus,
 	fetchMemory,
+	fetchNudges,
 	fetchTodayBrief,
 	fetchUsage,
 	generateBrief,
@@ -26,6 +27,7 @@ const coachKeys = {
 	briefHistory: (limit: number) => [...coachKeys.all, "brief-history", limit] as const,
 	usage: (days: number) => [...coachKeys.all, "usage", days] as const,
 	memory: () => [...coachKeys.all, "memory"] as const,
+	nudges: () => [...coachKeys.all, "nudges"] as const,
 };
 
 /**
@@ -52,6 +54,27 @@ export function useCoachBrief(options: { enabled?: boolean } = {}) {
 		queryFn: fetchTodayBrief,
 		staleTime: 5 * 60_000,
 		enabled: options.enabled ?? true,
+	});
+}
+
+/** How often an open tab asks for Pete's nudges: the companion's cadence. */
+const NUDGES_POLL_MS = 5 * 60_000;
+
+/**
+ * Pete's nudges, polled while the tab is visible (like the timer's status;
+ * TanStack Query refetches on focus too). Only read while `enabled`, which
+ * the caller sets once a switch is on and the browser lets the page notify.
+ */
+export function useNudges(options: { enabled: boolean }) {
+	return useQuery({
+		queryKey: coachKeys.nudges(),
+		queryFn: fetchNudges,
+		enabled: options.enabled,
+		staleTime: NUDGES_POLL_MS,
+		refetchInterval: NUDGES_POLL_MS,
+		refetchIntervalInBackground: false,
+		refetchOnWindowFocus: true,
+		retry: false,
 	});
 }
 

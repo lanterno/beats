@@ -7,6 +7,7 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router";
+import { useNudgeNotifications } from "@/entities/coach";
 import { useProjects, visibleProjects } from "@/entities/project";
 import { useTimer } from "@/features/timer";
 import {
@@ -49,6 +50,8 @@ export function Layout() {
 
 	useFavicon(timer.isRunning, selectedProject?.color);
 	useTimerNotification(timer.isRunning, timer.elapsedSeconds, selectedProject?.name);
+	// Pete's nudges, once a switch in Settings is on and the browser allows it.
+	useNudgeNotifications();
 
 	const toggleTimer = useCallback(() => {
 		if (timer.isRunning) {

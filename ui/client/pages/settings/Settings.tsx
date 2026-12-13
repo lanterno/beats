@@ -1,6 +1,6 @@
 /**
  * Settings Page
- * Appearance, data export, API info, and developer tools.
+ * Appearance, notifications, data export, API info, and developer tools.
  */
 
 import {
@@ -38,16 +38,18 @@ import { DaemonSection } from "./DaemonSection";
 import { FitbitSection } from "./FitbitSection";
 import { GitHubSection } from "./GitHubSection";
 import { describeImport, type ImportResult } from "./importSummary";
+import { NudgesSection } from "./NudgesSection";
 import { OuraSection } from "./OuraSection";
 import { PasskeysSection } from "./PasskeysSection";
 import { SingleSignOnSection } from "./SingleSignOnSection";
 import { CHIP_BUTTON, HEADING, HEADING_ICON, LABEL, LEAD } from "./styles";
 import { WebhooksSection } from "./WebhooksSection";
 
-type SettingsTab = "appearance" | "integrations" | "daemon" | "security" | "data";
+type SettingsTab = "appearance" | "notifications" | "integrations" | "daemon" | "security" | "data";
 
 const TABS: readonly TabItem<SettingsTab>[] = [
 	{ value: "appearance", label: "Appearance" },
+	{ value: "notifications", label: "Notifications" },
 	{ value: "integrations", label: "Integrations" },
 	{ value: "daemon", label: "Daemon" },
 	{ value: "security", label: "Security" },
@@ -147,7 +149,7 @@ export default function Settings() {
 			</h1>
 			{/* On the bare sky: the muted ink is 3:1 there, ink at 90 % reads. */}
 			<p className="text-sm font-medium text-foreground/90 mb-6">
-				Appearance, data export, and developer tools.
+				Appearance, notifications, data export, and developer tools.
 			</p>
 
 			<Tabs tabs={TABS} value={tab} onChange={setTab} label="Settings sections" className="mb-8" />
@@ -241,6 +243,10 @@ export default function Settings() {
 						</p>
 					</Panel>
 				</section>
+			</TabPanel>
+
+			<TabPanel value="notifications" current={tab}>
+				<NudgesSection />
 			</TabPanel>
 
 			<TabPanel value="integrations" current={tab}>

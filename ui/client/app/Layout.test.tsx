@@ -26,6 +26,10 @@ vi.mock("@/entities/project", () => ({
 		(list ?? []).filter((p) => !p.archived),
 }));
 
+vi.mock("@/entities/coach", () => ({
+	useNudgeNotifications: vi.fn(),
+}));
+
 const mockUseTimer = vi.fn();
 vi.mock("@/features/timer", () => ({
 	useTimer: () => mockUseTimer(),

@@ -29,6 +29,15 @@ export async function fetchTodayBrief(): Promise<BriefResponse | null> {
 	);
 }
 
+/**
+ * What Pete would say right now, in the browser's today and week. Typed
+ * `unknown` on purpose: each entry is read by `parseNudge`, which skips what
+ * this build cannot raise.
+ */
+export async function fetchNudges(): Promise<unknown> {
+	return get<unknown>(`/api/coach/nudges?tz=${encodeURIComponent(browserTimeZone())}`);
+}
+
 export async function fetchBriefHistory(limit = 14): Promise<BriefResponse[]> {
 	return get<BriefResponse[]>(`/api/coach/brief/history?limit=${limit}`);
 }

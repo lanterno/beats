@@ -18,4 +18,11 @@ export {
 	useGenerateBrief,
 	useRewriteMemory,
 } from "./api";
+export {
+	type NotificationAccess,
+	NUDGE_SWITCHES,
+	type NudgeSwitchId,
+	useNudgeNotifications,
+	useNudgeSwitches,
+} from "./model";
 export { type ChatMessage, useCoachChat } from "./useCoachChat";
