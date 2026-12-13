@@ -1,13 +1,18 @@
-"""Coach tool definitions and implementations.
+"""The tools Pete calls, and the registry both doors read.
 
-Each tool is a Python async function that the chat loop calls when the LLM
-requests it. Tool schemas are Anthropic-format JSON for the `tools` parameter.
+Each tool is one `Tool`: its name, description and input schema, the async
+handler that answers it, and the doors that offer it. Pete's chat loop runs
+them in process (`tool_schemas("pete")`, `execute_tool`); the MCP server will
+serve the same registry to outside assistants (roadmaps/pete.md), so a tool
+added here is defined once for both and answers with the same figures.
 """
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from beats.coach.repos import CoachRepos, build_repos, fmt_contract_goal, fmt_hours, fmt_minutes
@@ -16,85 +21,33 @@ from beats.domain.utils import local_date, local_dt
 
 UTC_TZ = ZoneInfo("UTC")
 
-TOOL_SCHEMAS: list[dict[str, Any]] = [
-    {
-        "name": "get_projects",
-        "description": "List the user's projects with weekly goals and status.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "include_archived": {
-                    "type": "boolean",
-                    "description": "Include archived projects. Default false.",
-                },
-            },
-            "required": [],
-        },
-    },
-    {
-        "name": "get_beats",
-        "description": (
-            "Get work sessions (beats) for a date range. "
-            "Returns project name, start/end times, duration, notes, tags."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "start_date": {
-                    "type": "string",
-                    "description": "ISO date (YYYY-MM-DD). Defaults to 7 days ago.",
-                },
-                "end_date": {
-                    "type": "string",
-                    "description": "ISO date (YYYY-MM-DD). Defaults to today.",
-                },
-                "project_name": {
-                    "type": "string",
-                    "description": "Filter by project name (case-insensitive).",
-                },
-            },
-            "required": [],
-        },
-    },
-    {
-        "name": "get_productivity_score",
-        "description": (
-            "Get the current productivity score (0–100) with component breakdown: "
-            "consistency, goal progress, session quality."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-        },
-    },
-    {
-        "name": "get_patterns",
-        "description": (
-            "Get detected productivity patterns: day patterns, peak hours, "
-            "stale projects, session trends."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-        },
-    },
-    {
-        "name": "search_beats",
-        "description": "Search sessions by note text or tags.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Text to search in notes and tags.",
-                },
-            },
-            "required": ["query"],
-        },
-    },
-]
+Door = Literal["pete", "mcp"]
+"""Who may call a tool: Pete in the chat loop, or an outside assistant through
+the MCP server (roadmaps/pete.md, *Decided*, 1: one set of tools, two doors)."""
+
+BOTH: frozenset[Door] = frozenset({"pete", "mcp"})
+
+Handler = Callable[["_ToolContext", dict], Awaitable[str]]
+
+
+@dataclass(frozen=True)
+class Tool:
+    """One tool, defined once: what the model is told, what runs, and which
+    doors offer it. Every tool here reads and never writes."""
+
+    name: str
+    description: str
+    input_schema: dict[str, Any]
+    handler: Handler
+    doors: frozenset[Door] = BOTH
+
+    def schema(self) -> dict[str, Any]:
+        """The Anthropic tool definition the chat loop sends."""
+        return {
+            "name": self.name,
+            "description": self.description,
+            "input_schema": self.input_schema,
+        }
 
 
 class _ToolContext:
@@ -141,6 +94,23 @@ async def _handle_get_projects(ctx: _ToolContext, tool_input: dict) -> str:
     return "\n".join(lines) if lines else "No projects found."
 
 
+GET_PROJECTS = Tool(
+    name="get_projects",
+    description="List the user's projects with weekly goals and status.",
+    input_schema={
+        "type": "object",
+        "properties": {
+            "include_archived": {
+                "type": "boolean",
+                "description": "Include archived projects. Default false.",
+            },
+        },
+        "required": [],
+    },
+    handler=_handle_get_projects,
+)
+
+
 async def _handle_get_beats(ctx: _ToolContext, tool_input: dict) -> str:
     # The user's days, as the day context's: a session belongs to the local
     # date it started on and is listed at its local time, so the dates the
@@ -174,6 +144,32 @@ async def _handle_get_beats(ctx: _ToolContext, tool_input: dict) -> str:
     return ("\n".join(lines) + summary) if lines else "No sessions found."
 
 
+GET_BEATS = Tool(
+    name="get_beats",
+    description="Get work sessions (beats) for a date range. "
+    "Returns project name, start/end times, duration, notes, tags.",
+    input_schema={
+        "type": "object",
+        "properties": {
+            "start_date": {
+                "type": "string",
+                "description": "ISO date (YYYY-MM-DD). Defaults to 7 days ago.",
+            },
+            "end_date": {
+                "type": "string",
+                "description": "ISO date (YYYY-MM-DD). Defaults to today.",
+            },
+            "project_name": {
+                "type": "string",
+                "description": "Filter by project name (case-insensitive).",
+            },
+        },
+        "required": [],
+    },
+    handler=_handle_get_beats,
+)
+
+
 async def _handle_get_productivity_score(ctx: _ToolContext, _tool_input: dict) -> str:
     intel = ctx._build_intel()
     try:
@@ -189,6 +185,19 @@ async def _handle_get_productivity_score(ctx: _ToolContext, _tool_input: dict) -
         return f"Could not compute score: {exc}"
 
 
+GET_PRODUCTIVITY_SCORE = Tool(
+    name="get_productivity_score",
+    description="Get the current productivity score (0–100) with component breakdown: "
+    "consistency, goal progress, session quality.",
+    input_schema={
+        "type": "object",
+        "properties": {},
+        "required": [],
+    },
+    handler=_handle_get_productivity_score,
+)
+
+
 async def _handle_get_patterns(ctx: _ToolContext, _tool_input: dict) -> str:
     intel = ctx._build_intel()
     try:
@@ -201,6 +210,19 @@ async def _handle_get_patterns(ctx: _ToolContext, _tool_input: dict) -> str:
         return "\n\n".join(lines)
     except Exception as exc:  # noqa: BLE001
         return f"Pattern detection failed: {exc}"
+
+
+GET_PATTERNS = Tool(
+    name="get_patterns",
+    description="Get detected productivity patterns: day patterns, peak hours, "
+    "stale projects, session trends.",
+    input_schema={
+        "type": "object",
+        "properties": {},
+        "required": [],
+    },
+    handler=_handle_get_patterns,
+)
 
 
 async def _handle_search_beats(ctx: _ToolContext, tool_input: dict) -> str:
@@ -223,13 +245,47 @@ async def _handle_search_beats(ctx: _ToolContext, tool_input: dict) -> str:
     return "\n".join(lines) if lines else f"No sessions matching '{query}'."
 
 
-_TOOL_HANDLERS = {
-    "get_projects": _handle_get_projects,
-    "get_beats": _handle_get_beats,
-    "get_productivity_score": _handle_get_productivity_score,
-    "get_patterns": _handle_get_patterns,
-    "search_beats": _handle_search_beats,
-}
+SEARCH_BEATS = Tool(
+    name="search_beats",
+    description="Search sessions by note text or tags.",
+    input_schema={
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "Text to search in notes and tags.",
+            },
+        },
+        "required": ["query"],
+    },
+    handler=_handle_search_beats,
+)
+
+
+TOOLS: tuple[Tool, ...] = (
+    GET_PROJECTS,
+    GET_BEATS,
+    GET_PRODUCTIVITY_SCORE,
+    GET_PATTERNS,
+    SEARCH_BEATS,
+)
+"""Every tool, in the order the model is shown them."""
+
+_BY_NAME: dict[str, Tool] = {t.name: t for t in TOOLS}
+
+
+def tools_for(door: Door) -> tuple[Tool, ...]:
+    """The tools one door offers, in registry order."""
+    return tuple(t for t in TOOLS if door in t.doors)
+
+
+def tool_schemas(door: Door) -> list[dict[str, Any]]:
+    """The Anthropic tool definitions for one door."""
+    return [t.schema() for t in tools_for(door)]
+
+
+TOOL_SCHEMAS: list[dict[str, Any]] = tool_schemas("pete")
+"""What the chat loop sends as `tools`."""
 
 
 async def execute_tool(
@@ -240,19 +296,23 @@ async def execute_tool(
     repos: CoachRepos | None = None,
     projects: list | None = None,
     tz: ZoneInfo = UTC_TZ,
+    door: Door = "pete",
 ) -> str:
     """Execute a tool and return the result as a string for the LLM.
 
     ``tz`` is the request's timezone, and every tool reads the user's days
     and weeks in it: `get_projects`' week, the dates `get_beats` takes and
-    prints, and the score's and the patterns' weeks and days."""
+    prints, and the score's and the patterns' weeks and days.
+
+    A tool the door does not offer answers as an unknown one, so neither
+    door can reach a tool by naming it."""
     if repos is None:
         repos = await build_repos(user_id)
     if projects is None:
         projects = await repos.project.list()
     ctx = _ToolContext(repos, projects, tz)
 
-    handler = _TOOL_HANDLERS.get(tool_name)
-    if handler:
-        return await handler(ctx, tool_input)
-    return f"Unknown tool: {tool_name}"
+    tool = _BY_NAME.get(tool_name)
+    if tool is None or door not in tool.doors:
+        return f"Unknown tool: {tool_name}"
+    return await tool.handler(ctx, tool_input)
