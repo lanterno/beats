@@ -3,6 +3,7 @@
 
 import 'package:beats_companion/services/notification_poller.dart';
 import 'package:beats_companion/state/prefs.dart';
+import 'package:beats_companion/ui/pete.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,13 +24,21 @@ void main() {
       expect(nudge.kind, 'goal_met');
       expect(nudge.title, 'Kite: week\'s goal met');
       expect(nudge.body, '20h on Kite this week.');
+      expect(nudge.mood, PeteMood.joy);
     });
 
-    test('needs no mood or project', () {
+    test('needs no mood or project, and without a mood Pete is at rest', () {
       final late = Map<String, dynamic>.of(whole)
         ..remove('mood')
         ..['project_id'] = null;
-      expect(parseNudge(late), isNotNull);
+      expect(parseNudge(late)?.mood, PeteMood.happy);
+    });
+
+    test('a mood this build does not draw is Pete at rest', () {
+      for (final mood in ['proud', '', 42]) {
+        final odd = Map<String, dynamic>.of(whole)..['mood'] = mood;
+        expect(parseNudge(odd)?.mood, PeteMood.happy, reason: 'mood = $mood');
+      }
     });
 
     for (final field in ['key', 'kind', 'title', 'body']) {

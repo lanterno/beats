@@ -1,4 +1,5 @@
 import 'package:beats_companion/ui/pete.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,31 @@ void main() {
       });
     }
   }
+
+  // A notification's face is read out of the bundle at the moment it is
+  // raised; a mood with no PNG would only show as a notification without him.
+  for (final mood in PeteMood.values) {
+    final asset = Pete.avatarPng(mood);
+    test('$asset is a PNG the bundle holds', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final png = await rootBundle.load(asset);
+      expect(png.buffer.asUint8List(png.offsetInBytes, 8), [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    });
+  }
+
+  group('PeteMood.fromName', () {
+    test('reads every mood the API names', () {
+      for (final mood in PeteMood.values) {
+        expect(PeteMood.fromName(mood.name), mood);
+      }
+    });
+
+    test('is happy for a mood this build does not draw, or none', () {
+      for (final name in ['proud', 'Joy', '', null]) {
+        expect(PeteMood.fromName(name), PeteMood.happy, reason: '$name');
+      }
+    });
+  });
 
   testWidgets('Pete is silent to a screen reader unless given a label', (tester) async {
     final semantics = tester.ensureSemantics();
