@@ -105,7 +105,7 @@ class NudgeKind(StrEnum):
 
 
 class PeteMood(StrEnum):
-    """Pete's face, as the art draws it (roadmaps/pete.md, *The character*)."""
+    """Pete's face, as the art draws it (docs/pete.md, *The character*)."""
 
     HAPPY = "happy"
     THINKING = "thinking"
