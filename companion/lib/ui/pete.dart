@@ -2,7 +2,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Pete's face, which says what Pete is doing rather than decorating it
-/// (roadmaps/pete.md, the mood table).
+/// (docs/pete.md, the mood table).
 enum PeteMood {
   /// At rest; the default.
   happy,
