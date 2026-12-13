@@ -28,7 +28,7 @@ coach/
 │                        project page's figures, and the gather step over NudgeRepos
 ├── brief.py            generate_brief / get_brief / list_briefs
 ├── chat.py             handle_chat_turn — the streaming tool-use loop
-├── tools.py            TOOL_SCHEMAS + per-tool dispatch handlers + execute_tool
+├── tools.py            the tool registry (one Tool each, with its doors) + execute_tool
 └── README.md           ← you are here
 ```
 
@@ -174,7 +174,7 @@ The chat coach can call five tools via Anthropic's tool-use API. Each is a small
 
 A tool exception becomes `"Error: <msg>"` in the `tool_result` SSE event — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. All five tools are read-only over the repos.
 
-Schemas (`TOOL_SCHEMAS`) are built once at module load and registered on every chat-loop call.
+Each tool is one `Tool` in `tools.py`, defined beside its handler: name, description, input schema, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server still to come (docs/pete.md, *Pete's tools*). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool is on both doors today.
 
 ## Persistence
 

@@ -6,7 +6,7 @@ grown a name, a face and a voice: the chat, the morning brief and the
 weekly memory under `api/src/beats/coach/` are his, and so are the nudges
 he raises without being asked. Code keeps saying `coach` (routes, modules,
 collections, the SSE protocol, error codes), as it keeps saying `beats`:
-those are build identifiers. The MCP server Pete will talk to is not built
+those are build identifiers. The MCP server that opens his tools to outside assistants is not built
 ([roadmaps/pete.md](../roadmaps/pete.md)).
 
 ## Decided by the owner, 2026-12-08
@@ -41,6 +41,24 @@ coach had stays (no invented data, the contract-aware and biometric-aware
 rules, the brief's 120–180 words). Durations are written as the SPA writes
 them, "2h 15m", whole minutes rounded half up (`fmt_minutes`, the twin of
 `formatDuration`).
+
+## Pete's tools
+
+Pete answers a question about the person's time by calling tools: small
+reads over their own data (projects, sessions, the score, patterns, a
+search), run by the chat loop inside the API. Each is defined once, in a
+registry (`coach/tools.py`), with the **doors** that offer it: Pete's chat
+loop, and the MCP server that will open the same tools to assistants outside
+LifePete. One definition serves both, so a tool added for one is there for
+the other and both answer with the same figures; a tool its door does not
+offer answers as unknown to whoever names it there.
+
+Pete calls his tools directly and never through the MCP server (decided by
+the owner, 2026-12-13). Going through it would send each call out to
+Anthropic and back to the API, hand a token over on every chat turn, put a
+beta in the chat's path and leave behind the chat loop's cap on tool calls
+per turn and its per-account budget, for nothing Pete lacks. Pete does not
+run outside the app, which is the one case MCP would be his way in.
 
 ## The character
 

@@ -107,8 +107,9 @@ server ships; the token page in Settings says it too, in a sentence.
    tools easy to manage is the one registry both doors read, not the
    transport, and Pete going through MCP would only add a network hop, a
    token sent on each turn and a beta to the chat path, while losing the
-   per-turn tool cap and budget the chat loop holds today. MCP becomes Pete's
-   way in only if Pete ever runs outside the API.
+   per-turn tool cap and budget the chat loop holds today. Pete does not
+   run outside the app, for now, which is the one case MCP would be his way
+   in.
 2. **Reads only** in the first cut; writes later, behind a scope of their own.
 3. **The data listed above**, without billing, an organisation's record,
    biometrics, calendar or coach memory, for now.
@@ -118,20 +119,20 @@ server ships; the token page in Settings says it too, in a sentence.
 
 ## Work
 
-1. **One tool registry.** Each tool once, in `coach/`: its name, description,
-   input schema, handler, and which doors offer it (Pete, MCP or both).
-   `chat.py` reads its tools from it; Pete's behaviour does not change.
-2. **The three new reads** in the registry, on both doors: the week against
+The tool registry shipped on 2026-12-13 (`coach/tools.py`; docs/pete.md,
+*Pete's tools*): every tool is defined once, with the doors that offer it.
+
+1. **The three new reads** in the registry, on both doors: the week against
    the goal or contract (the ledger's week), today (running timer, totals),
    and the nudges.
-3. **MCP tokens.** Created, named, listed with when each was last used, and
+2. **MCP tokens.** Created, named, listed with when each was last used, and
    revoked in Settings; stored hashed; the middleware lets one reach
    `/api/mcp` and nothing else. API, then the Settings page.
-4. **The server** at `/api/mcp`: Streamable HTTP with the `mcp` Python SDK,
+3. **The server** at `/api/mcp`: Streamable HTTP with the `mcp` Python SDK,
    stateless, rate-limited per token, serving the registry's MCP tools for
    the token's account.
-5. **Before it ships:** PRIVACY.md's section on outside assistants, the
+4. **Before it ships:** PRIVACY.md's section on outside assistants, the
    sentence on the token page, and how to add LifePete to Claude Code and
    Claude Desktop with a pasted token, checked against their current docs.
-6. **Later: OAuth 2.1** so claude.ai and Claude Desktop connect with a click;
+5. **Later: OAuth 2.1** so claude.ai and Claude Desktop connect with a click;
    then writes, behind their own scope.
