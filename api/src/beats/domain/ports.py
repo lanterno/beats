@@ -218,19 +218,20 @@ class ContractWeeksReader(Protocol):
     ) -> dict[str, ContractWeek]: ...
 
 
-class CoachContractReader(ContractWeeksReader, WeekExpectationReader, Protocol):
-    """Both of what the coach reads of a contract: the current weeks for the
-    day context, and each week's adjusted expectation for the pattern tool,
-    whose pacing and stale-project cards quote it as the Inbox's do.
-    `ContractService` is both."""
-
-
 class LedgerReader(Protocol):
     """A project's last `weeks` weeks as the project page reads them
     (`ContractService.ledger`): each week's goal, its expectation on a day
     job, and the hours worked, a running timer included."""
 
     async def ledger(self, project_id: str, weeks: int, tz: ZoneInfo) -> Ledger: ...
+
+
+class CoachContractReader(ContractWeeksReader, WeekExpectationReader, LedgerReader, Protocol):
+    """What the coach reads of the project page: the current weeks for the
+    day context, each week's adjusted expectation for the pattern tool,
+    whose pacing and stale-project cards quote it as the Inbox's do, and
+    the ledger's week for the week and nudge tools. `ContractService` is
+    all three, and nothing here writes."""
 
 
 class NudgeContractReader(ContractWeeksReader, LedgerReader, Protocol):

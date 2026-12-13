@@ -45,9 +45,10 @@ class CoachRepos:
     """The user-scoped repositories the coach reads.
 
     Each field names only what the coach reads: the project list, completed
-    beats (directly, and again through IntelligenceService), flow windows,
-    and of each day job's contract its current week and, through
-    IntelligenceService, a week's adjusted expectation. Typed by
+    beats (directly, and again through IntelligenceService), the open beat,
+    flow windows, and of the project page its ledger's week, each day job's
+    current week and, through IntelligenceService, a week's adjusted
+    expectation. Typed by
     protocol rather than by the Mongo classes that satisfy it, so the coach has
     no business knowing where the data lives and the tests' in-memory fakes are
     as valid here as the real thing.
@@ -57,6 +58,7 @@ class CoachRepos:
 
     project: ProjectLister
     beat: CompletedBeatReader
+    timer: RunningBeatReader
     flow: FlowWindowReader
     contracts: CoachContractReader
 
@@ -119,6 +121,7 @@ async def build_repos(user_id: str) -> CoachRepos:
     return CoachRepos(
         project=projects,
         beat=beats,
+        timer=beats,
         flow=MongoFlowWindowRepository(db.flow_windows, user_id=user_id),
         contracts=ContractService(
             project_repo=projects,

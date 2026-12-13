@@ -113,7 +113,8 @@ class _FakeProjectRepoForTools:
 
 
 class _FakeBeatRepoForTools:
-    """A fixed list of beats, satisfying CompletedBeatReader.
+    """A fixed list of beats, satisfying CompletedBeatReader and
+    RunningBeatReader: the beat without an end is the open one.
 
     `list_completed_in_range` is here for the contract rather than the tests —
     the coach reaches it only through IntelligenceService, which these tests
@@ -124,6 +125,9 @@ class _FakeBeatRepoForTools:
 
     async def list_all_completed(self):
         return [b for b in self._beats if b.end is not None]
+
+    async def get_active(self):
+        return next((b for b in self._beats if b.end is None), None)
 
     async def list_completed_in_range(self, start, end):
         return [b for b in self._beats if b.end is not None and start <= b.start.date() <= end]
@@ -223,6 +227,7 @@ def _fake_coach_repos(
     return CoachRepos(
         project=project_repo,
         beat=beat_repo,
+        timer=beat_repo,
         flow=_FakeFlowRepoForCoach(flow_windows or []),
         contracts=contracts
         or ContractService(
