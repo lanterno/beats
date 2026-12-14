@@ -61,11 +61,13 @@ from beats.infrastructure.repositories import (
     FitbitIntegrationRepository,
     GitHubIntegrationRepository,
     InsightsRepository,
+    McpTokenRepository,
     MongoCalendarIntegrationRepository,
     MongoDeviceRegistrationRepository,
     MongoFitbitIntegrationRepository,
     MongoGitHubIntegrationRepository,
     MongoInsightsRepository,
+    MongoMcpTokenRepository,
     MongoOuraIntegrationRepository,
     MongoPairingCodeRepository,
     MongoUserRepository,
@@ -570,6 +572,12 @@ PairingCodeRepoDep = Annotated[PairingCodeRepository, Depends(get_pairing_code_r
 DeviceRegistrationRepoDep = Annotated[
     DeviceRegistrationRepository, Depends(get_device_registration_repository)
 ]
+
+
+# Looked up by hash across all users, as device registrations are (docs/mcp.md).
+get_mcp_token_repository = _unscoped(MongoMcpTokenRepository, "mcp_tokens")
+
+McpTokenRepoDep = Annotated[McpTokenRepository, Depends(get_mcp_token_repository)]
 
 
 get_signal_summary_repository = _user_scoped(MongoSignalSummaryRepository, "signal_summaries")

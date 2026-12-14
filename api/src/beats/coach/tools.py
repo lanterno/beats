@@ -2,9 +2,9 @@
 
 Each tool is one `Tool`: its name, description and input schema, the async
 handler that answers it, and the doors that offer it. Pete's chat loop runs
-them in process (`tool_schemas("pete")`, `execute_tool`); the MCP server will
-serve the same registry to outside assistants (docs/pete.md, *Pete's tools*), so a tool
-added here is defined once for both and answers with the same figures.
+them in process (`tool_schemas("pete")`, `execute_tool`); the MCP server
+serves the same registry to outside assistants (docs/mcp.md), so a tool added
+here is defined once for both and answers with the same figures.
 """
 
 from __future__ import annotations

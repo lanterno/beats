@@ -570,6 +570,25 @@ class DeviceRegistration(BaseModel):
     revoked: bool = False
 
 
+class McpToken(BaseModel):
+    """A token an outside assistant presents to the MCP server (docs/mcp.md).
+
+    Only the SHA-256 of the token is kept; the token itself is shown once,
+    when it is made. It reaches `/api/mcp` and nothing else, and revoking it
+    deletes it. `last_used_on` is a date, not a time, as `User.last_seen_on`
+    is: when an assistant read is the person's business.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str | None = None
+    user_id: str
+    name: str
+    token_hash: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    last_used_on: date_type | None = None
+
+
 class GitHubIntegration(BaseModel):
     """A connected GitHub OAuth integration (per-user)."""
 

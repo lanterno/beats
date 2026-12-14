@@ -24,6 +24,7 @@ dependencies = [
     "python-multipart>=0.0.32",
     "slowapi>=0.1.10",
     "holidays>=0.107",
+    "mcp>=2.3.0",
 ]
 
 [dependency-groups]

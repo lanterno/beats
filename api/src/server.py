@@ -23,6 +23,8 @@ from beats.api.errors import (
     rate_limit_exceeded_handler,
     validation_exception_handler,
 )
+from beats.api.mcp_server import mcp_sessions
+from beats.api.mcp_server import router as mcp_router
 from beats.api.middleware import IdempotencyMiddleware, ensure_mutation_log_indexes
 from beats.api.routers.absences import router as absences_router
 from beats.api.routers.account import router as account_router
@@ -42,6 +44,7 @@ from beats.api.routers.export import router as export_router
 from beats.api.routers.fitbit import router as fitbit_router
 from beats.api.routers.github import router as github_router
 from beats.api.routers.intelligence import router as intelligence_router
+from beats.api.routers.mcp_tokens import router as mcp_tokens_router
 from beats.api.routers.meta import router as meta_router
 from beats.api.routers.organisations import router as organisations_router
 from beats.api.routers.oura import router as oura_router
@@ -53,6 +56,7 @@ from beats.api.routers.sso import router as sso_router
 from beats.api.routers.timer import router as timer_router
 from beats.api.routers.webhooks import router as webhooks_router
 from beats.auth import account_access, device_access
+from beats.auth.mcp_tokens import MCP_TOKEN_PREFIX, hash_token, is_mcp_path
 from beats.auth.session import session_id_of
 from beats.domain.accounts import suspension_detail
 from beats.domain.exceptions import DomainException
@@ -66,7 +70,10 @@ from beats.infrastructure.migrations import (
     migrate_project_kinds,
 )
 from beats.infrastructure.plan_migration import move_sunday_plans_to_monday
-from beats.infrastructure.repositories import MongoDeviceRegistrationRepository
+from beats.infrastructure.repositories import (
+    MongoDeviceRegistrationRepository,
+    MongoMcpTokenRepository,
+)
 from beats.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -202,7 +209,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # log and write the rest down as the member's.
     await mark_entered_adjustments(Database.get_db())
     await ensure_mutation_log_indexes()
-    yield
+    # The MCP server's transport (docs/mcp.md), for as long as the app runs.
+    async with mcp_sessions(app):
+        yield
     # Shutdown: Disconnect from database
     logger.info("Disconnecting from database...")
     await Database.disconnect()
@@ -254,6 +263,47 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         )
         account_access.note_seen(user_id, today)
 
+    async def _mcp_token(self, request: Request, call_next: Callable, token: str) -> Response:
+        """An outside assistant's token (docs/mcp.md): found by its hash,
+        refused for a suspended or erased account as the other branches
+        refuse, and let through to `/api/mcp` and nowhere else. Not cached:
+        an assistant calls a few times a question, and a revoked token must
+        stop at once."""
+        db = Database.get_db()
+        repo = MongoMcpTokenRepository(db.mcp_tokens)
+        stored = await repo.get_by_hash(hash_token(token))
+        if stored is None or stored.id is None:
+            return error_envelope(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or revoked assistant token",
+                code="INVALID_TOKEN",
+            )
+        access = await account_access.resolve(db, stored.user_id)
+        if not access.exists:
+            return error_envelope(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or revoked assistant token",
+                code="INVALID_TOKEN",
+            )
+        if access.suspended:
+            return error_envelope(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=suspension_detail(access.suspended_kind, access.suspended_at),
+                code="ACCOUNT_SUSPENDED",
+            )
+        if not is_mcp_path(request.url.path):
+            return error_envelope(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="An assistant token reaches the MCP server only",
+                code="MCP_PATH_FORBIDDEN",
+            )
+        await repo.stamp_used(stored.id, datetime.now(UTC).date())
+        await self._stamp_last_seen(stored.user_id, access)
+        await platform_controls.resolve(db)
+        request.state.user_id = stored.user_id
+        request.state.mcp_token_id = stored.id
+        return await call_next(request)
+
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         # Allow OPTIONS requests (CORS preflight) to pass through
         if request.method == "OPTIONS":
@@ -265,6 +315,17 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
             token = auth_header[7:]
+            if token.startswith(MCP_TOKEN_PREFIX):
+                return await self._mcp_token(request, call_next, token)
+            # The MCP server takes its own tokens and nothing else: a session
+            # would work, but then what an assistant reads would not be on the
+            # token page the person revokes it from.
+            if is_mcp_path(request.url.path):
+                return error_envelope(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="The MCP server takes an assistant token from Settings",
+                    code="MCP_TOKEN_REQUIRED",
+                )
             session_manager = get_session_manager()
 
             # Try session token first
@@ -435,6 +496,7 @@ async def domain_exception_handler(request: Request, exc: DomainException):
 app.include_router(auth_router)
 app.include_router(sso_router)
 app.include_router(account_router)
+app.include_router(mcp_tokens_router)
 app.include_router(projects_router)
 app.include_router(absences_router)
 app.include_router(adjustments_router)
@@ -459,6 +521,7 @@ app.include_router(signals_router)
 app.include_router(biometrics_router)
 app.include_router(fitbit_router)
 app.include_router(oura_router)
+app.include_router(mcp_router)
 
 # Idempotency runs INSIDE authentication (it needs request.state.user_id), so
 # it is added to the stack first — add_middleware wraps from inside out.

@@ -25,6 +25,7 @@ from beats.domain.models import (
     DeviceRegistration,
     FitbitIntegration,
     GitHubIntegration,
+    McpToken,
     OuraIntegration,
     PairingCode,
     SSOFlow,
@@ -495,4 +496,56 @@ class MongoDeviceRegistrationRepository(DeviceRegistrationRepository):
                 "$or": [{"last_seen": None}, {"last_seen": {"$lt": day_start}}],
             },
             {"$set": {"last_seen": now}},
+        )
+
+
+class McpTokenRepository(Protocol):
+    async def create(self, token: McpToken) -> McpToken: ...
+    async def get_by_hash(self, token_hash: str) -> McpToken | None: ...
+    async def list_by_user(self, user_id: str) -> list[McpToken]: ...
+    async def count_by_user(self, user_id: str) -> int: ...
+    async def delete(self, token_id: str, user_id: str) -> bool: ...
+    async def stamp_used(self, token_id: str, today: date) -> None: ...
+
+
+class MongoMcpTokenRepository(McpTokenRepository):
+    """Not user-scoped, as device registrations are not: the middleware
+    resolves a presented token by its hash before its owner is known. Every
+    write that a person makes names their `user_id` as well as the token."""
+
+    def __init__(self, collection: AsyncCollection):
+        self.collection = collection
+
+    @staticmethod
+    def _model(doc: dict[str, Any]) -> McpToken:
+        return McpToken(**serialize_from_document(doc))
+
+    async def create(self, token: McpToken) -> McpToken:
+        data = serialize_to_document(token.model_dump(mode="json", exclude_none=True))
+        result = await self.collection.insert_one(data)
+        return self._model({**data, "_id": result.inserted_id})
+
+    async def get_by_hash(self, token_hash: str) -> McpToken | None:
+        doc = await self.collection.find_one({"token_hash": token_hash})
+        return self._model(doc) if doc else None
+
+    async def list_by_user(self, user_id: str) -> list[McpToken]:
+        docs = await self.collection.find({"user_id": user_id}).sort("created_at", 1).to_list(None)
+        return [self._model(doc) for doc in docs]
+
+    async def count_by_user(self, user_id: str) -> int:
+        return await self.collection.count_documents({"user_id": user_id})
+
+    async def delete(self, token_id: str, user_id: str) -> bool:
+        if not ObjectId.is_valid(token_id):
+            return False
+        result = await self.collection.delete_one({"_id": ObjectId(token_id), "user_id": user_id})
+        return result.deleted_count > 0
+
+    async def stamp_used(self, token_id: str, today: date) -> None:
+        """Write today onto `last_used_on`, conditionally, so a token in use
+        costs one write a day however many calls it makes."""
+        await self.collection.update_one(
+            {"_id": ObjectId(token_id), "last_used_on": {"$ne": today.isoformat()}},
+            {"$set": {"last_used_on": today.isoformat()}},
         )
