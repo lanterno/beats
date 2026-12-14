@@ -43,7 +43,7 @@ class TestToolsDispatch:
         assert "non_existent_tool" in result
 
     async def test_a_tool_is_reached_only_through_a_door_that_offers_it(self, monkeypatch):
-        """The door is the boundary the MCP server will rest on: an outside
+        """The door is the boundary the MCP server rests on: an outside
         assistant naming a tool only Pete is offered gets the unknown-tool
         answer, and its handler never runs."""
         ran: list[str] = []
