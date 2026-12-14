@@ -122,7 +122,7 @@ visitors after a quiet spell to wait for a cold start. Capacity says how much of
   the database are `beats` (CLAUDE.md, *The product name*). A launch post
   naming one and linking the other needs a sentence saying they are the same.
   The name is a play on "life beats", with Pete the product's AI assistant
-  and mascot (roadmaps/pete.md). The owner is weighing a new name altogether
+  and mascot (docs/pete.md). The owner is weighing a new name altogether
   (2026-12-08, still open after Pete was explained), so the launch post
   waits for that answer: a launch is the one moment a name gets attention,
   and spending it on a name about to change wastes it.

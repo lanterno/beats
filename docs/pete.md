@@ -6,8 +6,8 @@ grown a name, a face and a voice: the chat, the morning brief and the
 weekly memory under `api/src/beats/coach/` are his, and so are the nudges
 he raises without being asked. Code keeps saying `coach` (routes, modules,
 collections, the SSE protocol, error codes), as it keeps saying `beats`:
-those are build identifiers. The MCP server that opens his tools to outside assistants is not built
-([roadmaps/pete.md](../roadmaps/pete.md)).
+those are build identifiers. The MCP server opens his tools to outside
+assistants ([docs/mcp.md](mcp.md)).
 
 ## Decided by the owner, 2026-12-08
 
@@ -52,8 +52,8 @@ API. The week and the nudges are the project page's figures, read the way
 the nudges read them, so the chat, the page and a notification never
 disagree. Each is defined once, in a
 registry (`coach/tools.py`), with the **doors** that offer it: Pete's chat
-loop, and the MCP server that will open the same tools to assistants outside
-LifePete. One definition serves both, so a tool added for one is there for
+loop, and the MCP server that opens the same tools to assistants outside
+LifePete ([docs/mcp.md](mcp.md)). One definition serves both, so a tool added for one is there for
 the other and both answer with the same figures; a tool its door does not
 offer answers as unknown to whoever names it there.
 

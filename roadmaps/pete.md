@@ -1,136 +1,67 @@
-# Pete: the MCP server
+# Pete: the MCP server's next steps
 
-Pete, the assistant and mascot, is built: his name, voice, drawings and
-nudges are in [docs/pete.md](../docs/pete.md). What the owner decided on
-2026-12-08 and left for after the rest is **an MCP server for LifePete that
-Pete talks to** (decision 5). This file is its design, drafted 2026-12-13
-and decided by the owner the same day (*Decided*, below); nothing of it is
-built yet.
+Pete is built ([docs/pete.md](../docs/pete.md)), and so is the MCP server's
+first cut, shipped 2026-12-15 ([docs/mcp.md](../docs/mcp.md)): reads only,
+over a token the person pastes into their assistant. The owner decided on
+2026-12-13 to leave two things for later, and they are this file: **OAuth**
+and **writes**. Neither is started, and nothing blocks either but deciding to
+build it.
 
-## What it is for
+## What not to redo
 
-The Model Context Protocol is how an assistant reaches a service's tools
-and data through one standard door. A LifePete MCP server lets an assistant
-the person already uses (Claude Desktop, claude.ai, Claude Code, an editor's
-assistant) ask "how is my week against the contract?" or "what did I work on
-for Acme last Tuesday?" and get LifePete's own figures, and lets Pete's tools
-be written once.
+- Pete still calls his tools in process, never through the server (decision 1
+  in docs/mcp.md). Neither step below changes that.
+- A tool is added once, to the registry (`coach/tools.py`), with the doors
+  that offer it. A write offered to Pete is not thereby offered to outside
+  assistants: give it the `pete` door only until its MCP scope exists.
+- The token stays the only key to `/api/mcp`. OAuth adds a second way to
+  obtain one, not a second kind of credential at the route.
 
-## The recommendation: one set of tools, two doors
+## OAuth 2.1
 
-Pete keeps running his tools **inside the API**, as he does now
-(`coach/chat.py` calls `coach/tools.py` in process), and the MCP server is a
-second door onto **the same tool code**, for assistants outside LifePete.
-"Pete talks to it" then means Pete and the server share one registry of
-tools: a tool added for one is there for the other, and both answer with the
-same figures.
+**What the build found, 2026-12-15:** the roadmap assumed claude.ai and
+Claude Desktop take only OAuth. They take a pasted API key too, sent as
+`Authorization: Bearer`, which is how they connect today. OAuth is therefore
+not what lets claude.ai in. It is still worth building for two reasons:
 
-Pete does **not** reach his own API through the MCP connector, though the
-Messages API can (beta `mcp-client-2025-11-20`: `mcp_servers` with a URL and
-an `authorization_token`, plus an `mcp_toolset` entry in `tools`). That route
-would have Anthropic's servers call `api.lifepete.com` back for every tool
-call Pete makes: a round trip out and back per tool, a public URL and a
-per-user token handed to a third party on every chat turn, and a beta in the
-path of a feature that works today. The connector earns its place for a
-server LifePete does not run, not for its own.
+- **An organisation's connector.** A Team or Enterprise owner who adds a
+  connector with an API key gives every member that one key, which here means
+  one person's hours (docs/mcp.md tells people to add it for themselves only).
+  With OAuth each member signs in as themselves, and LifePete can be offered
+  to a whole organisation.
+- **No token to copy.** The person signs in to LifePete in a browser and
+  approves the assistant, and the token is minted by that flow, held by the
+  client and refreshed. Nothing pasted, so nothing to leak from a config file.
 
-## What it exposes
+Shape: LifePete as its own authorization server (authorization code with
+PKCE, which `/api/auth/sso` already does as a client), a consent page in the
+SPA that names the assistant and what it will read, and the protected-resource
+metadata the protocol asks for on a 401. Claude offers its own client
+(CIMD), dynamic registration (DCR) or a client the server issues. Supporting
+CIMD alone may be enough, and is the least to run. Check the clients'
+documentation again before choosing. Tokens minted this way should appear in
+the same Settings list as pasted ones, and be revoked the same way.
 
-**First cut: reads only, the person's own data, the figures LifePete already
-shows.** The tools are the coach's five (`get_projects`, `get_beats`,
-`get_productivity_score`, `get_patterns`, `search_beats`) plus:
+## Writes
 
-- **the week against the goal or contract**: the project page's ledger week
-  (hours, goal, a day job's expected hours and balance, by-Sunday);
-- **today**: what is running now and today's totals;
-- **Pete's nudges**: what `GET /api/coach/nudges` would say now.
+Starting and stopping the timer, logging a session, editing a note. MCP lets
+a client ask the person before a call runs, but whether it asks is the
+client's choice, so a write is safe to expose only once the server itself can
+refuse what the person did not mean. Needs:
 
-Each answers in the words and units the apps use (`fmt_minutes`, the
-ledger's rounding), so an outside assistant quotes the same figure the
-project page shows.
-
-**Not in the first cut:**
-
-- **Writes.** Starting and stopping the timer, logging a session, editing a
-  note. MCP lets a client ask the person before a call runs, but whether it
-  does is the client's choice, not LifePete's; a write is safe to expose
-  only once the server itself can refuse what the person did not mean. A
-  later step, behind its own scope.
-- **Billing and clients**: rates and amounts, which no device token
-  reaches today either (`DEVICE_ALLOWED_PREFIXES`).
-- **An organisation's record**: anything of other members, and the
-  employer's side of employment. The person's own hours on an organisation's
-  project are theirs and are included, as the coach reads them.
-- **Biometrics, calendar, coach memory**: off unless a later decision turns
-  them on, since they are the most personal data LifePete holds and an
-  outside assistant sends what it reads to its own model.
-
-## How it authenticates
-
-A **token of its own**, never a session and never a device token. The
-person creates it in Settings, names it ("Claude Desktop"), sees when it was
-last used and revokes it; it is stored hashed, as device tokens are, and the
-middleware gives it one prefix, `/api/mcp`, and nothing else. A device token
-reaches routes the MCP server should not (`/api/timer` writes), and a
-session reaches everything.
-
-Two ways an assistant can present it:
-
-1. **A pasted bearer token**, which Claude Code and most editors' clients
-   take in their config. Enough for the first cut, and nothing more to run.
-2. **OAuth 2.1**, which claude.ai's and Claude Desktop's remote connectors
-   expect: the person signs in to LifePete in a browser and approves the
-   assistant, and the token is minted by that flow. More to build (an
-   authorization server, dynamic client registration, consent), and the
-   step that makes "Add LifePete" a click. Whether the current clients take
-   a pasted token is to be checked against their docs before the build.
-
-## Where it runs
-
-**In the API, mounted at `/api/mcp`** on `api.lifepete.com`, as the
-protocol's Streamable HTTP transport, with the official Python SDK (`mcp`,
-a new dependency). Not on the operator deployment, which never holds user
-content. Rate-limited per token like the other public reads. It is stateless
-over HTTP, so Cloud Run's scaling needs nothing new.
-
-## Privacy
-
-What an outside assistant reads leaves LifePete for that assistant's
-provider, under the person's own account and terms there, not LifePete's.
-PRIVACY.md gains a section saying so, and what the tools return, before the
-server ships; the token page in Settings says it too, in a sentence.
-
-## Decided by the owner, 2026-12-13
-
-1. **One set of tools, two doors.** Pete keeps calling his tools in process;
-   the MCP server opens the same tools to outside assistants. What makes the
-   tools easy to manage is the one registry both doors read, not the
-   transport, and Pete going through MCP would only add a network hop, a
-   token sent on each turn and a beta to the chat path, while losing the
-   per-turn tool cap and budget the chat loop holds today. Pete does not
-   run outside the app, for now, which is the one case MCP would be his way
-   in.
-2. **Reads only** in the first cut; writes later, behind a scope of their own.
-3. **The data listed above**, without billing, an organisation's record,
-   biometrics, calendar or coach memory, for now.
-4. **A pasted bearer token first**; OAuth, for claude.ai's and Claude
-   Desktop's one-click connectors, is a later step.
-5. **Every account**, for now.
+- **a scope on the token**, chosen when it is made (reads, or reads and
+  writes), checked by the server and shown in the Settings list;
+- **each write tool marked** (`readOnlyHint: false`, and `destructiveHint` on
+  anything that removes), with every refusal the HTTP route gives (the
+  approved-month lock, an organisation's fields, a running timer) kept;
+- **the no-free-text rule** (the app takes no free-text input on create, as
+  `api/src/beats/api/schemas.py` says beside the beat models): an assistant
+  writing a note is still free text, which is a decision to make before a
+  note-writing tool exists.
 
 ## Work
 
-The tool registry shipped on 2026-12-13 (`coach/tools.py`; docs/pete.md,
-*Pete's tools*): every tool is defined once, with the doors that offer it,
-and the first cut's eight reads are in it, on both doors.
-
-1. **MCP tokens.** Created, named, listed with when each was last used, and
-   revoked in Settings; stored hashed; the middleware lets one reach
-   `/api/mcp` and nothing else. API, then the Settings page.
-2. **The server** at `/api/mcp`: Streamable HTTP with the `mcp` Python SDK,
-   stateless, rate-limited per token, serving the registry's MCP tools for
-   the token's account.
-3. **Before it ships:** PRIVACY.md's section on outside assistants, the
-   sentence on the token page, and how to add LifePete to Claude Code and
-   Claude Desktop with a pasted token, checked against their current docs.
-4. **Later: OAuth 2.1** so claude.ai and Claude Desktop connect with a click;
-   then writes, behind their own scope.
+1. OAuth 2.1, as above: authorization server, consent page,
+   protected-resource metadata, the Settings list showing what OAuth minted.
+2. A write scope on the token, then the timer's start and stop as the first
+   writes, behind it.

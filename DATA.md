@@ -240,6 +240,10 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   pairing, created-at, whether it is revoked, and when it last authenticated
   (`last_seen`, written at most once a day)
 - **Wall clock pairing**: device id, pairing token, last heartbeat, favorites, weekly bars
+- **Assistant tokens** (`mcp_tokens`): for each token you make in Settings → Integrations
+  for an outside assistant, the name you gave it, the SHA-256 of the token (never the token
+  itself), when it was made, and the day it was last used (a date, written at most once a
+  day). Revoking one deletes it.
 
 ### Short-lived records
 
