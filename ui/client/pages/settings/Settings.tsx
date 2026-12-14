@@ -30,6 +30,7 @@ import {
 } from "@/shared/lib";
 import { sessionToken } from "@/shared/session";
 import { Button, buttonVariants, Panel, type TabItem, TabPanel, Tabs } from "@/shared/ui";
+import { AssistantsSection } from "./AssistantsSection";
 import { CalendarSection } from "./CalendarSection";
 import { CoachUsage } from "./CoachUsage";
 import { CodeBlock } from "./CodeBlock";
@@ -258,6 +259,7 @@ export default function Settings() {
 					<OuraSection />
 				</div>
 				<WebhooksSection />
+				<AssistantsSection />
 			</TabPanel>
 
 			<TabPanel value="daemon" current={tab}>

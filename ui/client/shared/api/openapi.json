@@ -4480,6 +4480,100 @@
         "title": "ManagedContractResponse",
         "type": "object"
       },
+      "McpTokenCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "McpTokenCreate",
+        "type": "object"
+      },
+      "McpTokenCreated": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used On"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_on",
+          "token"
+        ],
+        "title": "McpTokenCreated",
+        "type": "object"
+      },
+      "McpTokenInfo": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used On"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_on"
+        ],
+        "title": "McpTokenInfo",
+        "type": "object"
+      },
       "MemberBalanceResponse": {
         "properties": {
           "adjusted": {
@@ -8368,6 +8462,108 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/mcp-tokens": {
+      "get": {
+        "description": "The account's tokens, oldest first, with when each was last used.",
+        "operationId": "list_mcp_tokens_api_account_mcp_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/McpTokenInfo"
+                  },
+                  "title": "Response List Mcp Tokens Api Account Mcp Tokens Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Mcp Tokens",
+        "tags": [
+          "account"
+        ]
+      },
+      "post": {
+        "description": "Make a token for one assistant. The response is the only place the\ntoken is ever shown.",
+        "operationId": "create_mcp_token_api_account_mcp_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpTokenCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Mcp Token",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/mcp-tokens/{token_id}": {
+      "delete": {
+        "description": "Revoke a token: it is deleted, and the next call that presents it is\nrefused. Nothing caches a token's verdict, so this holds at once.",
+        "operationId": "revoke_mcp_token_api_account_mcp_tokens__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Mcp Token",
         "tags": [
           "account"
         ]
