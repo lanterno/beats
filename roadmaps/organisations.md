@@ -276,8 +276,9 @@ fix.
 
 - No live presence, ever: the record carries no `running` flag (decision 2).
 - The API sends no email, and the invitations list carries no token
-  (decision 11). The one narrow revisit, a verification message and never
-  an invitation or a reminder, is [account-emails.md](account-emails.md)'s.
+  (decision 11). The one revisit is [sign-in.md](sign-in.md)'s, asked for by
+  the owner on 2026-12-15: sign-in codes, address checks and security
+  notices, and never an invitation or a reminder.
 - An approved month refuses edits until a recorded reopen (decision 23).
 - A merge never changes a stamp (decision 28). Closing is notice, and
   deletion hands back before it wipes (decision 29). Retention has a

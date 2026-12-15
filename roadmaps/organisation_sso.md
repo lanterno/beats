@@ -132,7 +132,9 @@ which provider made the account: not the door of any one sign-in, but
 close to it, and it is exactly what this design must not lean on. Decide
 before the build whether the organisation is shown the account's name
 alone for such an account, or an address with no provider in it. Found
-2026-11-15 while checking PRIVACY.md against the code (#480).
+2026-11-15 while checking PRIVACY.md against the code (#480). *(Step 2 of
+[sign-in.md](sign-in.md) takes the provider out of that address. The copy on a
+membership already made stays as it is.)*
 
 ---
 

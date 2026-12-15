@@ -193,8 +193,8 @@ job, not a task the request leaves behind.
   release that adds it"* — and the same words should hold here.
 - **The API still sends no email** (decision 11 in
   [docs/organisations.md](../docs/organisations.md)). Push is not email,
-  and this is not the thing that revisits that rule; verification for
-  [account-emails.md](account-emails.md) is.
+  and this is not the thing that revisits that rule; signing in by email is
+  ([sign-in.md](sign-in.md)), for codes and security notices alone.
 - **Off must be a real default for anyone who wants it**, including off
   entirely. A product whose pitch is that it is not surveillance does not
   get to be the app that cannot stop buzzing.

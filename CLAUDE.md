@@ -58,7 +58,8 @@ mounted only by a second deployment behind IAP, which also serves a UI of its
 own; operational metadata, never user content), the
 public status page ([docs/status-page.md](docs/status-page.md)),
 several verified addresses on an account
-([roadmaps/account-emails.md](roadmaps/account-emails.md)), server push
+([roadmaps/account-emails.md](roadmaps/account-emails.md), built by the plan for signing
+in by email and social accounts, [roadmaps/sign-in.md](roadmaps/sign-in.md)), server push
 ([roadmaps/server-push.md](roadmaps/server-push.md)) and collecting the
 per-seat price ([roadmaps/subscriptions.md](roadmaps/subscriptions.md)).
 [roadmaps/README.md](roadmaps/README.md) indexes them.
