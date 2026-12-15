@@ -33,6 +33,7 @@ import SsoCallback from "@/pages/sso-callback";
 import { Status } from "@/pages/status/Status";
 import { config } from "@/shared/config";
 import { leaveLanding, rememberReturnTo, takeReturnTo, useSuspensionNotice } from "@/shared/lib";
+import { sessionAccountId } from "@/shared/session";
 import { Toaster, TooltipProvider } from "@/shared/ui";
 import { StatusBanner } from "@/shared/ui/status-banner";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -67,6 +68,11 @@ function SuspendedNotice({ detail }: { detail: string }) {
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
 	const { isAuthenticated, isLoading } = useAuth();
 	const location = useLocation();
+	const account = useRef<string | null>(null);
+
+	useEffect(() => {
+		if (isAuthenticated) account.current = sessionAccountId();
+	}, [isAuthenticated]);
 
 	if (isLoading) {
 		return (
@@ -79,7 +85,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 	if (!isAuthenticated) {
 		// Kept for after sign-in: an invite URL or a project link opened while
 		// signed out must not be lost on the way to the homepage.
-		rememberReturnTo(location.pathname + location.search);
+		rememberReturnTo(location.pathname + location.search, account.current);
 		return <Navigate to="/" replace />;
 	}
 

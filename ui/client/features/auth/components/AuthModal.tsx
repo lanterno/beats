@@ -5,10 +5,8 @@ import {
 } from "@simplewebauthn/browser";
 import { KeyRound, X } from "lucide-react";
 import { type SyntheticEvent, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
-import { describeError } from "@/shared/api";
+import { ApiError, describeError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
-import { leaveLanding } from "@/shared/lib";
 import { BrandMark, Button } from "@/shared/ui";
 import {
 	getCurrentUser,
@@ -33,8 +31,6 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ open, onClose, initialMode = "login" }: AuthModalProps) {
-	const navigate = useNavigate();
-
 	const [mode, setMode] = useState<AuthMode>(initialMode);
 	const [error, setError] = useState<string | null>(null);
 	const [isProcessing, setIsProcessing] = useState(false);
@@ -100,6 +96,16 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 
 	if (!open) return null;
 
+	// Where to next is the landing route's to say (`HomeOrDashboard`), which sees
+	// the session begin: it knows what the visitor came for, an invitation say,
+	// and a second navigation from here would take them away from it.
+	const signIn = (token: string) => {
+		setSessionToken(token);
+		getCurrentUser()
+			.then((u) => setUser({ email: u.email, displayName: u.display_name }))
+			.catch(() => {});
+	};
+
 	const handleEmailSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		setError(null);
@@ -120,22 +126,20 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 		if (!registrationOptions) return;
 		setError(null);
 		setIsProcessing(true);
+		let sent = false;
 
 		try {
 			const credential = await startRegistration({
 				optionsJSON: registrationOptions.options,
 			});
 
+			sent = true;
 			const result = await verifyRegistration(credential, deviceName());
 
 			if (result.verified) {
-				setSessionToken(result.token);
-				// Waited for: leaving may replace the document.
-				await rememberOwnPasskey(credential.id);
-				getCurrentUser()
-					.then((u) => setUser({ email: u.email, displayName: u.display_name }))
-					.catch(() => {});
-				leaveLanding("/app", navigate);
+				// First, and waited for: signing in leaves the page.
+				await rememberOwnPasskey(credential.id, result.token);
+				signIn(result.token);
 			} else {
 				setError("Registration failed. Please try again.");
 			}
@@ -146,6 +150,18 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 			// is empty here anyway).
 			if (err instanceof Error && err.name === "NotAllowedError") {
 				setError("Registration was cancelled or timed out.");
+			} else if (sent) {
+				// Never these options twice. A device keeps one passkey for an
+				// account here, so a second would replace the first, which the API
+				// may have kept although its answer was lost.
+				setRegistrationOptions(null);
+				const refused = err instanceof ApiError && err.statusCode < 500;
+				setMode(refused ? "register-email" : "login");
+				setError(
+					refused
+						? describeError(err, "Registration failed. Please try again.")
+						: "The answer got lost, so your account may be there already. Try signing in with the passkey you just made.",
+				);
 			} else {
 				setError(describeError(err, "Registration failed. Please try again."));
 			}
@@ -164,11 +180,7 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 			const result = await verifyLogin(credential);
 
 			if (result.verified) {
-				setSessionToken(result.token);
-				getCurrentUser()
-					.then((u) => setUser({ email: u.email, displayName: u.display_name }))
-					.catch(() => {});
-				leaveLanding("/app", navigate);
+				signIn(result.token);
 			} else {
 				setError("Authentication failed. Please try again.");
 			}
@@ -284,7 +296,7 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 									size="lg"
 									disabled={isProcessing || !email}
 								>
-									{isProcessing ? "Creating account..." : "Continue"}
+									{isProcessing ? "One moment..." : "Continue"}
 								</Button>
 							</form>
 						)}
@@ -293,8 +305,8 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 						{mode === "register-passkey" && (
 							<div className="space-y-4">
 								<p className="text-sm text-muted-foreground text-center">
-									Account created for <span className="text-foreground font-medium">{email}</span>.
-									Now set up your passkey.
+									One more step for <span className="text-foreground font-medium">{email}</span>: a
+									passkey to sign in with.
 								</p>
 								<Button
 									className="w-full"

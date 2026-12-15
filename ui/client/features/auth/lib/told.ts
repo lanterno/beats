@@ -8,7 +8,7 @@
  * moment it was added: whoever adds a passkey chooses its credential id, so a
  * stranger could take one away and add their own under an id that is known here.
  */
-import { sessionAccountId } from "@/shared/session";
+import { accountIdOf, sessionAccountId } from "@/shared/session";
 import { listCredentials } from "../api/authApi";
 
 export type AccessKind = "assistant" | "passkey" | "link";
@@ -63,22 +63,29 @@ export function readOwn(kind: AccessKind, account: string): string[] {
  * news to them. A browser that remembers none of the kind yet keeps it apart,
  * since one id alone would make news of every other they have.
  */
-export function rememberOwn(kind: AccessKind, id: string): void {
-	const account = sessionAccountId();
+export function rememberOwn(kind: AccessKind, id: string, account = sessionAccountId()): void {
 	if (!account) return;
 	const told = readTold(kind, account);
 	if (told) writeTold(kind, account, [...told, id]);
 	else write(ownKeyFor(kind, account), [...readOwn(kind, account), id]);
 }
 
+/** How long signing in waits for the list. */
+const LIST_PATIENCE_MS = 3000;
+
 /**
  * The same for a passkey just registered here, which the API answers for without
- * saying when: the list is read for that. If it can't be, they are told of it.
+ * saying when: the list is read for that. If it can't be, or not soon, they are
+ * told of it. `token` is a new account's, before it is signed in to.
  */
-export async function rememberOwnPasskey(credentialId: string): Promise<void> {
-	const passkeys = await listCredentials().catch(() => []);
+export async function rememberOwnPasskey(credentialId: string, token?: string): Promise<void> {
+	const passkeys = await Promise.race([
+		listCredentials(token).catch(() => []),
+		new Promise<[]>((resolve) => setTimeout(resolve, LIST_PATIENCE_MS, [])),
+	]);
 	const own = passkeys.find((p) => p.id === credentialId);
-	if (own) rememberOwn("passkey", own.created_at);
+	if (!own) return;
+	rememberOwn("passkey", own.created_at, token ? accountIdOf(token) : sessionAccountId());
 }
 
 /** Calls back when this tab or another remembers more for the account. */

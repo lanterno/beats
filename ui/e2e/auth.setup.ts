@@ -5,9 +5,9 @@ import { test as setup } from "@playwright/test";
  * Signs the suite in before anything else runs.
  *
  * The specs below all live behind `ProtectedRoute`, which needs a session token
- * in localStorage. Sessions normally come from a WebAuthn passkey ceremony that
- * a headless browser cannot perform, so the token is minted by the API's own
- * SessionManager — `api/scripts/e2e_session.py` — and planted here.
+ * in localStorage. It is minted by the API's own SessionManager —
+ * `api/scripts/e2e_session.py`, which seeds the account too — and planted here;
+ * the passkey ceremony that normally issues one is `signing-up.spec.ts`'s.
  *
  * The application is untouched by this: the token is an ordinary session, and
  * everything downstream validates it exactly as it would a real one.

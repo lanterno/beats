@@ -6,6 +6,7 @@ import type {
 	PublicKeyCredentialCreationOptionsJSON,
 	PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
+import { ApiError } from "@/shared/api";
 import { config } from "@/shared/config";
 import { deviceName } from "../lib/deviceName";
 import { clearSessionToken, getSessionToken, setSessionToken } from "../stores/authStore";
@@ -71,23 +72,23 @@ export interface SSOComplete {
 
 const AUTH_BASE = `${config.apiBaseUrl}/api/auth`;
 
+/** What the API said no with, for a caller that has to tell it from no answer. */
+async function refusal(response: Response, path: string): Promise<ApiError> {
+	const error = await response.json().catch(() => ({}));
+	return new ApiError(response.status, error.detail || `Request to ${path} failed`, error.code);
+}
+
 async function authPost<T>(path: string, body?: unknown): Promise<T> {
 	const init: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" } };
 	if (body !== undefined) init.body = JSON.stringify(body);
 	const response = await fetch(`${AUTH_BASE}${path}`, init);
-	if (!response.ok) {
-		const error = await response.json().catch(() => ({}));
-		throw new Error(error.detail || `Request to ${path} failed`);
-	}
+	if (!response.ok) throw await refusal(response, path);
 	return response.json();
 }
 
 async function authGet<T>(path: string): Promise<T> {
 	const response = await fetch(`${AUTH_BASE}${path}`);
-	if (!response.ok) {
-		const error = await response.json().catch(() => ({}));
-		throw new Error(error.detail || `Request to ${path} failed`);
-	}
+	if (!response.ok) throw await refusal(response, path);
 	return response.json();
 }
 
@@ -235,9 +236,13 @@ export interface CredentialInfo {
 	created_at: string;
 }
 
-export async function listCredentials(): Promise<CredentialInfo[]> {
+/** `token` is for an account just made, before it is the one signed in. */
+export async function listCredentials(token?: string): Promise<CredentialInfo[]> {
 	const { get } = await import("@/shared/api");
-	return get<CredentialInfo[]>("/api/account/credentials");
+	return get<CredentialInfo[]>(
+		"/api/account/credentials",
+		token ? { Authorization: `Bearer ${token}` } : undefined,
+	);
 }
 
 /**

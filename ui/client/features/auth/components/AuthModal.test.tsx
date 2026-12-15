@@ -13,12 +13,6 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const navigate = vi.fn();
-vi.mock("react-router", async () => {
-	const actual = await vi.importActual<typeof import("react-router")>("react-router");
-	return { ...actual, useNavigate: () => navigate };
-});
-
 vi.mock("@simplewebauthn/browser", () => ({
 	browserSupportsWebAuthn: vi.fn(() => true),
 	startRegistration: vi.fn(),
@@ -48,8 +42,8 @@ import {
 	startAuthentication,
 	startRegistration,
 } from "@simplewebauthn/browser";
+import { ApiError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
-import { provideSession } from "@/shared/session";
 import {
 	getLoginOptions,
 	getSsoProviders,
@@ -127,7 +121,7 @@ describe("AuthModal", () => {
 	});
 
 	describe("login flow", () => {
-		it("calls verifyLogin and navigates to /app on success", async () => {
+		it("signs in with what verifyLogin answers", async () => {
 			(getLoginOptions as ReturnType<typeof vi.fn>).mockResolvedValue({
 				options: { challenge: "x" },
 			});
@@ -143,7 +137,6 @@ describe("AuthModal", () => {
 			// Wait for the side effects to settle.
 			await vi.waitFor(() => {
 				expect(setSessionToken).toHaveBeenCalledWith("jwt-abc");
-				expect(navigate).toHaveBeenCalledWith("/app", { replace: true });
 			});
 		});
 
@@ -163,8 +156,7 @@ describe("AuthModal", () => {
 			).toBeInTheDocument();
 			// The friendly copy must NOT include the raw error message.
 			expect(screen.queryByText(/aborted/i)).not.toBeInTheDocument();
-			// And we did NOT navigate.
-			expect(navigate).not.toHaveBeenCalled();
+			expect(setSessionToken).not.toHaveBeenCalled();
 		});
 
 		it("shows the verified=false copy when the server rejects the credential", async () => {
@@ -184,7 +176,6 @@ describe("AuthModal", () => {
 				await screen.findByText("Authentication failed. Please try again."),
 			).toBeInTheDocument();
 			expect(setSessionToken).not.toHaveBeenCalled();
-			expect(navigate).not.toHaveBeenCalled();
 		});
 	});
 
@@ -219,7 +210,7 @@ describe("AuthModal", () => {
 			});
 		});
 
-		it("registration verify success calls setSessionToken and navigates", async () => {
+		it("signs in with what a verified registration answers", async () => {
 			(registerStart as ReturnType<typeof vi.fn>).mockResolvedValue({
 				options: { challenge: "y" },
 				user_id: "u1",
@@ -240,27 +231,22 @@ describe("AuthModal", () => {
 
 			await vi.waitFor(() => {
 				expect(setSessionToken).toHaveBeenCalledWith("jwt-new");
-				expect(navigate).toHaveBeenCalledWith("/app", { replace: true });
 			});
 		});
 
-		it("remembers the passkey an account is made with, before it leaves", async () => {
-			provideSession({
-				getToken: () => `h.${btoa(JSON.stringify({ sub: "ann" }))}.s`,
-				getUserKey: () => null,
-				subscribe: () => () => {},
-				clear: () => {},
-				signOut: async () => {},
-			});
+		it("remembers the passkey an account is made with, before it signs in", async () => {
+			// Signing in leaves the page, so it has to be kept by then, with
+			// nobody signed in yet to say whose it is.
+			const token = `h.${btoa(JSON.stringify({ sub: "ann" }))}.s`;
 			vi.mocked(registerStart).mockResolvedValue({ options: {} as never, user_id: "ann" });
 			vi.mocked(startRegistration).mockResolvedValue({ id: "cred-2" } as never);
-			vi.mocked(verifyRegistration).mockResolvedValue({ verified: true, token: "jwt-new" });
+			vi.mocked(verifyRegistration).mockResolvedValue({ verified: true, token });
 			const at = "2026-12-15T15:56:21.410903";
 			vi.mocked(listCredentials).mockResolvedValue([
 				{ id: "cred-2", device_name: "Mac", created_at: at },
 			]);
 			let kept: string[] = [];
-			navigate.mockImplementationOnce(() => {
+			vi.mocked(setSessionToken).mockImplementationOnce(() => {
 				kept = JSON.parse(localStorage.getItem("beats:passkeys-told:v1:ann:own") ?? "[]");
 			});
 
@@ -269,7 +255,8 @@ describe("AuthModal", () => {
 			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
 			await userEvent.click(await screen.findByRole("button", { name: /Set Up Passkey/i }));
 
-			await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith(token));
+			expect(listCredentials).toHaveBeenCalledWith(token);
 			expect(kept).toEqual([at]);
 		});
 
@@ -292,6 +279,49 @@ describe("AuthModal", () => {
 			expect(
 				await screen.findByText("Registration was cancelled or timed out."),
 			).toBeInTheDocument();
+		});
+
+		async function failToVerify(reason: Error) {
+			vi.mocked(registerStart).mockResolvedValue({ options: {} as never, user_id: "u1" });
+			vi.mocked(startRegistration).mockResolvedValue({ id: "cred-2" } as never);
+			vi.mocked(verifyRegistration).mockRejectedValue(reason);
+			renderModal({ initialMode: "register-email" });
+			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
+			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
+			await userEvent.click(await screen.findByRole("button", { name: /Set Up Passkey/i }));
+		}
+
+		it("asks to sign in when the answer is lost, and makes no second passkey", async () => {
+			// It would replace the first on the device, and the API may have kept that.
+			await failToVerify(new TypeError("Failed to fetch"));
+			expect(await screen.findByText(/may be there already/)).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: /Sign In with Passkey/i })).toBeInTheDocument();
+			expect(screen.queryByRole("button", { name: /Set Up Passkey/i })).toBeNull();
+		});
+
+		it("starts over when the API refuses", async () => {
+			await failToVerify(new ApiError(409, "Email already registered"));
+			expect(await screen.findByText("Email already registered")).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
+		});
+
+		it("signs in though the passkey list never answers", async () => {
+			vi.mocked(registerStart).mockResolvedValue({ options: {} as never, user_id: "u1" });
+			vi.mocked(startRegistration).mockResolvedValue({ id: "cred-2" } as never);
+			vi.mocked(verifyRegistration).mockResolvedValue({ verified: true, token: "jwt-new" });
+			vi.mocked(listCredentials).mockReturnValueOnce(new Promise(() => {}));
+			renderModal({ initialMode: "register-email" });
+			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
+			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
+			const setUp = await screen.findByRole("button", { name: /Set Up Passkey/i });
+			vi.useFakeTimers();
+			try {
+				fireEvent.click(setUp);
+				await vi.advanceTimersByTimeAsync(3000);
+				expect(setSessionToken).toHaveBeenCalledWith("jwt-new");
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 
 		it("the email Continue button is disabled until an email is typed", () => {

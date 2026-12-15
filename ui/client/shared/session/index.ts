@@ -52,7 +52,11 @@ export function sessionToken(): string | null {
  * made under, and a write can be made before `/me` has answered.
  */
 export function sessionAccountId(): string | null {
-	const token = port.getToken();
+	return accountIdOf(port.getToken());
+}
+
+/** The same for a token nobody is signed in with yet. */
+export function accountIdOf(token: string | null): string | null {
 	if (!token) return null;
 	try {
 		const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");

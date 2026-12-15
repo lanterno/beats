@@ -10,7 +10,7 @@ import { getCurrentUser, listCredentials } from "./authApi";
 export const passkeysQuery = () =>
 	queryOptions({
 		queryKey: ["passkeys", sessionAccountId()],
-		queryFn: listCredentials,
+		queryFn: () => listCredentials(),
 	});
 
 export const linkedSignInsQuery = () =>
