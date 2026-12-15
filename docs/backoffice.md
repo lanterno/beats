@@ -23,7 +23,7 @@ The operator's job never requires reading what someone tracked.
 | Account id, email, created, the day last seen, state | Sessions, their times, their notes |
 | Counts: projects, sessions, devices, organisations | Project names, tags, absence notes |
 | Which integrations are connected | Any integration's token or fetched content |
-| Assistant tokens: when each was made, last used and expires | What one is called, its hash, what it may do, or what its assistant changed or wrote down |
+| Assistant tokens: when each was made, last used and expires | What one is called, its hash, what it may do, or what its assistant changed, asked to change or wrote down |
 | Webhook destinations, by domain | A webhook's full URL, or what was sent to it |
 | Coach spend, tokens, model | Any coach conversation or memory |
 | Organisation name, settings, members, roles | Clients, rates, amounts, report contents |
@@ -35,14 +35,14 @@ than pretending otherwise — and that is why the line is worth drawing: every
 question the control plane answers is a `mongosh` session against production
 that doesn't happen. **The wall test** (`api/src/test_operator.py`,
 `TestOperatorWall`) is how "never user content" is something CI refuses: a
-sentinel is planted in every right-column thing — a session's note and its
-day decades back, a project's and a team's name, a tag, an absence note, a
-client's name and rate, a webhook URL's path, a coach message and a memory,
-an integration's token, an assistant token's name and hash, the record of
-what an assistant changed, the note one left, a biometric value, an audit
-entry's reason — and every operator response is searched for it, and for the
-words of that token's scopes, that change and that note's status, which cannot
-carry a sentinel.
+sentinel is planted in every right-column thing — a session's note and its day
+decades back, a project's and a team's name, a tag, an absence note, a client's
+name and rate, a webhook URL's path, a coach message and a memory, an
+integration's token, an assistant token's name and hash, the record of what an
+assistant changed, what one asked the person to approve, the note one left, a
+biometric value, an audit entry's reason — and every operator response is
+searched for it, and for the words of that token's scopes, that change, that
+request's kind and that note's status, which cannot carry a sentinel.
 
 What must not happen, held by construction or by that test: no "view as this
 user", ever (PRIVACY.md's "we don't watch you" depends on it); no free-text
@@ -625,14 +625,15 @@ cannot keep.
   this page only, never for a list), coach spend against its cap, connected
   integrations, its paired devices and its assistant tokens (when each was
   made, last used and its lifetime ends — never the name the person gave it,
-  its hash, what it may do, or what its assistant changed or wrote down; only
-  the tokens that still work, `McpToken.ends_at`, so one past its idle deadline
-  or ended by a sign-out, which nothing has deleted yet, is no way in here) —
-  and its actions. Which identities it holds per provider is a fact the account
-  stores and fair to show; which door a sign-in used is deliberately not kept,
-  and must not grow out of this page. **No subject-access export**: a person
-  exports everything themselves, and an export the operator generates would
-  carry someone's content through the one surface built never to.
+  its hash, what it may do, or what its assistant changed, asked to change or
+  wrote down; only the tokens that still work, `McpToken.ends_at`, so one past
+  its idle deadline or ended by a sign-out, which nothing has deleted yet, is
+  no way in here) — and its actions. Which identities it holds per provider is
+  a fact the account stores and fair to show; which door a sign-in used is
+  deliberately not kept, and must not grow out of this page. **No
+  subject-access export**: a person exports everything themselves, and an
+  export the operator generates would carry someone's content through the one
+  surface built never to.
 - **Organisations**: each one's state — needs you (no owner, and nothing
   under way), watching (every owner suspended), closing or deleting, active —
   with counts by role, timesheet counts, its retention, and its audit

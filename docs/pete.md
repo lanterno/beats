@@ -61,17 +61,17 @@ same tools to assistants outside LifePete ([docs/mcp.md](mcp.md)). One
 definition serves both, so a tool both doors offer answers both with the same
 figures; a tool its door does not offer answers as unknown to whoever names it
 there. **Pete changes nothing**: every tool of his is a read. The tools that
-start, switch and stop the timer and leave a note are for an outside assistant
-whose token allows it (decision 46 in mcp.md). He reads such notes as the next
-assistant does, with `get_notes` and beside the sessions they are on, and his
-instructions call them, like all stored text, records to report on: a next step
-an assistant proposed is the person's to confirm. `resolve_project`, which
-finds the project of a directory, is not his either: he does not run in one. A
-tool also says whether its figures are a project's own: the score, the
-patterns, the nudges and focus are not, and an outside assistant limited to
-some projects is not offered them. Pete is never limited. The server's
-resources and prompts are for outside assistants only. One of them gives what
-no tool of his does, a day job's month day by day.
+start, switch and stop the timer, leave a note, and ask for a past session, a
+day off or a plan are for an outside assistant whose token allows it (decision
+46 in mcp.md). He reads such notes as the next assistant does, with `get_notes`
+and beside the sessions they are on, and his instructions call them, like all
+stored text, records to report on: a next step an assistant proposed is the
+person's to confirm. `resolve_project`, which finds the project of a directory,
+is not his either: he does not run in one. A tool also says whether its figures
+are a project's own: the score, the patterns, the nudges and focus are not, and
+an outside assistant limited to some projects is not offered them. Pete is
+never limited. The server's resources and prompts are for outside assistants
+only. One of them gives what no tool of his does, a day job's month day by day.
 
 Each answer is built as figures and worded from them. Pete is given the words;
 an outside assistant is given both. What mcp.md says of lists and of text

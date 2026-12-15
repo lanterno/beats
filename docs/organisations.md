@@ -30,10 +30,10 @@ the shape it has.
 3. **Hours, not the person.** On its own projects an organisation sees start,
    end, duration, the entry's note, absences (date, type, half day), and the
    contract on the project — its terms and its balance (decision 32). Flow
-   scores, apps, repos, idle time, biometrics, the
-   coach and its memory, the notes a member's assistants left, calendar,
-   insights, tags and personal projects —
-   including their existence — never cross. No setting changes this.
+   scores, apps, repos, idle time, biometrics, the coach and its memory, what a
+   member's assistants noted or asked for, calendar, insights, tags and
+   personal projects — including their existence — never cross. No setting
+   changes this.
 4. **Nothing is retroactive without consent.** Connecting a project the
    person already tracks shares history only from a day they choose.
 
@@ -82,11 +82,12 @@ first, then the model was built on them.
    membership. Their `user_id` becomes a tombstone no account ever has,
    `erased:<membership id>`, one per organisation, so the record still groups
    one former member's rows and nothing in the system can be scoped to them.
-   Tags, absence notes, the notes the person's assistants left, the personal
-   goal and local repo paths go with the account (`infrastructure/erasure.py`,
-   `scripts/erase_account.py`). This is why "this row is an organisation's
-   record" is a **property of the row** (`organisation_id` on the beat and the
-   absence) and not a join through a project that is itself being deleted.
+   Tags, absence notes, what the person's assistants noted or asked for, the
+   personal goal and local repo paths go with the account
+   (`infrastructure/erasure.py`, `scripts/erase_account.py`). This is why
+   "this row is an organisation's record" is a **property of the row**
+   (`organisation_id` on the beat and the absence) and not a join through a
+   project that is itself being deleted.
    "Behind a balance it read" is meant exactly. On a project connected with
    history kept back (decision 7) the record withholds the balance, so no
    adjustment there is kept. Erasure asks the record's own question before it
@@ -608,7 +609,9 @@ what only matters past a handful of people. Decisions 21–30:
     budget, a flow window, and, for a member still on the source, the list
     an assistant token is limited to ([mcp.md](mcp.md), decision 41). So do
     the notes members' assistants left on it and the record of what those
-    assistants changed. The audit log leaves these three out.
+    assistants changed. The audit log leaves these three out. A change an
+    assistant asked for and the member has not approved does not move, and is
+    asked for again on the target (decision 83 in mcp.md).
     The repoint (`MongoOrganisationStore.repoint_project_rows`) is one of
     the four writes that cross user scopes, with erasure, an organisation's
     deletion (decision 29) and the retention purge (decision 30), and is
@@ -775,6 +778,12 @@ Three questions found re-reading the legal drafts against the code
     sessions in them, are the member's: no route of the organisation's shows
     them or says there are any, in the record, the archive, the timesheets or
     the audit log (decision 65 in mcp.md).
+    An assistant can also ask for a past session or a day off on these
+    projects. The member approves each in the app, and it is then theirs like
+    one entered by hand, under the same refusals: an approved month, and a
+    contract the employer manages, where a day off is asked of the employer.
+    That an assistant asked is the member's to know as well (decision 82 in
+    mcp.md).
     What the assistant reads goes to its provider under the member's account
     there, the names of the project and the organisation included. An
     organisation has to know this before it invites anyone, because nothing in

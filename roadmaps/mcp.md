@@ -1,16 +1,16 @@
 # The MCP server, version 2
 
-The first cut shipped on 2026-12-15 ([docs/mcp.md](../docs/mcp.md)). It
-offers Pete's reads to an assistant the person already uses, over a token
-they paste in. This file plans the second version. It starts with what a
-review of the first cut found, then the features worth adding, then security,
-which every feature below depends on. Built so far are the fixes, the token's
-hardening, structured results with paging, the new reads but for Pete's brief
-and billing, resources and prompts, a token limited to some projects, the
-timer, with the scopes a token is given, and the notes assistants leave
-(*Work*, steps 1 to 5 and most of 6); the other features are not started.
-OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
-kept below, refined. The owner settled every question the first draft raised on
+The first cut shipped on 2026-12-15 ([docs/mcp.md](../docs/mcp.md)). It offers
+Pete's reads to an assistant the person already uses, over a token they paste
+in. This file plans the second version. It starts with what a review of the
+first cut found, then the features worth adding, then security, which every
+feature below depends on. Built so far are the fixes, the token's hardening,
+structured results with paging, the new reads but for Pete's brief and billing,
+resources and prompts, a token limited to some projects, the timer, with the
+scopes a token is given, the notes assistants leave, and the changes to figures
+that the person approves (*Work*, steps 1 to 6); the other features are not
+started. OAuth was planned here before (as `roadmaps/pete.md`) and is kept
+below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
 
 ## What not to redo
@@ -104,24 +104,14 @@ member's own approvals are built (docs/mcp.md, What it reads). What is left:
 
 ### Writes
 
-*Starting, switching and stopping the timer, and leaving a note: built
-2026-12-15 (docs/mcp.md, What it changes).* The rest is kept from the earlier
-plan, with the confirmation designed:
+*Starting, switching and stopping the timer, leaving a note, and asking for a
+past session, a day off or a week's plan: built 2026-12-15 (docs/mcp.md, What
+it changes).* The last three were to wait on clients that can open a link the
+server sends. They wait on none: the person approves on LifePete either way,
+and a link given in words leads to the same page (decision 69 in docs/mcp.md).
 
-- **Next**: log a past session from picks (a project, a start, an end), mark a
-  day off, set a week's plan targets. Each is a structured choice.
-- **Marked** as the tools there are, with `destructiveHint` on anything that
-  removes. No deletes in version 2.
-- **Every refusal the HTTP route gives is kept**: the approved month's lock,
-  an organisation's fields, a contract an employer manages. A write tool calls
-  the same service the route calls, through `AssistantWriter`
-  (`coach/writes/base.py`), never a repository directly.
-- **Confirmed on LifePete, not in the client** (*Security*). A client may or
-  may not ask the person before a call runs. The server can ask itself, with
-  a URL elicitation: the call answers that it needs confirmation at a link on
-  lifepete.com, the person approves there while signed in, and the call is
-  made again. Check which clients support URL elicitation before relying on
-  it. Where one does not, these writes wait.
+No other write is planned, and none that deletes belongs in version 2. One
+added later keeps to what those have: what it must bring is under *Security*.
 
 ### Notes that agents read
 
@@ -192,8 +182,8 @@ billing, what they earn. The ways it could be taken or misused:
   names, admin-entered entries' notes and the reason given with a decision are
   the cases. All are kept to their line and the entries are marked
   (docs/mcp.md, Text somebody wrote). Writes raise the stakes, because then
-  injected text can also cause changes: today to the timer, and a note the next
-  agent reads, and every write below adds to it.
+  injected text can also cause changes: to the timer, in a note the next agent
+  reads, and in what the person is asked to approve.
 - **A confused deputy at the organisation level**: one key shared through an
   organisation's connector, so every member reads one person's hours. This
   is documented against in the first cut and fixed by OAuth.
@@ -222,14 +212,17 @@ are built (docs/mcp.md). What remains:
 
 *Projects on the token, scopes on the token, and the wall test round both:
 built 2026-12-15 (docs/mcp.md, The token; A token limited to some projects).*
-What each further write has to bring:
+What any further write has to bring:
 
-- **Its own scope**, added with the first tool that needs it and not before:
-  `write:time` is next. A token made earlier does not gain it; the person makes
-  another.
-- **Its limited store in `coach/reach.py`**, as the timer and notes have, so
-  that a write on a project outside the token's list is refused where it would
-  be written, as one on a project that does not exist.
+- **A scope**, its own unless one there is covers it, added with the first tool
+  that needs it and not before. A token made earlier does not gain it; the
+  person makes another.
+- **Every refusal the app's route gives.** A write tool calls the service the
+  route calls, through `AssistantWriter` (`coach/writes/base.py`), never a
+  repository directly, and is marked `destructiveHint` if it removes anything.
+- **Its limited store in `coach/reach.py`**, as the others have, so that a
+  write on a project outside the token's list is refused where it would be
+  written, as one on a project that does not exist.
 - **Its place in the wall test** (`test_api_mcp_reach.py`), which goes through
   every write tool in the registry and needs an argument to send for each.
 
@@ -241,14 +234,15 @@ somebody wrote).*
 
 **Writes**
 
-- **Confirmed out of band** on lifepete.com, as under *Writes*: injected
-  text can make an assistant ask, but only the signed-in person can approve.
-- **Idempotent.** The timer's tools are safe to repeat by what they do, and a
-  note sent again within ten minutes is the first one (decision 61 in
-  docs/mcp.md). A logged session needs its own answer, a key or the same rule,
-  so that a client retrying after a timeout does not write it twice. The HTTP
-  routes' idempotency middleware does not see inside a JSON-RPC body, so this is
-  the write tools' own job.
+*Confirmation on LifePete, and a repeated request that is not asked twice:
+built 2026-12-15 (docs/mcp.md, Changes the person approves).* A further write
+keeps to the same:
+
+- **Approved on LifePete if it changes figures**, as another kind of request
+  (`ChangeAsked` in `domain/models_assistants.py`): injected text can make an
+  assistant ask, but only the signed-in person can approve.
+- **Idempotent.** The HTTP routes' idempotency middleware does not see inside a
+  JSON-RPC body, so a call retried after a timeout is the write tool's own job.
 - **Recorded** in the person's own record of what assistants changed
   (`assistant_changes`, docs/mcp.md, The record), under an action of its own.
 
@@ -287,10 +281,11 @@ somebody wrote).*
 5. *A token limited to some projects, and the wall test, done 2026-12-15
    (docs/mcp.md).*
 6. *The timer on the person's word, the token's scopes, `resolve_project`, the
-   person's record of changes, and assistants' notes with `get_notes`, done
-   2026-12-15 (docs/mcp.md).* What is left of the writes is **the ones that
-   change figures**: log a past session, mark a day off, set a plan's targets,
-   with `write:time`, each confirmed out of band.
+   person's record of changes, assistants' notes with `get_notes`, and the
+   changes to figures the person approves, done 2026-12-15 (docs/mcp.md).* What
+   it leaves is a look at **the link in a real client**, once and by hand: that
+   Claude Code offers to open it and calls again has been tried with the SDK's
+   client only.
 7. **OAuth 2.1**, then the listings.
 8. **Billing reads**, then invoices when roadmaps/billing.md builds them.
 9. **Later**: inline views and `beatsd mcp`.

@@ -12,12 +12,12 @@ client/
 │                  shell), session.ts (wires auth into the session port)
 ├── pages/         Route-level components — homepage, index, insights, coach,
 │                  plan, projects-index, project-details, clients, organisations,
-│                  settings, not-found
+│                  assistant-request, settings, not-found
 ├── widgets/       Cross-page composite UI — sidebar (desktop) + mobile header
 ├── features/      User interactions — timer, auth
 ├── entities/      Business objects — project, absence, session, planning,
 │                  coach, intelligence, calendar, github, client, billing,
-│                  organisation, assistant-note
+│                  organisation, assistant-note, assistant-request
 ├── shared/        No business logic — api client, lib helpers, ui primitives,
 │                  config, session port
 └── main.tsx       Entry point
@@ -162,6 +162,23 @@ Those on projects the person has left, which have no page, are in Settings under
 assistants' recent changes (`NotesLeftBehind`). Each is read again on coming back to the
 tab. An API older than the notes answers 404, which is none. A note is drawn as plain text and a reference is never a link, since
 something the assistant read may have told it what to write (`ui/parts.tsx`).
+
+## Requests from assistants
+
+An assistant may ask for a past session, days off or a week's targets, and the person's
+approval is what writes it (docs/mcp.md). `entities/assistant-request` reads the requests
+and decides them, and `pages/assistant-request` is `/assistant-requests/:id`, the link the
+assistant gives: the change as it would be written, with Approve and Decline, and nothing
+to edit. The page goes by the request's own state and never by which button was pressed, so
+one decided in another tab, or written in part, reads as what became of it; a kind of
+change this release cannot draw has no Approve. A decision is never retried by itself, and
+an approval makes every read in the app stale, since a session or a day off is in nearly
+every figure. Those waiting are also first in the home page's Inbox, without a dismissal,
+and in Settings above the assistants' recent changes (`WaitingRequests`). An API older than
+requests answers 404 on the list, which is none.
+
+No site may frame the app (`frame-ancestors 'none'` in `firebase.json` and in
+`nginx.conf`): a hidden frame could have somebody press Approve without seeing it.
 
 ## Clients and billing
 

@@ -359,6 +359,9 @@ yet — start the timer in the sidebar."
   note unless one is typed. Remove takes the whole range when every
   bookable weekday in it is on record. The cost line counts against what
   is already booked, so a half day becoming a full one "drops by 3.4 h".
+  Which days of a range are booked (`bookable` in `AbsenceDialog.tsx`) is also
+  the API's rule for days off an assistant asks for (`bookable_days` in
+  `domain/holidays.py`); change one with the other.
 - **Billing is read only on a freelance project**, by the page, which
   hands it to the Billing panel and to Days: `GET /api/billing/projects`
   for the project's billing, and, once it is billed, `GET

@@ -711,7 +711,10 @@ region check, and every project write reconciles the adjustments
   `POST` answers 201 even when it replaced one, and is accepted on a day
   job with no contract yet — leave first, contract later. `DELETE` is by
   id within the project in the path, so its 404 means "not on this
-  project".
+  project". An outside assistant can ask for days off too, and the person's
+  approval records them through the same `record_absence`; a day that has one
+  already, or is outside the contract's dates, is refused there
+  ([mcp.md](mcp.md), *Changes the person approves*).
 - **Balance adjustments.** `POST` needs a contract (409 `NO_CONTRACT`)
   and a date from the first term through today in `tz` (409
   `ADJUSTMENT_OUTSIDE_BALANCE`); `tz` is required, a 422 when missing,

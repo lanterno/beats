@@ -84,11 +84,12 @@ The person signs out everywhere themselves from Settings
 `account.sign_out_everywhere` and the script run the same rule
 (`AccountService.sign_out_everywhere`). Both end the caller's own session too,
 and both **revoke every assistant token** ([mcp.md](mcp.md)): a sign-out
-everywhere answers a lost device or a borrowed session, and a token
-minted by one would be among them. Only the person may keep them, by ticking
-*Keep my assistants connected* (`keep_assistants`), which starts unticked; the
-operator's command, the answer to a taken-over account, never keeps them.
-Paired devices stay paired either way.
+everywhere answers a lost device or a borrowed session, and a token minted by
+one would be among them. What an assistant had asked the person to approve goes
+with its token. Only the person may keep them, by ticking *Keep my assistants
+connected* (`keep_assistants`), which starts unticked; the operator's command,
+the answer to a taken-over account, never keeps them. Paired devices stay
+paired either way.
 
 The tokens have a cut of their own, `assistants_valid_after`: one made at or
 before it is refused, and deleted when it is next presented or listed. Both

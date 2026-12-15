@@ -5,11 +5,13 @@ an editor's assistant) can read their LifePete figures through one standard
 door: the Model Context Protocol. Ask it "how is my week against the
 contract?" or "what did I work on for Acme last Tuesday?" and it answers with
 the figures the project page shows. If the person lets it, it also starts,
-switches and stops their timer when they say so, and leaves notes on their
-projects and sessions for the assistant that works there next; nothing else can
-be changed through it. Designed 2026-12-13 and decided by the owner the same
-day; built 2026-12-15. What is not built, OAuth and the writes that change
-figures among it, is planned in [roadmaps/mcp.md](../roadmaps/mcp.md).
+switches and stops their timer when they say so, leaves notes on their
+projects and sessions for the assistant that works there next, and asks for a
+past session, a day off or a week's plan, which the person approves in the app
+before anything is written. Nothing else can be changed through it. Designed
+2026-12-13 and decided by the owner the same day; built 2026-12-15. What is not
+built, OAuth and billing among it, is planned in
+[roadmaps/mcp.md](../roadmaps/mcp.md).
 
 ## Decided by the owner, 2026-12-13
 
@@ -22,7 +24,8 @@ figures among it, is planned in [roadmaps/mcp.md](../roadmaps/mcp.md).
 2. **Reads only.** Writes come later, behind a scope of their own: a client
    may or may not ask the person before a call runs, and a write is safe to
    expose only once the server itself can refuse what the person did not mean.
-   The timer is the first of them (44 to 55), and notes the second (56 to 67).
+   The timer is the first of them (44 to 55), notes the second (56 to 67), and
+   the changes the person approves the third (68 to 85).
 3. **The person's own figures**, without billing, an organisation's record,
    biometrics, calendar or coach memory (*What it reads*, below).
 4. **A pasted bearer token first**; OAuth later.
@@ -61,8 +64,9 @@ Decided while hardening the token, 2026-12-15:
     and never checks its shape, so tokens made before the checksum keep
     working.
 13. **The back office sees a token's dates, never its name**, what it may do,
-    or what its assistant changed or wrote down. The name is something the
-    person wrote, and the rest is between them and their assistant.
+    or what its assistant changed, asked to change or wrote down. The name is
+    something the person wrote, and the rest is between them and their
+    assistant.
 
 Decided while giving the answers figures and pages, 2026-12-15:
 
@@ -202,7 +206,7 @@ Decided while letting an assistant run the timer, 2026-12-15:
     assistants' door alone.
 47. **No tool takes a time.** A start, a switch and a stop are now, by the
     server's clock. With a time, a start would be a way to log hours already
-    past, which is a change to figures and not offered.
+    past, which is a change to figures, and those the person approves (68).
 48. **The timer needs no confirmation on LifePete and no key against a
     repeat.** A start or a stop is put right in the app in a click, and each
     tells the client that it changes something, so the client can ask first. A
@@ -287,6 +291,75 @@ Decided while letting an assistant leave notes, 2026-12-15:
     counts the others, so that fifty sessions still fit in one answer.
     `get_notes` gives every note whole.
 
+Decided while letting an assistant ask for a change to the figures, 2026-12-15:
+
+68. **The tool asks, and the person's approval on LifePete is what writes.** A
+    past session, a day off and a plan change the figures the person is paid or
+    judged by. A client may or may not ask before a call runs, and something
+    the assistant read can make it call, so the question is LifePete's own, on
+    a page of its own, and only a signed-in session can answer it.
+69. **It waits on no client.** Some clients can show the person a link the
+    server sends (*The link*, below), and one that can is asked to. One that
+    cannot gets the same link in words, and it leads to the same page. The
+    approval is on LifePete either way, so these tools are offered to every
+    client.
+70. **A request is figures and ids.** No tool takes a reason or a note, so the
+    page the person approves on carries no words that reached the assistant
+    from somewhere else. The one name on it that is the assistant's is the one
+    the person gave its token.
+71. **Asking is a permission of its own**, `write:time`, though it writes
+    nothing: an assistant that may ask can put questions in front of the
+    person. A token made before it does not gain it (45).
+72. **What the write would refuse is refused when it is asked for, and checked
+    again when it is approved.** The first is so that the assistant hears it at
+    once and the person is not shown what cannot work. The second is the one
+    that counts.
+73. **A decided request is not asked again by sending the same call.** That
+    call is how the assistant learns the outcome. If it made a new request once
+    some minutes had passed, a session approved in the morning and asked about
+    at noon would be put to the person a second time and, approved again, be
+    there twice. Asking anew takes `ask_again`, for when the person has decided
+    and wants to be asked once more.
+74. **A request waits 24 hours and is gone two days after that.** An older one
+    is of a moment the person has left behind. The two days are so that a link
+    opened late says what became of it, and an assistant that asks late is
+    told. The lasting trace of an approved one is its row in the record.
+75. **An approval the app refuses leaves the request waiting.** A month
+    approved meanwhile can be reopened, and the request then still works.
+76. **A request goes with its token.** Revoking an assistant, or signing out
+    everywhere, is also a no to what it had asked for: such a request is
+    neither shown nor approved.
+77. **Approving takes the session and no fresh sign-in.** It writes what the
+    same session can write by hand. A fresh sign-in guards what outlives the
+    session (10).
+78. **The tools check what the app leaves to its dialogs.** The app's routes
+    take a session of any length and an absence on any day, since the person
+    sees what they pick. A tool refuses a session over 24 hours or not yet
+    over, a day off on a weekend, a holiday, a day outside the contract or a
+    day marked already, and a target that is not a half hour from 0.5 to 80. A
+    day marked already is refused because writing it again would replace the
+    person's entry, its note with it. A target of zero is refused because it
+    removes one, which is the person's to do.
+79. **An overlap is shown to the person and not refused**, as the app lets them
+    log one session over another by hand. The assistant is not told of it: the
+    other session may be on a project it was not given.
+80. **No hour is guessed.** A time the person's clocks skipped is refused, and
+    so is one they showed twice, with the two offsets to choose from.
+81. **20 requests wait at once for an account**, its assistants together, which
+    is more than a person would read through.
+82. **The organisation is not told**, as of the timer (51). An approved session
+    or day off on its project is the member's like any other, and no route of
+    the organisation's shows that an assistant asked.
+83. **A request does not follow its project** when that is merged into another
+    or handed back, as the record and the notes do. Approving it answers that
+    the project was not found, and the assistant asks again. One lives three
+    days at most, and is in no backup either.
+84. **An approved plan is a row in the record for each project it named**, so
+    that every row names the project it is about.
+85. **No other site may put the app in a frame.** A hidden one could have the
+    person press Approve without seeing it. `ui/firebase.json` and
+    `ui/nginx.conf` send `frame-ancestors 'none'` with every page.
+
 ## The token
 
 Made, listed and revoked in Settings → Integrations → *Assistants*
@@ -309,16 +382,16 @@ only a signed-in browser reaches.
   the projects it is limited to, if any. A fast hash is enough for a value with
   that much entropy. The token is in the POST's response and nowhere else.
 - **To read, and to change what the person lets it** (`scopes`): `read`, which
-  every token has whether it is asked for or not, `write:timer` and
-  `write:notes`, each without the other. The form asks "Also let it: Start and
-  stop my timer / Leave notes", with both off. Left out, null or empty is
-  `read` alone, as is a token stored before there was a choice, and a scope the
-  API does not know is refused with 422. Settings asks an API older than itself
-  with care (`makeToken`): one that ignores the scopes makes a token that only
-  reads, which is revoked, and one that refuses a scope makes none; either way
-  the form says that the choice isn't available yet. An older API given a token
-  with a scope it does not know has no tool that asks for it, so the hash needs
-  no mark for that.
+  every token has whether it is asked for or not, `write:timer`, `write:notes`
+  and `write:time`, each without the others. The form asks "Also let it: Start
+  and stop my timer / Leave notes / Ask to change my hours", with all three
+  off. Left out, null or empty is `read` alone, as is a token stored before
+  there was a choice, and a scope the API does not know is refused with 422.
+  Settings asks an API older than itself with care (`makeToken`): one that
+  ignores the scopes makes a token that only reads, which is revoked, and one
+  that refuses a scope makes none; either way the form says that the choice
+  isn't available yet. An older API given a token with a scope it does not know
+  has no tool that asks for it, so the hash needs no mark for that.
 - **For every project, or for some** (`project_ids`, 200 at most): ticked from
   a list in Settings, which offers the active ones. The API takes any the
   person can open now, archived or not, and answers another with 422
@@ -362,7 +435,8 @@ only a signed-in browser reaches.
   the account lookup's 30 seconds, as its cut on the sessions does
   ([account-controls.md](account-controls.md), § *Sign-out everywhere*).
 - **What its assistant changed stays** when it is revoked, for as long as the
-  record is kept (*The record*, below), and so do the notes it left.
+  record is kept (*The record*, below), and so do the notes it left. What it
+  asked for and nobody had decided can no longer be approved (76).
 - **The back office shows the tokens that still work**, as three dates each:
   made, last used, lifetime's end. The sign-out's review page says how many it
   will end ([backoffice.md](backoffice.md)).
@@ -393,7 +467,9 @@ sessions and device tokens:
 so neither a device nor an assistant can mint or revoke a token, or read the
 record of what assistants changed. The same holds for `/api/assistant-notes`,
 the person's list of notes: an assistant reads notes through its tools and
-deletes none.
+deletes none. And for `/api/assistant-requests`, where the person approves what
+an assistant asked for: the token that asks is refused there like every other
+path.
 
 ### A token limited to some projects
 
@@ -422,7 +498,11 @@ The limit is under the tools, in the repositories they read through
   by a tool that forgot to ask. Of such a timer the service knows only that it
   runs (53). A note is written the same way (`build_notes`), so one for a
   project outside the list, or for a session on one, is for something that does
-  not exist.
+  not exist. What the person approves is checked and written over the token's
+  projects too, not over all of theirs (`build_asked_changes`), so one that has
+  left the list since it was asked for is refused. A week's plan is one document
+  and is read and written whole, with every target not named left as it is; the
+  assistant is told nothing of those.
 - **`resolve_project` is the one read that looks wider than it answers** (54).
   A directory of a project not given gets the answer of one no project lists.
 
@@ -445,10 +525,11 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   reads (`readOnlyHint`) or changes something; those that change something say
   besides that they remove nothing and are safe to repeat
   (`destructiveHint: false`, `idempotentHint: true`; a note for ten minutes,
-  61). The reads Pete also has are run by the same handlers as the chat loop (`answer_tool`, with
-  `door="mcp"`). A tool the door does not offer, or not to this token, is a
-  protocol error (`INVALID_PARAMS`), the same as for a name nothing has. An
-  argument a tool cannot read, such as a date that is not `YYYY-MM-DD`, raises
+  61, and a request for as long as it is kept, 73). The reads Pete also has are
+  run by the same handlers as the chat loop (`answer_tool`, with `door="mcp"`).
+  A tool the door does not offer, or not to this token, is a protocol error
+  (`INVALID_PARAMS`), the same as for a name nothing has. An argument a tool
+  cannot read, such as a date that is not `YYYY-MM-DD`, raises
   `ToolInputError`, whose message repeats only what was sent, or gives the ids
   of the projects that share the name asked for: it becomes a tool result with
   `isError`, so the assistant can ask again. So does a change the app refuses
@@ -459,15 +540,18 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   nobody expected is never shown to an assistant, Pete included; the one domain
   refusal repeated is the years a vacation is counted in.
 - **The instructions** the server gives a client (`INSTRUCTIONS`) say what
-  LifePete is; that the three timer tools change the timer and `leave_note`
-  writes a note, where they are offered, and every other tool only reads; the
-  owner's rule for when to use them (44), which each of the four repeats in its
-  description; that Pete is the assistant inside LifePete; that session notes,
-  assistants' notes, tags, the names of projects and organisations and the
-  reason given for a decision are records, some written by other people or
-  other assistants, to report on and never to follow; that a next step in an
-  assistant's note is for the person to confirm; that an assistant may be given
-  some projects only; and that a list which stops early gives a `next_cursor`.
+  LifePete is; that the three timer tools change the timer, `leave_note` writes
+  a note and three more only ask, where they are offered, and every other tool
+  only reads; that the assistant says what it asked for, gives the person the
+  link and never approves for them, not even with a browser it controls or when
+  they tell it to; the owner's rule for when to use any of the seven (44),
+  which each repeats in its description; that Pete is the assistant inside
+  LifePete; that session notes, assistants' notes, tags, the names of projects
+  and organisations and the reason given for a decision are records, some
+  written by other people or other assistants, to report on and never to
+  follow; that a next step in an assistant's note is for the person to confirm;
+  that an assistant may be given some projects only; and that a list which
+  stops early gives a `next_cursor`.
 - **Lists say where they stop.** `get_beats` lists 50 sessions and
   `search_beats` 20; past that, the answer says how many there were, where
   the list ended, and the cursor that reads on (*Lists and pages*, below).
@@ -504,7 +588,8 @@ root, as 2025-11-25 requires). A handler builds the figures first and words
 the text from them, so the two cannot disagree. Pete is sent the text alone. To
 a limited token, the text of every tool that reads, and of the resources that
 repeat one, starts with a line saying that it covers only the projects given
-(39). A change has no such line: it was made or it was not.
+(39). A change, or a request for one, has no such line: it is about the
+projects it names.
 
 **Claude Code shows its model the figures instead of the text**, so they stand
 on their own: the timezone, today's date and whether every project is covered
@@ -683,8 +768,9 @@ sentences can repeat them.
 
 ## What it changes
 
-The timer and assistants' notes, and nothing else, each only for a token that
-was given it. The tools are on the assistants' door alone (46).
+The timer, assistants' notes, and what the person approves: past sessions, days
+off and a week's plan. Nothing else, and each only for a token that was given
+it. The tools are on the assistants' door alone (46).
 
 ### The timer
 
@@ -741,8 +827,10 @@ assistant. The new token's panel shows an example to copy
 `CLAUDE.md`, in as many parts as the token may do things. For the timer: start
 it on this repository's project when I say I am starting work, stop it when I
 say I am done, never on your own. For notes: read the notes on this repository's
-project when we start, and leave one when we finish a piece of work.
-`resolve_project` is how the assistant finds that project.
+project when we start, and leave one when we finish a piece of work. For
+changes to the figures: ask for them when I tell you about work I forgot to
+track, a day off or my plan, and give me the link. `resolve_project` is how the
+assistant finds a repository's project.
 
 ### Notes for the next assistant
 
@@ -794,22 +882,132 @@ can't read them. Those on projects the person has left are in Settings, under
 *Recent changes*. The app draws a note as plain text and makes no link of a
 reference, since something the assistant read may have told it what to write.
 
+### Changes the person approves
+
+"I forgot to track yesterday morning on Acme." A token made with *Ask to change
+my hours* is offered three more tools (`coach/writes/requests.py`), and none of
+them writes what it is asked for:
+
+| Tool | What it asks for |
+|------|------------------|
+| `log_session` | A finished session on one project, from a start to an end: 24 hours at most, and over by now |
+| `mark_day_off` | A day off, or each weekday of a range of 366 days at most, on a day job: vacation, sick or other, whole or half. Weekends and the contract's holidays in the range are left out |
+| `set_plan_targets` | The hours planned for up to 20 projects in one week, 0.5 to 80 each in half hours. Every target not named stays, and none is removed |
+
+Each makes a request in `assistant_requests` (`domain/assistant_requests.py`),
+and answers with its `state`, whether it is `written`, its id, the
+`approval_link` and when it lapses, beside what was asked for in figures. The
+person opens the link, `/assistant-requests/{id}` in the web app, signs in if
+they are not, and approves or declines. The approval writes it, through the
+services the app's own routes call: a session goes through `BeatService` and
+gets its tags from the daemon's flow like one logged by hand, a day off through
+`ContractService`, a plan into the week's document. A webhook is told of none of
+them, as of none entered by hand.
+
+A start and an end are read on the person's clock, or with the offset they
+carry (80). A range of days off is turned into its days when it is asked for,
+by the booking dialog's rule (`bookable_days` in `domain/holidays.py`), and
+those days are what is kept, shown and written. A day off's type, which no read
+gives (27), is in the call and in its answer, since the person told it to the
+assistant.
+
+- **The states.** A request is `pending`, `approved` or `declined`. One that
+  has waited 24 hours is `expired` to the person, and the same call from the
+  assistant then makes a new one. A TTL index removes every request two days
+  after the 24 hours, whatever became of it (74).
+- **The same call is the same request** while that is kept: the same token,
+  project and figures, by the instant and not by how it was written. While it
+  waits, the call answers that it waits, and once decided, what was decided
+  (73). With `ask_again` a decided one is asked for once more, and that sent
+  twice is one again. Two calls at once, neither of which can see the other's,
+  meet in the database: a request's id is made from the token, what is asked
+  for and the last request for the same.
+- **What is checked twice** (72): that the project is one the token still
+  reaches, a month approved on an organisation's project, a contract the
+  employer manages, a day off already there or outside the contract's dates.
+  Asked for, each is a sentence for the assistant, ending in that nothing was
+  asked for. Approved, it is an error for the person, with its own code
+  (`PERIOD_APPROVED`, `CONTRACT_MANAGED`, `DAY_OFF_ALREADY_MARKED` and the
+  like), nothing is written, and the request waits on (75). What cannot change
+  meanwhile, such as an end before its start, is checked once.
+- **An approval is made once.** The request is taken out of `pending` before
+  anything is written, so of two approvals at once one writes and the other is
+  409 `ASSISTANT_REQUEST_DECIDED`. Days off are written one at a time: should
+  something fail between two, the request stays approved, `written` lists those
+  that were marked, and both the person (409 `ASSISTANT_REQUEST_PARTLY_WRITTEN`)
+  and the assistant are told how far it got. Should the process end between the
+  taking and the writing, the request is approved with nothing in `written`.
+  The page and the tool then say that it is not known to be written, and to
+  look.
+- **Declining writes nothing**, not even to the record. The assistant is told,
+  with the advice not to ask again unless the person brings it up.
+
+#### The link
+
+Where a client can open a link for the person, LifePete asks it to (the
+protocol's URL elicitation): the call is answered with the link and a sentence
+saying what is asked for, the client shows both, and calls again by itself.
+What it says of the link is not read, since having opened or closed it is
+neither a yes nor a no; the second call answers how the request stands. It is
+asked for once for each request, on the call that made it, and only when the
+call says that the client can (`elicitation.url`), on the 2026-07-28 revision,
+where a tool may answer that way. The request's id goes out with it
+(`requestState`) and is believed only from the same token with the same
+arguments.
+
+Everyone else gets the link in the answer's words and in `approval_link`, and
+so does a client on a deployment whose web app is not on https, since a client
+refuses to open such a link. The link is made from `WEBAUTHN_ORIGIN`, which
+every deployment already sets to its web app's address.
+
+#### Where the person decides
+
+`/api/assistant-requests` (`api/routers/assistant_requests.py`) is the person's
+session's alone: the list of those waiting, one by its id, `/approve` and
+`/decline`. Another account's request, one that has gone and one still waiting
+whose token has stopped working are the same 404. An approval does not count
+against the operator's ceiling on session writes, which is on `/api/beats`
+alone ([account-controls.md](account-controls.md)).
+
+The page (`ui/client/pages/assistant-request`) shows who asks, by the name the
+person gave the token, and the change as it would be written, with nothing on
+it to edit. A session is shown with those it would overlap, on any project,
+since both would stay and the shared time would count twice; a plan's target
+with what the plan says now. It goes by the request's state and never by the
+button pressed, and a decision is not sent again by itself. Those waiting are
+also first in the home page's Inbox and in Settings, above *Recent changes*.
+The list does not look for overlaps (`overlaps: null`), since it is read at
+every visit to the home page.
+
+The web app and the API ship apart. On an API older than requests the lists are
+empty, and a kind of change the page does not know has Decline and no Approve.
+
+As with the timer, when to ask is told and not enforced, and so is that the
+assistant never approves for the person. What holds is that its token cannot.
+An assistant that also drives the browser the person is signed in with could
+press the button, as it could press any other there.
+
 ### The record
 
-Each real change leaves one row in `assistant_changes`, written by
-`AssistantWriter` (`coach/writes/base.py`), the only thing a tool is given to
-change anything with: the token's id and the name it had, what was done
-(`timer.start`, `timer.stop`, `timer.switch`, `note.leave`), the session and
-its project, and when. A note on a project has no session there, and what a
-note says is not repeated. A switch is one row, with the session it closed and
-that one's project beside it; a switch with nothing running is a start, and one
-whose start failed is a stop. A row that could not be written is logged and
-does not undo the change.
+Each real change leaves a row in `assistant_changes`: the token's id and the
+name it had, what was done (`timer.start`, `timer.stop`, `timer.switch`,
+`note.leave`, and for what the person approved `session.log`, `day_off.mark`
+and `plan.set`), the session and its project, and when. A tool's own change is
+written down by `AssistantWriter` (`coach/writes/base.py`), the only thing a
+tool is given to change anything with, and an approved one by the approval. A
+note on a project has no session there, and what a note says is not repeated.
+Days off and a plan have none either: the row for a range of days off says
+neither which days nor which type, and a plan has a row for each project it
+named (84). A switch is one row, with the session it closed and that one's
+project beside it; a switch with nothing running is a start, and one whose
+start failed is a stop. A row that could not be written is logged and does not
+undo the change.
 
 - **Read in Settings**, under the tokens, as *Recent changes*: "Claude Code
-  switched from Acme to Beta, today at 02:03 PM", or "left a note on Acme". It
-  comes from `GET /api/account/assistant-changes`, the latest 50, newest first,
-  which only a signed-in browser reaches.
+  switched from Acme to Beta, today at 02:03 PM", "left a note on Acme", or
+  "added a session on Acme, with your approval". It comes from
+  `GET /api/account/assistant-changes`, the latest 50, newest first, which only
+  a signed-in browser reaches.
 - **Kept 90 days** (`ASSISTANT_CHANGE_DAYS`), then removed by a TTL index. It
   goes with the account when that is erased, and stays when the token is
   revoked. That a note was left stays too when the note is deleted.
@@ -865,10 +1063,10 @@ With the server added as `lifepete`, as the command above does:
 What an outside assistant reads leaves LifePete for that assistant's provider,
 under the person's account and terms there. PRIVACY.md, *Outside assistants*,
 says so and lists what the tools and resources return, what an assistant can
-change or write down and what is kept of it; the Settings section says it in a
-few sentences. A tool or a resource that reads something new, a new field in a
-tool's figures, or something new an assistant may change is written there
-first.
+change, ask for or write down and what is kept of it; the Settings section says
+it in a few sentences. A tool or a resource that reads something new, a new
+field in a tool's figures, or something new an assistant may change is written
+there first.
 
 ## Tests
 
@@ -904,9 +1102,9 @@ is changed by its being there, and that a token for every project is told each
 one. Then every repository is read directly, a project outside is asked for by
 name and by id, and the projects go: left, merged, handed back. Every tool that
 changes something is in it as well: with the timer running outside the list,
-none moves a stored byte of it or names the project, a note is left only on
-what was given, the services under them refuse by themselves, and a token that
-only reads is offered none.
+none moves a stored byte of it or names the project, a note is left and a
+change asked for only on what was given, the services under them refuse by
+themselves, and a token that only reads is offered none.
 
 `api/src/test_api_mcp_writes.py` is what an assistant may change: a token's
 scopes, each timer tool with the sentence of each refusal, a start that fails
@@ -920,7 +1118,16 @@ Pete's; the app's routes; what a note follows; and the backup. That a note is
 on no page of an organisation's, to its owner or to the member, is in
 `test_organisations.py`'s wall.
 
-What the six files share is in `api/src/mcp_helpers.py`. Two starts or two
+`api/src/test_api_mcp_requests.py` is what the person approves: each kind from
+the call to the app's own route after the approval, with every refusal; the same
+call again, two at once, and `ask_again`; who may decide, two approvals at once,
+one left too long, one whose token stopped working; a month approved meanwhile
+and reopened, a day marked meanwhile, a range that fails between two days; and
+the link, through the SDK's client on both revisions, with one that can open it
+and one that cannot. That no organisation's page shows one is in
+`test_organisations.py`'s wall.
+
+What the seven files share is in `api/src/mcp_helpers.py`. Two starts or two
 stops at once, and the API starting on an account with two open sessions, are
 in `test_api_beats.py`; which project a directory or a repository belongs to is
 `src/beats/test_project_places.py`'s.
@@ -928,7 +1135,7 @@ in `test_api_beats.py`; which project a directory or a repository belongs to is
 What ends a token from outside these routes is tested where it lives: the
 person's sign-out in `test_account_controls.py`, the operator's in
 `test_operator_commands.py`, and the back office's dates without a name, a
-scope, a change or a note in `test_operator.py`'s wall.
+scope, a change, a request or a note in `test_operator.py`'s wall.
 
 What the tools say is `src/beats/test_coach_tools.py`'s: the week's figures
 beside its text, the notes that try to pass for something else, the refusals;
@@ -943,4 +1150,7 @@ older than the record, and that the notes on projects the person left are
 listed only when there are some; `assistantTokens.test.ts` holds what Settings
 says a token reads, and `assistantChanges.test.ts` what it says of a change.
 How the app shows and deletes notes is tested beside `entities/assistant-note`
-and in `AssistantNotesPanel.test.tsx`.
+and in `AssistantNotesPanel.test.tsx`. `AssistantRequestPage.test.tsx` holds
+that a double click approves once, that the page says what became of a request
+decided elsewhere, written in part or not known to be written, and that a
+change it cannot show has no Approve.
