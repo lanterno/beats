@@ -92,7 +92,7 @@ export function projection(week: ContractWeek, todayIso: string): Projection | n
  * undefined otherwise. Undefined too after `endedOn`: the week route still
  * names a holiday or an absence there, but the contract owed nothing that
  * day to take off, so it is no day off under it. The coach asks the same of
- * a day (`_shortened`, through `within_contract`).
+ * a day (`could_shorten`, through `within_contract`).
  */
 function dayOffReason(day: ContractDay, endedOn: string | undefined): string | undefined {
 	if (endedOn !== undefined && day.date > endedOn) return undefined;
