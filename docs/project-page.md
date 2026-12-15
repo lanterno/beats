@@ -475,7 +475,7 @@ match shows the figures and no sentence — never a guessed one. The code is
 - **No day after `ended_on` is a day off.** `/contract/week` still names a
   holiday or an absence there, but the contract owed nothing that day to
   take off, so neither the sentence's "Friday is off" nor `nominalLine`
-  names it, as the coach's `_shortened` sends none (`within_contract`).
+  names it, as the coach's `could_shorten` sends none (`within_contract`).
 - **The ledger's +/− (`weekDelta`) is the API's `balance_moved`** on a
   week with a close, adjustments left out (they are rows of their own).
   On a week without one it falls back to worked − expected, else worked −

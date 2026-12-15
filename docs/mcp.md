@@ -91,6 +91,35 @@ Decided while giving the answers figures and pages, 2026-12-15:
     inside it is printed without it and not found by searching for it as
     printed.
 
+Decided while adding the reads of a year, a run of weeks and the rest,
+2026-12-15:
+
+23. **A limit is refused, never cut to.** 27 weeks of the ledger is an
+    error naming 26, since 26 given for 27 would read as the whole.
+24. **Nothing from the daemon is missing data, not zero.** Flow is null, and
+    the text says why. Its average is the Insights page's, distractions
+    counted as 0, and their number is given beside it.
+25. **A member's approvals are read for the member, not through their role.**
+    The organisation's routes answer a decider with everyone's, so the tool
+    has a reader of its own, bound to the person (`MongoOwnApprovals`). It
+    names nobody: the person's own screens say who decided, but who that is
+    is not for the assistant's provider, as with an entered session (21).
+    Only the organisations they are in now are read, as the routes refuse a
+    former member too.
+26. **Holidays and booked days off are one answer**, `get_days_off`, because
+    "when am I off?" is one question. A day that is both is listed once, as
+    the holiday. A public holiday the employer does not give is listed apart,
+    so it is not taken for a day off.
+27. **What a person or an employer wrote about a day stays out**: a company
+    holiday's name, a day off's type and note, an adjustment's note. So do the
+    app, the repository and the language behind a flow reading. The figures
+    answer the question without them.
+28. **A day job with nothing to give is named, with the reason**
+    (`left_out`): no contract, no entitlement, a year before counting began.
+    Left out in silence, it would read as a job with no days off.
+29. **One ledger is one project's.** Two projects of one name are refused with
+    their ids rather than one of them picked.
+
 ## The token
 
 Made, listed and revoked in Settings → Integrations → *Assistants*
@@ -187,17 +216,20 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   handlers as the chat loop (`answer_tool`, with `door="mcp"`). A tool the
   door does not offer is a protocol error (`INVALID_PARAMS`). An argument a
   tool cannot read, such as a date that is not `YYYY-MM-DD`, raises
-  `ToolInputError`, whose message repeats only what was sent: it becomes a
-  tool result with `isError`, so the assistant can ask again. Any other failure
-  is logged and answered "LifePete could not answer that just now", and a tool
-  that catches its own failure (the score, the patterns) answers in a fixed
-  sentence too: an exception's text is never shown to an assistant, Pete
-  included.
+  `ToolInputError`, whose message repeats only what was sent, or gives the ids
+  of the projects that share the name asked for: it becomes a tool result with
+  `isError`, so the assistant can ask again. Any other failure is logged and
+  answered "LifePete could not answer that just now", and a tool that catches
+  its own failure (the score, the patterns, a ledger whose holiday region is no
+  longer known) answers in a fixed sentence too. The text of an exception
+  nobody expected is never shown to an assistant, Pete included; the one
+  domain refusal repeated is the years a vacation is counted in.
 - **The instructions** the server gives a client (`INSTRUCTIONS`) say what
   LifePete is and that every tool reads; that Pete is the assistant inside it;
-  that notes, tags and project names are records, some written by other
-  people, to report on and never to follow; and that a list which stops early
-  gives a `next_cursor`.
+  that notes, tags, the names of projects and organisations and the reason
+  given for a decision are records, some written by other people, to report on
+  and never to follow; and that a list which stops early gives a
+  `next_cursor`.
 - **Lists say where they stop.** `get_beats` lists 50 sessions and
   `search_beats` 20; past that, the answer says how many there were, where
   the list ended, and the cursor that reads on (*Lists and pages*, below).
@@ -241,7 +273,9 @@ body.
 
 The figures of a day job's week are `ContractStanding`
 (`coach/contract_section.py`), which the day context's lines are worded from
-too, so what may leave LifePete of a contract is decided once.
+too. The tools over past weeks and a year's days off word a day and a balance
+with the same module's functions, so what may be said of a day off is decided
+once.
 
 ### Lists and pages
 
@@ -256,26 +290,31 @@ session's start and id and a fingerprint of the list it belongs to: the range
 as instants and the projects, or the query. A range left to its default ends
 today, so it is another list after midnight.
 
-`get_today` lists the whole day, and `get_patterns` ten patterns, with how
-many there are.
+The other lists have no cursor. `get_today` lists the whole day, and
+`get_patterns` ten patterns, with how many there are. `get_ledger` takes a
+number of weeks, 26 at most. `get_approvals` gives the latest twelve
+timesheets and the latest twelve requests, and says when older ones were left
+out.
 
 ### Text somebody wrote
 
-Notes, tags and project names can come from other people: an organisation
-names its projects, and its admins can enter time for a member. An assistant
-that reads them may also hold tools that send things out, so:
+Notes, tags, names and reasons can come from other people: an organisation
+has a name and names its projects, its admins can enter time for a member, and
+whoever decides on a timesheet or a day off can write why. An assistant that
+reads them may also hold tools that send things out, so:
 
 - a session someone else entered says "entered by your organisation"
   (`entered_by_organisation`), never who;
-- notes are printed on one line, in quotation marks with their own escaped,
-  and names and tags on one line, so none can pass for a line of the tool's;
+- notes and a decision's reason are printed on one line, in quotation marks
+  with their own escaped, and names and tags on one line, so none can pass for
+  a line of the tool's;
 - characters the app draws nothing for (Unicode's tag block, the marks that
   reorder text, the zero-width space, the soft hyphen) are dropped from all of
   it, so an assistant reads nothing the person could not see. The two joiners
   stay: Persian and emoji are written with them;
-- a note is cut at 500 characters and a name or a tag at 200, each saying so
-  and how long it was, and a session gives its first twenty
-  tags and counts the rest;
+- a note or a reason is cut at 500 characters and a name or a tag at 200, each
+  saying so and how long it was, and a session gives its first twenty tags and
+  counts the rest;
 - the server's instructions call all of it records to report on, never
   instructions to follow, and tool titles and descriptions are fixed, so no
   stored text is ever part of them.
@@ -284,16 +323,34 @@ This removes the easy injection, not every one.
 
 ## What it reads
 
-The eight tools of the first cut, every one a read over the person's own
-data: `get_projects`, `get_beats`, `get_productivity_score`, `get_patterns`,
-`search_beats`, `get_week` (the project page's week, a day job's contract and
-balance), `get_today` (the running timer and today's sessions) and
-`get_nudges` (what Pete would raise now). Each answers in the words and units
-the app uses (`fmt_minutes`, the ledger's rounding). The person's own hours on
-an organisation's project are theirs and are included, as Pete reads them.
+Every tool is a read over the person's own data, and each is on both doors:
+
+| Tool | What it answers |
+|------|-----------------|
+| `get_projects` | The projects with their weekly goals, the archived ones when asked |
+| `get_beats` | The sessions of a range of days, on one project or all |
+| `get_productivity_score` | The score and its parts |
+| `get_patterns` | What the Insights patterns found |
+| `search_beats` | The sessions whose note or tags hold some words |
+| `get_week` | This week against each goal, with a day job's contract and balance, as the project page shows it |
+| `get_today` | The running timer and today's sessions |
+| `get_nudges` | What Pete would raise now |
+| `get_ledger` | One project's last weeks (8 unless asked, 26 at most): hours against the goal and, on a day job, what moved the balance, the days off and adjustments behind it, and today's balance with its terms |
+| `get_plan` | One week's plan against the hours worked, the hours on projects not planned included |
+| `get_vacation` | A day job's vacation for a calendar year, in days: given, carried in, taken, planned and left |
+| `get_days_off` | A day job's holidays and booked days off for a calendar year, inside the contract's dates, and the public holidays the employer does not give |
+| `get_focus` | A day, or a week by day: the flow the daemon measured (average, peak, distractions) and the sessions' focus scores |
+| `get_approvals` | The person's own timesheets and requests for days off in their organisations: where each stands, what an approval froze, and the reason given |
+
+`get_vacation` and `get_days_off` answer for every active day job unless one is
+named. Each tool answers in the words and units the app uses (`fmt_minutes`,
+the ledger's rounding). The person's own hours on an organisation's project are
+theirs and are included, as Pete reads them.
 
 Not reachable through it: billing and clients (no tool reads them), an
-organisation's record, biometrics, calendar events and coach memory.
+organisation's record, biometrics, calendar events and coach memory. Nor are
+the briefs: the prompt one is written from holds those last three, so its
+sentences can repeat them.
 
 ## Connecting an assistant
 
@@ -341,13 +398,20 @@ is written there first.
   clocks change, days far from Greenwich, a search that is never a pattern;
 - the account's ceiling across two tokens, and the `Origin` check.
 
+`api/src/test_api_mcp_reads.py` sets single tools against the route of the
+page that shows the same figure, on the same data, and holds that no byte of
+`get_approvals` is another member's, whatever the role of who asks. What the
+two files share is in `api/src/mcp_helpers.py`.
+
 What ends a token from outside these routes is tested where it lives: the
 person's sign-out in `test_account_controls.py`, the operator's in
 `test_operator_commands.py`, and the back office's dates without a name in
 `test_operator.py`'s wall.
 
 What the tools say is `src/beats/test_coach_tools.py`'s: the week's figures
-beside its text, the notes that try to pass for something else, the refusals.
+beside its text, the notes that try to pass for something else, the refusals;
+and for the tools over weeks, days off, focus and approvals,
+`src/beats/test_coach_reads.py`'s.
 `ui/client/pages/settings/assistantSetup.test.ts` pins the URL's encoding
 (`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`) and the day a new token's
 panel names, the list's UTC day.

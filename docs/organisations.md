@@ -233,8 +233,10 @@ Then the model's own:
     project. That is why connecting lives under the organisation's prefix
     and not under `/api/projects/{id}`, which devices match by prefix.
 15. **The coach stays the member's.** It reads the member's merged projects
-    (so it names their day job) and is given no organisation port: nothing in
-    it reads another member.
+    (so it names their day job), and of an organisation it is given only
+    their own timesheets and requests, through a reader bound to them
+    (`MongoOwnApprovals`), whatever their role. It has no port that could
+    read another member.
 16. **A balance is shown only when the record is whole.** A balance sums
     every hour since the contract began, so on a connected project with
     entries or absences before the day the member chose to share from it

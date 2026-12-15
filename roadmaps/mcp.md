@@ -1,12 +1,12 @@
 # The MCP server, version 2
 
 The first cut shipped on 2026-12-15 ([docs/mcp.md](../docs/mcp.md)). It
-offers Pete's eight reads to an assistant the person already uses, over a
-token they paste in. This file plans the second version. It starts with what
-a review of the first cut found, then the features worth adding, then
-security, which every feature below depends on. Built so far are the fixes,
-the token's hardening, and structured results with paging (*Work*, steps 1 to
-3); the other features are not started.
+offers Pete's reads to an assistant the person already uses, over a token
+they paste in. This file plans the second version. It starts with what a
+review of the first cut found, then the features worth adding, then security,
+which every feature below depends on. Built so far are the fixes, the token's
+hardening, structured results with paging, and the new reads but for Pete's
+brief and billing (*Work*, steps 1 to 4); the other features are not started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
 kept below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
@@ -83,13 +83,9 @@ registry for both doors. These problems were found, roughly worst first:
 ### For agents, not only for chat
 
 Agents (Claude Code, scheduled jobs, other people's automations) already get
-figures they can compute with (docs/mcp.md, Two forms of one answer). What
-they still lack is a way to find things without guessing.
+figures they can compute with (docs/mcp.md, Two forms of one answer). Argument
+completion is not planned: no Claude client asks for it.
 
-- **Argument completion.** `completion/complete` offers the person's project
-  names for every `project_name` argument (the SDK has `on_completion`). A
-  misspelt name is refused today, and costs a call to `get_projects` to put
-  right.
 - **Resources.** Expose what already exists as resources the person can
   attach to a conversation: `lifepete://timesheet/{project}/{month}` (the
   CSV `/timesheet.csv` already writes), `lifepete://ledger/{project}` (N
@@ -104,26 +100,18 @@ they still lack is a way to find things without guessing.
 
 ### More to read, under the first cut's rules
 
-Each of these is a read over the person's own data, already computed for a
-page in the app, and inside decision 3:
+The reads of vacation, days off, past weeks, the week's plan, focus and a
+member's own approvals are built (docs/mcp.md, What it reads). What is left:
 
-- **`get_vacation`**: this year's entitlement, taken, planned and left, with
-  the carry-over (`domain/vacation.py`, the `/vacation` route's figures). "How
-  many days off do I have left?" is the obvious question to ask an
-  assistant, and the first cut cannot answer it.
-- **`get_ledger`**: N weeks of one project, with each week's goal, hours,
-  close and move, as the project page shows them.
-- **`get_holidays`**: the public holidays under a day job's contract, with
-  the contract's own additions and removals (`contract_holidays`).
-- **`get_plan`**: this week's plan, its per-project targets against the hours.
-- **`get_brief`**: Pete's brief for a day, when one was written. Reading it
-  costs nothing, since it is already stored.
-- **`get_focus`**: the daemon's flow windows and focus scores for a day or a
-  week. These are behaviour on the person's machine, not biometrics, so
-  decision 3 allows them, but they are personal, so say so in PRIVACY.md.
-- **An organisation member's own status**: whether a month's timesheet is
-  submitted, approved or sent back, and the state of their absence requests.
-  This is their own view, never the organisation's record.
+- **`get_brief`**, Pete's stored brief for a day: **waits for the owner.** It
+  was listed here as inside decision 3 of docs/mcp.md, and it is not. A brief
+  is written from a prompt that holds the day's calendar events, last night's
+  biometrics and coach memory, and `BRIEF_PROMPT` asks for a meeting and a
+  line on recovery by name, so its text repeats what decision 3 keeps from
+  assistants, for every past day asked about. A calendar title can also be a
+  stranger's words, from an invitation. The question is whether the exception
+  is worth it; and if it is, whether a token made before it, under a
+  PRIVACY.md that promised none of this, may read a brief too.
 - **Billing** (decision 5): the month report and budgets ("how much of Acme's
   budget is left?"), and invoices once they exist. It is a read like the
   others, with its own sentence in PRIVACY.md.
@@ -241,10 +229,11 @@ billing, what they earn. The ways it could be taken or misused:
 - **Prompt injection through LifePete's own data.** An assistant that reads
   text written by someone else, and that also has tools that send things out
   (email, the web, a shell), can be steered by that text. LifePete holds
-  little text from anyone but the person: an organisation's project names and
-  admin-entered entries' notes are the cases. Both are kept to their line and
-  the entries are marked (docs/mcp.md, Text somebody wrote). Writes raise the
-  stakes, because then injected text can also cause changes.
+  little text from anyone but the person: an organisation's name, its project
+  names, admin-entered entries' notes and the reason given with a decision are
+  the cases. All are kept to their line and the entries are marked
+  (docs/mcp.md, Text somebody wrote). Writes raise the stakes, because then
+  injected text can also cause changes.
 - **A confused deputy at the organisation level**: one key shared through an
   organisation's connector, so every member reads one person's hours. This
   is documented against in the first cut and fixed by OAuth.
@@ -349,8 +338,18 @@ are built (docs/mcp.md). What remains:
    - **The notice of a new token** at the next sign-in (*Tokens*, above).
 3. *Structured results and paging, with ranged queries and the per-account
    ceiling, done 2026-12-15 (docs/mcp.md).*
-4. **The new reads** (`get_vacation` first), completion, resources and
-   prompts.
+4. **Resources and prompts.** The new reads are done, 2026-12-15
+   (docs/mcp.md). What they leave:
+   - **`get_brief`**, which the owner has to decide (*More to read*, above).
+   - **Two averages of one day's flow.** Pete's context leaves distractions
+     out (`summarize_flow` in `domain/flow.py`), while the Insights page and
+     `get_focus` count them as 0 (`flow_figures`), so Pete can name another
+     figure than the page for the same day. Pick one.
+   - **Flow windows are selected by comparing times as text.**
+     `MongoFlowWindowRepository.list_by_range` compares ISO strings, so a
+     `start` or `end` with an offset other than UTC, which
+     `GET /api/signals/flow-windows` and its `/summary` accept, selects the
+     wrong windows. Turn both into UTC first.
 5. **Scopes, the project list and the wall test**, before any write.
 6. **Writes**: the timer first, on the person's word, with
    `resolve_project`; then assistants' notes and `get_notes`; each

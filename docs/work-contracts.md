@@ -810,11 +810,12 @@ started this week. In the contract's first seven days the page shows no
 projection, and the coach sends "first week under the contract" in its
 place, bar the contract's last day, when both give the projection. The
 balance is opening + worked − expected + adjusted, and only the sum is
-sent: the opening balance and the adjustments (their dates,
-kinds and notes) are not sent as figures of their own, though the sum is
-the opening balance on a contract's first day and moves by a payout on
-its date. A public holiday goes by its name. The region is not sent as a
-field of its own, but a regional holiday's name can name it, for example
+sent in this section: the opening balance and the adjustments (their
+dates, kinds and notes) are not in it as figures of their own, though the
+sum is the opening balance on a contract's first day and moves by a
+payout on its date. The `get_ledger` tool gives them when asked, an
+adjustment's note apart. A public holiday goes by its name. The region is
+not sent as a field of its own, but a regional holiday's name can name it, for example
 "Augsburg Peace Festival" in DE-Augsburg or "Yap Day" in FM-YAP, and for
 some subdivisions the library's code is the place name, so the holiday's
 name contains the code. No country code is sent. A company holiday goes
@@ -830,14 +831,16 @@ ended before today, earlier in the current week, sends only its final
 balance and its end date; one that ended before it sends none of the
 week, though its goal line stays in the profile and in `get_projects`
 until the project is archived (`goal_term` does not consult `ended_on`).
-The vacation entitlement is not sent.
+The vacation entitlement is not in it; the coach reads a year of it, and
+other weeks, only through a tool (docs/pete.md).
 
 Every day and week the coach reads is the request timezone's: the
 contract section's week and today, the calendar's day and the times its
 events are printed at, the goal line's week and the weekly
 totals in the profile, the productivity score, the memory rewrite's last
 seven days, and the tools' (`get_projects`' week, the dates `get_beats`
-takes and prints, the patterns'). So the label and the goal line name
+takes and prints, the patterns', and the days, weeks and years of the
+rest). So the label and the goal line name
 one term on a Sunday evening west of UTC too. The SPA sends `tz` with a
 brief, a chat message and a memory rewrite, and the companion with a
 brief, its brief notification and a chat message (its `ApiClient`
