@@ -50,12 +50,21 @@ search, this week against each goal or contract, today with the running
 timer, and the nudges he would raise now), run by the chat loop inside the
 API. The week and the nudges are the project page's figures, read the way
 the nudges read them, so the chat, the page and a notification never
-disagree. Each is defined once, in a
-registry (`coach/tools.py`), with the **doors** that offer it: Pete's chat
-loop, and the MCP server that opens the same tools to assistants outside
-LifePete ([docs/mcp.md](mcp.md)). One definition serves both, so a tool added for one is there for
-the other and both answer with the same figures; a tool its door does not
-offer answers as unknown to whoever names it there.
+disagree. Each is defined once, in a registry (`coach/tools.py`, the handlers
+in `coach/reads/`), with the **doors** that offer it: Pete's chat loop, and
+the MCP server that opens the same tools to assistants outside LifePete
+([docs/mcp.md](mcp.md)). One definition serves both, so a tool added for one
+is there for the other and both answer with the same figures; a tool its door
+does not offer answers as unknown to whoever names it there.
+
+Each answer is built as figures and worded from them. Pete is given the words;
+an outside assistant is given both. What mcp.md says of lists and of text
+somebody wrote holds for his tools too: a list of sessions stops at 50, or 20
+for a search, and gives a cursor for the rest; a note is quoted, kept to one
+line and cut at 500 characters; a session someone in the organisation entered
+says so, without a name; and a project name that matches nothing, a range that
+ends before it starts or an empty search is refused with what was wrong, so
+that he asks again and does not report an empty week.
 
 Pete calls his tools directly and never through the MCP server (decided by
 the owner, 2026-12-13). Going through it would send each call out to

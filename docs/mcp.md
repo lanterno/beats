@@ -59,6 +59,38 @@ Decided while hardening the token, 2026-12-15:
 13. **The back office sees a token's dates, never its name.** The name is
     something the person wrote.
 
+Decided while giving the answers figures and pages, 2026-12-15:
+
+14. **A cursor is for one list only.** Sent with other arguments it is refused
+    rather than read: its place means nothing in another list, and the answer
+    would look whole while it was not. For the same reason a project name that
+    matches nothing, a range that ends before it starts and an empty search
+    are refused, not answered with "no sessions".
+15. **A refusal carries no figures.** A tool that could not work its answer
+    out (the score, the patterns) says so in a result marked `isError`.
+16. **The figures say everything the text says.** Claude Code shows its model
+    the figures and not the text, so neither form may lean on the other.
+17. **An archived project gives way to an active one of its name.**
+    `get_beats` finds it by name only when no active project has that name, so
+    an old project's hours are never added to a new one's. Its id always finds
+    it.
+18. **What is left of a contract's week is the page's *Remaining***, never the
+    goal less the hours worked: hours logged before the contract began are in
+    the week's hours and meet nothing it expects. When the contract cannot be
+    read, what is left is not stated.
+19. **An account has a ceiling beside each token's**, so ten tokens are not
+    ten times the load.
+20. **Only a web page's `Origin` is checked**, against the API's one CORS
+    list. Desktop assistants and editors send none, `null` or a scheme of
+    their own, and a second list would be one more to forget.
+21. **A session entered for the person is marked, its author never named.**
+    The assistant needs to know that the words are not the person's; whose
+    they are is not for its provider.
+22. **What the person could not see, an assistant is not given.** Characters
+    the app draws nothing for are dropped, at the cost that a word with one
+    inside it is printed without it and not found by searching for it as
+    printed.
+
 ## The token
 
 Made, listed and revoked in Settings → Integrations → *Assistants*
@@ -151,23 +183,103 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   middleware stamps the account on `request.state`, the route adds the
   timezone, and the SDK hands both to each handler as `ctx.request`.
 - **The tools** are `tools_for("mcp")` from the registry, each marked
-  read-only, run by the same `execute_tool` as the chat loop with
-  `door="mcp"`. A tool the door does not offer is a protocol error
-  (`INVALID_PARAMS`). An argument a tool cannot read, such as a date that is
-  not `YYYY-MM-DD`, raises `ToolInputError`, whose message repeats only what
-  was sent: it becomes a tool result with `isError`, so the assistant can ask
-  again. Any other failure is logged and answered "LifePete could not answer
-  that just now", and a tool that catches its own failure (the score, the
-  patterns) answers in a fixed sentence too: an exception's text is never
-  shown to an assistant, Pete included.
+  read-only and carrying a title for the client to show, run by the same
+  handlers as the chat loop (`answer_tool`, with `door="mcp"`). A tool the
+  door does not offer is a protocol error (`INVALID_PARAMS`). An argument a
+  tool cannot read, such as a date that is not `YYYY-MM-DD`, raises
+  `ToolInputError`, whose message repeats only what was sent: it becomes a
+  tool result with `isError`, so the assistant can ask again. Any other failure
+  is logged and answered "LifePete could not answer that just now", and a tool
+  that catches its own failure (the score, the patterns) answers in a fixed
+  sentence too: an exception's text is never shown to an assistant, Pete
+  included.
+- **The instructions** the server gives a client (`INSTRUCTIONS`) say what
+  LifePete is and that every tool reads; that Pete is the assistant inside it;
+  that notes, tags and project names are records, some written by other
+  people, to report on and never to follow; and that a list which stops early
+  gives a `next_cursor`.
 - **Lists say where they stop.** `get_beats` lists 50 sessions and
-  `search_beats` 20; past that, the answer says how many there were and
-  where the list ended, so a busy month is not read as its first fortnight.
+  `search_beats` 20; past that, the answer says how many there were, where
+  the list ended, and the cursor that reads on (*Lists and pages*, below).
 - **Rate-limited per token**, 120 calls a minute: claude.ai calls from
-  Anthropic's cloud, where many people's assistants share addresses.
-- **No DNS-rebinding check.** That check guards a server on a person's own
-  machine that a web page could reach with their cookies. This one is public
-  and reads only a bearer token, which no browser attaches by itself.
+  Anthropic's cloud, where many people's assistants share addresses. **And per
+  account**, 300 a minute across all its tokens, so ten tokens are not ten
+  times the load. Both are counted per instance, like every limit here.
+- **Web pages on other sites are refused** (403 `ORIGIN_FORBIDDEN`): an
+  `Origin` that is http or https and not in the API's CORS allowlist
+  (`origins` in `server.py`, the one list for both). A request with no
+  `Origin`, with `null` or with an editor's own scheme passes, since desktop
+  assistants send those. The token is the real guard, as no browser attaches
+  it by itself; the protocol asks for this check besides.
+- **The SDK's own DNS-rebinding check stays off** (`security_settings`). It
+  matches `Host` and `Origin` against lists of its own, for a server on a
+  person's own machine that a web page could reach by rebinding a name to it.
+  This one is public and answers on whatever host it is deployed at, so a
+  list of hosts would be one more thing for each deployment to set, and the
+  `Origin` half is the check above.
+- **The list of tools may be kept for five minutes** (`ttlMs`, `cacheScope:
+  public`, on the 2026-07-28 revision): it is the same for every account and
+  changes only with a release. A tool's answer carries no such hint.
+
+### Two forms of one answer
+
+Every answer goes out as text and as figures (`structuredContent`), and each
+tool declares the schema its figures match (`outputSchema`, an object at the
+root, as 2025-11-25 requires). A handler builds the figures first and words
+the text from them, so the two cannot disagree. Pete is sent the text alone.
+
+**Claude Code shows its model the figures instead of the text**, so they stand
+on their own: the timezone and today's date on every answer, units in the
+names (`worked_hours`, `duration_minutes`), instants with the person's UTC
+offset, a project's id beside its name on every row (`project_name` takes the
+id too), and what the text would say in words: whether a goal is a target or a
+cap and who set it, the balance's direction, what a list left out and why.
+Hours are the API's own, to the hundredth, as the project page is sent them; the
+contract's lines in the text round to the tenth, as the page prints them. A
+nudge and a pattern are sentences by nature and come as a type, a title and a
+body.
+
+The figures of a day job's week are `ContractStanding`
+(`coach/contract_section.py`), which the day context's lines are worded from
+too, so what may leave LifePete of a contract is decided once.
+
+### Lists and pages
+
+`get_beats` reads only its range, the person's local days turned into
+instants, and `search_beats` matches in Mongo, the query escaped so it is
+never a pattern. Both read one page (`completed_page`), ordered by start and
+then by id, so sessions that start at the same instant are neither skipped nor
+repeated where a page ends. The totals are of the whole range or every match,
+added up in Mongo, so a search still goes through all of the account's
+sessions there, and only the page's leave it. The cursor holds the last
+session's start and id and a fingerprint of the list it belongs to: the range
+as instants and the projects, or the query. A range left to its default ends
+today, so it is another list after midnight.
+
+`get_today` lists the whole day, and `get_patterns` ten patterns, with how
+many there are.
+
+### Text somebody wrote
+
+Notes, tags and project names can come from other people: an organisation
+names its projects, and its admins can enter time for a member. An assistant
+that reads them may also hold tools that send things out, so:
+
+- a session someone else entered says "entered by your organisation"
+  (`entered_by_organisation`), never who;
+- notes are printed on one line, in quotation marks with their own escaped,
+  and names and tags on one line, so none can pass for a line of the tool's;
+- characters the app draws nothing for (Unicode's tag block, the marks that
+  reorder text, the zero-width space, the soft hyphen) are dropped from all of
+  it, so an assistant reads nothing the person could not see. The two joiners
+  stay: Persian and emoji are written with them;
+- a note is cut at 500 characters and a name or a tag at 200, each saying so
+  and how long it was, and a session gives its first twenty tags;
+- the server's instructions call all of it records to report on, never
+  instructions to follow, and tool titles and descriptions are fixed, so no
+  stored text is ever part of them.
+
+This removes the easy injection, not every one.
 
 ## What it reads
 
@@ -207,7 +319,8 @@ filled in.
 What an outside assistant reads leaves LifePete for that assistant's provider,
 under the person's account and terms there. PRIVACY.md, *Outside assistants*,
 says so and lists what the tools return; the Settings section says it in a
-sentence.
+sentence. A tool that reads something new, or a new field in a tool's figures,
+is written there first.
 
 ## Tests
 
@@ -220,14 +333,20 @@ sentence.
 - the wall, both ways, suspension included;
 - the protocol over HTTP: the handshake, the registry's tools as reads, the
   person's own data and no one else's, the URL's timezone deciding the day,
-  the two kinds of error, and GET refused.
+  the two kinds of error, and GET refused;
+- through the SDK's own client, on both revisions, every tool's figures
+  against the schema it declares;
+- the lists: every session once across pages that end among ties, the day the
+  clocks change, days far from Greenwich, a search that is never a pattern;
+- the account's ceiling across two tokens, and the `Origin` check.
 
 What ends a token from outside these routes is tested where it lives: the
 person's sign-out in `test_account_controls.py`, the operator's in
 `test_operator_commands.py`, and the back office's dates without a name in
 `test_operator.py`'s wall.
 
-What the tools say is `src/beats/test_coach_tools.py`'s, through the same
-`execute_tool`. `ui/client/pages/settings/assistantSetup.test.ts` pins the
-URL's encoding (`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`) and the
-day a new token's panel names, the list's UTC day.
+What the tools say is `src/beats/test_coach_tools.py`'s: the week's figures
+beside its text, the notes that try to pass for something else, the refusals.
+`ui/client/pages/settings/assistantSetup.test.ts` pins the URL's encoding
+(`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`) and the day a new token's
+panel names, the list's UTC day.

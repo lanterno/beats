@@ -4,8 +4,9 @@ The first cut shipped on 2026-12-15 ([docs/mcp.md](../docs/mcp.md)). It
 offers Pete's eight reads to an assistant the person already uses, over a
 token they paste in. This file plans the second version. It starts with what
 a review of the first cut found, then the features worth adding, then
-security, which every feature below depends on. The fixes and the token's
-hardening are built (*Work*, steps 1 and 2); the features are not started.
+security, which every feature below depends on. Built so far are the fixes,
+the token's hardening, and structured results with paging (*Work*, steps 1 to
+3); the other features are not started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
 kept below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
@@ -60,54 +61,35 @@ registry for both doors. These problems were found, roughly worst first:
    (docs/mcp.md, The token).*
 2. *The account-takeover response left tokens standing: fixed 2026-12-15
    (docs/account-controls.md).*
-3. **Text written by other people reaches the assistant unmarked.** An
-   organisation's project names, and the notes on entries an admin entered
-   for a member (`Beat.entered_by`), are printed by `get_beats`,
-   `search_beats` and `get_week` exactly like the person's own words. That is
-   the path a prompt injection would take (*Security*, below). Once
-   assistants write notes (decision 2), an assistant's words join them.
+3. *Text written by other people reached the assistant unmarked: fixed
+   2026-12-15 (docs/mcp.md, Text somebody wrote).* Once assistants write
+   notes (decision 2), an assistant's words join them.
 4. *Error text leaked to the assistant: fixed 2026-12-15 (docs/mcp.md).*
-5. **Each call reads the whole history.** `get_beats` and `search_beats` load
-   every finished beat the account has (`list_all_completed`) and filter in
-   Python. That is affordable for Pete's few calls a turn. At 120 calls a
-   minute per token, with ten tokens, it is a lot of reads one account can
-   cause.
-6. **`get_beats` cannot page.** Since 2026-12-15 it says where its 50 stop
-   and prints tags, but the rest of a busy month takes another call with a
-   later start date, chosen by the assistant.
-7. **The limits are per instance and per token.** slowapi counts in each
-   instance's memory (a decision recorded beside the limiter), so the real
-   ceiling is 120 × tokens × instances. Nothing limits an account as a whole.
-8. **No `Origin` check.** The specification says a Streamable HTTP server
-   MUST validate `Origin`. docs/mcp.md explains why a public server that reads
-   only a bearer token is not exposed to DNS rebinding, and that reasoning
-   holds. Still, refusing any request that carries a browser `Origin` not on
-   a list costs one line and removes the question.
+5. *Each call read the whole history: fixed 2026-12-15 (docs/mcp.md, Lists
+   and pages).*
+6. *`get_beats` could not page: fixed 2026-12-15 (docs/mcp.md, Lists and
+   pages).*
+7. *Nothing limited an account as a whole: fixed 2026-12-15 (docs/mcp.md,
+   The server).*
+8. *No `Origin` check: fixed 2026-12-15 (docs/mcp.md, The server).*
 9. *`website_url` was hard-coded to lifepete.com: fixed 2026-12-15.*
 10. **The person cannot see what was read.** A token records the day it was
     last used, and nothing about which calls were made.
-11. **Results are prose only.** An agent that wants a number has to parse it
-    out of a sentence.
+11. *Results were prose only: fixed 2026-12-15 (docs/mcp.md, Two forms of one
+    answer).*
 
 ## Features
 
 ### For agents, not only for chat
 
-The first cut answers chat questions well. Agents (Claude Code, scheduled
-jobs, other people's automations) want figures they can compute with, and a
-way to find things without guessing.
+Agents (Claude Code, scheduled jobs, other people's automations) already get
+figures they can compute with (docs/mcp.md, Two forms of one answer). What
+they still lack is a way to find things without guessing.
 
-- **Structured results.** Give each tool an `outputSchema` and return
-  `structuredContent` beside the text: the week as numbers (worked, goal,
-  left, balance, in hours and minutes), sessions as records with ISO
-  instants. The text stays for chat clients, and the numbers come from the
-  same pass, so the two cannot disagree. This is the most valuable change in
-  this file.
-- **Paging.** `get_beats` and `search_beats` take a cursor and say when more
-  remains, and the query moves into Mongo (review items 5 and 6).
 - **Argument completion.** `completion/complete` offers the person's project
-  names for every `project_name` argument (the SDK has `on_completion`), so a
-  misspelt name is no longer "No projects found."
+  names for every `project_name` argument (the SDK has `on_completion`). A
+  misspelt name is refused today, and costs a call to `get_projects` to put
+  right.
 - **Resources.** Expose what already exists as resources the person can
   attach to a conversation: `lifepete://timesheet/{project}/{month}` (the
   CSV `/timesheet.csv` already writes), `lifepete://ledger/{project}` (N
@@ -119,9 +101,6 @@ way to find things without guessing.
   check* (am I on track this week, and what does Sunday need), *month end*
   (the timesheet, read back before it is submitted). Each is a fixed
   template over the tools. None takes free text.
-- **Cache hints.** Protocol 2026-07-28 lets a result carry `ttlMs` (the SDK's
-  `caching.py`). Use it for `tools/list` and `get_projects`, which change
-  rarely, and never for `get_today`.
 
 ### More to read, under the first cut's rules
 
@@ -263,13 +242,15 @@ billing, what they earn. The ways it could be taken or misused:
   text written by someone else, and that also has tools that send things out
   (email, the web, a shell), can be steered by that text. LifePete holds
   little text from anyone but the person: an organisation's project names and
-  admin-entered entries' notes are the cases (review item 3). Writes raise
-  the stakes, because then injected text can also cause changes.
+  admin-entered entries' notes are the cases. Both are kept to their line and
+  the entries are marked (docs/mcp.md, Text somebody wrote). Writes raise the
+  stakes, because then injected text can also cause changes.
 - **A confused deputy at the organisation level**: one key shared through an
   organisation's connector, so every member reads one person's hours. This
   is documented against in the first cut and fixed by OAuth.
 - **Cost and availability**: an agent in a loop, or many tokens on one
-  account, reading the whole history on every call (review items 5 and 7).
+  account. Reads are ranged and the account has a ceiling (docs/mcp.md);
+  every new read has to stay bounded the same way.
 
 ### Controls to add
 
@@ -294,7 +275,9 @@ are built (docs/mcp.md). What remains:
   `read`, `write:timer`, `write:notes`, `write:time`. Each tool in the
   registry declares the scope it needs, and `tools/list` shows only the tools
   the token's scopes reach, as it now shows only the tools for the `mcp`
-  door.
+  door. The list's cache hint then turns from `public` to `private`
+  (`cache_hints` in `mcp_server.py`), since it is no longer the same for
+  everyone.
 - **Projects on the token**, optionally: "this assistant sees only Acme",
   for a freelancer who lets a client's agent read the hours on that client's
   work. This is the same filter as `active_projects`, applied before any tool
@@ -306,22 +289,16 @@ are built (docs/mcp.md). What remains:
 
 **What the assistant is given**
 
-- **Mark text from others.** An entry an admin entered says so ("entered by
-  your organisation"). Notes and project names are printed as quoted values,
-  never as sentences in the tool's own voice. The server's instructions say
-  that notes and names are the person's data and never instructions. This does
-  not stop an injection, but it removes the easy one.
 - **Notes can carry an injection forward.** An assistant steered by injected
   text could write a note that steers the next agent that reads it. A note is
-  therefore always read back with its author and as quoted data, capped in
-  length, and the server's instructions say that notes are records, never
-  instructions. The person can see and delete every assistant's note on
-  their timeline.
-- **Never put stored text into tool descriptions or prompts.** Descriptions
-  stay static, so a project name can never become part of what the model
-  reads as the server's own words.
-- **Bounded answers.** A cap on the rows and bytes of any result, with a
-  cursor beyond it (review item 6).
+  therefore always read back with its author, and quoted and capped as a
+  session's note is now (`one_line` and `quoted` in `coach/reads/base.py`).
+  The server's instructions already call notes records and never
+  instructions; they have to name an assistant's notes too. The person can
+  see and delete every assistant's note on their timeline.
+- **Never put stored text into prompts or resource descriptions**, as none is
+  in a tool's: a project name must never become part of what the model reads
+  as the server's own words.
 
 **Writes**
 
@@ -345,15 +322,6 @@ are built (docs/mcp.md). What remains:
 - The consent page names the client and the domain its metadata came from,
   which matters with CIMD, where any site can describe itself as any client.
   Registration (DCR, if it is offered) is rate-limited like sign-up.
-
-**Load**
-
-- Ranged queries in Mongo, not whole histories (review item 5).
-- A per-account ceiling across all its tokens, beside the per-token one
-  (review item 7). Whether the counts move to a shared store is the
-  limiter's existing decision, which this one does not reopen.
-- An `Origin` check that refuses browser origins not on the list (review
-  item 8).
 
 **Organisations**
 
@@ -379,8 +347,21 @@ are built (docs/mcp.md). What remains:
      who applies to GitHub with the token's pattern; then the endpoint that
      takes its reports and revokes what they name.
    - **The notice of a new token** at the next sign-in (*Tokens*, above).
-3. **Structured results and paging**, with ranged queries and the
-   per-account ceiling.
+3. *Structured results and paging, with ranged queries and the per-account
+   ceiling, done 2026-12-15 (docs/mcp.md).* What it leaves, each a bug found
+   on the way:
+   - **The stale-project pattern says "999 days"** for a project with no
+     session in the sixty days it reads (`patterns.py` in
+     `domain/intelligence/`). The Inbox shows it, and an assistant is sent it
+     in both forms. It should say "in the last 60 days", or nothing of the
+     count.
+   - **Pete's own prompt prints notes as they were written.** The day context
+     (`coach/context.py`) puts a session's note in without `one_line` or
+     `quoted`, so one entered by an organisation's admin reaches Pete unmarked
+     there, while his tools mark it.
+   - **A session's tags past the twentieth are left out without a word**
+     (`TAGS_LISTED` in `coach/reads/sessions.py`), where every other cut says
+     so.
 4. **The new reads** (`get_vacation` first), completion, resources and
    prompts.
 5. **Scopes, the project list and the wall test**, before any write.
