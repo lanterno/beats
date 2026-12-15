@@ -6,8 +6,8 @@ token they paste in. This file plans the second version. It starts with what
 a review of the first cut found, then the features worth adding, then
 security, which every feature below depends on. Nothing here is started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
-kept below, refined. The owner settled five questions the first draft raised
-on 2026-12-15, and the plan follows them.
+kept below, refined. The owner settled every question the first draft raised on
+2026-12-15, and the plan follows them.
 
 ## What not to redo
 
@@ -29,7 +29,10 @@ on 2026-12-15, and the plan follows them.
    ending says nothing about what the person is working on. The assistant
    starts and stops the timer when the person tells it to, each time or as a
    standing instruction that suits how they work ("start Acme's timer when I
-   open that repository, stop it when I say I'm done").
+   open that repository, stop it when I say I'm done"). LifePete does not
+   track agents. The agent and its person set their own rules for when the
+   timer starts and stops, and LifePete records the timer they run, as it
+   records one started by hand.
 2. **Assistants write notes, for agents to read later as well as people.** A
    note says what was done, where it stands and what comes next, in a shape a
    later agent can pick up. The no-free-text rule is about what the person
@@ -213,8 +216,8 @@ that first and carries on.
 
 ### Working with agents
 
-The premise of this work is that more of the work is now done by agents.
-That raises questions about time tracking that no other tracker answers yet:
+More of the work is now done alongside agents. LifePete tracks the person,
+never the agent, and gives the agent what it needs to work with them:
 
 - **The timer on the person's word** (decision 1). Saying "start my timer"
   in a repository should be enough, so `resolve_project(path)` maps a working
@@ -222,14 +225,6 @@ That raises questions about time tracking that no other tracker answers yet:
   carries. Nothing starts because a session did. The person who wants a
   routine writes it into their own instructions to their assistant, and
   Settings can show an example.
-- **An agent's unattended hours.** A timer started on the person's word is
-  the person's time. An agent left to work alone for an hour while the person
-  is in a meeting or asleep is another matter. For a freelancer billing by
-  the hour it may be billable. For a day job's balance it almost certainly is
-  not. In an organisation it must not appear in a member's working-time
-  record, which the compliance warnings read as the hours a person worked.
-  Whether such time is tracked at all, and how it would count, is the one
-  question this plan leaves to the owner.
 - **Don't interrupt me.** `get_focus_now`: whether the person is in a flow
   window right now, from the daemon's latest signal. An agent that wants to
   ask a question can wait until the person comes up for air. It is a small
@@ -411,11 +406,6 @@ Each is tied to the feature that needs it. None is optional for that feature.
   time and the token, never arguments or results: a search query is the
   person's words.
 
-## Still open
-
-1. An agent's unattended hours: whether they are tracked at all, and if so
-   how they count for each project kind and in an organisation's record.
-
 ## Work
 
 1. **Fixes from the review**: one internal-error message and a narrow
@@ -436,5 +426,4 @@ Each is tied to the feature that needs it. None is optional for that feature.
    idempotent and audited, confirmed out of band where it changes figures.
 7. **OAuth 2.1**, then the listings.
 8. **Billing reads**, then invoices when roadmaps/billing.md builds them.
-9. **Later**: inline views, `beatsd mcp`, and an agent's unattended hours
-   once the owner decides.
+9. **Later**: inline views and `beatsd mcp`.
