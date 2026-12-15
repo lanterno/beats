@@ -229,7 +229,7 @@ export function Account() {
 					</Panel>
 					<Panel
 						title="Assistant tokens"
-						note="What lets an outside assistant into this account. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never its name, what it may do, or what its assistant changed or wrote down."
+						note="What lets an outside assistant into this account. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never its name, what it may do, or what its assistant changed, asked to change or wrote down."
 					>
 						<Table
 							head={[day("Made"), day("Last used"), day("Lifetime ends")]}
