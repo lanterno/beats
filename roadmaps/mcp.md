@@ -5,10 +5,10 @@ Pete's reads to an assistant the person already uses, over a token they paste
 in. This file plans the second version. It starts with what a review of the
 first cut found, then the features worth adding, then security, which every
 feature below depends on. Built so far are the fixes, the token's hardening,
-structured results with paging, the new reads but for Pete's brief and billing,
-resources and prompts, a token limited to some projects, the timer, with the
-scopes a token is given, the notes assistants leave, the changes to figures
-that the person approves, and connecting by signing in (*Work*, steps 1 to 7);
+structured results with paging, the new reads (billing included, Pete's brief
+not), resources and prompts, a token limited to some projects, the timer, with
+the scopes a token is given, the notes assistants leave, the changes to figures
+that the person approves, and connecting by signing in (*Work*, steps 1 to 8);
 the other features are not started. The listings wait on the owner (*Listings*,
 below). The owner settled every question the first draft raised on 2026-12-15,
 and the plan follows them.
@@ -23,8 +23,8 @@ and the plan follows them.
 - An assistant's token stays the only key to `/api/mcp`, pasted or signed in
   for, and both are one kind of row (decision 86 in docs/mcp.md).
 - Decision 3 in docs/mcp.md still holds for biometrics, calendar, coach
-  memory and an organisation's record. Billing is no longer excluded
-  (decision 5 below).
+  memory and an organisation's record. Billing is an assistant's to read and
+  never Pete's (decisions 100 and 101 there).
 
 ## Decided by the owner, 2026-12-15
 
@@ -37,8 +37,8 @@ and the plan follows them.
 4. *An organisation cannot keep its projects from assistants: built
    2026-12-15 (decision 37 in docs/organisations.md).*
 5. **Billing goes to assistants**, as a read under the same rules as the
-   rest: the figures billing has now (docs/billing.md) and invoices once they
-   are built (roadmaps/billing.md).
+   rest. *The figures billing has now: built 2026-12-15 (decision 100 in
+   docs/mcp.md).* Invoices follow once they are built (roadmaps/billing.md).
 
 ## Review of the first cut, 2026-12-15
 
@@ -86,8 +86,9 @@ registry for both doors. These problems were found, roughly worst first:
 
 ### More to read, under the first cut's rules
 
-The reads of vacation, days off, past weeks, the week's plan, focus and a
-member's own approvals are built (docs/mcp.md, What it reads). What is left:
+The reads of vacation, days off, past weeks, the week's plan, focus, a
+member's own approvals, and billing's month and budgets are built (docs/mcp.md,
+What it reads). What is left:
 
 - **`get_brief`**, Pete's stored brief for a day: **waits for the owner.** It
   was listed here as inside decision 3 of docs/mcp.md, and it is not. A brief
@@ -98,9 +99,8 @@ member's own approvals are built (docs/mcp.md, What it reads). What is left:
   stranger's words, from an invitation. The question is whether the exception
   is worth it; and if it is, whether a token made before it, under a
   PRIVACY.md that promised none of this, may read a brief too.
-- **Billing** (decision 5): the month report and budgets ("how much of Acme's
-  budget is left?"), and invoices once they exist. It is a read like the
-  others, with its own sentence in PRIVACY.md.
+- **Invoices** (decision 5), once [billing.md](billing.md) has built them: a
+  read like the others, with its own sentence in PRIVACY.md, and never Pete's.
 
 ### Writes
 
@@ -342,5 +342,7 @@ from another service is accepted.
 7. *OAuth 2.1, and the registry's `server.json`, done 2026-12-15 (docs/mcp.md,
    Signing in).* What it leaves is the owner's: publishing the two
    **listings** (*Listings*, above).
-8. **Billing reads**, then invoices when roadmaps/billing.md builds them.
+8. *Billing reads, done 2026-12-15 (docs/mcp.md, What it reads).* What they
+   leave is **invoices**, which do not exist yet and wait on
+   [billing.md](billing.md).
 9. **Later**: inline views and `beatsd mcp`.

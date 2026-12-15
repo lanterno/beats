@@ -67,11 +67,13 @@ day off or a plan are for an outside assistant the person lets do it (decision
 and beside the sessions they are on, and his instructions call them, like all
 stored text, records to report on: a next step an assistant proposed is the
 person's to confirm. `resolve_project`, which finds the project of a directory,
-is not his either: he does not run in one. A tool also says whether its figures
-are a project's own: the score, the patterns, the nudges and focus are not, and
-an outside assistant limited to some projects is not offered them. Pete is
-never limited. The server's resources and prompts are for outside assistants
-only. One of them gives what no tool of his does, a day job's month day by day.
+is not his either: he does not run in one. Nor are the two that read billing,
+which PRIVACY.md promises he is never sent (decision 101 in mcp.md). A tool
+also says whether its figures are a project's own: the score, the patterns, the
+nudges and focus are not, and an outside assistant limited to some projects is
+not offered them. Pete is never limited. The server's resources and prompts are
+for outside assistants only. One of them gives what no tool of his does, a day
+job's month day by day.
 
 Each answer is built as figures and worded from them. Pete is given the words;
 an outside assistant is given both. What mcp.md says of lists and of text

@@ -126,7 +126,9 @@ No passwords are stored — Beats does not have a password login path.
   optional `rate_minor` of the project's own. Unique on `(user_id, project_id)`, so a
   second billing on a project replaces the first. Kept apart from the project document,
   which paired devices read. A month's billable hours and amounts are derived from it,
-  the client and the sessions on request; none is stored.
+  the client and the sessions on request; none is stored. An outside assistant you
+  connected can read those figures through `/api/mcp`, with each client's name and the
+  rates, and never a contact. Pete is sent none of it.
 - **Billing budgets**: one document per client or billed project you set a limit on —
   `user_id`, `scope` (`client` or `project`), `scope_id`, `unit` (`hours` or `money`),
   `period` (`monthly` or `total`), `limit_hours` or `limit_minor` (the one its unit takes;
@@ -134,11 +136,14 @@ No passwords are stored — Beats does not have a password login path.
   `starts_on` on a total, and `warn_at_percent`. Unique on `(user_id, scope, scope_id)`, so
   a second budget on a scope replaces the first. Only the limit is stored: what is spent,
   what is left, the warning and the projection are derived from it, the billing and the
-  sessions on request, and no alert is stored or sent. Deleted with its project's billing
+  sessions on request, and no alert is stored or sent. An outside assistant can read the
+  limit and those figures; one limited to some projects reads a client's own budget only
+  if it was given every project billed to that client. Deleted with its project's billing
   when you stop billing it and say the budget goes too, or with its client.
 - **Billable marks**: one document per session you marked billable or not, against its
   project's terms — `user_id`, `beat_id`, `billable`. Unique on `(user_id, beat_id)`.
-  Deleted with the session.
+  Deleted with the session. An assistant is told the hours they come to, not which
+  sessions have one.
 - **Report links**: one document per link you make for a client to read its own hours
   without an account — `user_id`, `client_id`, `token` (32 random bytes, URL-safe),
   `first`, `last`, `tz` (the zone its days are bucketed in, frozen when the link is

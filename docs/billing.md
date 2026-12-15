@@ -50,7 +50,8 @@ project's billing is in [project-page.md](project-page.md).
      remember to keep.
    - **The coach** reads projects and sessions through `CoachRepos` and
      formats the fields it chooses. It has no port to these collections and
-     so cannot see them.
+     so cannot see them. An outside assistant the person connected can
+     (*The coach, devices and privacy*, below).
 3. **Only a freelance project is billed** (409 `NOT_FREELANCE` otherwise),
    and a billed project keeps its kind: moving it away from freelance is
    refused (409 `PROJECT_HAS_BILLING`) until its billing is stopped. It
@@ -112,9 +113,12 @@ project's billing is in [project-page.md](project-page.md).
     billed to it (409 `CLIENT_HAS_PROJECTS`). Archived, it keeps its name
     and currency in the months it has hours in.
 14. **The privacy wall** is the collection boundary of Decision 2, the two
-    prefixes no device token reaches, and a coach with no port to them.
-    Budgets, report links and organisations extend it without moving data
-    (see *Billing budgets (phase 1b)*, *Report links (phase 1c)* and
+    prefixes no device token reaches, and a coach with no port to them. An
+    outside assistant the person connected is on the near side of it: it
+    reads the month and the budgets, through tools Pete does not have (*The
+    coach, devices and privacy*, below). Budgets, report links and
+    organisations extend the wall without moving data (see *Billing budgets
+    (phase 1b)*, *Report links (phase 1c)* and
     [organisations.md](organisations.md)).
 15. **Naming.** Phase 1b's limits are *billing budgets*, never "budgets"
     alone: `WeeklyPlan.budgets` already means a week's planned hours per
@@ -573,11 +577,19 @@ is safe.
 
 ## The coach, devices and privacy
 
-- **The coach** gets no billing port, and `coach/` does not change. It
-  sends a project's name as before, which may be a client's name if the
-  project was named so. Sending any of the billing data to it would start
+- **The coach**, Pete, gets no billing: no field of `CoachRepos` reaches
+  it, and the two tools that read it (`coach/reads/billing.py`) are not his.
+  He is sent a project's name as before, which may be a client's name if the
+  project was named so, and the notes assistants left, which are told to hold
+  no figure of it. Sending any of the billing data to him would start
   with a change to PRIVACY.md, as `coach/contract_section.py` does for a
   contract's figures.
+- **An outside assistant** the person connected reads the month and the
+  budgets, as the Clients page shows them, over the projects it was given
+  ([mcp.md](mcp.md), decisions 100 to 104): never a contact, a report link or
+  which sessions are marked billable. It goes through `BillingService` too
+  (`build_billing` in `coach/reach.py`), by a port that only reads
+  (`BillingReader`).
 - **Devices** are kept off by the choice of prefixes, the comment in
   `server.py`, and one HTTP test: a device token gets 403 on
   `/api/clients/`, `/api/billing/month`, `/api/billing/entries/{id}`,
@@ -585,8 +597,8 @@ is safe.
 - **Webhooks** are unchanged; there are no billing events, and no budget
   events: `timer.start` and `timer.stop` carry what they always did.
 - **A contact's name and email** belong to a third party. They are shown,
-  never mailed or sent anywhere, and they are in the export and in an
-  account's deletion (PRIVACY.md).
+  never mailed or sent anywhere, to an assistant neither, and they are in the
+  export and in an account's deletion (PRIVACY.md).
 
 ---
 
@@ -798,7 +810,7 @@ means one of its own.
     budget's spend, since it is derived from them, and keep their gate.
 16. **The privacy wall extends, with nothing moved.** A collection of its
     own scoped by `user_id`, the `/api/billing` prefix no device token
-    reaches, and no coach port. When an organisation has money of its own
+    reaches, and no port of Pete's. When an organisation has money of its own
     (#340), read by its owners and admins alone, `unit` is what lets a
     money budget be hidden from the roles below them while an hours budget
     is still shown, if that is wanted.
@@ -851,7 +863,8 @@ class BillingBudget(BillingBudgetFields):  # collection `billing_budgets`, one p
   `MongoBillingBudgetRepository` inherits the `BillingBudgetRepository`
   Protocol. Only `BillingService` is given it, and the full export reads it
   (`BillingBudgetRepoDep`): `CoachRepos` and every service a device reaches
-  get nothing.
+  get nothing. An outside assistant's budgets come from a `BillingService` of
+  its own, over the budgets it may read (`build_billing`).
 
 ### The arithmetic
 

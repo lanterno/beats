@@ -67,6 +67,9 @@ whether it should also name the report links that show the months a write
 rewrites. A report link backs an invoice period (1c's decision 2 in
 [docs/billing.md](../docs/billing.md)), so answer it with invoices in view.
 
+Invoices are also to be read by outside assistants once they are built
+(decision 5 in [mcp.md](mcp.md)).
+
 Nothing else about invoices is decided — numbering, storage, PDF rendering,
 tax, or whether they belong to this product at all. They are not
 [#345](https://github.com/lanterno/beats/issues/345)'s: the invoices in

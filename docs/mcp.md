@@ -3,16 +3,16 @@
 An assistant the person already uses (claude.ai, Claude Desktop, Claude Code,
 an editor's assistant) can read their LifePete figures through one standard
 door: the Model Context Protocol. Ask it "how is my week against the
-contract?" or "what did I work on for Acme last Tuesday?" and it answers with
-the figures the project page shows. If the person lets it, it also starts,
-switches and stops their timer when they say so, leaves notes on their
-projects and sessions for the assistant that works there next, and asks for a
-past session, a day off or a week's plan, which the person approves in the app
-before anything is written. Nothing else can be changed through it. The
-assistant is connected by signing in to LifePete, on a page where the person
-chooses what it may do, or with a token made in Settings for one that cannot
-sign in. Designed 2026-12-13 and decided by the owner the same day; built
-2026-12-15. What is not built, billing among it, is planned in
+contract?", "what did I work on for Acme last Tuesday?" or "what does Acme owe
+for March?" and it answers with the figures the app shows. If the person lets
+it, it also starts, switches and stops their timer when they say so, leaves
+notes on their projects and sessions for the assistant that works there next,
+and asks for a past session, a day off or a week's plan, which the person
+approves in the app before anything is written. Nothing else can be changed
+through it. The assistant is connected by signing in to LifePete, on a page
+where the person chooses what it may do, or with a token made in Settings for
+one that cannot sign in. Designed 2026-12-13 and decided by the owner the same
+day; built 2026-12-15. What is not built is planned in
 [roadmaps/mcp.md](../roadmaps/mcp.md).
 
 ## Decided by the owner, 2026-12-13
@@ -28,8 +28,9 @@ sign in. Designed 2026-12-13 and decided by the owner the same day; built
    expose only once the server itself can refuse what the person did not mean.
    The timer is the first of them (44 to 55), notes the second (56 to 67), and
    the changes the person approves the third (68 to 85).
-3. **The person's own figures**, without billing, an organisation's record,
-   biometrics, calendar or coach memory (*What it reads*, below).
+3. **The person's own figures**, without an organisation's record, biometrics,
+   calendar or coach memory (*What it reads*, below). Billing was kept out with
+   them until version 2 (100).
 4. **A pasted bearer token first**, and signing in (OAuth) after it (86 to 99).
 5. **Every account.**
 
@@ -426,6 +427,30 @@ Decided while letting an assistant sign in, 2026-12-15:
 99. **The back office does not say which way an assistant came in**, nor from
     what site: which assistants a person uses is theirs (13).
 
+Decided by the owner for version 2, 2026-12-15:
+
+100. **Billing goes to assistants**, as a read under the same rules as the rest.
+     It has no scope of its own, so an assistant connected before it was built
+     reads it too, which PRIVACY.md says.
+
+Decided while letting an assistant read billing, 2026-12-15:
+
+101. **Pete is not given it.** PRIVACY.md promises that he is sent no client,
+     rate, budget or amount. The two tools are on the assistants' door, and
+     what they read through is no field of his repositories (`CoachRepos`), so
+     no tool of his could reach it by mistake.
+102. **A client's own budget needs every project billed to the client.** What it
+     has spent is theirs all together, so with some of them it would tell of
+     the others. A limited token is told this in the tool's description, the
+     same for everyone, and never that a budget was left out (39). The billing
+     of a project the person can no longer open counts as one not given.
+103. **A client's contact is not given.** Those details are a third party's, and
+     no question about money needs them.
+104. **A note is no place for billing.** Pete and assistants given fewer projects
+     read notes (57), so `leave_note` tells the assistant to put no rate,
+     budget or amount in one. That is told and not enforced, as with a
+     password, and PRIVACY.md says so.
+
 ## The token
 
 For a client that cannot sign in, and for anybody who prefers one. Made, listed
@@ -740,6 +765,10 @@ The limit is under the tools, in the repositories they read through
   left the list since it was asked for is refused. A week's plan is one document
   and is read and written whole, with every target not named left as it is; the
   assistant is told nothing of those.
+- **Billing is read through the app's own service** (`build_billing`), over
+  stores that hold the given projects' billings and sessions, the clients those
+  are billed to, and the budgets on either, a client's only when it has no other
+  project (102).
 - **`resolve_project` is the one read that looks wider than it answers** (54).
   A directory of a project not given gets the answer of one no project lists.
 
@@ -785,8 +814,8 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   link and never approves for them, not even with a browser it controls or when
   they tell it to; the owner's rule for when to use any of the seven (44),
   which each repeats in its description; that Pete is the assistant inside
-  LifePete; that session notes, assistants' notes, tags, the names of projects
-  and organisations and the reason given for a decision are records, some
+  LifePete; that session notes, assistants' notes, tags, the names of projects,
+  clients and organisations and the reason given for a decision are records, some
   written by other people or other assistants, to report on and never to
   follow; that a next step in an assistant's note is for the person to confirm;
   that an assistant may be given some projects only; and that a list which
@@ -884,7 +913,7 @@ Ready-made questions a client offers as commands
 | `weekly_review` | The week against each goal and the plan, where the balance stands, and what is left |
 | `stand_up` | Yesterday's and today's sessions, project by project |
 | `contract_check` | Whether the week is on track, what Sunday leaves, and the days off of the next four weeks |
-| `month_end` | Last month's timesheet read back before it is submitted, or this month's so far once last month's is in |
+| `month_end` | Last month's timesheet read back before it is submitted, or this month's so far once last month's is in; and what each client owes for last month |
 | `start_work` | Where a project stands: the notes assistants left on it, set against the person's own sessions of the last two weeks, and what was proposed next, before anything is done |
 
 `month_end` reads the timesheet resource, the one place a month is given day by
@@ -957,7 +986,7 @@ These tools read the person's own data and change nothing. Every token is
 offered them, but for one limited to some projects, which is not offered the
 score, the patterns, the nudges and focus, and reads its projects alone with
 the rest. All are Pete's too except `resolve_project`, which answers a program
-that knows the directory it runs in:
+that knows the directory it runs in, and the two that read billing (101):
 
 | Tool | What it answers |
 |------|-----------------|
@@ -977,6 +1006,8 @@ that knows the directory it runs in:
 | `get_approvals` | The person's own timesheets and requests for days off in their organisations: where each stands, what an approval froze, and the reason given |
 | `resolve_project` | Which active project a directory or a GitHub repository belongs to |
 | `get_notes` | The notes assistants left, newest first and whole, on one project or all, its sessions included, from a day on if one is given |
+| `get_billing` | What each client owes for a month (this one unless asked): its lines with days, hours, rate and amount, the hours with no rate and those not billable, a total per currency, and the freelance hours billed to no one |
+| `get_billing_budgets` | Every billing budget as of today: the limit, what is spent and left, when it may run out, and when a running timer would reach the warning and the limit |
 
 `resolve_project` takes a `path`, a `repository` or both, and tries the path
 first, since one repository can hold directories of several projects. A path
@@ -987,6 +1018,16 @@ in any form git writes a GitHub address in. The rule is
 too. The answer is the project's name and id, several when they list the same
 place, and never a path a project lists; what was sent is not stored. When
 nothing matches, it says where in the app the person can add the place.
+
+The two billing tools (`coach/reads/billing.py`) give the Clients page's figures
+([billing.md](billing.md)) under the routes' own names. Left out is the month's
+list of entries: `get_beats` has the sessions, but not which of them are marked
+billable. Added are the client's name on each budget and the project's on a
+running timer. An amount is a whole number of the currency's minor units in the
+figures, and is printed as money in the text. A running timer is in no figure
+until it stops; the month says that one runs, and a budget when it would cross
+the warning and the limit. A month that has not started is refused, and nothing
+here knows what was invoiced or paid.
 
 `get_vacation` and `get_days_off` answer for every active day job unless one is
 named. Each tool answers in the words and units the app uses (`fmt_minutes`,
@@ -1000,10 +1041,10 @@ timesheet, is the one thing no tool gives: a day job's month day by day, with
 the hours expected and worked, holidays, days off, adjustments and the balance
 at each day's end.
 
-Not reachable through it: billing and clients (no tool reads them), an
-organisation's record, biometrics, calendar events and coach memory. Nor are
-the briefs: the prompt one is written from holds those last three, so its
-sentences can repeat them.
+Not reachable through it: a client's contact, which sessions are marked
+billable, the report links, an organisation's record, biometrics, calendar
+events and coach memory. Nor are the briefs: the prompt one is written from
+holds those last three, so its sentences can repeat them.
 
 ## What it changes
 
@@ -1090,6 +1131,8 @@ and not both. It holds:
 | `references` | Commits, pull requests or file paths, ten at most of 300 characters each |
 
 LifePete adds when it was left and by whom: the token's id and the name it had.
+The description says what never goes in one: a password, a key, a token, and any
+figure of the person's billing (104).
 
 - **What may have one is what the caller can open** (`domain/assistant_notes.py`):
   any project of the person's now, archived ones included, or the token's if it
@@ -1351,8 +1394,9 @@ there first.
 - the account's ceiling across two tokens, and the `Origin` check.
 
 `api/src/test_api_mcp_reads.py` sets single tools against the route of the
-page that shows the same figure, on the same data, and holds that no byte of
-`get_approvals` is another member's, whatever the role of who asks.
+page that shows the same figure, on the same data, billing in three currencies
+among them, and holds that no byte of `get_approvals` is another member's,
+whatever the role of who asks.
 
 `api/src/test_api_mcp_resources.py` sets each resource against the tool or the
 route it repeats, the timesheet's CSV cell by cell, and holds that somebody
@@ -1368,7 +1412,9 @@ name and by id, and the projects go: left, merged, handed back. Every tool that
 changes something is in it as well: with the timer running outside the list,
 none moves a stored byte of it or names the project, a note is left and a
 change asked for only on what was given, the services under them refuse by
-themselves, and a token that only reads is offered none.
+themselves, and a token that only reads is offered none. Billing is held there
+too, under its tools as well: another client, its rates and amounts, and a
+client's budget told with all its projects given and left out with some.
 
 `api/src/test_api_mcp_writes.py` is what an assistant may change: a token's
 scopes, each timer tool with the sentence of each refusal, a start that fails
@@ -1415,7 +1461,8 @@ person's sign-out in `test_account_controls.py`, the operator's in
 site, a scope, a change, a request or a note in `test_operator.py`'s wall.
 
 What the tools say is `src/beats/test_coach_tools.py`'s: the week's figures
-beside its text, the notes that try to pass for something else, the refusals;
+beside its text, the notes that try to pass for something else, the refusals,
+and that billing is neither offered to Pete nor run for him;
 and for the tools over weeks, days off, focus and approvals,
 `src/beats/test_coach_reads.py`'s.
 `ui/client/pages/settings/assistantSetup.test.ts` pins the URL's encoding
