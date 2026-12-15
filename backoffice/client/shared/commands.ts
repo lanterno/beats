@@ -257,10 +257,10 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 		title: "Sign out everywhere",
 		action: "Sign this account out",
 		about:
-			"Every session this account has open stops working, and every assistant token it made stops working. Their passkeys and devices are untouched, so they can sign in again straight away.",
+			"Every session this account has open stops working, and every outside assistant it connected is cut off, whether by a token or by signing in. Their passkeys and devices are untouched, so they can sign in again straight away.",
 		notices:
 			"They do, on every device, at the next request, and each assistant they connected stops answering. They can sign in again at once.",
-		undo: "Not as such: they sign in again, and make new assistant tokens in Settings.",
+		undo: "Not as such: they sign in again, and connect their assistants again.",
 		changes: (before) => [
 			{
 				what: "Sessions open now",
@@ -271,7 +271,7 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 				after: "All stop working",
 			},
 			{
-				what: "Assistant tokens",
+				what: "Assistants",
 				now: typeof before.assistant_tokens === "number" ? whole(before.assistant_tokens) : "—",
 				after: "None",
 			},

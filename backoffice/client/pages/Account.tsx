@@ -228,8 +228,8 @@ export function Account() {
 						/>
 					</Panel>
 					<Panel
-						title="Assistant tokens"
-						note="What lets an outside assistant into this account. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never its name, what it may do, or what its assistant changed, asked to change or wrote down."
+						title="Assistants"
+						note="What lets an outside assistant into this account: a token made in Settings, or the assistant signing in. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never which of the two it is, which assistant, what it may do, or what it changed, asked to change or wrote down."
 					>
 						<Table
 							head={[day("Made"), day("Last used"), day("Lifetime ends")]}
@@ -239,8 +239,9 @@ export function Account() {
 								dayOf(t.expires_at),
 							])}
 							empty={
-								<Empty title="No assistant tokens.">
-									A token made in Settings for an outside assistant shows up here.
+								<Empty title="No assistants.">
+									A token made in Settings for an outside assistant, or one that signed in, shows up
+									here.
 								</Empty>
 							}
 						/>
@@ -251,7 +252,7 @@ export function Account() {
 								items={[
 									["Integrations", data.integrations?.join(", ") || "None"],
 									["Passkeys", whole(data.passkeys)],
-									["Assistant tokens", whole((data.assistant_tokens ?? []).length)],
+									["Assistants", whole((data.assistant_tokens ?? []).length)],
 									["Single sign-on", data.sso_providers?.join(", ") || "None"],
 									["Signed out everywhere", dayOf(data.sessions_valid_after)],
 									["Limits overridden", data.limits_overridden ? "Yes" : "No"],
@@ -286,9 +287,9 @@ export function Account() {
 					<Panel title="Out of reach here">
 						<Prose>
 							Sessions, project names, notes (the person's and their assistants'), coach
-							conversations, integration tokens and what an assistant token is called. There is no
-							way to view the app as this person, and a test plants a sentinel in each of those and
-							fails if one reaches this page.
+							conversations, integration tokens and which assistants they use. There is no way to
+							view the app as this person, and a test plants a sentinel in each of those and fails
+							if one reaches this page.
 						</Prose>
 					</Panel>
 				</aside>

@@ -472,7 +472,7 @@
         "type": "object"
       },
       "AssistantTokenSummary": {
-        "description": "One of the account's MCP tokens, as metadata: when it was made, last\nused and stops working. Never its name, which the person wrote, and\nnever its hash.",
+        "description": "One way an outside assistant has into the account, as metadata: when it\nwas made, last used and stops working. A token made in Settings or an\nassistant that signed in, and not which: never its name or the site it is\nfrom, which say what the person uses, and never a hash.",
         "properties": {
           "created_at": {
             "anyOf": [
