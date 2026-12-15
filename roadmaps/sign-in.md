@@ -53,7 +53,7 @@ Three rules hold the design together:
 |---|---|---|
 | 1 | Does "email-based" mean a code, a link or a password? | **A code.** A password needs a breach check, a reset and a store of secrets, and its reset is an email anyway; "No passwords stored, ever" is on the landing page. A link is opened by mail scanners and lands in another browser, where the page the person came for is lost |
 | 2 | Which social providers, in what order? | **Google, GitHub, Microsoft.** Apple only if a phone app ever gets its own sign-in. Facebook, X, LinkedIn and Discord: no |
-| 3 | Who sends the mail? | **Scaleway Transactional Email** (France), if its mail reaches the inbox in a test; **Amazon SES** in an EU region if not |
+| 3 | Who sends the mail? | **Cloudflare Email Sending**, if its mail reaches the inbox in a test and its daily limit is enough: the owner already uses Cloudflare and Google Cloud (said on 2026-12-16), and Google Cloud has no service that sends mail. It takes the Workers Paid plan, 5 USD a month. **Scaleway** (France) if not, or if the mail has to stay in the EU |
 | 4 | May an email code do everything a passkey can: add a passkey, connect an assistant? | **Yes**, with 5 and 7. Somebody who lost their only passkey gets back in no other way. **The cost, where no authenticator app is on: one code typed into a phishing page lets a stranger in,** and without 7 they could add a passkey of their own, remove everything of the owner's, and keep the account for good |
 | 5 | May LifePete also send security mail? | **Yes**, to the person's proved addresses: a passkey, sign-in or address added or removed, an address allowed to sign in or no longer, the main address changed, the authenticator app turned on or off or asked to be, five wrong codes from it, an assistant connected, a device paired. A removal is also told to the address removed. Nothing else: no reminders, no news, no invitations. One thing to settle: the draft terms promise a mail 30 days before they change (`roadmaps/legal/terms.md` § 11). Either that and the notice that a door is closing join this list, or the terms say *in the app* only |
 | 6 | Does an address a person proves open their account? | **Only if they say so**, for every address but the one an account was made with by email. Whoever runs a work mailbox could otherwise read their whole timeline |
@@ -337,8 +337,9 @@ old index goes (step 2):
 - **One ceiling for everybody.** When the day's 300 are spent, every address gets
   the same answer: no code can be sent today. Keeping a share for addresses with
   an account would tell a stranger which those are. Security mail is outside it,
-  or a stranger could spend it first and change things unannounced. Scaleway's own
-  default limit is 10,000 mails a month, which leaves about 1,000 for that.
+  or a stranger could spend it first and change things unannounced. The sender
+  has a ceiling too: Cloudflare gives a new account a daily limit it doesn't
+  publish, so it is read before the 300 is settled, with room left for that.
 - **The counts are in Mongo**, on the code's own row and on a row per address and
   day, each changed in one atomic step. The rate limiter in `routers/auth.py`
   counts per instance, forgets when the service scales to zero, and says itself
@@ -455,22 +456,34 @@ account with no passkey can do that today only by signing out and in again.
   startup. A deployment that never sets them has no email door, no address
   section and no security mail, and everything else works as today.
 - **Sent from a subdomain used for nothing else** (`mail.lifepete.com`), with SPF,
-  DKIM and DMARC from the first day, as records in `terraform/cloudflare.tf`. The
-  domain has none today. Replies reach a person.
+  DKIM and DMARC from the first day. Cloudflare adds them itself when the
+  subdomain is set up in its dashboard, once and by hand; another sender's would
+  be records in `terraform/cloudflare.tf`. The domain has none today. Replies
+  reach a person.
 - **The codes' mail names the site and says what nobody will ask:** *If you
   didn't ask for this, ignore it. Nobody from LifePete will ever ask you for this
   code.*
-- **An address that bounced is shown to the operator, who can clear it.** SES
-  stops sending to one without a word, which would end an email-only account's way
-  in.
+- **An address that bounced is shown to the operator, who can clear it.** A sender
+  stops writing to one without a word, Cloudflare for a week or for good, which
+  would end an email-only account's way in. Its list can be read and changed over
+  its API.
+- **The keys stay apart.** A Cloudflare token that sends can send as any domain set
+  up on that account, so it gets that one permission and is not the one Terraform
+  has.
 
-| | Scaleway | Amazon SES | Resend, Postmark |
-|---|---|---|---|
-| Held in | France | the region chosen | the US |
-| The text of a mail | deleted once delivered, up to 3 days if held, 7 days in backups | not kept, by AWS's forum answers; its documentation doesn't say | kept 30 and 45 days |
-| Open and click tracking | does not exist | off | off |
-| 1,000 mails | about €0.25 (from search results; its price page could not be read) | $0.16 | free, $15 a month |
-| Against it | no independent word on how well it reaches inboxes; keeps who was written to and when while the domain is active | a US parent; a review before it sends to strangers | a sign-in code kept for weeks |
+| | Cloudflare | Scaleway | Amazon SES | Resend, Postmark |
+|---|---|---|---|---|
+| Already used here | yes, for the domain's DNS and the home page's visitor count | no | no | no |
+| Held in | not said; a US company, whose processing agreement covers transfers | France | the region chosen | the US |
+| The text of a mail | kept about 7 days for a preview, which is on at first and **is turned off** in the dashboard | deleted once delivered, up to 3 days if held, 7 days in backups | not kept, by AWS's forum answers; its documentation doesn't say | kept 30 and 45 days |
+| Open and click tracking | its documentation doesn't mention any | does not exist | off | off |
+| Cost | 5 USD a month with 3,000 mails, then 0.35 per 1,000 | about €0.25 per 1,000 (from search results; its price page could not be read) | 0.16 USD per 1,000 | free, 15 USD a month |
+| Against it | **in public beta since April 2026**: no promise of support or of being up; a daily limit it doesn't publish; doesn't say how long it keeps who was written to | no independent word on how well it reaches inboxes; keeps who was written to and when while the domain is active | a US parent; a review before it sends to strangers | a sign-in code kept for weeks |
+
+A sender in beta is bearable because the plan needs little of it. All of them take
+SMTP, so leaving one is two settings and the domain's records. While mail is down,
+passkeys and social sign-ins that are already there still open their accounts; new
+sign-ups and email codes wait.
 
 ### What an attacker meets
 
@@ -547,8 +560,9 @@ stranger types, and every cap ships here.
 
 - Choose the sender: a trial from a Cloud Run revision to Gmail, Outlook, Yahoo,
   iCloud, Proton and GMX, looking at whether it lands in the inbox. It also
-  settles whether Cloud Run lets SMTP out on 465 or 587, which Google documents
-  for its network but not for Cloud Run.
+  settles whether Cloud Run lets SMTP out on 465, the one port Cloudflare takes,
+  which Google documents for its network but not for Cloud Run. If it doesn't,
+  Cloudflare also takes mail over HTTPS.
 - `MailSender`, the settings, DNS, a mail catcher in `api/compose.yml`, bounced
   addresses in the back office, and an alert when sending fails or the day's mail
   passes half its ceiling.
@@ -669,8 +683,8 @@ apart from the commit integration of the same name, and says which it is.
 - How many accounts share an address but for capitals, and how many rows are
   abandoned sign-ups. Production was not read for this.
 - Whether a mail scanner ever presses a button, which matters only to the link.
-- Whether GitHub's `iss` really arrives, and what Scaleway charges past 10,000
-  mails a month, its default limit.
+- Whether GitHub's `iss` really arrives, how many mails a day Cloudflare
+  lets this account send, and how long it keeps who was written to.
 
 The facts on providers were read on 2026-12-15 from their own pages. The ones
 this plan leans on:
@@ -679,6 +693,10 @@ this plan leans on:
 [GitHub issuing no ID token](https://docs.github.com/en/apps/github-authentication-discovery-endpoints),
 [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html),
 [accounts hijacked before they are made](https://ar5iv.labs.arxiv.org/html/2205.10174),
+Cloudflare on [its prices](https://developers.cloudflare.com/email-service/platform/pricing/),
+[limits](https://developers.cloudflare.com/email-service/platform/limits/),
+[SMTP](https://developers.cloudflare.com/email-service/api/send-emails/smtp/) and
+[what it keeps](https://developers.cloudflare.com/email-service/observability/logs/) (read on 2026-12-16),
 [PyOTP's list of what it leaves to its users](https://github.com/pyauth/pyotp),
 [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.txt) and
 [the App Store's rule 4.8](https://developer.apple.com/app-store/review/guidelines/).
