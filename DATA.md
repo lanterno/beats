@@ -314,6 +314,8 @@ A day job with a contract also has a monthly timesheet,
 holds the hours worked and expected, the balance adjustment's kind and what it moved,
 the public holiday's name (a company holiday reads `company holiday`, not the name typed
 for it), the absence type and half-day flag (never the absence's note), and the balance.
+An outside assistant you made a token for can read the same sheet through `/api/mcp`, with
+`day off` in place of the absence type.
 
 Plans, webhooks, signals, biometrics and coach history are in neither export; they stay
 in the database until deleted.

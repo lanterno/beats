@@ -471,8 +471,11 @@ for the default year.
 
 A day job's month as a CSV, for the employer (`domain/timesheet.py`, pure
 like the ledger, through `GET /api/projects/{id}/timesheet.csv?month=`).
-It is a download and nothing else: there is no JSON route, and the page
-shows none of its figures (Decision 11; project-page.md's Decision 11).
+In the app it is a download and nothing else: there is no JSON route, and the
+page shows none of its figures (Decision 11; project-page.md's Decision 11).
+The MCP server gives an outside assistant the same CSV, from the same writer
+(`timesheet_csv`), with "day off" for the absence's type ([mcp.md](mcp.md),
+*Resources*).
 
 ```
 first = max(the 1st, start)

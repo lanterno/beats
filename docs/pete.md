@@ -44,22 +44,24 @@ them, "2h 15m", whole minutes rounded half up (`fmt_minutes`, the twin of
 
 ## Pete's tools
 
-Pete answers a question about the person's time by calling tools: small
-reads over their own data (projects, sessions, the score, patterns, a
-search, this week against each goal or contract, today with the running
-timer, the nudges he would raise now, a project's past weeks, the week's
-plan, vacation, holidays and days off, flow and focus, and the person's own
-timesheets and requests in an organisation), run by the chat loop inside the
-API. Past weeks, the plan, vacation, other weeks' days off, focus scores and
-approvals are not in the context he is given with a question, so he looks
-them up. The weeks and the nudges are the project page's figures, read the
-way the nudges read them, so the chat, the page and a notification never
-disagree. Each is defined once, in a registry (`coach/tools.py`, the handlers
-in `coach/reads/`), with the **doors** that offer it: Pete's chat loop, and
-the MCP server that opens the same tools to assistants outside LifePete
+Pete answers a question about the person's time by calling tools: small reads
+over their own data (projects with their kind and id, sessions, the score,
+patterns, a search, this week against each goal or contract, today with the
+running timer, the nudges he would raise now, a project's past weeks, the
+week's plan, vacation, holidays and days off, flow and focus, and the person's
+own timesheets and requests in an organisation), run by the chat loop inside
+the API. Past weeks, the plan, vacation, other weeks' days off, focus scores
+and approvals are not in the context he is given with a question, so he looks
+them up. The weeks and the nudges are the project page's figures, read the way
+the nudges read them, so the chat, the page and a notification never disagree.
+Each is defined once, in a registry (`coach/tools.py`, the handlers in
+`coach/reads/`), with the **doors** that offer it: Pete's chat loop, and the
+MCP server that opens the same tools to assistants outside LifePete
 ([docs/mcp.md](mcp.md)). One definition serves both, so a tool added for one
 is there for the other and both answer with the same figures; a tool its door
-does not offer answers as unknown to whoever names it there.
+does not offer answers as unknown to whoever names it there. The server's
+resources and prompts are for outside assistants only. One of them gives what
+no tool of his does, a day job's month day by day.
 
 Each answer is built as figures and worded from them. Pete is given the words;
 an outside assistant is given both. What mcp.md says of lists and of text

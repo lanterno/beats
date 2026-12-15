@@ -102,7 +102,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 1947 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 1975 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -137,7 +137,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (1947 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (1975 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -538,7 +538,7 @@ changing anything both ends share.
 | `/api/device` | Wall clock status, favorites, weekly bars, heartbeat, pairing |
 | `/api/export` | CSV/JSON export and import |
 | `/api/account` | User account management (me, refresh, credentials — including `/credentials/start` and `/verify`, the ceremony that puts another passkey on a signed-in account — logout, `/sign-out-everywhere` (every sign-in, and every assistant token unless `keep_assistants`), linking SSO identities, `/reauth/options` and `/verify` (a passkey renewing the session's sign-in without signing out), and `/mcp-tokens`: the tokens outside assistants present to `/api/mcp`, made, listed and revoked here. Making a token, adding a passkey and linking an identity take a sign-in from the last ten minutes, else 403 `REAUTH_REQUIRED`) |
-| `/api/mcp` | **The MCP server** (docs/mcp.md): Pete's tools, reads only, for assistants outside LifePete (claude.ai, Claude Desktop, Claude Code), over Streamable HTTP, stateless, `?tz=` for the person's days. Each answer is text and the same figures as data, and the session lists are paged by cursor. Takes an MCP token and nothing else, and an MCP token reaches nothing else. 120 calls a minute per token and 300 per account; a web page's `Origin` outside `origins` is 403 `ORIGIN_FORBIDDEN`. POST only |
+| `/api/mcp` | **The MCP server** (docs/mcp.md): Pete's tools, reads only, for assistants outside LifePete (claude.ai, Claude Desktop, Claude Code), over Streamable HTTP, stateless, `?tz=` for the person's days. Each answer is text and the same figures as data, and the session lists are paged by cursor. Beside the tools are resources (the week, a project's ledger, a day job's month as CSV) and prompts (a weekly review, a stand-up, a contract check, a month end). Takes an MCP token and nothing else, and an MCP token reaches nothing else. 120 calls a minute per token and 300 per account; a web page's `Origin` outside `origins` is 403 `ORIGIN_FORBIDDEN`. POST only |
 | `/api/auth` | WebAuthn registration + login (public) |
 | `/api/auth/sso` | Single sign-on: the providers offered, start and complete a sign-in (public) |
 | `/api/operator` | **Mounted only by `operator_server`, never by this app** (docs/backoffice.md): the control plane's reads (attention, live `/health`, `/releases`, the `/deploy-freeze` and the `/queue` of rows behind it, accounts by exact email in a POST body, one account's `/coach` spend a day and `/audit` of what was done to it, organisations with their detail-less audit, abuse, capacity, the operator audit and job queue, `/controls`, the read-only `/access` allowlist, the public `/status` read back and the `/erasure-requests` log), `POST /commands/{name}/preview` (what an act would change, writing nothing) and `POST /commands/{name}`, the one path a mutation takes. Behind IAP; operational metadata, never user content |

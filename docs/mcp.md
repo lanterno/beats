@@ -120,6 +120,32 @@ Decided while adding the reads of a year, a run of weeks and the rest,
 29. **One ledger is one project's.** Two projects of one name are refused with
     their ids rather than one of them picked.
 
+Decided while adding resources and prompts, 2026-12-15:
+
+30. **A resource repeats a tool or a page, never a figure of its own.** The
+    week and a ledger are their tools' text, and a timesheet is the project
+    page's CSV, so an attached figure and an asked-for one agree.
+31. **The timesheet says "day off", never which type.** The page's CSV prints
+    vacation, sick or other, for the employer it is made for. An assistant is
+    told as little of a day off here as everywhere else (27).
+32. **A project's name is in a resource's title and nowhere else in the
+    list**, since without it the person could not tell one from the next.
+    Addresses carry ids, and descriptions are fixed, as a tool's are.
+33. **A prompt takes no arguments and holds nothing stored.** It is one
+    message in the person's voice, the same for everyone, naming the tools to
+    call. It asks only for figures the tools give: the move of a week's
+    balance is last week's, because this week's is not known until it is over.
+34. **What is not there is one refusal.** An id that does not exist, somebody
+    else's project, a month outside the contract and an address of no known
+    shape get the same sentence, so the answer never says that a project is
+    another person's.
+35. **`get_projects` gives each project's kind and id.** An address takes an
+    id, and a day job cannot be told by its goal: a contract term that owes no
+    hours leaves it without one.
+36. **No argument completion.** The protocol lets a client ask the server to
+    finish an id or a month as it is typed, and no Claude client is known to
+    ask.
+
 ## The token
 
 Made, listed and revoked in Settings → Integrations → *Assistants*
@@ -249,9 +275,11 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   This one is public and answers on whatever host it is deployed at, so a
   list of hosts would be one more thing for each deployment to set, and the
   `Origin` half is the check above.
-- **The list of tools may be kept for five minutes** (`ttlMs`, `cacheScope:
-  public`, on the 2026-07-28 revision): it is the same for every account and
-  changes only with a release. A tool's answer carries no such hint.
+- **The lists of tools, resource templates and prompts may be kept for five
+  minutes** (`ttlMs`, `cacheScope: public`, on the 2026-07-28 revision): they
+  are the same for every account and change only with a release. The list of
+  resources and what is read from one are the person's, and are marked private
+  and stale at once. A tool's answer carries no such hint.
 
 ### Two forms of one answer
 
@@ -276,6 +304,47 @@ The figures of a day job's week are `ContractStanding`
 too. The tools over past weeks and a year's days off word a day and a balance
 with the same module's functions, so what may be said of a day off is decided
 once.
+
+### Resources
+
+Figures at an address (`coach/resources.py`), for the person to attach to a
+conversation from a menu, or for the assistant to read where its client lets
+it:
+
+| Address | What it is |
+|---------|------------|
+| `lifepete://week/current` | This week, the text of `get_week` |
+| `lifepete://ledger/{project_id}` | One project's last 8 weeks, the text of `get_ledger` |
+| `lifepete://timesheet/{project_id}/{month}` | A day job's month (`YYYY-MM`) as CSV, a row per finished day: the project page's timesheet ([work-contracts.md](work-contracts.md), *The timesheet*), but for a day off's type |
+
+The scheme is the product's name in lower case (`SCHEME`), so the addresses
+change if the name does. A resource is sent as text alone, with no figures
+beside it, in the timezone on the server's URL.
+
+- **The list is what the person would most likely want**: the week, then up to
+  20 active projects, day jobs first, each with its ledger, and on a day job
+  the timesheets of this month and the last where the contract has a finished
+  day in them, so on the 1st not this month's. The two templates reach every
+  other project, archived ones included, and every other month of a contract.
+- **An address of nothing** is `-32002` on 2025-11-25 and `-32602` on
+  2026-07-28, as each revision has it, with the address sent back (34). A
+  resource that is there and could not be worked out is `-32603` with a fixed
+  sentence, as a tool's failure is.
+
+### Prompts
+
+Ready-made questions a client offers as commands
+(`coach/assistant_prompts.py`):
+
+| Prompt | What it asks for |
+|--------|------------------|
+| `weekly_review` | The week against each goal and the plan, where the balance stands, and what is left |
+| `stand_up` | Yesterday's and today's sessions, project by project |
+| `contract_check` | Whether the week is on track, what Sunday leaves, and the days off of the next four weeks |
+| `month_end` | Last month's timesheet read back before it is submitted, or this month's so far once last month's is in |
+
+`month_end` reads the timesheet resource, the one place a month is given day by
+day, and says what to call instead where a client cannot read resources.
 
 ### Lists and pages
 
@@ -327,7 +396,7 @@ Every tool is a read over the person's own data, and each is on both doors:
 
 | Tool | What it answers |
 |------|-----------------|
-| `get_projects` | The projects with their weekly goals, the archived ones when asked |
+| `get_projects` | The projects with their kind, id and weekly goal, the archived ones when asked |
 | `get_beats` | The sessions of a range of days, on one project or all |
 | `get_productivity_score` | The score and its parts |
 | `get_patterns` | What the Insights patterns found |
@@ -346,6 +415,11 @@ Every tool is a read over the person's own data, and each is on both doors:
 named. Each tool answers in the words and units the app uses (`fmt_minutes`,
 the ledger's rounding). The person's own hours on an organisation's project are
 theirs and are included, as Pete reads them.
+
+The resources repeat two of these, `get_week` and `get_ledger`. The third, the
+timesheet, is the one thing no tool gives: a day job's month day by day, with
+the hours expected and worked, holidays, days off, adjustments and the balance
+at each day's end.
 
 Not reachable through it: billing and clients (no tool reads them), an
 organisation's record, biometrics, calendar events and coach memory. Nor are
@@ -372,13 +446,34 @@ filled in.
   organisation's connector shares its one credential with every member, and a
   LifePete token reads one person's hours.
 
+### Using the resources and prompts
+
+With the server added as `lifepete`, as the command above does:
+
+- **In Claude Code, a prompt is a slash command**: `/lifepete:weekly_review`,
+  `/lifepete:stand_up`, `/lifepete:contract_check`, `/lifepete:month_end`. None
+  takes an argument.
+- **In Claude Code, a resource is an `@` mention**: type `@` and pick one, or
+  write the address after the server's name, as in
+  `@lifepete:lifepete://week/current`. A project the menu does not list, or an
+  older month, goes by its address, as in
+  `@lifepete:lifepete://timesheet/<project id>/2026-03`; ask the assistant for
+  the id, which `get_projects` gives. The documentation does not say whether
+  the menu shows a resource's title, which is where the project's name is.
+- **In claude.ai and Claude Desktop, ask in words.** Their documentation does
+  not say that they offer a server's prompts or let a resource be attached.
+  "Go over my week with me" calls the same tools the prompt names. Only the
+  day-by-day month needs a client that reads resources; without one, the weeks
+  (`get_ledger`) and the sessions (`get_beats`) are what an assistant has of a
+  month.
+
 ## Privacy
 
 What an outside assistant reads leaves LifePete for that assistant's provider,
 under the person's account and terms there. PRIVACY.md, *Outside assistants*,
-says so and lists what the tools return; the Settings section says it in a
-sentence. A tool that reads something new, or a new field in a tool's figures,
-is written there first.
+says so and lists what the tools and resources return; the Settings section
+says it in a sentence. A tool or a resource that reads something new, or a new
+field in a tool's figures, is written there first.
 
 ## Tests
 
@@ -400,8 +495,13 @@ is written there first.
 
 `api/src/test_api_mcp_reads.py` sets single tools against the route of the
 page that shows the same figure, on the same data, and holds that no byte of
-`get_approvals` is another member's, whatever the role of who asks. What the
-two files share is in `api/src/mcp_helpers.py`.
+`get_approvals` is another member's, whatever the role of who asks.
+
+`api/src/test_api_mcp_resources.py` sets each resource against the tool or the
+route it repeats, the timesheet's CSV cell by cell, and holds that somebody
+else's project reads as one that does not exist and that a prompt names only
+tools the server has; both through the SDK's client on both revisions. What the
+three files share is in `api/src/mcp_helpers.py`.
 
 What ends a token from outside these routes is tested where it lives: the
 person's sign-out in `test_account_controls.py`, the operator's in

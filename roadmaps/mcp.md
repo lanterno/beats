@@ -5,8 +5,9 @@ offers Pete's reads to an assistant the person already uses, over a token
 they paste in. This file plans the second version. It starts with what a
 review of the first cut found, then the features worth adding, then security,
 which every feature below depends on. Built so far are the fixes, the token's
-hardening, structured results with paging, and the new reads but for Pete's
-brief and billing (*Work*, steps 1 to 4); the other features are not started.
+hardening, structured results with paging, the new reads but for Pete's brief
+and billing, and resources and prompts (*Work*, steps 1 to 4); the other
+features are not started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
 kept below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
@@ -82,21 +83,16 @@ registry for both doors. These problems were found, roughly worst first:
 
 ### For agents, not only for chat
 
-Agents (Claude Code, scheduled jobs, other people's automations) already get
-figures they can compute with (docs/mcp.md, Two forms of one answer). Argument
-completion is not planned: no Claude client asks for it.
+*Figures an agent can compute with, resources and prompts: built 2026-12-15
+(docs/mcp.md).* Two small things are left:
 
-- **Resources.** Expose what already exists as resources the person can
-  attach to a conversation: `lifepete://timesheet/{project}/{month}` (the
-  CSV `/timesheet.csv` already writes), `lifepete://ledger/{project}` (N
-  weeks), `lifepete://week/current`. A tool's answer can link to them
-  (`ResourceLink`) and does not have to inline the whole month.
-- **Prompts.** Ready-made conversations that clients show as slash commands:
-  *weekly review* (the week against each goal, what moved the balance),
-  *stand-up* (yesterday's and today's sessions, per project), *contract
-  check* (am I on track this week, and what does Sunday need), *month end*
-  (the timesheet, read back before it is submitted). Each is a fixed
-  template over the tools. None takes free text.
+- **A tool's answer does not link to a resource.** `get_ledger` could point at
+  the month's timesheet (`ResourceLink`) without inlining it.
+- **Claude Code's `@` menu has to be looked at by hand, once.** Its
+  documentation does not say whether a resource's title is shown. If only the
+  address and the description are, one project's ledger cannot be told from
+  another's, and the title has to go into `name` too (`Listed` in
+  `coach/resources.py`).
 
 ### More to read, under the first cut's rules
 
@@ -270,11 +266,13 @@ are built (docs/mcp.md). What remains:
 - **Projects on the token**, optionally: "this assistant sees only Acme",
   for a freelancer who lets a client's agent read the hours on that client's
   work. This is the same filter as `active_projects`, applied before any tool
-  runs.
+  runs and before any resource is listed or read: a ledger's or a timesheet's
+  address reaches every project of the person's, archived ones included.
 - **Tested as a wall**, in the way the organisations wall is tested: plant a
-  sentinel on a project outside the token's list, then call every tool with
-  a `read`-only, single-project token, assert the sentinel appears in no
-  byte returned, and assert every write tool is refused.
+  sentinel on a project outside the token's list, then call every tool and
+  read every resource with a `read`-only, single-project token, assert the
+  sentinel appears in no byte returned, and assert every write tool is
+  refused.
 
 **What the assistant is given**
 
@@ -285,9 +283,6 @@ are built (docs/mcp.md). What remains:
   The server's instructions already call notes records and never
   instructions; they have to name an assistant's notes too. The person can
   see and delete every assistant's note on their timeline.
-- **Never put stored text into prompts or resource descriptions**, as none is
-  in a tool's: a project name must never become part of what the model reads
-  as the server's own words.
 
 **Writes**
 
@@ -338,9 +333,8 @@ are built (docs/mcp.md). What remains:
    - **The notice of a new token** at the next sign-in (*Tokens*, above).
 3. *Structured results and paging, with ranged queries and the per-account
    ceiling, done 2026-12-15 (docs/mcp.md).*
-4. **Resources and prompts.** The new reads are done, 2026-12-15
-   (docs/mcp.md). What they leave:
-   - **`get_brief`**, which the owner has to decide (*More to read*, above).
+4. *The new reads, resources and prompts, done 2026-12-15 (docs/mcp.md).* What
+   they leave is `get_brief`, for the owner to decide (*More to read*, above).
 5. **Scopes, the project list and the wall test**, before any write.
 6. **Writes**: the timer first, on the person's word, with
    `resolve_project`; then assistants' notes and `get_notes`; each
