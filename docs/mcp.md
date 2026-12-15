@@ -5,8 +5,8 @@ an editor's assistant) can read their LifePete figures through one standard
 door: the Model Context Protocol. Ask it "how is my week against the
 contract?" or "what did I work on for Acme last Tuesday?" and it answers with
 the figures the project page shows. Designed 2026-12-13 and decided by the
-owner the same day; built 2026-12-15. OAuth and writes, which are not built,
-are in [roadmaps/pete.md](../roadmaps/pete.md).
+owner the same day; built 2026-12-15. What is not built, OAuth and writes
+among it, is planned in [roadmaps/mcp.md](../roadmaps/mcp.md).
 
 ## Decided by the owner, 2026-12-13
 
