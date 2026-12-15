@@ -23,7 +23,7 @@ The operator's job never requires reading what someone tracked.
 | Account id, email, created, the day last seen, state | Sessions, their times, their notes |
 | Counts: projects, sessions, devices, organisations | Project names, tags, absence notes |
 | Which integrations are connected | Any integration's token or fetched content |
-| Assistant tokens: when each was made, last used and expires | What one is called, its hash, what it may do, or what its assistant changed |
+| Assistant tokens: when each was made, last used and expires | What one is called, its hash, what it may do, or what its assistant changed or wrote down |
 | Webhook destinations, by domain | A webhook's full URL, or what was sent to it |
 | Coach spend, tokens, model | Any coach conversation or memory |
 | Organisation name, settings, members, roles | Clients, rates, amounts, report contents |
@@ -39,9 +39,10 @@ sentinel is planted in every right-column thing — a session's note and its
 day decades back, a project's and a team's name, a tag, an absence note, a
 client's name and rate, a webhook URL's path, a coach message and a memory,
 an integration's token, an assistant token's name and hash, the record of
-what an assistant changed, a biometric value, an audit entry's reason — and
-every operator response is searched for it, and for the words of that token's
-scope and that change, which cannot carry a sentinel.
+what an assistant changed, the note one left, a biometric value, an audit
+entry's reason — and every operator response is searched for it, and for the
+words of that token's scopes, that change and that note's status, which cannot
+carry a sentinel.
 
 What must not happen, held by construction or by that test: no "view as this
 user", ever (PRIVACY.md's "we don't watch you" depends on it); no free-text
@@ -614,26 +615,24 @@ cannot keep.
   in `terraform/alerts.tf`, and change with them. A bad release's says to
   revert on `main`. Nothing records when one was last used.
 - **Accounts**: found by exact email (case-insensitive — sign-up stores an
-  address as typed under a unique index with no collation, so `Ana@` and
-  `ana@` can be two accounts and a mail from either spelling must find both)
-  or by id; no prefix search, which would serve fishing, and no search over
-  anything anyone wrote. Until 2026-11-16 there was no browsable list
-  either; *People* (below) is now that list, by decision, and this page
-  stays the way in from a support mail. One account shows its states, counts, a storage estimate
+  address as typed under a unique index with no collation, so `Ana@` and `ana@`
+  can be two accounts and a mail from either spelling must find both) or by id;
+  no prefix search, which would serve fishing, and no search over anything
+  anyone wrote. Until 2026-11-16 there was no browsable list either; *People*
+  (below) is now that list, by decision, and this page stays the way in from a
+  support mail. One account shows its states, counts, a storage estimate
   (`$bsonSize` summed per user-keyed collection, computed for one account on
   this page only, never for a list), coach spend against its cap, connected
   integrations, its paired devices and its assistant tokens (when each was
   made, last used and its lifetime ends — never the name the person gave it,
-  its hash, what it may do or what its assistant changed; only the tokens
-  that still work, `McpToken.ends_at`, so one
-  past its idle deadline or ended by a sign-out, which nothing has deleted
-  yet, is no way in here) —
-  and its actions. Which identities it holds per provider is
-  a fact the account stores and fair to show; which door a sign-in used is
-  deliberately not kept, and must not grow out of this page. **No
-  subject-access export**: a person exports everything themselves, and an
-  export the operator generates would carry someone's content through the
-  one surface built never to.
+  its hash, what it may do, or what its assistant changed or wrote down; only
+  the tokens that still work, `McpToken.ends_at`, so one past its idle deadline
+  or ended by a sign-out, which nothing has deleted yet, is no way in here) —
+  and its actions. Which identities it holds per provider is a fact the account
+  stores and fair to show; which door a sign-in used is deliberately not kept,
+  and must not grow out of this page. **No subject-access export**: a person
+  exports everything themselves, and an export the operator generates would
+  carry someone's content through the one surface built never to.
 - **Organisations**: each one's state — needs you (no owner, and nothing
   under way), watching (every owner suspended), closing or deleting, active —
   with counts by role, timesheet counts, its retention, and its audit

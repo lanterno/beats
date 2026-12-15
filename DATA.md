@@ -245,20 +245,31 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   for an outside assistant, the name you gave it, the SHA-256 of the token (never the token
   itself), when it was made, when the lifetime you chose for it ends (30 days, 90 or a
   year), the day it was last used (a date, written at most once a day), what it may do
-  (`scopes`: `read`, and `write:timer` if you let it start and stop your timer; absent, it
-  only reads) and, if you limited it to some projects, their ids (`project_ids`; absent, it
-  reads every project). Revoking one
+  (`scopes`: `read`, `write:timer` if you let it start and stop your timer, and
+  `write:notes` if you let it leave notes; absent, it only reads) and, if you limited it to
+  some projects, their ids (`project_ids`; absent, it reads every project). Revoking one
   deletes it, and so does signing out everywhere unless you keep your assistants; one the
-  operator's sign-out ended is deleted the next time it is presented or your list is read. A TTL
-  index deletes it once its lifetime ends; one no assistant has used for 90 days stops
+  operator's sign-out ended is deleted the next time it is presented or your list is read. A
+  TTL index deletes it once its lifetime ends; one no assistant has used for 90 days stops
   working then, and is deleted the next time it is presented or your token list is read.
 - **What assistants changed** (`assistant_changes`): one document for each time an
-  outside assistant started, stopped or switched your timer: the token's id and the name it
-  had then, what was done (`timer.start`, `timer.stop` or `timer.switch`), the ids of the
-  session and its project, on a switch those of the session it stopped too, and when. You
+  outside assistant started, stopped or switched your timer or left a note: the token's id
+  and the name it had then, what was done (`timer.start`, `timer.stop`, `timer.switch` or
+  `note.leave`), the ids of the session and its project (of the project alone for a note on
+  one), on a switch those of the session it stopped too, and when; never what a note says. You
   read the latest 50 in Settings, and nobody else is shown them: the session itself, an
   organisation's record and its audit log say nothing of an assistant. Revoking the token
   leaves them. 90 days, then deleted by a TTL index.
+- **Assistants' notes** (`assistant_notes`): one document for each note an outside assistant
+  left, if you let it: the token's id and the name it had then, the project's id, the
+  session's if it is on one, `summary` (1,000 characters at most), `status` (`done`,
+  `in_progress` or `blocked`, if given), `next_step` (500), up to ten `references` (300
+  each: a commit, a pull request, a file's path) and when. Every assistant of yours that can
+  open the project reads them, and so does Pete when asked; no organisation's route and no
+  page of the operator's does. Once you have left the project only you read them, in
+  Settings. Kept until you delete the note, or the session it is on; they
+  follow a session to another project, and a project that is merged or handed back. Revoking
+  the token leaves them.
 
 A folder's path or a repository's address that an assistant sends to ask which project it
 belongs to is compared with your projects' own and not stored.
@@ -294,7 +305,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 
 ## Retention
 
-Beats deletes none of your own records on its own. Beats, notes, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, an assistant token at the end of its lifetime, and the record of what assistants changed, after 90 days.
+Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, an assistant token at the end of its lifetime, and the record of what assistants changed, after 90 days.
 
 **One bounded exception, for an organisation's working-time record.** An
 organisation keeps the hours on its own projects for a retention period —
@@ -315,11 +326,12 @@ retention ended.
 
 `/api/export` returns the authenticated user's data. Nothing is held back behind a tier.
 
-- **`/full`**, a JSON backup (version `1.3`), holds everything a day job's balance and a
+- **`/full`**, a JSON backup (version `1.4`), holds everything a day job's balance and a
   client's bill are made of: every project, archived ones too, with its contract; every
   session; every absence, including one kept from when its project was a day job; every
   balance adjustment; every client, archived ones too; every project's billing; every
-  billable mark; every billing budget whose client, or billed project, is still there.
+  billable mark; every billing budget whose client, or billed project, is still there. With
+  them goes every note an assistant left.
 - **`/csv/sessions`** is a CSV of the completed sessions alone.
 
 A day job with a contract also has a monthly timesheet,
@@ -334,38 +346,40 @@ Plans, webhooks, signals, biometrics and coach history are in neither export; th
 in the database until deleted. Nor are assistant tokens and what assistants changed, which
 expire as above.
 
-`POST /api/export/import` takes a `/full` file back, a `1.2` one from before billing
-budgets were exported, a `1.1` one from before billing was or a `1.0` one from before
-absences and adjustments were, into the account that sends it. Re-importing is safe:
-projects, sessions and clients are matched by id, a billing by its project, a billing
-budget by its client or project, a billable mark by its session, an absence or an
-adjustment by its project and date. An import never deletes, so the account's own billing
-budgets survive a file without them. The file is checked whole first, and a file that
-fails writes nothing: a malformed record, a malformed id included, is a 422; a file
-holding projects, sessions or clients of another account is a 409
-`BACKUP_OF_ANOTHER_ACCOUNT`; a billing whose project or client, a billing budget whose
-client or project, or a mark whose session, is in neither the file nor the account is a
-422 naming it; and a client, a billing or a billing budget that its own route would
-refuse, against the file laid on the account (an unknown currency, billing on a project
-that is not freelance, a budget on a project billed nowhere, and the rest in
-[docs/billing.md](docs/billing.md)), is that route's error, naming the record. A restore
-is not asked to confirm a change to a past month.
+`POST /api/export/import` takes a `/full` file back, a `1.3` one from before assistants'
+notes were exported, a `1.2` one from before billing budgets were, a `1.1` one from before
+billing was or a `1.0` one from before absences and adjustments were, into the account that
+sends it. Re-importing is safe: projects, sessions, clients and assistants' notes are
+matched by id, a billing by its project, a billing budget by its client or project, a
+billable mark by its session, an absence or an adjustment by its project and date. An import
+never deletes, so the account's own billing budgets survive a file without them. The file is
+checked whole first, and a file that fails writes nothing: a malformed record, a malformed
+id included, is a 422; a file holding projects, sessions, clients or notes of another
+account is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`; a billing whose project or client, a billing
+budget whose client or project, or a mark whose session, is in neither the file nor the
+account is a 422 naming it; and a client, a billing or a billing budget that its own route
+would refuse, against the file laid on the account (an unknown currency, billing on a
+project that is not freelance, a budget on a project billed nowhere, and the rest in
+[docs/billing.md](docs/billing.md)), is that route's error, naming the record. A restore is
+not asked to confirm a change to a past month.
 
-The rest goes through the same rules as the app's own writes, in this order: the
-clients; the projects, each as a project write; each project's billing; the billing
-budgets; the sessions; the billable marks; then absences and adjustments, against the
-projects as restored and the `tz` sent. A project write those rules refuse (a contract that would strand an
-adjustment, say) stops the import with that write's error: the clients and the projects
-before it in the file are already restored, and nothing after it is written, no billing,
-budgets, sessions, marks, absences or adjustments. Fixing the conflict and importing the file
-again is safe. A refused absence or adjustment does not stop it (time off on a project that
-is no longer a day job, an adjustment outside its contract): it is left out, and the
-response lists it under `skipped`. So is a session that was still running when the file was
-made, if another timer runs now: an account has one at a time.
+The rest goes through the same rules as the app's own writes, in this order: the clients;
+the projects, each as a project write; each project's billing; the billing budgets; the
+sessions; the billable marks; then absences and adjustments, against the projects as
+restored and the `tz` sent; and last the assistants' notes. A project write those rules
+refuse (a contract that would strand an adjustment, say) stops the import with that write's
+error: the clients and the projects before it in the file are already restored, and nothing
+after it is written, no billing, budgets, sessions, marks, absences, adjustments or notes.
+Fixing the conflict and importing the file again is safe. A refused absence or adjustment
+does not stop it (time off on a project that is no longer a day job, an adjustment outside
+its contract): it is left out, and the response lists it under `skipped`. So is a session
+that was still running when the file was made, if another timer runs now: an account has one
+at a time. So is an assistant's note whose session or project the account does not have.
 
-An API older than the file drops what it does not know without a word: a `1.3` file
-imported into an API from before billing budgets restores everything but the budgets, as
-a `1.2` file does into one from before billing.
+An API older than the file drops what it does not know without a word: a `1.4` file imported
+into an API from before assistants' notes restores everything but the notes, a `1.3` file
+into an API from before billing budgets restores everything but the budgets, as a `1.2` file
+does into one from before billing.
 
 ## Deletion
 

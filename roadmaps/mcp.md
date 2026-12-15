@@ -6,9 +6,9 @@ they paste in. This file plans the second version. It starts with what a
 review of the first cut found, then the features worth adding, then security,
 which every feature below depends on. Built so far are the fixes, the token's
 hardening, structured results with paging, the new reads but for Pete's brief
-and billing, resources and prompts, a token limited to some projects, and the
-timer, with the scopes a token is given (*Work*, steps 1 to 5 and the first
-part of 6); the other features are not started.
+and billing, resources and prompts, a token limited to some projects, the
+timer, with the scopes a token is given, and the notes assistants leave
+(*Work*, steps 1 to 5 and most of 6); the other features are not started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
 kept below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
@@ -30,10 +30,8 @@ kept below, refined. The owner settled every question the first draft raised on
 
 1. *The assistant never starts or stops the timer by itself: built 2026-12-15
    (decision 44 in docs/mcp.md).*
-2. **Assistants write notes, for agents to read later as well as people.** A
-   note says what was done, where it stands and what comes next, in a shape a
-   later agent can pick up. The no-free-text rule is about what the person
-   types into LifePete, and it stands: the app still offers no note box.
+2. *Assistants write notes, for agents to read later as well as people: built
+   2026-12-15 (decision 56 in docs/mcp.md).*
 3. *Sign out everywhere includes assistants: built 2026-12-15 (decision 9 in
    docs/mcp.md).*
 4. *An organisation cannot keep its projects from assistants: built
@@ -55,8 +53,7 @@ registry for both doors. These problems were found, roughly worst first:
 2. *The account-takeover response left tokens standing: fixed 2026-12-15
    (docs/account-controls.md).*
 3. *Text written by other people reached the assistant unmarked: fixed
-   2026-12-15 (docs/mcp.md, Text somebody wrote).* Once assistants write
-   notes (decision 2), an assistant's words join them.
+   2026-12-15 (docs/mcp.md, Text somebody wrote).*
 4. *Error text leaked to the assistant: fixed 2026-12-15 (docs/mcp.md).*
 5. *Each call read the whole history: fixed 2026-12-15 (docs/mcp.md, Lists
    and pages).*
@@ -107,14 +104,13 @@ member's own approvals are built (docs/mcp.md, What it reads). What is left:
 
 ### Writes
 
-*Starting, switching and stopping the timer: built 2026-12-15 (docs/mcp.md,
-What it changes).* The rest is kept from the earlier plan, with the
-confirmation designed:
+*Starting, switching and stopping the timer, and leaving a note: built
+2026-12-15 (docs/mcp.md, What it changes).* The rest is kept from the earlier
+plan, with the confirmation designed:
 
-- **Next**: notes (below), then log a past session from picks (a project, a
-  start, an end), mark a day off, set a week's plan targets. Apart from a
-  note, each is a structured choice.
-- **Marked** as the timer's tools are, with `destructiveHint` on anything that
+- **Next**: log a past session from picks (a project, a start, an end), mark a
+  day off, set a week's plan targets. Each is a structured choice.
+- **Marked** as the tools there are, with `destructiveHint` on anything that
   removes. No deletes in version 2.
 - **Every refusal the HTTP route gives is kept**: the approved month's lock,
   an organisation's fields, a contract an employer manages. A write tool calls
@@ -125,33 +121,11 @@ confirmation designed:
   a URL elicitation: the call answers that it needs confirmation at a link on
   lifepete.com, the person approves there while signed in, and the call is
   made again. Check which clients support URL elicitation before relying on
-  it. Where one does not, a note can go without confirmation, since it changes
-  no figure and overwrites nothing. Anything else waits.
+  it. Where one does not, these writes wait.
 
 ### Notes that agents read
 
-Decision 2 makes notes something new: a record one agent leaves for the
-next, and for the person. Claude Code finishes an afternoon on a repository
-and says what it did. Tomorrow's session, in another tool perhaps, reads
-that first and carries on.
-
-- **Kept apart from the person's own note.** An assistant's note is stored
-  beside a session's note, never over it, with the assistant that wrote it
-  (the token's name) and when. The person's words and an assistant's are
-  never mixed, on the timeline or in what a later agent reads.
-- **A shape an agent can read back**: a summary, and optionally a status
-  (done, in progress, blocked), the next step, and references (a commit, a
-  pull request, a file path). These are text fields with length caps. The
-  shape is what makes the notes useful to the next agent and not only a log.
-- **On a session or on a project.** A note on a session says what that
-  stretch of time was. A note on a project, not tied to any session, says
-  where the work stands, and is what an agent reads first.
-- **Read back** through `get_beats` and `search_beats`, which print the
-  author, and through a new `get_notes(project, since)`, newest first, which
-  is how an agent starting work catches up.
-- **Exported and erased** with everything else of the account, and listed in
-  DATA.md. A note on an organisation's project is the member's and stays out
-  of the organisation's record, as the person's own note on an absence does.
+*Built 2026-12-15 (docs/mcp.md, Notes for the next assistant).*
 
 ### Working with agents
 
@@ -218,8 +192,8 @@ billing, what they earn. The ways it could be taken or misused:
   names, admin-entered entries' notes and the reason given with a decision are
   the cases. All are kept to their line and the entries are marked
   (docs/mcp.md, Text somebody wrote). Writes raise the stakes, because then
-  injected text can also cause changes: today to the timer alone, and every
-  write below adds to it.
+  injected text can also cause changes: today to the timer, and a note the next
+  agent reads, and every write below adds to it.
 - **A confused deputy at the organisation level**: one key shared through an
   organisation's connector, so every member reads one person's hours. This
   is documented against in the first cut and fixed by OAuth.
@@ -251,33 +225,30 @@ built 2026-12-15 (docs/mcp.md, The token; A token limited to some projects).*
 What each further write has to bring:
 
 - **Its own scope**, added with the first tool that needs it and not before:
-  `write:notes`, then `write:time`. A token made earlier does not gain it; the
-  person makes another.
-- **Its limited store in `coach/reach.py`**, as the timer has, so that a write
-  on a project outside the token's list is refused where it would be written,
-  as one on a project that does not exist.
+  `write:time` is next. A token made earlier does not gain it; the person makes
+  another.
+- **Its limited store in `coach/reach.py`**, as the timer and notes have, so
+  that a write on a project outside the token's list is refused where it would
+  be written, as one on a project that does not exist.
 - **Its place in the wall test** (`test_api_mcp_reach.py`), which goes through
   every write tool in the registry and needs an argument to send for each.
 
 **What the assistant is given**
 
-- **Notes can carry an injection forward.** An assistant steered by injected
-  text could write a note that steers the next agent that reads it. A note is
-  therefore always read back with its author, and quoted and capped as a
-  session's note is now (`one_line` and `quoted` in `coach/reads/base.py`).
-  The server's instructions already call notes records and never
-  instructions; they have to name an assistant's notes too. The person can
-  see and delete every assistant's note on their timeline.
+*A note that could carry an injection to the next agent is read back with its
+author, quoted and capped, as a record: built 2026-12-15 (docs/mcp.md, Text
+somebody wrote).*
 
 **Writes**
 
 - **Confirmed out of band** on lifepete.com, as under *Writes*: injected
   text can make an assistant ask, but only the signed-in person can approve.
-- **Idempotent.** The timer's tools are safe to repeat by what they do. A note
-  or a logged session is not: each of those takes a key, so that a client
-  retrying after a timeout does not write it twice. The HTTP routes'
-  idempotency middleware does not see inside a JSON-RPC body, so this is the
-  write tools' own job.
+- **Idempotent.** The timer's tools are safe to repeat by what they do, and a
+  note sent again within ten minutes is the first one (decision 61 in
+  docs/mcp.md). A logged session needs its own answer, a key or the same rule,
+  so that a client retrying after a timeout does not write it twice. The HTTP
+  routes' idempotency middleware does not see inside a JSON-RPC body, so this is
+  the write tools' own job.
 - **Recorded** in the person's own record of what assistants changed
   (`assistant_changes`, docs/mcp.md, The record), under an action of its own.
 
@@ -315,16 +286,11 @@ What each further write has to bring:
    they leave is `get_brief`, for the owner to decide (*More to read*, above).
 5. *A token limited to some projects, and the wall test, done 2026-12-15
    (docs/mcp.md).*
-6. *The timer on the person's word, the token's scopes, `resolve_project` and
-   the person's record of changes, done 2026-12-15 (docs/mcp.md).* What is left
-   of the writes, in this order:
-   - **Assistants' notes and `get_notes`** (*Notes that agents read*, above),
-     with `write:notes`.
-   - **The writes that change figures**: log a past session, mark a day off, set
-     a plan's targets, with `write:time`, each confirmed out of band.
-   - **A `stop_timer` that names a project** says only that the timer is not
-     running there when it runs on one the person can no longer open. It should
-     say that another runs, as it does for a project they can.
+6. *The timer on the person's word, the token's scopes, `resolve_project`, the
+   person's record of changes, and assistants' notes with `get_notes`, done
+   2026-12-15 (docs/mcp.md).* What is left of the writes is **the ones that
+   change figures**: log a past session, mark a day off, set a plan's targets,
+   with `write:time`, each confirmed out of band.
 7. **OAuth 2.1**, then the listings.
 8. **Billing reads**, then invoices when roadmaps/billing.md builds them.
 9. **Later**: inline views and `beatsd mcp`.

@@ -450,13 +450,14 @@ the import refuse a kind change on a billed project (409
 
 ---
 
-## Backup 1.3
+## The backup
 
-`GET /api/export/full` is version `1.3`. Since 1.2, beside the projects,
+`GET /api/export/full` is version `1.4`. Since 1.2, beside the projects,
 sessions, absences and adjustments it carries `clients` (archived ones
-too, ids kept), `project_billing` and `billable_overrides`; 1.3 adds
+too, ids kept), `project_billing` and `billable_overrides`; 1.3 added
 `billing_budgets`, every budget whose scope still exists (a client, or a
-project that is still billed), archived scopes included. The sessions CSV
+project that is still billed), archived scopes included, and 1.4 the notes
+assistants left ([mcp.md](mcp.md)), which no bill is made of. The sessions CSV
 does not change: its columns are a contract with spreadsheets, and billing
 has its own report. Every list may be missing from a file, so a 1.0 or 1.1
 backup imports as one with no billing, and a 1.2 one as one with no
@@ -467,8 +468,8 @@ The import checks the whole file before writing anything:
 
 1. A record that does not parse is a 422, a client's id included (24
    hexadecimal digits, since it is kept).
-2. A project, a session or a client whose id is another account's is 409
-   `BACKUP_OF_ANOTHER_ACCOUNT`.
+2. A project, a session, a client or an assistant's note whose id is another
+   account's is 409 `BACKUP_OF_ANOTHER_ACCOUNT`.
 3. Each billing's project and client, each override's session, and each
    billing budget's client or project, must be in the file or the account;
    otherwise a 422 names the record (`project_billing.0.client_id`,
@@ -499,16 +500,17 @@ The import checks the whole file before writing anything:
 Then the writes, in this order: clients, kept ids and archive flags
 included; projects, each an ordinary project write; each project's
 billing; billing budgets, each replacing the one on its scope; sessions;
-overrides; then absences and adjustments as before. Billing, budgets
-included, is never added to `skipped`: its rules ran before the first
-write, and the deployed toast counts every skip that is not an absence as
-a balance adjustment, so a new kind of skip would mislabel it during a
-deploy. `imported` gains `clients`, `project_billing`,
+overrides; then absences and adjustments as before, and last the notes
+assistants left. Billing, budgets included, is never added to `skipped`:
+its rules ran before the first write, and the toast counts a skip it has
+no word for as a balance adjustment, so a new kind of skip is mislabelled
+by a web app older than it, as a skipped note is by one from before notes.
+`imported` gains `clients`, `project_billing`,
 `billable_overrides` and `billing_budgets`, which the SPA reads as
 optional and names only when they are not zero.
 
 A 1.3 file imported into an API older than 1.3 loses its budgets
-silently, since `_Backup` does not forbid keys it does not know; a 1.2
+silently, and a 1.4 file its notes in one older than 1.4, since `_Backup` does not forbid keys it does not know; a 1.2
 file has the same gap against a 1.1 API. This is accepted, and DATA.md
 says so.
 

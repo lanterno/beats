@@ -222,6 +222,10 @@ yet — start the timer in the sidebar."
 - **The regions are named**: "Where you stand", "Days", "Earlier weeks",
   and in the rail "Contract" or "Goal", "Time off", "Billing". Tests and
   E2E specs find the page by those names, never by class.
+- **"Notes from assistants" is the last region of the main column**, and only
+  there once an outside assistant has left one on the project or its sessions
+  ([mcp.md](mcp.md), *Notes for the next assistant*). In Days they are under the
+  session each is on, a line that opens, apart from the person's own note.
 - **The layout queries the content column, not the viewport**
   (`@container/content`): the standing's two halves from 640 px, the day
   row's narrow grid under 560, the ledger's two-line grid under 640, the

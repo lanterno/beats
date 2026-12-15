@@ -31,7 +31,8 @@ the shape it has.
    end, duration, the entry's note, absences (date, type, half day), and the
    contract on the project — its terms and its balance (decision 32). Flow
    scores, apps, repos, idle time, biometrics, the
-   coach and its memory, calendar, insights, tags and personal projects —
+   coach and its memory, the notes a member's assistants left, calendar,
+   insights, tags and personal projects —
    including their existence — never cross. No setting changes this.
 4. **Nothing is retroactive without consent.** Connecting a project the
    person already tracks shares history only from a day they choose.
@@ -76,24 +77,24 @@ first, then the model was built on them.
 3. **Erasure keeps the working-time record, and only that.** Deleting an
    account was total; now the rows an employer may be bound to keep survive:
    entries and absences stamped as an organisation's (start, end, project,
-   note; date, type, half day), the balance adjustments and the contract
-   behind a balance it read, and the name and address it knew the person by
-   on their membership. Their `user_id` becomes a tombstone no account ever
-   has, `erased:<membership id>`, one per organisation, so the record still
-   groups one former member's rows and nothing in the system can be scoped to
-   them. Tags, absence notes, the personal goal and local repo paths go with
-   the account (`infrastructure/erasure.py`, `scripts/erase_account.py`).
-   This is why "this row is an organisation's record" is a **property of the
-   row** (`organisation_id` on the beat and the absence) and not a join
-   through a project that is itself being deleted.
+   note; date, type, half day), the balance adjustments and the contract behind
+   a balance it read, and the name and address it knew the person by on their
+   membership. Their `user_id` becomes a tombstone no account ever has,
+   `erased:<membership id>`, one per organisation, so the record still groups
+   one former member's rows and nothing in the system can be scoped to them.
+   Tags, absence notes, the notes the person's assistants left, the personal
+   goal and local repo paths go with the account (`infrastructure/erasure.py`,
+   `scripts/erase_account.py`). This is why "this row is an organisation's
+   record" is a **property of the row** (`organisation_id` on the beat and the
+   absence) and not a join through a project that is itself being deleted.
    "Behind a balance it read" is meant exactly. On a project connected with
    history kept back (decision 7) the record withholds the balance, so no
-   adjustment there is kept. Erasure asks the record's own question before
-   it deletes anything and marks such an assignment `balance_withheld`:
-   the kept-back rows that withheld the balance go with the account, and
-   until 2026-11-15 their going made a balance appear that the organisation
-   had never been shown, its expected hours counted from the contract's
-   start and its worked hours only from the share day.
+   adjustment there is kept. Erasure asks the record's own question before it
+   deletes anything and marks such an assignment `balance_withheld`: the
+   kept-back rows that withheld the balance go with the account, and until
+   2026-11-15 their going made a balance appear that the organisation had never
+   been shown, its expected hours counted from the contract's start and its
+   worked hours only from the share day.
 
 Then the model's own:
 
@@ -441,7 +442,8 @@ project that does not exist.
 - Wherever a note is shown on an organisation's project, and on the session
   editor's note input: "Acme can read this note". A session a decider
   logged is marked "entered for you" in the web app's timeline and on the
-  companion's "Your day" strip on Today.
+  companion's "Your day" strip on Today. The notes a member's assistants left
+  on such a project say the opposite, on its page: "Acme can't read these".
 - `/organisations` lists the invitations waiting for me (who, and as what;
   joining takes the link I was sent, decision 11), my organisations with my
   role, and the ones I left ("Acme (left)" → the archive), and creates one.
@@ -604,8 +606,9 @@ what only matters past a handful of people. Decisions 21–30:
     document is deleted; the audit log holds the whole act, with counts.
     Where a member names the source outside those rows moves too: a plan's
     budget, a flow window, and, for a member still on the source, the list
-    an assistant token is limited to ([mcp.md](mcp.md), decision 41), which
-    the audit log leaves out.
+    an assistant token is limited to ([mcp.md](mcp.md), decision 41). So do
+    the notes members' assistants left on it and the record of what those
+    assistants changed. The audit log leaves these three out.
     The repoint (`MongoOrganisationStore.repoint_project_rows`) is one of
     the four writes that cross user scopes, with erasure, an organisation's
     deletion (decision 29) and the retention purge (decision 30), and is
@@ -626,9 +629,10 @@ what only matters past a handful of people. Decisions 21–30:
     ownerless organisation, the operator.)
     `DELETE /{id}` works only from the day on (409
     `ORGANISATION_STILL_CLOSING` / `ORGANISATION_NOT_CLOSING`): each
-    member is handed a personal copy of every project they hold rows or a
-    contract on — the organisation's fields as they stood, their
-    assignment's half, the contract theirs again whoever held the pen —
+    member is handed a personal copy of every project they hold rows, a
+    contract or an assistant's note on — the organisation's fields as they
+    stood, their assignment's half, the contract theirs again whoever held
+    the pen —
     their rows repointed to it and unstamped, archived where their
     assignment had ended. Then everything that was the organisation's
     goes, its working-time record included: the final `record.csv` and
@@ -767,6 +771,10 @@ Three questions found re-reading the legal drafts against the code
     stop their timer, on these projects as on their own: the entry is the
     member's like any other, under the same refusals, and only the member's own
     settings say that an assistant made the change (decision 51 in mcp.md).
+    The notes a member lets an assistant leave on these projects, and on the
+    sessions in them, are the member's: no route of the organisation's shows
+    them or says there are any, in the record, the archive, the timesheets or
+    the audit log (decision 65 in mcp.md).
     What the assistant reads goes to its provider under the member's account
     there, the names of the project and the organisation included. An
     organisation has to know this before it invites anyone, because nothing in

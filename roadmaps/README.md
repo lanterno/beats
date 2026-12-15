@@ -13,7 +13,7 @@ built, and why.
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
 | [marketing.md](marketing.md) | Marketing lifepete.com (#280): the channels in order of cost and readiness, measured inside PRIVACY.md's promises |
-| [mcp.md](mcp.md) | The MCP server's version 2: a review of the first cut, the features worth adding (billing reads, notes agents leave for the next agent, the writes that change figures, OAuth for organisations), the owner's decisions of 2026-12-15 and the security each needs. The first cut, and the timer on the person's word, are built ([docs/mcp.md](../docs/mcp.md)) |
+| [mcp.md](mcp.md) | The MCP server's version 2: a review of the first cut, the features worth adding (billing reads, the writes that change figures, OAuth for organisations), the owner's decisions of 2026-12-15 and the security each needs. The first cut, the timer on the person's word and the notes assistants leave are built ([docs/mcp.md](../docs/mcp.md)) |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
 | [legal/](legal/) | Interim legal documents, usable now and not yet reviewed by counsel: for #352 a processing agreement, a works-council sheet and a DPIA template; and the terms of service, which the product does not show yet |
 
