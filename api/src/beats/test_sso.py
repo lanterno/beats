@@ -7,6 +7,7 @@ whole feature, so each one has a test that fails it on purpose.
 """
 
 import time
+from collections.abc import Collection
 
 import httpx
 import pytest
@@ -261,6 +262,7 @@ class FakeUserRepo:
 
     def __init__(self, users: list[User] | None = None):
         self._users: dict[str, User] = {}
+        self._leaving: dict[tuple[str, str], set[str]] = {}
         self._next = 1
         for u in users or []:
             self._insert(u)
@@ -293,9 +295,50 @@ class FakeUserRepo:
             raise ValueError("duplicate email")
         return self._insert(user)
 
-    async def update(self, user: User) -> User:
-        self._users[user.id or ""] = user
+    async def delete_unused(self, user_id: str) -> None:
+        raise NotImplementedError
+
+    async def update(self, user: User, *fields: str) -> User:
+        kept = self._users[user.id or ""]
+        self._users[user.id or ""] = kept.model_copy(update={f: getattr(user, f) for f in fields})
         return user
+
+    async def add_identity(self, user_id: str, identity: LinkedIdentity) -> bool:
+        kept = self._users.get(user_id)
+        if kept is None or kept.identity_for(identity.provider) is not None:
+            return False
+        self._set_identities(user_id, [*kept.identities, identity])
+        return True
+
+    async def refresh_identity(self, user_id: str, identity: LinkedIdentity) -> None:
+        kept = self._users[user_id].identities
+        self._set_identities(
+            user_id, [identity if i.subject == identity.subject else i for i in kept]
+        )
+
+    async def mark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
+        if identity not in self._users[user_id].identities:
+            return False
+        self._leaving.setdefault((user_id, identity.subject), set()).add(removal)
+        return True
+
+    async def unmark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> None:
+        self._leaving[user_id, identity.subject].discard(removal)
+
+    async def remove_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
+        assert removal in self._leaving[user_id, identity.subject]
+        kept = self._users[user_id].identities
+        self._set_identities(user_id, [i for i in kept if i != identity])
+        return len(self._users[user_id].identities) < len(kept)
+
+    async def keeps_identity(self, user_id: str, providers: Collection[str]) -> bool:
+        return any(
+            i.provider in providers and not self._leaving.get((user_id, i.subject))
+            for i in self._users[user_id].identities
+        )
+
+    def _set_identities(self, user_id: str, identities: list[LinkedIdentity]) -> None:
+        self._users[user_id] = self._users[user_id].model_copy(update={"identities": identities})
 
     async def count(self) -> int:
         return len(self._users)
@@ -386,20 +429,30 @@ class TestLink:
         assert sorted(i.provider for i in user.identities) == ["google", "work"]
 
 
+def passkeys(count: int):
+    async def staying(_user_id: str) -> int:
+        return count
+
+    return staying
+
+
 class TestUnlink:
     async def test_refused_when_nothing_else_would_sign_in(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
         with pytest.raises(SSOLastCredential):
             await SSOAccountService(repo).unlink(
-                "u1", "test", passkey_count=0, configured={"test", "work"}
+                "u1", "test", count_passkeys=passkeys(0), configured={"test", "work"}
             )
+        user = await repo.get_by_id("u1")
+        assert user is not None
+        assert [i.provider for i in user.identities] == ["test"]
 
     async def test_another_identity_is_enough_to_keep_a_way_in(self):
         repo = FakeUserRepo(
             [User(email="a@x.com", identities=[linked(), linked("s2", provider="work")])]
         )
         user = await SSOAccountService(repo).unlink(
-            "u1", "test", passkey_count=0, configured={"test", "work"}
+            "u1", "test", count_passkeys=passkeys(0), configured={"test", "work"}
         )
         assert [i.provider for i in user.identities] == ["work"]
 
@@ -408,12 +461,14 @@ class TestUnlink:
             [User(email="a@x.com", identities=[linked(), linked("s2", provider="work")])]
         )
         with pytest.raises(SSOLastCredential):
-            await SSOAccountService(repo).unlink("u1", "test", passkey_count=0, configured={"test"})
+            await SSOAccountService(repo).unlink(
+                "u1", "test", count_passkeys=passkeys(0), configured={"test"}
+            )
 
     async def test_a_passkey_is_enough_to_keep_a_way_in(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
         user = await SSOAccountService(repo).unlink(
-            "u1", "test", passkey_count=1, configured={"test", "work"}
+            "u1", "test", count_passkeys=passkeys(1), configured={"test", "work"}
         )
         assert user.identities == []
 
@@ -421,5 +476,5 @@ class TestUnlink:
         repo = FakeUserRepo([User(email="a@x.com")])
         with pytest.raises(SSONotLinked):
             await SSOAccountService(repo).unlink(
-                "u1", "test", passkey_count=1, configured={"test", "work"}
+                "u1", "test", count_passkeys=passkeys(1), configured={"test", "work"}
             )

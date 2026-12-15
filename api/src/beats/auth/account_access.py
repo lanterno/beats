@@ -173,7 +173,7 @@ async def end_session(db: AsyncDatabase, user_id: str, session_id: str, until: d
     already past theirs, so the list holds at most the sign-ins ended in the
     last hour or so. One pipeline update, so two logouts at once cannot lose
     each other's entry. The ended sessions are deliberately not a field of
-    `User`: its read-modify-write `update` would put a stale list back.
+    `User`, so that nothing writes them back from a read made earlier.
     """
     try:
         oid = ObjectId(user_id)

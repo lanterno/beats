@@ -8,8 +8,10 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from bson import ObjectId
 
 from api_helpers import arriving_from, signed_in
+from beats.auth import account_access
 
 
 class TestOAuthIntegrationRouters:
@@ -560,6 +562,22 @@ class TestSSOAPI:
         me = client.get("/api/account/me", headers=auth_info["headers"]).json()
         assert me["identities"] == []
 
+    def test_nor_once_that_session_was_ended_on_another_instance(self, client, auth_info, mongo):
+        """This one still has the account in its cache, for half a minute."""
+        started = self._start(client, "closed", auth_info["headers"])
+        code = self.closed_idp.issue_code(started["authorize_url"])
+        account = {"_id": ObjectId(auth_info["user_id"])}
+        cut = datetime.now(UTC) + timedelta(seconds=2)
+        mongo.users.update_one(account, {"$set": {"sessions_valid_after": cut}})
+        try:
+            body = {"code": code, "state": started["state"]}
+            resp = client.post("/api/auth/sso/complete", json=body, headers=auth_info["headers"])
+            assert resp.status_code == 401, resp.text
+            assert not mongo.users.find_one(account).get("identities")
+        finally:
+            mongo.users.update_one(account, {"$unset": {"sessions_valid_after": ""}})
+            account_access.clear()
+
     def test_an_identity_on_another_account_cannot_be_linked(self, client, auth_info):
         assert self._round_trip(client, self.open_idp).status_code == 200  # creates an account
         resp = self._round_trip(client, self.open_idp, headers=auth_info["headers"])
@@ -575,6 +593,19 @@ class TestSSOAPI:
         assert resp.json()["code"] == "REAUTH_REQUIRED"
         assert mongo.sso_flows.count_documents({}) == 0
 
+    def test_a_link_is_finished_by_the_sign_in_that_started_it(self, client, auth_info, mongo):
+        """Starting takes a recent sign-in, so an older session of the same
+        account must not finish what that one began."""
+        stale = signed_in(auth_info["user_id"], timedelta(hours=1))
+        started = self._start(client, "open", auth_info["headers"])
+        code = self.open_idp.issue_code(started["authorize_url"], sub="idp-user-1")
+        body = {"code": code, "state": started["state"]}
+        resp = client.post("/api/auth/sso/complete", json=body, headers=stale)
+        assert resp.status_code == 403, resp.text
+        assert resp.json()["code"] == "SSO_LINK_SESSION_MISMATCH"
+        user = mongo.users.find_one({"_id": ObjectId(auth_info["user_id"])})
+        assert not user.get("identities")
+
     def test_linking_needs_a_session(self, client):
         assert client.post("/api/account/sso/open/link").status_code == 401
 
@@ -585,6 +616,8 @@ class TestSSOAPI:
         resp = client.delete("/api/account/sso/open", headers=auth_info["headers"])
         assert resp.status_code == 409
         assert resp.json()["code"] == "SSO_LAST_CREDENTIAL"
+        me = client.get("/api/account/me", headers=auth_info["headers"]).json()
+        assert [i["provider"] for i in me["identities"]] == ["open"]
 
     def test_unlink_with_a_passkey_left(self, client, auth_info, mongo):
         self._round_trip(client, self.open_idp, headers=auth_info["headers"])

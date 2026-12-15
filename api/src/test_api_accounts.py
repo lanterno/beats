@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from api_helpers import signed_in
+from api_helpers import arriving_from, signed_in
 
 
 class TestAuthenticationMiddleware:
@@ -384,38 +384,6 @@ class TestAccountAPI:
         assert resp.status_code == 403
         assert resp.json()["code"] == "REAUTH_REQUIRED"
 
-    def test_add_credential_verify_saves_against_the_session_user(
-        self, client, auth_info, monkeypatch
-    ):
-        """The account a verified passkey is saved against is the token's,
-        never anything the ceremony carries."""
-        from beats.auth import webauthn as webauthn_module
-
-        class _FakeVerification:
-            credential_id = b"\x0a\x0b\x0c"
-            credential_public_key = b"\x01\x02"
-            sign_count = 0
-
-        monkeypatch.setattr(
-            webauthn_module, "verify_registration_response", lambda **_kw: _FakeVerification()
-        )
-        self._seed_credential(auth_info["user_id"], "AQIDBA", "Mac")
-        assert (
-            client.post("/api/account/credentials/start", headers=auth_info["headers"]).status_code
-            == 200
-        )
-
-        resp = client.post(
-            "/api/account/credentials/verify",
-            json={"credential": {"id": "whatever"}, "device_name": "Work laptop"},
-            headers=auth_info["headers"],
-        )
-
-        assert resp.status_code == 200, resp.text
-        assert resp.json() == {"verified": True}
-        listing = client.get("/api/account/credentials", headers=auth_info["headers"]).json()
-        assert sorted(c["device_name"] for c in listing) == ["Mac", "Work laptop"]
-
     def test_add_credential_verify_without_a_start_is_400(self, client, auth_info):
         resp = client.post(
             "/api/account/credentials/verify",
@@ -472,70 +440,10 @@ class TestDuplicateEmailPrevention:
         sync_client.close()
 
 
-class TestRegisterStartOrphanRetry:
-    """A user record without credentials is an abandoned /register/start.
-    The handler must let the same email retry instead of returning 409 —
-    the orphan can't log in (no credential exists for them) and would
-    otherwise be locked out forever.
-    """
-
-    def test_orphan_user_can_retry_register_start(self, client):
-        """register/start for an existing email with zero credentials reuses
-        the user instead of returning 409."""
-        import os
-
-        from bson import ObjectId
-        from pymongo import MongoClient
-
-        dsn = os.environ.get("DB_DSN", "mongodb://localhost:27017")
-        db_name = os.environ.get("DB_NAME", "beats_test")
-        sync_client = MongoClient(dsn)
-        db = sync_client[db_name]
-
-        # Simulate an abandoned /register/start: a user row, no credentials.
-        email = "orphan-retry@example.com"
-        orphan_id = ObjectId()
-        db.users.insert_one({"_id": orphan_id, "email": email, "display_name": None})
-        sync_client.close()
-
-        # Same email comes back to retry registration. Should succeed and
-        # reuse the existing user_id (no second user row is created).
-        response = client.post(
-            "/api/auth/register/start",
-            json={"email": email, "display_name": "Retry"},
-        )
-        assert response.status_code == 200, response.text
-        body = response.json()
-        assert body["user_id"] == str(orphan_id)
-
-        # And — exactly one user row for that email, not two.
-        sync_client = MongoClient(dsn)
-        db = sync_client[db_name]
-        assert db.users.count_documents({"email": email}) == 1
-        sync_client.close()
-
-
 class TestAuthRouterErrorPaths:
     """Error-path coverage for the unauthenticated /api/auth/*
-    endpoints. The happy-path crypto verification needs a real
-    authenticator, but the pre-checks (existing-with-credentials,
-    no-pending-registration, no-pending-authentication, malformed
-    credential) are all reachable via plain HTTP and worth pinning
-    — these are the user-facing error envelopes."""
-
-    @pytest.fixture(autouse=True)
-    def _reset_session_manager(self):
-        """The auth router's SessionManager is a process-global
-        singleton. Earlier tests in the suite (e.g. orphan-retry,
-        rate-limit) call /register/start or /login/options, which
-        leave challenges and pending registrations in memory.
-        Clear them before each test in this class so the
-        no-pending-registration paths actually fire."""
-        from beats.api.routers.auth import _session_manager
-
-        _session_manager._challenges.clear()
-        _session_manager._pending_registrations.clear()
-        return
+    endpoints that plain HTTP reaches; whole ceremonies are in
+    `test_api_passkeys.py`."""
 
     def _db(self):
         import os
@@ -628,88 +536,6 @@ class TestAuthRouterErrorPaths:
         assert opts["allowCredentials"] == []
         assert "rpId" in opts
 
-    def test_register_start_brand_new_email_creates_user(self, client):
-        """POST /register/start with an email that has NO user row →
-        creates a new user (the `else` branch at line 133) and
-        returns its id. Pin both: 200 status AND a fresh user_id
-        is assigned (not the existing-user ObjectId)."""
-        sync_client, db = self._db()
-        email = "fresh-account@example.com"
-        # Confirm the email starts unknown
-        assert db.users.count_documents({"email": email}) == 0
-        sync_client.close()
-
-        resp = client.post(
-            "/api/auth/register/start",
-            json={"email": email, "display_name": "Fresh"},
-        )
-        assert resp.status_code == 200, resp.text
-        body = resp.json()
-        new_user_id = body["user_id"]
-        assert new_user_id  # non-empty
-
-        # Exactly one user row created with the matching email
-        sync_client, db = self._db()
-        assert db.users.count_documents({"email": email}) == 1
-        sync_client.close()
-
-    def test_register_verify_value_error_returns_400_envelope(self, client, monkeypatch):
-        """When a pending registration challenge exists AND the user
-        is found, but webauthn.verify_registration raises ValueError
-        (malformed credential / signature mismatch), the response is
-        400 with the exception text in the detail. Pin the 400
-        envelope — distinct from the no-pending 400 (different
-        cause, same status)."""
-        from bson import ObjectId
-
-        from beats.api.routers import auth as auth_router
-
-        sync_client, db = self._db()
-        # Seed a user the verify handler will look up
-        user_id = str(ObjectId())
-        db.users.insert_one(
-            {
-                "_id": ObjectId(user_id),
-                "email": "verify-test@example.com",
-                "display_name": "Verify",
-            }
-        )
-        sync_client.close()
-
-        # Register a pending challenge for this user_id directly,
-        # bypassing the OAuth crypto roundtrip
-        challenge_bytes = b"X" * 32
-        auth_router._session_manager.store_challenge(challenge_bytes, "registration")
-        auth_router._session_manager.store_pending_registration(challenge_bytes, user_id)
-
-        # Make verify_registration raise ValueError — this is the
-        # branch that catches malformed credentials / sig mismatches
-        async def fake_verify_registration(*args, **kwargs):
-            raise ValueError("malformed credential blob")
-
-        # Patch through the WebAuthnDep — find the actual instance
-        # the router uses
-        from beats.auth.webauthn import WebAuthnManager
-
-        monkeypatch.setattr(WebAuthnManager, "verify_registration", fake_verify_registration)
-
-        resp = client.post(
-            "/api/auth/register/verify",
-            json={
-                "credential": {
-                    "id": "fake",
-                    "rawId": "fake",
-                    "response": {},
-                    "type": "public-key",
-                },
-                "device_name": "Test",
-            },
-        )
-        assert resp.status_code == 400
-        # Exception message propagates so the user sees the actual
-        # reason (not just a generic "registration failed")
-        assert "malformed credential blob" in resp.json()["detail"]
-
 
 class TestRateLimiting:
     """Test that auth endpoints are rate-limited."""
@@ -759,41 +585,32 @@ class TestRateLimiting:
 
     # -------- whose address a limit counts --------
 
-    @staticmethod
-    def _through_cloud_run():
-        """Requests whose peer is Cloud Run's front end, as the uvicorn access log
-        shows it, a proxy .env.test trusts (as terraform does). Not entered as a
-        context manager: that would run the lifespan again, and its shutdown
-        would disconnect the session's database."""
-        from starlette.testclient import TestClient
-
-        from server import app
-
-        return TestClient(app, client=("169.254.169.126", 443))
+    # Cloud Run's front end, as the uvicorn access log shows it: a proxy
+    # .env.test trusts, as terraform does.
+    FRONT_END = "169.254.169.126"
 
     def test_visitors_behind_the_proxy_get_a_bucket_each(self, client):
         """Behind Cloud Run every request came from the front end's address, so
         every visitor shared one bucket: one script could lock everyone out of
         signing in. The limit counts per address the proxy appended."""
-        proxy = self._through_cloud_run()
         first = {"X-Forwarded-For": "203.0.113.1"}
-        for _ in range(10):
-            assert proxy.get("/api/auth/login/options", headers=first).status_code == 200
-        assert proxy.get("/api/auth/login/options", headers=first).status_code == 429
-
         second = {"X-Forwarded-For": "203.0.113.2"}
-        assert proxy.get("/api/auth/login/options", headers=second).status_code == 200
+        with arriving_from(client, self.FRONT_END) as proxy:
+            for _ in range(10):
+                assert proxy.get("/api/auth/login/options", headers=first).status_code == 200
+            assert proxy.get("/api/auth/login/options", headers=first).status_code == 429
+            assert proxy.get("/api/auth/login/options", headers=second).status_code == 200
 
     def test_a_visitor_cannot_write_itself_a_fresh_bucket(self, client):
         """Entries left of the one the proxy appended are the client's own
         words; a new one on every request must not reset its count."""
-        proxy = self._through_cloud_run()
-        for i in range(10):
-            spoofed = {"X-Forwarded-For": f"198.51.100.{i}, 203.0.113.1"}
-            proxy.get("/api/auth/login/options", headers=spoofed)
+        with arriving_from(client, self.FRONT_END) as proxy:
+            for i in range(10):
+                spoofed = {"X-Forwarded-For": f"198.51.100.{i}, 203.0.113.1"}
+                proxy.get("/api/auth/login/options", headers=spoofed)
 
-        again = {"X-Forwarded-For": "198.51.100.99, 203.0.113.1"}
-        assert proxy.get("/api/auth/login/options", headers=again).status_code == 429
+            again = {"X-Forwarded-For": "198.51.100.99, 203.0.113.1"}
+            assert proxy.get("/api/auth/login/options", headers=again).status_code == 429
 
     def test_a_peer_that_is_no_trusted_proxy_is_not_believed(self, client):
         """Straight from a peer that is not a trusted proxy, X-Forwarded-For is

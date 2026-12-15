@@ -2,9 +2,9 @@
 """Seed a user and print a session token, for the Playwright suite.
 
 The E2E specs exercise pages behind `ProtectedRoute`, which needs a session
-token in localStorage. Sessions are normally obtained through a WebAuthn
-passkey ceremony that a headless browser cannot perform, so the suite has to be
-handed one — which is what this prints.
+token in localStorage. This prints one, for an account it fills with what they
+look at. The passkey ceremony that normally gives a session has a spec of its
+own (`ui/e2e/signing-up.spec.ts`).
 
 It talks to the same database and signs with the same secret as the running
 API, so the token it mints is an ordinary session, not a bypass. Nothing in the

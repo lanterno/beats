@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from beats import platform_controls
+from beats.api.fresh_sign_in import require_live_session
 from beats.api.routers.auth import UserRepoDep, _session_manager, limiter, refuse_suspended
 from beats.auth import signup_networks
 from beats.auth.oidc import (
@@ -147,6 +148,7 @@ async def start_flow(
     flows: SSOFlowRepository,
     intent: Literal["sign_in", "link"],
     user_id: str | None = None,
+    session_id: str | None = None,
 ) -> SSOStartResponse:
     """Keep a new flow and return where to send the browser (shared with linking)."""
     state = secrets.token_urlsafe(32)
@@ -169,6 +171,7 @@ async def start_flow(
             code_verifier=verifier,
             intent=intent,
             user_id=user_id,
+            session_id=session_id,
         )
     )
     return SSOStartResponse(authorize_url=url, state=state)
@@ -183,7 +186,7 @@ async def _signups_closed(visitor: str | None) -> bool:
     The whole check, slow-downs included, because for a provider the
     sign-up starts and finishes in one step: nothing has counted this
     visitor yet, so the ceiling cannot refuse them against their own start
-    (the reason `/register/verify` checks the pause alone)."""
+    (the reason `/register/verify` leaves the network's out)."""
     try:
         await platform_controls.refuse_if_signups_closed(
             Database.get_db(), signup_networks.key_for(visitor)
@@ -236,9 +239,11 @@ async def complete(
             "This sign-in has expired or was already used. Start again.",
         )
 
-    # A link must finish in the session that started it. The flow is
-    # already spent, so a mismatch can't be retried with another token.
-    if flow.intent == "link" and getattr(request.state, "user_id", None) != flow.user_id:
+    # A link must finish in the sign-in that started it, which had to be a
+    # recent one: the account alone would let an old session finish it. The
+    # flow is already spent, so a mismatch can't be retried with another token.
+    asking = tuple(getattr(request.state, name, None) for name in ("user_id", "session_id"))
+    if flow.intent == "link" and asking != (flow.user_id, flow.session_id):
         raise sso_error(
             status.HTTP_403_FORBIDDEN,
             "SSO_LINK_SESSION_MISMATCH",
@@ -265,6 +270,7 @@ async def complete(
 
     if flow.intent == "link":
         assert flow.user_id is not None  # checked against the session above
+        await require_live_session(request, flow.user_id)
         try:
             await accounts.link(flow.user_id, identity)
         except SSOAlreadyLinked as e:

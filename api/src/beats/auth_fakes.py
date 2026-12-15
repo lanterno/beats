@@ -8,6 +8,12 @@ both. Not `test_`-prefixed, so pytest does not collect it.
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
+from webauthn.helpers import bytes_to_base64url
+
+from beats.auth.challenges import PasskeyChallenge
 from beats.auth.storage import StoredCredential
 
 JWT_SECRET = "test-secret-do-not-use-in-prod-this-is-a-fixed-string-32+bytes"
@@ -26,6 +32,7 @@ class _FakeCredentialStorage:
 
     def __init__(self):
         self._creds: list[tuple[str, StoredCredential]] = []
+        self._leaving: dict[str, set[str]] = {}
 
     async def is_registered(self, user_id: str | None = None) -> bool:
         if user_id:
@@ -47,16 +54,11 @@ class _FakeCredentialStorage:
                 return c
         return None
 
-    async def get_user_id_for_credential(self, credential_id: str) -> str | None:
-        for uid, c in self._creds:
-            if c.credential_id == credential_id:
-                return uid
-        return None
-
     async def save_credential(
         self, user_id, credential_id, public_key, sign_count, device_name=None
     ):
         cred = StoredCredential(
+            user_id=user_id,
             credential_id=credential_id,
             public_key=public_key,
             sign_count=sign_count,
@@ -73,24 +75,57 @@ class _FakeCredentialStorage:
                 return True
         return False
 
+    async def mark_leaving(self, credential_id, user_id, removal) -> bool:
+        if credential_id not in await self.get_credential_ids(user_id):
+            return False
+        self._leaving.setdefault(credential_id, set()).add(removal)
+        return True
+
+    async def unmark_leaving(self, credential_id, user_id, removal) -> None:
+        self._leaving[credential_id].discard(removal)
+
+    async def delete_marked(self, credential_id, user_id, removal) -> bool:
+        assert removal in self._leaving[credential_id]
+        return await self.delete_credential(credential_id, user_id)
+
+    async def count_staying(self, user_id: str) -> int:
+        return sum(1 for c in await self.get_credential_ids(user_id) if not self._leaving.get(c))
+
     async def count_credentials(self, user_id: str) -> int:
         return sum(1 for uid, _ in self._creds if uid == user_id)
 
-    async def update_sign_count(self, credential_id, new_sign_count) -> bool:
-        for i, (uid, c) in enumerate(self._creds):
-            if c.credential_id == credential_id:
-                self._creds[i] = (
-                    uid,
-                    StoredCredential(
-                        credential_id=c.credential_id,
-                        public_key=c.public_key,
-                        sign_count=new_sign_count,
-                        created_at=c.created_at,
-                        device_name=c.device_name,
-                    ),
-                )
+    async def update_sign_count(self, credential_id, user_id, new_sign_count) -> bool:
+        for uid, c in self._creds:
+            if uid == user_id and c.credential_id == credential_id:
+                c.sign_count = new_sign_count
                 return True
         return False
+
+
+class _FakeChallengeStore:
+    """The ceremonies under way, by challenge. Who may finish one is
+    `MongoChallengeStore`'s to say, and `test_api_passkeys.py` asks it."""
+
+    def __init__(self):
+        self.waiting: dict[str, PasskeyChallenge] = {}
+
+    async def add(self, challenge):
+        self.waiting[challenge.challenge] = challenge
+
+    async def has_sign_up(self, email):
+        return any(c.email == email for c in self.waiting.values())
+
+    async def take(self, challenge, kind, *, user_id=None, session_id=None):
+        return self.waiting.pop(challenge, None)
+
+
+def _answer(options: dict[str, Any], credential_id: str) -> dict[str, Any]:
+    """A browser's answer to `options`, unsigned: enough to find the ceremony."""
+    data = json.dumps({"challenge": options["challenge"]}).encode()
+    return {
+        "id": credential_id,
+        "response": {"clientDataJSON": bytes_to_base64url(data)},
+    }
 
 
 class _FakeUserRepo:
@@ -102,6 +137,10 @@ class _FakeUserRepo:
             if u.id == user_id:
                 return u
         return None
+
+    async def keeps_identity(self, user_id: str, providers) -> bool:
+        user = await self.get_by_id(user_id)
+        return user is not None and any(i.provider in providers for i in user.identities)
 
 
 def _wam(
@@ -122,6 +161,7 @@ def _wam(
         credential_storage=storage or _FakeCredentialStorage(),
         session_manager=session or _sm(),
         user_repo=user_repo or _FakeUserRepo(),
+        challenges=_FakeChallengeStore(),
     )
 
 

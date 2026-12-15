@@ -594,8 +594,10 @@ class SSOFlow(BaseModel):
     nonce: str
     code_verifier: str
     intent: Literal["sign_in", "link"]
-    # Set for a link: the account that asked, which must also finish it.
+    # Set for a link: the account that asked and the sign-in (`sid`) it asked
+    # in, which must also finish it.
     user_id: str | None = None
+    session_id: str | None = None
     expires_at: datetime = Field(default_factory=lambda: datetime.now(UTC) + timedelta(minutes=10))
 
 

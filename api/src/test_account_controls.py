@@ -693,6 +693,11 @@ class TestPlatformControlsAPI:
         assert start.status_code == 409
         assert start.json()["code"] == "SIGNUPS_PAUSED"
 
+        # A start makes no account, so a wave of them passes the ceiling; what
+        # they come back to finish meets it again.
+        verify = client.post("/api/auth/register/verify", json={"credential": {}})
+        assert verify.json()["code"] == "SIGNUPS_PAUSED"
+
         # `_control` forgets what was read, the hour's count with the rest:
         # it is cached a bound, like the controls.
         self._control(mongo, "signups", until=self._soon(), value=5)
@@ -822,6 +827,7 @@ class TestSignupNetworks:
         mongo.signup_network_counts.delete_many({})
         mongo.platform_controls.delete_many({})
         mongo.users.delete_many({"email": {"$regex": "^wave"}})
+        mongo.webauthn_challenges.delete_many({})
         platform_controls.clear()
 
     @staticmethod
@@ -848,6 +854,12 @@ class TestSignupNetworks:
         assert row.get("completed", 0) == 0, "an abandoned start is not a completion"
         assert "203.0.113" not in str(row)
         assert row["expires_at"] is not None
+
+    def test_trying_again_is_the_same_sign_up(self, client, mongo):
+        with arriving_from(client, self.VISITOR) as visitor:
+            for _ in range(3):
+                assert self._start(visitor, "wave-a@example.test").status_code == 200
+        assert mongo.signup_network_counts.find_one({})["started"] == 1
 
     def test_a_visitor_with_no_address_is_not_counted(self, client, mongo):
         # The default test client has a name for a host, not an address.

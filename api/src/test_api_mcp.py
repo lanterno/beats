@@ -24,6 +24,7 @@ from api_helpers import (
     _put_billing_budget,
     signed_in,
 )
+from beats.soft_passkey import SoftPasskey
 from mcp_helpers import ACCEPT, _bearer, _call, _data, _mint, _rpc, _sign_in, _text
 
 
@@ -152,61 +153,50 @@ class TestMakingATokenTakesAFreshSignIn:
         assert resp.json()["code"] == "NO_PASSKEY"
 
     @pytest.fixture
-    def passkeys(self, mongo, auth_info) -> Iterator[tuple[str, str]]:
+    def passkeys(self, mongo, auth_info) -> Iterator[tuple[SoftPasskey, SoftPasskey]]:
         """One passkey of this account's and one of someone else's."""
-        mine, theirs = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
-        for user_id, credential_id in ((auth_info["user_id"], mine), (str(ObjectId()), theirs)):
-            mongo.credentials.insert_one(
-                {
-                    "user_id": user_id,
-                    "credential_id": credential_id,
-                    "public_key": "pk",
-                    "sign_count": 0,
-                    "created_at": "2026-12-01T00:00:00",
-                }
-            )
+        mine, theirs = SoftPasskey(), SoftPasskey()
+        mongo.credentials.insert_many(
+            [mine.stored_for(auth_info["user_id"]), theirs.stored_for(str(ObjectId()))]
+        )
         yield mine, theirs
-        mongo.credentials.delete_many({"credential_id": {"$in": [mine, theirs]}})
+        mongo.credentials.delete_many({"credential_id": {"$in": [mine.id, theirs.id]}})
 
-    @pytest.fixture
-    def any_signature_passes(self, monkeypatch):
-        """No authenticator signs in a test, so the signature check is told
-        to pass: what is under test is whose passkey may be checked at all,
-        and what the session answered afterwards says."""
-        from beats.auth import webauthn
+    @staticmethod
+    def _verify(client, headers, answer):
+        return client.post(
+            "/api/account/reauth/verify", json={"credential": answer}, headers=headers
+        )
 
-        class _Verified:
-            new_sign_count = 1
-
-        monkeypatch.setattr(webauthn, "verify_authentication_response", lambda **_: _Verified())
-
-    def test_another_accounts_passkey_is_refused(
-        self, client, auth_info, passkeys, any_signature_passes
-    ):
+    def test_another_accounts_passkey_is_refused(self, client, auth_info, passkeys):
         mine, theirs = passkeys
         stale = signed_in(auth_info["user_id"], timedelta(hours=2))
         options = client.post("/api/account/reauth/options", headers=stale).json()["options"]
-        assert [c["id"] for c in options["allowCredentials"]] == [mine]
+        assert [c["id"] for c in options["allowCredentials"]] == [mine.id]
 
-        resp = client.post(
-            "/api/account/reauth/verify", json={"credential": {"id": theirs}}, headers=stale
-        )
+        resp = self._verify(client, stale, theirs.sign(options))
         assert resp.status_code == 400
         assert resp.json()["code"] == "REAUTH_FAILED"
         assert "token" not in resp.json()
 
-    def test_a_passkey_of_ones_own_makes_the_session_fresh(
-        self, client, auth_info, passkeys, any_signature_passes
-    ):
+    def test_a_check_is_finished_by_the_sign_in_that_asked(self, client, auth_info, passkeys):
+        mine, _ = passkeys
+        asked = signed_in(auth_info["user_id"], timedelta(hours=2))
+        other = signed_in(auth_info["user_id"], timedelta(hours=3))
+        options = client.post("/api/account/reauth/options", headers=asked).json()["options"]
+        answer = mine.sign(options)
+        assert self._verify(client, other, answer).json()["code"] == "REAUTH_FAILED"
+        assert self._verify(client, asked, answer).status_code == 200
+
+    def test_a_passkey_of_ones_own_makes_the_session_fresh(self, client, auth_info, passkeys):
         from beats.auth.session import SessionManager
         from beats.settings import settings
 
         mine, _ = passkeys
         stale = signed_in(auth_info["user_id"], timedelta(hours=2))
-        client.post("/api/account/reauth/options", headers=stale)
-        resp = client.post(
-            "/api/account/reauth/verify", json={"credential": {"id": mine}}, headers=stale
-        )
+        options = client.post("/api/account/reauth/options", headers=stale).json()["options"]
+        answer = mine.sign(options)
+        resp = self._verify(client, stale, answer)
         assert resp.status_code == 200, resp.text
         fresh = resp.json()["token"]
 
@@ -224,10 +214,7 @@ class TestMakingATokenTakesAFreshSignIn:
         # The session it replaces is revoked, as a refresh revokes it; and the
         # challenge is used once, whatever came of it.
         assert client.get("/api/account/me", headers=stale).status_code == 401
-        resp = client.post(
-            "/api/account/reauth/verify", json={"credential": {"id": mine}}, headers=fresh_headers
-        )
-        assert resp.json()["code"] == "REAUTH_FAILED"
+        assert self._verify(client, fresh_headers, answer).json()["code"] == "REAUTH_FAILED"
 
 
 class TestTokenLifetimes:

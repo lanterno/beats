@@ -42,6 +42,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     )
     # Sign-ins in progress: single-use, gone ten minutes after they start.
     await db.sso_flows.create_index("expires_at", expireAfterSeconds=0)
+    # Passkey ceremonies in progress, the same: gone after five.
+    await db.webauthn_challenges.create_index("expires_at", expireAfterSeconds=0)
     await db.credentials.create_index("credential_id", unique=True)
     await db.credentials.create_index("user_id")
     await db.pairing_codes.create_index("expires_at", expireAfterSeconds=0)

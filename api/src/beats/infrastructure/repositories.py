@@ -11,7 +11,7 @@ user_id filter, and the conversion between documents and Pydantic models.
 hold exactly one document per user.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, Protocol
 
@@ -27,6 +27,7 @@ from beats.domain.models import (
     DeviceRegistration,
     FitbitIntegration,
     GitHubIntegration,
+    LinkedIdentity,
     McpToken,
     OuraIntegration,
     PairingCode,
@@ -37,6 +38,7 @@ from beats.domain.models import (
     WeeklyDigest,
     WeeklyPlan,
 )
+from beats.infrastructure import leaving
 
 
 def serialize_from_document(doc: dict[str, Any]) -> dict[str, Any]:
@@ -192,7 +194,18 @@ class UserRepository(Protocol):
     async def get_by_email(self, email: str) -> User | None: ...
     async def get_by_identity(self, issuer: str, subject: str) -> User | None: ...
     async def create(self, user: User) -> User: ...
-    async def update(self, user: User) -> User: ...
+    async def delete_unused(self, user_id: str) -> None: ...
+    async def update(self, user: User, *fields: str) -> User: ...
+    async def add_identity(self, user_id: str, identity: LinkedIdentity) -> bool: ...
+    async def refresh_identity(self, user_id: str, identity: LinkedIdentity) -> None: ...
+    async def mark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool: ...
+    async def unmark_identity(
+        self, user_id: str, identity: LinkedIdentity, removal: str
+    ) -> None: ...
+    async def remove_identity(
+        self, user_id: str, identity: LinkedIdentity, removal: str
+    ) -> bool: ...
+    async def keeps_identity(self, user_id: str, providers: Collection[str]) -> bool: ...
     async def count(self) -> int: ...
 
 
@@ -231,19 +244,90 @@ class MongoUserRepository(UserRepository):
         result = await self.collection.insert_one(data)
         return User(**serialize_from_document({**data, "_id": result.inserted_id}))
 
-    async def update(self, user: User) -> User:
-        """Persist a mutated user. Requires `user.id`.
+    async def delete_unused(self, user_id: str) -> None:
+        """Delete a row nobody was ever signed in to, if that is still so: a
+        sign-up left undone, giving way to another with its address."""
+        await self.collection.delete_one(
+            {
+                "_id": ObjectId(user_id),
+                "last_seen_on": None,
+                "suspended_at": None,
+                "sso_provisioned": {"$ne": True},
+                "identities.0": {"$exists": False},
+            }
+        )
+
+    async def update(self, user: User, *fields: str) -> User:
+        """Persist these fields of a mutated user. Requires `user.id`.
+
+        Named, never the whole document: the user was read some moments ago,
+        and writing back the rest would undo a suspension or a sign-out
+        everywhere that another request made since.
 
         `exclude_none` is deliberately NOT used here, unlike `create`: a field
         set back to None has to reach the document, or the old value stays.
         """
         if not user.id:
             raise ValueError("Cannot update a user without an id")
-        data = serialize_to_document(user.model_dump(mode="json"))
-        data.pop("_id", None)
-        data.pop("id", None)
+        data = serialize_to_document(user.model_dump(mode="json", include=set(fields)))
         await self.collection.update_one({"_id": ObjectId(user.id)}, {"$set": data})
         return user
+
+    # One identity at a time, for the same reason.
+
+    async def add_identity(self, user_id: str, identity: LinkedIdentity) -> bool:
+        """Add it, unless the account has one at that provider."""
+        result = await self.collection.update_one(
+            {"_id": ObjectId(user_id), "identities.provider": {"$ne": identity.provider}},
+            {"$push": {"identities": identity.model_dump(mode="json")}},
+        )
+        return result.matched_count > 0
+
+    async def refresh_identity(self, user_id: str, identity: LinkedIdentity) -> None:
+        """Store what the provider now says of it."""
+        same = {"issuer": identity.issuer, "subject": identity.subject}
+        fresh = {"provider": identity.provider, "name": identity.name, "email": identity.email}
+        await self.collection.update_one(
+            {"_id": ObjectId(user_id), "identities": {"$elemMatch": same}},
+            {"$set": {f"identities.$.{field}": value for field, value in fresh.items()}},
+        )
+
+    # Removing one, as a passkey is removed (`infrastructure/leaving.py`).
+
+    @staticmethod
+    def _one(identity: LinkedIdentity) -> dict[str, Any]:
+        """With the provider: one that was renamed can be there under both names."""
+        return {k: getattr(identity, k) for k in ("issuer", "subject", "provider")}
+
+    async def mark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
+        result = await self.collection.update_one(
+            {"_id": ObjectId(user_id), "identities": {"$elemMatch": self._one(identity)}},
+            {"$push": {"identities.$.leaving": leaving.new_mark(removal)}},
+        )
+        return result.matched_count > 0
+
+    async def unmark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> None:
+        await self.collection.update_one(
+            {"_id": ObjectId(user_id), "identities": {"$elemMatch": self._one(identity)}},
+            {"$pull": {"identities.$.leaving": {"mark": removal}}},
+        )
+
+    async def remove_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
+        may = leaving.may_still_act("$$identity.leaving", removal)
+        result = await self.collection.update_one(
+            {
+                "_id": ObjectId(user_id),
+                "$expr": leaving.any_of("$identities", "identity", may),
+            },
+            {"$pull": {"identities": {**self._one(identity), "leaving.mark": removal}}},
+        )
+        return result.modified_count > 0
+
+    async def keeps_identity(self, user_id: str, providers: Collection[str]) -> bool:
+        """Whether one at these providers is linked that nobody is removing."""
+        kept = {"provider": {"$in": list(providers)}, "leaving": leaving.staying()}
+        query = {"_id": ObjectId(user_id), "identities": {"$elemMatch": kept}}
+        return await self.collection.find_one(query, {"_id": 1}) is not None
 
     async def count(self) -> int:
         return await self.collection.count_documents({})

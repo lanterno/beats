@@ -83,7 +83,7 @@ class _FakeStore:
     async def get_by_id(self, user_id: str) -> User | None:
         return self._users.get(user_id)
 
-    async def update(self, user: User) -> User:
+    async def update(self, user: User, *fields: str) -> User:
         assert user.id in self._users
         self._users[user.id] = user
         return user

@@ -1,6 +1,5 @@
-"""Session management with JWT tokens and in-memory challenge storage."""
+"""Session management with JWT tokens."""
 
-import base64
 import logging
 import time
 import uuid
@@ -8,12 +7,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
-from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
-
-# Challenge TTL in seconds (5 minutes)
-CHALLENGE_TTL = 300
 
 # Session token TTL in seconds (1 hour)
 SESSION_TTL = 3600
@@ -30,119 +25,14 @@ def session_id_of(payload: dict[str, Any]) -> str:
     return payload.get("sid") or f"signed-in-{payload['auth_time']}"
 
 
-class Challenge(BaseModel):
-    """A WebAuthn challenge with expiration."""
-
-    value: str
-    created_at: float
-    challenge_type: str  # "registration" or "authentication"
-
-
 class SessionManager:
-    """Manages JWT sessions and WebAuthn challenges."""
+    """Manages JWT sessions."""
 
     def __init__(self, jwt_secret: str, session_ttl: int = SESSION_TTL):
         self._jwt_secret = jwt_secret
         self._session_ttl = session_ttl
-        # In-memory challenge storage: challenge_value -> Challenge
-        self._challenges: dict[str, Challenge] = {}
-        # Pending registration: challenge_b64 -> user_id
-        self._pending_registrations: dict[str, str] = {}
         # Revoked tokens: token -> expiry timestamp (auto-cleaned)
         self._revoked_tokens: dict[str, float] = {}
-
-    def get_current_challenge(self, challenge_type: str) -> str | None:
-        """Get the most recent unexpired challenge of the given type."""
-        self._cleanup_expired_challenges()
-
-        # Find the most recent challenge of the given type
-        valid_challenges = [
-            c for c in self._challenges.values() if c.challenge_type == challenge_type
-        ]
-
-        if not valid_challenges:
-            return None
-
-        # Return the most recent one
-        most_recent = max(valid_challenges, key=lambda c: c.created_at)
-        return most_recent.value
-
-    def validate_challenge(self, challenge: str, challenge_type: str) -> bool:
-        """Validate and consume a challenge."""
-        self._cleanup_expired_challenges()
-
-        stored = self._challenges.get(challenge)
-        if stored is None:
-            logger.warning("Challenge not found: %s...", challenge[:20])
-            return False
-
-        if stored.challenge_type != challenge_type:
-            logger.warning(
-                "Challenge type mismatch: expected %s, got %s",
-                challenge_type,
-                stored.challenge_type,
-            )
-            return False
-
-        # Challenge is valid, consume it (one-time use)
-        del self._challenges[challenge]
-        logger.debug("Validated and consumed challenge: %s...", challenge[:20])
-        return True
-
-    def store_challenge(self, challenge: bytes, challenge_type: str = "authentication") -> str:
-        """Store a challenge that was generated externally (e.g., by py_webauthn)."""
-        self._cleanup_expired_challenges()
-
-        challenge_b64 = base64.urlsafe_b64encode(challenge).rstrip(b"=").decode("ascii")
-
-        self._challenges[challenge_b64] = Challenge(
-            value=challenge_b64,
-            created_at=time.time(),
-            challenge_type=challenge_type,
-        )
-
-        logger.debug("Stored %s challenge: %s...", challenge_type, challenge_b64[:20])
-        return challenge_b64
-
-    def get_stored_challenge(self, challenge_type: str) -> bytes | None:
-        """Get the raw bytes of the most recent challenge of the given type."""
-        challenge_b64 = self.get_current_challenge(challenge_type)
-        if challenge_b64 is None:
-            return None
-
-        # Add back padding and decode
-        padding = 4 - len(challenge_b64) % 4
-        if padding != 4:
-            challenge_b64 += "=" * padding
-
-        return base64.urlsafe_b64decode(challenge_b64)
-
-    def _cleanup_expired_challenges(self) -> None:
-        """Remove expired challenges and their pending registrations from memory."""
-        now = time.time()
-        expired = [
-            key
-            for key, challenge in self._challenges.items()
-            if now - challenge.created_at > CHALLENGE_TTL
-        ]
-        for key in expired:
-            del self._challenges[key]
-            self._pending_registrations.pop(key, None)
-
-        if expired:
-            logger.debug("Cleaned up %d expired challenges", len(expired))
-
-    def store_pending_registration(self, challenge: bytes, user_id: str) -> None:
-        """Store user_id for a pending registration challenge."""
-        challenge_b64 = base64.urlsafe_b64encode(challenge).rstrip(b"=").decode("ascii")
-        self._pending_registrations[challenge_b64] = user_id
-
-    def get_pending_registration_user_id(self, challenge_type: str) -> str | None:
-        """Get the user_id for the current pending registration."""
-        challenge_b64 = self.get_current_challenge(challenge_type)
-        if challenge_b64 is None:
-            return None
-        return self._pending_registrations.get(challenge_b64)
 
     @property
     def session_ttl(self) -> int:
@@ -299,8 +189,3 @@ class SessionManager:
         expired = [t for t, exp in self._revoked_tokens.items() if now > exp]
         for t in expired:
             del self._revoked_tokens[t]
-
-    def get_challenge_count(self) -> int:
-        """Get the number of active challenges (for debugging)."""
-        self._cleanup_expired_challenges()
-        return len(self._challenges)

@@ -271,24 +271,15 @@ async def webhooks_paused(db: AsyncDatabase) -> bool:
     return (await resolve(db)).paused("webhooks", datetime.now(UTC))
 
 
-async def refuse_if_signups_paused(db: AsyncDatabase) -> None:
-    """Paused outright: refused. What `/register/verify` checks, so a row a
-    script started before the pause cannot be finished during it. Not the
-    slow-down: that is a ceiling on sign-ups *started*, applied at the start,
-    and a visitor it let through is already in the count — checked again at
-    verify, the ceiling would refuse them against their own start, and a
-    ceiling of one would refuse everyone."""
-    if (await resolve(db)).paused("signups", datetime.now(UTC)):
-        raise SignupsPaused()
-
-
 async def refuse_if_signups_closed(db: AsyncDatabase, network_key: str | None = None) -> None:
     """Paused: refused. Slowed for everyone: refused once the last hour
     holds `value` sign-ups already. Slowed for the visitor's network:
     refused once *that network* started `value` sign-ups this hour, read off
     the signal's own counter. The two slow-downs are separate documents and
     both apply, so a network slowed beneath a platform-wide ceiling is held
-    by whichever it reaches first. `users.created_at` is stored in the
+    by whichever it reaches first. Asked twice of a passkey sign-up: with the
+    network as it starts, and without it as it finishes, since a start is
+    counted for its network and makes no account. `users.created_at` is stored in the
     model's JSON form (an ISO string, see `MongoUserRepository`), so the
     bound is written the same way and the comparison is lexical."""
     global _signups_last_hour, _signups_counted_at

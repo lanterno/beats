@@ -30,11 +30,8 @@ async def require_fresh_sign_in(request: Request, user_id: str, action: str) -> 
     """Refuse with 403 REAUTH_REQUIRED unless the session signed in within the
     last ten minutes; `action` finishes "Sign in again to …".
 
-    Then the account is read again, past the middleware's cache: a sign-out
-    everywhere or a logout taken by another instance reaches this one's cache
-    only within `account_access.TTL_SECONDS`, and a credential made in that
-    window would outlive the sign-out that was meant to end it. A session the
-    read shows ended is 401 INVALID_TOKEN, as the middleware will answer it.
+    Where the credential is stored by a second request, as a passkey and a
+    linked identity are, that one calls `require_live_session` again.
     """
     auth_time = getattr(request.state, "auth_time", None)
     if auth_time is None or time.time() - auth_time > FRESH_SIGN_IN_SECONDS:
@@ -42,11 +39,25 @@ async def require_fresh_sign_in(request: Request, user_id: str, action: str) -> 
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "REAUTH_REQUIRED", "message": f"Sign in again to {action}."},
         )
+    await require_live_session(request, user_id)
+
+
+async def require_live_session(request: Request, user_id: str) -> None:
+    """Refuse a session that has been ended, right before a credential is made.
+
+    The account is read again, past the middleware's cache: a sign-out
+    everywhere or a logout taken by another instance reaches this one's cache
+    only within `account_access.TTL_SECONDS`, and a credential made in that
+    window would outlive the sign-out that was meant to end it. A session the
+    read shows ended is 401 INVALID_TOKEN, as the middleware will answer it.
+    """
+    auth_time = getattr(request.state, "auth_time", None)
     access = await account_access.lookup(Database.get_db(), user_id)
     cut = access.sessions_valid_after
     if (
         not access.exists
         or access.suspended
+        or auth_time is None
         or (cut is not None and auth_time < int(cut.timestamp()))
         or getattr(request.state, "session_id", None) in access.ended_sessions
     ):

@@ -21,6 +21,8 @@ linked from inside it.
 
 import hashlib
 import logging
+import secrets
+from collections.abc import Awaitable, Callable
 
 from beats.auth.oidc import OIDCIdentity
 from beats.brand import APP_NAME
@@ -147,40 +149,52 @@ class SSOAccountService:
         if current is not None:
             return await self._refresh_claims(user, identity)
 
-        user.identities.append(_linked(identity))
-        updated = await self._users.update(user)
+        linked = _linked(identity)
+        if not await self._users.add_identity(user_id, linked):
+            raise SSOProviderLinked("Another identity at that provider was just linked.")
+        user.identities.append(linked)
         logger.info("Linked %s identity %s to %s", identity.provider, identity.subject, user_id)
-        return updated
+        return user
 
     async def unlink(
-        self, user_id: str, provider: str, *, passkey_count: int, configured: set[str]
+        self,
+        user_id: str,
+        provider: str,
+        *,
+        count_passkeys: Callable[[str], Awaitable[int]],
+        configured: set[str],
     ) -> User:
         """Detach the identity linked through `provider`.
 
-        `passkey_count` is the number of beats passkeys the account holds, and
+        `count_passkeys` says how many beats passkeys an account holds, and
         `configured` the ids of the providers that still sign anybody in.
         Refused when nothing else would be left to sign in with — the same
         guard `WebAuthnManager.delete_credential` applies to the last passkey,
-        seen from the other side.
+        seen from the other side, and kept the same way against two removals
+        at once (`infrastructure/leaving.py`).
         """
         user = await self._users.get_by_id(user_id)
         if user is None:
             raise SSOAccountError("User not found")
-        if user.identity_for(provider) is None:
+        identity = user.identity_for(provider)
+        removal = secrets.token_hex(8)
+        if identity is None or not await self._users.mark_identity(user_id, identity, removal):
             raise SSONotLinked("No identity is linked through that provider.")
-        remaining = [i for i in user.identities if i.provider != provider]
-        if passkey_count < 1 and not any(i.provider in configured for i in remaining):
+        if await count_passkeys(user_id) < 1 and not await self._users.keeps_identity(
+            user_id, configured
+        ):
+            await self._users.unmark_identity(user_id, identity, removal)
             raise SSOLastCredential(
                 "Unlinking would leave this account with no way to sign in. "
                 "Register a passkey first."
             )
-
-        user.identities = remaining
         # `sso_provisioned` stays as it is: it is a fact about how the
         # account came into being, and stays true after the link is cut.
-        updated = await self._users.update(user)
+        if not await self._users.remove_identity(user_id, identity, removal):
+            raise SSONotLinked("No identity is linked through that provider.")
+        user.identities.remove(identity)
         logger.info("Unlinked %s identity from %s", provider, user_id)
-        return updated
+        return user
 
     async def _refresh_claims(self, user: User, identity: OIDCIdentity) -> User:
         """Re-sync what the provider owns on each sign-in.
@@ -199,9 +213,11 @@ class SSOAccountService:
         if (linked.provider, linked.name, linked.email) == fresh:
             return user
         linked.provider, linked.name, linked.email = fresh
+        await self._users.refresh_identity(user.id or "", linked)
         if user.sso_provisioned and identity.name:
             user.display_name = identity.name
-        return await self._users.update(user)
+            await self._users.update(user, "display_name")
+        return user
 
 
 def _linked(identity: OIDCIdentity) -> LinkedIdentity:

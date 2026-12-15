@@ -20,7 +20,7 @@ class AccountStore(Protocol):
     accounts are not user-scoped data, so it is not one of that file's."""
 
     async def get_by_id(self, user_id: str) -> User | None: ...
-    async def update(self, user: User) -> User: ...
+    async def update(self, user: User, *fields: str) -> User: ...
 
 
 class AccountLimitsStore(Protocol):
@@ -64,6 +64,9 @@ def suspension_detail(kind: SuspensionKind | str | None, suspended_at: datetime 
     return f"This account is suspended. Write to {CONTACT_EMAIL} from this account's address."
 
 
+_SUSPENSION_FIELDS = ("suspended_at", "suspended_by", "suspended_kind", "suspended_reason")
+
+
 class AccountService:
     """Suspend, unsuspend and sign out everywhere.
 
@@ -94,7 +97,7 @@ class AccountService:
         user.suspended_by = by
         user.suspended_kind = kind
         user.suspended_reason = reason
-        return await self._users.update(user)
+        return await self._users.update(user, *_SUSPENSION_FIELDS)
 
     async def unsuspend(self, user_id: str) -> User:
         user = await self._get(user_id)
@@ -102,7 +105,7 @@ class AccountService:
         user.suspended_by = None
         user.suspended_kind = None
         user.suspended_reason = None
-        return await self._users.update(user)
+        return await self._users.update(user, *_SUSPENSION_FIELDS)
 
     async def set_limits(self, limits: AccountLimits) -> AccountLimits:
         """Replace the account's ceilings (docs/account-controls.md § Per-account limits).
@@ -132,6 +135,7 @@ class AccountService:
         user = await self._get(user_id)
         now = datetime.now(UTC)
         user.sessions_valid_after = now
-        if not keep_assistants:
-            user.assistants_valid_after = now
-        return await self._users.update(user)
+        if keep_assistants:
+            return await self._users.update(user, "sessions_valid_after")
+        user.assistants_valid_after = now
+        return await self._users.update(user, "sessions_valid_after", "assistants_valid_after")

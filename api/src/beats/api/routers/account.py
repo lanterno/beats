@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from beats.api.dependencies import CurrentUserId, McpTokenRepoDep
-from beats.api.fresh_sign_in import require_fresh_sign_in
+from beats.api.fresh_sign_in import require_fresh_sign_in, require_live_session
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import UserRepoDep, WebAuthnDep, _session_manager, limiter
 from beats.api.routers.sso import (
@@ -177,7 +177,7 @@ async def reauth_options(
     """Options for an assertion by one of the account's own passkeys. 409
     NO_PASSKEY for an account that has none."""
     try:
-        options = await webauthn.get_reauthentication_options(user_id)
+        options = await webauthn.get_reauthentication_options(user_id, request.state.session_id)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -283,7 +283,9 @@ async def start_link(
     """
     provider = provider_or_404(registry, provider_id)
     await require_fresh_sign_in(request, user_id, "link an account")
-    return await start_flow(provider, flows, "link", user_id=user_id)
+    return await start_flow(
+        provider, flows, "link", user_id=user_id, session_id=request.state.session_id
+    )
 
 
 @router.delete("/sso/{provider_id}", response_model=UserResponse)
@@ -302,12 +304,11 @@ async def unlink_identity(
     would leave no passkey and no other identity at a configured provider —
     no way back in.
     """
-    passkeys = await webauthn.get_credentials_info(user_id)
     try:
         user = await accounts.unlink(
             user_id,
             provider_id,
-            passkey_count=len(passkeys),
+            count_passkeys=webauthn.storage.count_staying,
             configured={p.id for p in registry.all()},
         )
     except SSONotLinked as e:
@@ -348,10 +349,9 @@ class AddCredentialVerifyResponse(BaseModel):
 # because there it is the sign-up door and matching an existing account by
 # email is how someone else's account would be taken over. Here the account
 # is the session's, so there is nothing to match — which is also why the
-# ceremony issues no second token, and why the two use separate challenge
-# slots. Without this route an account could hold exactly one passkey, so a
-# second device was impossible and losing the one locked the account out
-# unless an SSO identity was linked (#376).
+# ceremony issues no second token. Without this route an account could hold
+# exactly one passkey, so a second device was impossible and losing the one
+# locked the account out unless an SSO identity was linked (#376).
 @router.post("/credentials/start", response_model=AddCredentialStartResponse)
 @limiter.limit("5/minute")
 async def add_credential_start(
@@ -363,13 +363,13 @@ async def add_credential_start(
     """Start adding a passkey to the signed-in account. Refused with 403
     REAUTH_REQUIRED unless the session signed in within the last ten minutes:
     the passkey signs in long after the session ends, and would pass the
-    fresh sign-in every other such route asks for. Only the start is gated;
-    the ceremony's challenge lasts five minutes, which bounds the finish."""
+    fresh sign-in every other such route asks for. Only the start is gated: what
+    it answers with is good for five minutes, and for this sign-in alone."""
     await require_fresh_sign_in(request, user_id, "add a passkey")
     user = await user_repo.get_by_id(user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    options = await webauthn.get_registration_options(user, challenge_type="add-credential")
+    options = await webauthn.get_registration_options(user, session_id=request.state.session_id)
     return AddCredentialStartResponse(options=options)
 
 
@@ -384,31 +384,33 @@ async def add_credential_verify(
 ) -> AddCredentialVerifyResponse:
     """Store the passkey the signed-in account just created.
 
-    The account is the session's, never the ceremony's: a verified credential
-    is saved against `user_id` from the token and nowhere else.
+    The account is the session's, never the ceremony's, and the ceremony has to
+    be one this same sign-in started (`beats.auth.challenges` says why). That
+    sign-in may have been ended since, on another instance.
     """
+    await require_live_session(request, user_id)
     user = await user_repo.get_by_id(user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     try:
-        result = await webauthn.verify_registration(
-            credential=body.credential,
-            user=user,
+        await webauthn.add_passkey(
+            body.credential,
+            user,
+            session_id=request.state.session_id,
             device_name=body.device_name,
-            challenge_type="add-credential",
-            issue_token=False,
         )
     except ValueError as e:
         logger.warning("Adding a passkey failed: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
-    return AddCredentialVerifyResponse(verified=result["verified"])
+    return AddCredentialVerifyResponse(verified=True)
 
 
 @router.delete("/credentials/{credential_id}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("10/minute")
 async def delete_credential(
+    request: Request,
     user_id: CurrentUserId,
     credential_id: str,
-    user_repo: UserRepoDep,
     webauthn: WebAuthnDep,
     registry: RegistryDep,
 ) -> None:
@@ -417,11 +419,9 @@ async def delete_credential(
     The only one is refused, unless an identity is linked through a provider
     that is still configured: one that isn't signs nobody in.
     """
-    user = await user_repo.get_by_id(user_id)
-    has_identity = user is not None and any(registry.get(i.provider) for i in user.identities)
     try:
         deleted = await webauthn.delete_credential(
-            credential_id, user_id, has_identity=has_identity
+            credential_id, user_id, configured={p.id for p in registry.all()}
         )
         if not deleted:
             raise HTTPException(

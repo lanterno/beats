@@ -1,5 +1,5 @@
 """The session manager: JWT session and device tokens, revocation,
-refresh, `auth_time`, and the WebAuthn challenge slots.
+refresh and `auth_time`.
 
 Split from the WebAuthn half at the size ceiling (CLAUDE.md § Conventions).
 """
@@ -13,7 +13,7 @@ import jwt
 from beats.auth.session import session_id_of
 from beats.auth_fakes import JWT_SECRET, _sm
 
-# SessionManager — JWT tokens, WebAuthn challenges, revocation
+# SessionManager — JWT tokens, revocation
 
 
 class TestSessionManagerSessionTokens:
@@ -302,104 +302,3 @@ class TestSessionManagerSessionId:
         refreshed_payload = sm.validate_session_token(refreshed)
         assert refreshed_payload is not None
         assert session_id_of(refreshed_payload) == session_id_of(legacy_payload)
-
-
-class TestSessionManagerChallenges:
-    """WebAuthn challenges are stored in-memory with a 5-minute
-    TTL. Pin: store-then-validate-then-consumed (one-time use),
-    type mismatch rejection, and expired-cleanup."""
-
-    def test_store_and_validate_round_trip(self):
-        sm = _sm()
-        challenge_bytes = b"random-bytes-32-byte-challenge!!"
-        b64 = sm.store_challenge(challenge_bytes, challenge_type="registration")
-        assert sm.validate_challenge(b64, "registration") is True
-
-    def test_validate_consumes_challenge_one_time_use(self):
-        """A challenge that validated once cannot validate again.
-        Pin so a replayed registration response can't succeed
-        twice."""
-        sm = _sm()
-        b64 = sm.store_challenge(b"X" * 32, challenge_type="registration")
-        assert sm.validate_challenge(b64, "registration") is True
-        assert sm.validate_challenge(b64, "registration") is False
-
-    def test_validate_rejects_type_mismatch(self):
-        """A registration challenge presented at an authentication
-        endpoint must NOT validate. Pin so an attacker can't
-        recycle a registration challenge for login."""
-        sm = _sm()
-        b64 = sm.store_challenge(b"X" * 32, challenge_type="registration")
-        assert sm.validate_challenge(b64, "authentication") is False
-        # And the type-mismatch attempt does NOT consume the challenge
-        assert sm.validate_challenge(b64, "registration") is True
-
-    def test_validate_rejects_unknown_challenge(self):
-        sm = _sm()
-        assert sm.validate_challenge("never-stored", "registration") is False
-
-    def test_get_current_challenge_returns_most_recent(self):
-        """Multiple stored challenges of the same type → most
-        recent wins. Pin so a slow user (challenge A) followed by
-        a fresh request (challenge B) verifies against B."""
-        sm = _sm()
-        first = sm.store_challenge(b"A" * 32, challenge_type="authentication")
-        # Tiny sleep so created_at differs
-        time.sleep(0.01)
-        second = sm.store_challenge(b"B" * 32, challenge_type="authentication")
-        assert sm.get_current_challenge("authentication") == second
-        assert second != first
-
-    def test_get_stored_challenge_decodes_back_to_bytes(self):
-        """get_stored_challenge round-trips through urlsafe_b64
-        even when the base64 length needs padding. Pin so the
-        py_webauthn library gets bytes it can verify."""
-        sm = _sm()
-        original = bytes(range(32))  # 32 bytes — produces unpadded b64
-        sm.store_challenge(original, challenge_type="authentication")
-        recovered = sm.get_stored_challenge("authentication")
-        assert recovered == original
-
-    def test_expired_challenges_get_cleaned_up(self):
-        """A challenge older than CHALLENGE_TTL (5min) is dropped
-        on the next cleanup. Pin by monkeypatching time.time so
-        the test isn't slow."""
-        from beats.auth import session as session_mod
-
-        sm = _sm()
-        b64 = sm.store_challenge(b"X" * 32, challenge_type="registration")
-        # Force the challenge's created_at far into the past
-        sm._challenges[b64].created_at = time.time() - session_mod.CHALLENGE_TTL - 1
-        # Any cleanup-triggering call drops it
-        sm._cleanup_expired_challenges()
-        assert sm.validate_challenge(b64, "registration") is False
-        assert sm.get_challenge_count() == 0
-
-    def test_pending_registration_round_trip(self):
-        """store_pending_registration + get_pending_registration_user_id
-        keep the user_id associated with a registration challenge.
-        Pin so the verify step can map the validated challenge
-        back to "this user is registering"."""
-        sm = _sm()
-        sm.store_challenge(b"R" * 32, challenge_type="registration")
-        sm.store_pending_registration(b"R" * 32, user_id="user-1")
-        assert sm.get_pending_registration_user_id("registration") == "user-1"
-
-    def test_pending_registration_dropped_with_expired_challenge(self):
-        """When a registration challenge expires and is cleaned up,
-        the pending-registration user_id is dropped too. Pin so a
-        registration that times out can't be completed later by
-        replaying the user_id."""
-        from beats.auth import session as session_mod
-
-        sm = _sm()
-        sm.store_challenge(b"R" * 32, challenge_type="registration")
-        sm.store_pending_registration(b"R" * 32, user_id="user-1")
-        # Expire the challenge
-        b64_key = next(iter(sm._challenges))
-        sm._challenges[b64_key].created_at = time.time() - session_mod.CHALLENGE_TTL - 1
-        sm._cleanup_expired_challenges()
-        assert sm.get_pending_registration_user_id("registration") is None
-
-
-# WebAuthnManager — registration + authentication orchestration

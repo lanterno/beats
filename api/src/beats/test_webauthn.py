@@ -8,25 +8,31 @@ Split from the session half at the size ceiling (CLAUDE.md § Conventions).
 
 from __future__ import annotations
 
+import asyncio
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from beats.auth.storage import StoredCredential
+from beats.auth.webauthn import MAX_CREDENTIALS_PER_USER
 from beats.auth_fakes import (
+    _answer,
     _FakeCredentialStorage,
     _FakeUserRepo,
     _sm,
     _user,
     _wam,
 )
+from beats.domain.models import LinkedIdentity, User
+from beats.infrastructure.database import Database
+from beats.infrastructure.repositories import MongoUserRepository
 from beats.settings import settings
 
 
 class TestWebAuthnRegistrationOptions:
     """get_registration_options builds the dict the browser hands
-    to navigator.credentials.create. Two side effects: the
-    challenge is stored on SessionManager AND the
-    pending-registration user_id is recorded — so verify_*
-    can find both."""
+    to navigator.credentials.create. What finishing one takes is in
+    `test_api_passkeys.py`, with a passkey that signs."""
 
     async def test_returns_options_dict_with_required_keys(self):
         wam = _wam()
@@ -49,16 +55,6 @@ class TestWebAuthnRegistrationOptions:
         # authenticatorSelection: residentKey REQUIRED, userVerification PREFERRED
         assert out["authenticatorSelection"]["residentKey"] == "required"
         assert out["authenticatorSelection"]["userVerification"] == "preferred"
-
-    async def test_stores_challenge_and_pending_registration(self):
-        """Side effect: SessionManager has a "registration" challenge
-        AND the pending-registration map points to the user. Pin
-        both so verify_registration can find them."""
-        sm = _sm()
-        wam = _wam(session=sm)
-        await wam.get_registration_options(_user(id_="user-42"))
-        assert sm.get_current_challenge("registration") is not None
-        assert sm.get_pending_registration_user_id("registration") == "user-42"
 
     async def test_excludes_existing_credentials(self):
         """A user with an existing credential gets it surfaced in
@@ -86,194 +82,17 @@ class TestWebAuthnRegistrationOptions:
         assert out["user"]["displayName"] == "ahmed@example.com"
 
 
-class TestWebAuthnRegistrationVerificationGuards:
-    """verify_registration's crypto path needs a real authenticator
-    signature, so cover the PRE-checks (business logic) here. The
-    crypto path is exercised by HTTP integration tests in test_api."""
-
-    async def test_max_credentials_per_user_blocks_new_registration(self):
-        """A user at MAX_CREDENTIALS_PER_USER (10) → ValueError
-        BEFORE the crypto path runs. Pin so a malicious or buggy
-        client can't register unbounded keys."""
-        from beats.auth.webauthn import MAX_CREDENTIALS_PER_USER
-
+class TestTheLimitOnPasskeys:
+    async def test_an_account_at_the_limit_gets_no_more(self):
         storage = _FakeCredentialStorage()
         for i in range(MAX_CREDENTIALS_PER_USER):
             await storage.save_credential(
-                user_id="user-1",
-                credential_id=f"cred-{i}",
-                public_key=f"pk-{i}",
-                sign_count=0,
+                user_id="user-1", credential_id=f"cred-{i}", public_key=f"pk-{i}", sign_count=0
             )
         wam = _wam(storage=storage)
+        options = await wam.get_registration_options(_user(), session_id="sid-1")
         with pytest.raises(ValueError, match="Maximum"):
-            await wam.verify_registration(credential={}, user=_user())
-
-    async def test_no_pending_challenge_raises(self):
-        """verify_registration without a prior get_registration_options
-        call → ValueError. Pin so an attacker who skips the challenge
-        step gets rejected at the service layer."""
-        wam = _wam()
-        with pytest.raises(ValueError, match="No pending registration"):
-            await wam.verify_registration(credential={}, user=_user())
-
-    async def test_happy_path_persists_credential_and_returns_token(self, monkeypatch):
-        """Mock py_webauthn's verify_registration_response to return
-        a fake success object — exercises the try-block (lines
-        148-173): save_credential is called with the verified
-        material AND a session token is returned in the response.
-
-        Pin so a refactor of the storage interaction (e.g. forgets
-        to base64-encode credential_id) or the token-issue path
-        gets caught."""
-        from beats.auth import webauthn as webauthn_module
-
-        class _FakeVerification:
-            credential_id = b"\x01\x02\x03\x04"
-            credential_public_key = b"\x05\x06\x07\x08"
-            sign_count = 0
-
-        def fake_verify(*, credential, **_kwargs):
-            return _FakeVerification()
-
-        monkeypatch.setattr(webauthn_module, "verify_registration_response", fake_verify)
-
-        storage = _FakeCredentialStorage()
-        sm = _sm()
-        # Seed the pending registration challenge so the pre-check passes
-        sm.store_challenge(b"X" * 32, "registration")
-        wam = _wam(storage=storage, session=sm)
-
-        result = await wam.verify_registration(
-            credential={"id": "fake"},
-            user=_user(),
-            device_name="iPhone",
-        )
-
-        # Response shape pinned: verified + token
-        assert result["verified"] is True
-        assert isinstance(result["token"], str)
-        assert result["token"]
-
-        # Credential persisted via save_credential
-        creds = await storage.get_credentials("user-1")
-        assert len(creds) == 1
-        # base64url(b"\x01\x02\x03\x04") == "AQIDBA"
-        assert creds[0].credential_id == "AQIDBA"
-        assert creds[0].device_name == "iPhone"
-        # Token validates against the SessionManager
-        payload = sm.validate_session_token(result["token"])
-        assert payload is not None
-        assert payload["sub"] == "user-1"
-
-    async def test_crypto_failure_wraps_to_value_error(self, monkeypatch):
-        """When verify_registration_response raises (signature
-        mismatch, malformed origin, etc.), the broad except wraps
-        it as ValueError("Registration verification failed: ...").
-        Pin the wrapper so the API router's `except ValueError` →
-        400 path stays reachable from the real py_webauthn library."""
-        from beats.auth import webauthn as webauthn_module
-
-        def fake_verify_raises(*, credential, **_kwargs):
-            raise RuntimeError("origin mismatch")
-
-        monkeypatch.setattr(webauthn_module, "verify_registration_response", fake_verify_raises)
-
-        sm = _sm()
-        sm.store_challenge(b"X" * 32, "registration")
-        wam = _wam(session=sm)
-
-        with pytest.raises(ValueError, match="Registration verification failed"):
-            await wam.verify_registration(credential={"id": "fake"}, user=_user())
-
-
-class TestAddingASecondPasskey:
-    """The ceremony behind a session (#376). Two things separate it from
-    signing up: the challenge is in its own slot, so one ceremony cannot be
-    finished with the other's challenge, and no second session token is
-    issued — the caller already holds one."""
-
-    @staticmethod
-    def _fake_verification(monkeypatch, credential_id=b"\x01\x02\x03\x04"):
-        from beats.auth import webauthn as webauthn_module
-
-        class _FakeVerification:
-            credential_public_key = b"\x05\x06\x07\x08"
-            sign_count = 0
-
-            def __init__(self) -> None:
-                self.credential_id = credential_id
-
-        monkeypatch.setattr(
-            webauthn_module, "verify_registration_response", lambda **_kw: _FakeVerification()
-        )
-
-    async def test_the_two_ceremonies_do_not_share_a_challenge(self):
-        """A sign-up challenge must not finish an add, nor the reverse —
-        otherwise the challenge slot is a single global one and whichever
-        ceremony ran last decides what the other verifies against."""
-        sm = _sm()
-        wam = _wam(session=sm)
-        await wam.get_registration_options(_user(), challenge_type="add-credential")
-
-        assert sm.get_stored_challenge("registration") is None
-        assert sm.get_stored_challenge("add-credential") is not None
-
-        with pytest.raises(ValueError, match="No pending registration"):
-            await wam.verify_registration(credential={}, user=_user())
-
-    async def test_adding_stores_the_passkey_and_issues_no_token(self, monkeypatch):
-        self._fake_verification(monkeypatch)
-        storage = _FakeCredentialStorage()
-        sm = _sm()
-        sm.store_challenge(b"X" * 32, "add-credential")
-        wam = _wam(storage=storage, session=sm)
-
-        result = await wam.verify_registration(
-            credential={"id": "fake"},
-            user=_user(),
-            device_name="Work laptop",
-            challenge_type="add-credential",
-            issue_token=False,
-        )
-
-        assert result == {"verified": True}
-        creds = await storage.get_credentials("user-1")
-        assert [c.device_name for c in creds] == ["Work laptop"]
-
-    async def test_an_account_can_hold_two(self, monkeypatch):
-        """The whole point: before this, an account held exactly one, so a
-        second device was impossible and losing the one locked it out."""
-        storage = _FakeCredentialStorage()
-        sm = _sm()
-        wam = _wam(storage=storage, session=sm)
-
-        for name, cred_id in (("Phone", b"\x01"), ("Laptop", b"\x02")):
-            self._fake_verification(monkeypatch, credential_id=cred_id)
-            sm.store_challenge(cred_id * 32, "add-credential")
-            await wam.verify_registration(
-                credential={"id": name},
-                user=_user(),
-                device_name=name,
-                challenge_type="add-credential",
-                issue_token=False,
-            )
-
-        creds = await storage.get_credentials("user-1")
-        assert sorted(c.device_name for c in creds) == ["Laptop", "Phone"]
-
-    async def test_the_second_ceremony_excludes_the_first_passkey(self):
-        """excludeCredentials is what stops the same authenticator being
-        enrolled twice — the browser refuses rather than making a duplicate."""
-        storage = _FakeCredentialStorage()
-        await storage.save_credential(
-            user_id="user-1", credential_id="AQIDBA", public_key="pk", sign_count=0
-        )
-        wam = _wam(storage=storage)
-
-        options = await wam.get_registration_options(_user(), challenge_type="add-credential")
-
-        assert [c["id"] for c in options["excludeCredentials"]] == ["AQIDBA"]
+            await wam.add_passkey(_answer(options, "one-more"), _user(), "sid-1")
 
 
 class TestWebAuthnAuthenticationOptions:
@@ -290,13 +109,10 @@ class TestWebAuthnAuthenticationOptions:
         assert "challenge" in out
         assert out["userVerification"] == "preferred"
 
-    async def test_stores_authentication_challenge(self):
-        sm = _sm()
-        wam = _wam(session=sm)
-        await wam.get_authentication_options()
-        assert sm.get_current_challenge("authentication") is not None
-        # Pin: it's NOT also a registration challenge
-        assert sm.get_current_challenge("registration") is None
+
+async def _asked(wam, credential_id: str) -> dict:
+    """The answer to a sign-in the manager has just started."""
+    return _answer(await wam.get_authentication_options(), credential_id)
 
 
 class TestWebAuthnAuthenticationVerificationGuards:
@@ -313,10 +129,9 @@ class TestWebAuthnAuthenticationVerificationGuards:
         not found". Pin so an attacker can't probe for valid
         credential IDs by checking which error fires."""
         sm = _sm()
-        sm.store_challenge(b"X" * 32, challenge_type="authentication")
         wam = _wam(session=sm)
         with pytest.raises(ValueError, match="Credential not found"):
-            await wam.verify_authentication(credential={"id": "ghost"})
+            await wam.verify_authentication(await _asked(wam, "ghost"))
 
     async def test_credential_without_user_raises(self):
         """A credential that exists but isn't mapped to a user
@@ -328,6 +143,7 @@ class TestWebAuthnAuthenticationVerificationGuards:
             (
                 "",
                 StoredCredential(
+                    user_id="",
                     credential_id="orphan",
                     public_key="pk",
                     sign_count=0,
@@ -336,10 +152,9 @@ class TestWebAuthnAuthenticationVerificationGuards:
             )
         )
         sm = _sm()
-        sm.store_challenge(b"X" * 32, challenge_type="authentication")
         wam = _wam(storage=storage, session=sm)
         with pytest.raises(ValueError, match="No user"):
-            await wam.verify_authentication(credential={"id": "orphan"})
+            await wam.verify_authentication(await _asked(wam, "orphan"))
 
     async def test_happy_path_updates_sign_count_and_returns_token(self, monkeypatch):
         """Mock verify_authentication_response to return a fake
@@ -367,6 +182,7 @@ class TestWebAuthnAuthenticationVerificationGuards:
             (
                 "user-99",
                 StoredCredential(
+                    user_id="user-99",
                     credential_id="cred-1",
                     public_key="pk",
                     sign_count=10,
@@ -376,12 +192,11 @@ class TestWebAuthnAuthenticationVerificationGuards:
         )
 
         sm = _sm()
-        sm.store_challenge(b"X" * 32, challenge_type="authentication")
 
         user = User(id="user-99", email="ahmed@example.com")
         wam = _wam(storage=storage, session=sm, user_repo=_FakeUserRepo([user]))
 
-        result = await wam.verify_authentication(credential={"id": "cred-1"})
+        result = await wam.verify_authentication(await _asked(wam, "cred-1"))
 
         # Response shape pinned
         assert result["verified"] is True
@@ -422,6 +237,7 @@ class TestWebAuthnAuthenticationVerificationGuards:
             (
                 "user-99",
                 StoredCredential(
+                    user_id="user-99",
                     credential_id="cred-1",
                     public_key="pk",
                     sign_count=0,
@@ -430,12 +246,11 @@ class TestWebAuthnAuthenticationVerificationGuards:
             )
         )
         sm = _sm()
-        sm.store_challenge(b"X" * 32, challenge_type="authentication")
         user = User(id="user-99", email="ahmed@example.com")
         wam = _wam(storage=storage, session=sm, user_repo=_FakeUserRepo([user]))
 
         with caplog.at_level(logging.INFO, logger="beats"):
-            result = await wam.verify_authentication(credential={"id": "cred-1"})
+            result = await wam.verify_authentication(await _asked(wam, "cred-1"))
 
         assert result["verified"] is True
         assert caplog.records, "the sign-in still says that it happened"
@@ -462,6 +277,7 @@ class TestWebAuthnAuthenticationVerificationGuards:
             (
                 "user-99",
                 StoredCredential(
+                    user_id="user-99",
                     credential_id="cred-X",
                     public_key="pk",
                     sign_count=0,
@@ -469,12 +285,10 @@ class TestWebAuthnAuthenticationVerificationGuards:
                 ),
             )
         )
-        sm = _sm()
-        sm.store_challenge(b"X" * 32, challenge_type="authentication")
-        wam = _wam(storage=storage, session=sm)
+        wam = _wam(storage=storage, user_repo=_FakeUserRepo([_user(id_="user-99")]))
 
         with pytest.raises(ValueError, match="Authentication verification failed"):
-            await wam.verify_authentication(credential={"id": "cred-X"})
+            await wam.verify_authentication(await _asked(wam, "cred-X"))
 
 
 class TestWebAuthnIsRegistered:
@@ -541,6 +355,43 @@ class TestWebAuthnDeleteCredential:
             await wam.delete_credential("only-one", "user-1")
         # Confirm the credential is still there
         assert await storage.count_credentials("user-1") == 1
+
+    async def test_two_removals_at_once_never_empty_the_account(self):
+        """Each sees the other's passkey if it looks before both are marked.
+        An account emptied that way was anybody's to sign up for again."""
+        both_marked = asyncio.Barrier(2)
+
+        class AtOnce(_FakeCredentialStorage):
+            async def mark_leaving(self, credential_id, user_id, removal):
+                marked = await super().mark_leaving(credential_id, user_id, removal)
+                await both_marked.wait()
+                return marked
+
+        storage = AtOnce()
+        for credential_id in ("a", "b"):
+            await storage.save_credential("user-1", credential_id, "pk", 0)
+        wam = _wam(storage=storage)
+        done = await asyncio.gather(
+            *(wam.delete_credential(c, "user-1") for c in ("a", "b")), return_exceptions=True
+        )
+        assert [type(d) for d in done].count(ValueError) >= 1
+        assert await storage.count_staying("user-1") >= 1
+
+    async def test_nor_when_the_identity_goes_meanwhile(self):
+        user = _user()
+        user.identities = [LinkedIdentity(provider="idp", issuer="https://i", subject="a")]
+
+        class Unlinking(_FakeCredentialStorage):
+            async def mark_leaving(self, credential_id, user_id, removal):
+                user.identities = []
+                return await super().mark_leaving(credential_id, user_id, removal)
+
+        storage = Unlinking()
+        await storage.save_credential(user.id, "only-one", "pk", 0)
+        wam = _wam(storage=storage, user_repo=_FakeUserRepo([user]))
+        with pytest.raises(ValueError, match="only passkey"):
+            await wam.delete_credential("only-one", user.id or "", configured={"idp"})
+        assert await storage.count_staying("user-1") == 1
 
     async def test_can_delete_when_multiple_exist(self):
         storage = _FakeCredentialStorage()
@@ -839,19 +690,6 @@ class TestMongoCredentialStorage:
         result = await store.get_credential_by_id("ghost")
         assert result is None
 
-    async def test_get_user_id_for_credential_round_trip(self):
-        """get_user_id_for_credential returns the owning user_id
-        — used during login to resolve credential → user. Pin
-        the user_id is correct."""
-        store = self._store()
-        await store.save_credential(
-            user_id="user-42", credential_id="cred-42", public_key="pk", sign_count=0
-        )
-        owner = await store.get_user_id_for_credential("cred-42")
-        assert owner == "user-42"
-        # Unknown id → None
-        assert await store.get_user_id_for_credential("ghost") is None
-
     async def test_update_sign_count_persists(self):
         """update_sign_count overwrites the sign_count field —
         the WebAuthn replay-attack prevention mechanism. Pin
@@ -861,7 +699,7 @@ class TestMongoCredentialStorage:
         await store.save_credential(
             user_id="user-A", credential_id="cred-A", public_key="pk", sign_count=10
         )
-        result = await store.update_sign_count("cred-A", 42)
+        result = await store.update_sign_count("cred-A", "user-A", 42)
         assert result is True
         # Confirm persisted
         cred = await store.get_credential_by_id("cred-A")
@@ -874,7 +712,7 @@ class TestMongoCredentialStorage:
         credential reference doesn't quietly succeed and let
         an attacker-controlled sign_count slip through."""
         store = self._store()
-        result = await store.update_sign_count("nonexistent", 99)
+        result = await store.update_sign_count("nonexistent", "user-A", 99)
         assert result is False
 
     async def test_delete_credential_scoped_to_user(self):
@@ -899,6 +737,60 @@ class TestMongoCredentialStorage:
         result = await store.delete_credential("a1", "user-A")
         assert result is True
         assert await store.get_credential_by_id("a1") is None
+
+    async def test_one_that_is_leaving_is_not_counted_until_everybody_gave_up(self):
+        store = self._store()
+        await store.save_credential("user-A", "a1", "pk", 0)
+        assert await store.mark_leaving("a1", "user-B", "x") is False
+        for mark in ("x", "y"):
+            assert await store.mark_leaving("a1", "user-A", mark) is True
+        await store.unmark_leaving("a1", "user-A", "x")
+        assert await store.count_staying("user-A") == 0
+        assert await store.delete_marked("a1", "user-A", "x") is False
+        await store.unmark_leaving("a1", "user-A", "y")
+        assert await store.count_staying("user-A") == 1
+
+    async def test_a_removal_that_died_halfway_is_forgotten(self):
+        """Else the passkey would stop counting for good, and the one a
+        stranger added beside it could never be removed."""
+        store = self._store()
+        await store.save_credential("user-A", "a1", "pk", 0)
+        await store.mark_leaving("a1", "user-A", "x")
+        await store.collection.update_one(
+            {}, {"$set": {"leaving.0.at": datetime.now(UTC) - timedelta(seconds=61)}}
+        )
+        assert await store.count_staying("user-A") == 1
+        # And the removal, should it wake up after all, deletes nothing.
+        assert await store.delete_marked("a1", "user-A", "x") is False
+        # While one that has not waited does.
+        await store.mark_leaving("a1", "user-A", "y")
+        assert await store.delete_marked("a1", "user-A", "y") is True
+
+    async def test_an_identity_is_marked_and_removed_the_same_way(self):
+        """By provider too: one renamed can be linked under both names."""
+        users = MongoUserRepository(Database.get_db().users)
+        old, new = (LinkedIdentity(provider=p, issuer="https://i", subject="s") for p in "ab")
+        user = await users.create(User(email="leaving@example.test", identities=[old]))
+        assert user.id is not None
+        try:
+            assert await users.add_identity(user.id, old) is False
+            assert await users.add_identity(user.id, new) is True
+            assert await users.mark_identity(user.id, old, "x") is True
+            # Signing in through it meanwhile leaves the mark.
+            await users.refresh_identity(user.id, old.model_copy(update={"name": "Ann"}))
+            assert await users.keeps_identity(user.id, {"a"}) is False
+            assert await users.keeps_identity(user.id, {"a", "b"}) is True
+            assert await users.remove_identity(user.id, old, "y") is False
+            marked = {"identities.0.leaving.0.at": datetime.now(UTC) - timedelta(seconds=31)}
+            await users.collection.update_one({"email": user.email}, {"$set": marked})
+            assert await users.remove_identity(user.id, old, "x") is False
+            await users.mark_identity(user.id, old, "x")
+            assert await users.remove_identity(user.id, old, "x") is True
+            left = await users.get_by_id(user.id)
+            assert left is not None
+            assert [i.provider for i in left.identities] == ["b"]
+        finally:
+            await users.collection.delete_one({"email": "leaving@example.test"})
 
     async def test_count_credentials_per_user(self):
         """count_credentials returns the count for one user only.

@@ -3,13 +3,16 @@
 import logging
 from typing import Annotated, Any
 
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from beats import platform_controls
 from beats.auth import signup_networks
+from beats.auth.challenges import MongoChallengeStore
 from beats.auth.session import SessionManager
 from beats.auth.storage import MongoCredentialStorage
 from beats.auth.webauthn import WebAuthnManager
@@ -88,6 +91,7 @@ def get_webauthn_manager(
         credential_storage=credential_storage,
         session_manager=_session_manager,
         user_repo=user_repo,
+        challenges=MongoChallengeStore(Database.get_db().webauthn_challenges),
     )
 
 
@@ -102,8 +106,7 @@ def refuse_suspended(user: User | None) -> None:
     ceremony or code exchange has succeeded, so only someone who can
     actually sign in learns that the account is suspended; registration
     verify is the exception, where the check comes first — its ceremony
-    proves nothing about the account, and running it would persist the new
-    credential (see the call site).
+    proves nothing about the account (see the call site).
     """
     if user is not None and user.suspended:
         raise HTTPException(
@@ -148,6 +151,29 @@ class LoginVerifyResponse(BaseModel):
     token: str
 
 
+async def _was_abandoned(user: User, webauthn: WebAuthnManager) -> bool:
+    """Whether the row is a sign-up nobody finished, which gives way to the next
+    person with the address. A start used to leave such a row, and those are
+    still there.
+
+    An account with no passkey is not enough: one that a provider made has none,
+    nor has one that removed its last while a provider was linked. A linked
+    identity counts whether or not its provider is still configured, so that
+    changing the settings never hands an account over. Nor is one with no way in
+    at all, if anybody was ever signed in to it: then it lost what it had, and
+    is still theirs."""
+    never_used = user.last_seen_on is None and not user.sso_provisioned and not user.suspended
+    return (
+        never_used
+        and not user.identities
+        and not await webauthn.get_credentials_info(user.id or "")
+    )
+
+
+def _email_taken() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+
+
 @router.post("/register/start", response_model=RegisterStartResponse)
 @limiter.limit("5/minute")
 async def register_start(
@@ -156,37 +182,34 @@ async def register_start(
     user_repo: UserRepoDep,
     webauthn: WebAuthnDep,
 ) -> RegisterStartResponse:
-    """Start registration: create user and return WebAuthn options."""
-    # The operator's pause on sign-ups (docs/backoffice.md § Controls),
-    # before the user row exists. Never a sign-in or an added passkey.
+    """Start a sign-up: the options to make a passkey with.
+
+    No account is made yet. Its address and name wait with the challenge for
+    `/register/verify`, so a sign-up nobody finishes leaves nothing that a later
+    one could be mistaken for. Its id is new each time, also where a row with
+    the address is giving way: an id two sign-ups share is an account that one
+    of them can be signed in to when the other gets it.
+    """
+    # The operator's pause on sign-ups (docs/backoffice.md § Controls). Never a
+    # sign-in or an added passkey.
     visitor = request.client.host if request.client else None
     await platform_controls.refuse_if_signups_closed(
         Database.get_db(), signup_networks.key_for(visitor)
     )
-    # Check if email is already taken. A user who exists but has zero
-    # credentials is a previously-abandoned /register/start — let them
-    # retry instead of locking them out with 409 (they can't log in
-    # either, since they have no credential, so the only way out
-    # otherwise is customer support). Existing-with-credentials is a
-    # real conflict.
-    existing = await user_repo.get_by_email(body.email)
-    if existing:
-        creds = await webauthn.get_credentials_info(existing.id or "")
-        if creds:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Email already registered",
-            )
-        user = existing
-    else:
-        user = await user_repo.create(User(email=body.email, display_name=body.display_name))
-        # The network signal (docs/backoffice.md § Trust and safety): a
-        # counter per hour per hashed network, never the address.
+    user = await user_repo.get_by_email(body.email)
+    if user is not None and not await _was_abandoned(user, webauthn):
+        raise _email_taken()
+    # The network signal (docs/backoffice.md § Trust and safety): a counter per
+    # hour per hashed network, never the address. Somebody who cancelled the
+    # browser's prompt and tries again while the first start still waits is one
+    # sign-up.
+    if not await webauthn.challenges.has_sign_up(body.email):
         await signup_networks.count_started(Database.get_db(), visitor)
 
+    new = User(id=str(ObjectId()), email=body.email, display_name=body.display_name)
     try:
-        options = await webauthn.get_registration_options(user)
-        return RegisterStartResponse(options=options, user_id=user.id or "")
+        options = await webauthn.get_registration_options(new)
+        return RegisterStartResponse(options=options, user_id=new.id or "")
     except Exception as e:
         logger.error("Failed to generate registration options: %s", e)
         raise HTTPException(
@@ -203,51 +226,51 @@ async def verify_registration(
     user_repo: UserRepoDep,
     webauthn: WebAuthnDep,
 ) -> RegistrationVerifyResponse:
-    """Verify registration response and store the credential."""
-    # The pause is checked here too: `start` leaves a row a script could
-    # finish later. The slow-down is not; it counted this visitor at start.
+    """Finish a sign-up: check the passkey, keep it, make the account.
+
+    In that order. Nothing is written for a passkey that doesn't check out. And
+    an account is never there without its passkey, which would look like a
+    sign-up nobody finished and give way to another; a passkey without its
+    account signs nobody in. Who holds the address is read again here, since the
+    five minutes since the start are long enough for somebody else to have
+    finished, and the index on it settles the rest.
+    """
     visitor = request.client.host if request.client else None
-    await platform_controls.refuse_if_signups_paused(Database.get_db())
-    # Get the pending registration user_id
-    user_id = _session_manager.get_pending_registration_user_id("registration")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No pending registration found",
-        )
-
-    user = await user_repo.get_by_id(user_id)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User not found for pending registration",
-        )
-
-    # A retried sign-up on an existing (abandoned) account can reach a
-    # suspended one — refused *before* the ceremony, unlike the other doors:
-    # completing a registration ceremony proves possession of a passkey the
-    # caller just created, not ownership of the account, so it gates nothing;
-    # and refusing after it would leave the new credential stored on the
-    # suspended account, a key that turns the day the suspension lifts.
-    refuse_suspended(user)
-
+    # The pause, and the slow-down for everyone once more: it counts accounts,
+    # and a start makes none. The visitor's own network is held at the start,
+    # where it is counted; here it would be refused against its own start.
+    await platform_controls.refuse_if_signups_closed(Database.get_db())
     try:
-        result = await webauthn.verify_registration(
-            credential=body.credential,
-            user=user,
-            device_name=body.device_name,
-        )
-        await signup_networks.count_completed(Database.get_db(), visitor)
-        return RegistrationVerifyResponse(
-            verified=result["verified"],
-            token=result["token"],
-        )
+        started = await webauthn.take_registration(body.credential)
+        # A sign-up's challenge always carries both.
+        assert started.user_id is not None
+        assert started.email is not None
+        user = await user_repo.get_by_email(started.email)
+        if user is not None:
+            # Before the ceremony, unlike the other doors: it proves that the
+            # caller has a passkey, not that the account is theirs.
+            refuse_suspended(user)
+            if not await _was_abandoned(user, webauthn):
+                raise _email_taken()
+        passkey = await webauthn.check_new_passkey(body.credential, started)
+        credential_id = await webauthn.save_passkey(started.user_id, passkey, body.device_name)
+        if user is not None:
+            await user_repo.delete_unused(user.id or "")
+        try:
+            await user_repo.create(
+                User(id=started.user_id, email=started.email, display_name=started.display_name)
+            )
+        except DuplicateKeyError as e:
+            # Only then: where the answer was lost the account may be there.
+            await webauthn.take_back(credential_id, started.user_id)
+            raise _email_taken() from e
     except ValueError as e:
         logger.warning("Registration verification failed: %s", e)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
-        ) from e
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    await signup_networks.count_completed(Database.get_db(), visitor)
+    return RegistrationVerifyResponse(
+        verified=True, token=_session_manager.create_session_token(started.user_id, started.email)
+    )
 
 
 @router.get("/login/options", response_model=LoginOptionsResponse)

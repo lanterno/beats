@@ -90,6 +90,7 @@ src/beats/
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
 │   ├── own_approvals.py MongoOwnApprovals — one person's own timesheets and absence requests over that store, the user bound where it is built, for the coach's tools
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
+│   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
 │   ├── repositories.py  MongoStore, the serializers and the one-model repositories
 │   ├── project_repositories.py Beats, projects and the approved month's lock; MongoProjectRepository merges a member's assignments in
@@ -117,7 +118,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Seventy-nine test files cover different layers; the full run takes about 30
+Eighty test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -153,8 +154,9 @@ suite.
 - **`src/beats/test_vacation.py`** — the vacation arithmetic on fixed dates: the opening on a contract started years before it, each carry-over rule, the end year's pro-rating and rounding, which days cost leave.
 - **`src/beats/test_migration.py`** — the startup passes: the one that gives every project a `kind` and derives a day job's contract from its goal history, the one that then clears the personal goal the contract replaced, the one that moves weekly plans stored under a Sunday to their Monday, and the one that gives pairing codes stored with string dates the BSON dates their TTL index expires.
 - **`src/beats/test_coach*.py`** — the coach against scripted Anthropic responses, by surface: usage and cost (`test_coach.py`), the gateway in the round, briefs, memory, the chat loop, the tool dispatch (`test_coach_tools.py`) and the tools over weeks, days off, focus and approvals (`test_coach_reads.py`), the context builders and the day context — over `coach_fakes.py`; and `test_coach_nudges.py`, the nudges' rules at their boundaries (Wednesday, the last day, each threshold, DST, the timezone deciding today, 21:59 against 22:00) and the gather step over in-memory reads.
-- **`src/beats/test_auth.py`** — the session manager (`auth_time` included), token revocation and the challenge slots.
-- **`src/beats/test_webauthn.py`** — `WebAuthnManager`, the second passkey on a signed-in account, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
+- **`src/beats/test_auth.py`** — the session manager (`auth_time` included), and token revocation.
+- **`src/beats/test_webauthn.py`** — `WebAuthnManager`'s options and refusals, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
+- **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.
 - **`src/beats/test_sso.py`** — OpenID Connect sign-in against `src/fake_idp.py` (a scripted provider, real RS256 tokens) and the account rules.
 - **`src/beats/test_client_metadata.py`** — the fetch of a client's document: which addresses are public, which a client may have, that the address checked is the one called, and the answers it does not take.
@@ -196,8 +198,9 @@ whatever a mock was told to return are not worth pinning.
   already has one — matching an existing account by email is how one would be taken
   over. An account that wants a second passkey uses `POST /api/account/credentials/start`
   and `/verify` instead: the same ceremony behind a session, so the account is the
-  token's, the challenge sits in its own slot, and no second token is issued. The only
-  passkey can be removed only while an identity is linked through a provider still in the
+  token's, and no second token is issued. A ceremony is finished by whom it was started
+  for (`auth/challenges.py`), and a sign-up makes no account until its passkey checks
+  out. The only passkey can be removed only while an identity is linked through a provider still in the
   registry (docs/account-controls.md § The notice of a new way in).
 - `auth_info` fixture in conftest.py creates a test user + JWT for integration tests
 - The `date` type from `datetime` is imported as `date_type` to avoid Pydantic field-name clashes
