@@ -381,6 +381,22 @@ class TestToolsDispatch:
         assert len(second["note"]) < 600
         assert "admin-7" not in answer.text + str(_figures(answer))
 
+    async def test_tags_past_the_ones_listed_are_counted(self):
+        projects = [_project("p1", "Alpha")]
+        tags = [f"t{n}" for n in range(23)]
+        beat = _completed_beat("2026-03-01T09:00:00", 60, "p1", tags=tags)
+        answer = await tools_module.answer_tool(
+            "user-1",
+            "get_beats",
+            {"start_date": "2026-03-01", "end_date": "2026-03-01"},
+            repos=_fake_coach_repos(projects=projects, beats=[beat]),
+            projects=projects,
+        )
+
+        assert "t19, … 3 more]" in answer.text
+        (session,) = _figures(answer)["sessions"]
+        assert (len(session["tags"]), session["tags_left_out"]) == (20, 3)
+
     async def test_get_beats_empty_returns_friendly_text(self):
         repos = _fake_coach_repos(projects=[], beats=[])
         result = await tools_module.execute_tool(

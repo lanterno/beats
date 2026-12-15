@@ -536,9 +536,8 @@ class TestPatternDetectorsStaleProjects:
         assert detect_stale_projects([], projects, today) == []
 
     async def test_no_activity_ever_fires_card(self):
-        """ZERO recorded sessions → fires with days_since=999 (the
-        sentinel for "never"). Pin so a refactor changing the
-        never-tracked default doesn't mis-render in the UI."""
+        """No session in the days read: the card says that, and no count of
+        days it does not know."""
         today = datetime.now(UTC).date()
         projects = [_project("p1", "Untouched", weekly_goal=5.0)]
         cards = detect_stale_projects([], projects, today)
@@ -548,7 +547,8 @@ class TestPatternDetectorsStaleProjects:
         assert "Untouched" in card.title
         assert "needs attention" in card.title.lower()
         assert card.priority == 4
-        assert card.data["days_since"] == 999
+        assert card.data["days_since"] is None
+        assert "in the last 60 days" in card.body
         assert card.data["project_id"] == "p1"
 
     async def test_recent_activity_skips_card(self):
@@ -602,7 +602,7 @@ class TestPatternDetectorsStaleProjects:
         cards = detect_stale_projects([], [_day_job("p1")], today, goals=expects)
         assert len(cards) == 1
         assert cards[0].body == (
-            "You haven't tracked time on Day job in 999 days, "
+            "You haven't tracked time on Day job in the last 60 days, "
             "but your contract still expects 32.0h of it this week."
         )
 

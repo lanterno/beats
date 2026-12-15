@@ -17,6 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from beats.coach.reads.base import (
+    ENTERED_BY_ORGANISATION,
     NOTE_LENGTH,
     PROJECT_NAME,
     Answer,
@@ -57,6 +58,7 @@ class Session(BaseModel):
     duration_minutes: int
     note: str | None
     tags: list[str]
+    tags_left_out: int = Field(description="Tags past the ones listed, 0 when all are.")
     entered_by_organisation: bool = Field(
         description="Someone in the person's organisation entered this session and its "
         "note for them."
@@ -72,6 +74,7 @@ class Session(BaseModel):
             duration_minutes=whole_minutes(_minutes(beat)),
             note=one_line(beat.note or "", NOTE_LENGTH) or None,
             tags=[one_line(tag) for tag in beat.tags[:TAGS_LISTED]],
+            tags_left_out=max(0, len(beat.tags) - TAGS_LISTED),
             entered_by_organisation=beat.entered_by is not None,
         )
 
@@ -83,9 +86,10 @@ class Session(BaseModel):
     def extras(self) -> str:
         """Its tags, its note in quotation marks and who entered it, as every
         list prints them."""
-        tags = f" [{', '.join(self.tags)}]" if self.tags else ""
+        more = f", … {self.tags_left_out} more" if self.tags_left_out else ""
+        tags = f" [{', '.join(self.tags)}{more}]" if self.tags else ""
         note = f" — {quoted(self.note)}" if self.note else ""
-        entered = " (entered by your organisation)" if self.entered_by_organisation else ""
+        entered = ENTERED_BY_ORGANISATION if self.entered_by_organisation else ""
         return tags + note + entered
 
 

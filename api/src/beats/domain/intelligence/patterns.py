@@ -18,6 +18,10 @@ from beats.domain.utils import local_date, local_dt
 from ._support import UTC_TZ, _beats_covering, _format_hours, _monday_of
 from .goals import WeekGoal, nominal_week_goals, week_goals
 
+DAYS_READ = 60
+"""How far back the cards look. A project with nothing in it may have been
+tracked before, so its card says no more than that."""
+
 
 async def detect_patterns(
     beat_repo: RangeBeatReader,
@@ -29,7 +33,7 @@ async def detect_patterns(
     today = datetime.now(tz).date()
     insights: list[InsightCard] = []
 
-    beats = await _beats_covering(beat_repo, today - timedelta(days=60), today)
+    beats = await _beats_covering(beat_repo, today - timedelta(days=DAYS_READ), today)
     projects = await project_repo.list(archived=False)
     goals = await week_goals(projects, _monday_of(today), contracts)
 
@@ -150,8 +154,9 @@ def detect_stale_projects(
         goal = week_goal.hours
         last = last_beat.get(p.id or "")
         if last is None or (today - last).days >= 14:
-            days = (today - last).days if last else 999
-            gap = f"You haven't tracked time on {p.name} in {days} days, but "
+            days = (today - last).days if last else None
+            since = f"{days} days" if days is not None else f"the last {DAYS_READ} days"
+            gap = f"You haven't tracked time on {p.name} in {since}, but "
             body = (
                 gap + f"your contract still expects {goal}h of it this week."
                 if week_goal.source == "contract"

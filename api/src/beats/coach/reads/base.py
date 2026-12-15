@@ -93,7 +93,7 @@ class ToolContext:
         self, repos: CoachRepos, projects: list[Project], tz: ZoneInfo, now: datetime
     ) -> None:
         self.repos = repos
-        self.projects = [_printable(p) for p in projects]
+        self.projects = [printable(p) for p in projects]
         self.tz = tz
         self.now = now.astimezone(UTC)
         self._every_project: list[Project] | None = None
@@ -122,7 +122,7 @@ class ToolContext:
             known = {p.id for p in self.projects}
             archived = await self.repos.project.list(archived=True)
             self._every_project = self.projects + [
-                _printable(p) for p in archived if p.id not in known
+                printable(p) for p in archived if p.id not in known
             ]
         return self._every_project
 
@@ -206,11 +206,16 @@ def one_line(text: str, limit: int = NAME_LENGTH) -> str:
     return f"{line[:limit].rstrip()}… [cut, {len(line)} characters in all]"
 
 
+ENTERED_BY_ORGANISATION = " (entered by your organisation)"
+"""Beside a session somebody in the person's organisation entered for them."""
+
+
 def quoted(text: str) -> str:
     """One line of text in quotation marks, with any of its own escaped."""
     return json.dumps(text, ensure_ascii=False)
 
 
-def _printable(project: Project) -> Project:
+def printable(project: Project) -> Project:
+    """The project with its name on one line (`one_line`)."""
     name = one_line(project.name)
     return project if name == project.name else project.model_copy(update={"name": name})

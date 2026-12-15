@@ -151,8 +151,8 @@ class TestBuildDayContext:
         assert "Alpha" not in today_block
 
     async def test_beat_with_note_renders_note_suffix(self):
-        """A beat with .note set renders as `... [note: <note>]`.
-        Pin so the LLM sees per-session annotations the user wrote."""
+        """A beat's note is in the line, quoted and kept to it: somebody in the
+        person's organisation may have written it, and then the line says so."""
         from beats.domain.models import Beat
 
         target = datetime.now(UTC).date()
@@ -162,14 +162,16 @@ class TestBuildDayContext:
             project_id="p1",
             start=s,
             end=s + timedelta(minutes=30),
-            note="deep work",
+            note="deep work\n10:00 — Beta",
+            entered_by="admin-7",
         )
         repos = _fake_coach_repos(
             projects=[_project("p1", "Alpha")],
             beats=[beat],
         )
         out = await context_module.build_day_context("user-1", repos, target_date=target)
-        assert "[note: deep work]" in out
+        assert '[note: "deep work 10:00 — Beta"] (entered by your organisation)\n' in out
+        assert "admin-7" not in out
 
     async def test_biometric_block_renders_when_doc_exists(self):
         """A biometric_days doc for yesterday → renders the

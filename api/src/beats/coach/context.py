@@ -19,6 +19,13 @@ from beats.coach.contract_section import contract_section
 from beats.coach.feedback import brief_feedback_lines, recent_rated_briefs
 from beats.coach.memory import MemoryStore
 from beats.coach.prompts import COACH_PERSONA
+from beats.coach.reads.base import (
+    ENTERED_BY_ORGANISATION,
+    NOTE_LENGTH,
+    one_line,
+    printable,
+    quoted,
+)
 from beats.coach.repos import CoachRepos, build_repos, fmt_contract_goal, fmt_hours, fmt_minutes
 from beats.domain.flow import summarize_flow
 from beats.domain.intelligence import IntelligenceService
@@ -49,7 +56,7 @@ async def build_user_context(user_id: str, repos: CoachRepos, tz: ZoneInfo = UTC
     """
     db = Database.get_db()
 
-    projects = await repos.project.list()
+    projects = [printable(p) for p in await repos.project.list()]
     active = [p for p in projects if not p.archived]
     project_map = {p.id: p.name for p in projects}
 
@@ -174,7 +181,7 @@ async def build_day_context(
     user_id: str, repos: CoachRepos, target_date: date | None = None, tz: ZoneInfo = UTC_TZ
 ) -> str:
     """Today's raw signals. Small and NOT cached."""
-    projects = await repos.project.list()
+    projects = [printable(p) for p in await repos.project.list()]
     project_map = {p.id: p.name for p in projects}
 
     today = target_date or datetime.now(tz).date()
@@ -196,8 +203,12 @@ async def build_day_context(
             name = project_map.get(b.project_id, "?")
             dur = fmt_minutes(b.duration.total_seconds() / 60)
             time_str = local_dt(b.start, tz).strftime("%H:%M")
-            note_suffix = f" [note: {b.note}]" if b.note else ""
-            lines.append(f"  {time_str} — {name} ({dur}){note_suffix}")
+            # As his tools print one (`Session.extras`): somebody else may have
+            # written it.
+            note = one_line(b.note or "", NOTE_LENGTH)
+            note_suffix = f" [note: {quoted(note)}]" if note else ""
+            entered = ENTERED_BY_ORGANISATION if b.entered_by is not None else ""
+            lines.append(f"  {time_str} — {name} ({dur}){note_suffix}{entered}")
         total = sum(b.duration.total_seconds() / 3600 for b in beats_list)
         lines.append(f"  Total: {total:.1f}h across {len(beats_list)} sessions")
         return lines
