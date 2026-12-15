@@ -42,6 +42,7 @@ import { describeImport, type ImportResult } from "./importSummary";
 import { NudgesSection } from "./NudgesSection";
 import { OuraSection } from "./OuraSection";
 import { PasskeysSection } from "./PasskeysSection";
+import { SignOutEverywhereSection } from "./SignOutEverywhereSection";
 import { SingleSignOnSection } from "./SingleSignOnSection";
 import { CHIP_BUTTON, HEADING, HEADING_ICON, LABEL, LEAD } from "./styles";
 import { WebhooksSection } from "./WebhooksSection";
@@ -271,6 +272,7 @@ export default function Settings() {
 				<PasskeysSection />
 				{/* Identities at sign-in providers */}
 				<SingleSignOnSection />
+				<SignOutEverywhereSection />
 			</TabPanel>
 
 			<TabPanel value="data" current={tab}>

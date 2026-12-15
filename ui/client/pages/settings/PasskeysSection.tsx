@@ -7,6 +7,7 @@ import type { CredentialInfo } from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { type ConfirmRequest, Panel, useConfirm } from "@/shared/ui";
 import { CHIP_BUTTON, HEADING, HEADING_ICON, LEAD, LINKISH, LIST, REMOVE, ROW } from "./styles";
+import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
 
 function formatDate(iso: string) {
 	try {
@@ -71,6 +72,9 @@ export function PasskeysSection() {
 	const [deleting, setDeleting] = useState<string | null>(null);
 	const [adding, setAdding] = useState(false);
 	const { confirm, confirmDialog } = useConfirm();
+	const fresh = useFreshSignIn(
+		"A passkey signs in to your account, so adding one needs a recent sign-in. Use a passkey you already have, then add the new one.",
+	);
 	// Both lists, since an archived client's links still serve. The sidebar reads them
 	// as well, so they are usually in the cache already.
 	const { data: activeClients } = useClients();
@@ -105,13 +109,18 @@ export function PasskeysSection() {
 	 * with a second passkey, losing a device is not losing the account
 	 * (#376). The browser refuses an authenticator the account already
 	 * holds, which is InvalidStateError and not an error worth alarming
-	 * anyone with.
+	 * anyone with. It takes a recent sign-in (`useFreshSignIn`).
 	 */
 	const handleAdd = async () => {
 		setAdding(true);
 		try {
 			const { addPasskey } = await import("@/features/auth");
-			await addPasskey();
+			const added = await fresh.freshly(async () => {
+				await addPasskey();
+				return true;
+			});
+			if (!added) return;
+			fresh.setProviderOnly(false);
 			await loadCredentials();
 			toast.success("Passkey added");
 		} catch (err) {
@@ -201,6 +210,8 @@ export function PasskeysSection() {
 					</div>
 				)}
 
+				{fresh.providerOnly && <SignInAgainNote needs="Adding a passkey" act="add it" />}
+
 				{credentials !== null && (
 					<button type="button" onClick={handleAdd} disabled={adding} className={CHIP_BUTTON}>
 						<Plus className="w-3 h-3 mr-1.5" />
@@ -209,6 +220,7 @@ export function PasskeysSection() {
 				)}
 			</Panel>
 			{confirmDialog}
+			{fresh.confirmDialog}
 		</section>
 	);
 }

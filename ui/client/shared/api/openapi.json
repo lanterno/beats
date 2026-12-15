@@ -4482,6 +4482,16 @@
       },
       "McpTokenCreate": {
         "properties": {
+          "lifetime_days": {
+            "default": 90,
+            "enum": [
+              30,
+              90,
+              365
+            ],
+            "title": "Lifetime Days",
+            "type": "integer"
+          },
           "name": {
             "maxLength": 60,
             "minLength": 1,
@@ -4500,6 +4510,16 @@
           "created_at": {
             "format": "date-time",
             "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
             "type": "string"
           },
           "id": {
@@ -4532,6 +4552,8 @@
           "name",
           "created_at",
           "last_used_on",
+          "expires_at",
+          "expires_on",
           "token"
         ],
         "title": "McpTokenCreated",
@@ -4542,6 +4564,16 @@
           "created_at": {
             "format": "date-time",
             "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
             "type": "string"
           },
           "id": {
@@ -4569,7 +4601,9 @@
           "id",
           "name",
           "created_at",
-          "last_used_on"
+          "last_used_on",
+          "expires_at",
+          "expires_on"
         ],
         "title": "McpTokenInfo",
         "type": "object"
@@ -6444,6 +6478,52 @@
         "title": "RateTerm",
         "type": "object"
       },
+      "ReauthOptionsResponse": {
+        "properties": {
+          "options": {
+            "additionalProperties": true,
+            "title": "Options",
+            "type": "object"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "ReauthOptionsResponse",
+        "type": "object"
+      },
+      "ReauthVerifyRequest": {
+        "properties": {
+          "credential": {
+            "additionalProperties": true,
+            "title": "Credential",
+            "type": "object"
+          }
+        },
+        "required": [
+          "credential"
+        ],
+        "title": "ReauthVerifyRequest",
+        "type": "object"
+      },
+      "ReauthVerifyResponse": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verified",
+          "token"
+        ],
+        "title": "ReauthVerifyResponse",
+        "type": "object"
+      },
       "RecentDriftResponse": {
         "description": "Drift events recent enough to be worth notifying the user about.\n\nThe companion's notification poller queries this endpoint on a 5-minute\nforeground tick, fires `notifyDriftAlert` for any event id it hasn't\nseen, and dedupes via SharedPreferences. `since` defaults to 30 minutes\nago so a brief network blip doesn't cause the poller to miss a window.",
         "properties": {
@@ -7211,6 +7291,30 @@
           "score"
         ],
         "title": "ScoreHistoryItem",
+        "type": "object"
+      },
+      "SignOutEverywhereRequest": {
+        "properties": {
+          "keep_assistants": {
+            "default": false,
+            "title": "Keep Assistants",
+            "type": "boolean"
+          }
+        },
+        "title": "SignOutEverywhereRequest",
+        "type": "object"
+      },
+      "SignOutEverywhereResponse": {
+        "properties": {
+          "assistant_tokens_revoked": {
+            "title": "Assistant Tokens Revoked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assistant_tokens_revoked"
+        ],
+        "title": "SignOutEverywhereResponse",
         "type": "object"
       },
       "SignalSummaryResponse": {
@@ -8354,7 +8458,7 @@
     },
     "/api/account/credentials/start": {
       "post": {
-        "description": "Start adding a passkey to the signed-in account.",
+        "description": "Start adding a passkey to the signed-in account. Refused with 403\nREAUTH_REQUIRED unless the session signed in within the last ten minutes:\nthe passkey signs in long after the session ends, and would pass the\nfresh sign-in every other such route asks for. Only the start is gated;\nthe ceremony's challenge lasts five minutes, which bounds the finish.",
         "operationId": "add_credential_start_api_account_credentials_start_post",
         "responses": {
           "200": {
@@ -8469,7 +8573,7 @@
     },
     "/api/account/mcp-tokens": {
       "get": {
-        "description": "The account's tokens, oldest first, with when each was last used.",
+        "description": "The account's tokens that still work, oldest first, with when each\nwas last used and when it stops working.",
         "operationId": "list_mcp_tokens_api_account_mcp_tokens_get",
         "responses": {
           "200": {
@@ -8493,7 +8597,7 @@
         ]
       },
       "post": {
-        "description": "Make a token for one assistant. The response is the only place the\ntoken is ever shown.",
+        "description": "Make a token for one assistant. The response is the only place the\ntoken is ever shown. Refused with 403 REAUTH_REQUIRED unless the session\nsigned in within the last ten minutes.",
         "operationId": "create_mcp_token_api_account_mcp_tokens_post",
         "requestBody": {
           "content": {
@@ -8591,6 +8695,70 @@
         ]
       }
     },
+    "/api/account/reauth/options": {
+      "post": {
+        "description": "Options for an assertion by one of the account's own passkeys. 409\nNO_PASSKEY for an account that has none.",
+        "operationId": "reauth_options_api_account_reauth_options_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reauth Options",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/reauth/verify": {
+      "post": {
+        "description": "Check the assertion and answer a session token for the same account\nand the same sign-in, signed in now; the token presented is revoked, as a\nrefresh revokes it. A failed check is 400 REAUTH_FAILED, never 401: the\nsession it was made in is still good.",
+        "operationId": "reauth_verify_api_account_reauth_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthVerifyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reauth Verify",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/refresh": {
       "post": {
         "description": "Exchange a valid session token for a new one.",
@@ -8608,6 +8776,48 @@
           }
         },
         "summary": "Refresh Token",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/sign-out-everywhere": {
+      "post": {
+        "description": "End every sign-in of this account, this one included, and revoke\nevery assistant token unless `keep_assistants` (docs/account-controls.md\n\u00a7 Sign-out everywhere, and auth_time; the operator's command does the\nsame, always with the tokens). Paired devices stay paired.\n\nThe cut on the account ends both; the tokens it ends are also deleted\nhere, so they stop at once on every instance and leave the Settings list.\nThe sessions stop at once on this instance, whose cached account entry is\ndropped here; another instance reads the new cut when its entry expires,\nwithin `account_access.TTL_SECONDS`, the same bound every sign-out\neverywhere has had.",
+        "operationId": "sign_out_everywhere_api_account_sign_out_everywhere_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignOutEverywhereRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignOutEverywhereResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Out Everywhere",
         "tags": [
           "account"
         ]
@@ -8658,7 +8868,7 @@
     },
     "/api/account/sso/{provider_id}/link": {
       "post": {
-        "description": "Begin linking an identity at a provider to this account.\n\nFinished by `POST /api/auth/sso/complete`, sent with this same session.",
+        "description": "Begin linking an identity at a provider to this account.\n\nFinished by `POST /api/auth/sso/complete`, sent with this same session.\nRefused with 403 REAUTH_REQUIRED unless the session signed in within the\nlast ten minutes: a linked identity signs in long after the session ends.",
         "operationId": "start_link_api_account_sso__provider_id__link_post",
         "parameters": [
           {

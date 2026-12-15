@@ -6,6 +6,7 @@ import { describeError } from "@/shared/api";
 import { cn } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { HEADING, HEADING_ICON, LEAD, LINKISH } from "./styles";
+import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
 
 interface Row {
 	id: string;
@@ -36,6 +37,9 @@ export function SingleSignOnSection() {
 	const [providers, setProviders] = useState<SSOProvider[]>([]);
 	const [identities, setIdentities] = useState<LinkedIdentity[]>([]);
 	const [busy, setBusy] = useState<string | null>(null);
+	const fresh = useFreshSignIn(
+		"A linked account signs in to this one, so linking needs a recent sign-in. Use your passkey, then you go on to link it.",
+	);
 
 	const load = useCallback(async () => {
 		const { getSsoProviders, getCurrentUser } = await import("@/features/auth");
@@ -55,8 +59,13 @@ export function SingleSignOnSection() {
 		setBusy(row.id);
 		try {
 			const { startSsoLink } = await import("@/features/auth");
-			// Leaves for the provider; `/auth/callback` brings the browser back here.
-			await startSsoLink(row.id);
+			// Leaves for the provider; `/auth/callback` brings the browser back
+			// here. Linking takes a recent sign-in (`useFreshSignIn`).
+			const left = await fresh.freshly(async () => {
+				await startSsoLink(row.id);
+				return true;
+			});
+			if (!left) setBusy(null);
 		} catch (err) {
 			toast.error(describeError(err, `Couldn't reach ${row.name}`));
 			setBusy(null);
@@ -124,7 +133,9 @@ export function SingleSignOnSection() {
 						</li>
 					))}
 				</ul>
+				{fresh.providerOnly && <SignInAgainNote needs="Linking an account" act="link it" />}
 			</Panel>
+			{fresh.confirmDialog}
 		</section>
 	);
 }

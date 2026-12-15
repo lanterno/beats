@@ -12,16 +12,23 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listCredentials, deleteCredential, addPasskey, get } = vi.hoisted(() => ({
+const { listCredentials, deleteCredential, addPasskey, reauthenticate, get } = vi.hoisted(() => ({
 	listCredentials: vi.fn(),
 	deleteCredential: vi.fn(),
 	addPasskey: vi.fn(),
+	reauthenticate: vi.fn(),
 	get: vi.fn(),
 }));
 
-vi.mock("@/features/auth", () => ({ listCredentials, deleteCredential, addPasskey }));
+vi.mock("@/features/auth", async () => {
+	const { withFreshSignIn } = await vi.importActual<
+		typeof import("@/features/auth/lib/freshSignIn")
+	>("@/features/auth/lib/freshSignIn");
+	return { listCredentials, deleteCredential, addPasskey, reauthenticate, withFreshSignIn };
+});
 const { toastError, toastSuccess } = vi.hoisted(() => ({
 	toastError: vi.fn(),
 	toastSuccess: vi.fn(),
@@ -32,12 +39,20 @@ vi.mock("@/shared/api", async () => {
 	return { ...actual, get };
 });
 
+import { ApiError } from "@/shared/api";
 import { PasskeysSection } from "./PasskeysSection";
+
+const reauthRequired = () =>
+	new ApiError(403, "Sign in again to add a passkey.", "REAUTH_REQUIRED");
 
 let queryClient: QueryClient;
 
 function wrapper({ children }: { children: ReactNode }) {
-	return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+	return (
+		<MemoryRouter>
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		</MemoryRouter>
+	);
 }
 
 const MAC = { id: "c1", device_name: "Mac", created_at: "2026-01-02T12:00:00Z" };
@@ -195,6 +210,36 @@ describe("PasskeysSection", () => {
 		await waitFor(() => expect(addPasskey).toHaveBeenCalledTimes(1));
 		await waitFor(() => expect(listCredentials).toHaveBeenCalledTimes(2));
 		expect(toastSuccess).toHaveBeenCalledWith("Passkey added");
+	});
+
+	it("asks an older session to confirm with a passkey, then adds the new one", async () => {
+		// A passkey outlives the session that adds it, so the API wants a recent
+		// sign-in first, as it does to make an assistant token.
+		listCredentials.mockResolvedValue([MAC]);
+		addPasskey.mockRejectedValueOnce(reauthRequired()).mockResolvedValueOnce(undefined);
+		reauthenticate.mockResolvedValue(undefined);
+
+		render(<PasskeysSection />, { wrapper });
+		fireEvent.click(await screen.findByRole("button", { name: /Add a passkey/ }));
+		const dialog = await screen.findByRole("dialog");
+		expect(dialog).toHaveAccessibleName("Confirm it's you");
+		fireEvent.click(screen.getByRole("button", { name: "Use my passkey" }));
+
+		await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Passkey added"));
+		expect(reauthenticate).toHaveBeenCalledTimes(1);
+		expect(addPasskey).toHaveBeenCalledTimes(2);
+	});
+
+	it("sends an account with no passkey back through its provider", async () => {
+		listCredentials.mockResolvedValue([]);
+		addPasskey.mockRejectedValue(reauthRequired());
+
+		render(<PasskeysSection />, { wrapper });
+		fireEvent.click(await screen.findByRole("button", { name: /Add a passkey/ }));
+
+		expect(await screen.findByText(/sign in again through your provider/)).toBeTruthy();
+		expect(reauthenticate).not.toHaveBeenCalled();
+		expect(toastError).not.toHaveBeenCalled();
 	});
 
 	it("urges a second one while there is only one", async () => {

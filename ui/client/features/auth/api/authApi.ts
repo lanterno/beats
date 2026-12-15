@@ -8,7 +8,7 @@ import type {
 } from "@simplewebauthn/browser";
 import { config } from "@/shared/config";
 import { deviceName } from "../lib/deviceName";
-import { getSessionToken } from "../stores/authStore";
+import { clearSessionToken, getSessionToken, setSessionToken } from "../stores/authStore";
 
 export interface RegisterStartResponse {
 	options: PublicKeyCredentialCreationOptionsJSON;
@@ -180,6 +180,46 @@ export async function refreshToken(): Promise<string | null> {
 	const { post } = await import("@/shared/api");
 	const data = await post<{ token: string }>("/api/account/refresh");
 	return data.token;
+}
+
+/**
+ * Show again, with one of the account's own passkeys, that the person at the
+ * keyboard holds the account: what a route answering 403 REAUTH_REQUIRED asks
+ * for (docs/account-controls.md § Fresh sign-in). The API answers a token for the
+ * same sign-in, signed in now, and revokes the one presented, so the new one
+ * replaces it here as a refresh's does.
+ *
+ * An account that signs in only through single sign-on has no passkey to ask:
+ * the options answer 409 NO_PASSKEY, and that person signs in again through
+ * their provider instead. A passkey that fails is 400 REAUTH_FAILED, never a
+ * 401, so the session in hand survives it.
+ */
+export async function reauthenticate(): Promise<void> {
+	const [{ startAuthentication }, { post }] = await Promise.all([
+		import("@simplewebauthn/browser"),
+		import("@/shared/api"),
+	]);
+	const { options } = await post<LoginOptions>("/api/account/reauth/options");
+	const credential = await startAuthentication({ optionsJSON: options });
+	const { token } = await post<VerifyResponse>("/api/account/reauth/verify", { credential });
+	setSessionToken(token);
+}
+
+/**
+ * End every sign-in of this account, this one included, and revoke its
+ * assistant tokens unless `keepAssistants` (docs/account-controls.md). Paired
+ * devices stay paired. The API has already ended this session when it answers,
+ * so there is no logout to send: the local state goes, and the caller leaves.
+ * Answers how many assistant tokens were revoked.
+ */
+export async function signOutEverywhere(keepAssistants: boolean): Promise<number> {
+	const { post } = await import("@/shared/api");
+	const { assistant_tokens_revoked } = await post<{ assistant_tokens_revoked: number }>(
+		"/api/account/sign-out-everywhere",
+		{ keep_assistants: keepAssistants },
+	);
+	clearSessionToken();
+	return assistant_tokens_revoked;
 }
 
 // Credential Management (authed endpoints — use centralized client)

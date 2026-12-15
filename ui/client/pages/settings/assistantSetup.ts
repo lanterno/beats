@@ -18,3 +18,19 @@ export function mcpServerUrl(api: string, tz: string): string {
 export function claudeCodeCommand(url: string, token: string): string {
 	return `claude mcp add --transport http lifepete "${url}" --header "Authorization: Bearer ${token}"`;
 }
+
+/**
+ * When a token just made stops working, in the terms of the list beside it:
+ * UTC days, so the two never name different dates for one token. The
+ * lifetime's last day, with `orIdle` when the 90 days' idle rule could end it
+ * sooner, which it can only under a longer lifetime. Null from an API older
+ * than lifetimes, which sends neither date: the SPA and the API ship apart.
+ */
+export function tokenEnd(made: {
+	expires_at?: string | null;
+	expires_on?: string | null;
+}): { day: string; orIdle: boolean } | null {
+	const lifetimeEnds = made.expires_at?.slice(0, 10);
+	if (!lifetimeEnds || !made.expires_on) return null;
+	return { day: lifetimeEnds, orIdle: made.expires_on < lifetimeEnds };
+}

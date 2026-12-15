@@ -35,7 +35,11 @@ export interface paths {
         put?: never;
         /**
          * Add Credential Start
-         * @description Start adding a passkey to the signed-in account.
+         * @description Start adding a passkey to the signed-in account. Refused with 403
+         *     REAUTH_REQUIRED unless the session signed in within the last ten minutes:
+         *     the passkey signs in long after the session ends, and would pass the
+         *     fresh sign-in every other such route asks for. Only the start is gated;
+         *     the ceremony's challenge lasts five minutes, which bounds the finish.
          */
         post: operations["add_credential_start_api_account_credentials_start_post"];
         delete?: never;
@@ -118,14 +122,16 @@ export interface paths {
         };
         /**
          * List Mcp Tokens
-         * @description The account's tokens, oldest first, with when each was last used.
+         * @description The account's tokens that still work, oldest first, with when each
+         *     was last used and when it stops working.
          */
         get: operations["list_mcp_tokens_api_account_mcp_tokens_get"];
         put?: never;
         /**
          * Create Mcp Token
          * @description Make a token for one assistant. The response is the only place the
-         *     token is ever shown.
+         *     token is ever shown. Refused with 403 REAUTH_REQUIRED unless the session
+         *     signed in within the last ten minutes.
          */
         post: operations["create_mcp_token_api_account_mcp_tokens_post"];
         delete?: never;
@@ -175,6 +181,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/reauth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reauth Options
+         * @description Options for an assertion by one of the account's own passkeys. 409
+         *     NO_PASSKEY for an account that has none.
+         */
+        post: operations["reauth_options_api_account_reauth_options_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/reauth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reauth Verify
+         * @description Check the assertion and answer a session token for the same account
+         *     and the same sign-in, signed in now; the token presented is revoked, as a
+         *     refresh revokes it. A failed check is 400 REAUTH_FAILED, never 401: the
+         *     session it was made in is still good.
+         */
+        post: operations["reauth_verify_api_account_reauth_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/refresh": {
         parameters: {
             query?: never;
@@ -189,6 +239,36 @@ export interface paths {
          * @description Exchange a valid session token for a new one.
          */
         post: operations["refresh_token_api_account_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/sign-out-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Out Everywhere
+         * @description End every sign-in of this account, this one included, and revoke
+         *     every assistant token unless `keep_assistants` (docs/account-controls.md
+         *     § Sign-out everywhere, and auth_time; the operator's command does the
+         *     same, always with the tokens). Paired devices stay paired.
+         *
+         *     The cut on the account ends both; the tokens it ends are also deleted
+         *     here, so they stop at once on every instance and leave the Settings list.
+         *     The sessions stop at once on this instance, whose cached account entry is
+         *     dropped here; another instance reads the new cut when its entry expires,
+         *     within `account_access.TTL_SECONDS`, the same bound every sign-out
+         *     everywhere has had.
+         */
+        post: operations["sign_out_everywhere_api_account_sign_out_everywhere_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -232,6 +312,8 @@ export interface paths {
          * @description Begin linking an identity at a provider to this account.
          *
          *     Finished by `POST /api/auth/sso/complete`, sent with this same session.
+         *     Refused with 403 REAUTH_REQUIRED unless the session signed in within the
+         *     last ten minutes: a linked identity signs in long after the session ends.
          */
         post: operations["start_link_api_account_sso__provider_id__link_post"];
         delete?: never;
@@ -5791,6 +5873,12 @@ export interface components {
         };
         /** McpTokenCreate */
         McpTokenCreate: {
+            /**
+             * Lifetime Days
+             * @default 90
+             * @enum {integer}
+             */
+            lifetime_days: 30 | 90 | 365;
             /** Name */
             name: string;
         };
@@ -5801,6 +5889,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
             /** Id */
             id: string;
             /** Last Used On */
@@ -5817,6 +5915,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
             /** Id */
             id: string;
             /** Last Used On */
@@ -6577,6 +6685,27 @@ export interface components {
             /** Rate Minor */
             rate_minor: number;
         };
+        /** ReauthOptionsResponse */
+        ReauthOptionsResponse: {
+            /** Options */
+            options: {
+                [key: string]: unknown;
+            };
+        };
+        /** ReauthVerifyRequest */
+        ReauthVerifyRequest: {
+            /** Credential */
+            credential: {
+                [key: string]: unknown;
+            };
+        };
+        /** ReauthVerifyResponse */
+        ReauthVerifyResponse: {
+            /** Token */
+            token: string;
+            /** Verified */
+            verified: boolean;
+        };
         /**
          * RecentDriftResponse
          * @description Drift events recent enough to be worth notifying the user about.
@@ -6959,6 +7088,19 @@ export interface components {
             score: number;
             /** Week Of */
             week_of: string;
+        };
+        /** SignOutEverywhereRequest */
+        SignOutEverywhereRequest: {
+            /**
+             * Keep Assistants
+             * @default false
+             */
+            keep_assistants: boolean;
+        };
+        /** SignOutEverywhereResponse */
+        SignOutEverywhereResponse: {
+            /** Assistant Tokens Revoked */
+            assistant_tokens_revoked: number;
         };
         /** SignalSummaryResponse */
         SignalSummaryResponse: {
@@ -7663,6 +7805,59 @@ export interface operations {
             };
         };
     };
+    reauth_options_api_account_reauth_options_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthOptionsResponse"];
+                };
+            };
+        };
+    };
+    reauth_verify_api_account_reauth_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReauthVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     refresh_token_api_account_refresh_post: {
         parameters: {
             query?: never;
@@ -7679,6 +7874,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshResponse"];
+                };
+            };
+        };
+    };
+    sign_out_everywhere_api_account_sign_out_everywhere_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOutEverywhereRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignOutEverywhereResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
