@@ -33,13 +33,20 @@ def _bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}", **ACCEPT}
 
 
-def _rpc(client, headers, method: str, params: dict | None = None, tz: str | None = None):
-    """One JSON-RPC request, as a 2025-11-25 client sends it after its
+def _rpc(
+    client,
+    headers,
+    method: str,
+    params: dict | None = None,
+    tz: str | None = None,
+    revision: str = "2025-11-25",
+):
+    """One JSON-RPC request, as a client of that revision sends it after its
     handshake: the server is stateless, so no session id is needed."""
     return client.post(
         "/api/mcp" + (f"?tz={tz}" if tz else ""),
         json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
-        headers={**headers, "MCP-Protocol-Version": "2025-11-25"},
+        headers={**headers, "MCP-Protocol-Version": revision},
     )
 
 

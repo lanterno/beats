@@ -41,7 +41,7 @@ from mcp.server.caching import CacheHint
 from mcp.server.lowlevel.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.shared.exceptions import MCPError
-from mcp_types.version import MODERN_PROTOCOL_VERSIONS
+from mcp_types.version import MODERN_PROTOCOL_VERSIONS, is_version_at_least
 from starlette.types import Receive, Scope, Send
 
 from beats.api.dependencies import TimezoneDep
@@ -53,13 +53,8 @@ from beats.brand import APP_NAME, ASSISTANT_NAME
 from beats.coach.assistant_prompts import PROMPTS
 from beats.coach.reach import build_billing, build_notes, build_requests, build_timer_service
 from beats.coach.reads.base import ToOpen
-from beats.coach.resources import (
-    TEMPLATES,
-    ResourceNotFound,
-    ResourceUnreadable,
-    list_resources,
-    read_resource,
-)
+from beats.coach.resources import TEMPLATES, list_resources, read_resource
+from beats.coach.timesheets import Listed, ResourceNotFound, ResourceUnreadable
 from beats.coach.tools import (
     Tool,
     ToolContext,
@@ -242,6 +237,18 @@ def _said(text: str, *, is_error: bool = False) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(text=text)], is_error=is_error)
 
 
+def _offered(one: Listed) -> dict[str, Any]:
+    """A resource as a client is shown it, the same in the list and in the
+    link from a tool's answer."""
+    return {
+        "uri": one.uri,
+        "name": one.name,
+        "title": one.title,
+        "description": one.resource.description,
+        "mime_type": one.resource.mime_type,
+    }
+
+
 THE_PAGE = "approval"
 """The key of the one thing a tool ever asks a client for."""
 
@@ -308,8 +315,14 @@ async def _call_tool(
     # be: the text has it, for the person to follow.
     if page and first and page.url.startswith("https://") and _opens_links(ctx):
         return _open_first(page)
+    # The revision that brought the link: a client of an older one knows no such
+    # block, and could refuse the whole answer for it.
+    links = answer.links if is_version_at_least(ctx.protocol_version, "2025-06-18") else ()
     return types.CallToolResult(
-        content=[types.TextContent(text=answer.text)],
+        content=[
+            types.TextContent(text=answer.text),
+            *(types.ResourceLink(**_offered(one)) for one in links),
+        ],
         structured_content=answer.data.model_dump(mode="json"),
     )
 
@@ -323,18 +336,7 @@ async def _list_resources(
     except Exception:
         logger.exception("MCP resources could not be listed")
         raise MCPError(types.INTERNAL_ERROR, COULD_NOT_ANSWER) from None
-    return types.ListResourcesResult(
-        resources=[
-            types.Resource(
-                uri=one.uri,
-                name=one.name,
-                title=one.title,
-                description=one.resource.description,
-                mime_type=one.resource.mime_type,
-            )
-            for one in listed
-        ]
-    )
+    return types.ListResourcesResult(resources=[types.Resource(**_offered(one)) for one in listed])
 
 
 async def _list_resource_templates(

@@ -10,6 +10,7 @@ import io
 import re
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
@@ -24,6 +25,7 @@ from api_helpers import (
 )
 from beats.coach.assistant_prompts import PROMPTS
 from beats.coach.reads.base import ToolContext
+from beats.coach.reads.weeks import GET_LEDGER
 from beats.coach.resources import PROJECTS_LISTED, list_resources
 from beats.coach.tools import tools_for
 from beats.coach_fakes import ZURICH, _fake_coach_repos
@@ -71,6 +73,18 @@ def _weekdays(month: date) -> list[date]:
     return [d for d in (month + timedelta(days=n) for n in range(28)) if d.weekday() < 5]
 
 
+def _job_since(first_day: date, **contract) -> Project:
+    term = {"effective_from": first_day, "schedule_type": "full_time", "full_time_hours": 40}
+    return Project.model_validate(
+        {
+            "id": "job",
+            "name": "Job",
+            "kind": "day_job",
+            "contract": {"terms": [term], **contract},
+        }
+    )
+
+
 class TestTheList:
     def test_it_is_the_persons_own_with_names_in_titles_only(
         self, client, auth_headers, other_auth_headers, assistant
@@ -107,21 +121,8 @@ class TestTheList:
     async def test_a_day_job_is_listed_however_many_projects_there_are(self):
         # The 1st of a month: this month has no finished day, so no timesheet.
         now = datetime(2026, 6, 1, 12, tzinfo=ZURICH)
-        contract = {
-            "terms": [
-                {
-                    "effective_from": date(2026, 1, 5),
-                    "schedule_type": "full_time",
-                    "full_time_hours": 40,
-                }
-            ]
-        }
         projects = [Project(id=f"side{n}", name=f"Side {n}") for n in range(PROJECTS_LISTED)]
-        projects.append(
-            Project.model_validate(
-                {"id": "job", "name": "Job", "kind": "day_job", "contract": contract}
-            )
-        )
+        projects.append(_job_since(date(2026, 1, 5)))
         ctx = ToolContext(_fake_coach_repos(projects=projects), projects, ZURICH, now)
 
         names = [one.name for one in await list_resources(ctx)]
@@ -196,6 +197,59 @@ class TestReading:
         assert rows == page
         for kept_back in ("sick", "vacation", "knee", "Founders"):
             assert kept_back not in sheet["text"]
+
+
+class TestTheLedgersLink:
+    """`get_ledger` points at the day job's timesheet, beside the same text and
+    figures as ever."""
+
+    def test_a_limited_token_gets_it_for_a_project_it_was_given(self, client, auth_headers):
+        job = _day_job(client, auth_headers)
+        kept_back = _day_job(client, auth_headers)
+        limited = _bearer(_mint(client, auth_headers, project_ids=[job["id"]])["token"])
+
+        given = _call(client, limited, "get_ledger", {"project_name": job["id"]})
+        _, link = given["result"]["content"]
+        assert link["type"] == "resource_link"
+        assert _read(client, limited, link["uri"])["mimeType"] == link["mimeType"]
+
+        refused = _call(client, limited, "get_ledger", {"project_name": kept_back["id"]})
+        assert refused["result"]["isError"]
+        assert [block["type"] for block in refused["result"]["content"]] == ["text"]
+
+    @pytest.mark.parametrize(
+        ("revision", "blocks"),
+        [("2025-03-26", ["text"]), ("2025-06-18", ["text", "resource_link"])],
+    )
+    def test_a_revision_without_links_is_sent_none(
+        self, client, auth_headers, assistant, revision, blocks
+    ):
+        job = _day_job(client, auth_headers)
+        asked = {"name": "get_ledger", "arguments": {"project_name": job["id"]}}
+
+        answer = _rpc(client, assistant, "tools/call", asked, revision=revision).json()
+
+        assert [block["type"] for block in answer["result"]["content"]] == blocks
+
+    @pytest.mark.parametrize(
+        ("contract", "month"),
+        [
+            # On the 1st, the month just over: the new one has no finished day.
+            (_job_since(date(2026, 1, 5)), "2026-05"),
+            (_job_since(date(2026, 6, 1)), None),
+            (_job_since(date(2026, 1, 5), ended_on=date(2026, 4, 30)), None),
+        ],
+        ids=["running", "starts today", "ended before"],
+    )
+    async def test_it_is_of_the_last_finished_days_month(self, contract, month):
+        now = datetime(2026, 6, 1, 12, tzinfo=ZURICH)
+        ctx = ToolContext(_fake_coach_repos(projects=[contract]), [contract], ZURICH, now)
+
+        answer = await GET_LEDGER.answer(ctx, {"project_name": "job"})
+
+        assert answer.data is not None
+        wanted = [f"lifepete://timesheet/job/{month}"] if month else []
+        assert [link.uri for link in answer.links] == wanted
 
 
 class TestNotThere:
@@ -340,6 +394,34 @@ class TestBothRevisions:
             # Nobody else may be shown a kept copy of the person's own.
             assert {listed.cache_scope, *(one.cache_scope for one in read)} == {"private"}
             assert templates.cache_scope == "public"
+
+    @pytest.mark.parametrize(("mode", "revision", "_not_found"), REVISIONS)
+    def test_a_ledger_links_to_its_timesheet(
+        self, client, auth_headers, through_the_client, mode, revision, _not_found
+    ):
+        job = _day_job(client, auth_headers)
+        side = _create_project(client, auth_headers, name="Side", kind="freelance")
+
+        async def ask(assistant):
+            ledger = await assistant.call_tool("get_ledger", {"project_name": job["id"]})
+            other = await assistant.call_tool("get_ledger", {"project_name": side["id"]})
+            listed = await assistant.list_resources()
+            sheet = await assistant.read_resource(ledger.content[-1].uri)
+            return assistant.protocol_version, ledger, other, listed.resources, sheet.contents[0]
+
+        spoken, ledger, other, listed, sheet = through_the_client(mode, ask)
+
+        assert spoken == revision
+        said, link = ledger.content
+        assert (said.type, link.type) == ("text", "resource_link")
+        assert ledger.structured_content["project"]["project_id"] == job["id"]
+        # What the list says of it, and what it leads to.
+        (same,) = [one for one in listed if one.uri == link.uri]
+        assert link.model_dump(exclude={"type"}) == same.model_dump()
+        rows = list(csv.DictReader(io.StringIO(sheet.text)))
+        yesterday = datetime.now(ZoneInfo("Europe/Berlin")).date() - timedelta(days=1)
+        assert yesterday.isoformat() in [row["date"] for row in rows]
+        assert [block.type for block in other.content] == ["text"]
 
     @pytest.mark.parametrize(("mode", "revision", "_not_found"), REVISIONS)
     def test_prompts(self, through_the_client, mode, revision, _not_found):

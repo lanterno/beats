@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, Literal
@@ -26,6 +26,7 @@ from beats.domain.ports import BillingReader
 from beats.domain.utils import UNSEEN, local_dt
 
 if TYPE_CHECKING:
+    from beats.coach.timesheets import Listed
     from beats.coach.writes.base import AssistantWriter
 
 Door = Literal["pete", "mcp"]
@@ -103,11 +104,14 @@ class Answer:
     """One answer in its two forms. `data` is None when the tool has no
     figures to give, because it could not work them out. With `to_open`, a
     client that can open a page for the person is asked to, before it is
-    answered (`api/mcp_server.py`); the text gives the link to every other."""
+    answered (`api/mcp_server.py`); the text gives the link to every other.
+    `links` are resources to read on from the answer, for a client that can:
+    neither the text nor the figures leave anything to them."""
 
     text: str
     data: Reading | None
     to_open: ToOpen | None = None
+    links: tuple[Listed, ...] = ()
 
 
 Handler = Callable[["ToolContext", dict], Awaitable[Answer]]
@@ -149,7 +153,7 @@ class Tool:
         answer = await self.handler(ctx, tool_input)
         if not (ctx.repos.limited and self.reads):
             return answer
-        return Answer(f"{PARTIAL}\n\n{answer.text}", answer.data)
+        return replace(answer, text=f"{PARTIAL}\n\n{answer.text}")
 
     def schema(self) -> dict[str, Any]:
         """The Anthropic tool definition the chat loop sends."""

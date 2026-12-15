@@ -37,6 +37,7 @@ from beats.coach.reads.base import (
 )
 from beats.coach.reads.projects import GOAL_KIND, GoalKind, ProjectRef
 from beats.coach.repos import fmt_hours, fmt_minutes
+from beats.coach.timesheets import timesheet_listed
 from beats.domain.contracts import round_hours
 from beats.domain.exceptions import UnknownHolidayRegion
 from beats.domain.models import (
@@ -267,7 +268,10 @@ async def _get_ledger(ctx: ToolContext, tool_input: dict) -> Answer:
             f"The contract ended on {data.contract_ended_on}"
             + (f" at {describe_balance(final.hours)}." if final is not None else ".")
         )
-    return Answer("\n".join(lines), data)
+    # The month of the last finished day: on the 1st, the one just over, since
+    # the new one has no sheet yet.
+    sheet = timesheet_listed(ctx, project, ctx.today - timedelta(days=1))
+    return Answer("\n".join(lines), data, links=(sheet,) if sheet is not None else ())
 
 
 GET_LEDGER = Tool(
