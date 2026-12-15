@@ -122,11 +122,50 @@ class TestOperatorCommands:
         assert revoked.status_code == 200, revoked.text
         assert mongo.device_registrations.find_one({"device_id": device_id})["revoked"] is True
 
-    def test_sign_out_everywhere_sets_the_cut(self, operator_client, mongo):
+    def test_sign_out_everywhere_sets_the_cut_and_revokes_assistants(self, operator_client, mongo):
+        """The answer to a taken-over account: a token minted by whoever took
+        it must go with the sessions, and the preview says how many will.
+        Only the account is written: the operator's database role may not
+        write `mcp_tokens`, so the tokens stay stored and stop working."""
         user_id = self._user(mongo, "cut@example.test")
+        mongo.mcp_tokens.insert_many(
+            [
+                {
+                    "user_id": user_id,
+                    "name": f"a{n}",
+                    "token_hash": f"{user_id}-{n}",
+                    "created_at": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
+                }
+                for n in range(2)
+            ]
+        )
+        # Never used in the 90 days since it was made: no way in, so not
+        # counted, though nothing has met it to delete it yet.
+        made = datetime.now(UTC) - timedelta(days=100)
+        mongo.mcp_tokens.insert_one(
+            {
+                "user_id": user_id,
+                "name": "idle",
+                "token_hash": f"{user_id}-idle",
+                "created_at": made.isoformat(),
+                "expires_at": made + timedelta(days=365),
+            }
+        )
+        preview = self._run(
+            operator_client, "account.sign_out_everywhere/preview", {"user_id": user_id}
+        )
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["before"]["assistant_tokens"] == 2
+        assert mongo.mcp_tokens.count_documents({"user_id": user_id}) == 3
+
         resp = self._run(operator_client, "account.sign_out_everywhere", {"user_id": user_id})
         assert resp.status_code == 200
         assert mongo.users.find_one({"_id": ObjectId(user_id)})["sessions_valid_after"]
+        assert mongo.mcp_tokens.count_documents({"user_id": user_id}) == 3
+        assert resp.json()["before"]["assistant_tokens"] == 2
+        assert resp.json()["after"]["assistant_tokens"] == 0
+        account = operator_client.get(f"/api/operator/accounts/{user_id}").json()
+        assert account["assistant_tokens"] == []
 
     def test_suspend_refuses_the_erasure_kind(self, operator_client, mongo):
         """An erasure-kind suspension minted here would falsely promise a

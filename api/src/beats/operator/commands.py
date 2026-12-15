@@ -27,7 +27,11 @@ from beats.domain.exceptions import DomainException
 from beats.domain.models import AccountLimits, SuspensionKind
 from beats.domain.organisations import OrganisationService
 from beats.infrastructure.operator_store import MongoPlatformControlsStore
-from beats.infrastructure.repositories import MongoDeviceRegistrationRepository
+from beats.infrastructure.repositories import (
+    MCP_TOKEN_DATE_FIELDS,
+    MongoDeviceRegistrationRepository,
+    mcp_token_works,
+)
 from beats.operator.deploy_freeze import DeployFreeze, Freeze, FreezeUnavailable
 from beats.operator.erasure_requests import CloseErasureRequest, LogErasureRequest
 from beats.operator.ids import DocumentId
@@ -215,12 +219,36 @@ class UnsuspendAccount(_AccountCommand):
         return await _suspension_state(ctx, args.user_id)
 
 
+async def _live_assistant_tokens(ctx: CommandContext, user_id: str) -> int:
+    """The account's assistant tokens that still work: one past its idle
+    deadline, or ended by a sign-out everywhere, is stored until something
+    meets it, and is no way in."""
+    now = datetime.now(UTC)
+    user = await ctx.accounts.find(user_id)
+    cut = user.assistants_valid_after if user else None
+    rows = ctx.db.mcp_tokens.find({"user_id": user_id}, projection=MCP_TOKEN_DATE_FIELDS)
+    return sum([1 async for t in rows if mcp_token_works(t, now, cut)])
+
+
 class SignOutEverywhere(_AccountCommand):
+    """The answer to a taken-over account: every session ends and every
+    assistant token is revoked, with no choice to keep them, since a token
+    minted by whoever took the account would be among them. A cut on the
+    account, never a write to `mcp_tokens`, which the operator's database
+    role does not have; the API refuses and deletes what it ended. Devices stay
+    paired; `device.revoke` ends one. The preview says how many tokens go."""
+
     name = "account.sign_out_everywhere"
+
+    async def describe(self, ctx: CommandContext, args: AccountArgs) -> dict[str, Any]:
+        return {
+            **await _suspension_state(ctx, args.user_id),
+            "assistant_tokens": await _live_assistant_tokens(ctx, args.user_id),
+        }
 
     async def execute(self, ctx: CommandContext, args: AccountArgs) -> dict[str, Any]:
         await ctx.accounts.sign_out_everywhere(args.user_id)
-        return await _suspension_state(ctx, args.user_id)
+        return await self.describe(ctx, args)
 
 
 class SetLimitsArgs(AccountArgs):

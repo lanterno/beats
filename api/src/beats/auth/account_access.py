@@ -45,6 +45,7 @@ class AccountAccess:
     suspended_at: datetime | None = None
     suspended_kind: str | None = None
     sessions_valid_after: datetime | None = None
+    assistants_valid_after: datetime | None = None
     # The `sid` of each sign-in a logout ended whose last token may still be
     # unexpired (auth/session.py, session_id_of).
     ended_sessions: frozenset[str] = frozenset()
@@ -134,6 +135,7 @@ async def lookup(db: AsyncDatabase, user_id: str) -> AccountAccess:
             "suspended_at",
             "suspended_kind",
             "sessions_valid_after",
+            "assistants_valid_after",
             "ended_sessions",
             "last_seen_on",
         ],
@@ -147,6 +149,7 @@ async def lookup(db: AsyncDatabase, user_id: str) -> AccountAccess:
         suspended_at=_as_datetime(doc.get("suspended_at")),
         suspended_kind=doc.get("suspended_kind"),
         sessions_valid_after=_as_datetime(doc.get("sessions_valid_after")),
+        assistants_valid_after=_as_datetime(doc.get("assistants_valid_after")),
         ended_sessions=frozenset(
             e["session_id"]
             for e in doc.get("ended_sessions", [])

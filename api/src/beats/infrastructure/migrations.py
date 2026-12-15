@@ -14,7 +14,8 @@ connect made before that field existed, so rule 4 holds for them too (#404).
 `date_pairing_codes` gives the pairing codes stored with string dates BSON
 dates, so their TTL index can remove them. `mark_entered_adjustments` gives
 every balance adjustment written before `entered_by` existed one, read out of
-the audit log. The reasoning for each is on its function, at the end of the
+the audit log. `date_mcp_tokens` gives every assistant token made before
+lifetimes existed the default one. The reasoning for each is on its function, at the end of the
 module.
 
 The first pass, `migrate_project_kinds`:
@@ -100,7 +101,7 @@ not overwritten.
 
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -108,6 +109,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.domain.models import (
+    MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     Contract,
     ContractTerm,
     GoalType,
@@ -710,3 +712,30 @@ def _audit_instant(value: Any) -> datetime | None:
         except ValueError:
             return None
     return None
+
+
+async def date_mcp_tokens(db: AsyncDatabase) -> int:
+    """Give every assistant token made before lifetimes existed an `expires_at`.
+
+    Such a token never expired (docs/mcp.md). It now gets the default
+    lifetime from the day it was made, as a BSON date, so the TTL index on
+    `expires_at` removes it when that ends; one already past it is removed by
+    the index's next run, and the middleware refuses it before then.
+
+    Idempotent: it acts on tokens without the field and leaves none. A token
+    the revision being replaced makes during the rollout reads the same date
+    from the repository until the next boot stores it.
+    """
+    stamped = 0
+    async for doc in db.mcp_tokens.find(
+        {"expires_at": {"$exists": False}}, projection={"created_at": 1}
+    ):
+        created = _audit_instant(doc.get("created_at")) or datetime.now(UTC)
+        result = await db.mcp_tokens.update_one(
+            {"_id": doc["_id"], "expires_at": {"$exists": False}},
+            {"$set": {"expires_at": created + timedelta(days=MCP_TOKEN_DEFAULT_LIFETIME_DAYS)}},
+        )
+        stamped += result.modified_count
+    if stamped:
+        logger.info("assistant tokens: %d given the default lifetime", stamped)
+    return stamped

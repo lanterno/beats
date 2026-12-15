@@ -218,6 +218,17 @@ def planted(mongo, operator_client):
     mongo.report_links.insert_one(
         {"user_id": user_id, "client_id": str(ObjectId()), "token": f"tok-{SENTINEL}"}
     )
+    # An assistant token's name is the person's words, and its hash is the key.
+    mongo.mcp_tokens.insert_one(
+        {
+            "user_id": user_id,
+            "name": f"Assistant {SENTINEL}",
+            "token_hash": f"hash-{SENTINEL}",
+            "created_at": now.isoformat(),
+            "expires_at": now + timedelta(days=90),
+            "last_used_on": now.date().isoformat(),
+        }
+    )
     mongo.organisations.insert_one(
         {
             "_id": ObjectId(org_id),
@@ -330,6 +341,9 @@ class TestOperatorWall:
         assert account["sso_providers"] == ["idp"]
         assert "github" in account["integrations"]
         assert account["organisations"][0]["organisation_name"] == "Wall Org"
+        (token,) = account["assistant_tokens"]
+        assert set(token) == {"created_at", "last_used_on", "expires_at"}
+        assert token["last_used_on"] is not None
 
         abuse = operator_client.get("/api/operator/abuse").json()
         assert {"domain": "hooks.example.test", "value": 1} in [

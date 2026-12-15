@@ -209,6 +209,106 @@ class TestAccountSuspensionAPI:
         assert isinstance(reg["last_seen"], datetime)
 
 
+class TestSignOutEverywhereAPI:
+    """The person's own sign-out everywhere (docs/account-controls.md): every
+    sign-in ends, the caller's included, and every assistant token goes
+    unless they keep their assistants. Each test has an account of its own,
+    since the cut would end the class's shared session."""
+
+    @pytest.fixture
+    def account(self, mongo):
+        from bson import ObjectId
+
+        from beats.auth.session import SessionManager
+        from beats.settings import settings
+
+        user_id = ObjectId()
+        mongo.users.insert_one({"_id": user_id, "email": f"{user_id}@example.com"})
+        mongo.mcp_tokens.insert_many(
+            [
+                {
+                    "user_id": str(user_id),
+                    "name": name,
+                    "token_hash": f"{user_id}-{name}",
+                    "created_at": datetime.now(UTC).isoformat(),
+                    "expires_at": datetime.now(UTC) + timedelta(days=90),
+                }
+                for name in ("Claude Code", "claude.ai")
+            ]
+        )
+        sm = SessionManager(settings.jwt_secret)
+        signed_in = int(time.time()) - 60
+        return str(user_id), [
+            {"Authorization": f"Bearer {sm.create_session_token(str(user_id), auth_time=t)}"}
+            for t in (signed_in, signed_in - 3600)
+        ]
+
+    def test_every_sign_in_ends_and_every_assistant_with_it(self, client, mongo, account):
+        user_id, (this_one, another) = account
+        resp = client.post("/api/account/sign-out-everywhere", json={}, headers=this_one)
+        assert resp.status_code == 200, resp.text
+        assert resp.json() == {"assistant_tokens_revoked": 2}
+
+        for session in (this_one, another):
+            resp = client.get("/api/account/me", headers=session)
+            assert resp.status_code == 401
+            assert resp.json()["code"] == "INVALID_TOKEN"
+        assert mongo.mcp_tokens.count_documents({"user_id": user_id}) == 0
+
+    def test_a_cut_alone_ends_the_tokens_made_before_it(self, client, mongo, account):
+        """The operator's sign-out writes only the account, since its database
+        role may not write `mcp_tokens`: a token still stored, with months of
+        lifetime left, is refused at the door and deleted there. One made
+        after the cut, by the person signed in again, works."""
+        from bson import ObjectId
+
+        from beats.auth import account_access
+        from beats.auth.mcp_tokens import new_token
+
+        user_id, _ = account
+        cut = datetime.now(UTC) - timedelta(hours=1)
+        mongo.users.update_one(
+            {"_id": ObjectId(user_id)}, {"$set": {"assistants_valid_after": cut.isoformat()}}
+        )
+        account_access.clear()
+
+        def status_of(made: datetime) -> int:
+            token, token_hash = new_token()
+            mongo.mcp_tokens.insert_one(
+                {
+                    "user_id": user_id,
+                    "name": "x",
+                    "token_hash": token_hash,
+                    "created_at": made.isoformat(),
+                    "expires_at": datetime.now(UTC) + timedelta(days=90),
+                }
+            )
+            resp = client.post(
+                "/api/mcp",
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}},
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/json, text/event-stream",
+                    "MCP-Protocol-Version": "2025-11-25",
+                },
+            )
+            kept = mongo.mcp_tokens.count_documents({"token_hash": token_hash})
+            assert kept == (1 if resp.status_code == 200 else 0)
+            return resp.status_code
+
+        assert status_of(cut - timedelta(seconds=1)) == 401
+        assert status_of(cut + timedelta(seconds=1)) == 200
+
+    def test_the_person_may_keep_their_assistants(self, client, mongo, account):
+        user_id, (this_one, another) = account
+        resp = client.post(
+            "/api/account/sign-out-everywhere", json={"keep_assistants": True}, headers=this_one
+        )
+        assert resp.json() == {"assistant_tokens_revoked": 0}
+        assert client.get("/api/account/me", headers=another).status_code == 401
+        assert mongo.mcp_tokens.count_documents({"user_id": user_id}) == 2
+
+
 class TestAccountLimitsAPI:
     """Per-account limits (docs/account-controls.md § Per-account limits): the write
     ceilings off account_limits and the global settings, the coach budget

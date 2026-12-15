@@ -31,6 +31,7 @@ from beats.infrastructure.database_sizes import (
     collection_stats,
     counted_bytes,
 )
+from beats.infrastructure.repositories import MCP_TOKEN_DATE_FIELDS, mcp_token_works
 from beats.operator.growth import database_growth, with_growth
 from beats.operator.reads import (
     ABSENCE_REQUEST_ATTENTION_DAYS,
@@ -46,6 +47,7 @@ from beats.operator.reads import (
     AccountFigure,
     AccountMatch,
     AccountsReport,
+    AssistantTokenSummary,
     AttentionCounts,
     CapacityReport,
     CoachCostDay,
@@ -601,6 +603,7 @@ class MongoOperatorReads:
                 "suspended_kind",
                 "suspended_by",
                 "sessions_valid_after",
+                "assistants_valid_after",
                 "identities.provider",
             ],
         )
@@ -619,6 +622,24 @@ class MongoOperatorReads:
                 {"user_id": user_id},
                 projection=["device_id", "created_at", "last_seen", "revoked"],
             )
+        ]
+
+        # Only the tokens that still work: one past its idle deadline, or
+        # ended by a sign-out everywhere, stays stored until its owner's list
+        # or an assistant next meets it, and an operator reading a takeover
+        # must not count it as a way in.
+        now = datetime.now(UTC)
+        assistants_cut = _as_datetime(doc.get("assistants_valid_after"))
+        assistant_tokens = [
+            AssistantTokenSummary(
+                created_at=_as_datetime(t.get("created_at")),
+                last_used_on=_as_date(t.get("last_used_on")),
+                expires_at=_as_datetime(t.get("expires_at")),
+            )
+            async for t in self._db.mcp_tokens.find(
+                {"user_id": user_id}, projection=MCP_TOKEN_DATE_FIELDS
+            ).sort("created_at", 1)
+            if mcp_token_works(t, now, assistants_cut)
         ]
 
         org_names = {
@@ -681,6 +702,7 @@ class MongoOperatorReads:
                 i.get("provider", "") for i in doc.get("identities", []) if isinstance(i, dict)
             ],
             devices=devices,
+            assistant_tokens=assistant_tokens,
             organisations=memberships,
             projects=projects,
             sessions=sessions,

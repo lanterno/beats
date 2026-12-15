@@ -8,10 +8,14 @@ timezone, and no one else's.
 """
 
 import hashlib
+import secrets
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from bson import ObjectId
 
-from api_helpers import _create_project, _log, _pair_device
+from api_helpers import _create_project, _log, _pair_device, signed_in
 
 ACCEPT = {"Accept": "application/json, text/event-stream"}
 
@@ -23,8 +27,15 @@ def _no_tokens(mongo):
     mongo.mcp_tokens.delete_many({})
 
 
-def _mint(client, headers, name: str = "Claude Code") -> dict:
-    resp = client.post("/api/account/mcp-tokens", json={"name": name}, headers=headers)
+@pytest.fixture
+def auth_headers(auth_info) -> dict[str, str]:
+    """A session signed in just now, since making a token takes a fresh
+    sign-in; conftest's is as old as the class."""
+    return signed_in(auth_info["user_id"])
+
+
+def _mint(client, headers, name: str = "Claude Code", **body) -> dict:
+    resp = client.post("/api/account/mcp-tokens", json={"name": name, **body}, headers=headers)
     assert resp.status_code == 201, resp.text
     return resp.json()
 
@@ -111,6 +122,227 @@ class TestMcpTokensAPI:
         listed = client.get("/api/account/mcp-tokens", headers=auth_headers).json()
         (row,) = [t for t in listed if t["id"] == made["id"]]
         assert row["last_used_on"] is not None
+
+
+class TestMakingATokenTakesAFreshSignIn:
+    def test_a_sign_in_older_than_ten_minutes_is_refused(self, client, auth_info):
+        stale = signed_in(auth_info["user_id"], timedelta(minutes=11))
+        resp = client.post("/api/account/mcp-tokens", json={"name": "x"}, headers=stale)
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "REAUTH_REQUIRED"
+
+        # A refresh keeps the sign-in's time, so it does not make it fresh.
+        refreshed = client.post("/api/account/refresh", headers=stale).json()["token"]
+        resp = client.post(
+            "/api/account/mcp-tokens",
+            json={"name": "x"},
+            headers={"Authorization": f"Bearer {refreshed}"},
+        )
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "REAUTH_REQUIRED"
+
+    @pytest.fixture
+    def cut_elsewhere(self, mongo, auth_info) -> Iterator[None]:
+        """A sign-out everywhere another instance took: the cut written to
+        the account, this instance's cached entry left as it was."""
+        from beats.auth import account_access
+
+        yield
+        mongo.users.update_one(
+            {"_id": ObjectId(auth_info["user_id"])}, {"$unset": {"sessions_valid_after": ""}}
+        )
+        account_access.clear()
+
+    def test_a_sign_out_on_another_instance_stops_a_mint_here(
+        self, client, auth_headers, auth_info, mongo, cut_elsewhere
+    ):
+        """This instance holds the account for up to 30 seconds, so it still
+        lets through a session another instance has just signed out; a token
+        made then would outlive the sign-out that was to revoke every one."""
+        assert client.get("/api/account/me", headers=auth_headers).status_code == 200
+        mongo.users.update_one(
+            {"_id": ObjectId(auth_info["user_id"])},
+            {"$set": {"sessions_valid_after": datetime.now(UTC) + timedelta(seconds=5)}},
+        )
+        resp = client.post("/api/account/mcp-tokens", json={"name": "x"}, headers=auth_headers)
+        assert resp.status_code == 401
+        assert resp.json()["code"] == "INVALID_TOKEN"
+        assert mongo.mcp_tokens.count_documents({}) == 0
+
+    def test_an_account_without_a_passkey_is_sent_to_its_provider(self, client, auth_headers):
+        resp = client.post("/api/account/reauth/options", headers=auth_headers)
+        assert resp.status_code == 409
+        assert resp.json()["code"] == "NO_PASSKEY"
+
+    @pytest.fixture
+    def passkeys(self, mongo, auth_info) -> Iterator[tuple[str, str]]:
+        """One passkey of this account's and one of someone else's."""
+        mine, theirs = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
+        for user_id, credential_id in ((auth_info["user_id"], mine), (str(ObjectId()), theirs)):
+            mongo.credentials.insert_one(
+                {
+                    "user_id": user_id,
+                    "credential_id": credential_id,
+                    "public_key": "pk",
+                    "sign_count": 0,
+                    "created_at": "2026-12-01T00:00:00",
+                }
+            )
+        yield mine, theirs
+        mongo.credentials.delete_many({"credential_id": {"$in": [mine, theirs]}})
+
+    @pytest.fixture
+    def any_signature_passes(self, monkeypatch):
+        """No authenticator signs in a test, so the signature check is told
+        to pass: what is under test is whose passkey may be checked at all,
+        and what the session answered afterwards says."""
+        from beats.auth import webauthn
+
+        class _Verified:
+            new_sign_count = 1
+
+        monkeypatch.setattr(webauthn, "verify_authentication_response", lambda **_: _Verified())
+
+    def test_another_accounts_passkey_is_refused(
+        self, client, auth_info, passkeys, any_signature_passes
+    ):
+        mine, theirs = passkeys
+        stale = signed_in(auth_info["user_id"], timedelta(hours=2))
+        options = client.post("/api/account/reauth/options", headers=stale).json()["options"]
+        assert [c["id"] for c in options["allowCredentials"]] == [mine]
+
+        resp = client.post(
+            "/api/account/reauth/verify", json={"credential": {"id": theirs}}, headers=stale
+        )
+        assert resp.status_code == 400
+        assert resp.json()["code"] == "REAUTH_FAILED"
+        assert "token" not in resp.json()
+
+    def test_a_passkey_of_ones_own_makes_the_session_fresh(
+        self, client, auth_info, passkeys, any_signature_passes
+    ):
+        from beats.auth.session import SessionManager
+        from beats.settings import settings
+
+        mine, _ = passkeys
+        stale = signed_in(auth_info["user_id"], timedelta(hours=2))
+        client.post("/api/account/reauth/options", headers=stale)
+        resp = client.post(
+            "/api/account/reauth/verify", json={"credential": {"id": mine}}, headers=stale
+        )
+        assert resp.status_code == 200, resp.text
+        fresh = resp.json()["token"]
+
+        sm = SessionManager(settings.jwt_secret)
+        old = sm.validate_session_token(stale["Authorization"][7:])
+        new = sm.validate_session_token(fresh)
+        assert old is not None
+        assert new is not None
+        assert new["sub"] == auth_info["user_id"]
+        assert new["sid"] == old["sid"]
+        assert new["auth_time"] > old["auth_time"]
+        fresh_headers = {"Authorization": f"Bearer {fresh}"}
+        _mint(client, fresh_headers)
+
+        # The session it replaces is revoked, as a refresh revokes it; and the
+        # challenge is used once, whatever came of it.
+        assert client.get("/api/account/me", headers=stale).status_code == 401
+        resp = client.post(
+            "/api/account/reauth/verify", json={"credential": {"id": mine}}, headers=fresh_headers
+        )
+        assert resp.json()["code"] == "REAUTH_FAILED"
+
+
+class TestTokenLifetimes:
+    def test_a_token_lasts_the_lifetime_chosen_and_never_forever(self, client, auth_headers):
+        made = _mint(client, auth_headers, lifetime_days=30)
+        expires_at = datetime.fromisoformat(made["expires_at"])
+        assert abs(expires_at - (datetime.now(UTC) + timedelta(days=30))) < timedelta(minutes=1)
+        assert made["expires_on"] == expires_at.date().isoformat()
+
+        default = _mint(client, auth_headers)
+        default_ends = datetime.fromisoformat(default["expires_at"])
+        assert abs(default_ends - (datetime.now(UTC) + timedelta(days=90))) < timedelta(minutes=1)
+        for never in (0, None, 3650):
+            resp = client.post(
+                "/api/account/mcp-tokens",
+                json={"name": "x", "lifetime_days": never},
+                headers=auth_headers,
+            )
+            assert resp.status_code == 422
+
+    def test_an_idle_token_ends_sooner_than_its_lifetime(self, client, auth_headers, mongo):
+        made = _mint(client, auth_headers, lifetime_days=365)
+        last_used = datetime.now(UTC).date() - timedelta(days=10)
+        mongo.mcp_tokens.update_one(
+            {"_id": ObjectId(made["id"])}, {"$set": {"last_used_on": last_used.isoformat()}}
+        )
+        (row,) = client.get("/api/account/mcp-tokens", headers=auth_headers).json()
+        assert row["expires_on"] == (last_used + timedelta(days=90)).isoformat()
+
+    @pytest.mark.parametrize(
+        "lapse",
+        [
+            {"expires_at": datetime.now(UTC) - timedelta(seconds=1)},
+            {"last_used_on": (datetime.now(UTC).date() - timedelta(days=90)).isoformat()},
+        ],
+        ids=["lifetime over", "unused for 90 days"],
+    )
+    def test_a_lapsed_token_is_refused_and_gone(self, client, auth_headers, mongo, lapse):
+        made = _mint(client, auth_headers)
+        mongo.mcp_tokens.update_one({"_id": ObjectId(made["id"])}, {"$set": lapse})
+
+        resp = _rpc(client, _bearer(made["token"]), "tools/list")
+        assert resp.status_code == 401
+        assert resp.json()["code"] == "INVALID_TOKEN"
+        assert "expired" in resp.json()["detail"]
+        assert mongo.mcp_tokens.find_one({"_id": ObjectId(made["id"])}) is None
+
+    def test_a_token_never_used_lapses_90_days_after_it_was_made(
+        self, client, auth_headers, auth_info, mongo
+    ):
+        """Never presented, so the middleware never deletes it: the list must
+        not show it, nor count it against the ceiling."""
+        made_on = datetime.now(UTC) - timedelta(days=91)
+        mongo.mcp_tokens.insert_one(
+            {
+                "user_id": auth_info["user_id"],
+                "name": "forgotten",
+                "token_hash": "h-forgotten",
+                "created_at": made_on.isoformat(),
+                "expires_at": made_on + timedelta(days=365),
+            }
+        )
+        assert client.get("/api/account/mcp-tokens", headers=auth_headers).json() == []
+        assert mongo.mcp_tokens.count_documents({}) == 0
+
+
+class TestTokenFormat:
+    def test_a_new_token_carries_a_checksum(self, client, auth_headers):
+        from beats.auth.mcp_tokens import is_well_formed
+
+        token = _mint(client, auth_headers)["token"]
+        assert is_well_formed(token)
+        position = 20
+        changed = "A" if token[position] != "A" else "B"
+        assert not is_well_formed(token[:position] + changed + token[position + 1 :])
+        assert not is_well_formed(token[:-1])
+
+    def test_a_token_made_before_the_checksum_still_works(self, client, auth_info, mongo):
+        from beats.auth.mcp_tokens import is_well_formed
+
+        old = "lpm_" + secrets.token_urlsafe(32)
+        assert not is_well_formed(old)
+        mongo.mcp_tokens.insert_one(
+            {
+                "user_id": auth_info["user_id"],
+                "name": "older",
+                "token_hash": hashlib.sha256(old.encode()).hexdigest(),
+                "created_at": datetime.now(UTC).isoformat(),
+                "expires_at": datetime.now(UTC) + timedelta(days=90),
+            }
+        )
+        assert _rpc(client, _bearer(old), "tools/list").status_code == 200
 
 
 class TestMcpTokenWall:

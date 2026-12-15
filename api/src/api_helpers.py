@@ -256,3 +256,16 @@ def arriving_from(client, address: str) -> Generator:
         yield client
     finally:
         transport.client = was
+
+
+def signed_in(user_id: str, ago: timedelta = timedelta()) -> dict[str, str]:
+    """Headers for a session of `user_id` signed in `ago`: the routes that
+    hand out a lasting credential take a sign-in from the last ten minutes
+    (`beats/api/fresh_sign_in.py`), and conftest's is as old as the class."""
+    from beats.auth.session import SessionManager
+    from beats.settings import settings
+
+    token = SessionManager(settings.jwt_secret).create_session_token(
+        user_id, "test@example.com", auth_time=int(time.time() - ago.total_seconds())
+    )
+    return {"Authorization": f"Bearer {token}"}

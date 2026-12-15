@@ -40,6 +40,9 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # An outside assistant's token is found by its hash on every MCP call.
     await db.mcp_tokens.create_index("token_hash", unique=True)
     await db.mcp_tokens.create_index("user_id")
+    # Gone once its lifetime ends. The middleware refuses it from that instant
+    # too, since the TTL monitor runs once a minute.
+    await db.mcp_tokens.create_index("expires_at", expireAfterSeconds=0)
     await db.flow_windows.create_index([("user_id", 1), ("window_start", -1)])
     await db.signal_summaries.create_index(
         [("user_id", 1), ("device_id", 1), ("hour", 1)], unique=True

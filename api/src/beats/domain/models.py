@@ -166,6 +166,12 @@ class User(TzNormalizedModel):
     # than this is refused. One field — no token list to share between
     # instances.
     sessions_valid_after: datetime | None = None
+    # The same cut for the account's assistant tokens (docs/mcp.md): one made
+    # at or before this is refused. Apart from the sessions' because the
+    # person may keep their assistants; on the account because one write then
+    # ends both, and the operator's database role may write this collection
+    # and not `mcp_tokens`.
+    assistants_valid_after: datetime | None = None
 
     # The day (UTC) a request last carried this account's credential. A
     # date, not a time: a session's times are the account's own business,
@@ -575,8 +581,15 @@ class McpToken(BaseModel):
 
     Only the SHA-256 of the token is kept; the token itself is shown once,
     when it is made. It reaches `/api/mcp` and nothing else, and revoking it
-    deletes it. `last_used_on` is a date, not a time, as `User.last_seen_on`
-    is: when an assistant read is the person's business.
+    deletes it; a sign-out everywhere ends it (`revoked_by`). `last_used_on`
+    is a date, not a time, as `User.last_seen_on` is: when an assistant read
+    is the person's business.
+
+    `expires_at` is the end of the lifetime chosen when it was made, stored as
+    a BSON date so the collection's TTL index removes the token after it. A
+    token no assistant has presented for `MCP_TOKEN_IDLE_DAYS` lapses sooner.
+    Whichever comes first is `ends_at`, the one rule the middleware, the
+    Settings list and the back office all read.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -586,7 +599,42 @@ class McpToken(BaseModel):
     name: str
     token_hash: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    expires_at: datetime
     last_used_on: date_type | None = None
+
+    def idle_deadline(self) -> datetime:
+        """The start of the UTC day `MCP_TOKEN_IDLE_DAYS` after the token was
+        last used, or after it was made if it never was."""
+        last_day = self.last_used_on or self.created_at.astimezone(UTC).date()
+        return datetime.combine(
+            last_day + timedelta(days=MCP_TOKEN_IDLE_DAYS), datetime.min.time(), tzinfo=UTC
+        )
+
+    def ends_at(self) -> datetime:
+        """When the token stops working: its lifetime's end or its idle
+        deadline, whichever comes first."""
+        return min(self.expires_at, self.idle_deadline())
+
+    def has_lapsed(self, now: datetime) -> bool:
+        return now >= self.ends_at()
+
+    def revoked_by(self, cut: datetime | None) -> bool:
+        """Whether a sign-out everywhere (`User.assistants_valid_after`)
+        ended this token."""
+        return cut is not None and self.created_at <= cut
+
+
+MCP_TOKEN_LIFETIME_DAYS = (30, 90, 365)
+"""The lifetimes a person may choose for an assistant token. No "never": a
+pasted token leaks."""
+
+MCP_TOKEN_DEFAULT_LIFETIME_DAYS = 90
+"""A token's lifetime when none is chosen, and the one a token made before
+lifetimes existed was given (`migrations.date_mcp_tokens`)."""
+
+MCP_TOKEN_IDLE_DAYS = 90
+"""A token no assistant has presented for this many days is refused and
+deleted: nobody would miss it, and a forgotten token is the one that leaks."""
 
 
 class GitHubIntegration(BaseModel):

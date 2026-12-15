@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from api_helpers import arriving_from
+from api_helpers import arriving_from, signed_in
 
 
 class TestOAuthIntegrationRouters:
@@ -490,6 +490,15 @@ class TestSSOAPI:
         resp = self._round_trip(client, self.open_idp, headers=auth_info["headers"])
         assert resp.status_code == 409
         assert resp.json()["code"] == "SSO_ALREADY_LINKED"
+
+    def test_linking_takes_a_fresh_sign_in(self, client, auth_info, mongo):
+        """A linked identity signs in long after the session that linked it,
+        so a stale session may not link one of its own."""
+        stale = signed_in(auth_info["user_id"], timedelta(minutes=11))
+        resp = client.post("/api/account/sso/open/link", headers=stale)
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "REAUTH_REQUIRED"
+        assert mongo.sso_flows.count_documents({}) == 0
 
     def test_linking_needs_a_session(self, client):
         assert client.post("/api/account/sso/open/link").status_code == 401

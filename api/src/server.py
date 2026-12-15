@@ -63,6 +63,7 @@ from beats.domain.exceptions import DomainException
 from beats.infrastructure.database import Database, ensure_indexes
 from beats.infrastructure.migrations import (
     clear_personal_goal_on_day_jobs,
+    date_mcp_tokens,
     date_pairing_codes,
     drop_erased_invitees_invites,
     mark_connected_assignments,
@@ -208,6 +209,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # never replaces the member's own; read the employer's out of the audit
     # log and write the rest down as the member's.
     await mark_entered_adjustments(Database.get_db())
+    # An assistant token made before lifetimes never expired; it gets the
+    # default one, counted from the day it was made.
+    await date_mcp_tokens(Database.get_db())
     await ensure_mutation_log_indexes()
     # The MCP server's transport (docs/mcp.md), for as long as the app runs.
     async with mcp_sessions(app):
@@ -278,8 +282,23 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 detail="Invalid or revoked assistant token",
                 code="INVALID_TOKEN",
             )
+        # Its lifetime over, or unused too long (`McpToken.ends_at`). Checked
+        # here as well as by the TTL index, which runs once a minute and knows
+        # nothing of idleness; deleted, so the Settings list agrees.
+        now = datetime.now(UTC)
+        if stored.has_lapsed(now):
+            await repo.delete(stored.id, stored.user_id)
+            return error_envelope(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="This assistant token has expired. Make a new one in Settings.",
+                code="INVALID_TOKEN",
+            )
         access = await account_access.resolve(db, stored.user_id)
-        if not access.exists:
+        ended = access.exists and stored.revoked_by(access.assistants_valid_after)
+        if ended:
+            # A sign-out everywhere ended it; deleted, so nothing lists it.
+            await repo.delete(stored.id, stored.user_id)
+        if ended or not access.exists:
             return error_envelope(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or revoked assistant token",
@@ -297,7 +316,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 detail="An assistant token reaches the MCP server only",
                 code="MCP_PATH_FORBIDDEN",
             )
-        await repo.stamp_used(stored.id, datetime.now(UTC).date())
+        await repo.stamp_used(stored.id, now.date())
         await self._stamp_last_seen(stored.user_id, access)
         await platform_controls.resolve(db)
         request.state.user_id = stored.user_id
@@ -375,6 +394,12 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 # rate-limit callables find them in the process.
                 await platform_controls.resolve(Database.get_db())
                 request.state.user_id = user_id
+                # When this session's sign-in happened, for the routes that
+                # want a fresh one (making an assistant token), and which
+                # sign-in it is. Only this branch sets them: a device or an
+                # assistant token has no sign-in to be fresh.
+                request.state.auth_time = payload["auth_time"]
+                request.state.session_id = session_id_of(payload)
                 return await call_next(request)
 
             # Try device token

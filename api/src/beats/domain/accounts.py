@@ -1,8 +1,9 @@
 """Rules on the account itself: suspension and sign-out everywhere.
 
-Driven by `api/scripts/suspend_account.py` and by the control plane's
-`account.*` commands (docs/backoffice.md § Commands), so the rule never
-lives in two places.
+Driven by `api/scripts/suspend_account.py`, by the control plane's
+`account.*` commands (docs/backoffice.md § Commands) and, for sign-out
+everywhere, by the person in Settings (`POST /api/account/sign-out-everywhere`),
+so the rule never lives in two places.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -120,10 +121,17 @@ class AccountService:
             raise RuntimeError("AccountService was built without a limits store")
         return await self._limits.clear(user_id)
 
-    async def sign_out_everywhere(self, user_id: str) -> User:
+    async def sign_out_everywhere(self, user_id: str, *, keep_assistants: bool = False) -> User:
         """End every session: a token whose sign-in is older than this moment
-        is refused from here on. Devices are untouched — revocation ends one
-        device, suspension ends both."""
+        is refused from here on, the caller's own included. Every assistant
+        token made until now is refused too, unless the person chose to keep
+        their assistants connected; the operator's sign-out, the answer to a
+        taken-over account, never keeps them. Both cuts are one write, so a
+        sign-out is never half done. Devices are untouched — revocation ends
+        one device, suspension ends both."""
         user = await self._get(user_id)
-        user.sessions_valid_after = datetime.now(UTC)
+        now = datetime.now(UTC)
+        user.sessions_valid_after = now
+        if not keep_assistants:
+            user.assistants_valid_after = now
         return await self._users.update(user)

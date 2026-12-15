@@ -12,7 +12,7 @@ hold exactly one document per user.
 """
 
 from collections.abc import Iterable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, Protocol
 
 from bson import ObjectId
@@ -21,6 +21,7 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
 from beats.domain.models import (
+    MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     CalendarIntegration,
     DeviceRegistration,
     FitbitIntegration,
@@ -503,9 +504,46 @@ class McpTokenRepository(Protocol):
     async def create(self, token: McpToken) -> McpToken: ...
     async def get_by_hash(self, token_hash: str) -> McpToken | None: ...
     async def list_by_user(self, user_id: str) -> list[McpToken]: ...
-    async def count_by_user(self, user_id: str) -> int: ...
     async def delete(self, token_id: str, user_id: str) -> bool: ...
+    async def delete_for_user(self, user_id: str) -> int: ...
     async def stamp_used(self, token_id: str, today: date) -> None: ...
+
+
+def _aware(value: object) -> datetime | None:
+    """A stored instant as an aware datetime: `created_at` is the model's
+    JSON form (an ISO string), `expires_at` a BSON date, read back naive."""
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+    return None
+
+
+def mcp_token_from_document(doc: dict[str, Any]) -> McpToken:
+    """A stored `mcp_tokens` row as the model, whose `ends_at` says when it
+    stops working; the operator's reads build it too, so a token past its
+    end reads as gone there as it does in Settings."""
+    data = serialize_from_document(doc)
+    created_at = _aware(data.get("created_at")) or datetime.now(UTC)
+    # A token without `expires_at` was made by the revision before
+    # lifetimes, during the rollout that brought them; the next boot's
+    # `date_mcp_tokens` stores the same date this reads.
+    expires_at = _aware(data.get("expires_at")) or created_at + timedelta(
+        days=MCP_TOKEN_DEFAULT_LIFETIME_DAYS
+    )
+    return McpToken.model_validate({**data, "created_at": created_at, "expires_at": expires_at})
+
+
+MCP_TOKEN_DATE_FIELDS = ["user_id", "created_at", "last_used_on", "expires_at"]
+"""What `mcp_token_works` reads: a token's dates, never its name or hash."""
+
+
+def mcp_token_works(doc: dict[str, Any], now: datetime, cut: datetime | None) -> bool:
+    """Whether a stored token is still a way in: neither lapsed nor ended by
+    a sign-out everywhere (`cut`, `User.assistants_valid_after`). From a row
+    read with `MCP_TOKEN_DATE_FIELDS` only, as the operator's reads do."""
+    token = mcp_token_from_document({**doc, "name": "", "token_hash": ""})
+    return not token.has_lapsed(now) and not token.revoked_by(cut)
 
 
 class MongoMcpTokenRepository(McpTokenRepository):
@@ -518,10 +556,13 @@ class MongoMcpTokenRepository(McpTokenRepository):
 
     @staticmethod
     def _model(doc: dict[str, Any]) -> McpToken:
-        return McpToken(**serialize_from_document(doc))
+        return mcp_token_from_document(doc)
 
     async def create(self, token: McpToken) -> McpToken:
         data = serialize_to_document(token.model_dump(mode="json", exclude_none=True))
+        # A BSON date, not the JSON form's string: the TTL index acts on
+        # dates only (the bug `date_pairing_codes` mended for pairing codes).
+        data["expires_at"] = token.expires_at
         result = await self.collection.insert_one(data)
         return self._model({**data, "_id": result.inserted_id})
 
@@ -533,14 +574,16 @@ class MongoMcpTokenRepository(McpTokenRepository):
         docs = await self.collection.find({"user_id": user_id}).sort("created_at", 1).to_list(None)
         return [self._model(doc) for doc in docs]
 
-    async def count_by_user(self, user_id: str) -> int:
-        return await self.collection.count_documents({"user_id": user_id})
-
     async def delete(self, token_id: str, user_id: str) -> bool:
         if not ObjectId.is_valid(token_id):
             return False
         result = await self.collection.delete_one({"_id": ObjectId(token_id), "user_id": user_id})
         return result.deleted_count > 0
+
+    async def delete_for_user(self, user_id: str) -> int:
+        """Revoke every token of the account: sign out everywhere."""
+        result = await self.collection.delete_many({"user_id": user_id})
+        return result.deleted_count
 
     async def stamp_used(self, token_id: str, today: date) -> None:
         """Write today onto `last_used_on`, conditionally, so a token in use

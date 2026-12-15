@@ -52,7 +52,7 @@ async def run(email: str, args: argparse.Namespace) -> int:
             print(f"unsuspended {email}")
         else:
             await service.sign_out_everywhere(user_id)
-            print(f"signed {email} out everywhere (devices stay paired)")
+            print(f"signed {email} out everywhere, assistants included (devices stay paired)")
     finally:
         await Database.disconnect()
     return 0

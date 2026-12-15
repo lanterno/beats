@@ -116,14 +116,26 @@ class TestAccountService:
         assert user.suspended_reason is None
         assert user.suspended_by is None
 
-    async def test_sign_out_everywhere_sets_the_cut_and_only_the_cut(self):
-        """Sign-out ends sessions; it neither suspends nor touches devices."""
+    async def test_sign_out_everywhere_cuts_sessions_and_assistants(self):
+        """Sign-out ends sessions and assistant tokens; it does not suspend."""
         service, _ = self._service()
         before = datetime.now(UTC)
         user = await service.sign_out_everywhere("u-1")
         assert user.sessions_valid_after is not None
         assert user.sessions_valid_after >= before
+        assert user.assistants_valid_after == user.sessions_valid_after
         assert not user.suspended
+
+    async def test_keeping_assistants_leaves_an_earlier_cut_standing(self):
+        """Keeping today's assistants must not bring back those an earlier
+        sign-out ended."""
+        service, _ = self._service()
+        earlier = (await service.sign_out_everywhere("u-1")).assistants_valid_after
+        user = await service.sign_out_everywhere("u-1", keep_assistants=True)
+        assert earlier is not None
+        assert user.assistants_valid_after == earlier
+        assert user.sessions_valid_after is not None
+        assert user.sessions_valid_after > earlier
 
     async def test_an_unknown_account_is_not_found(self):
         service, _ = self._service()

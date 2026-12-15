@@ -212,6 +212,17 @@ class DeviceSummary:
 
 
 @dataclass(frozen=True)
+class AssistantTokenSummary:
+    """One of the account's MCP tokens, as metadata: when it was made, last
+    used and stops working. Never its name, which the person wrote, and
+    never its hash."""
+
+    created_at: datetime | None
+    last_used_on: date | None
+    expires_at: datetime | None
+
+
+@dataclass(frozen=True)
 class MembershipSummary:
     organisation_id: str
     organisation_name: str
@@ -232,6 +243,7 @@ class AccountDetail:
     passkeys: int
     sso_providers: list[str] = field(default_factory=list)
     devices: list[DeviceSummary] = field(default_factory=list)
+    assistant_tokens: list[AssistantTokenSummary] = field(default_factory=list)
     organisations: list[MembershipSummary] = field(default_factory=list)
     # Counts and an estimate, never the rows: how big, not what.
     projects: int = 0

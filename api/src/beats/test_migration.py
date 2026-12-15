@@ -714,3 +714,28 @@ class TestMarkEnteredAdjustments:
         for oid in (released, rewritten):
             assert mongo.balance_adjustments.find_one({"_id": oid})["entered_by"] is None
         assert mongo.balance_adjustments.find_one({"_id": kept})["entered_by"] == "admin-1"
+
+
+class TestDateMcpTokens:
+    """A token made before lifetimes never expired. It gets the default one
+    from the day it was made, as the BSON date the TTL index acts on."""
+
+    async def test_a_token_without_a_lifetime_gets_the_default_once(self, db, mongo):
+        from beats.infrastructure.migrations import date_mcp_tokens
+
+        mongo.mcp_tokens.delete_many({})
+        made = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
+        old = mongo.mcp_tokens.insert_one(
+            {"user_id": USER, "name": "a", "token_hash": "old", "created_at": made.isoformat()}
+        ).inserted_id
+        chosen = datetime(2027, 1, 1, tzinfo=UTC)
+        new = mongo.mcp_tokens.insert_one(
+            {"user_id": USER, "name": "b", "token_hash": "new", "expires_at": chosen}
+        ).inserted_id
+
+        assert await date_mcp_tokens(db) == 1
+        # BSON dates come back naive, in UTC.
+        stamped = mongo.mcp_tokens.find_one({"_id": old})["expires_at"]
+        assert stamped == (made + timedelta(days=90)).replace(tzinfo=None)
+        assert mongo.mcp_tokens.find_one({"_id": new})["expires_at"] == chosen.replace(tzinfo=None)
+        assert await date_mcp_tokens(db) == 0

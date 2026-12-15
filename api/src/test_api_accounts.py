@@ -5,9 +5,11 @@ Split out of `test_api.py` at the size ceiling (CLAUDE.md § Conventions); the
 harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
+
+from api_helpers import signed_in
 
 
 class TestAuthenticationMiddleware:
@@ -373,6 +375,14 @@ class TestAccountAPI:
         # No token: the caller already holds a session, and a second would
         # have to be revoked on logout like the first.
         assert "token" not in resp.json()
+
+    def test_adding_a_passkey_takes_a_fresh_sign_in(self, client, auth_info):
+        """A stale session that could add its own passkey would then pass
+        the fresh sign-in that making an assistant token asks for, with it."""
+        stale = signed_in(auth_info["user_id"], timedelta(minutes=11))
+        resp = client.post("/api/account/credentials/start", headers=stale)
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "REAUTH_REQUIRED"
 
     def test_add_credential_verify_saves_against_the_session_user(
         self, client, auth_info, monkeypatch

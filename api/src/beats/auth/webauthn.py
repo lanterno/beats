@@ -309,6 +309,83 @@ class WebAuthnManager:
             logger.error("Authentication verification failed: %s", e)
             raise ValueError(f"Authentication verification failed: {e}") from e
 
+    # A signed-in account proving its sign-in afresh, without signing out:
+    # what making an assistant token asks for (docs/mcp.md). The challenge
+    # sits in a slot of the account's own, so two people checking at once
+    # cannot take each other's, and is used once whatever the outcome.
+
+    @staticmethod
+    def _reauth_slot(user_id: str) -> str:
+        return f"reauthentication:{user_id}"
+
+    async def get_reauthentication_options(self, user_id: str) -> dict[str, Any]:
+        """Options for an assertion by one of this account's passkeys.
+
+        Unlike the sign-in's, these list the account's credentials: the
+        caller is signed in as their owner, so nothing leaks, and the browser
+        offers only the passkeys that can pass.
+        """
+        credential_ids = await self.storage.get_credential_ids(user_id=user_id)
+        if not credential_ids:
+            raise ValueError("This account has no passkey")
+        options = generate_authentication_options(
+            rp_id=self.rp_id,
+            allow_credentials=[
+                PublicKeyCredentialDescriptor(id=base64url_to_bytes(c)) for c in credential_ids
+            ],
+            user_verification=UserVerificationRequirement.PREFERRED,
+        )
+        self.session.store_challenge(options.challenge, self._reauth_slot(user_id))
+        return {
+            "challenge": bytes_to_base64url(options.challenge),
+            "timeout": options.timeout,
+            "rpId": options.rp_id,
+            "allowCredentials": [{"type": "public-key", "id": c} for c in credential_ids],
+            "userVerification": options.user_verification.value
+            if options.user_verification
+            else "preferred",
+        }
+
+    async def verify_reauthentication(
+        self, credential: dict[str, Any], user_id: str, email: str, session_id: str
+    ) -> str:
+        """Check an assertion by one of `user_id`'s own passkeys and return a
+        session token for the same account and the same sign-in (`sid`),
+        whose `auth_time` is now. A passkey of any other account is refused,
+        however valid its signature."""
+        slot = self._reauth_slot(user_id)
+        expected_challenge = self.session.get_stored_challenge(slot)
+        if expected_challenge is None:
+            raise ValueError("No pending sign-in check found")
+        self.session.validate_challenge(bytes_to_base64url(expected_challenge), slot)
+
+        credential_id = credential.get("id")
+        if not isinstance(credential_id, str):
+            raise ValueError("Credential not found")
+        if await self.storage.get_user_id_for_credential(credential_id) != user_id:
+            raise ValueError("That passkey is not one of this account's")
+        stored_credential = await self.storage.get_credential_by_id(credential_id)
+        if stored_credential is None:
+            raise ValueError("Credential not found")
+
+        try:
+            verification = verify_authentication_response(
+                credential=credential,
+                expected_challenge=expected_challenge,
+                expected_rp_id=self.rp_id,
+                expected_origin=self.origin,
+                credential_public_key=base64url_to_bytes(stored_credential.public_key),
+                credential_current_sign_count=stored_credential.sign_count,
+            )
+        except Exception as e:
+            logger.warning("A sign-in check failed: %s", e)
+            raise ValueError(f"Authentication verification failed: {e}") from e
+
+        await self.storage.update_sign_count(credential_id, verification.new_sign_count)
+        return self.session.create_session_token(
+            user_id=user_id, email=email, session_id=session_id
+        )
+
     async def is_registered(self) -> bool:
         """Check if any passkeys are registered."""
         return await self.storage.is_registered()
