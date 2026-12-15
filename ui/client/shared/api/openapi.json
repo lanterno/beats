@@ -300,6 +300,7 @@
           "device_name": {
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {
@@ -4876,6 +4877,10 @@
           "provider_name": {
             "title": "Provider Name",
             "type": "string"
+          },
+          "signs_in": {
+            "title": "Signs In",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4883,7 +4888,8 @@
           "provider_name",
           "name",
           "email",
-          "linked_at"
+          "linked_at",
+          "signs_in"
         ],
         "title": "LinkedIdentityInfo",
         "type": "object"
@@ -7503,6 +7509,7 @@
           "device_name": {
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {
@@ -9314,7 +9321,7 @@
     },
     "/api/account/credentials/{credential_id}": {
       "delete": {
-        "description": "Delete a registered credential for the current user.",
+        "description": "Delete a registered credential for the current user.\n\nThe only one is refused, unless an identity is linked through a provider\nthat is still configured: one that isn't signs nobody in.",
         "operationId": "delete_credential_api_account_credentials__credential_id__delete",
         "parameters": [
           {
@@ -9617,7 +9624,7 @@
     },
     "/api/account/sso/{provider_id}": {
       "delete": {
-        "description": "Detach the identity linked through a provider.\n\nWorks for a provider that is no longer configured, too. Refused when it\nwould leave no passkey and no other identity \u2014 no way back in.",
+        "description": "Detach the identity linked through a provider.\n\nWorks for a provider that is no longer configured, too. Refused when it\nwould leave no passkey and no other identity at a configured provider \u2014\nno way back in.",
         "operationId": "unlink_identity_api_account_sso__provider_id__delete",
         "parameters": [
           {

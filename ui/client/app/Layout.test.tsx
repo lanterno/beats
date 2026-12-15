@@ -30,8 +30,8 @@ vi.mock("@/entities/coach", () => ({
 	useNudgeNotifications: vi.fn(),
 }));
 
-vi.mock("@/features/assistant-access", () => ({
-	NewAssistantNotice: () => <div data-testid="new-assistant-notice" />,
+vi.mock("@/widgets/new-access", () => ({
+	NewAccessNotice: () => <div data-testid="new-access-notice" />,
 }));
 
 const mockUseTimer = vi.fn();
@@ -135,7 +135,7 @@ describe("Layout", () => {
 		});
 	});
 
-	describe("the notice of a new assistant", () => {
+	describe("the notice of new access", () => {
 		it.each([
 			["/app", true],
 			["/settings?tab=integrations", true],
@@ -144,7 +144,7 @@ describe("Layout", () => {
 		])("on %s: %s", (at, there) => {
 			setupHooks();
 			renderLayout(at);
-			expect(screen.queryByTestId("new-assistant-notice") !== null).toBe(there);
+			expect(screen.queryByTestId("new-access-notice") !== null).toBe(there);
 		});
 	});
 

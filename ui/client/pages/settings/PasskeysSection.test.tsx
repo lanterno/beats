@@ -40,12 +40,23 @@ vi.mock("@/shared/api", async () => {
 });
 
 import { ApiError } from "@/shared/api";
+import { provideSession } from "@/shared/session";
+import { NewAccessNotice } from "@/widgets/new-access";
 import { PasskeysSection } from "./PasskeysSection";
+
+const signedInAs = (account: string) => ({
+	getToken: () => `h.${btoa(JSON.stringify({ sub: account }))}.s`,
+	getUserKey: () => null,
+	subscribe: () => () => {},
+	clear: () => {},
+	signOut: async () => {},
+});
 
 const reauthRequired = () =>
 	new ApiError(403, "Sign in again to add a passkey.", "REAUTH_REQUIRED");
 
 let queryClient: QueryClient;
+let links: object[];
 
 function wrapper({ children }: { children: ReactNode }) {
 	return (
@@ -117,9 +128,14 @@ beforeEach(() => {
 	queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
-	get.mockResolvedValue([]);
+	links = [];
+	get.mockImplementation(async (path: string) =>
+		path === "/api/account/me" ? { identities: links } : [],
+	);
 	deleteCredential.mockResolvedValue(undefined);
-	addPasskey.mockResolvedValue(undefined);
+	addPasskey.mockResolvedValue("c9");
+	localStorage.clear();
+	provideSession(signedInAs("ann"));
 });
 
 afterEach(cleanup);
@@ -173,7 +189,49 @@ describe("PasskeysSection", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Remove" }));
 
 		await waitFor(() => expect(deleteCredential).toHaveBeenCalledWith("c2"));
-		await waitFor(() => expect(listCredentials).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(screen.queryByText("iPhone")).toBeNull());
+		expect(screen.getByText("Mac")).toBeTruthy();
+	});
+
+	it("takes it out of the notice of a new one with it", async () => {
+		localStorage.setItem(
+			"beats:passkeys-told:v1:ann",
+			JSON.stringify([MAC.created_at, KEY.created_at]),
+		);
+		listCredentials.mockResolvedValue([MAC, IPHONE, KEY]);
+		render(<NewAccessNotice />, { wrapper });
+		const notice = () => screen.queryByRole("region", { name: /New passkey/ });
+		await waitFor(() => expect(notice()).not.toBeNull());
+
+		render(<PasskeysSection />, { wrapper });
+		const row = (await screen.findByText("Mar 4, 2026")).parentElement as HTMLElement;
+		fireEvent.click(row.querySelector('button[title="Remove passkey"]') as HTMLElement);
+		fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+		await waitFor(() => expect(notice()).toBeNull());
+	});
+
+	it("offers to remove the only one where a linked sign-in is left, and nowhere else", async () => {
+		listCredentials.mockResolvedValue([MAC]);
+		render(<PasskeysSection />, { wrapper });
+		await screen.findByText("Mac");
+		await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+		expect(screen.queryByTitle("Remove passkey")).toBeNull();
+		cleanup();
+
+		// One whose provider is gone signs nobody in, so the API keeps the passkey.
+		links = [{ provider: "google", signs_in: false }];
+		queryClient.clear();
+		render(<PasskeysSection />, { wrapper });
+		await screen.findByText("Mac");
+		await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+		expect(screen.queryByTitle("Remove passkey")).toBeNull();
+		cleanup();
+
+		links = [{ provider: "google" }];
+		expect(await openRemoval("Mac")).toHaveTextContent("sign in through single sign-on alone");
+		fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+		expect(await screen.findByText(/No passkeys on this account/)).toBeTruthy();
 	});
 
 	it("names the passkey that will be the only one left", async () => {
@@ -205,18 +263,40 @@ describe("PasskeysSection", () => {
 		listCredentials.mockResolvedValue([MAC]);
 
 		render(<PasskeysSection />, { wrapper });
-		fireEvent.click(await screen.findByRole("button", { name: /Add a passkey/ }));
+		const add = await screen.findByRole("button", { name: /Add a passkey/ });
+		listCredentials.mockResolvedValue([MAC, IPHONE]);
+		fireEvent.click(add);
 
 		await waitFor(() => expect(addPasskey).toHaveBeenCalledTimes(1));
-		await waitFor(() => expect(listCredentials).toHaveBeenCalledTimes(2));
+		await screen.findByText("iPhone");
 		expect(toastSuccess).toHaveBeenCalledWith("Passkey added");
+	});
+
+	it("remembers the one it adds as the person's own, and none the API refused", async () => {
+		const told = () => JSON.parse(localStorage.getItem("beats:passkeys-told:v1:ann") ?? "null");
+		localStorage.setItem("beats:passkeys-told:v1:ann", JSON.stringify([MAC.created_at]));
+		listCredentials.mockResolvedValue([MAC]);
+		addPasskey.mockRejectedValueOnce(new ApiError(400, "No.", "BAD_REQUEST"));
+		render(<PasskeysSection />, { wrapper });
+		const add = await screen.findByRole("button", { name: /Add a passkey/ });
+
+		fireEvent.click(add);
+		await waitFor(() => expect(toastError).toHaveBeenCalled());
+		expect(told()).toEqual([MAC.created_at]);
+
+		await waitFor(() => expect(add).toBeEnabled());
+		const added = { id: "c9", device_name: "Mac", created_at: "2026-12-15T15:56:21.410903" };
+		listCredentials.mockResolvedValue([MAC, added]);
+		fireEvent.click(add);
+		await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Passkey added"));
+		expect(told()).toEqual([MAC.created_at, added.created_at]);
 	});
 
 	it("asks an older session to confirm with a passkey, then adds the new one", async () => {
 		// A passkey outlives the session that adds it, so the API wants a recent
 		// sign-in first, as it does to make an assistant token.
 		listCredentials.mockResolvedValue([MAC]);
-		addPasskey.mockRejectedValueOnce(reauthRequired()).mockResolvedValueOnce(undefined);
+		addPasskey.mockRejectedValueOnce(reauthRequired()).mockResolvedValueOnce("c9");
 		reauthenticate.mockResolvedValue(undefined);
 
 		render(<PasskeysSection />, { wrapper });

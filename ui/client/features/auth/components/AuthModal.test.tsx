@@ -35,6 +35,7 @@ vi.mock("../api/authApi", () => ({
 	// every test outside the SSO block asserts the single-door UI.
 	getSsoProviders: vi.fn(() => Promise.resolve([])),
 	startSsoSignIn: vi.fn(),
+	listCredentials: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock("../stores/authStore", () => ({
@@ -48,9 +49,11 @@ import {
 	startRegistration,
 } from "@simplewebauthn/browser";
 import { APP_NAME } from "@/shared/config";
+import { provideSession } from "@/shared/session";
 import {
 	getLoginOptions,
 	getSsoProviders,
+	listCredentials,
 	registerStart,
 	startSsoSignIn,
 	verifyLogin,
@@ -239,6 +242,35 @@ describe("AuthModal", () => {
 				expect(setSessionToken).toHaveBeenCalledWith("jwt-new");
 				expect(navigate).toHaveBeenCalledWith("/app", { replace: true });
 			});
+		});
+
+		it("remembers the passkey an account is made with, before it leaves", async () => {
+			provideSession({
+				getToken: () => `h.${btoa(JSON.stringify({ sub: "ann" }))}.s`,
+				getUserKey: () => null,
+				subscribe: () => () => {},
+				clear: () => {},
+				signOut: async () => {},
+			});
+			vi.mocked(registerStart).mockResolvedValue({ options: {} as never, user_id: "ann" });
+			vi.mocked(startRegistration).mockResolvedValue({ id: "cred-2" } as never);
+			vi.mocked(verifyRegistration).mockResolvedValue({ verified: true, token: "jwt-new" });
+			const at = "2026-12-15T15:56:21.410903";
+			vi.mocked(listCredentials).mockResolvedValue([
+				{ id: "cred-2", device_name: "Mac", created_at: at },
+			]);
+			let kept: string[] = [];
+			navigate.mockImplementationOnce(() => {
+				kept = JSON.parse(localStorage.getItem("beats:passkeys-told:v1:ann:own") ?? "[]");
+			});
+
+			renderModal({ initialMode: "register-email" });
+			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
+			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
+			await userEvent.click(await screen.findByRole("button", { name: /Set Up Passkey/i }));
+
+			await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+			expect(kept).toEqual([at]);
 		});
 
 		it("registration NotAllowedError shows the friendly cancellation copy", async () => {

@@ -1,7 +1,8 @@
 /**
  * The assistants connected to the account (docs/mcp.md § The token), those with
  * a token and those that signed in: the one read the Settings list and the
- * notice of a new one share, so that one revoked in the list is gone from both.
+ * notice of a new one (`widgets/new-access`) share, so that one revoked in the
+ * list is gone from both.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { ApiMcpTokenListSchema, get, parseApiResponse } from "@/shared/api";

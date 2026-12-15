@@ -13,7 +13,8 @@ client/
 ├── pages/         Route-level components — homepage, index, insights, coach,
 │                  plan, projects-index, project-details, clients, organisations,
 │                  assistant-request, connect-assistant, settings, not-found
-├── widgets/       Cross-page composite UI — sidebar (desktop) + mobile header
+├── widgets/       Cross-page composite UI — sidebar (desktop) + mobile header,
+│                  new-access (the notice of a new way into the account)
 ├── features/      User interactions — timer, auth, assistant-access
 ├── entities/      Business objects — project, absence, session, planning,
 │                  coach, intelligence, calendar, github, client, billing,
@@ -204,15 +205,30 @@ to give out, come from `/.well-known/oauth-protected-resource/api/mcp`, read wit
 `fetch`: an older API answers 401 there, which through the API client would end the
 session. Without it the section shows the token alone. The list has both kinds.
 
-`NewAssistantNotice`, in the same feature, says that an assistant was connected which
-this browser has not told the account of, until *It was me* or a revoke. `Layout` shows
-it on every page but the two where the person is answering an assistant. What was told
-is kept by id in localStorage per account (`told.ts`), never on the server, where
-somebody else signed in to the account could dismiss it. A browser that remembers nothing
-says those of the last 14 days. A token made in this browser is remembered as it is made;
-one that signs in gets its row only after the browser has left, so it is said too, and is
-never matched by name. The notice floats and `<main>` leaves room under the page for it.
-It and the Settings list share one read, `assistantsQuery`, kept apart by account.
+## Telling the person what was let into the account
+
+`NewAccessNotice` (`widgets/new-access`) says that an assistant was connected, a passkey
+added or a sign-in linked which this browser has not told the account of, until *It was
+me* or until it is revoked, removed or unlinked. `Layout` shows it on every page but the
+two where the person is answering an assistant; it floats, and `<main>` leaves room under
+the page for it. The three kinds are one shape (`access.ts`), and it shares its reads with
+the lists in Settings (`assistantsQuery`, `passkeysQuery`, `linkedSignInsQuery`, kept apart
+by account), which take what is removed out of the cache, so it leaves the notice too.
+
+What was told is kept in localStorage per account and per kind (`told.ts` in
+`features/auth`), never on the server, where somebody else signed in to the account could
+dismiss it. A browser that remembers none of a kind says those of the last 14 days; one
+that does says any it does not know. The id is always the server's: a passkey's is its
+`created_at`, since whoever adds one chooses its credential id, and a linked sign-in, which
+has none, goes by its `linked_at`. What the person makes in this browser is remembered as
+the API says yes, and kept apart while the browser remembers none of the kind: `rememberOwn`
+in the token form and `SsoCallback`, `rememberOwnPasskey` in `PasskeysSection`, and both
+doors at a sign-up. Never skip "the oldest" as the one the account was made with: a stranger
+may have removed it. An assistant that signs in gets its row only after the browser has
+left, so it is said too, and is never matched by name. A passkey or linked sign-in survives
+signing out everywhere, so the notice says to remove it first, and not to sign out at all
+where it is the account's only way in. docs/account-controls.md § *The notice of a new way
+in* has the reasons and what the notice cannot catch.
 
 ## Clients and billing
 

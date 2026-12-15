@@ -25,13 +25,25 @@ export {
 	listCredentials,
 	logout,
 	signOutEverywhere,
+	signsIn,
 	startSsoLink,
 	takeSsoState,
 	unlinkSsoIdentity,
 } from "./api/authApi";
+export { linkedSignInsQuery, passkeysQuery } from "./api/queries";
 // Components
 export { default as AuthModal } from "./components/AuthModal";
 export { SignInAgainNote, useFreshSignIn } from "./components/useFreshSignIn";
+// What this browser has told the person of (`widgets/new-access`)
+export {
+	type AccessKind,
+	onToldChange,
+	readOwn,
+	readTold,
+	rememberOwn,
+	rememberOwnPasskey,
+	writeTold,
+} from "./lib/told";
 export type { UserInfo as UserState } from "./stores/authStore";
 // Store
 export {

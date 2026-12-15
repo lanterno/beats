@@ -26,7 +26,8 @@ vi.mock("@/features/auth", async () => {
 	};
 });
 
-import { completeSso, setSessionToken } from "@/features/auth";
+import { completeSso, getCurrentUser, setSessionToken } from "@/features/auth";
+import { provideSession } from "@/shared/session";
 import SsoCallback from "./SsoCallback";
 
 const STATE_KEY = "beats.sso.state";
@@ -76,6 +77,38 @@ describe("SsoCallback", () => {
 
 		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/settings", { replace: true }));
 		expect(setSessionToken).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["a link it finished", { intent: "link", token: null, created: false }],
+		["the one an account was made with", { intent: "sign_in", token: "s", created: true }],
+	] as const)("remembers %s as the person's own", async (_, answer) => {
+		provideSession({
+			getToken: () => `h.${btoa(JSON.stringify({ sub: "ann" }))}.s`,
+			getUserKey: () => null,
+			subscribe: () => () => {},
+			clear: () => {},
+			signOut: async () => {},
+		});
+		const told = "beats:linked-sign-ins-told:v1:ann";
+		localStorage.setItem(told, "[]");
+		const at = "2026-12-15T15:56:21.410903+00:00";
+		const identity = { provider_name: "", name: null, email: null };
+		vi.mocked(getCurrentUser).mockResolvedValueOnce({
+			email: "a@x.com",
+			display_name: "A",
+			sso_provisioned: false,
+			identities: [
+				{ ...identity, provider: "microsoft", linked_at: "2026-01-01T00:00:00+00:00" },
+				{ ...identity, provider: "google", linked_at: at },
+			],
+		});
+		sessionStorage.setItem(STATE_KEY, "s1");
+		vi.mocked(completeSso).mockResolvedValue({ ...answer, provider: "google" });
+		arriveWith("code=c1&state=s1");
+
+		await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+		expect(localStorage.getItem(told)).toBe(JSON.stringify([at]));
 	});
 
 	it("refuses a callback with another state, without asking the API", async () => {

@@ -1,8 +1,8 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AccessChoices, rememberOwnAssistant, useAccessChoices } from "@/features/assistant-access";
-import { SignInAgainNote, useFreshSignIn } from "@/features/auth";
+import { AccessChoices, useAccessChoices } from "@/features/assistant-access";
+import { rememberOwn, SignInAgainNote, useFreshSignIn } from "@/features/auth";
 import { ApiError, type ApiMcpTokenCreated, describeError } from "@/shared/api";
 import { config, isLoopbackUrl, publicApiBase } from "@/shared/config";
 import { browserTimeZone, cn, formatDateOnly } from "@/shared/lib";
@@ -50,7 +50,7 @@ export function TokenForm({
 		try {
 			const created = await freshly(() => makeToken({ name: name.trim(), ...access }));
 			if (!created) return;
-			rememberOwnAssistant(created.id);
+			rememberOwn("assistant", created.id);
 			setMade(created);
 			setName("");
 			choices.reset();

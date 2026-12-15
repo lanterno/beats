@@ -47,7 +47,12 @@ export interface LinkedIdentity {
 	name: string | null;
 	email: string | null;
 	linked_at: string;
+	/** False once its provider is no longer offered; an older API leaves it out. */
+	signs_in?: boolean;
 }
+
+/** Whether it is a way into the account, which is what the API lets a last passkey go by. */
+export const signsIn = (identity: LinkedIdentity) => identity.signs_in !== false;
 
 export interface SSOStart {
 	/** Where to send the browser. */
@@ -248,8 +253,10 @@ export async function listCredentials(): Promise<CredentialInfo[]> {
  * The browser refuses to enrol an authenticator this account already holds
  * (the options' `excludeCredentials`), which surfaces as `InvalidStateError`
  * — a passkey already on this device, not a failure.
+ *
+ * Answers the new passkey's id, for `rememberOwnPasskey`.
  */
-export async function addPasskey(): Promise<void> {
+export async function addPasskey(): Promise<string> {
 	const [{ startRegistration }, { post }] = await Promise.all([
 		import("@simplewebauthn/browser"),
 		import("@/shared/api"),
@@ -258,12 +265,11 @@ export async function addPasskey(): Promise<void> {
 		"/api/account/credentials/start",
 	);
 	const credential = await startRegistration({ optionsJSON: options });
-	// Nothing else on the account changes, so there is nothing to return;
-	// the caller re-reads the list.
 	await post("/api/account/credentials/verify", {
 		credential,
 		device_name: deviceName(),
 	});
+	return credential.id;
 }
 
 export async function deleteCredential(credentialId: string): Promise<void> {

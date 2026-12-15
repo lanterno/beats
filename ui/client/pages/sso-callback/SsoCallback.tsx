@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import {
 	completeSso,
 	getCurrentUser,
+	rememberOwn,
 	setSessionToken,
 	setUser,
 	takeSsoState,
@@ -19,6 +20,21 @@ import {
 import { describeError } from "@/shared/api";
 import { takeReturnTo } from "@/shared/lib";
 import { Button } from "@/shared/ui";
+
+/**
+ * The person linked it here, or signed up with it, so it is no news to this
+ * browser. The API answers which provider and not which row, so that is read; if
+ * it can't be, they are told of it.
+ */
+async function rememberLink(provider: string): Promise<void> {
+	try {
+		const { identities } = await getCurrentUser();
+		const linked = identities.find((i) => i.provider === provider);
+		if (linked) rememberOwn("link", linked.linked_at);
+	} catch {
+		// Told, then.
+	}
+}
 
 export default function SsoCallback() {
 	const navigate = useNavigate();
@@ -58,14 +74,16 @@ export default function SsoCallback() {
 		}
 
 		completeSso(code, state)
-			.then((result) => {
+			.then(async (result) => {
 				if (result.intent === "link") {
+					await rememberLink(result.provider);
 					toast.success("Identity linked");
 					navigate("/settings", { replace: true });
 					return;
 				}
 				if (!result.token) throw new Error("The sign-in returned no session.");
 				setSessionToken(result.token);
+				if (result.created) await rememberLink(result.provider);
 				getCurrentUser()
 					.then((u) => setUser({ email: u.email, displayName: u.display_name }))
 					.catch(() => {});

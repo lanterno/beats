@@ -1,8 +1,11 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+	getSsoProviders,
 	type LinkedIdentity,
+	linkedSignInsQuery,
 	SignInAgainNote,
 	type SSOProvider,
 	useFreshSignIn,
@@ -39,25 +42,17 @@ function rows(providers: SSOProvider[], identities: LinkedIdentity[]): Row[] {
 
 export function SingleSignOnSection() {
 	const [providers, setProviders] = useState<SSOProvider[]>([]);
-	const [identities, setIdentities] = useState<LinkedIdentity[]>([]);
 	const [busy, setBusy] = useState<string | null>(null);
 	const fresh = useFreshSignIn(
 		"A linked account signs in to this one, so linking needs a recent sign-in. Use your passkey, then you go on to link it.",
 	);
 
-	const load = useCallback(async () => {
-		const { getSsoProviders, getCurrentUser } = await import("@/features/auth");
-		setProviders(await getSsoProviders());
-		try {
-			setIdentities((await getCurrentUser()).identities);
-		} catch {
-			setIdentities([]);
-		}
-	}, []);
+	const cache = useQueryClient();
+	const { data: identities = [] } = useQuery({ ...linkedSignInsQuery(), staleTime: 0 });
 
 	useEffect(() => {
-		load();
-	}, [load]);
+		getSsoProviders().then(setProviders);
+	}, []);
 
 	const handleLink = async (row: Row) => {
 		setBusy(row.id);
@@ -80,7 +75,8 @@ export function SingleSignOnSection() {
 		setBusy(row.id);
 		try {
 			const { unlinkSsoIdentity } = await import("@/features/auth");
-			setIdentities((await unlinkSsoIdentity(row.id)).identities);
+			const { identities: left } = await unlinkSsoIdentity(row.id);
+			cache.setQueryData(linkedSignInsQuery().queryKey, left);
 			toast.success(`${row.name} unlinked`);
 		} catch (err) {
 			toast.error(describeError(err, "Failed to unlink"));

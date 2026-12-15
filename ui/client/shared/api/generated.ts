@@ -105,6 +105,9 @@ export interface paths {
         /**
          * Delete Credential
          * @description Delete a registered credential for the current user.
+         *
+         *     The only one is refused, unless an identity is linked through a provider
+         *     that is still configured: one that isn't signs nobody in.
          */
         delete: operations["delete_credential_api_account_credentials__credential_id__delete"];
         options?: never;
@@ -312,7 +315,8 @@ export interface paths {
          * @description Detach the identity linked through a provider.
          *
          *     Works for a provider that is no longer configured, too. Refused when it
-         *     would leave no passkey and no other identity — no way back in.
+         *     would leave no passkey and no other identity at a configured provider —
+         *     no way back in.
          */
         delete: operations["unlink_identity_api_account_sso__provider_id__delete"];
         options?: never;
@@ -6214,6 +6218,8 @@ export interface components {
             provider: string;
             /** Provider Name */
             provider_name: string;
+            /** Signs In */
+            signs_in: boolean;
         };
         /** LoginOptionsResponse */
         LoginOptionsResponse: {

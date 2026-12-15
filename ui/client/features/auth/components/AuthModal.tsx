@@ -21,6 +21,7 @@ import {
 	verifyRegistration,
 } from "../api/authApi";
 import { deviceName } from "../lib/deviceName";
+import { rememberOwnPasskey } from "../lib/told";
 import { setSessionToken, setUser } from "../stores/authStore";
 
 type AuthMode = "register-email" | "register-passkey" | "login";
@@ -129,6 +130,8 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 
 			if (result.verified) {
 				setSessionToken(result.token);
+				// Waited for: leaving may replace the document.
+				await rememberOwnPasskey(credential.id);
 				getCurrentUser()
 					.then((u) => setUser({ email: u.email, displayName: u.display_name }))
 					.catch(() => {});
