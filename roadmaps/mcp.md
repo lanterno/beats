@@ -341,15 +341,6 @@ are built (docs/mcp.md). What remains:
 4. **Resources and prompts.** The new reads are done, 2026-12-15
    (docs/mcp.md). What they leave:
    - **`get_brief`**, which the owner has to decide (*More to read*, above).
-   - **Two averages of one day's flow.** Pete's context leaves distractions
-     out (`summarize_flow` in `domain/flow.py`), while the Insights page and
-     `get_focus` count them as 0 (`flow_figures`), so Pete can name another
-     figure than the page for the same day. Pick one.
-   - **Flow windows are selected by comparing times as text.**
-     `MongoFlowWindowRepository.list_by_range` compares ISO strings, so a
-     `start` or `end` with an offset other than UTC, which
-     `GET /api/signals/flow-windows` and its `/summary` accept, selects the
-     wrong windows. Turn both into UTC first.
 5. **Scopes, the project list and the wall test**, before any write.
 6. **Writes**: the timer first, on the person's word, with
    `resolve_project`; then assistants' notes and `get_notes`; each
