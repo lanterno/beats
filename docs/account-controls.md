@@ -1,9 +1,10 @@
 # Account controls
 
 What the API enforces about an account itself: suspension, sign-out
-everywhere, the day last seen, and per-account limits. Shipped 2026-11-04 as
+everywhere, the day last seen, and per-account limits; and how the web app
+tells the person of a new way into it. The controls shipped 2026-11-04 as
 step 1 of the control plane ([backoffice.md](backoffice.md)), whose premise
-it serves: a control plane can only control what the API enforces. The
+they serve: a control plane can only control what the API enforces. The
 control plane's commands delegate to the same rules
 (`beats/domain/accounts.py`), and `api/scripts/suspend_account.py` stays as
 the break-glass path beside them.
@@ -129,12 +130,8 @@ sign-in the others ask for. Freshness is `auth_time`, which a refresh copies,
 so a session kept alive is no fresher than its sign-in. An older one is
 refused with **403 `REAUTH_REQUIRED`**.
 
-A session taken within those ten minutes still gets by. So the web app says when
-an assistant was connected, until the person answers, and keeps in the browser
-which ones it has said, where whoever connected one from elsewhere cannot
-dismiss it ([mcp.md](mcp.md), decisions 105 to 108). There is no such notice of a
-new passkey or a linked identity; both are listed in Settings → Security, where
-that one sends the person to look.
+A session taken within those ten minutes still gets by, so the web app says what
+was added (*The notice of a new way in*, below).
 
 The proof without signing out is a passkey assertion behind the session
 (`POST /api/account/reauth/options` and `/verify`): only the account's own
@@ -153,6 +150,58 @@ a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is
 401 `INVALID_TOKEN` there and then.
+
+## The notice of a new way in
+
+The web app says when an assistant was connected, a passkey added or a sign-in
+linked, until the person answers that it was them or takes it away (2026-12-15).
+The API sends no email ([organisations.md](organisations.md), decision 11), so
+this is where they hear of it. It is one notice for all three
+(`ui/client/widgets/new-access`), on every signed-in page but the two where the
+person is answering an assistant. The assistants' part was decided first, in
+[mcp.md](mcp.md), 105 to 108, and the other two follow it:
+
+- **What was said is kept in the browser, never on the server**, where somebody
+  signed in elsewhere could dismiss it. Each kind has a memory of its own, for
+  each account (`told.ts` in `ui/client/features/auth`). A browser with none
+  says those of the last 14 days; one with a memory says any it does not know,
+  however old.
+- **A passkey is known by when it was added**, not by its credential id.
+  Whoever adds a passkey chooses that id, so a stranger could remove one the
+  person's browsers know and add their own under the same id. A linked sign-in
+  goes by `linked_at`, which no later sign-in changes.
+- **What was made in this browser is not said in it**, the way in an account was
+  made with included: the browser that signs up knows it. Another browser used
+  within 14 days says that one once. It is not guessed to be the oldest there
+  is, since a stranger may have removed the older ones. An assistant that signed
+  in is said even where it was let in ([mcp.md](mcp.md), 108).
+- **It says to remove a passkey or a linked sign-in before signing out
+  everywhere**, which neither of them ends. For that to be possible, an
+  account's only passkey can be removed while an identity is linked through a
+  provider that is still configured (`signs_in` in `/api/account/me`), as an
+  identity can be unlinked while there is a passkey or another such identity.
+  Otherwise an account that signs in through a provider could not
+  be rid of a passkey somebody else added. Without such an identity the only
+  passkey is refused with a 400. A passkey's name is at most 100 characters, so
+  that none can make the list too long to read.
+
+What it does not catch:
+
+- One added in the browser the person themselves uses, in Settings on a laptop
+  left open, is taken for theirs and not said there. Another browser of theirs
+  says it. A script injected into the page could write the browser's memory too.
+- One added and removed again before the app was next opened, and, in a browser
+  with no memory yet, one older than 14 days.
+- A passkey or a linked sign-in that was **removed**. Removing one takes no
+  fresh sign-in, so a session that can add a passkey can also take the person's
+  only one away. The new one is then the account's only way in: it can't be
+  removed, and signing out would lock the person out. The notice, which only a
+  session still open sees, then says not to sign out but to add a passkey of
+  their own and remove the new one. That takes a sign-in from the last ten
+  minutes, so it also gives the operator's address (`CONTACT_EMAIL`) to write
+  to.
+- A paired device. Pairing takes any live session, and a device stays paired
+  when everything is signed out. They are listed in Settings.
 
 ## Logout, and sid
 

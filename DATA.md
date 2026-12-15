@@ -260,8 +260,9 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   An assistant that signed in has a document here too, with the same fields, but for the hash,
   which is no token's: its name is the one it gives itself, and beside it are `client_id`, the
   https address where it describes itself, and `tz`, your timezone when you connected it, if
-  your browser sent one. Which assistants the web app has told you were connected is not in the
-  database: it keeps their ids in your browser (`localStorage`), for each account apart.
+  your browser sent one. Which assistants, passkeys and linked sign-ins the web app has told you
+  of is not in the database: it keeps the assistants' ids, and when each of the others was added,
+  in your browser (`localStorage`), for each account apart.
 - **What an assistant that signed in holds** (`oauth_tokens`): one document for each access
   token (an hour) and each refresh token (until the access you gave ends), the SHA-256 of the
   token as its id and never the token itself, with which of the two it is, the document above it

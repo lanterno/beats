@@ -457,8 +457,10 @@ Decided while telling the person of a new assistant, 2026-12-15:
      API sends no email ([organisations.md](organisations.md), decision 11). The
      fresh sign-in (10) stops an old session from connecting one, but not a
      session taken within ten minutes of its sign-in, and what that one connects
-     can read for a year. It could also have added a passkey or a linked
-     sign-in, of which there is no notice, so this one names them.
+     can read for a year. It could also have added a passkey or linked a
+     sign-in, which the same notice says
+     ([account-controls.md](account-controls.md), § *The notice of a new way
+     in*).
 106. **What was said is remembered in the browser, never on the server.** On the
      server, somebody signed in to the account elsewhere could dismiss the
      notice of what they connected. The cost is that each browser the person
@@ -562,14 +564,15 @@ projects, lifetime, count and end holds for an assistant that signed in too
 - **The web app says when one was connected**, whichever way (105). The notice
   is on every signed-in page but the two where the person is answering an
   assistant, and stays until they say it was them or revoke it. If it wasn't
-  them, it tells them to revoke it, to remove any passkey or linked sign-in they
-  don't know, and to sign out everywhere, with links to where each is done. It
-  reads the same list as Settings, as the app opens and, in a tab left open,
-  once a day at most on coming back to it. So one revoked or lapsed before the
-  person opens the app is never said. Which were said is kept in the browser by
-  id, for each account apart (`told.ts` in
-  `ui/client/features/assistant-access`, 106 to 108). Where the browser stores
-  nothing, the notice comes back at the next load.
+  them, it tells them to revoke it and to sign out everywhere, with links to
+  where each is done. A new passkey or linked sign-in is said in the same notice
+  ([account-controls.md](account-controls.md), § *The notice of a new way
+  in*). It reads the same list as Settings, as the app opens and, in a tab left
+  open, once a day at most on coming back to it. So one revoked or lapsed before
+  the person opens the app is never said. Which were said is kept in the browser
+  by id, for each account apart (`told.ts` in `ui/client/features/auth`, 106 to
+  108). Where the browser stores nothing, the notice comes back at the next
+  load.
 - **What its assistant changed stays** when it is revoked, for as long as the
   record is kept (*The record*, below), and so do the notes it left. What it
   asked for and nobody had decided can no longer be approved (76).
@@ -1523,7 +1526,7 @@ and the list says how each is connected, that *Recent changes* is absent on an
 API older than the record, and that the notes on projects the person left are
 listed only when there are some; `assistantTokens.test.ts` holds what Settings
 says a token reads, and `assistantChanges.test.ts` what it says of a change.
-`NewAssistantNotice.test.tsx` holds that a new assistant is said until it is
+`NewAccessNotice.test.tsx` holds that a new assistant is said until it is
 answered and then no more, on a first visit, in another tab, for two accounts in
 one browser and where nothing can be stored; `Layout.test.tsx` holds which pages
 have it. How the app shows and deletes notes is tested beside

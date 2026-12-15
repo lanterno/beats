@@ -196,7 +196,9 @@ whatever a mock was told to return are not worth pinning.
   already has one — matching an existing account by email is how one would be taken
   over. An account that wants a second passkey uses `POST /api/account/credentials/start`
   and `/verify` instead: the same ceremony behind a session, so the account is the
-  token's, the challenge sits in its own slot, and no second token is issued.
+  token's, the challenge sits in its own slot, and no second token is issued. The only
+  passkey can be removed only while an identity is linked through a provider still in the
+  registry (docs/account-controls.md § The notice of a new way in).
 - `auth_info` fixture in conftest.py creates a test user + JWT for integration tests
 - The `date` type from `datetime` is imported as `date_type` to avoid Pydantic field-name clashes
 
