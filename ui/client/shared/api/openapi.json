@@ -4497,6 +4497,23 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "project_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Ids"
           }
         },
         "required": [
@@ -4542,6 +4559,20 @@
             "title": "Name",
             "type": "string"
           },
+          "project_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Ids"
+          },
           "token": {
             "title": "Token",
             "type": "string"
@@ -4554,6 +4585,7 @@
           "last_used_on",
           "expires_at",
           "expires_on",
+          "project_ids",
           "token"
         ],
         "title": "McpTokenCreated",
@@ -4595,6 +4627,20 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "project_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Ids"
           }
         },
         "required": [
@@ -4603,7 +4649,8 @@
           "created_at",
           "last_used_on",
           "expires_at",
-          "expires_on"
+          "expires_on",
+          "project_ids"
         ],
         "title": "McpTokenInfo",
         "type": "object"
@@ -8597,7 +8644,7 @@
         ]
       },
       "post": {
-        "description": "Make a token for one assistant. The response is the only place the\ntoken is ever shown. Refused with 403 REAUTH_REQUIRED unless the session\nsigned in within the last ten minutes.",
+        "description": "Make a token for one assistant, for every project or for those named in\n`project_ids`. The response is the only place the token is ever shown.\nRefused with 403 REAUTH_REQUIRED unless the session signed in within the\nlast ten minutes.",
         "operationId": "create_mcp_token_api_account_mcp_tokens_post",
         "requestBody": {
           "content": {

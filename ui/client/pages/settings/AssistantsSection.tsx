@@ -1,18 +1,17 @@
 import { Bot, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { del, describeError, get, post, type Schemas } from "@/shared/api";
+import { useProjects, visibleProjects } from "@/entities/project";
+import { ApiError, type ApiMcpToken, type ApiMcpTokenCreated, describeError } from "@/shared/api";
 import { APP_NAME, config, isLoopbackUrl, publicApiBase } from "@/shared/config";
 import { browserTimeZone, cn, formatDateOnly } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
+import { ChoicePill, ProjectChecklist, TokenReach } from "./AssistantReach";
 import { claudeCodeCommand, mcpServerUrl, tokenEnd } from "./assistantSetup";
+import { fetchTokens, type Lifetime, makeToken, revokeToken } from "./assistantTokens";
 import { CodeBlock } from "./CodeBlock";
 import { FIELD, HEADING, HEADING_ICON, LABEL, LEAD, LIST, REMOVE, ROW } from "./styles";
 import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
-
-type McpToken = Schemas["McpTokenInfo"];
-type McpTokenCreated = Schemas["McpTokenCreated"];
-type Lifetime = Schemas["McpTokenCreate"]["lifetime_days"];
 
 /** How long a new token works for, the API's three; 90 days unless picked otherwise. */
 const LIFETIMES: readonly { days: Lifetime; label: string }[] = [
@@ -24,7 +23,8 @@ const LIFETIMES: readonly { days: Lifetime; label: string }[] = [
 /**
  * Tokens for assistants outside LifePete, which read the person's figures
  * through the MCP server (docs/mcp.md). A token is shown once, at its making,
- * beside the two ways to use it; afterwards the list has its name and dates.
+ * beside the two ways to use it; afterwards the list has its name, its dates and
+ * what it reads: every project, or the ones picked when it was made.
  *
  * Making one needs a sign-in from the last ten minutes. An older session is
  * asked to confirm it's the person, with a passkey, and the token is made
@@ -32,19 +32,22 @@ const LIFETIMES: readonly { days: Lifetime; label: string }[] = [
  * provider, which is all this section can tell it.
  */
 export function AssistantsSection() {
-	const [tokens, setTokens] = useState<McpToken[]>([]);
+	const [tokens, setTokens] = useState<ApiMcpToken[]>([]);
 	const [name, setName] = useState("");
 	const [creating, setCreating] = useState(false);
-	const [made, setMade] = useState<McpTokenCreated | null>(null);
+	const [made, setMade] = useState<ApiMcpTokenCreated | null>(null);
 	const [revoking, setRevoking] = useState<string | null>(null);
 	const [lifetime, setLifetime] = useState<Lifetime>(90);
+	const [limited, setLimited] = useState(false);
+	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+	const projects = useProjects();
 	const { freshly, providerOnly, setProviderOnly, confirmDialog } = useFreshSignIn(
 		"An assistant token can read your hours, so making one needs a recent sign-in. Use your passkey, and the token is made straight after.",
 	);
 
 	const load = useCallback(async () => {
 		try {
-			setTokens(await get<McpToken[]>("/api/account/mcp-tokens"));
+			setTokens(await fetchTokens());
 		} catch {
 			// The list is not critical; the section still offers a new token.
 		}
@@ -54,20 +57,39 @@ export function AssistantsSection() {
 		load();
 	}, [load]);
 
+	// Only what is on the list: a project archived since it was ticked is not sent.
+	const chosen = visibleProjects(projects.data).filter((p) => picked.has(p.id));
+	const ready = name.trim() !== "" && !creating && (!limited || chosen.length > 0);
+
+	const toggle = (id: string) =>
+		setPicked((prev) => {
+			const next = new Set(prev);
+			if (!next.delete(id)) next.add(id);
+			return next;
+		});
+
 	const handleCreate = async () => {
-		if (!name.trim()) return;
+		if (!ready) return;
 		setCreating(true);
+		const projectIds = limited ? chosen.map((p) => p.id) : null;
 		try {
-			const body = { name: name.trim(), lifetime_days: lifetime };
-			const created = await freshly(() => post<McpTokenCreated>("/api/account/mcp-tokens", body));
+			const created = await freshly(() => makeToken(name.trim(), lifetime, projectIds));
 			if (!created) return;
 			setMade(created);
 			setName("");
 			setLifetime(90);
+			setLimited(false);
+			setPicked(new Set());
 			setProviderOnly(false);
 			await load();
 		} catch (error) {
 			toast.error(describeError(error, "Failed to make a token"));
+			if (error instanceof ApiError && error.code === "MCP_TOKEN_PROJECT_NOT_FOUND") {
+				projects.refetch();
+			}
+			// A token that should have been limited and could not be revoked is
+			// on the list, for the person to revoke.
+			await load();
 		} finally {
 			setCreating(false);
 		}
@@ -76,7 +98,7 @@ export function AssistantsSection() {
 	const handleRevoke = async (id: string) => {
 		setRevoking(id);
 		try {
-			await del(`/api/account/mcp-tokens/${id}`);
+			await revokeToken(id);
 			setTokens((prev) => prev.filter((t) => t.id !== id));
 			if (made?.id === id) setMade(null);
 			toast.success("Token revoked");
@@ -119,6 +141,7 @@ export function AssistantsSection() {
 								`It stops working on ${formatDateOnly(ends.day)}${ends.orIdle ? ", or once unused for 90 days" : ""}. `}
 							Revoke it here whenever you like.
 						</p>
+						<TokenReach projectIds={made.project_ids} />
 						<CodeBlock label="Token" code={made.token} />
 						<CodeBlock label="Server URL" code={url} />
 						<CodeBlock label="Claude Code" code={claudeCodeCommand(url, made.token)} />
@@ -158,12 +181,7 @@ export function AssistantsSection() {
 								aria-label="Assistant name"
 								className={`${FIELD} flex-1`}
 							/>
-							<Button
-								variant="secondary"
-								size="sm"
-								onClick={handleCreate}
-								disabled={!name.trim() || creating}
-							>
+							<Button variant="secondary" size="sm" onClick={handleCreate} disabled={!ready}>
 								<Plus />
 								{creating ? "Making..." : "New token"}
 							</Button>
@@ -171,22 +189,36 @@ export function AssistantsSection() {
 						<fieldset className="flex flex-wrap items-center gap-2">
 							<legend className={cn(LABEL, "float-left mr-1")}>Works for</legend>
 							{LIFETIMES.map((l) => (
-								<button
-									type="button"
+								<ChoicePill
 									key={l.days}
-									onClick={() => setLifetime(l.days)}
-									aria-pressed={lifetime === l.days}
-									className={cn(
-										"px-3 py-1 rounded-full text-xs font-bold transition-colors",
-										lifetime === l.days
-											? "bg-accent text-accent-foreground"
-											: "bg-secondary text-foreground hover:bg-sidebar-accent",
-									)}
-								>
-									{l.label}
-								</button>
+									label={l.label}
+									chosen={lifetime === l.days}
+									onChoose={() => setLifetime(l.days)}
+								/>
 							))}
 						</fieldset>
+						<fieldset className="flex flex-wrap items-center gap-2">
+							<legend className={cn(LABEL, "float-left mr-1")}>Reads</legend>
+							<ChoicePill
+								label="Every project"
+								chosen={!limited}
+								onChoose={() => setLimited(false)}
+							/>
+							<ChoicePill label="Only some" chosen={limited} onChoose={() => setLimited(true)} />
+						</fieldset>
+						{limited && (
+							<div className="space-y-2">
+								<p className={LEAD}>
+									It can't see your focus, score, patterns or nudges, which take in all your work.
+								</p>
+								<ProjectChecklist
+									projects={projects.data}
+									failed={projects.isError}
+									picked={picked}
+									onToggle={toggle}
+								/>
+							</div>
+						)}
 						{providerOnly && <SignInAgainNote needs="Making a token" act="make the token" />}
 					</div>
 				)}
@@ -195,11 +227,18 @@ export function AssistantsSection() {
 					<div className={LIST}>
 						{tokens.map((t) => (
 							<div key={t.id} className={ROW}>
-								<span className="text-foreground font-bold truncate min-w-0">{t.name}</span>
-								<span className="text-[11.5px] font-medium text-muted-foreground flex-1 truncate">
-									{t.last_used_on ? `last used ${formatDateOnly(t.last_used_on)}` : "not used yet"}
-									{` · expires ${formatDateOnly(t.expires_on)}`}
-								</span>
+								<div className="min-w-0 flex-1">
+									<div className="flex items-center gap-2">
+										<span className="text-foreground font-bold truncate min-w-0">{t.name}</span>
+										<span className="text-[11.5px] font-medium text-muted-foreground flex-1 truncate">
+											{t.last_used_on
+												? `last used ${formatDateOnly(t.last_used_on)}`
+												: "not used yet"}
+											{t.expires_on && ` · expires ${formatDateOnly(t.expires_on)}`}
+										</span>
+									</div>
+									<TokenReach projectIds={t.project_ids} />
+								</div>
 								<button
 									type="button"
 									onClick={() => handleRevoke(t.id)}

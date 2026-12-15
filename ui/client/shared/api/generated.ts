@@ -129,9 +129,10 @@ export interface paths {
         put?: never;
         /**
          * Create Mcp Token
-         * @description Make a token for one assistant. The response is the only place the
-         *     token is ever shown. Refused with 403 REAUTH_REQUIRED unless the session
-         *     signed in within the last ten minutes.
+         * @description Make a token for one assistant, for every project or for those named in
+         *     `project_ids`. The response is the only place the token is ever shown.
+         *     Refused with 403 REAUTH_REQUIRED unless the session signed in within the
+         *     last ten minutes.
          */
         post: operations["create_mcp_token_api_account_mcp_tokens_post"];
         delete?: never;
@@ -5881,6 +5882,8 @@ export interface components {
             lifetime_days: 30 | 90 | 365;
             /** Name */
             name: string;
+            /** Project Ids */
+            project_ids?: string[] | null;
         };
         /** McpTokenCreated */
         McpTokenCreated: {
@@ -5905,6 +5908,8 @@ export interface components {
             last_used_on: string | null;
             /** Name */
             name: string;
+            /** Project Ids */
+            project_ids: string[] | null;
             /** Token */
             token: string;
         };
@@ -5931,6 +5936,8 @@ export interface components {
             last_used_on: string | null;
             /** Name */
             name: string;
+            /** Project Ids */
+            project_ids: string[] | null;
         };
         /** MemberBalanceResponse */
         MemberBalanceResponse: {

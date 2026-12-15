@@ -1151,6 +1151,25 @@ export const ApiArchiveSchema = z.object({
 });
 export type ApiArchive = z.infer<typeof ApiArchiveSchema>;
 
+// An assistant's token (docs/mcp.md). `project_ids` is what it may read: null,
+// every project. Absent, the API is older than the limit, and every token of
+// its making reads every project too. The dates are absent from one older
+// than lifetimes.
+export const ApiMcpTokenSchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	last_used_on: z.string().nullish(), // YYYY-MM-DD
+	expires_at: z.string().nullish(), // ISO datetime
+	expires_on: z.string().nullish(), // YYYY-MM-DD
+	project_ids: z.array(z.string()).nullish(),
+});
+export type ApiMcpToken = z.infer<typeof ApiMcpTokenSchema>;
+export const ApiMcpTokenListSchema = z.array(ApiMcpTokenSchema);
+
+/** The answer to making one, the only place the token itself is ever given. */
+export const ApiMcpTokenCreatedSchema = ApiMcpTokenSchema.extend({ token: z.string() });
+export type ApiMcpTokenCreated = z.infer<typeof ApiMcpTokenCreatedSchema>;
+
 // Array schemas for list endpoints
 
 export const ApiProjectListSchema = z.array(ApiProjectListItemSchema);
