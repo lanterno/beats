@@ -229,7 +229,7 @@ export function Account() {
 					</Panel>
 					<Panel
 						title="Assistant tokens"
-						note="What lets an outside assistant into this account. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never its name, what it may do or what it changed."
+						note="What lets an outside assistant into this account. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never its name, what it may do, or what its assistant changed or wrote down."
 					>
 						<Table
 							head={[day("Made"), day("Last used"), day("Lifetime ends")]}
@@ -285,9 +285,10 @@ export function Account() {
 					<Acts detail={data} />
 					<Panel title="Out of reach here">
 						<Prose>
-							Sessions, project names, notes, coach conversations, integration tokens and what an
-							assistant token is called. There is no way to view the app as this person, and a test
-							plants a sentinel in each of those and fails if one reaches this page.
+							Sessions, project names, notes (the person's and their assistants'), coach
+							conversations, integration tokens and what an assistant token is called. There is no
+							way to view the app as this person, and a test plants a sentinel in each of those and
+							fails if one reaches this page.
 						</Prose>
 					</Panel>
 				</aside>
