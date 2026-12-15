@@ -30,6 +30,10 @@ vi.mock("@/entities/coach", () => ({
 	useNudgeNotifications: vi.fn(),
 }));
 
+vi.mock("@/features/assistant-access", () => ({
+	NewAssistantNotice: () => <div data-testid="new-assistant-notice" />,
+}));
+
 const mockUseTimer = vi.fn();
 vi.mock("@/features/timer", () => ({
 	useTimer: () => mockUseTimer(),
@@ -109,9 +113,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function renderLayout() {
+function renderLayout(at = "/app") {
 	return render(
-		<MemoryRouter>
+		<MemoryRouter initialEntries={[at]}>
 			<Layout />
 		</MemoryRouter>,
 	);
@@ -128,6 +132,19 @@ describe("Layout", () => {
 			expect(screen.getByTestId("mobile-header")).toBeInTheDocument();
 			expect(screen.getByTestId("command-palette")).toBeInTheDocument();
 			expect(screen.getByTestId("focus-mode")).toBeInTheDocument();
+		});
+	});
+
+	describe("the notice of a new assistant", () => {
+		it.each([
+			["/app", true],
+			["/settings?tab=integrations", true],
+			["/connect-assistant?client_id=x", false],
+			["/assistant-requests/r1", false],
+		])("on %s: %s", (at, there) => {
+			setupHooks();
+			renderLayout(at);
+			expect(screen.queryByTestId("new-assistant-notice") !== null).toBe(there);
 		});
 	});
 

@@ -3,21 +3,17 @@
  * token from here and those that signed in, and what one may read and change in
  * words.
  */
-import type { Access, Change } from "@/features/assistant-access";
+import { type Access, ASSISTANTS_PATH, type Change } from "@/features/assistant-access";
 import {
 	ApiError,
 	type ApiMcpToken,
 	type ApiMcpTokenCreated,
 	ApiMcpTokenCreatedSchema,
-	ApiMcpTokenListSchema,
 	del,
-	get,
 	parseApiResponse,
 	post,
 	type Schemas,
 } from "@/shared/api";
-
-const PATH = "/api/account/mcp-tokens";
 
 type NewToken = Schemas["McpTokenCreate"];
 
@@ -58,12 +54,8 @@ export function describeConnection(
 		: "Connected by signing in";
 }
 
-export async function fetchTokens(): Promise<ApiMcpToken[]> {
-	return parseApiResponse(ApiMcpTokenListSchema, await get<unknown>(PATH));
-}
-
 export async function revokeToken(id: string): Promise<void> {
-	await del(`${PATH}/${id}`);
+	await del(`${ASSISTANTS_PATH}/${id}`);
 }
 
 /**
@@ -88,7 +80,7 @@ export async function makeToken({
 	if (changes.length > 0) body.scopes = ["read", ...changes];
 	let made: ApiMcpTokenCreated;
 	try {
-		made = parseApiResponse(ApiMcpTokenCreatedSchema, await post<unknown>(PATH, body));
+		made = parseApiResponse(ApiMcpTokenCreatedSchema, await post<unknown>(ASSISTANTS_PATH, body));
 	} catch (error) {
 		const refused = refusedChanges(error, body.scopes ?? []);
 		throw refused.length > 0 ? new Error(noneMade(notYet(refused))) : error;

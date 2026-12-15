@@ -2,22 +2,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { WHAT_IT_READS, WHERE_IT_GOES } from "@/features/assistant-access";
+import { assistantsQuery, WHAT_IT_READS, WHERE_IT_GOES } from "@/features/assistant-access";
 import type { ApiMcpToken, ApiMcpTokenCreated } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import { cn, formatDateOnly } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { TokenReach } from "./AssistantReach";
 import { fetchSignInAddress } from "./assistantSetup";
-import { describeConnection, fetchTokens, revokeToken } from "./assistantTokens";
+import { describeConnection, revokeToken } from "./assistantTokens";
 import { NotesLeftBehind } from "./NotesLeftBehind";
 import { RecentChanges } from "./RecentChanges";
 import { SignInWay } from "./SignInWay";
 import { HEADING, HEADING_ICON, LEAD, LINKISH, LIST, REMOVE, ROW } from "./styles";
 import { TokenForm } from "./TokenForm";
 import { WaitingRequests } from "./WaitingRequests";
-
-const TOKENS_KEY = ["assistant-tokens"];
 
 /**
  * Assistants outside LifePete, which read the person's figures through the MCP
@@ -42,8 +40,7 @@ export function AssistantsSection() {
 	// on another page, and often from another app. A list that cannot be read is
 	// not shown, and the section still connects another.
 	const { data: tokens = [], refetch } = useQuery({
-		queryKey: TOKENS_KEY,
-		queryFn: fetchTokens,
+		...assistantsQuery(),
 		staleTime: 0,
 		refetchOnWindowFocus: true,
 	});
@@ -52,7 +49,7 @@ export function AssistantsSection() {
 		setRevoking(token.id);
 		try {
 			await revokeToken(token.id);
-			cache.setQueryData<ApiMcpToken[]>(TOKENS_KEY, (prev) =>
+			cache.setQueryData(assistantsQuery().queryKey, (prev) =>
 				prev?.filter((t) => t.id !== token.id),
 			);
 			if (made?.id === token.id) setMade(null);

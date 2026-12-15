@@ -1161,6 +1161,7 @@ export type ApiArchive = z.infer<typeof ApiArchiveSchema>;
 export const ApiMcpTokenSchema = z.object({
 	id: z.string(),
 	name: z.string(),
+	created_at: z.string(), // ISO datetime; when it was connected
 	last_used_on: z.string().nullish(), // YYYY-MM-DD
 	expires_at: z.string().nullish(), // ISO datetime
 	expires_on: z.string().nullish(), // YYYY-MM-DD

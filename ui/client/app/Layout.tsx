@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { useNudgeNotifications } from "@/entities/coach";
 import { useProjects, visibleProjects } from "@/entities/project";
+import { NewAssistantNotice } from "@/features/assistant-access";
 import { useTimer } from "@/features/timer";
 import {
 	parseUtcIso,
@@ -22,6 +23,9 @@ import {
 import { CommandPalette, FocusMode, SkyBackdrop } from "@/shared/ui";
 import { StatusBanner } from "@/shared/ui/status-banner";
 import { MobileHeader, Sidebar } from "@/widgets/sidebar";
+
+/** Where the person is answering an assistant, which news of another would interrupt. */
+const ANSWERING = /^\/(connect-assistant|assistant-requests)(\/|$)/;
 
 export function Layout() {
 	const { data: projects } = useProjects();
@@ -127,9 +131,12 @@ export function Layout() {
 			{/* What customers are told is happening, when it is not "operational" */}
 			<StatusBanner />
 
+			{/* An assistant connected that this browser has not said so of (docs/mcp.md) */}
+			{!ANSWERING.test(location.pathname) && <NewAssistantNotice />}
+
 			{/* Main content area */}
 			{/* on-sky: the headings and captions the pages set straight on the sky */}
-			<main className="lg:ml-72 on-sky" key={location.pathname}>
+			<main className="lg:ml-72 on-sky peer-data-open/notice:pb-72" key={location.pathname}>
 				<div style={{ animation: "fadeSlideIn 200ms ease-out both" }}>
 					<Outlet />
 				</div>

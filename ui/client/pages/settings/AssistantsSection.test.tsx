@@ -23,6 +23,7 @@ vi.mock("@/shared/api", async () => {
 });
 
 import { ApiError } from "@/shared/api";
+import { provideSession } from "@/shared/session";
 import { AssistantsSection } from "./AssistantsSection";
 
 const TOKENS = "/api/account/mcp-tokens";
@@ -115,6 +116,23 @@ describe("making a token", () => {
 		expect(await screen.findByText(SECRET)).toBeTruthy();
 		expect(post).toHaveBeenCalledWith(TOKENS, { name: "Claude Code", lifetime_days: 90 });
 		expect(del).not.toHaveBeenCalled();
+	});
+
+	it("remembers it as the person's own, so the app never says it as news", async () => {
+		provideSession({
+			getToken: () => `h.${btoa(JSON.stringify({ sub: "ann" }))}.s`,
+			getUserKey: () => null,
+			subscribe: () => () => {},
+			clear: () => {},
+			signOut: async () => {},
+		});
+		localStorage.setItem("beats:assistants-told:v1:ann", '["t0"]');
+		post.mockResolvedValue(token({ token: SECRET, project_ids: null }));
+		await renderSection();
+		fireEvent.click(newToken());
+
+		await screen.findByText(SECRET);
+		expect(localStorage.getItem("beats:assistants-told:v1:ann")).toBe('["t0","t1"]');
 	});
 
 	it("sends the projects picked, and shows the token the API limited to them", async () => {
