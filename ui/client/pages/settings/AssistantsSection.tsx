@@ -7,15 +7,10 @@ import { APP_NAME, config, isLoopbackUrl, publicApiBase } from "@/shared/config"
 import { browserTimeZone, cn, formatDateOnly } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import { ChoicePill, ProjectChecklist, TokenReach } from "./AssistantReach";
-import { claudeCodeCommand, mcpServerUrl, TIMER_INSTRUCTIONS, tokenEnd } from "./assistantSetup";
-import {
-	changesTimer,
-	fetchTokens,
-	type Lifetime,
-	makeToken,
-	revokeToken,
-} from "./assistantTokens";
+import { claudeCodeCommand, exampleInstructions, mcpServerUrl, tokenEnd } from "./assistantSetup";
+import { type Change, fetchTokens, type Lifetime, makeToken, revokeToken } from "./assistantTokens";
 import { CodeBlock } from "./CodeBlock";
+import { NotesLeftBehind } from "./NotesLeftBehind";
 import { RecentChanges } from "./RecentChanges";
 import { FIELD, HEADING, HEADING_ICON, LABEL, LEAD, LIST, REMOVE, ROW } from "./styles";
 import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
@@ -29,11 +24,11 @@ const LIFETIMES: readonly { days: Lifetime; label: string }[] = [
 
 /**
  * Tokens for assistants outside LifePete, which read the person's figures
- * through the MCP server (docs/mcp.md), and start and stop their timer if they
- * let it. A token is shown once, at its making, beside the two ways to use it;
- * afterwards the list has its name, its dates and what it may do: read every
- * project or the ones picked when it was made, and run the timer or not. What
- * assistants changed is listed under it.
+ * through the MCP server (docs/mcp.md), and start and stop their timer or
+ * leave notes if they let it. A token is shown once, at its making, beside the
+ * two ways to use it; afterwards the list has its name, its dates and what it
+ * may do: read every project or the ones picked when it was made, and change
+ * what it was let. What assistants changed is listed under it.
  *
  * Making one needs a sign-in from the last ten minutes. An older session is
  * asked to confirm it's the person, with a passkey, and the token is made
@@ -47,7 +42,7 @@ export function AssistantsSection() {
 	const [made, setMade] = useState<ApiMcpTokenCreated | null>(null);
 	const [revoking, setRevoking] = useState<string | null>(null);
 	const [lifetime, setLifetime] = useState<Lifetime>(90);
-	const [timer, setTimer] = useState(false);
+	const [changes, setChanges] = useState<readonly Change[]>([]);
 	const [limited, setLimited] = useState(false);
 	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 	const projects = useProjects();
@@ -78,19 +73,24 @@ export function AssistantsSection() {
 			return next;
 		});
 
+	const toggleChange = (change: Change) =>
+		setChanges((prev) =>
+			prev.includes(change) ? prev.filter((c) => c !== change) : [...prev, change],
+		);
+
 	const handleCreate = async () => {
 		if (!ready) return;
 		setCreating(true);
 		const projectIds = limited ? chosen.map((p) => p.id) : null;
 		try {
 			const created = await freshly(() =>
-				makeToken({ name: name.trim(), lifetime, projectIds, timer }),
+				makeToken({ name: name.trim(), lifetime, projectIds, changes }),
 			);
 			if (!created) return;
 			setMade(created);
 			setName("");
 			setLifetime(90);
-			setTimer(false);
+			setChanges([]);
 			setLimited(false);
 			setPicked(new Set());
 			setProviderOnly(false);
@@ -123,6 +123,7 @@ export function AssistantsSection() {
 	};
 
 	const ends = made && tokenEnd(made);
+	const example = made && exampleInstructions(made);
 	const api = publicApiBase(config.apiBaseUrl, window.location.origin);
 	const url = mcpServerUrl(api, browserTimeZone());
 	// claude.ai calls the server from Anthropic's cloud, which cannot reach a
@@ -138,10 +139,11 @@ export function AssistantsSection() {
 			<Panel padding="p-5" className="space-y-4">
 				<p className={LEAD}>
 					Let an assistant you already use, such as Claude, read your {APP_NAME} figures through
-					MCP: your projects and sessions, today, your weeks against each goal, contract or plan, a
-					day job's timesheets, vacation and days off, flow and focus, and your own requests and
-					approvals in an organisation. It changes nothing, unless you let it start and stop your
-					timer. What it reads goes to that assistant's provider, under your account there.
+					MCP: your projects and sessions, the notes assistants left on them, today, your weeks
+					against each goal, contract or plan, a day job's timesheets, vacation and days off, flow
+					and focus, and your own requests and approvals in an organisation. It changes nothing,
+					unless you let it start and stop your timer or leave notes. What it reads goes to that
+					assistant's provider, under your account there.
 				</p>
 
 				{made ? (
@@ -177,14 +179,14 @@ export function AssistantsSection() {
 								</p>
 							)}
 						</div>
-						{changesTimer(made) && (
+						{example && (
 							<div className="space-y-1.5">
 								<CodeBlock
 									label="For its own instructions, such as Claude Code's CLAUDE.md"
-									code={TIMER_INSTRUCTIONS}
+									code={example}
 									prose
 								/>
-								<p className={LEAD}>Only an example: when your timer runs is yours to decide.</p>
+								<p className={LEAD}>Only an example: what it does, and when, is yours to decide.</p>
 							</div>
 						)}
 						<Button variant="secondary" size="sm" onClick={() => setMade(null)}>
@@ -221,13 +223,24 @@ export function AssistantsSection() {
 							))}
 						</fieldset>
 						<fieldset className="flex flex-wrap items-center gap-2">
-							<legend className={cn(LABEL, "float-left mr-1")}>Can</legend>
-							<ChoicePill label="Only read" chosen={!timer} onChoose={() => setTimer(false)} />
+							<legend className={cn(LABEL, "float-left mr-1")}>Also let it</legend>
 							<ChoicePill
-								label="Also start and stop my timer"
-								chosen={timer}
-								onChoose={() => setTimer(true)}
+								label="Start and stop my timer"
+								chosen={changes.includes("write:timer")}
+								onChoose={() => toggleChange("write:timer")}
 							/>
+							<ChoicePill
+								label="Leave notes"
+								chosen={changes.includes("write:notes")}
+								onChoose={() => toggleChange("write:notes")}
+							/>
+							<p className={cn(LEAD, "basis-full")}>
+								{changes.length === 0
+									? "With both off, it only reads."
+									: changes.includes("write:notes")
+										? "Its notes are for you and for the assistant that works there next. You can delete any of them."
+										: "It can't change anything else."}
+							</p>
 						</fieldset>
 						<fieldset className="flex flex-wrap items-center gap-2">
 							<legend className={cn(LABEL, "float-left mr-1")}>On</legend>
@@ -287,6 +300,7 @@ export function AssistantsSection() {
 				)}
 
 				<RecentChanges />
+				<NotesLeftBehind />
 			</Panel>
 			{confirmDialog}
 		</section>

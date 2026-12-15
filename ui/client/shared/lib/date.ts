@@ -143,6 +143,18 @@ export function formatTime(dateString: string): string {
 }
 
 /**
+ * "today at 02:03 PM", "yesterday at …", "Dec 3, 2026 at …", on the person's
+ * clock: `time` writes the hour, for a page that writes its hours another way.
+ */
+export function describeWhen(at: string, time: (at: string) => string = formatTime): string {
+	const day = toIsoDate(parseUtcIso(at));
+	const today = todayIso();
+	const words =
+		day === today ? "today" : day === addIsoDays(today, -1) ? "yesterday" : formatDate(at);
+	return `${words} at ${time(at)}`;
+}
+
+/**
  * Format a Date as "YYYY-MM-DDTHH:mm" in local time for <input type="datetime-local">.
  */
 export function toLocalDatetimeLocalString(date: Date): string {

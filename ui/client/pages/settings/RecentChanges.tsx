@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ApiAssistantChange } from "@/shared/api";
+import { describeWhen } from "@/shared/lib";
 import { useProjectNames } from "./AssistantReach";
-import { describeChange, describeWhen, fetchChanges } from "./assistantChanges";
+import { describeChange, fetchChanges } from "./assistantChanges";
 import { LABEL, LINKISH, LIST } from "./styles";
 
 const SHOWN_AT_FIRST = 3;

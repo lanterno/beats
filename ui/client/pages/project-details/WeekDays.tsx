@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ABSENCE_TYPE_LABELS } from "@/entities/absence";
+import { SessionNotes, useSessionNotes } from "@/entities/assistant-note";
 import type { ProjectBilling } from "@/entities/billing";
 import { BillableSwitch, entryBillable } from "@/entities/billing";
 import { useProjectGitActivityByWeek } from "@/entities/github";
@@ -274,6 +275,8 @@ export function WeekDays({
 	const toggle = (date: string) => setOpen((prev) => ({ ...prev, [date]: !isOpen(date) }));
 
 	const days = buildDays(weekOf, todayIso, sessions ?? [], contractWeek, ledgerWeek, running, now);
+	// What assistants left on the week's sessions, under each one's row and apart from its own note.
+	const assistantNotes = useSessionNotes(days.flatMap((day) => day.sessions.map((s) => s.id)));
 	const focusByBeat = new Map((focusScores ?? []).map((f) => [f.beat_id, f.score]));
 
 	const handleSave = async (
@@ -496,100 +499,109 @@ export function WeekDays({
 												/>
 											</div>
 										) : (
-											<div
-												key={session.id}
-												className="group grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 @max-[560px]/content:gap-2 items-center px-3 py-1.5 rounded-xl text-[13px] hover:bg-secondary"
-											>
-												<span className="text-[12.5px] font-bold font-mono text-foreground">
-													{clock(session.startTime)} → {clock(session.endTime)}
-												</span>
-												<span className="text-muted-foreground font-medium truncate flex gap-1.5 items-center min-w-0">
-													{session.note && <span className="truncate">{session.note}</span>}
-													{session.note && project.organisation && (
-														<span className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap">
-															{project.organisation.name} can read this note
-														</span>
-													)}
-													{session.enteredBy && (
-														<span
-															className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap"
-															title="Entered by an organisation admin or manager; it is in the audit log"
-														>
-															entered for you
-														</span>
-													)}
-													{session.tags.map((tag) => (
-														<span
-															key={tag}
-															className="text-[10.5px] font-bold px-2 rounded-full bg-secondary text-tint-vacation-ink"
-														>
-															#{tag}
-														</span>
-													))}
-													{focusByBeat.has(session.id) && (
-														<span
-															className="text-[10.5px] font-bold text-muted-foreground bg-tint-other rounded-full px-1.5"
-															title="Focus score"
-														>
-															◦ {Math.round(focusByBeat.get(session.id) ?? 0)}
-														</span>
-													)}
-												</span>
-												<span className="text-[12.5px] font-bold font-mono text-foreground flex items-center gap-2.5">
-													{billing && (
-														<span className="font-body">
-															<BillableSwitch
-																beatId={session.id}
-																entryLabel={`${day.name} ${day.number}, ${clock(session.startTime)}`}
-																{...entryBillable(session, billing.billing, billing.overrides, tz)}
-															/>
-														</span>
-													)}
-													{hoursMinutes(session.duration)}
-													{confirming === session.id ? (
-														<span className="inline-flex items-center gap-1">
-															<Button
-																type="button"
-																variant="destructive"
-																size="sm"
-																className="h-6 px-2 text-[11px]"
-																disabled={deleteSession.isPending}
-																onClick={() => handleDelete(session.id)}
+											<div key={session.id}>
+												<div className="group grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 @max-[560px]/content:gap-2 items-center px-3 py-1.5 rounded-xl text-[13px] hover:bg-secondary">
+													<span className="text-[12.5px] font-bold font-mono text-foreground">
+														{clock(session.startTime)} → {clock(session.endTime)}
+													</span>
+													<span className="text-muted-foreground font-medium truncate flex gap-1.5 items-center min-w-0">
+														{session.note && <span className="truncate">{session.note}</span>}
+														{session.note && project.organisation && (
+															<span className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap">
+																{project.organisation.name} can read this note
+															</span>
+														)}
+														{session.enteredBy && (
+															<span
+																className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap"
+																title="Entered by an organisation admin or manager; it is in the audit log"
 															>
-																Delete
-															</Button>
-															<Button
-																type="button"
-																variant="ghost"
-																size="sm"
-																className="h-6 px-2 text-[11px]"
-																onClick={() => setConfirming(null)}
+																entered for you
+															</span>
+														)}
+														{session.tags.map((tag) => (
+															<span
+																key={tag}
+																className="text-[10.5px] font-bold px-2 rounded-full bg-secondary text-tint-vacation-ink"
 															>
-																Cancel
-															</Button>
-														</span>
-													) : (
-														// Hidden until hover only where there is hover: a phone shows them.
-														<span className="inline-flex gap-0.5 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-															<button
-																type="button"
-																onClick={() => setEditing(session.id)}
-																aria-label="Edit session"
-																className={OP}
+																#{tag}
+															</span>
+														))}
+														{focusByBeat.has(session.id) && (
+															<span
+																className="text-[10.5px] font-bold text-muted-foreground bg-tint-other rounded-full px-1.5"
+																title="Focus score"
 															>
-																<Pencil className="w-3 h-3" aria-hidden="true" />
-															</button>
-															<button
-																type="button"
-																onClick={() => setConfirming(session.id)}
-																aria-label="Delete session"
-																className={cn(OP, "hover:text-destructive")}
-															>
-																<Trash2 className="w-3 h-3" aria-hidden="true" />
-															</button>
-														</span>
-													)}
-												</span>
+																◦ {Math.round(focusByBeat.get(session.id) ?? 0)}
+															</span>
+														)}
+													</span>
+													<span className="text-[12.5px] font-bold font-mono text-foreground flex items-center gap-2.5">
+														{billing && (
+															<span className="font-body">
+																<BillableSwitch
+																	beatId={session.id}
+																	entryLabel={`${day.name} ${day.number}, ${clock(session.startTime)}`}
+																	{...entryBillable(
+																		session,
+																		billing.billing,
+																		billing.overrides,
+																		tz,
+																	)}
+																/>
+															</span>
+														)}
+														{hoursMinutes(session.duration)}
+														{confirming === session.id ? (
+															<span className="inline-flex items-center gap-1">
+																<Button
+																	type="button"
+																	variant="destructive"
+																	size="sm"
+																	className="h-6 px-2 text-[11px]"
+																	disabled={deleteSession.isPending}
+																	onClick={() => handleDelete(session.id)}
+																>
+																	Delete
+																</Button>
+																<Button
+																	type="button"
+																	variant="ghost"
+																	size="sm"
+																	className="h-6 px-2 text-[11px]"
+																	onClick={() => setConfirming(null)}
+																>
+																	Cancel
+																</Button>
+															</span>
+														) : (
+															// Hidden until hover only where there is hover: a phone shows them.
+															<span className="inline-flex gap-0.5 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+																<button
+																	type="button"
+																	onClick={() => setEditing(session.id)}
+																	aria-label="Edit session"
+																	className={OP}
+																>
+																	<Pencil className="w-3 h-3" aria-hidden="true" />
+																</button>
+																<button
+																	type="button"
+																	onClick={() => setConfirming(session.id)}
+																	aria-label="Delete session"
+																	className={cn(OP, "hover:text-destructive")}
+																>
+																	<Trash2 className="w-3 h-3" aria-hidden="true" />
+																</button>
+															</span>
+														)}
+													</span>
+												</div>
+												<SessionNotes
+													notes={assistantNotes.get(session.id)}
+													time={clock}
+													className="pl-3 pb-1"
+												/>
 											</div>
 										),
 									)}

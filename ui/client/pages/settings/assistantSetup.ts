@@ -1,9 +1,11 @@
 /**
  * What the Assistants section hands a person to paste into an assistant
  * (docs/mcp.md): the server's URL, carrying their timezone, the command that
- * adds it to Claude Code, and an example of when to run the timer.
+ * adds it to Claude Code, and an example of when to run the timer and leave
+ * notes.
  */
 import { APP_NAME } from "@/shared/config";
+import { may } from "./assistantTokens";
 
 /**
  * The MCP server's URL for this API, with `tz=` so the person's days are
@@ -20,11 +22,21 @@ export function claudeCodeCommand(url: string, token: string): string {
 	return `claude mcp add --transport http lifepete "${url}" --header "Authorization: Bearer ${token}"`;
 }
 
+const TIMER_INSTRUCTIONS = `When I say I am starting work, start my ${APP_NAME} timer on this repository's project. Stop it when I say I am done. Never start or stop it on your own.`;
+
+const NOTE_INSTRUCTIONS = `When we start, read the ${APP_NAME} notes on this repository's project. When we finish a piece of work, leave one: what was done, where it stands, what comes next.`;
+
 /**
- * What a person could write into their assistant's own instructions, for one
- * that may start and stop the timer. Only an example: they set the rules.
+ * What a person could write into their assistant's own instructions, for what
+ * this token may do; null for one that only reads. Only an example: they set
+ * the rules.
  */
-export const TIMER_INSTRUCTIONS = `When I say I am starting work, start my ${APP_NAME} timer on this repository's project. Stop it when I say I am done. Never start or stop it on your own.`;
+export function exampleInstructions(token: { scopes?: readonly string[] | null }): string | null {
+	const parts: string[] = [];
+	if (may(token, "write:timer")) parts.push(TIMER_INSTRUCTIONS);
+	if (may(token, "write:notes")) parts.push(NOTE_INSTRUCTIONS);
+	return parts.length > 0 ? parts.join("\n\n") : null;
+}
 
 /**
  * When a token just made stops working, in the terms of the list beside it:

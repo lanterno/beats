@@ -38,6 +38,12 @@ vi.mock("@/entities/intelligence", () => ({
 	useFocusScores: (weekOf?: string) => hooks.useFocusScores(weekOf),
 	useRefreshFocusScores: () => hooks.refreshFocusScores,
 }));
+vi.mock("@/entities/assistant-note", async () => {
+	const actual = await vi.importActual<typeof import("@/entities/assistant-note")>(
+		"@/entities/assistant-note",
+	);
+	return { ...actual, useSessionNotes: () => new Map() };
+});
 vi.mock("@/entities/planning", () => ({
 	useProjectPlannedByWeek: () => ({ byMondayIso: new Map([["2026-09-07", 28]]) }),
 }));

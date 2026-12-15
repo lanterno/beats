@@ -16,7 +16,7 @@ import {
 import { projectKeys } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
 import type { ApiContract } from "@/shared/api";
-import { organisationsRootKey } from "@/shared/api";
+import { assistantNotesRootKey, organisationsRootKey } from "@/shared/api";
 import type { InviteInput, OrganisationInput, OrgProjectInput, OrgRole, TeamInput } from "../model";
 import {
 	assignMember,
@@ -218,7 +218,8 @@ function useInvalidateOrganisation(organisationId?: string) {
 /**
  * After a write that changes what is on the caller's own timeline: the
  * organisation's reads, the project list (an organisation's project appears
- * or leaves it) and the sessions (an entry's stamp moves with its project).
+ * or leaves it), the sessions (an entry's stamp moves with its project) and
+ * the notes assistants left (a merge moves them).
  */
 function useInvalidateTimeline(organisationId?: string) {
 	const queryClient = useQueryClient();
@@ -228,6 +229,7 @@ function useInvalidateTimeline(organisationId?: string) {
 			organisation(),
 			queryClient.invalidateQueries({ queryKey: projectKeys.all }),
 			queryClient.invalidateQueries({ queryKey: sessionKeys.all }),
+			queryClient.invalidateQueries({ queryKey: assistantNotesRootKey }),
 		]);
 }
 

@@ -6,6 +6,7 @@ export { cn } from "./cn";
 export {
 	addIsoDays,
 	browserTimeZone,
+	describeWhen,
 	earlierIso,
 	formatDate,
 	formatDateOnly,

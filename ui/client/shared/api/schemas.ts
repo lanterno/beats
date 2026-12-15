@@ -1186,6 +1186,25 @@ export const ApiAssistantChangeSchema = z.object({
 export type ApiAssistantChange = z.infer<typeof ApiAssistantChangeSchema>;
 export const ApiAssistantChangeListSchema = z.array(ApiAssistantChangeSchema);
 
+// A note an assistant left on a project, or on the session in `beat_id`.
+// `status` is a string for the same reason `action` is one above.
+export const ApiAssistantNoteSchema = z.object({
+	id: z.string(),
+	assistant: z.string(),
+	project_id: z.string(),
+	beat_id: z.string().nullish(),
+	summary: z.string(),
+	status: z.string().nullish(),
+	next_step: z.string().nullish(),
+	references: z.array(z.string()),
+	at: z.string(), // ISO datetime
+});
+export type ApiAssistantNote = z.infer<typeof ApiAssistantNoteSchema>;
+export const ApiAssistantNotePageSchema = z.object({
+	notes: z.array(ApiAssistantNoteSchema),
+	next_before: z.string().nullish(),
+});
+
 // Array schemas for list endpoints
 
 export const ApiProjectListSchema = z.array(ApiProjectListItemSchema);

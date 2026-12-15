@@ -13,10 +13,10 @@ import {
 } from "@/entities/project";
 import type { ApiMcpToken } from "@/shared/api";
 import { cn } from "@/shared/lib";
-import { changesTimer, describeReach } from "./assistantTokens";
+import { describeChanges, describeReach } from "./assistantTokens";
 import { LEAD, LIST } from "./styles";
 
-/** One answer to a question of the new token's form, pressed when it is the one given. */
+/** A choice in the new token's form, pressed when it is made: one answer of several, or a switch of its own. */
 export function ChoicePill({
 	label,
 	chosen,
@@ -98,7 +98,7 @@ export function ProjectChecklist({
 
 /**
  * A token's reach in words: every project, or the ones it was given by name,
- * and the timer if it may start and stop it.
+ * and what it may do there besides.
  */
 export function TokenReach({ token }: { token: ApiMcpToken }) {
 	const projectIds = token.project_ids;
@@ -109,7 +109,7 @@ export function TokenReach({ token }: { token: ApiMcpToken }) {
 			) : (
 				describeReach(projectIds, new Map(), true)
 			)}
-			{changesTimer(token) && ` · can start and stop your timer${projectIds ? " there" : ""}`}
+			{describeChanges(token).map((words) => ` · ${words}`)}
 		</p>
 	);
 }

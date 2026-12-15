@@ -20,3 +20,10 @@ export const clientsRootKey = ["clients"] as const;
  * and the archive are assembled from the same beats (docs/organisations.md).
  */
 export const organisationsRootKey = ["organisations"] as const;
+
+/**
+ * The notes assistants left on projects and sessions. They go where their
+ * session goes, so editing one to another project, deleting one and handing a
+ * project over all move them (docs/mcp.md).
+ */
+export const assistantNotesRootKey = ["assistant-notes"] as const;

@@ -17,7 +17,7 @@ client/
 ├── features/      User interactions — timer, auth
 ├── entities/      Business objects — project, absence, session, planning,
 │                  coach, intelligence, calendar, github, client, billing,
-│                  organisation
+│                  organisation, assistant-note
 ├── shared/        No business logic — api client, lib helpers, ui primitives,
 │                  config, session port
 └── main.tsx       Entry point
@@ -141,13 +141,27 @@ goal), `TimeOff` on a day job (whose tally reads the vacation entitlement's year
 when the contract has one), `BillingPanel` on a freelance project (its client and
 dated billing terms, edited through `BillingDialog`, and its billing budget; the page
 reads the billing and the entry marks and hands them to it and to `WeekDays`, whose
-finished sessions then carry a Billable pill), and `QuietFacts`. The layout
+finished sessions then carry a Billable pill), and `QuietFacts`. Last in the main column,
+once there is one, are the notes assistants left (`AssistantNotesPanel`, below). The layout
 queries the content column (`@container/content`), not the viewport, and the rail sits
 beside the column from 860 px of it. Every figure is the API's, a ledger row's +/− too
 on a week that closes (its `balance_moved`); the page's own arithmetic — the sentence,
 the Sunday projection, the ledger's rows, and the +/− on a week without a close
 (worked − expected, else worked − goal) — is pure functions in `entities/project/model`
 (`standing.ts`, `ledger.ts`), a test per branch. Tests and E2E specs find the panels by their region names, never by class.
+
+## Notes from assistants
+
+`entities/assistant-note` reads and deletes what assistants left on projects and
+sessions (docs/mcp.md); nothing in the app writes one. `AssistantNotesPanel` on the
+project page shows them in full, and `SessionNotes` puts a session's under its row in
+`WeekDays` and on the home page's `TodayFeed`, a line each that opens, apart from the
+person's own note and under the assistant's name. The notes on the sessions shown are one
+read (`useSessionNotes`), never one per session, and the panel's are a list of their own.
+Those on projects the person has left, which have no page, are in Settings under the
+assistants' recent changes (`NotesLeftBehind`). Each is read again on coming back to the
+tab. An API older than the notes answers 404, which is none. A note is drawn as plain text and a reference is never a link, since
+something the assistant read may have told it what to write (`ui/parts.tsx`).
 
 ## Clients and billing
 

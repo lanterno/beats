@@ -8,7 +8,6 @@ import {
 	get,
 	parseApiResponse,
 } from "@/shared/api";
-import { addIsoDays, formatDate, formatTime, parseUtcIso, todayIso, toIsoDate } from "@/shared/lib";
 
 /** The latest changes, newest first. An API older than the record has none. */
 export async function fetchChanges(): Promise<ApiAssistantChange[]> {
@@ -38,16 +37,9 @@ export function describeChange(
 			return change.from_project_id
 				? `switched from ${nameOf(change.from_project_id)} to ${project}`
 				: `switched to ${project}`;
+		case "note.leave":
+			return `left a note on ${project}`;
 		default:
 			return `made a change on ${project}`;
 	}
-}
-
-/** "today at 02:03 PM", "yesterday at …", "Dec 3, 2026 at …", on the person's clock. */
-export function describeWhen(at: string): string {
-	const day = toIsoDate(parseUtcIso(at));
-	const today = todayIso();
-	const words =
-		day === today ? "today" : day === addIsoDays(today, -1) ? "yesterday" : formatDate(at);
-	return `${words} at ${formatTime(at)}`;
 }

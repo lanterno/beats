@@ -17,7 +17,12 @@ export {
 	replayMutation,
 } from "./client";
 // Query-key roots shared across entities
-export { billingRootKey, clientsRootKey, organisationsRootKey } from "./keys";
+export {
+	assistantNotesRootKey,
+	billingRootKey,
+	clientsRootKey,
+	organisationsRootKey,
+} from "./keys";
 // Whether the server can be reached, from a query's retry state
 export {
 	isUnreachable,
@@ -36,6 +41,7 @@ export type {
 	ApiArchive,
 	ApiAssignment,
 	ApiAssistantChange,
+	ApiAssistantNote,
 	ApiAuditEvent,
 	ApiBeat,
 	ApiBillableOverride,
@@ -121,6 +127,7 @@ export {
 	ApiArchiveSchema,
 	ApiAssignmentSchema,
 	ApiAssistantChangeListSchema,
+	ApiAssistantNotePageSchema,
 	ApiAuditEventListSchema,
 	ApiBeatListSchema,
 	ApiBillableOverrideListSchema,

@@ -2,11 +2,13 @@
  * The owner scope over the one timeline (docs/organisations.md, rule 1): the pills appear once an organisation's project is in the list,
  * "Personal" leaves only the personal projects' sessions, an organisation's
  * pill only its own, and a note on an organisation's project says the
- * organisation can read it where a personal note says nothing.
+ * organisation can read it where a personal note says nothing. What assistants
+ * left on a session is beside its own note, under their names.
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AssistantNote } from "@/entities/assistant-note";
 import type { ProjectWithDuration } from "@/entities/project";
 import type { Session } from "@/entities/session";
 import { TodayFeed } from "./TodayFeed";
@@ -16,6 +18,7 @@ const { hooks } = vi.hoisted(() => ({
 		today: vi.fn<() => Session[]>(() => []),
 		projects: vi.fn<() => ProjectWithDuration[]>(() => []),
 		deleteSession: vi.fn(),
+		notes: vi.fn<() => Map<string, AssistantNote[]>>(() => new Map()),
 	},
 }));
 
@@ -32,6 +35,12 @@ vi.mock("@/entities/session", async () => {
 vi.mock("@/entities/project", async () => {
 	const actual = await vi.importActual<typeof import("@/entities/project")>("@/entities/project");
 	return { ...actual, useProjects: () => ({ data: hooks.projects() }) };
+});
+vi.mock("@/entities/assistant-note", async () => {
+	const actual = await vi.importActual<typeof import("@/entities/assistant-note")>(
+		"@/entities/assistant-note",
+	);
+	return { ...actual, useSessionNotes: () => hooks.notes() };
 });
 vi.mock("@/entities/intelligence", () => ({
 	useFocusScores: () => ({ data: [] }),
@@ -96,6 +105,7 @@ describe("TodayFeed — owner scope", () => {
 	beforeEach(() => {
 		hooks.today.mockReturnValue([]);
 		hooks.projects.mockReturnValue(PROJECTS);
+		hooks.notes.mockReturnValue(new Map());
 	});
 	afterEach(cleanup);
 
@@ -131,6 +141,23 @@ describe("TodayFeed — owner scope", () => {
 		expect(screen.getByRole("button", { name: "Acme" })).toHaveAttribute("aria-pressed", "true");
 		expect(screen.queryByText("Garden")).not.toBeInTheDocument();
 		expect(screen.getByText("Backend")).toBeInTheDocument();
+	});
+
+	it("shows an assistant's note on its session, named as the assistant's, and no other", async () => {
+		const left = { assistant: "Claude Code", projectId: "mine", references: [], at: "" };
+		hooks.today.mockReturnValue([session("s1", "mine", 3, "weeding"), session("s2", "mine", 1)]);
+		hooks.notes.mockReturnValue(
+			new Map([
+				["s1", [{ ...left, id: "n1", sessionId: "s1", summary: "Planned the beds" }]],
+				["gone", [{ ...left, id: "n2", sessionId: "gone", summary: "Another session's" }]],
+			]),
+		);
+		await renderFeed();
+
+		const list = screen.getByRole("list", { name: "Notes from assistants" });
+		expect(list).toHaveTextContent("Claude CodePlanned the beds");
+		expect(list).not.toHaveTextContent("weeding");
+		expect(screen.queryByText("Another session's")).toBeNull();
 	});
 
 	it("marks a note on an organisation's project as readable by it, and a personal note not", async () => {

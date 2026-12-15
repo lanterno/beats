@@ -25,7 +25,7 @@ export function CodeBlock({
 				onClick={handleCopy}
 				className={cn(
 					"w-full text-left text-[11.5px] font-code text-foreground bg-secondary rounded-xl px-3 py-2 overflow-x-auto cursor-pointer hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-					prose ? "whitespace-normal leading-relaxed" : "whitespace-nowrap",
+					prose ? "whitespace-pre-line leading-relaxed" : "whitespace-nowrap",
 				)}
 				title="Click to copy"
 			>

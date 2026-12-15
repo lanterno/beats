@@ -424,6 +424,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assistant Notes
+         * @description The notes, newest first: all of them, one project's, those on its
+         *     sessions included, or those on some sessions. `out_of_reach` is those left
+         *     on a project before the person left it: no page of theirs shows that project
+         *     any more and no assistant reads them, and they can still be deleted.
+         */
+        get: operations["list_assistant_notes_api_assistant_notes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Assistant Note
+         * @description Delete one note, for good. The record of changes keeps that it was left.
+         */
+        delete: operations["delete_assistant_note_api_assistant_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login/options": {
         parameters: {
             query?: never;
@@ -1597,7 +1640,8 @@ export interface paths {
          * @description Export everything a balance and a bill are made of, as JSON for
          *     backup: the projects (contract included), the sessions, the absences and
          *     the balance adjustments; the clients, each project's billing, the
-         *     entries marked billable or not, and the billing budgets.
+         *     entries marked billable or not, and the billing budgets. With them the
+         *     notes assistants left on the projects and the sessions.
          */
         get: operations["export_full_json_api_export_full_get"];
         put?: never;
@@ -1619,9 +1663,9 @@ export interface paths {
         put?: never;
         /**
          * Import Full Json
-         * @description Import a full JSON backup, version 1.0 to 1.3, into the caller's
-         *     account. Safe to re-import: projects, beats and clients are written by
-         *     id, a project's billing replaces the one on its project, a billing
+         * @description Import a full JSON backup, version 1.0 to 1.4, into the caller's
+         *     account. Safe to re-import: projects, beats, clients and assistants' notes
+         *     are written by id, a project's billing replaces the one on its project, a billing
          *     budget the one on its scope and an override the one on its beat, and an
          *     absence or an adjustment replaces the one on its project and date, as
          *     its own route does. Nothing is deleted: the account's own budgets
@@ -1629,10 +1673,10 @@ export interface paths {
          *
          *     The whole file is checked first, and a file that fails writes nothing:
          *
-         *     - a malformed record, a project's, a session's or a client's id
-         *       included, is a 422 that names it;
-         *     - a file holding a project, a session or a client whose id is another
-         *       account's is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`;
+         *     - a malformed record, a project's, a session's, a client's or a note's
+         *       id included, is a 422 that names it;
+         *     - a file holding a project, a session, a client or a note whose id is
+         *       another account's is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`;
          *     - a billing whose project or client, an override whose session, or a
          *       billing budget whose client or project is in neither the file nor the
          *       account is a 422 that names it;
@@ -1658,7 +1702,9 @@ export interface paths {
          *     refuse (an absence on a project that is no longer a day job; an
          *     adjustment outside the contract's first day through today in `tz`) is
          *     left out and listed under `skipped` with the code its route would
-         *     answer. Billing, budgets included, is never skipped: its rules ran
+         *     answer. An assistant's note is put back on the session or the project it
+         *     names when the account has it by then, and is listed under `skipped` when
+         *     it does not. Billing, budgets included, is never skipped: its rules ran
          *     before the first write.
          */
         post: operations["import_full_json_api_export_import_post"];
@@ -4305,7 +4351,7 @@ export interface components {
              */
             at: string;
             /** Beat Id */
-            beat_id: string;
+            beat_id: string | null;
             /** From Beat Id */
             from_beat_id: string | null;
             /** From Project Id */
@@ -4316,6 +4362,37 @@ export interface components {
             project_id: string;
             /** Token Id */
             token_id: string;
+        };
+        /** AssistantNoteInfo */
+        AssistantNoteInfo: {
+            /** Assistant */
+            assistant: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Beat Id */
+            beat_id: string | null;
+            /** Id */
+            id: string;
+            /** Next Step */
+            next_step: string | null;
+            /** Project Id */
+            project_id: string;
+            /** References */
+            references: string[];
+            /** Status */
+            status: string | null;
+            /** Summary */
+            summary: string;
+        };
+        /** AssistantNoteList */
+        AssistantNoteList: {
+            /** Next Before */
+            next_before: string | null;
+            /** Notes */
+            notes: components["schemas"]["AssistantNoteInfo"][];
         };
         /** AuditEventResponse */
         AuditEventResponse: {
@@ -5516,6 +5593,8 @@ export interface components {
         ImportCounts: {
             /** Absences */
             absences: number;
+            /** Assistant Notes */
+            assistant_notes: number;
             /** Balance Adjustments */
             balance_adjustments: number;
             /** Beats */
@@ -5556,7 +5635,8 @@ export interface components {
          *     project the organisation owns (docs/organisations.md) — and so is a
          *     session that would overwrite an entry in an organisation's record on a
          *     project the account has left. A session still running in the backup is
-         *     left out while another runs.
+         *     left out while another runs, and an assistant's note whose project or
+         *     session the account does not have after the rest was restored.
          */
         ImportSkip: {
             /** Code */
@@ -5565,7 +5645,7 @@ export interface components {
              * Collection
              * @enum {string}
              */
-            collection: "projects" | "beats" | "absences" | "balance_adjustments";
+            collection: "projects" | "beats" | "absences" | "balance_adjustments" | "assistant_notes";
             /** Date */
             date: string | null;
             /** Detail */
@@ -5932,7 +6012,7 @@ export interface components {
             /** Project Ids */
             project_ids?: string[] | null;
             /** Scopes */
-            scopes?: ("read" | "write:timer")[] | null;
+            scopes?: ("read" | "write:timer" | "write:notes")[] | null;
         };
         /** McpTokenCreated */
         McpTokenCreated: {
@@ -8172,6 +8252,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+        };
+    };
+    list_assistant_notes_api_assistant_notes_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                /** @description Only those on these sessions. */
+                beat_id?: string[] | null;
+                /** @description Only those on projects the person can no longer open. */
+                out_of_reach?: boolean;
+                limit?: number;
+                /** @description The last answer's `next_before`. */
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantNoteList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_assistant_note_api_assistant_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

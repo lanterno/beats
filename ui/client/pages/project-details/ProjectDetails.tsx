@@ -6,7 +6,8 @@
  *
  * The page owns the reads the panels share: `/contract/week` for the open
  * week, the current week (the balance is pinned to today) and the next
- * (for "then Mon 6.7 h"), the ledger, the sessions and the running timer.
+ * (for "then Mon 6.7 h"), the ledger, the sessions, the notes assistants left
+ * and the running timer.
  * The open week is the URL's (`?week=`), so a ledger row, ‹ ›, a holiday in
  * the time off and a link all move the same navigator. It also owns the
  * booking dialog, which every "Book time off" and "Change" opens, and knows
@@ -17,6 +18,7 @@
 import { ChevronLeft, Clock } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router";
+import { useProjectNotes } from "@/entities/assistant-note";
 import { useBillableOverrides, useProjectBillings } from "@/entities/billing";
 import {
 	type ContractWeek,
@@ -35,6 +37,7 @@ import {
 	toIsoDate,
 } from "@/shared/lib";
 import { type AbsenceBooking, AbsenceDialog } from "./AbsenceDialog";
+import { AssistantNotesPanel } from "./AssistantNotesPanel";
 import { BillingPanel } from "./BillingPanel";
 import { ContractRegister } from "./ContractRegister";
 import { nextWeekdayAfter } from "./dates";
@@ -101,6 +104,7 @@ export default function ProjectDetails() {
 
 	const { data: project, isLoading: projectLoading, error: projectError } = useProject(projectId);
 	const { data: sessions } = useSessions(projectId);
+	const assistantNotes = useProjectNotes(projectId);
 	const running = useRunningBeat(projectId);
 	const poll = running !== null ? LIVE_REFETCH_MS : false;
 
@@ -255,6 +259,13 @@ export default function ProjectDetails() {
 							onOpenWeek={openWeekFromLedger}
 							openWeekOf={weekOf}
 							sessionCount={sessionList.length}
+						/>
+						<AssistantNotesPanel
+							key={project.id}
+							project={project}
+							notes={assistantNotes}
+							sessions={sessionList}
+							onOpenWeek={openWeekFromLedger}
 						/>
 					</div>
 

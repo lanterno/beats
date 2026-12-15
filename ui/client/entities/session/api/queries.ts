@@ -6,7 +6,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProjectWithDuration } from "@/entities/project";
 import { projectKeys } from "@/entities/project";
 import type { FlowWindow, FlowWindowSummary, Gap, HeatmapDay, RhythmSlot } from "@/shared/api";
-import { billingRootKey, organisationsRootKey, retryWhileUnreachable } from "@/shared/api";
+import {
+	assistantNotesRootKey,
+	billingRootKey,
+	organisationsRootKey,
+	retryWhileUnreachable,
+} from "@/shared/api";
 import {
 	formatDateShort,
 	getCurrentWeekRange,
@@ -113,6 +118,8 @@ export function useUpdateSession() {
 			queryClient.invalidateQueries({ queryKey: billingRootKey });
 			// And, on an organisation's project, what the organisation reads.
 			queryClient.invalidateQueries({ queryKey: organisationsRootKey });
+			// Its assistants' notes follow it to another project.
+			queryClient.invalidateQueries({ queryKey: assistantNotesRootKey });
 		},
 	});
 }
@@ -120,7 +127,8 @@ export function useUpdateSession() {
 /**
  * Hook to delete a session (beat). Invalidates session and project caches so
  * the row disappears and project totals refresh, and the billing figures,
- * since the API deletes the entry's billable mark with it.
+ * since the API deletes the entry's billable mark with it, and the notes
+ * assistants left on it.
  */
 export function useDeleteSession() {
 	const queryClient = useQueryClient();
@@ -132,6 +140,7 @@ export function useDeleteSession() {
 			queryClient.invalidateQueries({ queryKey: projectKeys.all });
 			queryClient.invalidateQueries({ queryKey: billingRootKey });
 			queryClient.invalidateQueries({ queryKey: organisationsRootKey });
+			queryClient.invalidateQueries({ queryKey: assistantNotesRootKey });
 		},
 	});
 }

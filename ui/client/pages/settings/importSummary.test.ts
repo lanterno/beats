@@ -71,8 +71,25 @@ describe("describeImport", () => {
 		);
 	});
 
+	it("names assistants' notes only when a backup brings some, and the ones it left out", () => {
+		const imported = { projects: 1, beats: 5, absences: 0, balance_adjustments: 0 };
+		const skipped = {
+			collection: "assistant_notes" as const,
+			project_id: "p1",
+			date: null,
+			code: "NOT_FOUND",
+			detail: "Session not found",
+		};
+		expect(
+			describeImport({ imported: { ...imported, assistant_notes: 2 }, skipped: [skipped] }),
+		).toEqual({
+			message: "Imported 1 project, 5 sessions and 2 assistants' notes",
+			leftOut: "Left out 1 assistant's note that your account can't take now.",
+		});
+	});
+
 	it("says what it left out, by kind, so a partial import does not read as complete", () => {
-		const skip = (collection: "absences" | "balance_adjustments") => ({
+		const skip = (collection: "projects" | "beats" | "absences" | "balance_adjustments") => ({
 			collection,
 			project_id: "p1",
 			date: "2026-03-03",
@@ -85,13 +102,19 @@ describe("describeImport", () => {
 				skipped: [skip("absences"), skip("absences"), skip("balance_adjustments")],
 			}).leftOut,
 		).toBe(
-			"Left out time off on 2 days and 1 balance adjustment that the project no longer takes.",
+			"Left out time off on 2 days and 1 balance adjustment that your account can't take now.",
 		);
 		expect(
 			describeImport({
 				imported: { projects: 1, beats: 0, absences: 0, balance_adjustments: 0 },
 				skipped: [skip("absences")],
 			}).leftOut,
-		).toBe("Left out time off on 1 day that the project no longer takes.");
+		).toBe("Left out time off on 1 day that your account can't take now.");
+		expect(
+			describeImport({
+				imported: { projects: 1, beats: 0, absences: 0, balance_adjustments: 0 },
+				skipped: [skip("projects"), skip("beats"), skip("beats")],
+			}).leftOut,
+		).toBe("Left out 1 project and 2 sessions that your account can't take now.");
 	});
 });

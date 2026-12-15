@@ -7,7 +7,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { projectKeys } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
-import { apiMutate, billingRootKey, organisationsRootKey } from "@/shared/api";
+import {
+	apiMutate,
+	assistantNotesRootKey,
+	billingRootKey,
+	organisationsRootKey,
+} from "@/shared/api";
 import { notifySyncWork, parseUtcIso } from "@/shared/lib";
 import { fetchTimerStatus } from "../api";
 import type { TimerState } from "./types";
@@ -78,6 +83,8 @@ export function useTimer() {
 			queryClient.invalidateQueries({ queryKey: billingRootKey });
 			// A stop elsewhere finished an entry, which the organisation reads.
 			queryClient.invalidateQueries({ queryKey: organisationsRootKey });
+			// An assistant that ran the timer may have left a note with it.
+			queryClient.invalidateQueries({ queryKey: assistantNotesRootKey });
 		}
 		seenSinceRef.current = since;
 

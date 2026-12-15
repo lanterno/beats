@@ -2,10 +2,11 @@
  * What an assistant may read and change is the API's to hold, and the two ship
  * apart: an older API ignores what it does not know, and makes a token that
  * reads everything where some projects were asked for, or one that only reads
- * where the timer was. Such a token is revoked at once and never shown.
+ * where the timer was. Such a token is revoked at once and never shown. One
+ * that knows the timer and not notes refuses to make it.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,6 +27,7 @@ import { AssistantsSection } from "./AssistantsSection";
 
 const TOKENS = "/api/account/mcp-tokens";
 const CHANGES = "/api/account/assistant-changes";
+const NOTES = "/api/assistant-notes?out_of_reach=true&limit=100";
 const SECRET = "lpm_secret";
 
 const project = (id: string, name: string, archived = false) => ({ id, name, archived });
@@ -44,15 +46,18 @@ const token = (over: object = {}) => ({
 let listed: object[];
 let archivedAnswers: boolean;
 let changes: () => object[];
+let leftBehind: object[];
 
 beforeEach(() => {
 	vi.clearAllMocks();
 	listed = [];
 	archivedAnswers = true;
 	changes = () => [];
+	leftBehind = [];
 	get.mockImplementation(async (path: string) => {
 		if (path === TOKENS) return listed;
 		if (path === CHANGES) return changes();
+		if (path === NOTES) return { notes: leftBehind, next_before: null };
 		if (!path.includes("archived=true")) return [project("a", "Acme"), project("b", "Beta")];
 		if (!archivedAnswers) throw new Error("no answer");
 		return [project("old", "Old site", true)];
@@ -74,7 +79,8 @@ function renderSection() {
 }
 
 const newToken = () => screen.getByRole("button", { name: "New token" });
-const timerToo = () => screen.getByRole("button", { name: "Also start and stop my timer" });
+const timerToo = () => screen.getByRole("button", { name: "Start and stop my timer" });
+const notesToo = () => screen.getByRole("button", { name: "Leave notes" });
 
 async function askForAcmeOnly() {
 	renderSection();
@@ -146,6 +152,65 @@ describe("making a token", () => {
 		expect(timerToo()).toHaveAttribute("aria-pressed", "true");
 	});
 
+	it("asks for notes alone, and gives an example of when to leave one", async () => {
+		post.mockResolvedValue(
+			token({ token: SECRET, project_ids: ["a"], scopes: ["read", "write:notes"] }),
+		);
+		renderSection();
+		expect(screen.getByText("With both off, it only reads.")).toBeTruthy();
+		fireEvent.click(notesToo());
+		fireEvent.click(screen.getByRole("button", { name: "Only some" }));
+		fireEvent.click(await screen.findByRole("checkbox", { name: "Acme" }));
+		fireEvent.click(newToken());
+
+		expect(await screen.findByText(SECRET)).toBeTruthy();
+		expect(post).toHaveBeenCalledWith(TOKENS, {
+			name: "Claude Code",
+			lifetime_days: 90,
+			project_ids: ["a"],
+			scopes: ["read", "write:notes"],
+		});
+		expect(screen.getByText("Reads Acme · can leave notes there")).toBeTruthy();
+		expect(screen.getByText(/^When we start, read the .* notes/)).toBeTruthy();
+	});
+
+	it("revokes a token that may do only one of the two asked for", async () => {
+		post.mockResolvedValue(
+			token({ token: SECRET, project_ids: null, scopes: ["read", "write:timer"] }),
+		);
+		renderSection();
+		fireEvent.click(timerToo());
+		fireEvent.click(notesToo());
+		fireEvent.click(newToken());
+
+		await waitFor(() =>
+			expect(toastError).toHaveBeenCalledWith(
+				"Letting an assistant leave notes isn't available yet, so no token was made. Try again later.",
+			),
+		);
+		expect(del).toHaveBeenCalledWith(`${TOKENS}/t1`);
+		expect(document.body.innerHTML).not.toContain(SECRET);
+	});
+
+	it("says plainly that notes aren't there yet when the API refuses the scope", async () => {
+		post.mockRejectedValue(
+			new ApiError(422, "Validation failed for 1 field: scopes.2 (…)", "VALIDATION_ERROR", [
+				{ path: "scopes.2", message: "Input should be 'read' or 'write:timer'", type: "literal" },
+			]),
+		);
+		renderSection();
+		fireEvent.click(timerToo());
+		fireEvent.click(notesToo());
+		fireEvent.click(newToken());
+
+		await waitFor(() =>
+			expect(toastError).toHaveBeenCalledWith(
+				"Letting an assistant leave notes isn't available yet, so no token was made. Try again later.",
+			),
+		);
+		expect(del).not.toHaveBeenCalled();
+	});
+
 	it("makes none while the choice is some projects and none is picked", async () => {
 		renderSection();
 		fireEvent.click(screen.getByRole("button", { name: "Only some" }));
@@ -190,6 +255,17 @@ describe("making a token", () => {
 });
 
 describe("the token list", () => {
+	it("says what a token may change, where it reads", async () => {
+		listed = [token({ project_ids: ["a"], scopes: ["read", "write:timer", "write:notes"] })];
+		renderSection();
+
+		expect(
+			await screen.findByText(
+				"Reads Acme · can start and stop your timer there · can leave notes there",
+			),
+		).toBeTruthy();
+	});
+
 	it("names an archived project, and says which are gone", async () => {
 		listed = [token({ project_ids: ["old", "deleted"] })];
 		renderSection();
@@ -262,5 +338,28 @@ describe("recent changes", () => {
 
 		await screen.findByText("Recent changes");
 		await waitFor(() => expect(rows()[0]).toContain("started a project, "));
+	});
+});
+
+describe("notes on projects the person has left", () => {
+	it("lists them to delete, since no other page shows them", async () => {
+		leftBehind = [
+			{
+				id: "n1",
+				assistant: "Codex",
+				project_id: "gone",
+				beat_id: "s1",
+				summary: "Moved the crane",
+				references: [],
+				at: "2026-12-15T10:00:00Z",
+			},
+		];
+		renderSection();
+
+		const region = await screen.findByRole("region", { name: "Notes on projects you've left" });
+		expect(within(region).getByText("Moved the crane")).toBeTruthy();
+		fireEvent.click(within(region).getByRole("button", { name: "Delete the note from Codex" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+		await waitFor(() => expect(del).toHaveBeenCalledWith("/api/assistant-notes/n1"));
 	});
 });

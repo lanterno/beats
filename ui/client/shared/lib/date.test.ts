@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	addIsoDays,
+	describeWhen,
 	formatDateOnly,
 	formatDateShort,
+	formatTime,
 	getDayName,
 	getISOWeek,
 	getWeekRange,
@@ -221,5 +223,30 @@ describe("addIsoDays and mondayOfIso", () => {
 		expect(mondayOfIso("2026-09-10")).toBe("2026-09-07");
 		expect(mondayOfIso("2026-09-13")).toBe("2026-09-07");
 		expect(mondayOfIso("2026-09-07")).toBe("2026-09-07");
+	});
+});
+
+describe("describeWhen", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		// Local time: the days are the person's own.
+		vi.setSystemTime(new Date(2026, 11, 15, 0, 30));
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const at = (...when: [number, number, number, number, number]) => new Date(...when).toISOString();
+
+	it.each([
+		["today", at(2026, 11, 15, 0, 5)],
+		["yesterday", at(2026, 11, 14, 23, 55)],
+		["yesterday", at(2026, 11, 14, 0, 0)],
+	])("says %s by the local calendar", (day, when) => {
+		expect(describeWhen(when)).toBe(`${day} at ${formatTime(when)}`);
+	});
+
+	it("dates anything older", () => {
+		expect(describeWhen(at(2026, 11, 13, 23, 59))).toMatch(/13.*2026 at /);
 	});
 });

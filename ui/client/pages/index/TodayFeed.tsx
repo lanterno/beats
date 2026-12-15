@@ -7,6 +7,7 @@ import { ChevronDown, Clock, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { type AssistantNote, SessionNotes, useSessionNotes } from "@/entities/assistant-note";
 import { useFocusScores } from "@/entities/intelligence";
 import { ProjectPicker, useProjects, visibleProjects } from "@/entities/project";
 import type { Session } from "@/entities/session";
@@ -81,6 +82,7 @@ function SessionRow({
 	projectArchived,
 	organisationName,
 	focusScore,
+	assistantNotes,
 	onDelete,
 	deleting,
 }: {
@@ -92,6 +94,8 @@ function SessionRow({
 	/** The organisation that owns the project, which can read the entry's note. */
 	organisationName?: string;
 	focusScore?: FocusScore;
+	/** What assistants wrote on it, shown apart from the session's own note. */
+	assistantNotes?: AssistantNote[];
 	onDelete?: (sessionId: string) => void;
 	deleting?: boolean;
 }) {
@@ -99,107 +103,110 @@ function SessionRow({
 	const [confirming, setConfirming] = useState(false);
 
 	return (
-		<div className="group w-full flex flex-col px-3 py-1.5 hover:bg-secondary rounded-xl transition-colors">
-			<div className="flex items-center gap-2">
-				<button
-					type="button"
-					onClick={() => navigate(`/project/${projectId}`)}
-					className="flex items-center gap-2 flex-1 min-w-0 text-left rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-				>
-					<div
-						className="w-2 h-2 rounded-full shrink-0"
-						style={{ backgroundColor: projectColor }}
-					/>
-					<span className="text-[13px] font-bold text-foreground truncate flex-1 min-w-0">
-						{projectName}
-					</span>
-					{projectArchived && (
-						<span
-							className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full bg-secondary text-muted-foreground shrink-0"
-							title="This project is archived"
-						>
-							Archived
-						</span>
-					)}
-					<span className="text-xs font-mono font-bold text-muted-foreground shrink-0">
-						{formatTime(session.startTime)} → {formatTime(session.endTime)}
-					</span>
-					{focusScore && (
+		<div>
+			<div className="group w-full flex flex-col px-3 py-1.5 hover:bg-secondary rounded-xl transition-colors">
+				<div className="flex items-center gap-2">
+					<button
+						type="button"
+						onClick={() => navigate(`/project/${projectId}`)}
+						className="flex items-center gap-2 flex-1 min-w-0 text-left rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+					>
 						<div
-							className="w-1.5 h-1.5 rounded-full shrink-0"
-							style={{ backgroundColor: focusColor(focusScore.score) }}
-							title={`Focus: ${focusScore.score}`}
+							className="w-2 h-2 rounded-full shrink-0"
+							style={{ backgroundColor: projectColor }}
 						/>
-					)}
-					<span className="text-[12.5px] font-mono font-bold text-foreground min-w-14 whitespace-nowrap text-right shrink-0">
-						{session.duration > 0 ? formatDuration(session.duration) : "—"}
-					</span>
-				</button>
-				{onDelete &&
-					(confirming ? (
-						<div className="flex items-center gap-1 shrink-0">
-							<Button
-								type="button"
-								variant="destructive"
-								size="sm"
-								className="h-6 px-2 text-[11px]"
-								onClick={() => onDelete(session.id)}
-								disabled={deleting}
+						<span className="text-[13px] font-bold text-foreground truncate flex-1 min-w-0">
+							{projectName}
+						</span>
+						{projectArchived && (
+							<span
+								className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full bg-secondary text-muted-foreground shrink-0"
+								title="This project is archived"
 							>
-								Delete
-							</Button>
-							<Button
+								Archived
+							</span>
+						)}
+						<span className="text-xs font-mono font-bold text-muted-foreground shrink-0">
+							{formatTime(session.startTime)} → {formatTime(session.endTime)}
+						</span>
+						{focusScore && (
+							<div
+								className="w-1.5 h-1.5 rounded-full shrink-0"
+								style={{ backgroundColor: focusColor(focusScore.score) }}
+								title={`Focus: ${focusScore.score}`}
+							/>
+						)}
+						<span className="text-[12.5px] font-mono font-bold text-foreground min-w-14 whitespace-nowrap text-right shrink-0">
+							{session.duration > 0 ? formatDuration(session.duration) : "—"}
+						</span>
+					</button>
+					{onDelete &&
+						(confirming ? (
+							<div className="flex items-center gap-1 shrink-0">
+								<Button
+									type="button"
+									variant="destructive"
+									size="sm"
+									className="h-6 px-2 text-[11px]"
+									onClick={() => onDelete(session.id)}
+									disabled={deleting}
+								>
+									Delete
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="h-6 px-2 text-[11px]"
+									onClick={() => setConfirming(false)}
+								>
+									Cancel
+								</Button>
+							</div>
+						) : (
+							<button
 								type="button"
-								variant="ghost"
-								size="sm"
-								className="h-6 px-2 text-[11px]"
-								onClick={() => setConfirming(false)}
+								onClick={() => setConfirming(true)}
+								aria-label="Delete session"
+								// Hidden until hover only where there is hover: a phone shows it.
+								className={`${OP} shrink-0 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity`}
 							>
-								Cancel
-							</Button>
-						</div>
-					) : (
-						<button
-							type="button"
-							onClick={() => setConfirming(true)}
-							aria-label="Delete session"
-							// Hidden until hover only where there is hover: a phone shows it.
-							className={`${OP} shrink-0 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity`}
-						>
-							<Trash2 className="w-3.5 h-3.5" />
-						</button>
-					))}
-			</div>
-			{(session.note || session.tags.length > 0 || session.enteredBy) && (
-				<div className="flex items-center gap-1.5 ml-4 mt-0.5">
-					{session.note && (
-						<span className="text-[11.5px] font-medium text-muted-foreground truncate">
-							{session.note}
-						</span>
-					)}
-					{session.enteredBy && (
-						<span
-							className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap"
-							title="Entered by an organisation admin or manager; it is in the audit log"
-						>
-							entered for you
-						</span>
-					)}
-					{session.note && organisationName && (
-						<span className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap">
-							{organisationName} can read this note
-						</span>
-					)}
-					{session.tags.map((tag) => (
-						<span
-							key={tag}
-							className="text-[10.5px] font-bold px-2 rounded-full bg-secondary text-tint-vacation-ink"
-						>
-							{tag}
-						</span>
-					))}
+								<Trash2 className="w-3.5 h-3.5" />
+							</button>
+						))}
 				</div>
-			)}
+				{(session.note || session.tags.length > 0 || session.enteredBy) && (
+					<div className="flex items-center gap-1.5 ml-4 mt-0.5">
+						{session.note && (
+							<span className="text-[11.5px] font-medium text-muted-foreground truncate">
+								{session.note}
+							</span>
+						)}
+						{session.enteredBy && (
+							<span
+								className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap"
+								title="Entered by an organisation admin or manager; it is in the audit log"
+							>
+								entered for you
+							</span>
+						)}
+						{session.note && organisationName && (
+							<span className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap">
+								{organisationName} can read this note
+							</span>
+						)}
+						{session.tags.map((tag) => (
+							<span
+								key={tag}
+								className="text-[10.5px] font-bold px-2 rounded-full bg-secondary text-tint-vacation-ink"
+							>
+								{tag}
+							</span>
+						))}
+					</div>
+				)}
+			</div>
+			<SessionNotes notes={assistantNotes} className="ml-5 pb-1" />
 		</div>
 	);
 }
@@ -244,6 +251,7 @@ function SessionGroup({
 	projectMap,
 	defaultOpen,
 	focusScoreMap,
+	assistantNotes,
 	onDelete,
 	deleting,
 }: {
@@ -253,6 +261,7 @@ function SessionGroup({
 	projectMap: Map<string, ProjectInfo>;
 	defaultOpen: boolean;
 	focusScoreMap?: Map<string, FocusScore>;
+	assistantNotes: ReadonlyMap<string, AssistantNote[]>;
 	onDelete?: (sessionId: string) => void;
 	deleting?: boolean;
 }) {
@@ -295,6 +304,7 @@ function SessionGroup({
 								projectArchived={info?.archived}
 								organisationName={info?.organisation?.name}
 								focusScore={focusScoreMap?.get(session.id)}
+								assistantNotes={assistantNotes.get(session.id)}
 								onDelete={onDelete}
 								deleting={deleting}
 							/>
@@ -313,6 +323,10 @@ export function TodayFeed() {
 	const { data: focusScores } = useFocusScores();
 	const { data: gaps } = useGaps();
 	const deleteSession = useDeleteSession();
+	// Today's are a read of their own, which can be ahead of the week's.
+	const assistantNotes = useSessionNotes(
+		[...(todaySessions ?? []), ...(weekSessions ?? [])].map((s) => s.id),
+	);
 
 	const handleDelete = (sessionId: string) => {
 		deleteSession.mutate(sessionId, {
@@ -513,6 +527,7 @@ export function TodayFeed() {
 									projectArchived={info?.archived}
 									organisationName={info?.organisation?.name}
 									focusScore={focusScoreMap.get(session.id)}
+									assistantNotes={assistantNotes.get(session.id)}
 									onDelete={handleDelete}
 									deleting={deleteSession.isPending}
 								/>
@@ -536,6 +551,7 @@ export function TodayFeed() {
 							sessions={yesterdaySessions}
 							totalMinutes={yesterdayTotal}
 							projectMap={projectMap}
+							assistantNotes={assistantNotes}
 							defaultOpen={false}
 							onDelete={handleDelete}
 							deleting={deleteSession.isPending}
@@ -545,6 +561,7 @@ export function TodayFeed() {
 							sessions={earlierSessions}
 							totalMinutes={earlierTotal}
 							projectMap={projectMap}
+							assistantNotes={assistantNotes}
 							defaultOpen={false}
 							onDelete={handleDelete}
 							deleting={deleteSession.isPending}

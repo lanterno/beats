@@ -3,6 +3,7 @@
  * read and change in words.
  */
 import {
+	ApiError,
 	type ApiMcpToken,
 	type ApiMcpTokenCreated,
 	ApiMcpTokenCreatedSchema,
@@ -19,11 +20,29 @@ const PATH = "/api/account/mcp-tokens";
 type NewToken = Schemas["McpTokenCreate"];
 export type Lifetime = NewToken["lifetime_days"];
 
-const TIMER = "write:timer";
+/** What a token may be let do besides read, each on its own. */
+export type Change = Exclude<NonNullable<NewToken["scopes"]>[number], "read">;
 
-/** Whether a token may start and stop the timer. One with no scopes only reads. */
-export function changesTimer(token: { scopes?: readonly string[] | null }): boolean {
-	return token.scopes?.includes(TIMER) ?? false;
+/** The two in words, to follow "it can", in the order they are asked and said. */
+const CHANGES: readonly (readonly [Change, string])[] = [
+	["write:timer", "start and stop your timer"],
+	["write:notes", "leave notes"],
+];
+
+/** Whether a token may do this. One with no scopes only reads. */
+export function may(token: { scopes?: readonly string[] | null }, change: Change): boolean {
+	return token.scopes?.includes(change) ?? false;
+}
+
+/**
+ * What a token may do besides read, to follow its reach: "can leave notes
+ * there" for one limited to some projects, whose reach is its changes' too.
+ */
+export function describeChanges(token: Pick<ApiMcpToken, "scopes" | "project_ids">): string[] {
+	const there = token.project_ids ? " there" : "";
+	return CHANGES.filter(([change]) => may(token, change)).map(
+		([, words]) => `can ${words}${there}`,
+	);
 }
 
 export async function fetchTokens(): Promise<ApiMcpToken[]> {
@@ -36,38 +55,46 @@ export async function revokeToken(id: string): Promise<void> {
 
 /**
  * Make a token that reads `projectIds`, or every project when null, and that
- * may start and stop the timer on them when `timer` is set.
+ * may make `changes` on them.
  *
  * The SPA and the API ship apart, and an older API ignores what it does not
  * know: asked for a limit, it makes a token that reads everything, and asked
  * for the timer, one that only reads. So a token counts only when the answer
- * carries what was asked for. One that does not is revoked here and never
- * returned, which leaves nobody holding it.
+ * carries everything that was asked for. One that does not is revoked here and
+ * never returned, which leaves nobody holding it. An API that knows scopes but
+ * not this one refuses it instead, and then there is no token to revoke.
  */
 export async function makeToken({
 	name,
 	lifetime,
 	projectIds,
-	timer,
+	changes,
 }: {
 	name: string;
 	lifetime: Lifetime;
 	projectIds: string[] | null;
-	timer: boolean;
+	changes: readonly Change[];
 }): Promise<ApiMcpTokenCreated> {
 	const body: NewToken = { name, lifetime_days: lifetime };
 	if (projectIds) body.project_ids = projectIds;
-	if (timer) body.scopes = ["read", TIMER];
-	const made = parseApiResponse(ApiMcpTokenCreatedSchema, await post<unknown>(PATH, body));
+	if (changes.length > 0) body.scopes = ["read", ...changes];
+	let made: ApiMcpTokenCreated;
+	try {
+		made = parseApiResponse(ApiMcpTokenCreatedSchema, await post<unknown>(PATH, body));
+	} catch (error) {
+		const refused = refusedChanges(error, body.scopes ?? []);
+		throw refused.length > 0 ? new Error(noneMade(notYet(refused))) : error;
+	}
 
+	const missing = changes.filter((change) => !may(made, change));
 	let unavailable: string;
 	let instead: string;
 	if (projectIds && !sameIds(projectIds, made.project_ids)) {
 		unavailable = "Limiting an assistant to some projects isn't available yet";
 		instead = "reads every project";
-	} else if (timer && !changesTimer(made)) {
-		unavailable = "Letting an assistant start and stop your timer isn't available yet";
-		instead = "only reads";
+	} else if (missing.length > 0) {
+		unavailable = notYet(missing);
+		instead = `can't ${inOneOf(missing)}`;
 	} else {
 		return made;
 	}
@@ -78,7 +105,34 @@ export async function makeToken({
 			`${unavailable}. The token made for ${name} ${instead} and couldn't be revoked: revoke it in the list.`,
 		);
 	}
-	throw new Error(`${unavailable}, so no token was made. Try again later.`);
+	throw new Error(noneMade(unavailable));
+}
+
+/** "start and stop your timer or leave notes". */
+function inOneOf(changes: readonly Change[]): string {
+	return CHANGES.filter(([change]) => changes.includes(change))
+		.map(([, words]) => words)
+		.join(" or ");
+}
+
+function notYet(changes: readonly Change[]): string {
+	return `Letting an assistant ${inOneOf(changes)} isn't available yet`;
+}
+
+function noneMade(unavailable: string): string {
+	return `${unavailable}, so no token was made. Try again later.`;
+}
+
+/** The changes a 422 names among the scopes sent ("scopes.1"), as the API does one it does not know. */
+function refusedChanges(
+	error: unknown,
+	sent: readonly NonNullable<NewToken["scopes"]>[number][],
+): Change[] {
+	if (!(error instanceof ApiError) || !error.isValidationError()) return [];
+	return sent.filter(
+		(scope, i): scope is Change =>
+			scope !== "read" && (error.fields ?? []).some((f) => f.path === `scopes.${i}`),
+	);
 }
 
 function sameIds(asked: string[], answered: string[] | null | undefined): boolean {
