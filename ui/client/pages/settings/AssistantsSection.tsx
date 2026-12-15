@@ -103,10 +103,10 @@ export function AssistantsSection() {
 			<Panel padding="p-5" className="space-y-4">
 				<p className={LEAD}>
 					Let an assistant you already use, such as Claude, read your {APP_NAME} figures through
-					MCP: your projects and sessions, today, your weeks against each goal, contract or plan,
-					vacation and days off, flow and focus, and your own timesheets and requests in an
-					organisation. It reads and never changes anything. What it reads goes to that assistant's
-					provider, under your account there.
+					MCP: your projects and sessions, today, your weeks against each goal, contract or plan, a
+					day job's timesheets, vacation and days off, flow and focus, and your own requests and
+					approvals in an organisation. It reads and never changes anything. What it reads goes to
+					that assistant's provider, under your account there.
 				</p>
 
 				{made ? (
