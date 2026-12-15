@@ -245,4 +245,5 @@ GET_FOCUS = Tool(
     },
     output=Focus,
     handler=_get_focus,
+    by_project=False,
 )

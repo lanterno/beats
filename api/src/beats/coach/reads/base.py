@@ -40,11 +40,32 @@ class ToolInputError(Exception):
     (docs/mcp.md, *The server*)."""
 
 
+EVERY_PROJECT = "every project"
+GIVEN_PROJECTS = "only the projects this assistant was given"
+
+PARTIAL = (
+    "This covers only the projects this assistant was given, which may not be all of the "
+    "person's work."
+)
+"""The first line of every tool's answer to an assistant limited to some projects."""
+
+
 class Reading(BaseModel):
-    """What every tool's figures say first: whose clock they are read on."""
+    """What every tool's figures say first: whose clock they are read on, and
+    whether they are of all the person's work."""
 
     timezone: str = Field(description="The person's, which every date and time here is in.")
     today: date = Field(description="Today's date there.")
+    covers: Literal["every project", "only the projects this assistant was given"] = Field(
+        description="When it is only the projects given, every figure, total and empty list "
+        "here is of those alone, and there may be other work that is not shown."
+    )
+
+    @property
+    def on_given(self) -> str:
+        """After "no timer running" and its like, which would otherwise say
+        something of the projects that are not covered."""
+        return "" if self.covers == EVERY_PROJECT else " on the projects this assistant was given"
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +83,7 @@ Handler = Callable[["ToolContext", dict], Awaitable[Answer]]
 @dataclass(frozen=True)
 class Tool:
     """One tool, defined once: what the model is told, what runs, what comes
-    back, and which doors offer it. Every tool here reads and never writes."""
+    back, and who is offered it. Every tool here reads and never writes."""
 
     name: str
     title: str
@@ -71,7 +92,21 @@ class Tool:
     input_schema: dict[str, Any]
     output: type[Reading]
     handler: Handler
+    by_project: bool
+    """Whether every figure it gives is of one project or a sum of such. False
+    for one worked out over all the person's work at once, such as the score:
+    a token limited to some projects is not offered it, since over those alone
+    the figure would be another one under the same name. Asked of every tool,
+    so there is no default."""
     doors: frozenset[Door] = BOTH
+
+    async def answer(self, ctx: ToolContext, tool_input: dict) -> Answer:
+        """What the handler answers, saying first that it is partial when it
+        is. Every caller comes through here, so no handler has to say it."""
+        answer = await self.handler(ctx, tool_input)
+        if not ctx.repos.limited:
+            return answer
+        return Answer(f"{PARTIAL}\n\n{answer.text}", answer.data)
 
     def schema(self) -> dict[str, Any]:
         """The Anthropic tool definition the chat loop sends."""
@@ -111,7 +146,8 @@ class ToolContext:
     @property
     def clock(self) -> dict[str, Any]:
         """The fields every `Reading` starts with."""
-        return {"timezone": str(self.tz), "today": self.today}
+        covers = GIVEN_PROJECTS if self.repos.limited else EVERY_PROJECT
+        return {"timezone": str(self.tz), "today": self.today, "covers": covers}
 
     def local(self, instant: datetime) -> datetime:
         """An instant on the person's clock, to the second, with its offset."""
@@ -209,12 +245,19 @@ def year_argument(ctx: ToolContext, tool_input: dict) -> int:
     return ctx.today.year if year is None else year
 
 
+def no_project_called(ctx: ToolContext, wanted: str, kind: str = "project") -> ToolInputError:
+    """The same for a name nobody has and for one a limited assistant was not
+    given: it does not say that there is such a project."""
+    given = " this assistant was given" if ctx.repos.limited else ""
+    return ToolInputError(f"No {kind}{given} is called {wanted!r}; get_projects lists them")
+
+
 async def projects_called(ctx: ToolContext, wanted: str) -> list[Project]:
     """The projects `wanted` names, an archived one only when no active
     project has that name, or a ToolInputError when nothing does."""
     found = named(ctx.projects, wanted) or named(await ctx.every_project(), wanted)
     if not found:
-        raise ToolInputError(f"No project is called {wanted!r}; get_projects lists them")
+        raise no_project_called(ctx, wanted)
     return found
 
 

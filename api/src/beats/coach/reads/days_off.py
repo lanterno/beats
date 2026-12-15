@@ -207,6 +207,7 @@ GET_VACATION = Tool(
     },
     output=Vacation,
     handler=_get_vacation,
+    by_project=True,
 )
 
 
@@ -342,4 +343,5 @@ GET_DAYS_OFF = Tool(
     },
     output=DaysOff,
     handler=_get_days_off,
+    by_project=True,
 )

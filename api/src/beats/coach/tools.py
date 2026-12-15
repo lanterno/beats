@@ -11,10 +11,12 @@ once for both and answers with the same figures. The handlers are in
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from beats.coach.reach import build_limited_repos
 from beats.coach.reads.approvals import GET_APPROVALS
 from beats.coach.reads.base import Answer, Door, Tool, ToolContext, ToolInputError
 from beats.coach.reads.days_off import GET_DAYS_OFF, GET_VACATION
@@ -34,6 +36,7 @@ __all__ = [
     "TOOL_SCHEMAS",
     "Answer",
     "Tool",
+    "ToolContext",
     "ToolInputError",
     "answer_tool",
     "execute_tool",
@@ -65,9 +68,14 @@ TOOLS: tuple[Tool, ...] = (
 _BY_NAME: dict[str, Tool] = {t.name: t for t in TOOLS}
 
 
-def tools_for(door: Door) -> tuple[Tool, ...]:
-    """The tools one door offers, in registry order."""
-    return tuple(t for t in TOOLS if door in t.doors)
+def _offered(tool: Tool, door: Door, *, limited: bool) -> bool:
+    return door in tool.doors and (tool.by_project or not limited)
+
+
+def tools_for(door: Door, *, limited: bool = False) -> tuple[Tool, ...]:
+    """The tools one door offers, in registry order: to an assistant limited
+    to some projects, only those whose figures are a project's own."""
+    return tuple(t for t in TOOLS if _offered(t, door, limited=limited))
 
 
 def tool_schemas(door: Door) -> list[dict[str, Any]]:
@@ -84,11 +92,18 @@ async def tool_context(
     *,
     repos: CoachRepos | None = None,
     projects: list | None = None,
+    project_ids: Collection[str] | None = None,
     tz: ZoneInfo = UTC_TZ,
     now: datetime | None = None,
 ) -> ToolContext:
     """What one read of the person's data runs in, a tool's or a resource's
-    (coach/resources.py): their repositories, projects and clock."""
+    (coach/resources.py): their repositories, projects and clock.
+
+    With ``project_ids``, the repositories answer for those projects only
+    (coach/reach.py), whatever was handed in. An empty list is a list: it
+    reads nothing."""
+    if project_ids is not None:
+        repos, projects = await build_limited_repos(user_id, project_ids), None
     if repos is None:
         repos = await build_repos(user_id)
     if projects is None:
@@ -103,6 +118,7 @@ async def answer_tool(
     *,
     repos: CoachRepos | None = None,
     projects: list | None = None,
+    project_ids: Collection[str] | None = None,
     tz: ZoneInfo = UTC_TZ,
     door: Door = "pete",
     now: datetime | None = None,
@@ -114,13 +130,18 @@ async def answer_tool(
     prints, and the score's and the patterns' weeks and days. ``now`` is
     the instant every tool reads as today, the clock's unless given.
 
-    A tool the door does not offer answers as an unknown one, so neither
-    door can reach a tool by naming it."""
-    ctx = await tool_context(user_id, repos=repos, projects=projects, tz=tz, now=now)
+    ``project_ids`` are the projects the caller is limited to, None for
+    every one.
+
+    A tool the door does not offer, or not to a limited caller, answers as
+    an unknown one, so neither can be reached by naming it."""
+    ctx = await tool_context(
+        user_id, repos=repos, projects=projects, project_ids=project_ids, tz=tz, now=now
+    )
     tool = _BY_NAME.get(tool_name)
-    if tool is None or door not in tool.doors:
+    if tool is None or not _offered(tool, door, limited=ctx.repos.limited):
         return Answer(f"Unknown tool: {tool_name}", None)
-    return await tool.handler(ctx, tool_input)
+    return await tool.answer(ctx, tool_input)
 
 
 async def execute_tool(

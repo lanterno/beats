@@ -72,7 +72,8 @@ class Approvals(Reading):
     """What the person sent for approval, the latest first."""
 
     organisations: list[str] = Field(
-        description="The organisations they are in. None means there is nothing to approve."
+        description="The organisations they are in, of those whose projects are covered. None "
+        "means there is nothing to approve."
     )
     timesheets: list[Month]
     older_timesheets_left_out: bool
@@ -168,16 +169,25 @@ async def _get_approvals(ctx: ToolContext, _tool_input: dict) -> Answer:
         older_absence_requests_left_out=own.more_requests,
     )
     if not data.organisations:
-        return Answer("The person is in no organisation, so nothing needs approving.", data)
+        nowhere = (
+            "None of the projects this assistant was given is an organisation's"
+            if data.on_given
+            else "The person is in no organisation"
+        )
+        return Answer(f"{nowhere}, so nothing needs approving.", data)
     older = f"Older ones are left out; these are the latest {APPROVALS_LISTED}."
-    lines = ["Timesheets, the latest month first:" if data.timesheets else "No timesheets sent in."]
+    lines = [
+        "Timesheets, the latest month first:"
+        if data.timesheets
+        else f"No timesheets sent in{data.on_given}."
+    ]
     lines += [_month_line(row) for row in data.timesheets]
     if data.older_timesheets_left_out:
         lines.append(older)
     lines.append(
         "Days off asked for, the latest request first:"
         if data.absence_requests
-        else "No days off asked for."
+        else f"No days off asked for{data.on_given}."
     )
     lines += [_request_line(row) for row in data.absence_requests]
     if data.older_absence_requests_left_out:
@@ -194,4 +204,5 @@ GET_APPROVALS = Tool(
     input_schema=NO_ARGUMENTS,
     output=Approvals,
     handler=_get_approvals,
+    by_project=True,
 )

@@ -68,6 +68,7 @@ class TestToolsDispatch:
             input_schema={"type": "object", "properties": {}, "required": []},
             output=Reading,
             handler=handler,
+            by_project=True,
             doors=frozenset({"pete"}),
         )
         monkeypatch.setitem(tools_module._BY_NAME, "pete_only", pete_only)

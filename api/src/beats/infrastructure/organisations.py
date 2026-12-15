@@ -14,7 +14,7 @@ narrow unscoped class per cross-user read, with the service saying at the
 call site why the account did not come from a token.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -45,6 +45,10 @@ from beats.domain.models import (
     Project,
     RequestStatus,
     TimesheetStatus,
+)
+from beats.infrastructure.project_references import (
+    repoint_assistant_tokens,
+    repoint_plans_and_windows,
 )
 from beats.infrastructure.project_repositories import mark_timesheets_superseded
 from beats.infrastructure.repositories import (
@@ -515,7 +519,9 @@ class MongoOrganisationStore:
 
     # --- merging a connected project (docs/organisations.md, decision 28) --------
 
-    async def repoint_project_rows(self, source_id: str, target_id: str) -> dict[str, int]:
+    async def repoint_project_rows(
+        self, source_id: str, target_id: str, *, members: Collection[str]
+    ) -> dict[str, int]:
         """Every row keyed by the source project now keys by the target: the
         members' own beats, absences and balance adjustments — stamps
         untouched, so what was the organisation's record stays exactly that
@@ -526,10 +532,12 @@ class MongoOrganisationStore:
         are the same organisation's.
 
         The member's own references to the project move with their rows:
-        a weekly plan's budget and a flow window's active project. Left
-        behind they point at a document the merge is about to delete, which
-        costs the member a planned week and the daemon's record of what they
-        were working on."""
+        a weekly plan's budget, a flow window's active project and the list
+        an assistant token is limited to. Left behind they point at a
+        document the merge is about to delete, which costs the member a
+        planned week, the daemon's record of what they were working on and
+        what the assistant was given. The tokens moved are those of
+        `members`, who were on the source until now."""
         moved: dict[str, int] = {}
         rows = (*member_row_collections(self._db), ("absence_requests", self.absence_requests))
         for name, collection in rows:
@@ -537,22 +545,9 @@ class MongoOrganisationStore:
                 {"project_id": source_id}, {"$set": {"project_id": target_id}}
             )
             moved[name] = result.modified_count
-        moved.update(await self._repoint_references(source_id, target_id))
+        moved.update(await repoint_plans_and_windows(self._db, source_id, target_id))
+        await repoint_assistant_tokens(self._db, source_id, target_id, user_ids=members)
         return moved
-
-    async def _repoint_references(self, source_id: str, target_id: str) -> dict[str, int]:
-        """The two places a member names a project that is not a row of
-        theirs: a weekly plan's per-project budget, and the project a flow
-        window was recorded against."""
-        plans = await self._db.weekly_plans.update_many(
-            {"budgets.project_id": source_id},
-            {"$set": {"budgets.$[b].project_id": target_id}},
-            array_filters=[{"b.project_id": source_id}],
-        )
-        windows = await self._db.flow_windows.update_many(
-            {"active_project_id": source_id}, {"$set": {"active_project_id": target_id}}
-        )
-        return {"plan_budgets": plans.modified_count, "flow_windows": windows.modified_count}
 
     async def delete_assignment(self, organisation_id: str, project_id: str, user_id: str) -> bool:
         """One assignment, gone — the deletion's hand-back taking the
@@ -626,7 +621,11 @@ class MongoOrganisationStore:
         """One member's rows move to their handed-back project and stop
         being anyone's record: the stamp goes with the organisation. Their
         weekly-plan budgets and flow windows on it move too, for the reason
-        they do in a merge — the document they name is about to go."""
+        they do in a merge — the document they name is about to go.
+
+        An assistant token limited to the project does not follow: the copy
+        is a project nobody gave it, and one handed to a member who had left
+        would give the token back what their leaving ended (docs/mcp.md)."""
         moved: dict[str, int] = {}
         for name, collection in member_row_collections(self._db):
             result = await collection.update_many(
@@ -634,17 +633,9 @@ class MongoOrganisationStore:
                 {"$set": {"project_id": new_project_id}, "$unset": {"organisation_id": ""}},
             )
             moved[name] = result.modified_count
-        plans = await self._db.weekly_plans.update_many(
-            {"user_id": user_id, "budgets.project_id": project_id},
-            {"$set": {"budgets.$[b].project_id": new_project_id}},
-            array_filters=[{"b.project_id": project_id}],
+        moved.update(
+            await repoint_plans_and_windows(self._db, project_id, new_project_id, user_id=user_id)
         )
-        windows = await self._db.flow_windows.update_many(
-            {"user_id": user_id, "active_project_id": project_id},
-            {"$set": {"active_project_id": new_project_id}},
-        )
-        moved["plan_budgets"] = plans.modified_count
-        moved["flow_windows"] = windows.modified_count
         return moved
 
     async def delete_organisation_rows(

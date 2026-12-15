@@ -324,6 +324,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         await platform_controls.resolve(db)
         request.state.user_id = stored.user_id
         request.state.mcp_token_id = stored.id
+        request.state.mcp_project_ids = stored.project_ids
         return await call_next(request)
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:

@@ -1,0 +1,554 @@
+"""An assistant token limited to some of the person's projects (docs/mcp.md).
+
+The wall, in the shape of the organisations' (`test_organisations.py`): a
+project outside the token's list is planted with a sentinel in everything the
+server could read of it, and then every tool in the registry and every
+resource is asked. Nothing that comes back names it, and nothing that comes
+back is changed by its being there, so none of its hours are in a total. The
+tools are the registry's and not a list of this file's: one added later is
+asked too.
+"""
+
+import hashlib
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass, fields
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from bson import ObjectId
+
+from api_helpers import NOWHERE, VACATION, _create_project
+from beats.coach.reach import build_limited_repos
+from beats.coach.reads.base import PARTIAL
+from beats.coach.repos import CoachRepos, build_repos
+from beats.coach.resources import TEMPLATES
+from beats.coach.tools import tools_for
+from beats.domain.exceptions import ProjectNotFound
+from beats.domain.ports import BeatSearch
+from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _text
+from organisation_helpers import (
+    FULL_TIME,
+    _assign,
+    _beat,
+    _create_org,
+    _decide_sheet,
+    _member_of,
+    _new_user,
+    _org_project,
+    _seeded_id,
+    _submit,
+)
+
+UTC_ZONE = ZoneInfo("UTC")
+NAME = "Sentinel Works 7b3c"
+SENTINELS = (
+    NAME,
+    "Sentinel Attic",
+    "Sentinel Holdings",
+    "sentinel-note",
+    "sentinel-tag",
+    "sentinel-sent-back",
+    "sentinel-declined",
+    "37.25",  # planned
+    "113.75",  # adjusted by
+)
+"""What is planted on the projects outside, beside their ids. Each can be read
+by an assistant that was given every project, which is checked too: a
+sentinel nothing prints would guard nothing."""
+
+
+@dataclass
+class Life:
+    """A person with a project in an organisation and one of their own, which
+    the assistant is given, and what `plant` adds outside them."""
+
+    session: dict[str, str]
+    user_id: str
+    job: dict
+    side: dict
+    outside: dict | None = None
+    attic: dict | None = None
+
+    @property
+    def given(self) -> list[str]:
+        return [self.job["id"], self.side["id"]]
+
+    @property
+    def hidden(self) -> list[str]:
+        assert self.outside is not None
+        assert self.attic is not None
+        return [*SENTINELS, self.outside["id"], self.attic["id"]]
+
+
+def _ok(resp):
+    assert resp.status_code < 300, resp.text
+    return resp
+
+
+def _monday() -> date:
+    today = datetime.now(UTC).date()
+    return today - timedelta(days=today.weekday())
+
+
+def _session(client, mongo, life: Life, project_id: str, hours: float, minutes: int, **said):
+    """A finished session of `minutes` that began `hours` ago, with its note
+    and tags, which an import brings and no route takes."""
+    begun = (datetime.now(UTC) - timedelta(hours=hours)).replace(tzinfo=None).isoformat()
+    beat = _beat(client, life.session, project_id, begun, minutes)
+    if said:
+        mongo.timeLogs.update_one({"_id": ObjectId(beat["id"])}, {"$set": said})
+
+
+def _plan(client, life: Life, **hours: float) -> None:
+    budgets = [{"project_id": pid, "planned_hours": planned} for pid, planned in hours.items()]
+    body = {"week_of": _monday().isoformat(), "budgets": budgets}
+    _ok(client.put("/api/plans/weekly", json=body, headers=life.session))
+
+
+def _job_in(client, admin, session, organisation: str, project: str) -> tuple[str, dict]:
+    """The person in an organisation, on a day job of it whose contract they
+    still hold."""
+    org = _create_org(client, admin, organisation)
+    user_id = _member_of(client, admin, org["id"], session)
+    job = _org_project(client, admin, org["id"], project, kind="day_job")
+    _assign(client, admin, org["id"], job["id"], user_id)
+    contract = {"terms": FULL_TIME, "vacation": VACATION}
+    _ok(client.put(f"/api/projects/{job['id']}/contract", json=contract, headers=session))
+    return org["id"], job
+
+
+@pytest.fixture
+def life(client, auth_headers, mongo) -> Life:
+    session = _new_user()
+    org_id, job = _job_in(client, auth_headers, session, "Given Ltd", "Harbour")
+    side = _create_project(client, session, name="Side", weekly_goal=10)
+    life = Life(session, _seeded_id(session), job, side)
+    _beat(client, session, job["id"], "2026-03-03T09:00:00", 60)
+    _session(client, mongo, life, job["id"], 9, 60, note="the pier", tags=["pier"])
+    _session(client, mongo, life, side["id"], 7, 30)
+    _ok(_submit(client, session, org_id, job["id"], "2026-03"))
+    _plan(client, life, **{side["id"]: 4})
+    return life
+
+
+def _plant(client, admin, mongo, life: Life) -> None:
+    """The projects the assistant is not given, with everything on them."""
+    org_id, outside = _job_in(client, admin, life.session, "Sentinel Holdings", NAME)
+    life.outside, url = outside, f"/api/organisations/{org_id}"
+    page = f"/api/projects/{outside['id']}"
+    day = _monday() - timedelta(days=4)
+    off = {"date": day.isoformat(), "type": "vacation"}
+    _ok(client.post(f"{page}/absences", json=off, headers=life.session))
+    change = {"date": day.isoformat(), "kind": "delta", "hours": 113.75}
+    _ok(client.post(f"{page}/adjustments?tz=UTC", json=change, headers=life.session))
+    _beat(client, life.session, outside["id"], "2026-03-04T09:00:00", 433)
+    said = {"note": "sentinel-note on the pier", "tags": ["sentinel-tag"]}
+    _session(client, mongo, life, outside["id"], 5, 73, **said)
+
+    _ok(
+        client.put(
+            f"{url}/projects/{outside['id']}/members/{life.user_id}/contract",
+            json={"contract": {"terms": FULL_TIME, "vacation": VACATION}, "managed": True},
+            headers=admin,
+        )
+    )
+    sheet = _ok(_submit(client, life.session, org_id, outside["id"], "2026-03")).json()
+    _ok(
+        _decide_sheet(
+            client, admin, org_id, sheet["id"], approve=False, comment="sentinel-sent-back"
+        )
+    )
+    ask = {"project_id": outside["id"], "date": "2026-04-07", "type": "vacation"}
+    asked = _ok(client.post(f"{url}/absence-requests", json=ask, headers=life.session)).json()
+    no = {"approve": False, "comment": "sentinel-declined"}
+    _ok(
+        client.post(f"{url}/absence-requests/{asked['id']}/decision", json=no, headers=admin),
+    )
+
+    life.attic = _create_project(client, life.session, name="Sentinel Attic")
+    _ok(client.post(f"/api/projects/{life.attic['id']}/archive", headers=life.session))
+    _plan(client, life, **{life.side["id"]: 4, outside["id"]: 37.25})
+    now = datetime.now(UTC)
+    mongo.flow_windows.insert_one(
+        {
+            "user_id": life.user_id,
+            "window_start": (now - timedelta(hours=5)).isoformat(),
+            "window_end": (now - timedelta(hours=5) + timedelta(minutes=1)).isoformat(),
+            "flow_score": 0.5,
+            "active_project_id": outside["id"],
+        }
+    )
+    _ok(client.post(f"{page}/start", json={}, headers=life.session))
+
+
+def _limited(client, life: Life, ids: list[str] | None = None) -> dict[str, str]:
+    return _bearer(_mint(client, life.session, project_ids=ids or life.given)["token"])
+
+
+# ── Asking everything ────────────────────────────────────────────────
+
+ARGUMENTS = {
+    "include_archived": True,
+    "start_date": "2026-01-01",
+    "end_date": datetime.now(UTC).date().isoformat(),
+    "query": "pier",
+    "weeks": 26,
+    "week": datetime.now(UTC).date().isoformat(),
+    "date": datetime.now(UTC).date().isoformat(),
+    "year": 2026,
+}
+"""What to send for an argument, by its name, for the widest answer. A new
+tool whose argument is not here fails the wall until it is."""
+
+
+def _askings(tool, project: str | None) -> Iterator[dict]:
+    """A tool's arguments: all of them, then only the ones it requires."""
+    names = list(tool.input_schema["properties"])
+    for wanted in (names, tool.input_schema["required"]):
+        yield {
+            name: project if name == "project_name" else ARGUMENTS[name]
+            for name in wanted
+            if name != "cursor" and (name != "project_name" or project is not None)
+        }
+
+
+def _everything(client, assistant: dict[str, str], projects: list[str]) -> dict[str, str]:
+    """Every byte the server gives this token, by what was asked: the lists,
+    every tool over all of it and over each of `projects`, every resource
+    listed, and every template for each of them."""
+    from beats.api.routers.auth import limiter
+
+    said: dict[str, str] = {}
+
+    def ask(method: str, params: dict | None = None) -> dict:
+        # The limits are another test's: this asks more than a minute's worth.
+        limiter.reset()
+        resp = _rpc(client, assistant, method, params)
+        assert resp.status_code == 200, resp.text
+        said[f"{method} {params}"] = resp.text
+        return resp.json()
+
+    for method in ("tools/list", "resources/templates/list", "prompts/list"):
+        ask(method)
+    for tool in tools_for("mcp"):
+        for project in (None, *projects):
+            for arguments in _askings(tool, project):
+                ask("tools/call", {"name": tool.name, "arguments": arguments})
+    for resource in ask("resources/list")["result"]["resources"]:
+        assert "result" in ask("resources/read", {"uri": resource["uri"]})
+    for template in TEMPLATES:
+        for project in projects:
+            uri = template.uri.format(project_id=project, month="2026-03")
+            ask("resources/read", {"uri": uri})
+    return said
+
+
+def _but_the_time(said: dict[str, str]) -> dict[str, str]:
+    """The answers without the time of day each was given at."""
+    return {asked: re.sub(r"\d\d:\d\d(:\d\d)?", "", text) for asked, text in said.items()}
+
+
+class TestTheWall:
+    def test_nothing_of_a_project_outside_is_in_any_byte(self, client, auth_headers, mongo, life):
+        assistant = _limited(client, life)
+        before = _everything(client, assistant, life.given)
+
+        _plant(client, auth_headers, mongo, life)
+        after = _everything(client, assistant, life.given)
+
+        for asked, text in after.items():
+            for hidden in life.hidden:
+                assert hidden not in text, (asked, hidden)
+        # Not a count, a total or a "there are others" moved either.
+        assert _but_the_time(after) == _but_the_time(before)
+
+        # And an assistant given every project is told each of them, or the
+        # search above looked for what nothing prints.
+        every = _bearer(_mint(client, life.session)["token"])
+        assert life.outside is not None
+        told = "".join(_everything(client, every, [life.outside["id"]]).values())
+        for hidden in life.hidden:
+            assert hidden in told, hidden
+
+    def test_one_asked_for_by_name_or_id_is_one_that_does_not_exist(
+        self, client, auth_headers, mongo, life
+    ):
+        _plant(client, auth_headers, mongo, life)
+        assistant = _limited(client, life)
+        assert life.outside is not None
+        for tool in tools_for("mcp", limited=True):
+            if "project_name" not in tool.input_schema["properties"]:
+                continue
+            for wanted, nothing in ((life.outside["id"], NOWHERE), (NAME, "Nobody's")):
+                theirs, nobodys = (
+                    _call(client, assistant, tool.name, {"project_name": name})["result"]
+                    for name in (wanted, nothing)
+                )
+                assert theirs["isError"] is True, tool.name
+                assert _text({"result": theirs}).replace(wanted, "") == _text(
+                    {"result": nobodys}
+                ).replace(nothing, "").replace('"', "'")
+        for template in TEMPLATES:
+            theirs, nobodys = (
+                _rpc(
+                    client,
+                    assistant,
+                    "resources/read",
+                    {"uri": template.uri.format(project_id=project_id, month="2026-03")},
+                ).json()["error"]
+                for project_id in (life.outside["id"], NOWHERE)
+            )
+            assert theirs.pop("data") != nobodys.pop("data")
+            assert theirs == nobodys
+
+    def test_a_figure_over_all_the_work_is_not_offered(self, client, life):
+        assistant = _limited(client, life)
+        listed = _rpc(client, assistant, "tools/list").json()["result"]["tools"]
+        names = {tool["name"] for tool in listed}
+        withheld = {"get_productivity_score", "get_patterns", "get_nudges", "get_focus"}
+        assert names == {tool.name for tool in tools_for("mcp")} - withheld
+        unknown = _call(client, assistant, "no_such_tool")["error"]
+        for name in withheld:
+            error = _call(client, assistant, name)["error"]
+            assert error["code"] == unknown["code"]
+            assert error["message"] == unknown["message"].replace("no_such_tool", name)
+
+    def test_every_answer_says_whether_it_is_partial(self, client, auth_headers, mongo, life):
+        """So that the three hours it can see are not reported as the whole
+        day, nor a timer it cannot see as none."""
+        _plant(client, auth_headers, mongo, life)
+        limited, every = _limited(client, life), _bearer(_mint(client, life.session)["token"])
+        for tool in tools_for("mcp", limited=True):
+            # Any project the two assistants share.
+            (*_, arguments) = _askings(tool, life.side["id"])
+            part = _call(client, limited, tool.name, arguments)
+            whole = _call(client, every, tool.name, arguments)
+            assert _data(part)["covers"] == "only the projects this assistant was given"
+            assert _data(whole)["covers"] == "every project"
+            assert _text(part).startswith(PARTIAL)
+            assert PARTIAL not in _text(whole)
+
+        today = _text(_call(client, limited, "get_today"))
+        assert "No timer running on the projects this assistant was given." in today
+        assert NAME in _text(_call(client, every, "get_today"))
+        plan = _data(_call(client, limited, "get_plan"))
+        assert plan["planned_hours_in_all"] == 4
+
+
+async def _by_contract(repos: CoachRepos, outside: str) -> list:
+    contracts, utc, first = repos.contracts, UTC_ZONE, date(2026, 3, 1)
+    found = []
+    for read in (
+        contracts.ledger(outside, 52, utc),
+        contracts.timesheet(outside, first, utc),
+        contracts.holidays(outside, 2026, utc),
+        contracts.list_absences(outside, date(2026, 1, 1), date(2100, 1, 1), utc),
+        contracts.vacation_standing(outside, 2026, utc),
+    ):
+        try:
+            found.append(await read)
+        except ProjectNotFound:
+            found.append(None)
+    return found
+
+
+async def _by_beats(repos: CoachRepos, _outside: str) -> list:
+    return [
+        await repos.beat.list_all_completed(),
+        await repos.beat.list_completed_in_range(date(2026, 1, 1), date(2100, 1, 1)),
+        await repos.beat.completed_page(BeatSearch(), after=None, limit=1000),
+    ]
+
+
+async def _by_project(repos: CoachRepos, _outside: str) -> list:
+    return [*await repos.project.list(), *await repos.project.list(archived=True)]
+
+
+async def _by_timer(repos: CoachRepos, _outside: str):
+    return await repos.timer.get_active()
+
+
+async def _by_flow(repos: CoachRepos, _outside: str) -> list:
+    now = datetime.now(UTC)
+    return await repos.flow.list_by_range(now - timedelta(days=30), now)
+
+
+async def _by_plans(repos: CoachRepos, _outside: str):
+    return await repos.plans.get_by_week(_monday())
+
+
+async def _by_approvals(repos: CoachRepos, _outside: str):
+    return await repos.approvals.recent(100)
+
+
+READS = {
+    "project": _by_project,
+    "beat": _by_beats,
+    "timer": _by_timer,
+    "flow": _by_flow,
+    "contracts": _by_contract,
+    "plans": _by_plans,
+    "approvals": _by_approvals,
+}
+"""How to read all there is through each of the coach's repositories."""
+
+
+class TestEveryReader:
+    def test_each_answers_for_the_given_projects_only(self, client, auth_headers, mongo, life):
+        """Below the tools, where the wall stands: also for a reader that no
+        tool offered to a limited token uses yet."""
+        assert set(READS) == {field.name for field in fields(CoachRepos)} - {"limited"}, (
+            "a repository the coach reads has no limited reader tested here"
+        )
+        _plant(client, auth_headers, mongo, life)
+        outside = life.hidden[-2]
+
+        async def read_all():
+            limited = await build_limited_repos(life.user_id, life.given)
+            every = await build_repos(life.user_id)
+            return {
+                name: (await read(limited, outside), await read(every, outside))
+                for name, read in READS.items()
+            }
+
+        for name, (limited, every) in client.portal.call(read_all).items():
+            assert not [s for s in life.hidden if s in repr(limited)], name
+            assert [s for s in life.hidden if s in repr(every)], name
+
+
+class TestGivingProjects:
+    def test_the_list_is_kept_and_none_is_every_project(self, client, life):
+        made = _mint(client, life.session, project_ids=[life.side["id"]] * 2)
+        assert made["project_ids"] == [life.side["id"]]
+        assert _mint(client, life.session, project_ids=None)["project_ids"] is None
+        assert _mint(client, life.session)["project_ids"] is None
+        listed = client.get("/api/account/mcp-tokens", headers=life.session).json()
+        assert [t["project_ids"] for t in listed] == [[life.side["id"]], None, None]
+
+    def test_an_api_from_before_the_limit_does_not_find_the_token(self, client, life, mongo):
+        """It looks for the bare hash, and would read every project."""
+        made = _mint(client, life.session, project_ids=[life.side["id"]])
+        bare = hashlib.sha256(made["token"].encode()).hexdigest()
+        assert mongo.mcp_tokens.find_one({"token_hash": bare}) is None
+        assert _rpc(client, _bearer(made["token"]), "tools/list").status_code == 200
+
+    def test_a_list_of_nothing_is_refused(self, client, life, mongo):
+        body = {"name": "x", "project_ids": []}
+        resp = client.post("/api/account/mcp-tokens", json=body, headers=life.session)
+        assert resp.status_code == 422
+        assert resp.json()["code"] == "VALIDATION_ERROR"
+        assert mongo.mcp_tokens.count_documents({"user_id": life.user_id}) == 0
+
+    def test_only_a_project_the_person_can_open_is_given(
+        self, client, auth_headers, life, other_auth_headers
+    ):
+        theirs = _create_project(client, other_auth_headers, name="Theirs")["id"]
+        refused = []
+        for project_id in (theirs, NOWHERE, "not-an-id"):
+            body = {"name": "x", "project_ids": [life.side["id"], project_id]}
+            resp = client.post("/api/account/mcp-tokens", json=body, headers=life.session)
+            assert resp.status_code == 422
+            refused.append(resp.json())
+        assert refused[0]["code"] == "MCP_TOKEN_PROJECT_NOT_FOUND"
+        assert refused[0] == refused[1] == refused[2]
+
+        _ok(client.post(f"/api/projects/{life.side['id']}/archive", headers=life.session))
+        assert _mint(client, life.session, project_ids=[life.side["id"]])
+
+
+class TestWhenAProjectGoes:
+    """A token whose projects are gone reads nothing. Taken for a token with
+    no list, it would read everything."""
+
+    def _reads_nothing(self, client, assistant) -> None:
+        assert _data(_call(client, assistant, "get_projects"))["projects"] == []
+        sessions = _data(_call(client, assistant, "get_beats", {"start_date": "2026-01-01"}))
+        assert (sessions["sessions_in_all"], sessions["hours_in_all"]) == (0, 0)
+        listed = _rpc(client, assistant, "resources/list").json()["result"]["resources"]
+        assert [r["name"] for r in listed] == ["week/current"]
+        tools = _rpc(client, assistant, "tools/list").json()["result"]["tools"]
+        assert "get_nudges" not in {tool["name"] for tool in tools}
+
+    def test_a_project_left_with_its_organisation_is_read_no_more(self, client, life, mongo):
+        assistant = _limited(client, life, [life.job["id"]])
+        sessions = _data(_call(client, assistant, "get_beats", {"start_date": "2026-01-01"}))
+        assert sessions["sessions_in_all"] == 2
+        org_id = mongo.org_members.find_one({"user_id": life.user_id})["organisation_id"]
+        _ok(client.post(f"/api/organisations/{org_id}/leave", headers=life.session))
+        self._reads_nothing(client, assistant)
+
+    def test_an_empty_list_is_not_no_list(self, client, life, mongo):
+        assistant = _limited(client, life)
+        mongo.mcp_tokens.update_one({"user_id": life.user_id}, {"$set": {"project_ids": []}})
+        self._reads_nothing(client, assistant)
+
+    def test_the_copy_a_deleted_organisation_hands_back_is_not_given(
+        self, client, auth_headers, life, mongo
+    ):
+        """A new project, which nobody gave the assistant."""
+        assistant = _limited(client, life, [life.job["id"]])
+        org_id = mongo.org_members.find_one({"user_id": life.user_id})["organisation_id"]
+        _ok(client.post(f"/api/organisations/{org_id}/close", json={}, headers=auth_headers))
+        yesterday = datetime.now(UTC).date() - timedelta(days=1)
+        mongo.organisations.update_one(
+            {"_id": ObjectId(org_id)}, {"$set": {"closes_on": yesterday.isoformat()}}
+        )
+        _ok(client.delete(f"/api/organisations/{org_id}", headers=auth_headers))
+        every = _bearer(_mint(client, life.session)["token"])
+        assert "Harbour" in _text(_call(client, every, "get_projects"))
+        self._reads_nothing(client, assistant)
+
+    def test_a_merged_project_is_read_as_the_one_it_went_into(
+        self, client, auth_headers, life, mongo
+    ):
+        org_id = mongo.org_members.find_one({"user_id": life.user_id})["organisation_id"]
+        into = _org_project(client, auth_headers, org_id, "Platform")
+        _assign(client, auth_headers, org_id, into["id"], life.user_id)
+        one, both = (
+            _limited(client, life, ids)
+            for ids in ([life.job["id"]], [life.job["id"], into["id"], life.side["id"]])
+        )
+        _ok(
+            client.post(
+                f"/api/organisations/{org_id}/projects/{life.job['id']}/merge",
+                json={"into": into["id"]},
+                headers=auth_headers,
+            )
+        )
+        listed = client.get("/api/account/mcp-tokens", headers=life.session).json()
+        assert listed[0]["project_ids"] == [into["id"]]
+        assert sorted(listed[1]["project_ids"]) == sorted([into["id"], life.side["id"]])
+        for assistant in (one, both):
+            found = _data(_call(client, assistant, "search_beats", {"query": "pier"}))
+            assert found["matches_in_all"] == 1
+        # Who uses an assistant is not for the organisation's admins.
+        audit = client.get(f"/api/organisations/{org_id}/audit", headers=auth_headers)
+        assert "token" not in _ok(audit).text
+
+    def test_a_merge_gives_nothing_back_to_a_token_that_had_stopped_reading(
+        self, client, auth_headers, life, mongo
+    ):
+        """Taken off the one project and still on the other, the person never
+        gave the other: an admin's merge does not give it for them."""
+        org_id = mongo.org_members.find_one({"user_id": life.user_id})["organisation_id"]
+        projects = f"/api/organisations/{org_id}/projects"
+        into = _org_project(client, auth_headers, org_id, "Platform")
+        _assign(client, auth_headers, org_id, into["id"], life.user_id)
+        _session(client, mongo, life, into["id"], 3, 30)
+        assistant = _limited(client, life, [life.job["id"]])
+        _ok(
+            client.delete(
+                f"{projects}/{life.job['id']}/members/{life.user_id}", headers=auth_headers
+            )
+        )
+        self._reads_nothing(client, assistant)
+        _ok(
+            client.post(
+                f"{projects}/{life.job['id']}/merge",
+                json={"into": into["id"]},
+                headers=auth_headers,
+            )
+        )
+        self._reads_nothing(client, assistant)

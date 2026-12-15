@@ -1026,9 +1026,10 @@ class OrganisationService:
         # folding only the active ones and deleting the rest takes a former
         # member, and an erased one, out of a record the employer may be
         # bound to keep (#406).
-        for a in await self.store.list_assignments(
+        on_source = await self.store.list_assignments(
             organisation_id, project_id=source_id, active_only=False
-        ):
+        )
+        for a in on_source:
             existing = await self.store.assignment(organisation_id, target_id, a.user_id)
             if existing is None:
                 folded = a.model_copy(update={"project_id": target_id})
@@ -1058,7 +1059,9 @@ class OrganisationService:
                 folded = existing.model_copy(update=update)
             await self.store.open_assignment(folded, keep_personal=False, reopen=False)
         await self.store.delete_assignments(organisation_id, source_id)
-        moved = await self.store.repoint_project_rows(source_id, target_id)
+        moved = await self.store.repoint_project_rows(
+            source_id, target_id, members={a.user_id for a in on_source if a.active}
+        )
         dropped = await self.store.delete_unapproved_timesheets(organisation_id, source_id)
         await self.store.delete_project(organisation_id, source_id)
         await self._audit(

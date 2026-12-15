@@ -78,15 +78,22 @@ class MongoStore[ModelT: BaseModel]:
     # break range queries against already-written documents.
     dump_mode: Literal["json", "python"] = "json"
 
-    def __init__(self, collection: AsyncCollection, user_id: str):
+    def __init__(
+        self, collection: AsyncCollection, user_id: str, within: dict[str, Any] | None = None
+    ):
         self.collection = collection
         self.user_id = user_id
+        # A condition every query here meets besides the user's: what a limited
+        # assistant may read of this collection (`coach/reach.py`).
+        self.within = within
 
     def _q(self, extra: dict[str, Any] | None = None) -> dict[str, Any]:
         q: dict[str, Any] = {"user_id": self.user_id}
         if extra:
             q.update(extra)
-        return q
+        # Beside the query and not merged into it, so that neither's condition
+        # on a field can replace the other's.
+        return q if self.within is None else {"$and": [q, self.within]}
 
     def _load(self, doc: dict[str, Any]) -> ModelT:
         return self.model(**serialize_from_document(doc))
@@ -546,6 +553,13 @@ def mcp_token_works(doc: dict[str, Any], now: datetime, cut: datetime | None) ->
     return not token.has_lapsed(now) and not token.revoked_by(cut)
 
 
+LIMITED_HASH = "limited:"
+"""Before the stored hash of a token limited to some projects. A revision from
+before there was a limit looks for the bare hash and knows nothing of
+`project_ids`: during a rollout or after a rollback it would read every
+project for such a token, and so must not find it (docs/mcp.md)."""
+
+
 class MongoMcpTokenRepository(McpTokenRepository):
     """Not user-scoped, as device registrations are not: the middleware
     resolves a presented token by its hash before its owner is known. Every
@@ -563,11 +577,14 @@ class MongoMcpTokenRepository(McpTokenRepository):
         # A BSON date, not the JSON form's string: the TTL index acts on
         # dates only (the bug `date_pairing_codes` mended for pairing codes).
         data["expires_at"] = token.expires_at
+        if token.project_ids is not None:
+            data["token_hash"] = LIMITED_HASH + token.token_hash
         result = await self.collection.insert_one(data)
         return self._model({**data, "_id": result.inserted_id})
 
     async def get_by_hash(self, token_hash: str) -> McpToken | None:
-        doc = await self.collection.find_one({"token_hash": token_hash})
+        stored_as = [token_hash, LIMITED_HASH + token_hash]
+        doc = await self.collection.find_one({"token_hash": {"$in": stored_as}})
         return self._model(doc) if doc else None
 
     async def list_by_user(self, user_id: str) -> list[McpToken]:

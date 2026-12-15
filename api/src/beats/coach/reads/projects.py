@@ -20,8 +20,8 @@ from beats.coach.reads.base import (
     Reading,
     Tool,
     ToolContext,
-    ToolInputError,
     named,
+    no_project_called,
     page_hours,
     text_argument,
 )
@@ -142,6 +142,7 @@ GET_PROJECTS = Tool(
     },
     output=Projects,
     handler=_get_projects,
+    by_project=True,
 )
 
 
@@ -262,7 +263,7 @@ async def _get_week(ctx: ToolContext, tool_input: dict) -> Answer:
     if wanted:
         projects = named(projects, wanted)
         if not projects:
-            raise ToolInputError(f"No active project is called {wanted!r}; get_projects lists them")
+            raise no_project_called(ctx, wanted, "active project")
     data = Week(
         **ctx.clock,
         now=ctx.local(ctx.now),
@@ -348,4 +349,5 @@ GET_WEEK = Tool(
     },
     output=Week,
     handler=_get_week,
+    by_project=True,
 )

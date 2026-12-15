@@ -291,6 +291,7 @@ GET_LEDGER = Tool(
     },
     output=ProjectLedger,
     handler=_get_ledger,
+    by_project=True,
 )
 
 
@@ -313,9 +314,9 @@ class Plan(Reading):
     """One week's plan against the hours worked in it."""
 
     week_of: date = Field(description="The week's Monday.")
-    planned: bool = Field(description="Whether the person planned this week at all.")
+    planned: bool = Field(description="Whether any project covered was planned this week.")
     planned_hours_in_all: float
-    worked_hours_in_all: float = Field(description="On every project, planned or not.")
+    worked_hours_in_all: float = Field(description="On every project covered, planned or not.")
     projects: list[PlannedProject]
 
 
@@ -386,7 +387,7 @@ async def _get_plan(ctx: ToolContext, tool_input: dict) -> Answer:
     lines = [
         f"Week of {monday}: {total} in all, {fmt_hours(data.planned_hours_in_all)}h planned."
         if data.planned
-        else f"No plan for the week of {monday}; {total} in all."
+        else f"No plan for the week of {monday}{data.on_given}; {total} in all."
     ]
     return Answer("\n".join([*lines, *map(_plan_line, data.projects)]), data)
 
@@ -408,4 +409,5 @@ GET_PLAN = Tool(
     },
     output=Plan,
     handler=_get_plan,
+    by_project=True,
 )

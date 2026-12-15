@@ -559,7 +559,7 @@ class TestStructuredResults:
 
     def test_the_2026_revision_carries_its_result_fields(self, client, auth_headers):
         """`resultType` on every result; a freshness on the list, which is the
-        same for every account, and none on an answer, which is not."""
+        token's own, and none on an answer, which is of this moment."""
         headers = {
             **_bearer(_mint(client, auth_headers)["token"]),
             "MCP-Protocol-Version": "2026-07-28",
@@ -586,7 +586,7 @@ class TestStructuredResults:
         listed = ask("tools/list", {})
         assert listed["resultType"] == "complete"
         assert listed["ttlMs"] > 0
-        assert listed["cacheScope"] == "public"
+        assert listed["cacheScope"] == "private"
 
         called = ask(
             "tools/call", {"name": "get_today", "arguments": {}}, **{"Mcp-Name": "get_today"}

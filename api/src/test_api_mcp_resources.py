@@ -270,7 +270,9 @@ class TestNotThere:
 
 class TestPrompts:
     def test_a_prompt_names_only_tools_the_server_has(self):
-        offered = {tool.name for tool in tools_for("mcp")}
+        # And every assistant has: the prompts are the same for one limited to
+        # some projects, which is offered fewer tools.
+        offered = {tool.name for tool in tools_for("mcp", limited=True)}
         for prompt in PROMPTS:
             # Every snake_case word is a tool's name, but for a {part} of an address.
             named = set(re.findall(r"[a-z]+(?:_[a-z]+)+", re.sub(r"\{\w+\}", "", prompt.text)))

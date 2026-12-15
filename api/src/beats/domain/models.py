@@ -591,6 +591,11 @@ class McpToken(BaseModel):
     token no assistant has presented for `MCP_TOKEN_IDLE_DAYS` lapses sooner.
     Whichever comes first is `ends_at`, the one rule the middleware, the
     Settings list and the back office all read.
+
+    `project_ids` are the projects it may read, chosen when it was made and
+    never changed by the person after; None, also on a token made before there
+    was a choice, is every project, those made later included. An empty list
+    is not None: a token whose projects are gone reads nothing.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -602,6 +607,7 @@ class McpToken(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     expires_at: datetime
     last_used_on: date_type | None = None
+    project_ids: list[str] | None = None
 
     def idle_deadline(self) -> datetime:
         """The start of the UTC day `MCP_TOKEN_IDLE_DAYS` after the token was

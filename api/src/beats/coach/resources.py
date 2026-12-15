@@ -83,7 +83,7 @@ class Listed:
 
 async def _said(ctx: ToolContext, tool: Tool, tool_input: dict) -> str:
     """The text a tool answers with."""
-    answer = await tool.handler(ctx, tool_input)
+    answer = await tool.answer(ctx, tool_input)
     if answer.data is None:
         raise ResourceUnreadable(answer.text)
     return answer.text

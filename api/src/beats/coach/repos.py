@@ -59,6 +59,10 @@ class CoachRepos:
     as valid here as the real thing.
 
     There was a fourth field, `digest`, that nothing read.
+
+    `limited` is True when every reader here answers for some of the person's
+    projects only, as for an assistant token given a list of them
+    (`coach/reach.py`, which builds those and has to name every field).
     """
 
     project: ProjectLister
@@ -68,6 +72,7 @@ class CoachRepos:
     contracts: CoachContractReader
     plans: WeeklyPlanReader
     approvals: OwnApprovalsReader
+    limited: bool = False
 
 
 def fmt_minutes(minutes: float) -> str:

@@ -267,6 +267,7 @@ GET_BEATS = Tool(
     },
     output=Sessions,
     handler=_get_beats,
+    by_project=True,
 )
 
 
@@ -338,6 +339,7 @@ SEARCH_BEATS = Tool(
     },
     output=Matches,
     handler=_search_beats,
+    by_project=True,
 )
 
 
@@ -369,7 +371,9 @@ class Today(Reading):
 
     now: datetime
     weekday: str
-    running_timer: RunningTimer | None = Field(description="Null when no timer is running.")
+    running_timer: RunningTimer | None = Field(
+        description="Null when no timer is running on a project covered."
+    )
     sessions: list[Session] = Field(description="Today's finished sessions, oldest first.")
     by_project: list[ProjectToday] = Field(description="The running timer included.")
     minutes_in_all: int
@@ -442,7 +446,7 @@ def _today_lines(today: Today) -> Iterable[str]:
             f" ({fmt_minutes(timer.minutes_so_far)} so far)"
         )
     else:
-        yield "No timer running."
+        yield f"No timer running{today.on_given}."
     if today.sessions:
         yield "Sessions:"
         for s in today.sessions:
@@ -469,4 +473,5 @@ GET_TODAY = Tool(
     },
     output=Today,
     handler=_get_today,
+    by_project=True,
 )
