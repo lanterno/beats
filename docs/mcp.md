@@ -35,6 +35,30 @@ Decided while building it, 2026-12-15:
    server-to-client stream and no sessions to end, and the SDK would otherwise
    hold a GET open until the request timed out.
 
+Decided by the owner for version 2, 2026-12-15:
+
+9. **Sign out everywhere includes assistants.** It ends every session and
+   revokes every token, unless the person ticks *Keep my assistants
+   connected* as they sign out. The operator's sign-out, the answer to a
+   taken-over account, has no such choice.
+
+Decided while hardening the token, 2026-12-15:
+
+10. **A fresh sign-in guards every lasting credential, not only this one.**
+    Making a token asks for a sign-in from the last ten minutes, and so do
+    adding a passkey and linking a single sign-on identity: if those were
+    easier, a stale session would add its own passkey and use it to make a
+    token.
+11. **No token without an end.** 30 days, 90 or a year, and 90 days unused
+    ends any of them; "never" is not offered, since a pasted token leaks. A
+    token made before lifetimes existed gets the default, counted from the day
+    it was made.
+12. **The checksum is for scanners only.** The API finds a token by its hash
+    and never checks its shape, so tokens made before the checksum keep
+    working.
+13. **The back office sees a token's dates, never its name.** The name is
+    something the person wrote.
+
 ## The token
 
 Made, listed and revoked in Settings → Integrations → *Assistants*
@@ -42,16 +66,52 @@ Made, listed and revoked in Settings → Integrations → *Assistants*
 `/api/account/mcp-tokens` (`api/src/beats/api/routers/mcp_tokens.py`), which
 only a signed-in browser reaches.
 
-- **Opaque**: `lpm_` and 256 random bits (`auth/mcp_tokens.py`). The prefix
-  tells the middleware what it holds before it reads anything, and tells a
-  person or a secret scanner what a pasted string is.
+- **Opaque**: `lpm_`, 256 random bits and a six-character checksum
+  (`auth/mcp_tokens.py`). The prefix tells the middleware what it holds before
+  it reads anything, and tells a person or a secret scanner what a pasted
+  string is; the checksum (the CRC32 of the random part in base62, GitHub's
+  format) lets a scanner drop a lookalike without asking the API. A scanner
+  finds candidates with
+  `lpm_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])` and keeps those whose
+  checksum matches (`is_well_formed`). A token made before the checksum
+  (2026-12-15) does not match the pattern and still works: the middleware
+  finds every token by its hash, never its shape.
 - **Stored as its SHA-256 only**, in `mcp_tokens`, with its name, when it was
-  made and the day it was last used. A fast hash is enough for a value with
-  that much entropy. The token is in the POST's response and nowhere else.
+  made, when its lifetime ends and the day it was last used. A fast hash is
+  enough for a value with that much entropy. The token is in the POST's
+  response and nowhere else.
+- **Made only from a fresh sign-in**: a session that signed in more than ten
+  minutes ago is refused with 403 `REAUTH_REQUIRED`. Settings then asks for
+  the person's passkey, which renews the session without signing out, and
+  makes the token straight after. An account with no passkey signs in again
+  through its provider. The ceremony is in
+  [account-controls.md](account-controls.md), § *Fresh sign-in*.
+- **Never forever.** The person picks a lifetime of 30 days, 90 (the
+  default) or a year; `expires_at` is stored as a BSON date, so a TTL index
+  removes the token after it. A token no assistant has presented for 90 days
+  stops sooner: its idle deadline is the start of the UTC day 90 days after it
+  was last used, or made. Whichever comes first is `McpToken.ends_at`, the one
+  rule the middleware (401 `INVALID_TOKEN`, deleting it), the Settings list
+  (`expires_on`, deleting what has lapsed so it counts against nothing) and
+  the back office read. Tokens made before lifetimes were given the default,
+  counted from the day they were made (`migrations.date_mcp_tokens`).
 - **At most ten per account** (409 `MCP_TOKEN_LIMIT`), and ten made a minute.
 - **Revoking deletes it.** Nothing caches a token's verdict, so the next call
   is refused: one indexed read per call, which an assistant's handful of calls
   a question can afford.
+- **Signing out everywhere ends every one.** The person does it in
+  Settings → Security, where *Keep my assistants connected*, unticked by
+  default, leaves them working; the operator's `account.sign_out_everywhere`
+  never keeps them. It is a cut on the account
+  (`User.assistants_valid_after`), written with the sessions' in one write: a
+  token made at or before it is refused and then deleted. The person's
+  sign-out also deletes the tokens there and then, so they stop at once; the
+  operator's, which writes the account and never `mcp_tokens`, holds within
+  the account lookup's 30 seconds, as its cut on the sessions does
+  ([account-controls.md](account-controls.md), § *Sign-out everywhere*).
+- **The back office shows the tokens that still work**, as three dates each:
+  made, last used, lifetime's end. The sign-out's review page says how many it
+  will end ([backoffice.md](backoffice.md)).
 - **Erasing the account deletes them** with every other collection keyed on
   `user_id` (`infrastructure/erasure.py`).
 
@@ -60,7 +120,12 @@ only a signed-in browser reaches.
 `AuthenticationMiddleware` in `api/src/server.py` has a third branch beside
 sessions and device tokens:
 
-- An MCP token is found by its hash, refused for an erased account (401
+- An MCP token is found by its hash, and one not found, revoked included, is
+  refused (401 `INVALID_TOKEN`). One that has lapsed, its lifetime over or 90
+  days unused, is deleted and refused with the same code and a sentence saying
+  to make a new one in Settings. The TTL index alone would not do: it runs
+  about once a minute and knows nothing of idleness.
+- A token that still works is refused for an erased account (401
   `INVALID_TOKEN`) or a suspended one (403 `ACCOUNT_SUSPENDED`) as the other
   branches refuse, and let through to `/api/mcp` and **no other path** (403
   `MCP_PATH_FORBIDDEN`). The match is exact, not a prefix, so a route someone
@@ -149,12 +214,20 @@ sentence.
 `api/src/test_api_mcp.py`, against real Mongo:
 
 - the token routes: shown once, stored hashed, ten at most, revoked at once,
-  someone else's token not found;
+  someone else's token not found; the fresh sign-in, the passkey that renews
+  it and the sign-out another instance took; lifetimes, the idle deadline and
+  the checksum;
 - the wall, both ways, suspension included;
 - the protocol over HTTP: the handshake, the registry's tools as reads, the
   person's own data and no one else's, the URL's timezone deciding the day,
   the two kinds of error, and GET refused.
 
+What ends a token from outside these routes is tested where it lives: the
+person's sign-out in `test_account_controls.py`, the operator's in
+`test_operator_commands.py`, and the back office's dates without a name in
+`test_operator.py`'s wall.
+
 What the tools say is `src/beats/test_coach_tools.py`'s, through the same
 `execute_tool`. `ui/client/pages/settings/assistantSetup.test.ts` pins the
-URL's encoding (`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`).
+URL's encoding (`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`) and the
+day a new token's panel names, the list's UTC day.

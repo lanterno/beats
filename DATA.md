@@ -26,10 +26,11 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   time) a request last carried the account's credential (`last_seen_on`,
   written at most once a day); and, when the operator has acted on the
   account, its suspension (`suspended_at`, `suspended_kind`, who suspended it
-  and the operator's reason — shown to nobody) and the sign-out-everywhere
-  cut (`sessions_valid_after`); and the sign-ins a logout ended in about the
-  last hour (`ended_sessions`: a random id per sign-in and when the entry
-  lapses, nothing about the browser)
+  and the operator's reason — shown to nobody); the moment you or the operator
+  last signed the account out everywhere (`sessions_valid_after`, and
+  `assistants_valid_after` for its assistant tokens); and the
+  sign-ins a logout ended in about the last hour (`ended_sessions`: a random
+  id per sign-in and when the entry lapses, nothing about the browser)
 - **Account limits** (`account_limits`): one document per account, only when
   the operator has overridden something — a coach budget, write ceilings, an
   import ceiling, webhooks off — with when and by whom. Keyed on the account
@@ -242,8 +243,12 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
 - **Wall clock pairing**: device id, pairing token, last heartbeat, favorites, weekly bars
 - **Assistant tokens** (`mcp_tokens`): for each token you make in Settings → Integrations
   for an outside assistant, the name you gave it, the SHA-256 of the token (never the token
-  itself), when it was made, and the day it was last used (a date, written at most once a
-  day). Revoking one deletes it.
+  itself), when it was made, when the lifetime you chose for it ends (30 days, 90 or a
+  year), and the day it was last used (a date, written at most once a day). Revoking one
+  deletes it, and so does signing out everywhere unless you keep your assistants; one the
+  operator's sign-out ended is deleted the next time it is presented or your list is read. A TTL
+  index deletes it once its lifetime ends; one no assistant has used for 90 days stops
+  working then, and is deleted the next time it is presented or your token list is read.
 
 ### Short-lived records
 

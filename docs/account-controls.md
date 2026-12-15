@@ -11,7 +11,8 @@ the break-glass path beside them.
 Each act means one thing, and they deliberately do not overlap:
 
 - **a logout ends one sign-in** — the browser's own, on every instance;
-- **sign-out everywhere ends every sign-in** — devices stay paired;
+- **sign-out everywhere ends every sign-in** and every assistant token,
+  unless the person keeps their assistants — devices stay paired;
 - **revoking ends one device** (`DeviceRegistration.revoked`, which predates
   this work);
 - **suspension ends both.**
@@ -77,6 +78,63 @@ read newer than the cut and outlive it for good. A session token without
 `validate_session_token`: a refresh would have nothing to copy, and reading
 such a token's `iat` would let a tab that renews every 55 minutes outlive
 every sign-out.
+
+The person signs out everywhere themselves from Settings
+(`POST /api/account/sign-out-everywhere`, added 2026-12-15); the operator's
+`account.sign_out_everywhere` and the script run the same rule
+(`AccountService.sign_out_everywhere`). Both end the caller's own session too,
+and both **revoke every assistant token** ([mcp.md](mcp.md)): a sign-out
+everywhere answers a lost device or a borrowed session, and a token
+minted by one would be among them. Only the person may keep them, by ticking
+*Keep my assistants connected* (`keep_assistants`), which starts unticked; the
+operator's command, the answer to a taken-over account, never keeps them.
+Paired devices stay paired either way.
+
+The tokens have a cut of their own, `assistants_valid_after`: one made at or
+before it is refused, and deleted when it is next presented or listed. Both
+cuts are one write to the account, so a sign-out is never half done, and the
+operator's needs no access to `mcp_tokens`, which its database role cannot
+write. A token being made as the sign-out lands is dated before the account
+is read, so the cut ends that one too.
+
+The person's route also deletes the tokens, and answers how many, so they
+stop at once. The operator's stop within the cached lookup's 30 seconds, and
+so do the sessions, at once on the instance that took the request. The cut is
+compared in whole seconds, so a sign-in in the same second survives it; the
+person's route therefore also revokes the token it was called with, on the
+instance that took it.
+
+## Fresh sign-in
+
+Three routes hand out a credential that outlives the session asking for it,
+and each takes a **sign-in from the last ten minutes**, not only a live
+session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token,
+adding a passkey (`/credentials/start`) and linking a single sign-on identity
+(`/sso/{provider}/link`). A session borrowed for a few minutes — a script
+injected into the page, a laptop left open — must not leave with a way in.
+They take the same proof because they would otherwise unlock each other: a
+stale session that could add its own passkey would use it for the fresh
+sign-in the token asks for. Freshness is `auth_time`, which a refresh copies,
+so a session kept alive is no fresher than its sign-in. An older one is
+refused with **403 `REAUTH_REQUIRED`**.
+
+The proof without signing out is a passkey assertion behind the session
+(`POST /api/account/reauth/options` and `/verify`): only the account's own
+passkeys are offered and pass, and the answer is a token for the same sign-in
+(`sid`) with `auth_time` now, revoking the one presented, as a refresh does.
+A failed check is 400 `REAUTH_FAILED`, never a 401, since the session is
+still good. The challenge is used once, whatever the outcome, and is kept in
+the instance's memory as a sign-in's is, so a check whose two calls reach two
+instances fails that way too and is simply tried again. An account with no passkey gets 409 `NO_PASSKEY` and signs in
+again through its provider, which is a fresh sign-in like any other. The SPA
+asks for the passkey and sends the refused call once more
+(`useFreshSignIn`, Settings).
+
+Each of the three also reads the account again past the cached lookup below:
+a sign-out everywhere or a logout another instance took reaches this
+instance's cache only within its TTL, and a credential made in that window
+would outlive the sign-out meant to end it. A session that read shows ended is
+401 `INVALID_TOKEN` there and then.
 
 ## Logout, and sid
 

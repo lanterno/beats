@@ -4,7 +4,8 @@ The first cut shipped on 2026-12-15 ([docs/mcp.md](../docs/mcp.md)). It
 offers Pete's eight reads to an assistant the person already uses, over a
 token they paste in. This file plans the second version. It starts with what
 a review of the first cut found, then the features worth adding, then
-security, which every feature below depends on. Nothing here is started.
+security, which every feature below depends on. The fixes and the token's
+hardening are built (*Work*, steps 1 and 2); the features are not started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
 kept below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
@@ -37,9 +38,8 @@ kept below, refined. The owner settled every question the first draft raised on
    note says what was done, where it stands and what comes next, in a shape a
    later agent can pick up. The no-free-text rule is about what the person
    types into LifePete, and it stands: the app still offers no note box.
-3. **Sign out everywhere includes assistants.** It ends every session and
-   revokes every MCP token, unless the person chooses, when they sign out, to
-   keep their assistants connected.
+3. *Sign out everywhere includes assistants: built 2026-12-15 (decision 9 in
+   docs/mcp.md).*
 4. **An organisation cannot keep its projects from assistants.** A project on
    which a member works belongs to the organisation and the member equally,
    so the member has a say, and the member decides what their own assistant
@@ -56,17 +56,10 @@ erasure (the sweep in `infrastructure/erasure.py` takes every collection keyed
 on `user_id`, `mcp_tokens` included), the stateless transport, and one
 registry for both doors. These problems were found, roughly worst first:
 
-1. **A stolen session can mint a token that outlives it.** Making a token
-   needs only a session (`routers/mcp_tokens.py`), and the token never
-   expires. Anyone who has a session for a few minutes, through a script
-   injected into the SPA or a laptop left open, can leave with a credential
-   that keeps working after the session ends, and that shows in the list
-   only as a name they chose themselves.
-2. **The account-takeover response leaves tokens standing.** The operator's
-   `account.sign_out_everywhere` ends sessions and leaves devices alone, as
-   its docstring says, and assistant tokens are left alone too. The back office
-   can neither see an account's tokens nor revoke them. Decision 3 settles
-   this.
+1. *A stolen session could mint a token that outlived it: fixed 2026-12-15
+   (docs/mcp.md, The token).*
+2. *The account-takeover response left tokens standing: fixed 2026-12-15
+   (docs/account-controls.md).*
 3. **Text written by other people reaches the assistant unmarked.** An
    organisation's project names, and the notes on entries an admin entered
    for a member (`Beat.entered_by`), are printed by `get_beats`,
@@ -263,7 +256,6 @@ billing, what they earn. The ways it could be taken or misused:
 - **A leaked token**: from a config file, a dotfiles repository, a shared
   screen, a client's logs. Pasted tokens leak; that is the main argument for
   OAuth.
-- **A stolen session minting a lasting credential** (review item 1).
 - **The assistant itself**: a client the person trusted that behaves badly,
   or a provider's breach. Everything it reads has left LifePete
   (PRIVACY.md, *Outside assistants*).
@@ -285,27 +277,13 @@ Each is tied to the feature that needs it. None is optional for that feature.
 
 **Tokens**
 
-- **Proof to mint.** Making a token takes a fresh passkey assertion, or a
-  fresh single sign-on for an account without a passkey, not only a live
-  session. This closes review item 1. An assertion ceremony behind a session
-  would be new: `/credentials/start` and `/verify` register a passkey and do
-  not assert one.
-- **Expiry.** Choose 30 days, 90 days or a year when making a token, with 90
-  as the default and "never" not offered. Revoke any token unused for 90 days
-  automatically. Show the expiry date in the list.
-- **Revoked with everything else** (decision 3). "Sign out everywhere"
-  becomes something the person can do in Settings, not only the operator.
-  It revokes every assistant token along with the sessions, unless the person
-  ticks *keep my assistants connected*, which is unticked by default. The
-  operator's `account.sign_out_everywhere` revokes tokens too, with no such
-  choice, since it is the response to a taken-over account. Suspension
-  already refuses tokens. The back office shows an account's token count and
-  last-used dates, which are metadata.
-- **Recognisable when leaked.** Add a checksum to the token format (`lpm_`,
-  the random part, then a short CRC), so a scanner can tell a real token from
-  a lookalike without asking LifePete. Then join GitHub's secret-scanning
-  partner programme, so a token pushed to a public repository is reported and
-  revoked. The prefix is already in place for this.
+The fresh sign-in to make one, the lifetimes, the sign-out and the checksum
+are built (docs/mcp.md). What remains:
+
+- **Reported when leaked.** Join GitHub's secret-scanning partner programme,
+  so a token pushed to a public repository is reported and revoked. The
+  format is ready for it: docs/mcp.md has the pattern and the checksum. The
+  programme sends its reports to an endpoint of ours, which is not built.
 - **No notification by email.** The API sends no email, by decision 11 in
   docs/organisations.md. A new token is instead shown on the next sign-in,
   where the surfaces already put reminders.
@@ -342,9 +320,6 @@ Each is tied to the feature that needs it. None is optional for that feature.
 - **Never put stored text into tool descriptions or prompts.** Descriptions
   stay static, so a project name can never become part of what the model
   reads as the server's own words.
-- **One internal-error message.** Argument errors become an exception type of
-  their own, and every other failure answers "could not answer that just
-  now" (review item 4).
 - **Bounded answers.** A cap on the rows and bytes of any result, with a
   cursor beyond it (review item 6).
 
@@ -391,7 +366,7 @@ Each is tied to the feature that needs it. None is optional for that feature.
 
 - Every new scope and every new read has its sentence in PRIVACY.md,
   *Outside assistants*, before it ships. A new stored field (a token's
-  scopes, expiry, project list, `source` on a beat) goes into DATA.md.
+  scopes, project list, `source` on a beat) goes into DATA.md.
 - Call logs, if a per-token activity view is built, keep the tool name, the
   time and the token, never arguments or results: a search query is the
   person's words.
@@ -399,10 +374,11 @@ Each is tied to the feature that needs it. None is optional for that feature.
 ## Work
 
 1. *Fixes from the review, done 2026-12-15.*
-2. **Hardening the token**: proof to mint, expiry, sign out everywhere in
-   Settings with *keep my assistants connected*, the operator's sign-out
-   ending tokens, the back office's view, the checksum; then the
-   secret-scanning registration.
+2. *Hardening the token, done 2026-12-15 (docs/mcp.md).* What it leaves:
+   - **The GitHub secret-scanning partner registration.** It needs the owner,
+     who applies to GitHub with the token's pattern; then the endpoint that
+     takes its reports and revokes what they name.
+   - **The notice of a new token** at the next sign-in (*Tokens*, above).
 3. **Structured results and paging**, with ranged queries and the
    per-account ceiling.
 4. **The new reads** (`get_vacation` first), completion, resources and
