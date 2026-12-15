@@ -22,9 +22,20 @@ from zoneinfo import ZoneInfo
 import pytest
 from bson import ObjectId
 
-from api_helpers import NOWHERE, VACATION, _create_project
+from api_helpers import (
+    NOWHERE,
+    VACATION,
+    _bill,
+    _billable_from,
+    _billing_budgets,
+    _create_client,
+    _create_project,
+    _freelance,
+    _put_billing_budget,
+)
 from beats.coach.reach import (
     build_asked_changes,
+    build_billing,
     build_limited_repos,
     build_notes,
     build_timer_service,
@@ -80,6 +91,14 @@ SENTINELS = (
     "sentinel-hand-over",
     "sentinel-next-step",
     "sentinel-reference",
+    "Sentinel Client",
+    "Sentinel Contract Work",
+    "Sentinel Second Job",
+    "Sentinel Unbilled",
+    "913713",  # a rate
+    "1827426",  # two hours at it
+    "7712345",  # a budget
+    "8812345",  # one on the client of a project given
 )
 """What is planted on the projects outside, beside their ids. Each can be read
 by an assistant that was given every project, which is checked too: a
@@ -101,6 +120,8 @@ class Life:
     side: dict
     outside: dict | None = None
     attic: dict | None = None
+    shared: dict | None = None
+    """The client the side project is billed to."""
     noted: str = ""
     """The session outside that has an assistant's note on it."""
 
@@ -157,14 +178,47 @@ def _job_in(client, admin, session, organisation: str, project: str) -> tuple[st
 def life(client, auth_headers, mongo) -> Life:
     session = _new_user()
     org_id, job = _job_in(client, auth_headers, session, "Given Ltd", "Harbour")
-    side = _create_project(client, session, name="Side", weekly_goal=10)
+    side = _create_project(client, session, name="Side", weekly_goal=10, kind="freelance")
     life = Life(session, _seeded_id(session), job, side)
+    rate = [{"effective_from": "2026-01-01", "rate_minor": 8500}]
+    life.shared = _create_client(client, session, name="Shared", rates=rate)
+    _billed_to(client, life, side["id"], life.shared["id"])
+    _beat(client, session, side["id"], "2026-03-03T11:00:00", 60)
+    _ok(_put_billing_budget(client, session, "projects", side["id"]))
     _beat(client, session, job["id"], "2026-03-03T09:00:00", 60)
     _session(client, mongo, life, job["id"], 9, 60, note="the pier", tags=["pier"])
     _session(client, mongo, life, side["id"], 7, 30)
     _ok(_submit(client, session, org_id, job["id"], "2026-03"))
     _plan(client, life, **{side["id"]: 4})
     return life
+
+
+def _billed_to(client, life: Life, project_id: str, client_id: str, **term) -> None:
+    terms = _billable_from("2026-03-01", **term)
+    _ok(_bill(client, life.session, project_id, client_id, terms))
+
+
+def _plant_billing(client, life: Life) -> None:
+    """A client of their own, a second project for the client the assistant
+    knows, whose budget then covers both, and hours billed to no one."""
+    session, rate = life.session, {"rate_minor": 913713}
+    assert life.shared is not None
+    theirs = _create_client(client, session, name="Sentinel Client")
+    limit = {"unit": "money", "period": "total", "limit_hours": None, "starts_on": "2026-03-01"}
+    for name, client_id in (
+        ("Sentinel Contract Work", theirs["id"]),
+        ("Sentinel Second Job", life.shared["id"]),
+    ):
+        project = _freelance(client, session, name)
+        _billed_to(client, life, project["id"], client_id, **rate)
+        _beat(client, session, project["id"], "2026-03-05T09:00:00", 120)
+        budget = {**limit, "limit_minor": 7712345}
+        _ok(_put_billing_budget(client, session, "projects", project["id"], **budget))
+    for client_id in (theirs["id"], life.shared["id"]):
+        budget = {**limit, "limit_minor": 8812345}
+        _ok(_put_billing_budget(client, session, "clients", client_id, **budget))
+    unbilled = _freelance(client, session, "Sentinel Unbilled")
+    _beat(client, session, unbilled["id"], "2026-03-05T12:00:00", 60)
 
 
 def _plant(client, admin, mongo, life: Life) -> None:
@@ -220,6 +274,7 @@ def _plant(client, admin, mongo, life: Life) -> None:
         {"_id": ObjectId(outside["id"])}, {"$set": {"github_repo": REPOSITORY}}
     )
 
+    _plant_billing(client, life)
     life.attic = _create_project(client, life.session, name="Sentinel Attic")
     _ok(client.post(f"/api/projects/{life.attic['id']}/archive", headers=life.session))
     _plan(client, life, **{life.side["id"]: 4, outside["id"]: 37.25})
@@ -251,6 +306,7 @@ ARGUMENTS = {
     "week": datetime.now(UTC).date().isoformat(),
     "date": datetime.now(UTC).date().isoformat(),
     "year": 2026,
+    "month": "2026-03",
     "path": f"{PLACE}/src",
     "repository": f"git@github.com:{REPOSITORY}.git",
     "since": "2026-01-01",
@@ -686,6 +742,66 @@ class TestEveryReader:
             assert not [s for s in life.hidden if s in repr(limited)], name
             assert [s for s in life.hidden if s in repr(every)], name
 
+    def test_so_does_the_billing_under_its_tools(self, client, auth_headers, mongo, life):
+        """Which is no field of the coach's repositories, so it is not among
+        those above."""
+        _plant(client, auth_headers, mongo, life)
+
+        async def read(project_ids: list[str] | None) -> str:
+            billing = await build_billing(life.user_id, project_ids)
+            march = await billing.month(date(2026, 3, 1), UTC_ZONE)
+            return repr((march, await billing.billing_budget_statuses(UTC_ZONE)))
+
+        limited, every = (client.portal.call(read, ids) for ids in (life.given, None))
+        assert not [s for s in life.hidden if s in limited]
+        assert "Shared" in limited
+        for planted in ("Sentinel Client", "Sentinel Second Job", "Sentinel Unbilled", "8812345"):
+            assert planted in every
+
+
+class TestAClientsBudget:
+    """What a client's budget has spent is of every project billed to the
+    client, so it is told only to an assistant that was given them all."""
+
+    def test_it_is_told_with_every_project_and_left_out_with_some(self, client, life):
+        assert life.shared is not None
+        second = _freelance(client, life.session, "Second")
+        _billed_to(client, life, second["id"], life.shared["id"])
+        _beat(client, life.session, second["id"], "2026-03-05T09:00:00", 120)
+        limit = {"period": "total", "starts_on": "2026-03-01", "limit_hours": 50}
+        _ok(_put_billing_budget(client, life.session, "clients", life.shared["id"], **limit))
+        page = _billing_budgets(client, life.session)
+        assert [(b["scope"], b["billable_hours"]) for b in page] == [
+            ("client", 3.5),
+            ("project", page[1]["billable_hours"]),
+        ]
+
+        def told(ids: list[str]) -> list[dict]:
+            assistant = _limited(client, life, ids)
+            return _data(_call(client, assistant, "get_billing_budgets"))["budgets"]
+
+        both = told([life.side["id"], second["id"]])
+        assert [{key: row[key] for key in page[0]} for row in both] == page
+        assert [row["name"] for row in told([life.side["id"]])] == ["Side"]
+        assert told([second["id"]]) == []
+        assert told([life.job["id"]]) == []
+
+    def test_the_client_is_told_with_the_given_projects_lines_only(self, client, life):
+        assert life.shared is not None
+        second = _freelance(client, life.session, "Second")
+        _billed_to(client, life, second["id"], life.shared["id"])
+        _beat(client, life.session, second["id"], "2026-03-05T09:00:00", 120)
+        _create_client(client, life.session, name="Nobody's")
+        assistant = _limited(client, life, [second["id"]])
+        march = _data(_call(client, assistant, "get_billing", {"month": "2026-03"}))
+        [owes] = march["clients"]
+        assert (owes["name"], [line["project_name"] for line in owes["lines"]]) == (
+            "Shared",
+            ["Second"],
+        )
+        assert [total["amount_minor"] for total in march["totals"]] == [17000]
+        assert march["unattached"] == []
+
 
 class TestGivingProjects:
     def test_the_list_is_kept_and_none_is_every_project(self, client, life):
@@ -733,6 +849,8 @@ class TestWhenAProjectGoes:
 
     def _reads_nothing(self, client, assistant) -> None:
         assert _data(_call(client, assistant, "get_projects"))["projects"] == []
+        assert _data(_call(client, assistant, "get_billing"))["clients"] == []
+        assert _data(_call(client, assistant, "get_billing_budgets"))["budgets"] == []
         sessions = _data(_call(client, assistant, "get_beats", {"start_date": "2026-01-01"}))
         assert (sessions["sessions_in_all"], sessions["hours_in_all"]) == (0, 0)
         listed = _rpc(client, assistant, "resources/list").json()["result"]["resources"]

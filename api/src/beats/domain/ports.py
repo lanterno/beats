@@ -21,6 +21,8 @@ from datetime import date, datetime
 from typing import NamedTuple, Protocol
 from zoneinfo import ZoneInfo
 
+from beats.domain.billing import BillingPeriod
+from beats.domain.billing_budgets import BillingBudgetStatus
 from beats.domain.holidays import Holiday
 from beats.domain.models import (
     Absence,
@@ -506,6 +508,15 @@ class BillingProjectReader(ProjectReader, ProjectLister, Protocol):
     """One project by id, for a billing write's kind check, and the list, for
     a report: archived projects included, since an archived project's hours
     in a month are still billed."""
+
+
+class BillingReader(Protocol):
+    """What an outside assistant reads of billing: what each client owes for a
+    month, and every billing budget as of today. `BillingService` is it, and
+    nothing here writes."""
+
+    async def month(self, month: date, tz: ZoneInfo) -> BillingPeriod: ...
+    async def billing_budget_statuses(self, tz: ZoneInfo) -> list[BillingBudgetStatus]: ...
 
 
 class ClientStore(Protocol):

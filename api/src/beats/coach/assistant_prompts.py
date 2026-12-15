@@ -88,7 +88,7 @@ MONTH_END = AssistantPrompt(
     name="month_end",
     title="Month end",
     description="A month's timesheet read back before it is submitted: gaps, days over or "
-    "under, and what is still not approved.",
+    "under, and what is still not approved. And what each client owes for the month.",
     text=f"""\
 Read my timesheet back to me before I submit it.
 
@@ -104,6 +104,10 @@ total against what was expected, and the balance carried forward. Then list the 
 approved, with the reason given for any that was sent back. If I am in an organisation and the \
 month you read is not among those I sent in, say that too. Nothing here submits the \
 timesheet: I do that in {APP_NAME}.
+
+If I have freelance projects, call get_billing for last month too and tell me what each client \
+owes, each currency by itself, with the hours that have no rate yet and those billed to no one. \
+If I have no day job, that is all there is to read back.
 
 {_FIGURES}""",
 )

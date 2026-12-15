@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from beats.coach.repos import CoachRepos, fmt_hours
 from beats.domain.intelligence.focus import EARLIEST_SCORABLE_DAY
 from beats.domain.models import READ, Project, Scope
+from beats.domain.ports import BillingReader
 from beats.domain.utils import UNSEEN, local_dt
 
 if TYPE_CHECKING:
@@ -34,8 +35,14 @@ the MCP server (docs/pete.md, *Pete's tools*: one set of tools, two doors)."""
 BOTH: frozenset[Door] = frozenset({"pete", "mcp"})
 
 ASSISTANTS: frozenset[Door] = frozenset({"mcp"})
-"""The door of every tool that changes something. Pete is a reader: he answers
-inside the app, where the person has the timer in front of them."""
+"""The door of the tools Pete does not have. He changes nothing: he answers
+inside the app, where the person has the timer in front of them. He is never
+sent a client, a rate, a budget or an amount (PRIVACY.md), and he runs in no
+directory to find the project of."""
+
+BillingSource = Callable[[], Awaitable[BillingReader]]
+"""Builds the caller's reader of billing. Called by the tools that read it and
+by no other, since a limited token's takes queries to build."""
 
 
 class ToolRefused(Exception):
@@ -169,6 +176,7 @@ class ToolContext:
         tz: ZoneInfo,
         now: datetime,
         writer: AssistantWriter | None = None,
+        billing: BillingSource | None = None,
     ) -> None:
         self.repos = repos
         self.projects = [printable(p) for p in projects]
@@ -176,6 +184,7 @@ class ToolContext:
         self.now = now.astimezone(UTC)
         self._every_project: list[Project] | None = None
         self._writer = writer
+        self._billing = billing
 
     @property
     def writer(self) -> AssistantWriter:
@@ -184,6 +193,14 @@ class ToolContext:
         if self._writer is None:
             raise RuntimeError("a tool that changes something ran for a caller that may not")
         return self._writer
+
+    async def billing(self) -> BillingReader:
+        """The person's billing, over the caller's projects. Only an outside
+        assistant is given one: it is no field of `CoachRepos`, so nothing of
+        Pete's can read it."""
+        if self._billing is None:
+            raise RuntimeError("a tool that reads billing ran for a caller that may not")
+        return await self._billing()
 
     @property
     def today(self) -> date:

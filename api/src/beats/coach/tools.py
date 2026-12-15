@@ -6,9 +6,9 @@ figures, and the doors that offer it. Pete's chat loop runs them in process
 (`tool_schemas("pete")`, `execute_tool`); the MCP server serves the same
 registry to outside assistants (docs/mcp.md), so a tool added here is defined
 once for both and answers with the same figures. The handlers are in
-`coach/reads/`, by what they read. Pete's door offers reads only: the tools
-that change something (`coach/writes/`) are for an outside assistant, and then
-only for one whose token was given that scope.
+`coach/reads/`, by what they read. Pete's door offers reads only, and none of
+billing: the tools that change something (`coach/writes/`) are for an outside
+assistant, and then only for one whose token was given that scope.
 """
 
 from __future__ import annotations
@@ -22,12 +22,14 @@ from beats.coach.reach import build_limited_repos
 from beats.coach.reads.approvals import GET_APPROVALS
 from beats.coach.reads.base import (
     Answer,
+    BillingSource,
     Door,
     Tool,
     ToolContext,
     ToolInputError,
     ToolRefused,
 )
+from beats.coach.reads.billing import GET_BILLING, GET_BILLING_BUDGETS
 from beats.coach.reads.days_off import GET_DAYS_OFF, GET_VACATION
 from beats.coach.reads.focus import GET_FOCUS
 from beats.coach.reads.insights import (
@@ -81,6 +83,8 @@ TOOLS: tuple[Tool, ...] = (
     GET_APPROVALS,
     RESOLVE_PROJECT,
     GET_NOTES,
+    GET_BILLING,
+    GET_BILLING_BUDGETS,
     START_TIMER,
     SWITCH_TIMER,
     STOP_TIMER,
@@ -125,6 +129,7 @@ async def tool_context(
     tz: ZoneInfo = UTC_TZ,
     now: datetime | None = None,
     writer: AssistantWriter | None = None,
+    billing: BillingSource | None = None,
 ) -> ToolContext:
     """What one read of the person's data runs in, a tool's or a resource's
     (coach/resources.py): their repositories, projects and clock.
@@ -138,7 +143,7 @@ async def tool_context(
         repos = await build_repos(user_id)
     if projects is None:
         projects = await repos.project.list()
-    return ToolContext(repos, projects, tz, now or datetime.now(UTC), writer)
+    return ToolContext(repos, projects, tz, now or datetime.now(UTC), writer, billing)
 
 
 async def answer_tool(
@@ -154,6 +159,7 @@ async def answer_tool(
     now: datetime | None = None,
     scopes: Collection[str] = READ_ONLY,
     writer: AssistantWriter | None = None,
+    billing: BillingSource | None = None,
 ) -> Answer:
     """Execute a tool and return its answer as text and as figures.
 
@@ -165,6 +171,7 @@ async def answer_tool(
     ``project_ids`` are the projects the caller is limited to, None for
     every one. ``scopes`` are what they may do, reading and no more unless
     said, and ``writer`` what a tool that changes something does it through.
+    ``billing`` builds what the billing tools read, over those projects too.
 
     A tool the door does not offer, or not to this caller, answers as an
     unknown one, so none can be reached by naming it."""
@@ -176,6 +183,7 @@ async def answer_tool(
         tz=tz,
         now=now,
         writer=writer,
+        billing=billing,
     )
     tool = _BY_NAME.get(tool_name)
     if tool is None or not _offered(tool, door, limited=ctx.repos.limited, scopes=scopes):

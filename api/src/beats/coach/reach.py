@@ -16,7 +16,8 @@ limited token works at all.
 What such a token changes goes through the services the app's own writes do,
 built here over the same projects (`build_timer_service`, `build_notes`,
 `build_asked_changes`), so a change outside them is refused where it would be
-written and not only where it was asked for.
+written and not only where it was asked for. Billing is read through the app's
+own service too, over what of it is the given projects' (`build_billing`).
 """
 
 from __future__ import annotations
@@ -25,20 +26,30 @@ import builtins
 from collections.abc import Collection, Iterable
 from datetime import date
 from functools import partial
+from typing import Any
+
+from bson import ObjectId
 
 from beats.auth.mcp_tokens import live_tokens
 from beats.coach.repos import CoachRepos, ProjectPlaces
 from beats.domain.assistant_notes import AssistantNotes
 from beats.domain.assistant_requests import AskedChanges, AssistantRequests
+from beats.domain.billing_service import BillingService
 from beats.domain.contract_service import ContractService
 from beats.domain.exceptions import ProjectNotFound
-from beats.domain.models import Beat, Project, WeeklyPlan
-from beats.domain.ports import ProjectPlaceReader, WeeklyPlanReader
+from beats.domain.models import Beat, BillingBudgetScope, Project, WeeklyPlan
+from beats.domain.ports import BillingReader, ProjectPlaceReader, WeeklyPlanReader
 from beats.domain.project_places import PlacedProjects
 from beats.domain.services import BeatService, TimerService
 from beats.infrastructure.assistant_notes import MongoAssistantNoteRepository
 from beats.infrastructure.assistant_requests import MongoAssistantRequestRepository
-from beats.infrastructure.billing_repositories import MongoBillableOverrideRepository
+from beats.infrastructure.billing_repositories import (
+    MongoBillableOverrideRepository,
+    MongoBillingBudgetRepository,
+    MongoClientRepository,
+    MongoProjectBillingRepository,
+    MongoReportLinkRepository,
+)
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
     MongoAdjustmentRepository,
@@ -228,6 +239,49 @@ def build_requests(user_id: str) -> AssistantRequests:
         partial(live_tokens, db, user_id),
         partial(build_asked_changes, user_id),
         MongoAssistantChangeRepository(db.assistant_changes, user_id=user_id),
+    )
+
+
+async def build_billing(user_id: str, project_ids: Collection[str] | None) -> BillingReader:
+    """What an assistant reads of billing: the service behind the app's own
+    pages, which for a token limited to `project_ids` finds no other project,
+    the clients those are billed to and no other client, and the budgets on
+    those projects.
+
+    A client's own budget is found only when every project billed to the
+    client is given: what it has spent is theirs all together, so it would
+    tell of the others."""
+    db = Database.get_db()
+    projects = project_repository_for(db, user_id)
+    on_them: dict[str, Any] | None = None
+    their_clients: dict[str, Any] | None = None
+    their_budgets: dict[str, Any] | None = None
+    if project_ids is not None:
+        given = await _given(user_id, project_ids)
+        ids = [p.id for p in given if p.id]
+        billed = await MongoProjectBillingRepository(db.project_billing, user_id=user_id).list_all()
+        clients = {b.client_id for b in billed if b.project_id in ids}
+        in_full = clients - {b.client_id for b in billed if b.project_id not in ids}
+        projects, on_them = GivenProjects(given), _on(ids)
+        their_clients = {"_id": {"$in": [ObjectId(client_id) for client_id in clients]}}
+        their_budgets = {
+            "$or": [
+                {"scope": BillingBudgetScope.PROJECT.value, "scope_id": {"$in": ids}},
+                {"scope": BillingBudgetScope.CLIENT.value, "scope_id": {"$in": list(in_full)}},
+            ]
+        }
+    return BillingService(
+        clients=MongoClientRepository(db.clients, user_id=user_id, within=their_clients),
+        billings=MongoProjectBillingRepository(db.project_billing, user_id=user_id, within=on_them),
+        # Asked only of the sessions read below.
+        overrides=MongoBillableOverrideRepository(db.billable_overrides, user_id=user_id),
+        projects=projects,
+        beats=MongoBeatRepository(db.timeLogs, user_id=user_id, within=on_them),
+        budgets=MongoBillingBudgetRepository(
+            db.billing_budgets, user_id=user_id, within=their_budgets
+        ),
+        # The service wants one; nothing a `BillingReader` has reads it.
+        links=MongoReportLinkRepository(db.report_links, user_id=user_id),
     )
 
 

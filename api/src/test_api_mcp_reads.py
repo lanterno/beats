@@ -17,10 +17,18 @@ import pytest
 from api_helpers import (
     COMPANY_DAY,
     EASTER_MONDAY,
+    KITE_RATE,
     VACATION,
     WEEK,
+    _bill,
+    _billable_from,
+    _billing_budgets,
+    _create_client,
     _create_project,
+    _freelance,
     _log,
+    _month,
+    _put_billing_budget,
     signed_in,
 )
 from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _text
@@ -415,3 +423,183 @@ class TestApprovals:
         assert [s["month"] for s in data["timesheets"]][:2] == ["2021-08", "2021-07"]
         assert len(data["timesheets"]) == 12
         assert data["older_timesheets_left_out"] is True
+
+
+def _billed(client, headers, name: str, project: str, rate: int | None, **fields) -> dict:
+    """A freelance project billed to a new client from March on, at the
+    client's rate or with none: the client's and the project's ids."""
+    rates = [{"effective_from": "2026-01-01", "rate_minor": rate}] if rate else []
+    owes = _create_client(client, headers, name=name, rates=rates, **fields)
+    work = _freelance(client, headers, project)
+    resp = _bill(client, headers, work["id"], owes["id"], _billable_from("2026-03-01"))
+    assert resp.status_code == 200, resp.text
+    return {"client": owes["id"], "project": work["id"]}
+
+
+class TestBilling:
+    @pytest.fixture(autouse=True)
+    def _no_billing(self, mongo):
+        # clean_db is class-scoped, and both reads list everything.
+        for name in ("clients", "project_billing", "billing_budgets", "billable_overrides"):
+            mongo[name].delete_many({})
+        mongo.timeLogs.delete_many({})
+
+    def test_a_month_is_the_clients_pages(self, client, auth_headers, ask):
+        """Two rates on one project, an hour with no rate, one marked not
+        billable, and the month's first hour in Berlin, which is February's in
+        UTC."""
+        contact = {"contact_name": "Mira Ott", "contact_email": "mira@kite.example"}
+        kite = _create_client(client, auth_headers, name="Studio\nKite", rates=KITE_RATE, **contact)
+        website = _freelance(client, auth_headers, "Website")
+        terms = [
+            {"effective_from": "2026-03-01", "billable": True},
+            {"effective_from": "2026-03-16", "billable": True, "rate_minor": 123450},
+        ]
+        assert _bill(client, auth_headers, website["id"], kite["id"], terms).status_code == 200
+        _beat(client, auth_headers, website["id"], "2026-02-28T23:30:00", 60)
+        _beat(client, auth_headers, website["id"], "2026-03-20T09:00:00", 90)
+        marked = _beat(client, auth_headers, website["id"], "2026-03-21T09:00:00", 45)
+        resp = client.put(
+            f"/api/billing/entries/{marked['id']}", json={"billable": False}, headers=auth_headers
+        )
+        assert resp.status_code == 200, resp.text
+        unpriced = _billed(client, auth_headers, "Acme", "Rebrand", None)
+        _beat(client, auth_headers, unpriced["project"], "2026-03-05T09:00:00", 30)
+        yen = _billed(client, auth_headers, "Tokyo", "Kiosk", 8000, currency="JPY")
+        _beat(client, auth_headers, yen["project"], "2026-03-05T09:00:00", 90)
+        dinar = _billed(client, auth_headers, "Kuwait", "Harbour", 1234, currency="KWD")
+        _beat(client, auth_headers, dinar["project"], "2026-03-05T09:00:00", 60)
+        _create_client(client, auth_headers, name="Idle")
+        logo = _freelance(client, auth_headers, "Logo")
+        _beat(client, auth_headers, logo["id"], "2026-03-12T09:00:00", 240)
+
+        text, data = ask("get_billing", {"month": "2026-03"}, tz="Europe/Berlin")
+        page = _month(client, auth_headers, "2026-03", tz="Europe/Berlin")
+        for owes in page["clients"]:
+            owes["name"] = " ".join(owes["name"].split())
+            del owes["entries"]
+        assert {key: data[key] for key in page} == page
+
+        assert text.splitlines() == [
+            "Billing for 2026-03-01 to 2026-03-31:",
+            "Total in EUR: EUR 1,936.75 for 3h, 0.5h of them with no rate and in no amount",
+            "Total in JPY: JPY 12,000 for 1.5h",
+            "Total in KWD: KWD 1.234 for 1h",
+            "- Acme: EUR 0.00 for 0.5h, 0.5h of them with no rate and in no amount",
+            "  - Rebrand, 2026-03-01 to 2026-03-31: 0.5h with no rate",
+            "- Kuwait: KWD 1.234 for 1h",
+            "  - Harbour, 2026-03-01 to 2026-03-31: 1h at KWD 1.234 an hour (the client's rate),"
+            " KWD 1.234",
+            "- Studio Kite: EUR 1,936.75 for 2.5h; 0.75h more not billable",
+            "  - Website, 2026-03-01 to 2026-03-15: 1h at EUR 85.00 an hour (the client's rate),"
+            " EUR 85.00",
+            "  - Website, 2026-03-16 to 2026-03-31: 1.5h at EUR 1,234.50 an hour (the project's"
+            " rate), EUR 1,851.75",
+            "- Tokyo: JPY 12,000 for 1.5h",
+            "  - Kiosk, 2026-03-01 to 2026-03-31: 1.5h at JPY 8,000 an hour (the client's rate),"
+            " JPY 12,000",
+            "Clients with no hours: Idle",
+            "Freelance hours billed to no one, in no figure above:",
+            "- Logo: 4h",
+        ]
+        assert "Mira" not in text + repr(data)
+        assert "mira@" not in text + repr(data)
+
+    def test_this_month_is_the_one_read_and_a_timer_is_in_no_figure(
+        self, client, auth_headers, ask
+    ):
+        kite = _billed(client, auth_headers, "Kite", "Website", 8500)
+        text, data = ask("get_billing")
+        assert "Nothing to bill." in text
+        assert (data["month"], data["last"]) == (data["today"][:7], data["today"])
+        now = datetime.now(UTC).replace(second=0, microsecond=0, tzinfo=None)
+        _beat(client, auth_headers, kite["project"], now.isoformat(), None)
+        text, data = ask("get_billing")
+        [owes] = data["clients"]
+        assert (owes["running"], owes["billable_hours"], owes["amount_minor"]) == (True, 0.0, 0)
+        assert "a billable timer is running, which counts once it stops" in text
+
+    @pytest.mark.parametrize("month", ["2026-3", "2026-03-01", "March", 3])
+    def test_what_is_no_month_is_refused(self, client, auth_headers, ask, month):
+        headers = _bearer(_mint(client, auth_headers)["token"])
+        result = _call(client, headers, "get_billing", {"month": month})
+        assert result["result"]["isError"] is True
+        assert _text(result) == f"month must be a month as YYYY-MM, not {month!r}"
+
+    def test_a_month_not_started_is_refused_in_words(self, client, auth_headers, ask):
+        headers = _bearer(_mint(client, auth_headers)["token"])
+        result = _call(client, headers, "get_billing", {"month": "2999-01"})
+        assert result["result"]["isError"] is True
+        assert "structuredContent" not in result["result"]
+        assert _text(result) == (
+            f"January 2999 has not started yet; this month is {datetime.now(UTC):%Y-%m}"
+        )
+
+    def test_the_budgets_are_the_pages(self, client, auth_headers, ask):
+        """One in money that is nearly spent, one in hours that is passed, one
+        that has not started, and one on an archived client."""
+
+        def budget(scope: str, scope_id: str, **fields) -> None:
+            resp = _put_billing_budget(client, auth_headers, scope, scope_id, **fields)
+            assert resp.status_code == 200, resp.text
+
+        in_money = {"unit": "money", "limit_hours": None}
+        from_march = {"period": "total", "starts_on": "2026-03-01"}
+        kite = _billed(client, auth_headers, "Kite", "Website", 8500)
+        _beat(client, auth_headers, kite["project"], "2026-03-02T09:00:00", 120)
+        budget("clients", kite["client"], **in_money, **from_march, limit_minor=20000)
+        budget("projects", kite["project"], **from_march, limit_hours=1.5)
+        yen = _billed(client, auth_headers, "Tokyo", "Kiosk", None, currency="JPY")
+        later = {"period": "total", "starts_on": "2999-01-01"}
+        budget("clients", yen["client"], **in_money, **later, limit_minor=1200000)
+        old = _billed(client, auth_headers, "Zeta", "Attic", None)
+        _beat(client, auth_headers, old["project"], "2026-03-02T09:00:00", 60)
+        budget("clients", old["client"], **from_march)
+        resp = client.post(f"/api/clients/{old['client']}/archive", headers=auth_headers)
+        assert resp.status_code < 300, resp.text
+
+        text, data = ask("get_billing_budgets")
+        page = _billing_budgets(client, auth_headers)
+        assert len(page) == 4
+        shown = [{k: row[k] for k in page[0]} for row in data["budgets"]]
+        assert shown == page
+        assert [row["client_name"] for row in data["budgets"]] == ["Kite", "Kite", "Tokyo", "Zeta"]
+        assert text.splitlines() == [
+            f"Billing budgets as of {data['today']}:",
+            "- Kite, all its projects, in all from 2026-03-01: EUR 30.00 left of EUR 200.00;"
+            " 85% used, 2h and EUR 170.00 so far; past the warning at 80%",
+            "- Website, a project for Kite, in all from 2026-03-01: 0.5h over a limit of 1.5h;"
+            " 133% used, 2h and EUR 170.00 so far; used up",
+            "- Tokyo, all its projects, in all from 2999-01-01: JPY 1,200,000 left of"
+            " JPY 1,200,000; not started, so nothing is counted yet",
+            "- Zeta, all its projects, in all from 2026-03-01: 39h left of 40h;"
+            " 2% used, 1h and EUR 0.00 so far, 1h of them with no rate and in no amount;"
+            " the warning is at 80%; archived, so it no longer warns",
+        ]
+
+    def test_a_running_timer_is_given_by_the_persons_clock(self, client, auth_headers, ask):
+        assert ask("get_billing_budgets")[0] == "No billing budgets."
+        kite = _billed(client, auth_headers, "Kite", "Website", 8500)
+        resp = _put_billing_budget(
+            client, auth_headers, "clients", kite["client"], limit_hours=10, warn_at_percent=50
+        )
+        assert resp.status_code == 200, resp.text
+        # On the minute, so that it started today in both zones.
+        since = datetime.now(UTC).replace(second=0, microsecond=0)
+        _beat(client, auth_headers, kite["project"], since.replace(tzinfo=None).isoformat(), None)
+        text, data = ask("get_billing_budgets", tz="Asia/Kolkata")
+        [row] = data["budgets"]
+        [page] = _billing_budgets(client, auth_headers, tz="Asia/Kolkata")
+        assert (row["running"]["project_name"], row["running"]["priced"]) == ("Website", True)
+        for key, hours in (("since", 0), ("near_at", 5), ("over_at", 10)):
+            assert row["running"][key].endswith("+05:30")
+            at = datetime.fromisoformat(row["running"][key])
+            assert at == since + timedelta(hours=hours)
+            assert at == datetime.fromisoformat(page["running"][key])
+        near, over = (
+            f"{datetime.fromisoformat(row['running'][key]):%Y-%m-%d %H:%M}"
+            for key in ("near_at", "over_at")
+        )
+        assert f"it reaches the warning around {near}; left running, it reaches" in text
+        assert f"the limit around {over}" in text
+        assert row["billable_hours"] == 0.0

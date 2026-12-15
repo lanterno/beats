@@ -86,6 +86,27 @@ class TestToolsDispatch:
         )
         assert answered == "private"
 
+    async def test_billing_is_never_petes(self):
+        """PRIVACY.md promises that he is sent no client, rate, budget or
+        amount. He is not told of the two tools, naming one runs nothing, and
+        there is nothing for one to read if it did."""
+        billing = ("get_billing", "get_billing_budgets")
+        offered = {schema["name"] for schema in tools_module.tool_schemas("pete")}
+        assert not offered & set(billing)
+        assert set(billing) <= {tool.name for tool in tools_module.tools_for("mcp")}
+        repos = _fake_coach_repos()
+
+        async def read():
+            raise AssertionError("billing was read")
+
+        for name in billing:
+            answer = await tools_module.answer_tool(
+                "user-1", name, {}, repos=repos, projects=[], billing=read
+            )
+            assert (answer.text, answer.data) == (f"Unknown tool: {name}", None)
+        with pytest.raises(RuntimeError):
+            await (await tools_module.tool_context("user-1", repos=repos, projects=[])).billing()
+
     # -- get_projects --
 
     async def test_get_projects_lists_active_with_goal_lines(self):

@@ -104,6 +104,7 @@ class BillingBudgetStatus(NamedTuple):
     scope: BillingBudgetScope
     scope_id: str
     client_id: str | None
+    client_name: str
     name: str  # the client's, or the project's
     active: bool  # its client, and its project, are not archived: only then does it alert
     currency: str
@@ -410,6 +411,7 @@ def billing_budget_status(
         scope=budget.scope,
         scope_id=budget.scope_id,
         client_id=client.id,
+        client_name=client.name,
         name=name,
         active=active,
         currency=client.currency,

@@ -15,7 +15,15 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from bson import ObjectId
 
-from api_helpers import FULL_TIME, _create_project, _log, _pair_device, signed_in
+from api_helpers import (
+    FULL_TIME,
+    _billed_march,
+    _create_project,
+    _log,
+    _pair_device,
+    _put_billing_budget,
+    signed_in,
+)
 from mcp_helpers import ACCEPT, _bearer, _call, _data, _mint, _rpc, _sign_in, _text
 
 
@@ -484,6 +492,8 @@ ALL_TOOLS = {
     "get_approvals": {},
     "resolve_project": {"path": "/home/me/harbour"},
     "get_notes": {},
+    "get_billing": {},
+    "get_billing_budgets": {},
 }
 
 
@@ -494,7 +504,8 @@ class TestStructuredResults:
     @pytest.fixture
     def a_working_life(self, client, auth_headers, auth_info, mongo) -> None:
         """Something in every tool's answer: a day job behind its week, a
-        goal, a running timer, and a note somebody else entered."""
+        goal, a running timer, a note somebody else entered, and a client
+        with a budget."""
         mongo.timeLogs.delete_many({"user_id": auth_info["user_id"]})
         mongo.projects.delete_many({"user_id": auth_info["user_id"]})
         job = _create_project(
@@ -514,6 +525,9 @@ class TestStructuredResults:
                     "entered_by": "somebody",
                 }
             )
+        billed = _billed_march(client, auth_headers)
+        resp = _put_billing_budget(client, auth_headers, "projects", billed["project"]["id"])
+        assert resp.status_code == 200, resp.text
         resp = client.post(f"/api/projects/{side['id']}/start", json={}, headers=auth_headers)
         assert resp.status_code == 200, resp.text
 

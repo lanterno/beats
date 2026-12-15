@@ -361,7 +361,8 @@ def get_billing_service(
 ) -> BillingService:
     """Get the billing service with injected repositories. It is the only
     service given the billing budgets and the report links: no device route
-    and no coach port reaches them."""
+    reaches them, nor does Pete. An outside assistant reads the budgets
+    through a service of its own (`coach/reach.py`)."""
     return BillingService(
         clients=client_repo,
         billings=billing_repo,
