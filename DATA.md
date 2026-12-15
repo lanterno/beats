@@ -314,9 +314,14 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 - **Idempotency records** (`mutation_log`): a write's client id under your account, and the
   response the API sent for it, timer start and stop included, so a write retried over a bad
   connection is answered from the record instead of applied twice. 72 hours.
+- **Passkey ceremonies** (`webauthn_challenges`): for each time a passkey is asked for, the
+  random value it has to sign and what for; when you are signed in, your account id and which
+  sign-in asked; when you are signing up, the id your account will have and the address and
+  name you typed, since the account itself is made only once the passkey is. Taken when the
+  browser answers; otherwise five minutes.
 - **Single sign-on flows** (`sso_flows`): for each sign-in through a provider, a hash of its
-  `state`, the provider, the nonce, the PKCE verifier and, when linking, the account that
-  asked. Taken when the browser comes back; otherwise ten minutes.
+  `state`, the provider, the nonce, the PKCE verifier and, when linking, the account and the
+  sign-in that asked. Taken when the browser comes back; otherwise ten minutes.
 - **An assistant's sign-in codes** (`oauth_codes`): when you say yes to an assistant that signs
   in, the SHA-256 of the code it is sent, your account id, the assistant's name and the address
   where it describes itself, the address the code was sent to, its PKCE challenge, what you

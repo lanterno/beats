@@ -320,10 +320,12 @@ controls*, each through its own review and the runner like every mutation.
   where it **drops** — there is no outbox — with one
   `WEBHOOKS_PAUSED_DROPPED` line, and its `deliveries`, per event that had a
   webhook to go to, so the line counts what was lost and nothing else;
-  `signups` at `POST /register/start` before the user row exists, at
-  `/register/verify` for the pause alone (start leaves a row a script could
-  finish later; the slow-down counted this visitor at start, and checked
-  again would refuse them against their own start) and on the branch of
+  `signups` at `POST /register/start`, at `/register/verify` for everyone's
+  pause and slow-down (a start makes no account, so a wave of them passes a
+  ceiling that counts accounts; a network's slow-down counted this visitor at
+  start, where trying the same address again counts only once the earlier start
+  has lapsed or been refused, and checked again would refuse them against their
+  own start) and on the branch of
   `SSOAccountService.sign_in` that would create an account, in full, since a
   provider's sign-up starts and finishes in one step — never a sign-in or an
   added passkey. An account a provider creates counts as both a start and a

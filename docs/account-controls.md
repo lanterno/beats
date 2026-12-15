@@ -130,6 +130,19 @@ sign-in the others ask for. Freshness is `auth_time`, which a refresh copies,
 so a session kept alive is no fresher than its sign-in. An older one is
 refused with **403 `REAUTH_REQUIRED`**.
 
+Adding a passkey asks for it at the start, so its end has to be the same
+sign-in's. Each passkey ceremony is a document of its own
+(`webauthn_challenges`, `auth/challenges.py`), found by the challenge the
+browser signed and, for a signed-in account, only by the account and the sign-in
+that started it. Until 2026-12-15 the latest challenge of a kind, kept in the
+instance's memory, served whoever asked next, so an old session could finish a
+ceremony that a stranger, freshly signed in to their own account, had started.
+Linking an identity is held to the same: the flow keeps the sign-in that
+started it, and no other may finish it.
+The request that stores the passkey or the linked identity reads the account
+once more, past the cache, so one started before a sign-out everywhere is not
+finished after it (`require_live_session` in `api/fresh_sign_in.py`).
+
 A session taken within those ten minutes still gets by, so the web app says what
 was added (*The notice of a new way in*, below).
 
@@ -138,10 +151,10 @@ The proof without signing out is a passkey assertion behind the session
 passkeys are offered and pass, and the answer is a token for the same sign-in
 (`sid`) with `auth_time` now, revoking the one presented, as a refresh does.
 A failed check is 400 `REAUTH_FAILED`, never a 401, since the session is
-still good. The challenge is used once, whatever the outcome, and is kept in
-the instance's memory as a sign-in's is, so a check whose two calls reach two
-instances fails that way too and is simply tried again. An account with no passkey gets 409 `NO_PASSKEY` and signs in
-again through its provider, which is a fresh sign-in like any other. The SPA
+still good. The challenge is used once, whatever the outcome, and only by the sign-in that
+asked for it, as the one for adding a passkey is. An account with no passkey
+gets 409 `NO_PASSKEY` and signs in again through its provider, which is a fresh
+sign-in like any other. The SPA
 asks for the passkey and sends the refused call once more (`useFreshSignIn` in
 `features/auth`, for Settings and the page that connects an assistant).
 
@@ -182,7 +195,15 @@ person is answering an assistant. The assistants' part was decided first, in
   identity can be unlinked while there is a passkey or another such identity.
   Otherwise an account that signs in through a provider could not
   be rid of a passkey somebody else added. Without such an identity the only
-  passkey is refused with a 400. A passkey's name is at most 100 characters, so
+  passkey is refused with a 400. Two removals sent together, each counting what
+  the other was about to take, used to empty an account, so each first marks
+  what it is after and counts what is not marked (`infrastructure/leaving.py`).
+  Nothing is deleted and put back, since anybody may register a credential id
+  the moment it is free. An account that is empty all the same is still somebody's,
+  and only a row nobody was ever signed in to gives way to a sign-up with its
+  address. It is deleted then and never handed over, since two sign-ups can
+  finish at once, and whoever lost could have signed in to the row they shared.
+  A passkey's name is at most 100 characters, so
   that none can make the list too long to read.
 
 What it does not catch:
@@ -220,8 +241,8 @@ the session's TTL plus the cached lookup's below, past which no token of
 that sign-in can still be unexpired, since no instance refreshes one after
 reading the entry. The middleware refuses a token whose sid is listed (401
 `INVALID_TOKEN`). Every write drops the entries past their `until`, so the
-list holds about an hour of logouts. It is not a field of `User`, whose
-read-modify-write `update` would put a stale list back; one pipeline update
+list holds about an hour of logouts. It is not a field of `User`, so
+that nothing writes it back from a read made earlier; one pipeline update
 writes it, so two logouts at once keep both entries.
 
 A token minted before `sid` existed is named by its `auth_time`
