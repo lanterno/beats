@@ -5,7 +5,7 @@ flow windows, signal summaries, the coach's pending suggestions and the
 day's biometrics.
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Protocol
 
 from beats.domain.models import (
@@ -14,9 +14,16 @@ from beats.domain.models import (
     PendingSuggestion,
     SignalSummary,
 )
+from beats.domain.utils import normalize_tz
 from beats.infrastructure.repositories import (
     MongoStore,
 )
+
+
+def _utc_text(instant: datetime) -> str:
+    """An instant as these collections store one: text, in UTC, as the daemon
+    sends it. A bound with another offset would compare as other text."""
+    return normalize_tz(instant).astimezone(UTC).isoformat()
 
 
 class FlowWindowRepository(Protocol):
@@ -49,7 +56,7 @@ class MongoFlowWindowRepository(MongoStore[FlowWindow], FlowWindowRepository):
         bundle_id: str | None = None,
         dominant_category: str | None = None,
     ) -> list[FlowWindow]:
-        """Windows overlapping [start, end], narrowed by any filter given.
+        """Windows that started in [start, end], narrowed by any filter given.
 
         Filters are AND-composed and all optional. project_id matches windows
         captured while a timer was running on that project; editor_repo and
@@ -57,9 +64,7 @@ class MongoFlowWindowRepository(MongoStore[FlowWindow], FlowWindowRepository):
         matches the dominant frontmost app; dominant_category matches the
         rolled-up category, e.g. "drift" for the daemon shield's distractions.
         """
-        extra: dict[str, Any] = {
-            "window_start": {"$gte": start.isoformat(), "$lte": end.isoformat()}
-        }
+        extra: dict[str, Any] = {"window_start": {"$gte": _utc_text(start), "$lte": _utc_text(end)}}
         for field, value in (
             ("active_project_id", project_id),
             ("editor_repo", editor_repo),
@@ -85,7 +90,7 @@ class MongoPendingSuggestionRepository(MongoStore[PendingSuggestion], PendingSug
 
     async def list_recent(self, since: datetime, limit: int = 20) -> list[PendingSuggestion]:
         return await self._find_many(
-            {"suggested_at": {"$gte": since.isoformat()}},
+            {"suggested_at": {"$gte": _utc_text(since)}},
             sort=("suggested_at", -1),
             limit=limit,
         )
@@ -109,7 +114,7 @@ class MongoSignalSummaryRepository(MongoStore[SignalSummary], SignalSummaryRepos
 
     async def list_by_range(self, start: datetime, end: datetime) -> list[SignalSummary]:
         return await self._find_many(
-            {"hour": {"$gte": start.isoformat(), "$lte": end.isoformat()}},
+            {"hour": {"$gte": _utc_text(start), "$lte": _utc_text(end)}},
             sort=("hour", 1),
         )
 

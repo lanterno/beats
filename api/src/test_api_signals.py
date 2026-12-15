@@ -6,7 +6,7 @@ Split out of `test_api.py` at the size ceiling (CLAUDE.md § Conventions); the
 harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 from api_helpers import _pair_device
 
@@ -248,6 +248,19 @@ class TestSignalsAPI:
         assert body["top_language"]["count"] == 2
         assert body["top_bundle"]["key"] == marker_bundle
         assert body["top_bundle"]["count"] == 3
+
+        # The same hours asked for in another offset are the same windows.
+        kathmandu = timezone(timedelta(hours=5, minutes=45))
+        again = client.get(
+            "/api/signals/flow-windows/summary",
+            params={
+                "start": (now - timedelta(hours=1)).astimezone(kathmandu).isoformat(),
+                "end": (now + timedelta(hours=1)).astimezone(kathmandu).isoformat(),
+                "bundle_id": marker_bundle,
+            },
+            headers=auth_headers,
+        )
+        assert again.json() == body
 
     def test_flow_windows_summary_empty_slice_returns_zeros(self, client, auth_headers):
         """No windows in the range → zero/None response, not 404 — callers

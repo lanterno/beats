@@ -89,16 +89,14 @@ class TestDeriveFlowTags:
 
 class TestSummarizeFlow:
     """summarize_flow reduces daemon flow windows to a coach headline:
-    count/avg/peak + top repo (basename) and top language, excluding
-    drift (flow_score=0) events from the average."""
+    the page's figures, top repo (basename) and top language."""
 
-    def test_none_for_empty_or_all_drift(self):
+    def test_a_distraction_counts_in_the_average_as_on_the_page(self):
         from beats.domain.flow import summarize_flow
         from beats.domain.models import FlowWindow
 
         start = datetime(2026, 4, 1, 9, 0, tzinfo=UTC)
         assert summarize_flow([]) is None
-        # flow_score=0 windows are drift markers — excluded, so all-drift -> None
         drift = FlowWindow(
             device_id="d",
             window_start=start,
@@ -106,7 +104,10 @@ class TestSummarizeFlow:
             flow_score=0.0,
             dominant_category="drift",
         )
-        assert summarize_flow([drift]) is None
+        fs = summarize_flow([_flow_win(start, repo="", language=""), drift])
+        assert fs is not None
+        assert (fs.figures.count, fs.figures.distractions) == (2, 1)
+        assert fs.figures.avg == pytest.approx(0.4)
 
     def test_aggregates_and_basenames_top_repo(self):
         from beats.domain.flow import summarize_flow
@@ -119,11 +120,11 @@ class TestSummarizeFlow:
         ]
         fs = summarize_flow(windows)
         assert fs is not None
-        assert fs.count == 3
+        assert fs.figures.count == 3
         assert fs.top_repo == "beats"  # basename, most frequent
         assert fs.top_language == "python"
-        assert 0.0 < fs.avg_score <= 1.0
-        assert fs.peak_score == 0.8
+        assert 0.0 < fs.figures.avg <= 1.0
+        assert fs.figures.peak == 0.8
 
 
 class TestTimerServiceStart:

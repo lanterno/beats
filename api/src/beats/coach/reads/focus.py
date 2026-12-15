@@ -25,7 +25,7 @@ from beats.coach.reads.base import (
 from beats.coach.reads.insights import intelligence
 from beats.coach.repos import fmt_minutes
 from beats.domain.billing import utc_range
-from beats.domain.flow import flow_figures
+from beats.domain.flow import flow_figures, out_of_100
 from beats.domain.models import Beat, FlowWindow
 from beats.domain.utils import local_date
 
@@ -96,18 +96,13 @@ class Focus(Reading):
     )
 
 
-def _out_of_100(value: float) -> int:
-    """To the whole number the pages print: `Math.round`, half up."""
-    return int(value + 0.5)
-
-
 def _flow(ctx: ToolContext, windows: Sequence[FlowWindow]) -> Flow | None:
     figures = flow_figures(windows)
     if figures is None:
         return None
     return Flow(
-        average=_out_of_100(figures.avg * 100),
-        peak=_out_of_100(figures.peak * 100),
+        average=out_of_100(figures.avg),
+        peak=out_of_100(figures.peak),
         peak_at=ctx.local(figures.peak_at),
         readings=figures.count,
         distractions=figures.distractions,
@@ -115,7 +110,8 @@ def _flow(ctx: ToolContext, windows: Sequence[FlowWindow]) -> Flow | None:
 
 
 def _average(scores: Sequence[int]) -> int | None:
-    return _out_of_100(sum(scores) / len(scores)) if scores else None
+    """To the whole number the Today feed prints, half up."""
+    return int(sum(scores) / len(scores) + 0.5) if scores else None
 
 
 def _flow_text(flow: Flow | None, when: str) -> str:

@@ -27,7 +27,7 @@ from beats.coach.reads.base import (
     quoted,
 )
 from beats.coach.repos import CoachRepos, build_repos, fmt_contract_goal, fmt_hours, fmt_minutes
-from beats.domain.flow import summarize_flow
+from beats.domain.flow import FlowFigures, out_of_100, summarize_flow
 from beats.domain.intelligence import IntelligenceService
 from beats.domain.utils import local_date, local_dt
 from beats.infrastructure.database import Database
@@ -38,6 +38,12 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 UTC_TZ = ZoneInfo("UTC")
+
+
+def _readings(flow: FlowFigures) -> str:
+    """What a flow average is over, its distractions said: each counts as 0."""
+    distractions = f" ({flow.distractions} distractions, each a 0)" if flow.distractions else ""
+    return f"{flow.count} readings{distractions}"
 
 
 def build_system_block() -> str:
@@ -128,7 +134,7 @@ async def build_user_context(user_id: str, repos: CoachRepos, tz: ZoneInfo = UTC
         windows = await repos.flow.list_by_range(thirty_days_ago, now)
         fs = summarize_flow(windows)
         if fs:
-            parts = [f"avg {round(fs.avg_score * 100)}/100 across {fs.count} focus windows"]
+            parts = [f"avg {out_of_100(fs.figures.avg)}/100 across {_readings(fs.figures)}"]
             if fs.top_repo:
                 parts.append(f"most in repo {fs.top_repo}")
             if fs.top_language:
@@ -336,8 +342,8 @@ async def build_day_context(
         fs = summarize_flow(await repos.flow.list_by_range(start_utc, end_utc))
         if fs:
             flow_lines = [
-                f"  {fs.count} focus windows, avg {round(fs.avg_score * 100)}/100 "
-                f"(peak {round(fs.peak_score * 100)}/100)"
+                f"  {_readings(fs.figures)}, avg {out_of_100(fs.figures.avg)}/100 "
+                f"(peak {out_of_100(fs.figures.peak)}/100)"
             ]
             if fs.top_repo:
                 flow_lines.append(f"  Most time in repo: {fs.top_repo}")
