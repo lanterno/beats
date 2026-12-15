@@ -59,8 +59,8 @@ export interface paths {
          * @description Start adding a passkey to the signed-in account. Refused with 403
          *     REAUTH_REQUIRED unless the session signed in within the last ten minutes:
          *     the passkey signs in long after the session ends, and would pass the
-         *     fresh sign-in every other such route asks for. Only the start is gated;
-         *     the ceremony's challenge lasts five minutes, which bounds the finish.
+         *     fresh sign-in every other such route asks for. Only the start is gated: what
+         *     it answers with is good for five minutes, and for this sign-in alone.
          */
         post: operations["add_credential_start_api_account_credentials_start_post"];
         delete?: never;
@@ -82,8 +82,9 @@ export interface paths {
          * Add Credential Verify
          * @description Store the passkey the signed-in account just created.
          *
-         *     The account is the session's, never the ceremony's: a verified credential
-         *     is saved against `user_id` from the token and nowhere else.
+         *     The account is the session's, never the ceremony's, and the ceremony has to
+         *     be one this same sign-in started (`beats.auth.challenges` says why). That
+         *     sign-in may have been ended since, on another instance.
          */
         post: operations["add_credential_verify_api_account_credentials_verify_post"];
         delete?: never;
@@ -609,7 +610,13 @@ export interface paths {
         put?: never;
         /**
          * Register Start
-         * @description Start registration: create user and return WebAuthn options.
+         * @description Start a sign-up: the options to make a passkey with.
+         *
+         *     No account is made yet. Its address and name wait with the challenge for
+         *     `/register/verify`, so a sign-up nobody finishes leaves nothing that a later
+         *     one could be mistaken for. Its id is new each time, also where a row with
+         *     the address is giving way: an id two sign-ups share is an account that one
+         *     of them can be signed in to when the other gets it.
          */
         post: operations["register_start_api_auth_register_start_post"];
         delete?: never;
@@ -629,7 +636,14 @@ export interface paths {
         put?: never;
         /**
          * Verify Registration
-         * @description Verify registration response and store the credential.
+         * @description Finish a sign-up: check the passkey, keep it, make the account.
+         *
+         *     In that order. Nothing is written for a passkey that doesn't check out. And
+         *     an account is never there without its passkey, which would look like a
+         *     sign-up nobody finished and give way to another; a passkey without its
+         *     account signs nobody in. Who holds the address is read again here, since the
+         *     five minutes since the start are long enough for somebody else to have
+         *     finished, and the index on it settles the rest.
          */
         post: operations["verify_registration_api_auth_register_verify_post"];
         delete?: never;
@@ -9731,6 +9745,7 @@ export interface operations {
         parameters: {
             query: {
                 code: string;
+                state?: string | null;
             };
             header?: never;
             path?: never;
@@ -10936,6 +10951,7 @@ export interface operations {
         parameters: {
             query: {
                 code: string;
+                state?: string | null;
             };
             header?: never;
             path?: never;
@@ -11033,6 +11049,7 @@ export interface operations {
         parameters: {
             query: {
                 code: string;
+                state?: string | null;
             };
             header?: never;
             path?: never;
