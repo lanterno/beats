@@ -42,6 +42,8 @@ before the first render. Callers get `sessionToken()`, `useSessionUserKey()`,
 `endSession()` and `signOut()`; a test wires a stub with `provideSession()`
 instead of mocking the module. Until it is wired the port answers as a
 signed-out visitor, which is what a caller reaching it that early would be.
+`app/session.ts` also empties the query cache when another account signs in, since
+signing out does not load the page again.
 
 ## Running
 
@@ -201,6 +203,16 @@ signing in first and folds the token behind it. Whether the API offers it, and t
 to give out, come from `/.well-known/oauth-protected-resource/api/mcp`, read with a bare
 `fetch`: an older API answers 401 there, which through the API client would end the
 session. Without it the section shows the token alone. The list has both kinds.
+
+`NewAssistantNotice`, in the same feature, says that an assistant was connected which
+this browser has not told the account of, until *It was me* or a revoke. `Layout` shows
+it on every page but the two where the person is answering an assistant. What was told
+is kept by id in localStorage per account (`told.ts`), never on the server, where
+somebody else signed in to the account could dismiss it. A browser that remembers nothing
+says those of the last 14 days. A token made in this browser is remembered as it is made;
+one that signs in gets its row only after the browser has left, so it is said too, and is
+never matched by name. The notice floats and `<main>` leaves room under the page for it.
+It and the Settings list share one read, `assistantsQuery`, kept apart by account.
 
 ## Clients and billing
 

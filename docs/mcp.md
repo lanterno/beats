@@ -451,6 +451,34 @@ Decided while letting an assistant read billing, 2026-12-15:
      budget or amount in one. That is told and not enforced, as with a
      password, and PRIVACY.md says so.
 
+Decided while telling the person of a new assistant, 2026-12-15:
+
+105. **A new assistant is said in the web app until the person answers.** The
+     API sends no email ([organisations.md](organisations.md), decision 11). The
+     fresh sign-in (10) stops an old session from connecting one, but not a
+     session taken within ten minutes of its sign-in, and what that one connects
+     can read for a year. It could also have added a passkey or a linked
+     sign-in, of which there is no notice, so this one names them.
+106. **What was said is remembered in the browser, never on the server.** On the
+     server, somebody signed in to the account elsewhere could dismiss the
+     notice of what they connected. The cost is that each browser the person
+     uses says it once.
+107. **A browser that remembers nothing says those of the last 14 days** and
+     takes the older ones as known, or every new browser would begin with news
+     of them all. One that remembers says any it has not said, however old.
+108. **One that signed in is said even where it was let in.** It is in the list
+     only once the browser has left for the assistant (91), and nothing then
+     tells it from a stranger's of the same name and site. A token made in this
+     browser is known by the id the API answered with, and is not said there.
+
+Decided while linking a ledger to its timesheet, 2026-12-15:
+
+109. **The link adds to the answer and replaces nothing in it.** The text and
+     the figures are the same with or without it, so a client that cannot follow
+     one misses nothing. The month's days are not put in the answer, since most
+     questions about weeks do not need them. Pete is sent the text alone and
+     never sees a link.
+
 ## The token
 
 For a client that cannot sign in, and for anybody who prefers one. Made, listed
@@ -531,6 +559,17 @@ projects, lifetime, count and end holds for an assistant that signed in too
   operator's, which writes the account and never `mcp_tokens`, holds within
   the account lookup's 30 seconds, as its cut on the sessions does
   ([account-controls.md](account-controls.md), § *Sign-out everywhere*).
+- **The web app says when one was connected**, whichever way (105). The notice
+  is on every signed-in page but the two where the person is answering an
+  assistant, and stays until they say it was them or revoke it. If it wasn't
+  them, it tells them to revoke it, to remove any passkey or linked sign-in they
+  don't know, and to sign out everywhere, with links to where each is done. It
+  reads the same list as Settings, as the app opens and, in a tab left open,
+  once a day at most on coming back to it. So one revoked or lapsed before the
+  person opens the app is never said. Which were said is kept in the browser by
+  id, for each account apart (`told.ts` in
+  `ui/client/features/assistant-access`, 106 to 108). Where the browser stores
+  nothing, the notice comes back at the next load.
 - **What its assistant changed stays** when it is revoked, for as long as the
   record is kept (*The record*, below), and so do the notes it left. What it
   asked for and nobody had decided can no longer be approved (76).
@@ -898,6 +937,14 @@ beside it, in the timezone on the server's URL.
   the timesheets of this month and the last where the contract has a finished
   day in them, so on the 1st not this month's. The two templates reach every
   other project, archived ones included, and every other month of a contract.
+- **`get_ledger` links to a timesheet** on a day job (109): after its text, one
+  `resource_link` block with the address, name, title, description and type that
+  the list gives a timesheet. The month is that of the last finished day, so on
+  the 1st it is the month just over. There is no link where the contract has no
+  finished day in that month, nor on a revision before 2025-06-18, whose clients
+  know no such block and could refuse the answer. Claude Code (2.1.347) shows its
+  model the link as a line with the name, address and description, beside the
+  figures.
 - **An address of nothing** is `-32002` on 2025-11-25 and `-32602` on
   2026-07-28, as each revision has it, with the address sent back (34). A
   resource that is there and could not be worked out is `-32603` with a fixed
@@ -1400,8 +1447,10 @@ whatever the role of who asks.
 
 `api/src/test_api_mcp_resources.py` sets each resource against the tool or the
 route it repeats, the timesheet's CSV cell by cell, and holds that somebody
-else's project reads as one that does not exist and that a prompt names only
-tools the server has; both through the SDK's client on both revisions.
+else's project reads as one that does not exist, that a prompt names only
+tools the server has, and that a ledger's link is the list's own entry and leads
+to the sheet, with none where there is no sheet or on a revision without links;
+through the SDK's client on both revisions.
 
 `api/src/test_api_mcp_reach.py` is the wall round a limited token. It plants a
 sentinel in everything readable of a project outside the list, calls every tool
@@ -1473,13 +1522,17 @@ is revoked and never shown, that signing in comes first where the API offers it
 and the list says how each is connected, that *Recent changes* is absent on an
 API older than the record, and that the notes on projects the person left are
 listed only when there are some; `assistantTokens.test.ts` holds what Settings
-says a token reads, and `assistantChanges.test.ts` what it says of a change. How
-the app shows and deletes notes is tested beside `entities/assistant-note` and
-in `AssistantNotesPanel.test.tsx`. `AssistantRequestPage.test.tsx` holds that a
-double click approves once, that the page says what became of a request decided
-elsewhere, written in part or not known to be written, and that a change it
-cannot show has no Approve. `ConnectAssistantPage.test.tsx` holds that the API
-is handed the address as it came, that nobody is let in before the click, that a
-double click sends once and none counts as the page comes to the front, that
-only what was asked for is offered, that the choices outlast a fresh sign-in,
-and that the browser is sent to no address that is not safe.
+says a token reads, and `assistantChanges.test.ts` what it says of a change.
+`NewAssistantNotice.test.tsx` holds that a new assistant is said until it is
+answered and then no more, on a first visit, in another tab, for two accounts in
+one browser and where nothing can be stored; `Layout.test.tsx` holds which pages
+have it. How the app shows and deletes notes is tested beside
+`entities/assistant-note` and in `AssistantNotesPanel.test.tsx`.
+`AssistantRequestPage.test.tsx` holds that a double click approves once, that
+the page says what became of a request decided elsewhere, written in part or not
+known to be written, and that a change it cannot show has no Approve.
+`ConnectAssistantPage.test.tsx` holds that the API is handed the address as it
+came, that nobody is let in before the click, that a double click sends once and
+none counts as the page comes to the front, that only what was asked for is
+offered, that the choices outlast a fresh sign-in, and that the browser is sent
+to no address that is not safe.

@@ -129,6 +129,13 @@ sign-in the others ask for. Freshness is `auth_time`, which a refresh copies,
 so a session kept alive is no fresher than its sign-in. An older one is
 refused with **403 `REAUTH_REQUIRED`**.
 
+A session taken within those ten minutes still gets by. So the web app says when
+an assistant was connected, until the person answers, and keeps in the browser
+which ones it has said, where whoever connected one from elsewhere cannot
+dismiss it ([mcp.md](mcp.md), decisions 105 to 108). There is no such notice of a
+new passkey or a linked identity; both are listed in Settings → Security, where
+that one sends the person to look.
+
 The proof without signing out is a passkey assertion behind the session
 (`POST /api/account/reauth/options` and `/verify`): only the account's own
 passkeys are offered and pass, and the answer is a token for the same sign-in

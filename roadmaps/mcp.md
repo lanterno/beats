@@ -74,15 +74,13 @@ registry for both doors. These problems were found, roughly worst first:
 ### For agents, not only for chat
 
 *Figures an agent can compute with, resources and prompts: built 2026-12-15
-(docs/mcp.md).* Two small things are left:
+(docs/mcp.md).* One small thing is left:
 
-- **A tool's answer does not link to a resource.** `get_ledger` could point at
-  the month's timesheet (`ResourceLink`) without inlining it.
 - **Claude Code's `@` menu has to be looked at by hand, once.** Its
   documentation does not say whether a resource's title is shown. If only the
   address and the description are, one project's ledger cannot be told from
   another's, and the title has to go into `name` too (`Listed` in
-  `coach/resources.py`).
+  `coach/timesheets.py`).
 
 ### More to read, under the first cut's rules
 
@@ -254,17 +252,14 @@ Each is tied to the feature that needs it. None is optional for that feature.
 
 **Tokens**
 
-The fresh sign-in to make one, the lifetimes, the sign-out and the checksum
-are built (docs/mcp.md). What remains:
+The fresh sign-in to make one, the lifetimes, the sign-out, the checksum and the
+notice of a new assistant are built (docs/mcp.md). What remains:
 
 - **Reported when leaked.** Join GitHub's secret-scanning partner programme,
   so a token pushed to a public repository is reported and revoked. The
   format is ready for it: docs/mcp.md has the pattern, for a pasted token and
   for what an assistant that signed in holds, and the checksum. The
   programme sends its reports to an endpoint of ours, which is not built.
-- **No notification by email.** The API sends no email, by decision 11 in
-  docs/organisations.md. A new assistant, by a token or by signing in, is
-  instead shown on the next sign-in, where the surfaces already put reminders.
 
 **Scopes and reach**
 
@@ -322,15 +317,17 @@ from another service is accepted.
 ## Work
 
 1. *Fixes from the review, done 2026-12-15.*
-2. *Hardening the token, done 2026-12-15 (docs/mcp.md).* What it leaves:
-   - **The GitHub secret-scanning partner registration.** It needs the owner,
-     who applies to GitHub with the token's pattern; then the endpoint that
-     takes its reports and revokes what they name.
-   - **The notice of a new assistant** at the next sign-in (*Tokens*, above).
+2. *Hardening the token, done 2026-12-15 (docs/mcp.md).* What it leaves is
+   **the GitHub secret-scanning partner registration** (*Tokens*, above). It
+   needs the owner, who applies to GitHub with the token's pattern; then the
+   endpoint that takes its reports and revokes what they name.
 3. *Structured results and paging, with ranged queries and the per-account
    ceiling, done 2026-12-15 (docs/mcp.md).*
 4. *The new reads, resources and prompts, done 2026-12-15 (docs/mcp.md).* What
-   they leave is `get_brief`, for the owner to decide (*More to read*, above).
+   they leave is `get_brief`, for the owner to decide (*More to read*, above),
+   and two looks by hand: at Claude Code's `@` menu (*For agents*, above), and at
+   what claude.ai and Claude Desktop do with **a ledger's link** to its
+   timesheet, which has been tried in Claude Code only.
 5. *A token limited to some projects, and the wall test, done 2026-12-15
    (docs/mcp.md).*
 6. *The timer on the person's word, the token's scopes, `resolve_project`, the

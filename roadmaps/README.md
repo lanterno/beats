@@ -15,6 +15,7 @@ built, and why.
 | [marketing.md](marketing.md) | Marketing lifepete.com (#280): the channels in order of cost and readiness, measured inside PRIVACY.md's promises |
 | [mcp.md](mcp.md) | The MCP server's version 2: a review of the first cut, the features worth adding (inline views), the two listings the owner has to publish, the owner's decisions of 2026-12-15 and the security each needs. The first cut, the timer on the person's word, the notes assistants leave, the changes the person approves, connecting by signing in and the billing reads are built ([docs/mcp.md](../docs/mcp.md)) |
 | [webhook-addresses.md](webhook-addresses.md) | A webhook may be sent to an address only the API can reach: what limits that today, and the decision self-hosting needs before it is checked |
+| [sign-in-notices.md](sign-in-notices.md) | The web app says when an assistant was connected, and not when a passkey was added or a sign-in linked, which outlast signing out everywhere |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
 | [legal/](legal/) | Interim legal documents, usable now and not yet reviewed by counsel: for #352 a processing agreement, a works-council sheet and a DPIA template; and the terms of service, which the product does not show yet |
 
