@@ -14,6 +14,7 @@
  */
 
 import { APP_NAME } from "@/shared/config/brand";
+import { whole } from "@/shared/lib/format";
 
 /** A field beyond the subject, for the command's own arguments. */
 export interface CommandField {
@@ -256,9 +257,10 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 		title: "Sign out everywhere",
 		action: "Sign this account out",
 		about:
-			"Every session this account has open stops working. Their passkeys and devices are untouched, so they can sign in again straight away.",
-		notices: "They do, on every device, at the next request. They can sign in again at once.",
-		undo: "Nothing to undo: they simply sign in again.",
+			"Every session this account has open stops working, and every assistant token it made stops working. Their passkeys and devices are untouched, so they can sign in again straight away.",
+		notices:
+			"They do, on every device, at the next request, and each assistant they connected stops answering. They can sign in again at once.",
+		undo: "Not as such: they sign in again, and make new assistant tokens in Settings.",
 		changes: (before) => [
 			{
 				what: "Sessions open now",
@@ -267,6 +269,11 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 						? `Valid after ${before.sessions_valid_after.slice(0, 10)}`
 						: "All valid",
 				after: "All stop working",
+			},
+			{
+				what: "Assistant tokens",
+				now: typeof before.assistant_tokens === "number" ? whole(before.assistant_tokens) : "—",
+				after: "None",
 			},
 			{ what: "Passkeys and devices", now: "Unchanged", after: "Unchanged" },
 		],

@@ -227,12 +227,31 @@ export function Account() {
 							}
 						/>
 					</Panel>
+					<Panel
+						title="Assistant tokens"
+						note="What lets an outside assistant read this account. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never its name."
+					>
+						<Table
+							head={[day("Made"), day("Last used"), day("Lifetime ends")]}
+							rows={(data.assistant_tokens ?? []).map((t) => [
+								dayOf(t.created_at),
+								dayOf(t.last_used_on),
+								dayOf(t.expires_at),
+							])}
+							empty={
+								<Empty title="No assistant tokens.">
+									A token made in Settings for an outside assistant shows up here.
+								</Empty>
+							}
+						/>
+					</Panel>
 					<Pair>
 						<Panel title="Connected" note="Which services, never what they hold.">
 							<Facts
 								items={[
 									["Integrations", data.integrations?.join(", ") || "None"],
 									["Passkeys", whole(data.passkeys)],
+									["Assistant tokens", whole((data.assistant_tokens ?? []).length)],
 									["Single sign-on", data.sso_providers?.join(", ") || "None"],
 									["Signed out everywhere", dayOf(data.sessions_valid_after)],
 									["Limits overridden", data.limits_overridden ? "Yes" : "No"],
@@ -266,9 +285,9 @@ export function Account() {
 					<Acts detail={data} />
 					<Panel title="Out of reach here">
 						<Prose>
-							Sessions, project names, notes, coach conversations and integration tokens. There is
-							no way to view the app as this person, and a test plants a sentinel in each of those
-							and fails if one reaches this page.
+							Sessions, project names, notes, coach conversations, integration tokens and what an
+							assistant token is called. There is no way to view the app as this person, and a test
+							plants a sentinel in each of those and fails if one reaches this page.
 						</Prose>
 					</Panel>
 				</aside>

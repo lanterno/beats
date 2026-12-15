@@ -629,6 +629,8 @@ export interface components {
         };
         /** AccountDetail */
         AccountDetail: {
+            /** Assistant Tokens */
+            assistant_tokens?: components["schemas"]["AssistantTokenSummary"][];
             /**
              * Biometric Rows
              * @default 0
@@ -775,6 +777,20 @@ export interface components {
             suspended: number;
             /** Total */
             total: number;
+        };
+        /**
+         * AssistantTokenSummary
+         * @description One of the account's MCP tokens, as metadata: when it was made, last
+         *     used and stops working. Never its name, which the person wrote, and
+         *     never its hash.
+         */
+        AssistantTokenSummary: {
+            /** Created At */
+            created_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Last Used On */
+            last_used_on: string | null;
         };
         /**
          * AttentionCounts

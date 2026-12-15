@@ -108,6 +108,13 @@
       },
       "AccountDetail": {
         "properties": {
+          "assistant_tokens": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantTokenSummary"
+            },
+            "title": "Assistant Tokens",
+            "type": "array"
+          },
           "biometric_rows": {
             "default": 0,
             "title": "Biometric Rows",
@@ -462,6 +469,54 @@
           "rows"
         ],
         "title": "AccountsReport",
+        "type": "object"
+      },
+      "AssistantTokenSummary": {
+        "description": "One of the account's MCP tokens, as metadata: when it was made, last\nused and stops working. Never its name, which the person wrote, and\nnever its hash.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "last_used_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used On"
+          }
+        },
+        "required": [
+          "created_at",
+          "last_used_on",
+          "expires_at"
+        ],
+        "title": "AssistantTokenSummary",
         "type": "object"
       },
       "AttentionCounts": {
