@@ -244,7 +244,8 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
 - **Assistant tokens** (`mcp_tokens`): for each token you make in Settings → Integrations
   for an outside assistant, the name you gave it, the SHA-256 of the token (never the token
   itself), when it was made, when the lifetime you chose for it ends (30 days, 90 or a
-  year), and the day it was last used (a date, written at most once a day). Revoking one
+  year), the day it was last used (a date, written at most once a day) and, if you limited
+  it to some projects, their ids (`project_ids`; absent, it reads every project). Revoking one
   deletes it, and so does signing out everywhere unless you keep your assistants; one the
   operator's sign-out ended is deleted the next time it is presented or your list is read. A TTL
   index deletes it once its lifetime ends; one no assistant has used for 90 days stops

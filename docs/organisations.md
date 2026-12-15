@@ -9,8 +9,9 @@
 
 This is what the organisations epic (#353) has built: the foundations (stage
 2, decisions 1–20), employment (stage 3) and scale (stage 4, decisions 21–30),
-three settled after (31–33), and three more on 2026-12-08 (34–36). It records the decisions the build rests on,
-so later work does not re-litigate them. Stage 1, clients and billing, is in
+three settled after (31–33), three more on 2026-12-08 (34–36), and one on
+2026-12-15 (37). It records the decisions the build rests on, so later work
+does not re-litigate them. Stage 1, clients and billing, is in
 [billing.md](billing.md). What is not built yet, and why each piece waits, is
 in [roadmaps/organisations.md](../roadmaps/organisations.md).
 
@@ -601,6 +602,10 @@ what only matters past a handful of people. Decisions 21–30:
     lose rows silently — reopen first. A sheet submitted over the source
     alone is dropped and resubmitted over the merged project; the source
     document is deleted; the audit log holds the whole act, with counts.
+    Where a member names the source outside those rows moves too: a plan's
+    budget, a flow window, and, for a member still on the source, the list
+    an assistant token is limited to ([mcp.md](mcp.md), decision 41), which
+    the audit log leaves out.
     The repoint (`MongoOrganisationStore.repoint_project_rows`) is one of
     the four writes that cross user scopes, with erasure, an organisation's
     deletion (decision 29) and the retention purge (decision 30), and is
@@ -745,6 +750,24 @@ Three questions found re-reading the legal drafts against the code
     until it is allowed. "What Acme can see" ends with them. Rule 3's
     promise that a member can read exactly what the organisation holds
     about them now covers its log.
+
+### Settled 2026-12-15
+
+37. **A member's assistant reads the member's own hours, and the organisation
+    has no switch for it.** A member can let an assistant outside LifePete
+    (claude.ai, Claude Code) read their figures ([mcp.md](mcp.md)). On an
+    organisation's project those are what Pete reads (decision 15), and the
+    month day by day: the member's own entries with their notes and tags, the
+    contract's hours and balance, days off, and their own timesheets and
+    requests with the reason given for a decision. Never another member's,
+    and never the record, whatever the member's role. The project is the
+    organisation's and the member's alike, so the member decides what their
+    own assistant reads, and can limit its token to some projects and leave
+    the organisation's off it. What it reads goes to the assistant's provider
+    under the member's account there, the names of the project and the
+    organisation included. An organisation has to know this before it invites
+    anyone, because nothing in LifePete tells it afterwards: its settings do
+    not mention assistants, and the audit log does not say who uses one.
 
 ### Stage 4 items that wait
 

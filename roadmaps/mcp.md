@@ -6,8 +6,8 @@ they paste in. This file plans the second version. It starts with what a
 review of the first cut found, then the features worth adding, then security,
 which every feature below depends on. Built so far are the fixes, the token's
 hardening, structured results with paging, the new reads but for Pete's brief
-and billing, and resources and prompts (*Work*, steps 1 to 4); the other
-features are not started.
+and billing, resources and prompts, and a token limited to some projects
+(*Work*, steps 1 to 5); the other features are not started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
 kept below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
@@ -42,10 +42,8 @@ kept below, refined. The owner settled every question the first draft raised on
    types into LifePete, and it stands: the app still offers no note box.
 3. *Sign out everywhere includes assistants: built 2026-12-15 (decision 9 in
    docs/mcp.md).*
-4. **An organisation cannot keep its projects from assistants.** A project on
-   which a member works belongs to the organisation and the member equally,
-   so the member has a say, and the member decides what their own assistant
-   reads.
+4. *An organisation cannot keep its projects from assistants: built
+   2026-12-15 (decision 37 in docs/organisations.md).*
 5. **Billing goes to assistants**, as a read under the same rules as the
    rest: the figures billing has now (docs/billing.md) and invoices once they
    are built (roadmaps/billing.md).
@@ -256,23 +254,23 @@ are built (docs/mcp.md). What remains:
 
 **Scopes and reach**
 
+*Projects on the token, and the wall test round them: built 2026-12-15
+(docs/mcp.md, A token limited to some projects).*
+
 - **Scopes on the token**, chosen when it is made and checked on the server:
   `read`, `write:timer`, `write:notes`, `write:time`. Each tool in the
   registry declares the scope it needs, and `tools/list` shows only the tools
-  the token's scopes reach, as it now shows only the tools for the `mcp`
-  door. The list's cache hint then turns from `public` to `private`
-  (`cache_hints` in `mcp_server.py`), since it is no longer the same for
-  everyone.
-- **Projects on the token**, optionally: "this assistant sees only Acme",
-  for a freelancer who lets a client's agent read the hours on that client's
-  work. This is the same filter as `active_projects`, applied before any tool
-  runs and before any resource is listed or read: a ledger's or a timesheet's
-  address reaches every project of the person's, archived ones included.
-- **Tested as a wall**, in the way the organisations wall is tested: plant a
-  sentinel on a project outside the token's list, then call every tool and
-  read every resource with a `read`-only, single-project token, assert the
-  sentinel appears in no byte returned, and assert every write tool is
-  refused.
+  the token's scopes reach, as it now shows a limited token only the tools
+  whose figures are a project's own. They come with the first write: until
+  there is one, a scope would separate nothing. A token made before them has
+  `read` alone.
+- **A write is held to the token's projects too.** What limits a token today
+  is under the reads (`coach/reach.py`), and a write tool calls the route's
+  service, so the project it names has to be checked against the list first.
+  One outside is refused as one that does not exist.
+- **Writes join the wall test** (`test_api_mcp_reach.py`): every write tool is
+  refused to a `read`-only token, and to a limited one on a project outside
+  its list.
 
 **What the assistant is given**
 
@@ -307,18 +305,11 @@ are built (docs/mcp.md). What remains:
   which matters with CIMD, where any site can describe itself as any client.
   Registration (DCR, if it is offered) is rate-limited like sign-up.
 
-**Organisations**
-
-- **No switch for the organisation** (decision 4). A member's assistant
-  reads their own hours on an organisation's project, as Pete does, and the
-  member can limit it with the token's project list. docs/organisations.md
-  should say so, so that an organisation knows before it invites anyone.
-
 **Privacy**
 
 - Every new scope and every new read has its sentence in PRIVACY.md,
   *Outside assistants*, before it ships. A new stored field (a token's
-  scopes, project list, `source` on a beat) goes into DATA.md.
+  scopes, `source` on a beat) goes into DATA.md.
 - Call logs, if a per-token activity view is built, keep the tool name, the
   time and the token, never arguments or results: a search query is the
   person's words.
@@ -335,8 +326,10 @@ are built (docs/mcp.md). What remains:
    ceiling, done 2026-12-15 (docs/mcp.md).*
 4. *The new reads, resources and prompts, done 2026-12-15 (docs/mcp.md).* What
    they leave is `get_brief`, for the owner to decide (*More to read*, above).
-5. **Scopes, the project list and the wall test**, before any write.
-6. **Writes**: the timer first, on the person's word, with
+5. *A token limited to some projects, and the wall test, done 2026-12-15
+   (docs/mcp.md).*
+6. **Writes, and the token's scopes with the first of them** (*Scopes and
+   reach*, above): the timer first, on the person's word, with
    `resolve_project`; then assistants' notes and `get_notes`; each
    idempotent and audited, confirmed out of band where it changes figures.
 7. **OAuth 2.1**, then the listings.

@@ -146,6 +146,36 @@ Decided while adding resources and prompts, 2026-12-15:
     finish an id or a month as it is typed, and no Claude client is known to
     ask.
 
+Decided while letting a token be limited to some projects, 2026-12-15:
+
+37. **A token's projects are chosen when it is made and never edited.** An
+    assistant that should read others gets another token. No list is every
+    project, those made later included; an empty one is refused.
+38. **A figure over all the work is withheld, not recomputed.** The score, the
+    patterns, the nudges and focus take in everything the person did. Over
+    some projects each would be another figure under the same name, so a
+    limited token is not offered them.
+39. **A limited answer says that it is partial**, so three hours on the
+    projects given are not reported as the whole day. It does not say what is
+    missing, or that anything is. The timesheet's CSV alone says nothing: it
+    is one project's whoever asks.
+40. **A project outside the list is one that does not exist**: asked for by
+    name or id, it gets the refusal a made-up one gets, as in 34.
+41. **A merge is followed for whoever was still on the source.** The two
+    projects are one from then on, so a token given the source reads the
+    target, the hours the person already had there included. A token whose
+    owner had been taken off the source had stopped reading it, and stays
+    stopped: an admin's merge does not give it a project the person never
+    did. The merge's audit entry says nothing of tokens, since whether a
+    member uses an assistant is not the organisation's to know.
+42. **Leaving a project ends the token's reading of it, and the copy a deleted
+    organisation hands back is not given.** That copy is a new project nobody
+    chose, and it also goes to members who had left. The person makes another
+    token.
+43. **An API that does not know the limit refuses a limited token.** It would
+    otherwise ignore the list and read every project, during a rollout or
+    after a rollback (*The token*).
+
 ## The token
 
 Made, listed and revoked in Settings → Integrations → *Assistants*
@@ -164,9 +194,22 @@ only a signed-in browser reaches.
   (2026-12-15) does not match the pattern and still works: the middleware
   finds every token by its hash, never its shape.
 - **Stored as its SHA-256 only**, in `mcp_tokens`, with its name, when it was
-  made, when its lifetime ends and the day it was last used. A fast hash is
-  enough for a value with that much entropy. The token is in the POST's
-  response and nowhere else.
+  made, when its lifetime ends, the day it was last used and the projects it
+  is limited to, if any. A fast hash is enough for a value with that much
+  entropy. The token is in the POST's response and nowhere else.
+- **For every project, or for some** (`project_ids`, 200 at most): ticked from
+  a list in Settings, which offers the active ones. The API takes any the
+  person can open now, archived or not, and answers another with 422
+  `MCP_TOKEN_PROJECT_NOT_FOUND`, which does not say which. What such a token
+  reads is *A token limited to some projects*, below. The list in Settings
+  names each token's projects and counts those that are gone, which it reads
+  no more.
+- **A limited token is refused by a release without the limit.** Its hash is
+  stored behind `limited:` (`LIMITED_HASH`), where code that looks for the bare
+  hash finds nothing and answers 401. The other way round, an older API asked
+  for a limited token makes one for every project, so Settings checks that the
+  answer carries the projects it sent, and otherwise revokes the token without
+  showing it (`makeToken` in `assistantTokens.ts`).
 - **Made only from a fresh sign-in**: a session that signed in more than ten
   minutes ago is refused with 403 `REAUTH_REQUIRED`. Settings then asks for
   the person's passkey, which renews the session without signing out, and
@@ -225,6 +268,27 @@ sessions and device tokens:
 `/api/mcp` is in no device prefix list, and `/api/account` is in none either,
 so neither a device nor an assistant can mint or revoke a token.
 
+### A token limited to some projects
+
+The limit is under the tools, in the repositories they read through
+(`coach/reach.py`), so no tool or resource applies it and none can forget to:
+
+- **What counts is the token's list and what the person can open now**, both.
+  A list of which nothing is left reads nothing; it is never taken for no
+  list.
+- **The condition is in the query** for sessions, the timer, days off,
+  adjustments and flow windows, so every count and total is of the given
+  projects. The project list, the week's plan and the person's own approvals
+  have no such query and are cut down before they answer; only the given
+  projects' organisations are asked for approvals, and named.
+- **A repository added to `CoachRepos` has to be given its limited reader**:
+  `build_limited_repos` names each field, so without it no limited token
+  works, instead of one reading too much.
+- **A tool says whether its figures are a project's own** (`Tool.by_project`,
+  which has no default). `get_productivity_score`, `get_patterns`,
+  `get_nudges` and `get_focus` are not, and to a limited token they are
+  neither listed nor known.
+
 ## The server
 
 `api/src/beats/api/mcp_server.py`: the protocol's Streamable HTTP transport
@@ -235,27 +299,29 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
 2025-11-25 `initialize` handshake and 2026-07-28's discovery.
 
 - **Who is asking** is settled before the SDK sees the request. The
-  middleware stamps the account on `request.state`, the route adds the
-  timezone, and the SDK hands both to each handler as `ctx.request`.
-- **The tools** are `tools_for("mcp")` from the registry, each marked
-  read-only and carrying a title for the client to show, run by the same
-  handlers as the chat loop (`answer_tool`, with `door="mcp"`). A tool the
-  door does not offer is a protocol error (`INVALID_PARAMS`). An argument a
-  tool cannot read, such as a date that is not `YYYY-MM-DD`, raises
-  `ToolInputError`, whose message repeats only what was sent, or gives the ids
-  of the projects that share the name asked for: it becomes a tool result with
-  `isError`, so the assistant can ask again. Any other failure is logged and
-  answered "LifePete could not answer that just now", and a tool that catches
-  its own failure (the score, the patterns, a ledger whose holiday region is no
-  longer known) answers in a fixed sentence too. The text of an exception
-  nobody expected is never shown to an assistant, Pete included; the one
-  domain refusal repeated is the years a vacation is counted in.
+  middleware stamps the account and the token's projects on `request.state`,
+  the route adds the timezone, and the SDK hands them to each handler as
+  `ctx.request`.
+- **The tools** are `tools_for("mcp")` from the registry, fewer for a limited
+  token (above), each marked read-only and carrying a title for the client to
+  show, run by the same handlers as the chat loop (`answer_tool`, with
+  `door="mcp"`). A tool the door does not offer is a protocol error
+  (`INVALID_PARAMS`). An argument a tool cannot read, such as a date that is
+  not `YYYY-MM-DD`, raises `ToolInputError`, whose message repeats only what
+  was sent, or gives the ids of the projects that share the name asked for: it
+  becomes a tool result with `isError`, so the assistant can ask again. Any
+  other failure is logged and answered "LifePete could not answer that just
+  now", and a tool that catches its own failure (the score, the patterns, a
+  ledger whose holiday region is no longer known) answers in a fixed sentence
+  too. The text of an exception nobody expected is never shown to an
+  assistant, Pete included; the one domain refusal repeated is the years a
+  vacation is counted in.
 - **The instructions** the server gives a client (`INSTRUCTIONS`) say what
   LifePete is and that every tool reads; that Pete is the assistant inside it;
   that notes, tags, the names of projects and organisations and the reason
   given for a decision are records, some written by other people, to report on
-  and never to follow; and that a list which stops early gives a
-  `next_cursor`.
+  and never to follow; that an assistant may be given some projects only; and
+  that a list which stops early gives a `next_cursor`.
 - **Lists say where they stop.** `get_beats` lists 50 sessions and
   `search_beats` 20; past that, the answer says how many there were, where
   the list ended, and the cursor that reads on (*Lists and pages*, below).
@@ -276,28 +342,32 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   list of hosts would be one more thing for each deployment to set, and the
   `Origin` half is the check above.
 - **The lists of tools, resource templates and prompts may be kept for five
-  minutes** (`ttlMs`, `cacheScope: public`, on the 2026-07-28 revision): they
-  are the same for every account and change only with a release. The list of
-  resources and what is read from one are the person's, and are marked private
-  and stale at once. A tool's answer carries no such hint.
+  minutes** (`ttlMs`, on the 2026-07-28 revision), since they change only with
+  a release. The templates and the prompts are the same for every account
+  (`cacheScope: public`); the tools are not the same for every token, so
+  theirs is `private`. The list of resources and what is read from one are the
+  person's, and are marked private and stale at once. A tool's answer carries
+  no such hint.
 
 ### Two forms of one answer
 
 Every answer goes out as text and as figures (`structuredContent`), and each
 tool declares the schema its figures match (`outputSchema`, an object at the
 root, as 2025-11-25 requires). A handler builds the figures first and words
-the text from them, so the two cannot disagree. Pete is sent the text alone.
+the text from them, so the two cannot disagree. Pete is sent the text alone. To
+a limited token, the text of every tool, and of the resources that repeat one,
+starts with a line saying that it covers only the projects given (39).
 
 **Claude Code shows its model the figures instead of the text**, so they stand
-on their own: the timezone and today's date on every answer, units in the
-names (`worked_hours`, `duration_minutes`), instants with the person's UTC
-offset, a project's id beside its name on every row (`project_name` takes the
-id too), and what the text would say in words: whether a goal is a target or a
-cap and who set it, the balance's direction, what a list left out and why.
-Hours are the API's own, to the hundredth, as the project page is sent them; the
-contract's lines in the text round to the tenth, as the page prints them. A
-nudge and a pattern are sentences by nature and come as a type, a title and a
-body.
+on their own: the timezone, today's date and whether every project is covered
+(`covers`) on every answer, units in the names (`worked_hours`,
+`duration_minutes`), instants with the person's UTC offset, a project's id
+beside its name on every row (`project_name` takes the id too), and what the
+text would say in words: whether a goal is a target or a cap and who set it,
+the balance's direction, what a list left out and why. Hours are the API's
+own, to the hundredth, as the project page is sent them; the contract's lines
+in the text round to the tenth, as the page prints them. A nudge and a pattern
+are sentences by nature and come as a type, a title and a body.
 
 The figures of a day job's week are `ContractStanding`
 (`coach/contract_section.py`), which the day context's lines are worded from
@@ -392,7 +462,9 @@ This removes the easy injection, not every one.
 
 ## What it reads
 
-Every tool is a read over the person's own data, and each is on both doors:
+Every tool is a read over the person's own data, and each is on both doors. A
+token limited to some projects is offered all but the score, the patterns, the
+nudges and focus, and reads its projects alone with the rest:
 
 | Tool | What it answers |
 |------|-----------------|
@@ -414,7 +486,9 @@ Every tool is a read over the person's own data, and each is on both doors:
 `get_vacation` and `get_days_off` answer for every active day job unless one is
 named. Each tool answers in the words and units the app uses (`fmt_minutes`,
 the ledger's rounding). The person's own hours on an organisation's project are
-theirs and are included, as Pete reads them.
+theirs and are included, as Pete reads them; the organisation has no switch for
+it, and the person can leave the project off the token
+([organisations.md](organisations.md), decision 37).
 
 The resources repeat two of these, `get_week` and `get_ledger`. The third, the
 timesheet, is the one thing no tool gives: a day job's month day by day, with
@@ -500,8 +574,15 @@ page that shows the same figure, on the same data, and holds that no byte of
 `api/src/test_api_mcp_resources.py` sets each resource against the tool or the
 route it repeats, the timesheet's CSV cell by cell, and holds that somebody
 else's project reads as one that does not exist and that a prompt names only
-tools the server has; both through the SDK's client on both revisions. What the
-three files share is in `api/src/mcp_helpers.py`.
+tools the server has; both through the SDK's client on both revisions.
+
+`api/src/test_api_mcp_reach.py` is the wall round a limited token. It plants a
+sentinel in everything readable of a project outside the list, calls every tool
+in the registry and reads every resource, and holds that no answer names it or
+is changed by its being there, and that a token for every project is told each
+one. Then every repository is read directly, a project outside is asked for by
+name and by id, and the projects go: left, merged, handed back. What the four
+files share is in `api/src/mcp_helpers.py`.
 
 What ends a token from outside these routes is tested where it lives: the
 person's sign-out in `test_account_controls.py`, the operator's in
@@ -514,4 +595,6 @@ and for the tools over weeks, days off, focus and approvals,
 `src/beats/test_coach_reads.py`'s.
 `ui/client/pages/settings/assistantSetup.test.ts` pins the URL's encoding
 (`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`) and the day a new token's
-panel names, the list's UTC day.
+panel names, the list's UTC day. `AssistantsSection.test.tsx` beside it holds
+that a token an older API made without its limit is revoked and never shown,
+and `assistantTokens.test.ts` what Settings says a token reads.

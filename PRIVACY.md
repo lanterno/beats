@@ -173,13 +173,15 @@ What the assistant can read, when it asks:
 
 The coach does not read the timesheet. The five before it are the coach's second list of lookups above. All six leave the same things out: no company holiday's name, no day off's type or note, no adjustment's note, no app, repository or language, and not who decided.
 
+You can limit a token to some of your projects when you make it. The assistant then reads those projects only, and is not given your score, patterns, nudges, or flow and focus figures, which take in all your work. Each answer tells it that it covers only the projects it was given, except a timesheet, which is one project's. A project you leave, or that is deleted, it reads no more. If an organisation's admin merges one of those projects into another while you are on it, the token reads the merged project, with the hours you already had there.
+
 It cannot change anything. It cannot read your clients, rates, billable marks, billing budgets or any amount of money; anything of other members of an organisation; your biometrics; your calendar; what the coach remembers; or the briefs it writes, which can mention all three. Your own hours on an organisation's project are yours and are included.
 
 Each answer is sent twice over, as sentences and as the same figures in a form a program can read; a week, a project's past weeks or a timesheet that you attach to a conversation, or that the assistant opens by its address, is sent once, as text. The list it picks them from names your active projects. The figures carry hours to the hundredth where the sentences may round them, the id LifePete gives each project, your timezone and today's date there. For a day job, what they say of the contract is what the coach is sent or looks up (above), and no more but for the timesheet.
 
 What the assistant reads **leaves LifePete for that assistant's provider** (for Claude, Anthropic), and is handled under your account and their terms there, not this page. Claude's connectors call LifePete from Anthropic's servers rather than from your computer.
 
-LifePete keeps, for each token, the name you gave it, a one-way hash of the token (never the token itself), when you made it, when it expires, and the day it was last used. The page I run accounts from shows me those dates, never the name. Every token expires: you choose 30 days, 90 days or a year when you make it, and one that no assistant has used for 90 days stops working sooner.
+LifePete keeps, for each token, the name you gave it, a one-way hash of the token (never the token itself), when you made it, when it expires, the day it was last used, and the projects you limited it to, if you did. The page I run accounts from shows me those dates, never the name or the projects. Every token expires: you choose 30 days, 90 days or a year when you make it, and one that no assistant has used for 90 days stops working sooner.
 
 Revoke a token in the same place and the next request with it is refused. Signing out everywhere revokes them all, unless you choose to keep your assistants connected; deleting your account deletes them all. Add a token for yourself only: a connector an organisation adds for all its members shares the one token with every one of them.
 
