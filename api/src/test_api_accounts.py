@@ -424,6 +424,16 @@ class TestAccountAPI:
         )
         assert resp.status_code == 400, resp.text
 
+    def test_a_passkeys_name_is_bounded(self, client, auth_info):
+        """Every name is in the one list a passkey is removed from, so a name
+        of megabytes would keep the person from seeing any of them."""
+        resp = client.post(
+            "/api/account/credentials/verify",
+            json={"credential": {"id": "whatever"}, "device_name": "x" * 101},
+            headers=auth_info["headers"],
+        )
+        assert resp.status_code == 422, resp.text
+
     def test_account_endpoints_require_auth(self, client):
         for method, path in [
             ("GET", "/api/account/me"),

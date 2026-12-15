@@ -465,12 +465,18 @@ class TestSSOAPI:
             "created": False,
         }
 
+        before = client.get("/api/account/me", headers=auth_info["headers"]).json()
+
         # Linked, so even the provider that creates no accounts signs in.
-        signed_in = self._round_trip(client, self.closed_idp)
+        signed_in = self._round_trip(client, self.closed_idp, email="new@example.com")
         assert signed_in.status_code == 200
         token = signed_in.json()["token"]
-        me = client.get("/api/account/me", headers={"Authorization": f"Bearer {token}"})
-        assert me.json()["email"] == "test@example.com"
+        me = client.get("/api/account/me", headers={"Authorization": f"Bearer {token}"}).json()
+        assert me["email"] == "test@example.com"
+        # The sign-in wrote the identity's new address and left when it was
+        # linked: the web app tells a new link by that.
+        assert me["identities"][0]["email"] == "new@example.com"
+        assert me["identities"][0]["linked_at"] == before["identities"][0]["linked_at"]
 
     def test_a_link_finishes_only_in_the_session_that_started_it(
         self, client, auth_info, other_auth_headers
@@ -517,6 +523,33 @@ class TestSSOAPI:
         resp = client.delete("/api/account/sso/open", headers=auth_info["headers"])
         assert resp.status_code == 200
         assert resp.json()["identities"] == []
+
+    def test_the_only_passkey_goes_while_a_configured_provider_signs_in(
+        self, client, auth_info, mongo
+    ):
+        """An account a provider signs in must be able to remove a passkey
+        somebody else added to it, though it is the only one."""
+        self._round_trip(client, self.open_idp, headers=auth_info["headers"])
+        self._passkey(mongo, auth_info["user_id"])
+
+        def remove_with(provider: str) -> int:
+            mongo.users.update_one(
+                {"identities.provider": {"$exists": True}},
+                {"$set": {"identities.0.provider": provider}},
+            )
+            path = f"/api/account/credentials/cred-{auth_info['user_id']}"
+            return client.delete(path, headers=auth_info["headers"]).status_code
+
+        # A provider that is no longer configured signs nobody in, and the
+        # web app is told so, since it offers the removal by the same rule.
+        assert remove_with("dropped") == 400
+        me = client.get("/api/account/me", headers=auth_info["headers"]).json()
+        assert [i["signs_in"] for i in me["identities"]] == [False]
+        assert remove_with("open") == 204
+        me = client.get("/api/account/me", headers=auth_info["headers"]).json()
+        assert [i["signs_in"] for i in me["identities"]] == [True]
+        listing = client.get("/api/account/credentials", headers=auth_info["headers"])
+        assert listing.json() == []
 
     def test_unlink_when_not_linked_is_404(self, client, auth_info):
         resp = client.delete("/api/account/sso/open", headers=auth_info["headers"])

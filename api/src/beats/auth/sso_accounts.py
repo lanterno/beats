@@ -152,10 +152,13 @@ class SSOAccountService:
         logger.info("Linked %s identity %s to %s", identity.provider, identity.subject, user_id)
         return updated
 
-    async def unlink(self, user_id: str, provider: str, passkey_count: int) -> User:
+    async def unlink(
+        self, user_id: str, provider: str, *, passkey_count: int, configured: set[str]
+    ) -> User:
         """Detach the identity linked through `provider`.
 
-        `passkey_count` is the number of beats passkeys the account holds.
+        `passkey_count` is the number of beats passkeys the account holds, and
+        `configured` the ids of the providers that still sign anybody in.
         Refused when nothing else would be left to sign in with — the same
         guard `WebAuthnManager.delete_credential` applies to the last passkey,
         seen from the other side.
@@ -166,7 +169,7 @@ class SSOAccountService:
         if user.identity_for(provider) is None:
             raise SSONotLinked("No identity is linked through that provider.")
         remaining = [i for i in user.identities if i.provider != provider]
-        if passkey_count < 1 and not remaining:
+        if passkey_count < 1 and not any(i.provider in configured for i in remaining):
             raise SSOLastCredential(
                 "Unlinking would leave this account with no way to sign in. "
                 "Register a passkey first."

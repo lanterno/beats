@@ -402,9 +402,17 @@ class WebAuthnManager:
             for cred in credentials
         ]
 
-    async def delete_credential(self, credential_id: str, user_id: str) -> bool:
-        """Delete a credential, ensuring the user can't delete their last one."""
+    async def delete_credential(
+        self, credential_id: str, user_id: str, *, has_identity: bool = False
+    ) -> bool:
+        """Delete a credential, ensuring the user is left a way to sign in.
+
+        The last one goes only when `has_identity` says that a linked identity
+        still signs in, as `SSOAccountService.unlink` lets the last identity go
+        when there is a passkey. Without that, an account a provider created
+        could not be rid of the one passkey somebody else added to it.
+        """
         count = await self.storage.count_credentials(user_id)
-        if count <= 1:
+        if count <= 1 and not has_identity:
             raise ValueError("Cannot delete your only passkey. Register another one first.")
         return await self.storage.delete_credential(credential_id, user_id)

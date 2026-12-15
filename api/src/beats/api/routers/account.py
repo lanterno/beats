@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from beats.api.dependencies import CurrentUserId, McpTokenRepoDep
 from beats.api.fresh_sign_in import require_fresh_sign_in
@@ -42,6 +42,9 @@ class LinkedIdentityInfo(BaseModel):
     name: str | None
     email: str | None
     linked_at: str
+    # False once its provider is no longer configured: it signs nobody in, so
+    # it is no way back into an account that has nothing else.
+    signs_in: bool
 
 
 class UserResponse(BaseModel):
@@ -70,6 +73,7 @@ def _user_response(user: User, registry: OIDCRegistry) -> UserResponse:
                 name=i.name,
                 email=i.email,
                 linked_at=i.linked_at.isoformat(),
+                signs_in=registry.get(i.provider) is not None,
             )
             for i in user.identities
         ],
@@ -295,11 +299,17 @@ async def unlink_identity(
     """Detach the identity linked through a provider.
 
     Works for a provider that is no longer configured, too. Refused when it
-    would leave no passkey and no other identity — no way back in.
+    would leave no passkey and no other identity at a configured provider —
+    no way back in.
     """
     passkeys = await webauthn.get_credentials_info(user_id)
     try:
-        user = await accounts.unlink(user_id, provider_id, passkey_count=len(passkeys))
+        user = await accounts.unlink(
+            user_id,
+            provider_id,
+            passkey_count=len(passkeys),
+            configured={p.id for p in registry.all()},
+        )
     except SSONotLinked as e:
         raise sso_error(status.HTTP_404_NOT_FOUND, "SSO_NOT_LINKED", str(e)) from e
     except SSOLastCredential as e:
@@ -324,7 +334,9 @@ class AddCredentialStartResponse(BaseModel):
 
 class AddCredentialVerifyRequest(BaseModel):
     credential: dict[str, Any]
-    device_name: str | None = None
+    # Bounded, as at sign-up: every name is in the list the person removes a
+    # passkey from, and one too long to answer would hide them all.
+    device_name: str | None = Field(default=None, max_length=100)
 
 
 class AddCredentialVerifyResponse(BaseModel):
@@ -396,11 +408,21 @@ async def add_credential_verify(
 async def delete_credential(
     user_id: CurrentUserId,
     credential_id: str,
+    user_repo: UserRepoDep,
     webauthn: WebAuthnDep,
+    registry: RegistryDep,
 ) -> None:
-    """Delete a registered credential for the current user."""
+    """Delete a registered credential for the current user.
+
+    The only one is refused, unless an identity is linked through a provider
+    that is still configured: one that isn't signs nobody in.
+    """
+    user = await user_repo.get_by_id(user_id)
+    has_identity = user is not None and any(registry.get(i.provider) for i in user.identities)
     try:
-        deleted = await webauthn.delete_credential(credential_id, user_id)
+        deleted = await webauthn.delete_credential(
+            credential_id, user_id, has_identity=has_identity
+        )
         if not deleted:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

@@ -4,7 +4,7 @@ import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -127,7 +127,7 @@ class RegisterStartResponse(BaseModel):
 
 class RegistrationVerifyRequest(BaseModel):
     credential: dict[str, Any]
-    device_name: str | None = None
+    device_name: str | None = Field(default=None, max_length=100)
 
 
 class RegistrationVerifyResponse(BaseModel):

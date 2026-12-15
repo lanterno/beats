@@ -390,21 +390,36 @@ class TestUnlink:
     async def test_refused_when_nothing_else_would_sign_in(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
         with pytest.raises(SSOLastCredential):
-            await SSOAccountService(repo).unlink("u1", "test", passkey_count=0)
+            await SSOAccountService(repo).unlink(
+                "u1", "test", passkey_count=0, configured={"test", "work"}
+            )
 
     async def test_another_identity_is_enough_to_keep_a_way_in(self):
         repo = FakeUserRepo(
             [User(email="a@x.com", identities=[linked(), linked("s2", provider="work")])]
         )
-        user = await SSOAccountService(repo).unlink("u1", "test", passkey_count=0)
+        user = await SSOAccountService(repo).unlink(
+            "u1", "test", passkey_count=0, configured={"test", "work"}
+        )
         assert [i.provider for i in user.identities] == ["work"]
+
+    async def test_an_identity_at_a_dropped_provider_is_no_way_in(self):
+        repo = FakeUserRepo(
+            [User(email="a@x.com", identities=[linked(), linked("s2", provider="work")])]
+        )
+        with pytest.raises(SSOLastCredential):
+            await SSOAccountService(repo).unlink("u1", "test", passkey_count=0, configured={"test"})
 
     async def test_a_passkey_is_enough_to_keep_a_way_in(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
-        user = await SSOAccountService(repo).unlink("u1", "test", passkey_count=1)
+        user = await SSOAccountService(repo).unlink(
+            "u1", "test", passkey_count=1, configured={"test", "work"}
+        )
         assert user.identities == []
 
     async def test_nothing_to_unlink(self):
         repo = FakeUserRepo([User(email="a@x.com")])
         with pytest.raises(SSONotLinked):
-            await SSOAccountService(repo).unlink("u1", "test", passkey_count=1)
+            await SSOAccountService(repo).unlink(
+                "u1", "test", passkey_count=1, configured={"test", "work"}
+            )
