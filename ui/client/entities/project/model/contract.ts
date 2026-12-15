@@ -104,7 +104,7 @@ export function isTimeBasedOn(contract: Contract | undefined, isoDate: string): 
  * it. The last day itself is still live — its hours count, and its
  * expectation is charged the next morning — so the balance, the week and the
  * projection stay live through it, and the ledger's `endedBalance` waits for
- * the day after too. The coach reads the end the same way (`_project_lines`
+ * the day after too. The coach reads the end the same way (`contract_standing`
  * in api/src/beats/coach/contract_section.py); a change to either is made in
  * both.
  */
