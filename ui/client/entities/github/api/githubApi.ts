@@ -13,8 +13,9 @@ export async function fetchGitHubAuthUrl(): Promise<string> {
 	return data.url;
 }
 
-export async function connectGitHub(code: string): Promise<void> {
-	await post<void>(`/api/github/connect?code=${encodeURIComponent(code)}`);
+/** `callback` is what GitHub sent back (`useOAuthCallback`). */
+export async function connectGitHub(callback: string): Promise<void> {
+	await post<void>(`/api/github/connect?${callback}`);
 }
 
 export async function disconnectGitHub(): Promise<void> {

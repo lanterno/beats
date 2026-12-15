@@ -1,14 +1,20 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Handle OAuth redirect callback by checking URL params and invoking the connect mutation.
- * Cleans up the URL after processing.
+ * Finish connecting a service once it has sent the browser back: hands
+ * `connectFn` what it sent, as a query string, and clears it from the URL.
+ *
+ * `state` is the API's own, from the address it sent the browser out with. It
+ * says which account asked, so a link to a stranger's `code` connects nothing.
  */
 export function useOAuthCallback(
 	paramName: string,
-	connectFn: (code: string, opts: { onSuccess: () => void; onError: () => void }) => void,
+	connectFn: (
+		callback: string,
+		opts: { onSuccess: () => void; onError: (err: unknown) => void },
+	) => void,
 	onSuccess: () => void,
-	onError: () => void,
+	onError: (err: unknown) => void,
 ) {
 	const onSuccessRef = useRef(onSuccess);
 	const onErrorRef = useRef(onError);
@@ -17,13 +23,15 @@ export function useOAuthCallback(
 
 	useEffect(() => {
 		const params = new URLSearchParams(window.location.search);
-		if (params.get(paramName) === "callback" && params.get("code")) {
-			const code = params.get("code")!;
-			connectFn(code, {
-				onSuccess: () => onSuccessRef.current(),
-				onError: () => onErrorRef.current(),
-			});
-			window.history.replaceState({}, "", window.location.pathname);
-		}
+		const code = params.get("code");
+		if (params.get(paramName) !== "callback" || !code) return;
+		const callback = new URLSearchParams({ code });
+		const state = params.get("state");
+		if (state) callback.set("state", state);
+		connectFn(callback.toString(), {
+			onSuccess: () => onSuccessRef.current(),
+			onError: (err) => onErrorRef.current(err),
+		});
+		window.history.replaceState({}, "", window.location.pathname);
 	}, [paramName, connectFn]);
 }

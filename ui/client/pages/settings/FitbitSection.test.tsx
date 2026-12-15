@@ -51,12 +51,14 @@ afterEach(() => {
 
 describe("FitbitSection", () => {
 	it("exchanges the code when Fitbit redirects back", async () => {
-		setUrl("?fitbit=callback&code=abc123");
+		setUrl("?fitbit=callback&code=abc123&state=17.s%2Bx&other=1");
 		post.mockResolvedValue(undefined);
 
 		render(<FitbitSection />, { wrapper });
 
-		await waitFor(() => expect(post).toHaveBeenCalledWith("/api/fitbit/connect?code=abc123"));
+		await waitFor(() =>
+			expect(post).toHaveBeenCalledWith("/api/fitbit/connect?code=abc123&state=17.s%2Bx"),
+		);
 		await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Fitbit connected"));
 	});
 
@@ -75,7 +77,7 @@ describe("FitbitSection", () => {
 
 		render(<FitbitSection />, { wrapper });
 
-		await waitFor(() => expect(toastError).toHaveBeenCalledWith("Failed to connect Fitbit"));
+		await waitFor(() => expect(toastError).toHaveBeenCalledWith("nope"));
 	});
 
 	it("does nothing without a callback in the URL", async () => {
@@ -91,6 +93,6 @@ describe("FitbitSection", () => {
 
 		render(<FitbitSection />, { wrapper });
 
-		await waitFor(() => expect(post).toHaveBeenCalledWith("/api/fitbit/connect?code=a%2Fb%20c"));
+		await waitFor(() => expect(post).toHaveBeenCalledWith("/api/fitbit/connect?code=a%2Fb+c"));
 	});
 });

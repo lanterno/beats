@@ -14,10 +14,8 @@ export function FitbitSection() {
 	// Fitbit sends the browser back to /settings?fitbit=callback&code=… — without
 	// this the redirect lands on a page that quietly does nothing with it.
 	const exchangeCode = useCallback(
-		(code: string, opts: { onSuccess: () => void; onError: () => void }) => {
-			post(`/api/fitbit/connect?code=${encodeURIComponent(code)}`)
-				.then(opts.onSuccess)
-				.catch(opts.onError);
+		(callback: string, opts: { onSuccess: () => void; onError: (err: unknown) => void }) => {
+			post(`/api/fitbit/connect?${callback}`).then(opts.onSuccess).catch(opts.onError);
 		},
 		[],
 	);
@@ -29,7 +27,7 @@ export function FitbitSection() {
 			toast.success("Fitbit connected");
 			void fitbit.refresh();
 		},
-		() => toast.error("Failed to connect Fitbit"),
+		(err) => toast.error(describeError(err, "Failed to connect Fitbit")),
 	);
 
 	const handleConnect = async () => {

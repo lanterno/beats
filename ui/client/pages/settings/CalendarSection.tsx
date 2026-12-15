@@ -22,7 +22,7 @@ export function CalendarSection() {
 		"calendar",
 		connectCalendar,
 		() => toast.success("Google Calendar connected"),
-		() => toast.error("Failed to connect calendar"),
+		(err) => toast.error(describeError(err, "Failed to connect calendar")),
 	);
 
 	const handleConnect = async () => {

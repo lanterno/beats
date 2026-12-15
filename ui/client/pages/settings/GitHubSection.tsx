@@ -37,7 +37,7 @@ export function GitHubSection() {
 		"github",
 		connectGitHub,
 		() => toast.success("GitHub connected"),
-		() => toast.error("Failed to connect GitHub"),
+		(err) => toast.error(describeError(err, "Failed to connect GitHub")),
 	);
 
 	const handleConnect = async () => {

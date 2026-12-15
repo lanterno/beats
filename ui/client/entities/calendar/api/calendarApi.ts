@@ -6,8 +6,9 @@ export async function fetchCalendarAuthUrl(): Promise<string> {
 	return data.url;
 }
 
-export async function connectCalendar(code: string): Promise<void> {
-	await post<void>(`/api/calendar/connect?code=${encodeURIComponent(code)}`);
+/** `callback` is what Google sent back (`useOAuthCallback`). */
+export async function connectCalendar(callback: string): Promise<void> {
+	await post<void>(`/api/calendar/connect?${callback}`);
 }
 
 export async function disconnectCalendar(): Promise<void> {
