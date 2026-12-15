@@ -7,9 +7,16 @@ import { APP_NAME, config, isLoopbackUrl, publicApiBase } from "@/shared/config"
 import { browserTimeZone, cn, formatDateOnly } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import { ChoicePill, ProjectChecklist, TokenReach } from "./AssistantReach";
-import { claudeCodeCommand, mcpServerUrl, tokenEnd } from "./assistantSetup";
-import { fetchTokens, type Lifetime, makeToken, revokeToken } from "./assistantTokens";
+import { claudeCodeCommand, mcpServerUrl, TIMER_INSTRUCTIONS, tokenEnd } from "./assistantSetup";
+import {
+	changesTimer,
+	fetchTokens,
+	type Lifetime,
+	makeToken,
+	revokeToken,
+} from "./assistantTokens";
 import { CodeBlock } from "./CodeBlock";
+import { RecentChanges } from "./RecentChanges";
 import { FIELD, HEADING, HEADING_ICON, LABEL, LEAD, LIST, REMOVE, ROW } from "./styles";
 import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
 
@@ -22,9 +29,11 @@ const LIFETIMES: readonly { days: Lifetime; label: string }[] = [
 
 /**
  * Tokens for assistants outside LifePete, which read the person's figures
- * through the MCP server (docs/mcp.md). A token is shown once, at its making,
- * beside the two ways to use it; afterwards the list has its name, its dates and
- * what it reads: every project, or the ones picked when it was made.
+ * through the MCP server (docs/mcp.md), and start and stop their timer if they
+ * let it. A token is shown once, at its making, beside the two ways to use it;
+ * afterwards the list has its name, its dates and what it may do: read every
+ * project or the ones picked when it was made, and run the timer or not. What
+ * assistants changed is listed under it.
  *
  * Making one needs a sign-in from the last ten minutes. An older session is
  * asked to confirm it's the person, with a passkey, and the token is made
@@ -38,6 +47,7 @@ export function AssistantsSection() {
 	const [made, setMade] = useState<ApiMcpTokenCreated | null>(null);
 	const [revoking, setRevoking] = useState<string | null>(null);
 	const [lifetime, setLifetime] = useState<Lifetime>(90);
+	const [timer, setTimer] = useState(false);
 	const [limited, setLimited] = useState(false);
 	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 	const projects = useProjects();
@@ -73,11 +83,14 @@ export function AssistantsSection() {
 		setCreating(true);
 		const projectIds = limited ? chosen.map((p) => p.id) : null;
 		try {
-			const created = await freshly(() => makeToken(name.trim(), lifetime, projectIds));
+			const created = await freshly(() =>
+				makeToken({ name: name.trim(), lifetime, projectIds, timer }),
+			);
 			if (!created) return;
 			setMade(created);
 			setName("");
 			setLifetime(90);
+			setTimer(false);
 			setLimited(false);
 			setPicked(new Set());
 			setProviderOnly(false);
@@ -87,8 +100,8 @@ export function AssistantsSection() {
 			if (error instanceof ApiError && error.code === "MCP_TOKEN_PROJECT_NOT_FOUND") {
 				projects.refetch();
 			}
-			// A token that should have been limited and could not be revoked is
-			// on the list, for the person to revoke.
+			// A token that is not what was asked for and could not be revoked is on
+			// the list, for the person to revoke.
 			await load();
 		} finally {
 			setCreating(false);
@@ -127,8 +140,8 @@ export function AssistantsSection() {
 					Let an assistant you already use, such as Claude, read your {APP_NAME} figures through
 					MCP: your projects and sessions, today, your weeks against each goal, contract or plan, a
 					day job's timesheets, vacation and days off, flow and focus, and your own requests and
-					approvals in an organisation. It reads and never changes anything. What it reads goes to
-					that assistant's provider, under your account there.
+					approvals in an organisation. It changes nothing, unless you let it start and stop your
+					timer. What it reads goes to that assistant's provider, under your account there.
 				</p>
 
 				{made ? (
@@ -141,7 +154,7 @@ export function AssistantsSection() {
 								`It stops working on ${formatDateOnly(ends.day)}${ends.orIdle ? ", or once unused for 90 days" : ""}. `}
 							Revoke it here whenever you like.
 						</p>
-						<TokenReach projectIds={made.project_ids} />
+						<TokenReach token={made} />
 						<CodeBlock label="Token" code={made.token} />
 						<CodeBlock label="Server URL" code={url} />
 						<CodeBlock label="Claude Code" code={claudeCodeCommand(url, made.token)} />
@@ -164,6 +177,16 @@ export function AssistantsSection() {
 								</p>
 							)}
 						</div>
+						{changesTimer(made) && (
+							<div className="space-y-1.5">
+								<CodeBlock
+									label="For its own instructions, such as Claude Code's CLAUDE.md"
+									code={TIMER_INSTRUCTIONS}
+									prose
+								/>
+								<p className={LEAD}>Only an example: when your timer runs is yours to decide.</p>
+							</div>
+						)}
 						<Button variant="secondary" size="sm" onClick={() => setMade(null)}>
 							Done
 						</Button>
@@ -198,7 +221,16 @@ export function AssistantsSection() {
 							))}
 						</fieldset>
 						<fieldset className="flex flex-wrap items-center gap-2">
-							<legend className={cn(LABEL, "float-left mr-1")}>Reads</legend>
+							<legend className={cn(LABEL, "float-left mr-1")}>Can</legend>
+							<ChoicePill label="Only read" chosen={!timer} onChoose={() => setTimer(false)} />
+							<ChoicePill
+								label="Also start and stop my timer"
+								chosen={timer}
+								onChoose={() => setTimer(true)}
+							/>
+						</fieldset>
+						<fieldset className="flex flex-wrap items-center gap-2">
+							<legend className={cn(LABEL, "float-left mr-1")}>On</legend>
 							<ChoicePill
 								label="Every project"
 								chosen={!limited}
@@ -237,7 +269,7 @@ export function AssistantsSection() {
 											{t.expires_on && ` · expires ${formatDateOnly(t.expires_on)}`}
 										</span>
 									</div>
-									<TokenReach projectIds={t.project_ids} />
+									<TokenReach token={t} />
 								</div>
 								<button
 									type="button"
@@ -253,6 +285,8 @@ export function AssistantsSection() {
 						))}
 					</div>
 				)}
+
+				<RecentChanges />
 			</Panel>
 			{confirmDialog}
 		</section>

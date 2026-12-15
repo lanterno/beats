@@ -1,7 +1,16 @@
 import { useState } from "react";
+import { cn } from "@/shared/lib";
 
-/** A copyable one-line snippet. Used by the API and daemon sections. */
-export function CodeBlock({ label, code }: { label: string; code: string }) {
+/** A copyable snippet, on one line unless it is `prose`, which wraps. */
+export function CodeBlock({
+	label,
+	code,
+	prose = false,
+}: {
+	label: string;
+	code: string;
+	prose?: boolean;
+}) {
 	const [copied, setCopied] = useState(false);
 	const handleCopy = () => {
 		navigator.clipboard.writeText(code);
@@ -14,7 +23,10 @@ export function CodeBlock({ label, code }: { label: string; code: string }) {
 			<button
 				type="button"
 				onClick={handleCopy}
-				className="w-full text-left text-[11.5px] font-code text-foreground bg-secondary rounded-xl px-3 py-2 overflow-x-auto cursor-pointer hover:bg-sidebar-accent transition-colors whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+				className={cn(
+					"w-full text-left text-[11.5px] font-code text-foreground bg-secondary rounded-xl px-3 py-2 overflow-x-auto cursor-pointer hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+					prose ? "whitespace-normal leading-relaxed" : "whitespace-nowrap",
+				)}
 				title="Click to copy"
 			>
 				{code}

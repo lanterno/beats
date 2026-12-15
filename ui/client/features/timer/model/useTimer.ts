@@ -49,13 +49,16 @@ export function useTimer() {
 	const seenSinceRef = useRef<string | null | undefined>(undefined);
 
 	// Fetch timer status from API. Interval adapts to running state and pauses
-	// on hidden tabs; TanStack Query also refetches on focus / reconnect.
+	// on hidden tabs; TanStack Query also refetches on focus / reconnect, always,
+	// having no stale time: the person may be coming back from where they just
+	// started the timer.
 	const { data: status } = useQuery({
 		queryKey: timerStatusKey,
 		queryFn: fetchTimerStatus,
 		refetchInterval: (query) =>
 			query.state.data?.isBeating ? REFETCH_WHILE_RUNNING_MS : REFETCH_WHILE_IDLE_MS,
 		refetchIntervalInBackground: false,
+		staleTime: 0,
 		refetchOnWindowFocus: true,
 		refetchOnReconnect: true,
 	});
@@ -64,11 +67,14 @@ export function useTimer() {
 	useEffect(() => {
 		if (!status) return;
 
-		// A timer started or stopped elsewhere — the companion, the daemon, the
-		// wall clock — moves the billing budgets' running timer: read them again.
-		// The first status is not a change.
+		// A timer started or stopped elsewhere — an assistant, the companion, the
+		// daemon, the wall clock — leaves the same behind as one stopped here, and
+		// moves the billing budgets' running timer: read them again. The first
+		// status is not a change.
 		const since = status.isBeating ? (status.since ?? null) : null;
 		if (seenSinceRef.current !== undefined && seenSinceRef.current !== since) {
+			queryClient.invalidateQueries({ queryKey: projectKeys.all });
+			queryClient.invalidateQueries({ queryKey: sessionKeys.all });
 			queryClient.invalidateQueries({ queryKey: billingRootKey });
 			// A stop elsewhere finished an entry, which the organisation reads.
 			queryClient.invalidateQueries({ queryKey: organisationsRootKey });

@@ -1153,8 +1153,9 @@ export type ApiArchive = z.infer<typeof ApiArchiveSchema>;
 
 // An assistant's token (docs/mcp.md). `project_ids` is what it may read: null,
 // every project. Absent, the API is older than the limit, and every token of
-// its making reads every project too. The dates are absent from one older
-// than lifetimes.
+// its making reads every project too. `scopes` is what it may do; absent, the
+// API is older than a token that may do more than read. The dates are absent
+// from one older than lifetimes.
 export const ApiMcpTokenSchema = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -1162,6 +1163,7 @@ export const ApiMcpTokenSchema = z.object({
 	expires_at: z.string().nullish(), // ISO datetime
 	expires_on: z.string().nullish(), // YYYY-MM-DD
 	project_ids: z.array(z.string()).nullish(),
+	scopes: z.array(z.string()).nullish(),
 });
 export type ApiMcpToken = z.infer<typeof ApiMcpTokenSchema>;
 export const ApiMcpTokenListSchema = z.array(ApiMcpTokenSchema);
@@ -1169,6 +1171,20 @@ export const ApiMcpTokenListSchema = z.array(ApiMcpTokenSchema);
 /** The answer to making one, the only place the token itself is ever given. */
 export const ApiMcpTokenCreatedSchema = ApiMcpTokenSchema.extend({ token: z.string() });
 export type ApiMcpTokenCreated = z.infer<typeof ApiMcpTokenCreatedSchema>;
+
+// One change an assistant made. `action` is a string, so that a newer API's
+// list holding one this page does not know still reads. `from_project_id` is
+// the project a switch left.
+export const ApiAssistantChangeSchema = z.object({
+	id: z.string(),
+	assistant: z.string(),
+	action: z.string(),
+	project_id: z.string(),
+	from_project_id: z.string().nullish(),
+	at: z.string(), // ISO datetime
+});
+export type ApiAssistantChange = z.infer<typeof ApiAssistantChangeSchema>;
+export const ApiAssistantChangeListSchema = z.array(ApiAssistantChangeSchema);
 
 // Array schemas for list endpoints
 

@@ -549,6 +549,74 @@
         "title": "AssignmentResponse",
         "type": "object"
       },
+      "AssistantChangeInfo": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "assistant": {
+            "title": "Assistant",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "beat_id": {
+            "title": "Beat Id",
+            "type": "string"
+          },
+          "from_beat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Beat Id"
+          },
+          "from_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Project Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "token_id": {
+            "title": "Token Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "token_id",
+          "assistant",
+          "action",
+          "project_id",
+          "beat_id",
+          "from_project_id",
+          "from_beat_id",
+          "at"
+        ],
+        "title": "AssistantChangeInfo",
+        "type": "object"
+      },
       "AuditEventResponse": {
         "properties": {
           "actor_kind": {
@@ -3638,7 +3706,7 @@
         "type": "object"
       },
       "ImportSkip": {
-        "description": "A record in a backup that the import left out, with the code and\ndetail its own route would have answered. An absence on a project that\nis no longer a day job is one; an adjustment dated outside the contract\nthe backup restored is another; an organisation's project the account\nis no longer assigned to (ORGANISATION_PROJECT), and every session,\nabsence and adjustment on it, is a third \u2014 a backup does not restore a\nproject the organisation owns (docs/organisations.md) \u2014 and so is a\nsession that would overwrite an entry in an organisation's record on a\nproject the account has left.",
+        "description": "A record in a backup that the import left out, with the code and\ndetail its own route would have answered. An absence on a project that\nis no longer a day job is one; an adjustment dated outside the contract\nthe backup restored is another; an organisation's project the account\nis no longer assigned to (ORGANISATION_PROJECT), and every session,\nabsence and adjustment on it, is a third \u2014 a backup does not restore a\nproject the organisation owns (docs/organisations.md) \u2014 and so is a\nsession that would overwrite an entry in an organisation's record on a\nproject the account has left. A session still running in the backup is\nleft out while another runs.",
         "properties": {
           "code": {
             "title": "Code",
@@ -4514,6 +4582,24 @@
               }
             ],
             "title": "Project Ids"
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "read",
+                    "write:timer"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes"
           }
         },
         "required": [
@@ -4573,6 +4659,13 @@
             ],
             "title": "Project Ids"
           },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
           "token": {
             "title": "Token",
             "type": "string"
@@ -4586,6 +4679,7 @@
           "expires_at",
           "expires_on",
           "project_ids",
+          "scopes",
           "token"
         ],
         "title": "McpTokenCreated",
@@ -4641,6 +4735,13 @@
               }
             ],
             "title": "Project Ids"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
           }
         },
         "required": [
@@ -4650,7 +4751,8 @@
           "last_used_on",
           "expires_at",
           "expires_on",
-          "project_ids"
+          "project_ids",
+          "scopes"
         ],
         "title": "McpTokenInfo",
         "type": "object"
@@ -8476,6 +8578,32 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/assistant-changes": {
+      "get": {
+        "description": "The latest changes assistants made to the account, newest first, 50 at\nmost. Projects are given by id: one may have been deleted since.",
+        "operationId": "list_assistant_changes_api_account_assistant_changes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantChangeInfo"
+                  },
+                  "title": "Response List Assistant Changes Api Account Assistant Changes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Assistant Changes",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/credentials": {
       "get": {
         "description": "List registered credentials for the current user.",
@@ -8644,7 +8772,7 @@
         ]
       },
       "post": {
-        "description": "Make a token for one assistant, for every project or for those named in\n`project_ids`. The response is the only place the token is ever shown.\nRefused with 403 REAUTH_REQUIRED unless the session signed in within the\nlast ten minutes.",
+        "description": "Make a token for one assistant, for every project or for those named in\n`project_ids`, to read and no more unless `scopes` says so. The response is\nthe only place the token is ever shown. Refused with 403 REAUTH_REQUIRED\nunless the session signed in within the last ten minutes.",
         "operationId": "create_mcp_token_api_account_mcp_tokens_post",
         "requestBody": {
           "content": {
@@ -18333,7 +18461,7 @@
     },
     "/api/signals/suggest-timer": {
       "post": {
-        "description": "Check if a timer should be auto-started based on flow state.\n\nCalled by the daemon when Flow Score >= 0.7 for 8+ consecutive minutes.\n\nMatching priority:\n1. editor_repo against project.autostart_repos \u2014 if the user's\n   editor heartbeat carries a workspace path that one project\n   claims as its autostart_repo, that's the most-specific match.\n   Disambiguates two coding projects with the same category.\n2. dominant_category against project.category \u2014 fallback when\n   the editor_repo is empty (no editor active) or no project\n   claims it.\n\nOn a positive match the suggestion is also persisted via\n`pending_repo.create` so the companion's notification poller can\npick it up via `GET /api/signals/pending-suggestions` and fire\n`notifyAutoTimerSuggestion` for users whose desktop daemon isn't\nthe OS notifier (mobile, headless servers, etc.).\n\nPreviously only matched by category, so two same-category\nprojects couldn't be disambiguated and the docstring's mention\nof autostart_repos didn't reflect the implementation.",
+        "description": "Check if a timer should be auto-started based on flow state.\n\nCalled by the daemon when Flow Score >= 0.7 for 8+ consecutive minutes.\n\nMatching priority:\n1. editor_repo against project.autostart_repos \u2014 if the user's\n   editor heartbeat carries a workspace path that one project\n   claims as its autostart_repo, or one inside it, that's the\n   most-specific match (domain/project_places.py).\n   Disambiguates two coding projects with the same category.\n2. dominant_category against project.category \u2014 fallback when\n   the editor_repo is empty (no editor active) or no project\n   claims it.\n\nOn a positive match the suggestion is also persisted via\n`pending_repo.create` so the companion's notification poller can\npick it up via `GET /api/signals/pending-suggestions` and fire\n`notifyAutoTimerSuggestion` for users whose desktop daemon isn't\nthe OS notifier (mobile, headless servers, etc.).\n\nPreviously only matched by category, so two same-category\nprojects couldn't be disambiguated and the docstring's mention\nof autostart_repos didn't reflect the implementation.",
         "operationId": "suggest_timer_api_signals_suggest_timer_post",
         "requestBody": {
           "content": {

@@ -1,6 +1,6 @@
 /**
  * Assistant tokens on the wire (docs/mcp.md § The token), and what one may
- * read in words.
+ * read and change in words.
  */
 import {
 	type ApiMcpToken,
@@ -19,6 +19,13 @@ const PATH = "/api/account/mcp-tokens";
 type NewToken = Schemas["McpTokenCreate"];
 export type Lifetime = NewToken["lifetime_days"];
 
+const TIMER = "write:timer";
+
+/** Whether a token may start and stop the timer. One with no scopes only reads. */
+export function changesTimer(token: { scopes?: readonly string[] | null }): boolean {
+	return token.scopes?.includes(TIMER) ?? false;
+}
+
 export async function fetchTokens(): Promise<ApiMcpToken[]> {
 	return parseApiResponse(ApiMcpTokenListSchema, await get<unknown>(PATH));
 }
@@ -28,29 +35,47 @@ export async function revokeToken(id: string): Promise<void> {
 }
 
 /**
- * Make a token that reads `projectIds`, or every project when null.
+ * Make a token that reads `projectIds`, or every project when null, and that
+ * may start and stop the timer on them when `timer` is set.
  *
- * The SPA and the API ship apart, and an API older than the limit ignores the
- * list and makes a token that reads everything. So a limited token counts only
- * when the answer carries the same projects. One that does not is revoked here
- * and never returned, which leaves nobody holding it.
+ * The SPA and the API ship apart, and an older API ignores what it does not
+ * know: asked for a limit, it makes a token that reads everything, and asked
+ * for the timer, one that only reads. So a token counts only when the answer
+ * carries what was asked for. One that does not is revoked here and never
+ * returned, which leaves nobody holding it.
  */
-export async function makeToken(
-	name: string,
-	lifetime: Lifetime,
-	projectIds: string[] | null,
-): Promise<ApiMcpTokenCreated> {
+export async function makeToken({
+	name,
+	lifetime,
+	projectIds,
+	timer,
+}: {
+	name: string;
+	lifetime: Lifetime;
+	projectIds: string[] | null;
+	timer: boolean;
+}): Promise<ApiMcpTokenCreated> {
 	const body: NewToken = { name, lifetime_days: lifetime };
 	if (projectIds) body.project_ids = projectIds;
+	if (timer) body.scopes = ["read", TIMER];
 	const made = parseApiResponse(ApiMcpTokenCreatedSchema, await post<unknown>(PATH, body));
-	if (!projectIds || sameIds(projectIds, made.project_ids)) return made;
 
-	const unavailable = "Limiting an assistant to some projects isn't available yet";
+	let unavailable: string;
+	let instead: string;
+	if (projectIds && !sameIds(projectIds, made.project_ids)) {
+		unavailable = "Limiting an assistant to some projects isn't available yet";
+		instead = "reads every project";
+	} else if (timer && !changesTimer(made)) {
+		unavailable = "Letting an assistant start and stop your timer isn't available yet";
+		instead = "only reads";
+	} else {
+		return made;
+	}
 	try {
 		await revokeToken(made.id);
 	} catch {
 		throw new Error(
-			`${unavailable}. The token made for ${name} reads every project and couldn't be revoked: revoke it in the list.`,
+			`${unavailable}. The token made for ${name} ${instead} and couldn't be revoked: revoke it in the list.`,
 		);
 	}
 	throw new Error(`${unavailable}, so no token was made. Try again later.`);

@@ -1,7 +1,8 @@
 /**
- * The limit on what an assistant reads is the API's to hold, and the two ship
- * apart: an API older than the limit ignores `project_ids` and makes a token that
- * reads everything. Such a token is revoked at once and never shown.
+ * What an assistant may read and change is the API's to hold, and the two ship
+ * apart: an older API ignores what it does not know, and makes a token that
+ * reads everything where some projects were asked for, or one that only reads
+ * where the timer was. Such a token is revoked at once and never shown.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -20,9 +21,11 @@ vi.mock("@/shared/api", async () => {
 	return { ...actual, get, post, del };
 });
 
+import { ApiError } from "@/shared/api";
 import { AssistantsSection } from "./AssistantsSection";
 
 const TOKENS = "/api/account/mcp-tokens";
+const CHANGES = "/api/account/assistant-changes";
 const SECRET = "lpm_secret";
 
 const project = (id: string, name: string, archived = false) => ({ id, name, archived });
@@ -40,13 +43,16 @@ const token = (over: object = {}) => ({
 
 let listed: object[];
 let archivedAnswers: boolean;
+let changes: () => object[];
 
 beforeEach(() => {
 	vi.clearAllMocks();
 	listed = [];
 	archivedAnswers = true;
+	changes = () => [];
 	get.mockImplementation(async (path: string) => {
 		if (path === TOKENS) return listed;
+		if (path === CHANGES) return changes();
 		if (!path.includes("archived=true")) return [project("a", "Acme"), project("b", "Beta")];
 		if (!archivedAnswers) throw new Error("no answer");
 		return [project("old", "Old site", true)];
@@ -68,6 +74,7 @@ function renderSection() {
 }
 
 const newToken = () => screen.getByRole("button", { name: "New token" });
+const timerToo = () => screen.getByRole("button", { name: "Also start and stop my timer" });
 
 async function askForAcmeOnly() {
 	renderSection();
@@ -99,6 +106,44 @@ describe("making a token", () => {
 		});
 		expect(screen.getByText("Reads Acme")).toBeTruthy();
 		expect(del).not.toHaveBeenCalled();
+	});
+
+	it("asks for the timer, and gives an example of when to run it", async () => {
+		post.mockResolvedValue(
+			token({ token: SECRET, project_ids: null, scopes: ["read", "write:timer"] }),
+		);
+		renderSection();
+		fireEvent.click(timerToo());
+		fireEvent.click(newToken());
+
+		expect(await screen.findByText(SECRET)).toBeTruthy();
+		expect(post).toHaveBeenCalledWith(TOKENS, {
+			name: "Claude Code",
+			lifetime_days: 90,
+			scopes: ["read", "write:timer"],
+		});
+		expect(screen.getByText("Reads every project · can start and stop your timer")).toBeTruthy();
+		expect(screen.getByText(/^When I say I am starting work/)).toBeTruthy();
+		expect(del).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["leaves the scopes out", {}],
+		["answers one that only reads", { scopes: ["read"] }],
+	])("revokes a token meant for the timer when the API %s", async (_, answer) => {
+		post.mockResolvedValue(token({ token: SECRET, project_ids: null, ...answer }));
+		renderSection();
+		fireEvent.click(timerToo());
+		fireEvent.click(newToken());
+
+		await waitFor(() =>
+			expect(toastError).toHaveBeenCalledWith(
+				expect.stringContaining("start and stop your timer isn't available yet"),
+			),
+		);
+		expect(del).toHaveBeenCalledWith(`${TOKENS}/t1`);
+		expect(document.body.innerHTML).not.toContain(SECRET);
+		expect(timerToo()).toHaveAttribute("aria-pressed", "true");
 	});
 
 	it("makes none while the choice is some projects and none is picked", async () => {
@@ -158,5 +203,64 @@ describe("the token list", () => {
 		renderSection();
 
 		expect(await screen.findByText("Reads Acme and 1 more")).toBeTruthy();
+	});
+});
+
+describe("recent changes", () => {
+	const change = (id: string, over: object = {}) => ({
+		id,
+		token_id: "t1",
+		assistant: "Claude Code",
+		action: "timer.start",
+		project_id: "a",
+		beat_id: "s1",
+		from_project_id: null,
+		from_beat_id: null,
+		at: "2026-12-01T12:00:00Z",
+		...over,
+	});
+	const rows = () => screen.getAllByRole("listitem").map((li) => li.textContent);
+
+	it("shows nothing, and no error, on an API older than the record", async () => {
+		changes = () => {
+			throw new ApiError(404, "Not Found");
+		};
+		listed = [token()];
+		renderSection();
+
+		await screen.findByText("Reads every project");
+		expect(get).toHaveBeenCalledWith(CHANGES);
+		expect(screen.queryByText("Recent changes")).toBeNull();
+		expect(toastError).not.toHaveBeenCalled();
+	});
+
+	it("names archived and gone projects, and keeps the older changes behind a button", async () => {
+		changes = () => [
+			change("5", { action: "timer.switch", project_id: "b", from_project_id: "a" }),
+			change("4", { action: "timer.stop", project_id: "old" }),
+			change("3", { project_id: "deleted" }),
+			change("2", { assistant: "Revoked since" }),
+		];
+		renderSection();
+
+		await screen.findByText(/started a project that is gone/);
+		expect(rows()).toEqual([
+			expect.stringContaining("Claude Code switched from Acme to Beta, "),
+			expect.stringContaining("Claude Code stopped Old site, "),
+			expect.stringContaining("Claude Code started a project that is gone, "),
+		]);
+
+		fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+		expect(rows()).toHaveLength(4);
+		expect(screen.getByText("Revoked since")).toBeTruthy();
+	});
+
+	it("calls no project gone while the archived ones can't be read", async () => {
+		archivedAnswers = false;
+		changes = () => [change("1", { project_id: "old" })];
+		renderSection();
+
+		await screen.findByText("Recent changes");
+		await waitFor(() => expect(rows()[0]).toContain("started a project, "));
 	});
 });

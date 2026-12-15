@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/api/account/assistant-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assistant Changes
+         * @description The latest changes assistants made to the account, newest first, 50 at
+         *     most. Projects are given by id: one may have been deleted since.
+         */
+        get: operations["list_assistant_changes_api_account_assistant_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/credentials": {
         parameters: {
             query?: never;
@@ -130,9 +151,9 @@ export interface paths {
         /**
          * Create Mcp Token
          * @description Make a token for one assistant, for every project or for those named in
-         *     `project_ids`. The response is the only place the token is ever shown.
-         *     Refused with 403 REAUTH_REQUIRED unless the session signed in within the
-         *     last ten minutes.
+         *     `project_ids`, to read and no more unless `scopes` says so. The response is
+         *     the only place the token is ever shown. Refused with 403 REAUTH_REQUIRED
+         *     unless the session signed in within the last ten minutes.
          */
         post: operations["create_mcp_token_api_account_mcp_tokens_post"];
         delete?: never;
@@ -3889,7 +3910,8 @@ export interface paths {
          *     Matching priority:
          *     1. editor_repo against project.autostart_repos — if the user's
          *        editor heartbeat carries a workspace path that one project
-         *        claims as its autostart_repo, that's the most-specific match.
+         *        claims as its autostart_repo, or one inside it, that's the
+         *        most-specific match (domain/project_places.py).
          *        Disambiguates two coding projects with the same category.
          *     2. dominant_category against project.category — fallback when
          *        the editor_repo is empty (no editor active) or no project
@@ -4270,6 +4292,30 @@ export interface components {
             shared_from: string;
             /** User Id */
             user_id: string;
+        };
+        /** AssistantChangeInfo */
+        AssistantChangeInfo: {
+            /** Action */
+            action: string;
+            /** Assistant */
+            assistant: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Beat Id */
+            beat_id: string;
+            /** From Beat Id */
+            from_beat_id: string | null;
+            /** From Project Id */
+            from_project_id: string | null;
+            /** Id */
+            id: string;
+            /** Project Id */
+            project_id: string;
+            /** Token Id */
+            token_id: string;
         };
         /** AuditEventResponse */
         AuditEventResponse: {
@@ -5509,7 +5555,8 @@ export interface components {
          *     absence and adjustment on it, is a third — a backup does not restore a
          *     project the organisation owns (docs/organisations.md) — and so is a
          *     session that would overwrite an entry in an organisation's record on a
-         *     project the account has left.
+         *     project the account has left. A session still running in the backup is
+         *     left out while another runs.
          */
         ImportSkip: {
             /** Code */
@@ -5884,6 +5931,8 @@ export interface components {
             name: string;
             /** Project Ids */
             project_ids?: string[] | null;
+            /** Scopes */
+            scopes?: ("read" | "write:timer")[] | null;
         };
         /** McpTokenCreated */
         McpTokenCreated: {
@@ -5910,6 +5959,8 @@ export interface components {
             name: string;
             /** Project Ids */
             project_ids: string[] | null;
+            /** Scopes */
+            scopes: string[];
             /** Token */
             token: string;
         };
@@ -5938,6 +5989,8 @@ export interface components {
             name: string;
             /** Project Ids */
             project_ids: string[] | null;
+            /** Scopes */
+            scopes: string[];
         };
         /** MemberBalanceResponse */
         MemberBalanceResponse: {
@@ -7588,6 +7641,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_assistant_changes_api_account_assistant_changes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantChangeInfo"][];
+                };
+            };
+        };
+    };
     list_credentials_api_account_credentials_get: {
         parameters: {
             query?: never;
