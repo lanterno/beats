@@ -15,9 +15,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from bson import ObjectId
 
-from api_helpers import _create_project, _day_job, _log, _pair_device, signed_in
-
-ACCEPT = {"Accept": "application/json, text/event-stream"}
+from api_helpers import FULL_TIME, _create_project, _log, _pair_device, signed_in
+from mcp_helpers import ACCEPT, _bearer, _call, _data, _mint, _rpc, _text
 
 
 @pytest.fixture(autouse=True)
@@ -32,40 +31,6 @@ def auth_headers(auth_info) -> dict[str, str]:
     """A session signed in just now, since making a token takes a fresh
     sign-in; conftest's is as old as the class."""
     return signed_in(auth_info["user_id"])
-
-
-def _mint(client, headers, name: str = "Claude Code", **body) -> dict:
-    resp = client.post("/api/account/mcp-tokens", json={"name": name, **body}, headers=headers)
-    assert resp.status_code == 201, resp.text
-    return resp.json()
-
-
-def _bearer(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}", **ACCEPT}
-
-
-def _rpc(client, headers, method: str, params: dict | None = None, tz: str | None = None):
-    """One JSON-RPC request, as a 2025-11-25 client sends it after its
-    handshake: the server is stateless, so no session id is needed."""
-    return client.post(
-        "/api/mcp" + (f"?tz={tz}" if tz else ""),
-        json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
-        headers={**headers, "MCP-Protocol-Version": "2025-11-25"},
-    )
-
-
-def _call(client, headers, tool: str, arguments: dict | None = None, tz: str | None = None):
-    resp = _rpc(client, headers, "tools/call", {"name": tool, "arguments": arguments or {}}, tz)
-    assert resp.status_code == 200, resp.text
-    return resp.json()
-
-
-def _text(result: dict) -> str:
-    return result["result"]["content"][0]["text"]
-
-
-def _data(result: dict) -> dict:
-    return result["result"]["structuredContent"]
 
 
 class TestMcpTokensAPI:
@@ -503,6 +468,12 @@ ALL_TOOLS = {
     "get_week": {},
     "get_today": {},
     "get_nudges": {},
+    "get_ledger": {"project_name": "Harbour"},
+    "get_plan": {},
+    "get_vacation": {},
+    "get_days_off": {},
+    "get_focus": {},
+    "get_approvals": {},
 }
 
 
@@ -515,7 +486,10 @@ class TestStructuredResults:
         """Something in every tool's answer: a day job behind its week, a
         goal, a running timer, and a note somebody else entered."""
         mongo.timeLogs.delete_many({"user_id": auth_info["user_id"]})
-        job = _day_job(client, auth_headers, name="Harbour")
+        mongo.projects.delete_many({"user_id": auth_info["user_id"]})
+        job = _create_project(
+            client, auth_headers, name="Harbour", kind="day_job", contract={"terms": FULL_TIME}
+        )
         side = _create_project(client, auth_headers, name="Side", weekly_goal=40)
         now = datetime.now(UTC)
         for hours_ago in (2, 30, 60):

@@ -22,7 +22,7 @@ NO_ARGUMENTS = {"type": "object", "properties": {}, "required": []}
 PATTERNS_LISTED = 10
 
 
-def _intelligence(ctx: ToolContext) -> IntelligenceService:
+def intelligence(ctx: ToolContext) -> IntelligenceService:
     # With the contract reader, as the Inbox's service is built: the
     # pacing and stale-project cards get_patterns returns quote a
     # governed week's adjusted expectation, not the nominal term.
@@ -81,7 +81,7 @@ class Score(Reading):
 
 async def _get_productivity_score(ctx: ToolContext, _tool_input: dict) -> Answer:
     try:
-        score = await _intelligence(ctx).compute_productivity_score(tz=ctx.tz)
+        score = await intelligence(ctx).compute_productivity_score(tz=ctx.tz)
         parts = ScoreParts.model_validate(score["components"])
         data = Score(
             **ctx.clock, score=score["score"], score_out_of=100, parts=parts, part_out_of=25
@@ -122,7 +122,7 @@ class Patterns(Reading):
 
 async def _get_patterns(ctx: ToolContext, _tool_input: dict) -> Answer:
     try:
-        found = await _intelligence(ctx).detect_patterns(tz=ctx.tz)
+        found = await intelligence(ctx).detect_patterns(tz=ctx.tz)
     except Exception:
         logger.exception("get_patterns failed")
         return Answer("Could not detect patterns just now.", None)

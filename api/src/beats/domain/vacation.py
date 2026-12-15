@@ -100,6 +100,22 @@ def carry(left: float, entitlement: VacationEntitlement) -> float:
     return min(left, cap)
 
 
+def vacation_days(
+    contract: Contract, absences: Iterable[Absence], holidays: set[date]
+) -> dict[date, float]:
+    """Each day that costs the contract's entitlement, with what it costs
+    (`vacation_cost`): what a year's `booked` is the sum of."""
+    entitlement = contract.vacation
+    if entitlement is None:
+        msg = "the contract has no vacation entitlement"
+        raise ValueError(msg)
+    costs = {
+        day: vacation_cost(entitlement, contract, day, holidays, absence)
+        for day, absence in absences_by_day(absences).items()
+    }
+    return {day: cost for day, cost in costs.items() if cost}
+
+
 def vacation_year(
     contract: Contract, absences: Iterable[Absence], holidays: set[date], year: int
 ) -> VacationYear:
@@ -119,10 +135,8 @@ def vacation_year(
         raise ValueError(msg)
 
     booked: dict[int, float] = {}
-    for day, absence in absences_by_day(absences).items():
-        cost = vacation_cost(entitlement, contract, day, holidays, absence)
-        if cost:
-            booked[day.year] = booked.get(day.year, 0.0) + cost
+    for day, cost in vacation_days(contract, absences, holidays).items():
+        booked[day.year] = booked.get(day.year, 0.0) + cost
 
     accrued: float | None = None
     carried_in = 0.0

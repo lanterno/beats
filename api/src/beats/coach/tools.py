@@ -15,10 +15,18 @@ from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from beats.coach.reads.approvals import GET_APPROVALS
 from beats.coach.reads.base import Answer, Door, Tool, ToolContext, ToolInputError
-from beats.coach.reads.insights import GET_NUDGES, GET_PATTERNS, GET_PRODUCTIVITY_SCORE
+from beats.coach.reads.days_off import GET_DAYS_OFF, GET_VACATION
+from beats.coach.reads.focus import GET_FOCUS
+from beats.coach.reads.insights import (
+    GET_NUDGES,
+    GET_PATTERNS,
+    GET_PRODUCTIVITY_SCORE,
+)
 from beats.coach.reads.projects import GET_PROJECTS, GET_WEEK
 from beats.coach.reads.sessions import GET_BEATS, GET_TODAY, SEARCH_BEATS
+from beats.coach.reads.weeks import GET_LEDGER, GET_PLAN
 from beats.coach.repos import CoachRepos, build_repos
 
 __all__ = [
@@ -44,6 +52,12 @@ TOOLS: tuple[Tool, ...] = (
     GET_WEEK,
     GET_TODAY,
     GET_NUDGES,
+    GET_LEDGER,
+    GET_PLAN,
+    GET_VACATION,
+    GET_DAYS_OFF,
+    GET_FOCUS,
+    GET_APPROVALS,
 )
 """Every tool, in the order the model is shown them."""
 

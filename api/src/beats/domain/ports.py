@@ -21,6 +21,7 @@ from datetime import date, datetime
 from typing import NamedTuple, Protocol
 from zoneinfo import ZoneInfo
 
+from beats.domain.holidays import Holiday
 from beats.domain.models import (
     Absence,
     BalanceAdjustment,
@@ -52,6 +53,8 @@ from beats.domain.models import (
     RequestStatus,
     TimesheetStatus,
     User,
+    VacationStanding,
+    WeeklyPlan,
 )
 
 
@@ -272,12 +275,32 @@ class LedgerReader(Protocol):
     async def ledger(self, project_id: str, weeks: int, tz: ZoneInfo) -> Ledger: ...
 
 
-class CoachContractReader(ContractWeeksReader, WeekExpectationReader, LedgerReader, Protocol):
+class DaysOffReader(Protocol):
+    """A year of a day job's days off, as the project page's calendar and
+    vacation line read them: the contract's holidays, the absences booked,
+    and the vacation entitlement with what of it is taken by today
+    (`ContractService`)."""
+
+    async def holidays(
+        self, project_id: str, year: int | None, tz: ZoneInfo, *, include_not_given: bool = False
+    ) -> list[Holiday]: ...
+    async def list_absences(
+        self, project_id: str, start: date | None, end: date | None, tz: ZoneInfo
+    ) -> list[Absence]: ...
+    async def vacation_standing(
+        self, project_id: str, year: int | None, tz: ZoneInfo
+    ) -> VacationStanding: ...
+
+
+class CoachContractReader(
+    ContractWeeksReader, WeekExpectationReader, LedgerReader, DaysOffReader, Protocol
+):
     """What the coach reads of the project page: the current weeks for the
     day context, each week's adjusted expectation for the pattern tool,
-    whose pacing and stale-project cards quote it as the Inbox's do, and
-    the ledger's week for the week and nudge tools. `ContractService` is
-    all three, and nothing here writes."""
+    whose pacing and stale-project cards quote it as the Inbox's do, the
+    ledger's weeks for the week, ledger and nudge tools, and a year's days
+    off for theirs. `ContractService` is all four, and nothing here
+    writes."""
 
 
 class NudgeContractReader(ContractWeeksReader, LedgerReader, Protocol):
@@ -292,6 +315,51 @@ class RunningBeatReader(Protocol):
     the late-timer nudge reads."""
 
     async def get_active(self) -> Beat | None: ...
+
+
+class WeeklyPlanReader(Protocol):
+    """The plan made for the week of a Monday, if one was."""
+
+    async def get_by_week(self, week_of: date) -> WeeklyPlan | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class OwnTimesheet:
+    """A member's own month, with the names of what it is on. A project
+    that is gone has none."""
+
+    organisation: str
+    project: str | None
+    sheet: OrgTimesheet
+
+
+@dataclass(frozen=True, slots=True)
+class OwnAbsenceRequest:
+    """A day off a member asked for themselves, named as a month is."""
+
+    organisation: str
+    project: str | None
+    request: OrgAbsenceRequest
+
+
+@dataclass(frozen=True, slots=True)
+class OwnApprovals:
+    """What one person sent their organisations for approval, the latest
+    first, and whether there is more than was asked for."""
+
+    organisations: list[str]
+    timesheets: list[OwnTimesheet]
+    more_timesheets: bool
+    requests: list[OwnAbsenceRequest]
+    more_requests: bool
+
+
+class OwnApprovalsReader(Protocol):
+    """One person's own months and requests in the organisations they are in,
+    `limit` of each at most. Bound to that person where it is built: no
+    method takes a user, so a caller cannot ask for another's."""
+
+    async def recent(self, limit: int) -> OwnApprovals: ...
 
 
 class BillingPresence(Protocol):

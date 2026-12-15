@@ -53,6 +53,7 @@ from beats.domain.models import (
     Ledger,
     Project,
     ProjectKind,
+    VacationStanding,
     VacationYear,
 )
 from beats.domain.ports import (
@@ -75,7 +76,7 @@ from beats.domain.timesheet import (
     assemble_timesheet,
     timesheet_range,
 )
-from beats.domain.vacation import vacation_year
+from beats.domain.vacation import vacation_days, vacation_year
 
 logger = logging.getLogger(__name__)
 
@@ -387,8 +388,15 @@ class ContractService:
         )
 
     async def vacation(self, project_id: str, year: int | None, tz: ZoneInfo) -> VacationYear:
+        """One year of the contract's vacation entitlement: the year alone of
+        `vacation_standing`."""
+        return (await self.vacation_standing(project_id, year, tz)).year
+
+    async def vacation_standing(
+        self, project_id: str, year: int | None, tz: ZoneInfo
+    ) -> VacationStanding:
         """One year of the contract's vacation entitlement (None for the
-        current year in `tz`, the only thing the clock is read for), from
+        current year in `tz`) and how much of it is taken by today, from
         the opening on: `domain/vacation.py` chains every year before it.
 
         One absence read, from the opening through the end of `year` (or
@@ -405,8 +413,9 @@ class ContractService:
         entitlement = contract.vacation
         if entitlement is None:
             raise NoVacationEntitlement()
+        today = self._now(tz).date()
         if year is None:
-            year = self._now(tz).year
+            year = today.year
         first = entitlement.opening_on.year
         last = contract.ended_on.year if contract.ended_on is not None else None
         if year < first or (last is not None and year > last):
@@ -419,7 +428,13 @@ class ContractService:
         holidays = (
             set(contract_holidays(contract, min(days_off), max(days_off))) if days_off else set()
         )
-        return vacation_year(contract, absences, holidays, year)
+        days = vacation_days(contract, absences, holidays)
+        in_year = {day: cost for day, cost in days.items() if day.year == year}
+        return VacationStanding(
+            year=vacation_year(contract, absences, holidays, year),
+            taken=sum(cost for day, cost in in_year.items() if day <= today),
+            planned=sum(cost for day, cost in in_year.items() if day > today),
+        )
 
     async def list_absences(
         self, project_id: str, start: date | None, end: date | None, tz: ZoneInfo

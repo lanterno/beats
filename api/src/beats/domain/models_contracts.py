@@ -631,3 +631,12 @@ class VacationYear(BaseModel):
     # The vacation days in the year that cost a day, past and planned.
     booked: float
     remaining: float  # available - booked; negative when overdrawn
+
+
+class VacationStanding(BaseModel):
+    """A year of the entitlement, and its `booked` parted at today. Beside
+    `VacationYear` and not in it, so the route's answer stays the year."""
+
+    year: VacationYear
+    taken: float  # through today
+    planned: float  # after it

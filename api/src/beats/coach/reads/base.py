@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field
 
 from beats.coach.repos import CoachRepos, fmt_hours
+from beats.domain.intelligence.focus import EARLIEST_SCORABLE_DAY
 from beats.domain.models import Project
 from beats.domain.utils import local_dt
 
@@ -34,8 +35,9 @@ BOTH: frozenset[Door] = frozenset({"pete", "mcp"})
 class ToolInputError(Exception):
     """An argument a tool cannot read, such as a date that is not
     YYYY-MM-DD. Its message is written for the model and repeats only what
-    the model sent, so both doors may show it; any other exception's text
-    stays in the log (docs/mcp.md, *The server*)."""
+    the model sent, or the ids of the projects that answer to it, so both
+    doors may show it; any other exception's text stays in the log
+    (docs/mcp.md, *The server*)."""
 
 
 class Reading(BaseModel):
@@ -165,6 +167,68 @@ def date_argument(tool_input: dict, key: str) -> date | None:
         # Its last day has no day after it to end at.
         raise ToolInputError(f"{key} is too far ahead: {value!r}")
     return day
+
+
+def day_argument(tool_input: dict, key: str) -> date | None:
+    """`date_argument` for a day whose week or peak hours are read from the
+    days before it, which the first month `date` can hold has too few of."""
+    day = date_argument(tool_input, key)
+    if day is not None and day < EARLIEST_SCORABLE_DAY:
+        raise ToolInputError(f"{key} is too far back: {tool_input[key]!r}")
+    return day
+
+
+def whole_argument(tool_input: dict, key: str, *, least: int, most: int) -> int | None:
+    """An optional whole number from `least` through `most`. One outside them
+    is refused: an answer cut to the limit would pass for the whole."""
+    value = tool_input.get(key)
+    if value is None:
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if not isinstance(value, int) or isinstance(value, bool) or not least <= value <= most:
+        raise ToolInputError(f"{key} must be a whole number from {least} to {most}, not {value!r}")
+    return value
+
+
+EARLIEST_YEAR, LATEST_YEAR = 1970, 2100
+
+
+def year_schema(description: str) -> dict[str, Any]:
+    return {
+        "type": "integer",
+        "minimum": EARLIEST_YEAR,
+        "maximum": LATEST_YEAR,
+        "description": f"{description} Default this year.",
+    }
+
+
+def year_argument(ctx: ToolContext, tool_input: dict) -> int:
+    """The calendar year asked about, this one when none is."""
+    year = whole_argument(tool_input, "year", least=EARLIEST_YEAR, most=LATEST_YEAR)
+    return ctx.today.year if year is None else year
+
+
+async def projects_called(ctx: ToolContext, wanted: str) -> list[Project]:
+    """The projects `wanted` names, an archived one only when no active
+    project has that name, or a ToolInputError when nothing does."""
+    found = named(ctx.projects, wanted) or named(await ctx.every_project(), wanted)
+    if not found:
+        raise ToolInputError(f"No project is called {wanted!r}; get_projects lists them")
+    return found
+
+
+async def project_argument(ctx: ToolContext, tool_input: dict) -> Project:
+    """The one project a tool is asked about. Two of one name are told apart
+    by id, which the refusal gives, rather than by guessing."""
+    wanted = text_argument(tool_input, "project_name")
+    if not wanted:
+        raise ToolInputError("project_name is required")
+    found = await projects_called(ctx, wanted)
+    if len(found) > 1:
+        ids = ", ".join(p.id or "" for p in found)
+        raise ToolInputError(f"{len(found)} projects are called {wanted!r}; give one id: {ids}")
+    return found[0]
 
 
 # ── Figures and text ─────────────────────────────────────────────────

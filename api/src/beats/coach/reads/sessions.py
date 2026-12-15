@@ -26,8 +26,8 @@ from beats.coach.reads.base import (
     ToolContext,
     ToolInputError,
     date_argument,
-    named,
     one_line,
+    projects_called,
     quoted,
     text_argument,
     whole_minutes,
@@ -189,11 +189,7 @@ async def _get_beats(ctx: ToolContext, tool_input: dict) -> Answer:
     wanted = text_argument(tool_input, "project_name")
     # An archived project only when no other has the name, so an old one never
     # adds its hours to a new one's; its id still picks it.
-    projects = named(ctx.projects, wanted) if wanted else []
-    if wanted and not projects:
-        projects = named(await ctx.every_project(), wanted)
-    if wanted and not projects:
-        raise ToolInputError(f"No project is called {wanted!r}; get_projects lists them")
+    projects = await projects_called(ctx, wanted) if wanted else []
 
     since, until = utc_range(start, end, ctx.tz)
     search = BeatSearch(

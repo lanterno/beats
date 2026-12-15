@@ -42,7 +42,7 @@ src/beats/
 │   ├── employment.py    EmploymentService (extends OrganisationService): managed contracts, absence requests, timesheets with the frozen month and its lock, admin-entered time, teams and manager scope, the audit read (the admin's, and the member's own `/audit/me`), the record and compliance CSVs
 │   ├── holidays.py      The only importer of the `holidays` package: calendars, regions, and a contract's holiday set (`contract_calendar`, `contract_holidays`)
 │   ├── analytics.py     Heatmap, daily rhythm, untracked gaps
-│   ├── flow.py          Pure aggregation over the daemon's flow windows, for the coach
+│   ├── flow.py          Pure aggregation over the daemon's flow windows: the Insights page's average (the summary route and `get_focus`) and the coach's headline
 │   ├── intelligence/    Productivity score, digests, patterns, planning, focus,
 │   │                    health — one module each, plus a thin IntelligenceService
 │   ├── ports.py         Protocols the domain asks persistence for (narrow by design)
@@ -68,6 +68,7 @@ src/beats/
 │   ├── plan_migration.py Startup pass: weekly plans stored under a Sunday move to their Monday
 │   ├── organisations.py MongoOrganisationStore — the organisation's own collections, scoped by organisation, never by user_id
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
+│   ├── own_approvals.py MongoOwnApprovals — one person's own timesheets and absence requests over that store, the user bound where it is built, for the coach's tools
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
 │   ├── repositories.py  MongoStore, the serializers and the one-model repositories
 │   ├── project_repositories.py Beats, projects and the approved month's lock; MongoProjectRepository merges a member's assignments in
@@ -89,18 +90,18 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Fifty-four test files cover different layers; the full run takes about 30
+Seventy-one test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
-and what they shared went to four modules that are deliberately **not**
+and what suites share is in modules that are deliberately **not**
 `test_`-prefixed, so pytest does not collect them and no suite imports
-another: `src/api_helpers.py`, `src/organisation_helpers.py`,
+another: `src/api_helpers.py`, `src/organisation_helpers.py`, `src/mcp_helpers.py`,
 `src/beats/domain_fakes.py`, `src/beats/coach_fakes.py` and
 `src/beats/auth_fakes.py`. Add a shared fixture there, never to a sibling
 suite.
 
-- **`src/test_api.py` and `src/test_api_*.py`** — HTTP integration tests against real MongoDB (testcontainers), one file per router area: projects, contracts, the ledger and what the project page reads off it, billing, report links (`test_api_reports.py` — the public read with no Authorization header, and the four assertions that a link cannot reach another client, a personal project, an internal id or a running timer), beats and the timer, the coach, intelligence, export and backup, accounts and auth, devices, signals, the daemon's suggestions, integrations, SSO, and the MCP server with its tokens (`test_api_mcp.py`: the wall both ways, the protocol over HTTP, every tool's figures against its schema on both protocol revisions, the session lists' pages and days, the account's ceiling and the `Origin` check). `test_api.py` itself keeps what belongs to no one router: the error envelope, what a stop names, the idempotency replay, two accounts' isolation.
+- **`src/test_api.py` and `src/test_api_*.py`** — HTTP integration tests against real MongoDB (testcontainers), one file per router area: projects, contracts, the ledger and what the project page reads off it, billing, report links (`test_api_reports.py` — the public read with no Authorization header, and the four assertions that a link cannot reach another client, a personal project, an internal id or a running timer), beats and the timer, the coach, intelligence, export and backup, accounts and auth, devices, signals, the daemon's suggestions, integrations, SSO, and the MCP server with its tokens (`test_api_mcp.py`: the wall both ways, the protocol over HTTP, every tool's figures against its schema on both protocol revisions, the session lists' pages and days, the account's ceiling and the `Origin` check; `test_api_mcp_reads.py`: single tools against the page's own route, and the wall round a member's approvals; `mcp_helpers.py` is what they share). `test_api.py` itself keeps what belongs to no one router: the error envelope, what a stop names, the idempotency replay, two accounts' isolation.
 - **`src/test_account_controls.py`** — account controls over HTTP (docs/account-controls.md): suspension on both credential branches and at the pairing and report-link doors, sign-out everywhere against `auth_time`, the two last-seen stamps, and the per-account limits; then the platform's controls at the doors they guard, each pause and its expiry (`TestPlatformControlsAPI`), and the sign-up network signal with its slow-downs (`TestSignupNetworks`). Shares `test_api.py`'s harness and billing helpers; the SSO door's suspension test stays with `TestSSOAPI`.
 - **`src/test_operator.py`** — the operator deployment's contract (docs/backoffice.md): the fresh-interpreter isolation pins (no `beats.settings` in the operator root; no operator router in `server`), the allowlist and Origin lines, **the wall** (a sentinel in every right-column thing, grepped out of every page), the IAP verifier with a test that fails each of Google's checks on purpose, and Capacity's coach cost kept to recent days, newest first, with what the cache saved at each model's rates. The operator env and the `operator_client` fixture are `conftest.py`'s.
 - **`src/test_operator_commands.py`** — the commands and the job queue: the runner's gates (confirmation, role, 404 at queue time for a mistyped subject), the organisation acts behind `ORGANISATION_HAS_OWNER`, and the erasure window's consistency rules (one queued job per subject, no unsuspend around it, a failed queueing leaves nothing standing, the sweep spares the operator's own records, the erasure closes the request that asked for it).
@@ -123,7 +124,7 @@ suite.
 - **`src/beats/test_billing_budgets.py`** — the billing budget arithmetic on fixed dates: a run across a month boundary summed month by month (2.02 h, not 2.01), the monthly reading equal to the month report, project beside client scope, overrides, a late beat in Berlin, the integer thresholds and the floored percent, unpriced hours under a money budget, an upcoming total, a running timer's crossing instants (a rate change at midnight, an override of false, two timers, a DST night), every projection guard and the 28-day window, and the model's unit, period and warning rules.
 - **`src/beats/test_vacation.py`** — the vacation arithmetic on fixed dates: the opening on a contract started years before it, each carry-over rule, the end year's pro-rating and rounding, which days cost leave.
 - **`src/beats/test_migration.py`** — the startup passes: the one that gives every project a `kind` and derives a day job's contract from its goal history, the one that then clears the personal goal the contract replaced, the one that moves weekly plans stored under a Sunday to their Monday, and the one that gives pairing codes stored with string dates the BSON dates their TTL index expires.
-- **`src/beats/test_coach*.py`** — the coach against scripted Anthropic responses, by surface: usage and cost (`test_coach.py`), the gateway in the round, briefs, memory, the chat loop, the tool dispatch, the context builders and the day context — over `coach_fakes.py`; and `test_coach_nudges.py`, the nudges' rules at their boundaries (Wednesday, the last day, each threshold, DST, the timezone deciding today, 21:59 against 22:00) and the gather step over in-memory reads.
+- **`src/beats/test_coach*.py`** — the coach against scripted Anthropic responses, by surface: usage and cost (`test_coach.py`), the gateway in the round, briefs, memory, the chat loop, the tool dispatch (`test_coach_tools.py`) and the tools over weeks, days off, focus and approvals (`test_coach_reads.py`), the context builders and the day context — over `coach_fakes.py`; and `test_coach_nudges.py`, the nudges' rules at their boundaries (Wednesday, the last day, each threshold, DST, the timezone deciding today, 21:59 against 22:00) and the gather step over in-memory reads.
 - **`src/beats/test_auth.py`** — the session manager (`auth_time` included), token revocation and the challenge slots.
 - **`src/beats/test_webauthn.py`** — `WebAuthnManager`, the second passkey on a signed-in account, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.

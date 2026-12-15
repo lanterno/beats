@@ -21,7 +21,7 @@ from beats.coach.pricing import MODEL_PRICING
 from beats.coach.repos import (
     CoachRepos,
 )
-from beats.domain.ports import BeatPage
+from beats.domain.ports import BeatPage, OwnApprovals
 
 
 def _async_db():
@@ -232,6 +232,27 @@ class _FakeFlowRepoForCoach:
         return [w for w in self._windows if start <= w.window_start <= end]
 
 
+class _FakePlansForCoach:
+    """The plans given, by their Monday."""
+
+    def __init__(self, plans):
+        self._plans = {plan.week_of: plan for plan in plans}
+
+    async def get_by_week(self, week_of):
+        return self._plans.get(week_of)
+
+
+class _FakeApprovalsForCoach:
+    """What the person sent in, as given; nothing and no organisation unless
+    it is."""
+
+    def __init__(self, own):
+        self._own = own
+
+    async def recent(self, limit):
+        return self._own
+
+
 # The contract service's clock in these tests: Thursday 28 May 2026, noon in
 # Zürich. The week is Monday 25 May, Pentecost Monday in CH-ZH.
 ZURICH = ZoneInfo("Europe/Zurich")
@@ -248,6 +269,8 @@ def _fake_coach_repos(
     absences=None,
     adjustments=None,
     contracts=None,
+    plans=None,
+    approvals=None,
 ) -> CoachRepos:
     """The real CoachRepos, holding in-memory repositories.
 
@@ -275,6 +298,8 @@ def _fake_coach_repos(
             adjustment_repo=_FakeAdjustmentStoreForCoach(adjustments or []),
             now=lambda tz: CONTRACT_NOW.astimezone(tz),
         ),
+        plans=_FakePlansForCoach(plans or []),
+        approvals=_FakeApprovalsForCoach(approvals or OwnApprovals([], [], False, [], False)),
     )
 
 
@@ -330,6 +355,8 @@ def _contract_job(
     ended_on=None,
     company=(),
     objective=False,
+    vacation=None,
+    not_given=(),
 ):
     from beats.domain.models import (
         CompanyHoliday,
@@ -355,5 +382,7 @@ def _contract_job(
         opening_balance_hours=opening,
         ended_on=ended_on,
         company_holidays=[CompanyHoliday(date=day, name=name) for day, name in company],
+        holidays_not_given=list(not_given),
+        vacation=vacation,
     )
     return Project(id="job", name="Acme", kind=ProjectKind.DAY_JOB, contract=contract)

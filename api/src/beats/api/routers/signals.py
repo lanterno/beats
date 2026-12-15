@@ -18,6 +18,7 @@ from beats.api.dependencies import (
 )
 from beats.api.rate_limits import account_key, signals_writes_limit, signals_writes_off
 from beats.api.routers.auth import limiter
+from beats.domain.flow import flow_figures
 from beats.domain.models import FlowWindow, PendingSuggestion, Project, SignalSummary
 
 router = APIRouter(prefix="/api/signals", tags=["signals"])
@@ -336,7 +337,8 @@ async def summarize_flow_windows(
         bundle_id=bundle_id,
     )
 
-    if not windows:
+    figures = flow_figures(windows)
+    if figures is None:
         return FlowWindowSummaryResponse(
             count=0,
             avg=0.0,
@@ -347,14 +349,11 @@ async def summarize_flow_windows(
             top_bundle=None,
         )
 
-    total = sum(w.flow_score for w in windows)
-    peak_window = max(windows, key=lambda w: w.flow_score)
-
     return FlowWindowSummaryResponse(
-        count=len(windows),
-        avg=total / len(windows),
-        peak=peak_window.flow_score,
-        peak_at=peak_window.window_start,
+        count=figures.count,
+        avg=figures.avg,
+        peak=figures.peak,
+        peak_at=figures.peak_at,
         top_repo=_top_bucket(windows, lambda w: w.editor_repo or ""),
         top_language=_top_bucket(windows, lambda w: w.editor_language or ""),
         top_bundle=_top_bucket(windows, lambda w: w.dominant_bundle_id or ""),

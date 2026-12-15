@@ -72,6 +72,7 @@ from beats.domain.models_contracts import (
     ProjectKind,
     ScheduleType,
     VacationEntitlement,
+    VacationStanding,
     VacationYear,
 )
 from beats.domain.models_organisations import (
@@ -898,6 +899,7 @@ __all__ = [
     "User",
     "UserInsights",
     "VacationEntitlement",
+    "VacationStanding",
     "VacationYear",
     "Webhook",
     "WeekStart",

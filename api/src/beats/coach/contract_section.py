@@ -42,6 +42,11 @@ and `_hours` is `hours1` (…/model/weekDates.ts). The label's percentage is
 a sixth, kept beside `fmt_contract_goal` in repos.py: `fmt_percent` is
 `toPercent` (…/model/contract.ts).
 
+The tools that read more of a contract when asked (a run of weeks, a year's
+days off, the vacation left: coach/reads/weeks.py and days_off.py) word a day
+off and a balance with the functions here, so a company holiday's name and a
+day off's type and note stay out of those too.
+
 Another week can still reach the prompt from outside this module: the
 user context's rated briefs (feedback.py) each carry their opening
 sentence, which can repeat what that day's brief said of its own week.
@@ -123,11 +128,15 @@ class BySunday(BaseModel):
 
 
 class DayOff(BaseModel):
-    """A day this week on which the contract expects less, or nothing."""
+    """A day on which the contract expects less, or nothing."""
 
     date: date_type
     weekday: str
     reason: str
+
+    @classmethod
+    def of(cls, day: date_type, reason: str) -> DayOff:
+        return cls(date=day, weekday=_WEEKDAYS[day.weekday()], reason=reason)
 
 
 class ContractStanding(BaseModel):
@@ -215,26 +224,43 @@ def _is_first_week(contract: Contract, today: date) -> bool:
     return contract.starts_on <= today < contract.starts_on + timedelta(days=7)
 
 
+def holiday_words(name: str, *, company: bool) -> str:
+    """A holiday in the words that may leave Beats: the employer's own only
+    by what it is, its name being the user's words."""
+    return "company holiday" if company else f"public holiday ({name})"
+
+
+def absence_words(*, half_day: bool) -> str:
+    """A day off in the words that may leave Beats, whatever its type."""
+    return "half day off" if half_day else "day off"
+
+
+def company_holidays(contract: Contract, first: date, last: date) -> set[date]:
+    """The days off from `first` through `last` that came from the employer's
+    own list."""
+    return {
+        holiday.date
+        for holiday in contract_calendar(contract, first, last)
+        if holiday.source is HolidaySource.COMPANY
+    }
+
+
 def _day_off(day: ContractDay, company_days: set[date]) -> str | None:
-    """Why a day owed less, in the words that may leave Beats; the holiday
-    wins over an absence on the same day, as `expected_on` decides."""
+    """Why a day owed less; the holiday wins over an absence on the same day,
+    as `expected_on` decides."""
     if day.holiday is not None:
-        return "company holiday" if day.date in company_days else f"public holiday ({day.holiday})"
+        return holiday_words(day.holiday, company=day.date in company_days)
     if day.absence is not None:
-        return "half day off" if day.absence.half_day else "day off"
+        return absence_words(half_day=day.absence.half_day)
     return None
 
 
-def _shortened(contract: Contract, day: ContractDay) -> bool:
+def could_shorten(contract: Contract, day: date) -> bool:
     """Whether a holiday or an absence on `day` could have cost the week
     anything: a weekday inside the contract's dates, under a term that owes
     hours. A Saturday holiday, or a vacation before the contract began, owed
     nothing to start with and says nothing the coach needs."""
-    return (
-        day.date.weekday() < 5
-        and within_contract(contract, day.date)
-        and owes(term_on(contract, day.date))
-    )
+    return day.weekday() < 5 and within_contract(contract, day) and owes(term_on(contract, day))
 
 
 def contract_standing(
@@ -298,18 +324,11 @@ def contract_standing(
         standing.left_this_week_hours = max(0.0, week.remaining)
         standing.over_this_week_hours = max(0.0, -week.remaining)
         standing.counts_only_the_contracts_days = counts_its_days_only(contract, week.week_of)
-        # Which of this week's days off came from the employer's own list:
-        # their names are the user's words, so only the fact is sent.
-        company_days = {
-            holiday.date
-            for holiday in contract_calendar(contract, week.week_of, sunday)
-            if holiday.source is HolidaySource.COMPANY
-        }
+        company_days = company_holidays(contract, week.week_of, sunday)
         for day in week.days:
-            reason = _day_off(day, company_days) if _shortened(contract, day) else None
+            reason = _day_off(day, company_days) if could_shorten(contract, day.date) else None
             if reason is not None:
-                weekday = _WEEKDAYS[day.date.weekday()]
-                standing.days_off.append(DayOff(date=day.date, weekday=weekday, reason=reason))
+                standing.days_off.append(DayOff.of(day.date, reason))
 
     if has_balance:
         today_day = next((day for day in week.days if day.date == today), None)

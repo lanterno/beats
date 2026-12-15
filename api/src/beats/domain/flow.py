@@ -1,17 +1,47 @@
 """Pure aggregation helpers for the ambient daemon's flow-window signals.
 
-Mirrors the reduction behind `GET /api/signals/flow-windows/summary` so the
-coach can render a "you flowed best on X" headline without an HTTP round-trip.
+Two readings of one slice. `flow_figures` is the Insights page's, over every
+window, a distraction's 0 included: `GET /api/signals/flow-windows/summary`
+and the assistants' `get_focus` both answer with it. `summarize_flow` is the
+headline in the coach's context, over focused time alone.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from beats.domain.models import FlowWindow
+
+
+@dataclass(frozen=True, slots=True)
+class FlowFigures:
+    """A slice of flow windows as the Insights page averages it."""
+
+    count: int
+    avg: float
+    peak: float
+    peak_at: datetime
+    distractions: int
+    """Of `count`: the drift events the daemon posts with a score of 0."""
+
+
+def flow_figures(windows: Sequence[FlowWindow]) -> FlowFigures | None:
+    """Every window of the slice counted, or None for an empty one. Of two
+    equal peaks the first."""
+    if not windows:
+        return None
+    peak = max(windows, key=lambda w: w.flow_score)
+    return FlowFigures(
+        count=len(windows),
+        avg=sum(w.flow_score for w in windows) / len(windows),
+        peak=peak.flow_score,
+        peak_at=peak.window_start,
+        distractions=sum(1 for w in windows if w.dominant_category == "drift"),
+    )
 
 
 def _repo_basename(repo: str) -> str:

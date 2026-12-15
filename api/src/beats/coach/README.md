@@ -30,8 +30,10 @@ coach/
 ├── chat.py             handle_chat_turn — the streaming tool-use loop
 ├── tools.py            the tool registry (one Tool each, with its doors) + execute_tool
 ├── reads/              the tools' handlers: projects.py (and the week),
-│                        sessions.py (and today), insights.py; base.py is what
-│                        every tool is made of
+│                        sessions.py (and today), insights.py, weeks.py (the
+│                        ledger and the plan), days_off.py (and vacation),
+│                        focus.py, approvals.py; base.py is what every tool is
+│                        made of
 └── README.md           ← you are here
 ```
 
@@ -44,7 +46,7 @@ coach/
 - **Uncached.** The section is in the day context, never in `build_user_context`: the figures move with every session and are the request timezone's, and putting them in message 0 would break the prompt cache on every turn.
 - **Labelled as the goal line is.** The week's line names the term in force on its Monday, as `goal_term` does, so a mid-week term change does not put a second percentage beside the goal line's. On a week the contract starts inside it names the term of the contract's first day instead, where the goal line, which reads Monday only, does not yet carry the contract. Both print the percentage with `fmt_percent` (`repos.py`), the twin of the SPA's `toPercent`: to the hundredth, as the page shows it, so 87.5% is never "88%". The goal line and `get_projects` print the term's weekly hours with `fmt_hours` beside it, the twin of `termHoursPerWeek` and `formatHours`, so 68.75% of 42 h is 28.88h, never 28.875h. A change to either side of a twin is made in both.
 - **Projection, not the bare balance.** The balance counts today's hours but charges today's expected hours only tomorrow, so it reads high all day. `_by_sunday` is the twin of `projection()` in the SPA's `standing.ts`, and `COACH_PERSONA` tells the coach to plan from "to go" and "by Sunday". In the contract's first seven days the page shows "First week under the contract." and no projection, and so does the section (`_is_first_week`, the twin of `isFirstWeek`), but for the contract's last day, when both give the projection: it is where the contract closes. A change to any twin is made in both.
-- **What leaves Beats** is what `PRIVACY.md` lists. A public holiday goes by its name (which can name the region: "Augsburg Peace Festival"), a company holiday only as "company holiday", and a day off only as "day off" or "half day off". The end date is sent when it falls in this week. The running balance is sent, and with it the opening balance and the balance adjustments it sums, though neither as a figure of its own: on a contract's first day the balance is the opening balance. No country code is sent, though for some subdivisions (for example Augsburg or Yap) the code is the place name and the holiday's name contains it. The adjustments' dates, kinds and notes, other weeks' days and a contract that ended before this week are not sent by the section. Another week can come back another way: `build_user_context` carries the last 14 rated briefs (`feedback.py`), each with its opening sentence, and a brief that opened on a day off or a balance repeats it in every later prompt. `PRIVACY.md` lists that too.
+- **What leaves Beats** is what `PRIVACY.md` lists. A public holiday goes by its name (which can name the region: "Augsburg Peace Festival"), a company holiday only as "company holiday", and a day off only as "day off" or "half day off". The end date is sent when it falls in this week. The running balance is sent, and with it the opening balance and the balance adjustments it sums, though neither as a figure of its own: on a contract's first day the balance is the opening balance. No country code is sent, though for some subdivisions (for example Augsburg or Yap) the code is the place name and the holiday's name contains it. The adjustments' dates, kinds and notes, other weeks' days and a contract that ended before this week are not sent by the section; `get_ledger`, `get_days_off` and `get_vacation` give them when asked, an adjustment's note apart. Another week can come back another way: `build_user_context` carries the last 14 rated briefs (`feedback.py`), each with its opening sentence, and a brief that opened on a day off or a balance repeats it in every later prompt. `PRIVACY.md` lists that too.
 - **The page's figures, as the page shows them.** Expected, worked and what is left are the API's own `expected`, `worked` and `remaining`, each printed as the page's `hours1` prints it (`_hours`: one decimal, `toFixed` on the binary value), never read back off the other two. The page rounds each on its own, so 8.545 h of 40 reads 8.5 worked and 31.4 to go there, and the coach says the same rather than something that adds up; a brute-force test over whole seconds holds the two to the same tenth. Worked is the page's, the whole week's; on a week the contract starts or ends inside, what is left counts only the contract's days, and the line says "(the contract counts only its own days this week)".
 - **An ended contract is not live.** Once `ended_on` is before today nothing more counts, so a contract that ended earlier this week sends only "final balance: … (contract ended …)": no "to go", no today line, no projection, as the project page shows it. The last day stays live, here as on the page, since its hours still count and its expectation is charged the next morning; its projection is where the contract closes. The page reads the end with `balanceIsFinal`, the twin of the section's `ended_on < today`.
 - Best-effort, like the calendar and biometric sections: a failing read drops the section, not the brief. Within the calendar's, an event whose time does not parse drops that event alone, and the five events shown are the first five that read.
@@ -165,7 +167,7 @@ Every `gateway.complete()` / `stream()` call carries a `purpose` tag persisted o
 
 ## Tools
 
-The chat coach can call eight tools via Anthropic's tool-use API. Each is a small async function over the user's repos:
+The chat coach can call these tools via Anthropic's tool-use API. Each is a small async function over the user's repos:
 
 | Name | Purpose |
 |------|---------|
@@ -177,8 +179,14 @@ The chat coach can call eight tools via Anthropic's tool-use API. Each is a smal
 | `get_week` | This week for each active project, optionally one by name: the ledger's hours (a running timer included) against the goal the project page uses — on a day job the contract's expectation after holidays and days off — then the day context's contract section for the day jobs |
 | `get_today` | The running timer (project, start, how long), today's finished sessions by the local day each started on, and the totals per project and in all; a timer started yesterday is reported and left out of today's totals |
 | `get_nudges` | What `gather_nudges` answers now (`nudges.py`): the same rules and words the devices raise as notifications |
+| `get_ledger` | One project's last weeks (default 8, at most 26) as the project page's ledger has them, with the days off and adjustments behind each, and today's balance with its terms |
+| `get_plan` | One week's plan, named by any date in it, against the hours worked, with the hours on projects not planned |
+| `get_vacation` | A day job's vacation entitlement for a calendar year, in days: given, carried in, taken, planned, left |
+| `get_days_off` | A day job's holidays and booked days off for a calendar year, and the public holidays the employer does not give |
+| `get_focus` | The daemon's flow and the sessions' focus scores, for a day or a week by day; says so when the daemon sent nothing |
+| `get_approvals` | The person's own timesheets and requests for days off in their organisations, the latest twelve of each |
 
-An argument a tool cannot read becomes `"Error: <msg>"` in the `tool_result` SSE event, and any other exception a fixed sentence, its own text kept in the log — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. All eight tools are read-only over the repos.
+An argument a tool cannot read becomes `"Error: <msg>"` in the `tool_result` SSE event, and any other exception a fixed sentence, its own text kept in the log — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. Every tool is read-only over the repos.
 
 Each tool is one `Tool` (`reads/base.py`), defined beside its handler in `reads/` and listed in `tools.py`: name, title, description, input schema, the model of its figures, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server (docs/mcp.md). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool is on both doors today. `execute_tool` takes `now`, the instant the handlers read as today (the clock's unless given), so a test fixes it beside the contract service's clock.
 
@@ -228,6 +236,6 @@ Constants (in source):
 ## Conventions
 
 - **No raw Anthropic calls outside `gateway.py`.** Every LLM call goes through `complete()` or `stream()` so caching, cost, retries, and budget enforcement are consistent. Adding a new coach feature means adding a `purpose` tag, not bypassing the gateway.
-- **No tool with side effects on user data.** All eight tools are read-only over the repos. A tool that mutated state would need to plumb through the API's auth/idempotency middleware, not the coach loop.
+- **No tool with side effects on user data.** Every tool is read-only over the repos. A tool that mutated state would need to plumb through the API's auth/idempotency middleware, not the coach loop.
 - **Markdown out, structured JSON for tool_use only.** Coach text replies are Markdown so the UI can render rich formatting. Tool inputs and outputs use the typed Anthropic tool-use protocol; the schemas in `TOOL_SCHEMAS` are the contract.
 - **`purpose` tag on every call.** Distinguishes the cost buckets in the dashboard. New coach surfaces should pick a unique purpose value rather than reusing an existing one.

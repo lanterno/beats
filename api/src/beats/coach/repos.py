@@ -19,18 +19,22 @@ from beats.domain.ports import (
     CoachContractReader,
     FlowWindowReader,
     NudgeContractReader,
+    OwnApprovalsReader,
     ProjectLister,
     RunningBeatReader,
+    WeeklyPlanReader,
 )
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
     MongoAdjustmentRepository,
 )
 from beats.infrastructure.database import Database
+from beats.infrastructure.own_approvals import MongoOwnApprovals
 from beats.infrastructure.project_repositories import (
     MongoBeatRepository,
     project_repository_for,
 )
+from beats.infrastructure.repositories import MongoWeeklyPlanRepository
 from beats.infrastructure.signal_repositories import MongoFlowWindowRepository
 
 # Collection names — single source of truth for all coach Mongo collections.
@@ -46,9 +50,10 @@ class CoachRepos:
 
     Each field names only what the coach reads: the project list, completed
     beats (directly, a page at a time, and again through IntelligenceService), the open beat,
-    flow windows, and of the project page its ledger's week, each day job's
-    current week and, through IntelligenceService, a week's adjusted
-    expectation. Typed by
+    flow windows, of the project page its ledger, each day job's current week
+    and year of days off and, through IntelligenceService, a week's adjusted
+    expectation, the week's plan, and the person's own months and requests
+    in their organisations. Typed by
     protocol rather than by the Mongo classes that satisfy it, so the coach has
     no business knowing where the data lives and the tests' in-memory fakes are
     as valid here as the real thing.
@@ -61,6 +66,8 @@ class CoachRepos:
     timer: RunningBeatReader
     flow: FlowWindowReader
     contracts: CoachContractReader
+    plans: WeeklyPlanReader
+    approvals: OwnApprovalsReader
 
 
 def fmt_minutes(minutes: float) -> str:
@@ -114,8 +121,9 @@ async def build_repos(user_id: str) -> CoachRepos:
     """Build user-scoped repositories for the coach."""
     db = Database.get_db()
     # With the member's organisation projects merged in, as every read the
-    # person makes: the coach is the member's, and names their day job. It
-    # is given no organisation port — nothing here reads another member.
+    # person makes: the coach is the member's, and names their day job. Of an
+    # organisation it is given the person's own approvals, bound to them
+    # here, and no port that could read another member.
     projects = project_repository_for(db, user_id)
     beats = MongoBeatRepository(db.timeLogs, user_id=user_id)
     return CoachRepos(
@@ -129,6 +137,8 @@ async def build_repos(user_id: str) -> CoachRepos:
             absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id),
             adjustment_repo=MongoAdjustmentRepository(db.balance_adjustments, user_id=user_id),
         ),
+        plans=MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id),
+        approvals=MongoOwnApprovals(db, user_id),
     )
 
 
