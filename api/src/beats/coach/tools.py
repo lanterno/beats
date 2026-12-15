@@ -37,6 +37,7 @@ __all__ = [
     "ToolInputError",
     "answer_tool",
     "execute_tool",
+    "tool_context",
     "tool_schemas",
     "tools_for",
 ]
@@ -78,6 +79,23 @@ TOOL_SCHEMAS: list[dict[str, Any]] = tool_schemas("pete")
 """What the chat loop sends as `tools`."""
 
 
+async def tool_context(
+    user_id: str,
+    *,
+    repos: CoachRepos | None = None,
+    projects: list | None = None,
+    tz: ZoneInfo = UTC_TZ,
+    now: datetime | None = None,
+) -> ToolContext:
+    """What one read of the person's data runs in, a tool's or a resource's
+    (coach/resources.py): their repositories, projects and clock."""
+    if repos is None:
+        repos = await build_repos(user_id)
+    if projects is None:
+        projects = await repos.project.list()
+    return ToolContext(repos, projects, tz, now or datetime.now(UTC))
+
+
 async def answer_tool(
     user_id: str,
     tool_name: str,
@@ -98,12 +116,7 @@ async def answer_tool(
 
     A tool the door does not offer answers as an unknown one, so neither
     door can reach a tool by naming it."""
-    if repos is None:
-        repos = await build_repos(user_id)
-    if projects is None:
-        projects = await repos.project.list()
-    ctx = ToolContext(repos, projects, tz, now or datetime.now(UTC))
-
+    ctx = await tool_context(user_id, repos=repos, projects=projects, tz=tz, now=now)
     tool = _BY_NAME.get(tool_name)
     if tool is None or door not in tool.doors:
         return Answer(f"Unknown tool: {tool_name}", None)

@@ -48,6 +48,9 @@ class ProjectRef(BaseModel):
 class ProjectGoal(ProjectRef):
     """A project and what its week asks for."""
 
+    kind: Literal["day job", "freelance", "side project"] = Field(
+        description="Only a day job has a work contract, which may set no goal this week."
+    )
     archived: bool
     weekly_goal_hours: float | None = Field(
         description="Null without a goal. A contract's is its plain weekly hours, before "
@@ -66,6 +69,13 @@ class Projects(Reading):
     projects: list[ProjectGoal]
 
 
+_KIND: dict[ProjectKind, Literal["day job", "freelance", "side project"]] = {
+    ProjectKind.DAY_JOB: "day job",
+    ProjectKind.FREELANCE: "freelance",
+    ProjectKind.SIDE_PROJECT: "side project",
+}
+
+
 def _project_goal(project: Project, monday: date) -> ProjectGoal:
     """The goal the project page shows for the week. A governing term of 0
     hours is no goal, and hides the personal one."""
@@ -74,6 +84,7 @@ def _project_goal(project: Project, monday: date) -> ProjectGoal:
     return ProjectGoal(
         project_id=project.id or "",
         project_name=project.name,
+        kind=_KIND[project.kind],
         archived=project.archived,
         weekly_goal_hours=page_hours(hours) if hours else None,
         goal_type=goal_type.value if hours else None,
@@ -92,7 +103,8 @@ def _project_line(project: ProjectGoal) -> str:
             if project.contract
             else f" (goal: {project.weekly_goal_hours}h/wk {project.goal_type})"
         )
-    return f"- {project.project_name}{goal}{' [archived]' if project.archived else ''}"
+    archived = ", archived" if project.archived else ""
+    return f"- {project.project_name}{goal} [{project.kind}{archived}, id {project.project_id}]"
 
 
 async def _get_projects(ctx: ToolContext, tool_input: dict) -> Answer:
@@ -117,7 +129,7 @@ async def _get_projects(ctx: ToolContext, tool_input: dict) -> Answer:
 GET_PROJECTS = Tool(
     name="get_projects",
     title="Projects",
-    description="List the user's projects with weekly goals and status.",
+    description="List the user's projects with their kind, id, weekly goal and status.",
     input_schema={
         "type": "object",
         "properties": {

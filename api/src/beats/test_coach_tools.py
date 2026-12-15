@@ -132,6 +132,23 @@ class TestToolsDispatch:
         assert "Stale" in result
         assert "archived" in result
 
+    async def test_get_projects_tells_a_day_job_whose_contract_sets_no_goal(self):
+        """Nothing else in the row says it is one, and its timesheet is read
+        by this id, which the text gives as the figures do."""
+        job = _contract_job(objective=True)
+        answer = await tools_module.answer_tool(
+            "user-1",
+            "get_projects",
+            {},
+            repos=_fake_coach_repos(projects=[job]),
+            projects=[job],
+            tz=ZURICH,
+            now=CONTRACT_NOW,
+        )
+        (row,) = _figures(answer)["projects"]
+        assert (row["kind"], row["contract"]) == ("day job", None)
+        assert answer.text == "- Acme [day job, id job]"
+
     async def test_get_projects_empty_returns_friendly_text(self):
         repos = _fake_coach_repos(projects=[])
         result = await tools_module.execute_tool(
@@ -304,7 +321,7 @@ class TestToolsDispatch:
 
         assert answer.text.startswith("2026-03-01 09:00 | Harbour | 1h")
         assert _figures(answer)["sessions"][0]["project_name"] == "Harbour"
-        assert listed == "- Harbour [archived]"
+        assert listed == "- Harbour [side project, archived, id p1]"
 
     async def test_an_archived_project_never_joins_an_active_one_of_its_name(self):
         new, old = _project("p1", "Acme"), _project("p2", "Acme", archived=True)

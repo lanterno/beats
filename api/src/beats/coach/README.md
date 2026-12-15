@@ -34,6 +34,9 @@ coach/
 │                        ledger and the plan), days_off.py (and vacation),
 │                        focus.py, approvals.py; base.py is what every tool is
 │                        made of
+├── resources.py        what an outside assistant attaches over MCP (docs/mcp.md):
+│                        the week, a ledger, a month's timesheet; not Pete's
+├── assistant_prompts.py the MCP server's prompts; not Pete's
 └── README.md           ← you are here
 ```
 
@@ -171,7 +174,7 @@ The chat coach can call these tools via Anthropic's tool-use API. Each is a smal
 
 | Name | Purpose |
 |------|---------|
-| `get_projects` | Active project list with weekly goals — on a day job the contract governs, its hours and their origin (`contract, 80%`) — or the full list if `include_archived` |
+| `get_projects` | Active project list with each one's kind, id and weekly goal — on a day job the contract governs, its hours and their origin (`contract, 80%`) — or the full list if `include_archived` |
 | `get_beats` | Finished sessions in a date range (default last 7 days), optionally of one project by name or id, 50 a page |
 | `get_productivity_score` | Score 0-100 with consistency / goals / quality components |
 | `get_patterns` | Detected patterns (day patterns, peak hours, stale projects, session trends) |

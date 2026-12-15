@@ -13,6 +13,10 @@ lets only an MCP token through to this path, and stamps the account on
 `request.state`, which the SDK hands each handler as `ctx.request`. The
 request's `tz` query parameter, read here as every other route reads it,
 decides the person's days and weeks.
+
+Beside the tools are the resources a person attaches to a conversation
+(`coach/resources.py`) and the prompts a client offers as commands
+(`coach/assistant_prompts.py`). This module only speaks the protocol for them.
 """
 
 import contextlib
@@ -30,6 +34,7 @@ from mcp.server.caching import CacheHint
 from mcp.server.lowlevel.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.shared.exceptions import MCPError
+from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from starlette.types import Receive, Scope, Send
 
 from beats.api.dependencies import TimezoneDep
@@ -37,7 +42,15 @@ from beats.api.errors import envelope
 from beats.api.routers.auth import limiter
 from beats.auth.mcp_tokens import MCP_PATH
 from beats.brand import APP_NAME, ASSISTANT_NAME
-from beats.coach.tools import ToolInputError, answer_tool, tools_for
+from beats.coach.assistant_prompts import PROMPTS
+from beats.coach.resources import (
+    TEMPLATES,
+    ResourceNotFound,
+    ResourceUnreadable,
+    list_resources,
+    read_resource,
+)
+from beats.coach.tools import ToolInputError, answer_tool, tool_context, tools_for
 from beats.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -66,9 +79,17 @@ MCP_CALLS_PER_MINUTE_PER_ACCOUNT = "300/minute"
 at full tilt fit under it; ten tokens, or one leaked and one in a loop, do not
 add up to ten times the load on the database every account shares."""
 
-TOOLS_LIST_FRESH_MS = 5 * 60 * 1000
-"""How long a client may keep the list of tools. It changes only with a
-release, and five minutes after one is soon enough to offer a new tool."""
+SAME_FOR_EVERYONE = CacheHint(ttl_ms=5 * 60 * 1000, scope="public")
+"""What a client may do with the lists that every account is given the same:
+the tools, the resource templates and the prompts. They change only with a
+release, and five minutes after one is soon enough to offer something new."""
+
+COULD_NOT_ANSWER = f"{APP_NAME} could not answer that just now."
+"""All an assistant is told of a failure nobody expected; the log has the rest."""
+
+RESOURCE_NOT_FOUND = -32002
+"""The code for it through 2025-11-25. The revisions after retired it for
+INVALID_PARAMS."""
 
 
 def _version() -> str:
@@ -131,13 +152,103 @@ async def _call_tool(ctx: Any, params: types.CallToolRequestParams) -> types.Cal
         return _said(str(exc), is_error=True)
     except Exception:
         logger.exception("MCP tool %s failed", params.name)
-        return _said(f"{APP_NAME} could not answer that just now.", is_error=True)
+        return _said(COULD_NOT_ANSWER, is_error=True)
     if answer.data is None:
         return _said(answer.text, is_error=True)
     return types.CallToolResult(
         content=[types.TextContent(text=answer.text)],
         structured_content=answer.data.model_dump(mode="json"),
     )
+
+
+async def _list_resources(
+    ctx: Any, _params: types.PaginatedRequestParams | None
+) -> types.ListResourcesResult:
+    user_id, tz = _caller(ctx)
+    try:
+        listed = await list_resources(await tool_context(user_id, tz=tz))
+    except Exception:
+        logger.exception("MCP resources could not be listed")
+        raise MCPError(types.INTERNAL_ERROR, COULD_NOT_ANSWER) from None
+    return types.ListResourcesResult(
+        resources=[
+            types.Resource(
+                uri=one.uri,
+                name=one.name,
+                title=one.title,
+                description=one.resource.description,
+                mime_type=one.resource.mime_type,
+            )
+            for one in listed
+        ]
+    )
+
+
+async def _list_resource_templates(
+    _ctx: Any, _params: types.PaginatedRequestParams | None
+) -> types.ListResourceTemplatesResult:
+    return types.ListResourceTemplatesResult(
+        resource_templates=[
+            types.ResourceTemplate(
+                uri_template=template.uri,
+                name=template.name,
+                title=template.title,
+                description=f"{template.description} {template.parts}",
+                mime_type=template.mime_type,
+            )
+            for template in TEMPLATES
+        ]
+    )
+
+
+async def _read_resource(
+    ctx: Any, params: types.ReadResourceRequestParams
+) -> types.ReadResourceResult:
+    user_id, tz = _caller(ctx)
+    try:
+        resource, text = await read_resource(await tool_context(user_id, tz=tz), params.uri)
+    except ResourceNotFound:
+        # One sentence for every way to miss, so it does not say whether
+        # somebody else has a project of that id.
+        modern = ctx.protocol_version in MODERN_PROTOCOL_VERSIONS
+        raise MCPError(
+            types.INVALID_PARAMS if modern else RESOURCE_NOT_FOUND,
+            "Resource not found. The lists of resources and templates say what there is.",
+            {"uri": params.uri},
+        ) from None
+    except ResourceUnreadable as exc:
+        raise MCPError(types.INTERNAL_ERROR, str(exc)) from None
+    except Exception:
+        logger.exception("MCP resource %r failed", params.uri)
+        raise MCPError(types.INTERNAL_ERROR, COULD_NOT_ANSWER) from None
+    return types.ReadResourceResult(
+        contents=[
+            types.TextResourceContents(uri=params.uri, mime_type=resource.mime_type, text=text)
+        ]
+    )
+
+
+async def _list_prompts(
+    _ctx: Any, _params: types.PaginatedRequestParams | None
+) -> types.ListPromptsResult:
+    return types.ListPromptsResult(
+        prompts=[
+            types.Prompt(name=prompt.name, title=prompt.title, description=prompt.description)
+            for prompt in PROMPTS
+        ]
+    )
+
+
+async def _get_prompt(_ctx: Any, params: types.GetPromptRequestParams) -> types.GetPromptResult:
+    for prompt in PROMPTS:
+        if prompt.name == params.name:
+            return types.GetPromptResult(
+                description=prompt.description,
+                messages=[
+                    types.PromptMessage(role="user", content=types.TextContent(text=prompt.text))
+                ],
+            )
+    raise MCPError(types.INVALID_PARAMS, f"Unknown prompt: {params.name}")
 
 
 def build_server() -> Server[Any]:
@@ -150,9 +261,18 @@ def build_server() -> Server[Any]:
         website_url=settings.webauthn_origin,
         on_list_tools=_list_tools,
         on_call_tool=_call_tool,
-        # Public, since every account is offered the same tools. A call's
-        # answer carries no hint: it is the person's, and of this moment.
-        cache_hints={"tools/list": CacheHint(ttl_ms=TOOLS_LIST_FRESH_MS, scope="public")},
+        on_list_resources=_list_resources,
+        on_list_resource_templates=_list_resource_templates,
+        on_read_resource=_read_resource,
+        on_list_prompts=_list_prompts,
+        on_get_prompt=_get_prompt,
+        # The list of resources and what is read are the person's, and of this
+        # moment: given no hint, the SDK marks them private and stale at once.
+        cache_hints={
+            "tools/list": SAME_FOR_EVERYONE,
+            "resources/templates/list": SAME_FOR_EVERYONE,
+            "prompts/list": SAME_FOR_EVERYONE,
+        },
     )
 
 

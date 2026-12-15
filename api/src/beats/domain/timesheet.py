@@ -52,6 +52,9 @@ that day — a half day as ½.
 """
 
 import calendar
+import csv
+import io
+import re
 from collections.abc import Iterable, Mapping
 from datetime import date, timedelta
 from typing import NamedTuple
@@ -110,6 +113,18 @@ class Timesheet(NamedTuple):
     absence_days: float
     carried_forward: float | None  # the last row's balance_end
     days: list[TimesheetDay]
+
+
+MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+
+
+def first_of_month(value: object) -> date:
+    """'YYYY-MM' to the 1st of that month. Anything else — '2026-9', a full
+    date, '0000-01', which `date` refuses — is a ValueError."""
+    if not isinstance(value, str) or MONTH.fullmatch(value) is None:
+        msg = "month must be YYYY-MM"
+        raise ValueError(msg)
+    return date(int(value[:4]), int(value[5:]), 1)
 
 
 def month_end(month: date) -> date:
@@ -216,3 +231,70 @@ def assemble_timesheet(
         carried_forward=rows[-1].balance_end,
         days=rows,
     )
+
+
+_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_TIMESHEET_COLUMNS = [
+    "date",
+    "weekday",
+    "expected",
+    "worked",
+    "difference",
+    "holiday",
+    "absence",
+    "half_day",
+    "adjustment",
+    "adjusted",
+    "balance",
+]
+
+
+def _hours(value: float | None) -> str:
+    """Two fixed decimals, a blank for None. Adding 0.0 turns a rounded −0.0
+    into 0.00: a day worked exactly to contract would print −0.00."""
+    return "" if value is None else f"{value + 0.0:.2f}"
+
+
+def timesheet_csv(sheet: Timesheet, *, absence_word: str | None = None) -> str:
+    """The sheet as RFC 4180 CSV: comma-separated, dot decimals, CRLF line
+    ends, a header and no other metadata. A "brought forward" row first and a
+    "total" row last, its holiday and absence cells holding the month's
+    counts. Nothing in it is text the user typed: a holiday is the library's
+    name or "company holiday", an absence its type, or `absence_word` for a
+    reader whom the type is not for (docs/mcp.md)."""
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(_TIMESHEET_COLUMNS)
+    writer.writerow(["brought forward", *[""] * 9, _hours(sheet.brought_forward)])
+    for day in sheet.days:
+        writer.writerow(
+            [
+                day.date.isoformat(),
+                _WEEKDAYS[day.date.weekday()],
+                _hours(day.expected),
+                _hours(day.worked),
+                _hours(day.difference),
+                day.holiday or "",
+                (absence_word or day.absence.value) if day.absence is not None else "",
+                ("yes" if day.half_day else "no") if day.absence is not None else "",
+                day.adjustment.value if day.adjustment is not None else "",
+                _hours(day.adjusted),
+                _hours(day.balance_end),
+            ]
+        )
+    writer.writerow(
+        [
+            "total",
+            "",
+            _hours(sheet.expected),
+            _hours(sheet.worked),
+            _hours(sheet.difference),
+            str(sheet.holidays),
+            f"{sheet.absence_days:g}",
+            "",
+            "",
+            _hours(sheet.adjusted),
+            _hours(sheet.carried_forward),
+        ]
+    )
+    return out.getvalue()

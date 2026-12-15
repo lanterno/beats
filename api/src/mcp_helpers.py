@@ -2,7 +2,8 @@
 
 `test_api_mcp.py` holds the tokens, the wall and the protocol;
 `test_api_mcp_reads.py` holds single tools against the routes they answer
-for. Not `test_`-prefixed, so pytest does not collect it.
+for; `test_api_mcp_resources.py` holds the resources and the prompts. Not
+`test_`-prefixed, so pytest does not collect it.
 """
 
 ACCEPT = {"Accept": "application/json, text/event-stream"}

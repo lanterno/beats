@@ -1,8 +1,6 @@
 """Projects API router - thin controller for project operations."""
 
-import csv
 import http
-import io
 from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
@@ -43,7 +41,7 @@ from beats.domain.models import (
     VacationYear,
 )
 from beats.domain.services import keep_unsent_contract_fields
-from beats.domain.timesheet import Timesheet
+from beats.domain.timesheet import timesheet_csv
 
 router = APIRouter(
     prefix="/api/projects",
@@ -294,72 +292,6 @@ async def get_ledger(
     return await service.ledger(project_id, weeks, tz)
 
 
-_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-_TIMESHEET_COLUMNS = [
-    "date",
-    "weekday",
-    "expected",
-    "worked",
-    "difference",
-    "holiday",
-    "absence",
-    "half_day",
-    "adjustment",
-    "adjusted",
-    "balance",
-]
-
-
-def _hours(value: float | None) -> str:
-    """Two fixed decimals, a blank for None. Adding 0.0 turns a rounded −0.0
-    into 0.00: a day worked exactly to contract would print −0.00."""
-    return "" if value is None else f"{value + 0.0:.2f}"
-
-
-def _timesheet_csv(sheet: Timesheet) -> str:
-    """The sheet as RFC 4180 CSV: comma-separated, dot decimals, CRLF line
-    ends, a header and no other metadata. A "brought forward" row first and a
-    "total" row last, its holiday and absence cells holding the month's
-    counts. Nothing in it is text the user typed: a holiday is the library's
-    name or "company holiday", an absence its type."""
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(_TIMESHEET_COLUMNS)
-    writer.writerow(["brought forward", *[""] * 9, _hours(sheet.brought_forward)])
-    for day in sheet.days:
-        writer.writerow(
-            [
-                day.date.isoformat(),
-                _WEEKDAYS[day.date.weekday()],
-                _hours(day.expected),
-                _hours(day.worked),
-                _hours(day.difference),
-                day.holiday or "",
-                day.absence.value if day.absence is not None else "",
-                ("yes" if day.half_day else "no") if day.absence is not None else "",
-                day.adjustment.value if day.adjustment is not None else "",
-                _hours(day.adjusted),
-                _hours(day.balance_end),
-            ]
-        )
-    writer.writerow(
-        [
-            "total",
-            "",
-            _hours(sheet.expected),
-            _hours(sheet.worked),
-            _hours(sheet.difference),
-            str(sheet.holidays),
-            f"{sheet.absence_days:g}",
-            "",
-            "",
-            _hours(sheet.adjusted),
-            _hours(sheet.carried_forward),
-        ]
-    )
-    return out.getvalue()
-
-
 @router.get(
     "/{project_id}/timesheet.csv",
     response_class=Response,
@@ -388,7 +320,7 @@ async def get_timesheet_csv(
     contract (OUTSIDE_CONTRACT)."""
     sheet = await service.timesheet(project_id, month, tz)
     return Response(
-        content=_timesheet_csv(sheet),
+        content=timesheet_csv(sheet),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment"},
     )

@@ -56,6 +56,7 @@ from beats.domain.models import (
     VacationStanding,
     WeeklyPlan,
 )
+from beats.domain.timesheet import Timesheet
 
 
 class CompletedBeatReader(Protocol):
@@ -292,15 +293,27 @@ class DaysOffReader(Protocol):
     ) -> VacationStanding: ...
 
 
+class TimesheetReader(Protocol):
+    """A day job's month, a row per finished day, as the page's CSV holds it
+    (`ContractService.timesheet`)."""
+
+    async def timesheet(self, project_id: str, month: date, tz: ZoneInfo) -> Timesheet: ...
+
+
 class CoachContractReader(
-    ContractWeeksReader, WeekExpectationReader, LedgerReader, DaysOffReader, Protocol
+    ContractWeeksReader,
+    WeekExpectationReader,
+    LedgerReader,
+    DaysOffReader,
+    TimesheetReader,
+    Protocol,
 ):
     """What the coach reads of the project page: the current weeks for the
     day context, each week's adjusted expectation for the pattern tool,
     whose pacing and stale-project cards quote it as the Inbox's do, the
-    ledger's weeks for the week, ledger and nudge tools, and a year's days
-    off for theirs. `ContractService` is all four, and nothing here
-    writes."""
+    ledger's weeks for the week, ledger and nudge tools, a year's days off
+    for theirs, and a month's timesheet for an assistant that attaches one.
+    `ContractService` is all five, and nothing here writes."""
 
 
 class NudgeContractReader(ContractWeeksReader, LedgerReader, Protocol):
