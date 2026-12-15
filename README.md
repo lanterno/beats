@@ -179,6 +179,10 @@ just logs           # follow all three
 just backup <dir>   # mongodump into <dir>
 ```
 
+The host in `BEATS_ORIGIN` is also where an assistant such as Claude Code signs in, which
+needs it to be https or `localhost`; over plain http it takes a token from Settings
+([docs/mcp.md](docs/mcp.md#connecting-an-assistant)).
+
 **lifepete.com** runs on Google Cloud: the API on Cloud Run, built by Cloud Build with
 Terraform owning its config, and the SPA on Firebase Hosting, shipped from
 `.github/workflows/ui.yml`. That splits the SPA and API across two origins joined by
@@ -200,6 +204,7 @@ The [GitHub issues](https://github.com/lanterno/beats/issues) filed before
 | [Billing](docs/billing.md) | Clients a freelancer bills: rates and billable marks, the month's figures, billing budgets and the report links a client reads |
 | [Organisations](docs/organisations.md) | One account, one timeline, many employers: the four rules, the decisions, the data model, employment and scale |
 | [Pricing](docs/pricing.md) | What an organisation pays, decided against the vendors' own pages |
+| [MCP server](docs/mcp.md) | Your figures for an assistant you already use: how to connect one, what it reads, and what it may change |
 | [Data handling](DATA.md) | Every field stored, where, and how to get it back out |
 | [Privacy](PRIVACY.md) | What LifePete does with your data, in plain English |
 | [Architecture](ARCHITECTURE.md) | How the API, the web app and the wall clock are put together |

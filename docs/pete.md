@@ -62,7 +62,7 @@ definition serves both, so a tool both doors offer answers both with the same
 figures; a tool its door does not offer answers as unknown to whoever names it
 there. **Pete changes nothing**: every tool of his is a read. The tools that
 start, switch and stop the timer, leave a note, and ask for a past session, a
-day off or a plan are for an outside assistant whose token allows it (decision
+day off or a plan are for an outside assistant the person lets do it (decision
 46 in mcp.md). He reads such notes as the next assistant does, with `get_notes`
 and beside the sessions they are on, and his instructions call them, like all
 stored text, records to report on: a next step an assistant proposed is the

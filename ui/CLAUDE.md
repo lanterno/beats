@@ -12,9 +12,9 @@ client/
 │                  shell), session.ts (wires auth into the session port)
 ├── pages/         Route-level components — homepage, index, insights, coach,
 │                  plan, projects-index, project-details, clients, organisations,
-│                  assistant-request, settings, not-found
+│                  assistant-request, connect-assistant, settings, not-found
 ├── widgets/       Cross-page composite UI — sidebar (desktop) + mobile header
-├── features/      User interactions — timer, auth
+├── features/      User interactions — timer, auth, assistant-access
 ├── entities/      Business objects — project, absence, session, planning,
 │                  coach, intelligence, calendar, github, client, billing,
 │                  organisation, assistant-note, assistant-request
@@ -179,6 +179,28 @@ requests answers 404 on the list, which is none.
 
 No site may frame the app (`frame-ancestors 'none'` in `firebase.json` and in
 `nginx.conf`): a hidden frame could have somebody press Approve without seeing it.
+
+## Connecting an assistant
+
+An assistant that signs in sends the browser to `/connect-assistant`
+(`pages/connect-assistant`), the authorization endpoint the API names. The page passes its
+own query string to the API untouched and shows what the API read in it: the name the
+assistant gives itself, the site it comes from as large, where the browser goes next.
+Nothing is approved without the click, which counts only once the page has been in front
+for half a second (`useInView.ts`), two clicks send one request, and the browser then
+goes to the API's `redirect_to`, if it is https or this computer, in place of the page. The
+tab remembers the answer (`memory.ts`), so a reload or Back does not offer it again. A
+refusal the assistant must not be told stays on the page, in the API's words. Signed out,
+the address comes back whole through `returnTo.ts`, whichever door is used; an account with
+no passkey that has to sign in again finds its choices as it left them.
+
+The choices (which projects, what besides reading, how long) are `AccessChoices` in
+`features/assistant-access`, the same on that page and in Settings' token form, and both
+take the fresh sign-in of `useFreshSignIn` (`features/auth`). Settings → Assistants puts
+signing in first and folds the token behind it. Whether the API offers it, and the address
+to give out, come from `/.well-known/oauth-protected-resource/api/mcp`, read with a bare
+`fetch`: an older API answers 401 there, which through the API client would end the
+session. Without it the section shows the token alone. The list has both kinds.
 
 ## Clients and billing
 

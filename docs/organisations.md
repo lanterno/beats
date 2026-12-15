@@ -769,8 +769,8 @@ Three questions found re-reading the legal drafts against the code
     requests with the reason given for a decision. Never another member's,
     and never the record, whatever the member's role. The project is the
     organisation's and the member's alike, so the member decides what their
-    own assistant reads, and can limit its token to some projects and leave
-    the organisation's off it. A member can also let an assistant start and
+    own assistant reads, and can limit it to some projects and leave the
+    organisation's out. A member can also let an assistant start and
     stop their timer, on these projects as on their own: the entry is the
     member's like any other, under the same refusals, and only the member's own
     settings say that an assistant made the change (decision 51 in mcp.md).
@@ -784,6 +784,12 @@ Three questions found re-reading the legal drafts against the code
     contract the employer manages, where a day off is asked of the employer.
     That an assistant asked is the member's to know as well (decision 82 in
     mcp.md).
+    An organisation can offer LifePete to everyone in its own Claude plan: an
+    owner there adds the connector once, and each member signs in to their own
+    account and chooses what it may do, so no member reads another's hours.
+    LifePete is not told that it was added so. Added with a token instead, the
+    connector would give everyone the one person's hours (mcp.md, *Connecting an
+    assistant*).
     What the assistant reads goes to its provider under the member's account
     there, the names of the project and the organisation included. An
     organisation has to know this before it invites anyone, because nothing in

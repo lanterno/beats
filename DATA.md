@@ -28,7 +28,7 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   account, its suspension (`suspended_at`, `suspended_kind`, who suspended it
   and the operator's reason — shown to nobody); the moment you or the operator
   last signed the account out everywhere (`sessions_valid_after`, and
-  `assistants_valid_after` for its assistant tokens); and the
+  `assistants_valid_after` for its assistants); and the
   sign-ins a logout ended in about the last hour (`ended_sessions`: a random
   id per sign-in and when the entry lapses, nothing about the browser)
 - **Account limits** (`account_limits`): one document per account, only when
@@ -241,7 +241,7 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   pairing, created-at, whether it is revoked, and when it last authenticated
   (`last_seen`, written at most once a day)
 - **Wall clock pairing**: device id, pairing token, last heartbeat, favorites, weekly bars
-- **Assistant tokens** (`mcp_tokens`): for each token you make in Settings → Integrations for an
+- **Connected assistants** (`mcp_tokens`): for each token you make in Settings → Integrations for an
   outside assistant, the name you gave it, the SHA-256 of the token (never the token itself),
   when it was made, when the lifetime you chose for it ends (30 days, 90 or a year), the day it
   was last used (a date, written at most once a day), what it may do (`scopes`: `read`,
@@ -252,25 +252,37 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   one the operator's sign-out ended is deleted the next time it is presented or your list is
   read. A TTL index deletes it once its lifetime ends; one no assistant has used for 90 days
   stops working then, and is deleted the next time it is presented or your token list is read.
-- **What assistants changed** (`assistant_changes`): one document for each time an
-  outside assistant started, stopped or switched your timer or left a note, and for each
-  change it asked for that you approved: the token's id and the name it had then, what was
-  done (`timer.start`, `timer.stop`, `timer.switch`, `note.leave`, `session.log`,
-  `day_off.mark` or `plan.set`), the ids of the session and its project (of the project alone
-  for a note on one, for days off and for a plan, which has one document for each project it
-  set), on a switch those of the session it stopped too, and when; never what a note says. You
-  read the latest 50 in Settings, and nobody else is shown them: the session itself, an
-  organisation's record and its audit log say nothing of an assistant. Revoking the token
-  leaves them. 90 days, then deleted by a TTL index.
+  An assistant that signed in has a document here too, with the same fields, but for the hash,
+  which is no token's: its name is the one it gives itself, and beside it are `client_id`, the
+  https address where it describes itself, and `tz`, your timezone when you connected it, if
+  your browser sent one.
+- **What an assistant that signed in holds** (`oauth_tokens`): one document for each access
+  token (an hour) and each refresh token (until the access you gave ends), the SHA-256 of the
+  token as its id and never the token itself, with which of the two it is, the document above it
+  belongs to, your account id, what an access token may do, when it ends, for a refresh token
+  when it was used (`used_at`) and whether what it gave was presented since (`answered`), and the
+  hash of the refresh token it was given for (`given_for`). A TTL index deletes each at its end,
+  and all of them go with the document above.
+- **What assistants changed** (`assistant_changes`): one document for each time an outside
+  assistant started, stopped or switched your timer or left a note, and for each change it asked
+  for that you approved: the token's id and the name it had then, the site it comes from if it
+  signed in (`client_domain`), what was done (`timer.start`, `timer.stop`, `timer.switch`,
+  `note.leave`, `session.log`, `day_off.mark` or `plan.set`), the ids of the session and its
+  project (of the project alone for a note on one, for days off and for a plan, which has one
+  document for each project it set), on a switch those of the session it stopped too, and when;
+  never what a note says. You read the latest 50 in Settings, and nobody else is shown them: the
+  session itself, an organisation's record and its audit log say nothing of an assistant. Revoking
+  the token leaves them. 90 days, then deleted by a TTL index.
 - **What assistants ask you to approve** (`assistant_requests`): one document for each change to
   your hours an outside assistant asked for, if you let it ask: the token's id and the name it
-  had then, the project's id with the session's start and end, or the days off with their type
-  (vacation, sick or other) and whether they are half days, or the week with the hours planned
-  for each project, whether you approved or declined it and when, the ids of what your approval
-  wrote, when it was asked and when it lapses. It holds no text from the assistant. Only you are
-  shown it, in the app, and the assistant that asked is told what you decided. Once its token is
-  revoked or lapses, one still waiting is neither shown nor approved. It waits 24 hours, and a
-  TTL index deletes it two days after that, approved, declined or neither: three days in all.
+  had then, the site it comes from if it signed in (`client_domain`), the project's id with the
+  session's start and end, or the days off with their type (vacation, sick or other) and whether
+  they are half days, or the week with the hours planned for each project, whether you approved
+  or declined it and when, the ids of what your approval wrote, when it was asked and when it
+  lapses. It holds no text from the assistant. Only you are shown it, in the app, and the
+  assistant that asked is told what you decided. Once its token is revoked or lapses, one still
+  waiting is neither shown nor approved. It waits 24 hours, and a TTL index deletes it two days
+  after that, approved, declined or neither: three days in all.
 - **Assistants' notes** (`assistant_notes`): one document for each note an outside assistant
   left, if you let it: the token's id and the name it had then, the project's id, the
   session's if it is on one, `summary` (1,000 characters at most), `status` (`done`,
@@ -283,7 +295,9 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   the token leaves them.
 
 A folder's path or a repository's address that an assistant sends to ask which project it
-belongs to is compared with your projects' own and not stored.
+belongs to is compared with your projects' own and not stored. The document an assistant that
+signs in publishes about itself, which LifePete fetches to show you who is asking, is kept in
+the API's memory for five minutes and not stored; only its name and address are, as above.
 
 ### Short-lived records
 
@@ -296,6 +310,13 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 - **Single sign-on flows** (`sso_flows`): for each sign-in through a provider, a hash of its
   `state`, the provider, the nonce, the PKCE verifier and, when linking, the account that
   asked. Taken when the browser comes back; otherwise ten minutes.
+- **An assistant's sign-in codes** (`oauth_codes`): when you say yes to an assistant that signs
+  in, the SHA-256 of the code it is sent, your account id, the assistant's name and the address
+  where it describes itself, the address the code was sent to, its PKCE challenge, what you
+  chose (what it may do, the projects, how long), your timezone, when you said yes and, once
+  it is used, when, which connected assistant it became and whether it was presented again. The
+  code works for 60 seconds; the document goes ten minutes after that. A no, or a page left
+  without an answer, writes nothing.
 - **Pairing codes** (`pairing_codes`): the hash of a code shown once to pair a device, and
   your account id. Taken when used; otherwise five minutes.
 - **Sign-up network counts** (`signup_network_counts`): per hour, per network — the
@@ -316,7 +337,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 
 ## Retention
 
-Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, an assistant token at the end of its lifetime, what an assistant asked you to approve, three days after it asked, and the record of what assistants changed, after 90 days.
+Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, a connected assistant and what it holds at the end of the lifetime you chose, what an assistant asked you to approve, three days after it asked, and the record of what assistants changed, after 90 days.
 
 **One bounded exception, for an organisation's working-time record.** An
 organisation keeps the hours on its own projects for a retention period —
@@ -350,12 +371,12 @@ A day job with a contract also has a monthly timesheet,
 holds the hours worked and expected, the balance adjustment's kind and what it moved,
 the public holiday's name (a company holiday reads `company holiday`, not the name typed
 for it), the absence type and half-day flag (never the absence's note), and the balance.
-An outside assistant you made a token for can read the same sheet through `/api/mcp`, with
+An outside assistant you connected can read the same sheet through `/api/mcp`, with
 `day off` in place of the absence type.
 
 Plans, webhooks, signals, biometrics and coach history are in neither export; they stay in the
-database until deleted. Nor are assistant tokens, what assistants asked you to approve and what
-they changed, which expire as above.
+database until deleted. Nor are connected assistants, what assistants asked you to approve and
+what they changed, which expire as above.
 
 `POST /api/export/import` takes a `/full` file back, a `1.3` one from before assistants'
 notes were exported, a `1.2` one from before billing budgets were, a `1.1` one from before

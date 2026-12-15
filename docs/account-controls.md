@@ -11,7 +11,7 @@ the break-glass path beside them.
 Each act means one thing, and they deliberately do not overlap:
 
 - **a logout ends one sign-in** — the browser's own, on every instance;
-- **sign-out everywhere ends every sign-in** and every assistant token,
+- **sign-out everywhere ends every sign-in** and disconnects every assistant,
   unless the person keeps their assistants — devices stay paired;
 - **revoking ends one device** (`DeviceRegistration.revoked`, which predates
   this work);
@@ -48,6 +48,10 @@ Where it is refused:
   account, `POST /api/auth/sso/complete`, and the pairing exchange (a code
   made before the suspension must not mint a device token that starts working
   the moment the suspension lifts).
+- **An outside assistant**, at the MCP server by the middleware, and at
+  `/api/oauth/token` with OAuth's own `invalid_grant`. Nothing of it is deleted
+  and its refresh token is not spent, so it works again when the suspension
+  lifts ([mcp.md](mcp.md)).
 - **`/api/reports`**: a suspended account's report links answer that route's
   one 404. Suspension is for abuse, and a public link serving the account's
   data is the account acting.
@@ -79,43 +83,49 @@ read newer than the cut and outlive it for good. A session token without
 such a token's `iat` would let a tab that renews every 55 minutes outlive
 every sign-out.
 
-The person signs out everywhere themselves from Settings
-(`POST /api/account/sign-out-everywhere`, added 2026-12-15); the operator's
+The person signs out everywhere themselves from Settings (`POST
+/api/account/sign-out-everywhere`, added 2026-12-15); the operator's
 `account.sign_out_everywhere` and the script run the same rule
 (`AccountService.sign_out_everywhere`). Both end the caller's own session too,
-and both **revoke every assistant token** ([mcp.md](mcp.md)): a sign-out
-everywhere answers a lost device or a borrowed session, and a token minted by
-one would be among them. What an assistant had asked the person to approve goes
-with its token. Only the person may keep them, by ticking *Keep my assistants
-connected* (`keep_assistants`), which starts unticked; the operator's command,
-the answer to a taken-over account, never keeps them. Paired devices stay
-paired either way.
+and both **end every assistant's access** ([mcp.md](mcp.md)), by a pasted
+token or by having signed in: a sign-out everywhere answers a lost device or a
+borrowed session, and an assistant connected from one would be among them.
+What an assistant had asked the person to approve goes with its access. Only
+the person may keep them, by ticking *Keep my assistants connected*
+(`keep_assistants`), which starts unticked; the operator's command, the answer
+to a taken-over account, never keeps them. Paired devices stay paired either
+way.
 
-The tokens have a cut of their own, `assistants_valid_after`: one made at or
-before it is refused, and deleted when it is next presented or listed. Both
-cuts are one write to the account, so a sign-out is never half done, and the
-operator's needs no access to `mcp_tokens`, which its database role cannot
-write. A token being made as the sign-out lands is dated before the account
-is read, so the cut ends that one too.
+Assistants have a cut of their own, `assistants_valid_after`: a token made, or
+a sign-in approved, at or before it is refused, and deleted when it is next
+presented or listed. An assistant that signed in is refused a new pair of
+tokens too, and so is one whose code the person had approved and it had not
+yet exchanged. Both cuts are one write to the account, so a sign-out is never
+half done, and the operator's needs no access to `mcp_tokens` or
+`oauth_tokens`, which its database role cannot write. A token being made as
+the sign-out lands is dated before the account is read, so the cut ends that
+one too.
 
-The person's route also deletes the tokens, and answers how many, so they
-stop at once. The operator's stop within the cached lookup's 30 seconds, and
-so do the sessions, at once on the instance that took the request. The cut is
-compared in whole seconds, so a sign-in in the same second survives it; the
-person's route therefore also revokes the token it was called with, on the
-instance that took it.
+The person's route also deletes the tokens, and answers how many, so they stop
+at once. The operator's stop within the cached lookup's 30 seconds (a refresh
+reads the account past the cache, and is refused at once), and so do the
+sessions, at once on the instance that took the request. The cut is compared
+in whole seconds, so a sign-in in the same second survives it; the person's
+route therefore also revokes the token it was called with, on the instance
+that took it.
 
 ## Fresh sign-in
 
-Three routes hand out a credential that outlives the session asking for it,
+Four routes hand out a credential that outlives the session asking for it,
 and each takes a **sign-in from the last ten minutes**, not only a live
 session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token,
+letting an assistant in that signs in (`/api/oauth/authorization/approve`),
 adding a passkey (`/credentials/start`) and linking a single sign-on identity
 (`/sso/{provider}/link`). A session borrowed for a few minutes — a script
 injected into the page, a laptop left open — must not leave with a way in.
 They take the same proof because they would otherwise unlock each other: a
 stale session that could add its own passkey would use it for the fresh
-sign-in the token asks for. Freshness is `auth_time`, which a refresh copies,
+sign-in the others ask for. Freshness is `auth_time`, which a refresh copies,
 so a session kept alive is no fresher than its sign-in. An older one is
 refused with **403 `REAUTH_REQUIRED`**.
 
@@ -128,10 +138,10 @@ still good. The challenge is used once, whatever the outcome, and is kept in
 the instance's memory as a sign-in's is, so a check whose two calls reach two
 instances fails that way too and is simply tried again. An account with no passkey gets 409 `NO_PASSKEY` and signs in
 again through its provider, which is a fresh sign-in like any other. The SPA
-asks for the passkey and sends the refused call once more
-(`useFreshSignIn`, Settings).
+asks for the passkey and sends the refused call once more (`useFreshSignIn` in
+`features/auth`, for Settings and the page that connects an assistant).
 
-Each of the three also reads the account again past the cached lookup below:
+Each of the four also reads the account again past the cached lookup below:
 a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lanterno/lifepete",
+  "title": "LifePete",
+  "description": "Your tracked hours, goals, contract balance and timer, for the assistant you already use.",
+  "version": "0.3.0",
+  "websiteUrl": "https://lifepete.com",
+  "repository": {
+    "url": "https://github.com/lanterno/beats",
+    "source": "github",
+    "subfolder": "api"
+  },
+  "icons": [
+    {
+      "src": "https://lifepete.com/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": ["180x180"]
+    },
+    {
+      "src": "https://lifepete.com/pwa-512.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.lifepete.com/api/mcp"
+    }
+  ]
+}

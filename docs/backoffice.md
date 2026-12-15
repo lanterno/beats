@@ -23,7 +23,7 @@ The operator's job never requires reading what someone tracked.
 | Account id, email, created, the day last seen, state | Sessions, their times, their notes |
 | Counts: projects, sessions, devices, organisations | Project names, tags, absence notes |
 | Which integrations are connected | Any integration's token or fetched content |
-| Assistant tokens: when each was made, last used and expires | What one is called, its hash, what it may do, or what its assistant changed, asked to change or wrote down |
+| Assistants that get in, by a token or by signing in: when each was made, last used and expires | Which of the two it is, what it is called, the site it comes from, its hashes, what it may do, or what it changed, asked to change or wrote down |
 | Webhook destinations, by domain | A webhook's full URL, or what was sent to it |
 | Coach spend, tokens, model | Any coach conversation or memory |
 | Organisation name, settings, members, roles | Clients, rates, amounts, report contents |
@@ -38,8 +38,9 @@ that doesn't happen. **The wall test** (`api/src/test_operator.py`,
 sentinel is planted in every right-column thing — a session's note and its day
 decades back, a project's and a team's name, a tag, an absence note, a client's
 name and rate, a webhook URL's path, a coach message and a memory, an
-integration's token, an assistant token's name and hash, the record of what an
-assistant changed, what one asked the person to approve, the note one left, a
+integration's token, an assistant token's name and hash, the address, the time
+zone, the code and the tokens of an assistant that signed in, the record of what
+an assistant changed, what one asked the person to approve, the note one left, a
 biometric value, an audit entry's reason — and every operator response is
 searched for it, and for the words of that token's scopes, that change, that
 request's kind and that note's status, which cannot carry a sentinel.
@@ -144,7 +145,7 @@ either is the signal it was put in the wrong place.
 | Command | Runs | Confirmation | Delegates to |
 |---|---|---|---|
 | `account.suspend` / `unsuspend` | inline | the email / — | `AccountService` (docs/account-controls.md) |
-| `account.sign_out_everywhere` | inline | — | the same: `sessions_valid_after`, and `assistants_valid_after`, which ends every assistant token, with no option to keep them; the preview counts them, and nothing writes `mcp_tokens` |
+| `account.sign_out_everywhere` | inline | — | the same: `sessions_valid_after`, and `assistants_valid_after`, which ends every assistant's access, by a token or by signing in, with no option to keep them; the preview counts them, and nothing writes `mcp_tokens` or `oauth_tokens` |
 | `account.set_limits` / `clear_limits` | inline | — | the same: `account_limits`, the whole document at once |
 | `device.revoke` | inline | — | the device repository |
 | `control.set` / `control.clear` | inline | — | `MongoPlatformControlsStore` (§ Controls) |
@@ -623,14 +624,14 @@ cannot keep.
   support mail. One account shows its states, counts, a storage estimate
   (`$bsonSize` summed per user-keyed collection, computed for one account on
   this page only, never for a list), coach spend against its cap, connected
-  integrations, its paired devices and its assistant tokens (when each was
-  made, last used and its lifetime ends — never the name the person gave it,
-  its hash, what it may do, or what its assistant changed, asked to change or
-  wrote down; only the tokens that still work, `McpToken.ends_at`, so one past
-  its idle deadline or ended by a sign-out, which nothing has deleted yet, is
-  no way in here) — and its actions. Which identities it holds per provider is
-  a fact the account stores and fair to show; which door a sign-in used is
-  deliberately not kept, and must not grow out of this page. **No
+  integrations, its paired devices and its assistants (when each was made, last
+  used and its lifetime ends — never whether it has a token or signed in, its
+  name, the site it comes from, a hash, what it may do, or what it changed,
+  asked to change or wrote down; only those that still get in,
+  `McpToken.ends_at`, so one past its idle deadline or ended by a sign-out,
+  which nothing has deleted yet, is no way in here) — and its actions. Which
+  identities it holds per provider is a fact the account stores and fair to
+  show; which door a sign-in used is deliberately not kept, and must not grow out of this page. **No
   subject-access export**: a person exports everything themselves, and an
   export the operator generates would carry someone's content through the one
   surface built never to.

@@ -7,11 +7,11 @@ first cut found, then the features worth adding, then security, which every
 feature below depends on. Built so far are the fixes, the token's hardening,
 structured results with paging, the new reads but for Pete's brief and billing,
 resources and prompts, a token limited to some projects, the timer, with the
-scopes a token is given, the notes assistants leave, and the changes to figures
-that the person approves (*Work*, steps 1 to 6); the other features are not
-started. OAuth was planned here before (as `roadmaps/pete.md`) and is kept
-below, refined. The owner settled every question the first draft raised on
-2026-12-15, and the plan follows them.
+scopes a token is given, the notes assistants leave, the changes to figures
+that the person approves, and connecting by signing in (*Work*, steps 1 to 7);
+the other features are not started. The listings wait on the owner (*Listings*,
+below). The owner settled every question the first draft raised on 2026-12-15,
+and the plan follows them.
 
 ## What not to redo
 
@@ -20,8 +20,8 @@ below, refined. The owner settled every question the first draft raised on
 - A tool is added once, to the registry (`coach/tools.py`), with the doors
   that offer it and the scope a token needs for it. A tool that changes
   something is never on Pete's door (decision 46 in docs/mcp.md).
-- The token stays the only key to `/api/mcp`. OAuth adds a second way to
-  obtain one, not a second kind of credential at the route.
+- An assistant's token stays the only key to `/api/mcp`, pasted or signed in
+  for, and both are one kind of row (decision 86 in docs/mcp.md).
 - Decision 3 in docs/mcp.md still holds for biometrics, calendar, coach
   memory and an organisation's record. Billing is no longer excluded
   (decision 5 below).
@@ -141,25 +141,79 @@ frame.
 
 ### Reaching more people
 
-- **OAuth 2.1.** This is what lets an organisation offer LifePete to every
-  member: an API-key connector added for a whole organisation gives every
-  member one person's key, while with OAuth each member signs in as
-  themselves. It also means no token to copy. LifePete becomes its own
-  authorization server (authorization code with PKCE, a consent page in the
-  SPA, protected-resource metadata on the 401). The SDK's
-  `mcp.server.auth` has the protocol's half. Claude can bring its own client
-  (CIMD), register one (DCR) or use one the server issues, and CIMD alone may
-  be enough. Check the clients' documentation again before choosing. Tokens
-  minted this way appear in the same Settings list and are revoked the same
-  way.
-- **Listings.** Publish a `server.json` to the MCP Registry. Apply to
-  Anthropic's connectors directory once OAuth exists, after checking its
-  current requirements.
+- *OAuth 2.1: built 2026-12-15 (docs/mcp.md, Signing in).*
+- **Listings**, in the MCP Registry and in Anthropic's directory. `server.json`
+  is written; the rest is the owner's (*Listings*, below).
 - **A local server in the daemon.** `beatsd mcp` over stdio would serve the
   flow score and the current repository's project from the person's own
   machine, for Claude Code on that machine, with nothing sent anywhere. This
   fits the daemon's local-first design, and it is the safest home for
   `get_focus_now`.
+
+## Listings
+
+Both are done by the owner, from accounts of theirs, and both only once signing
+in is live: `https://api.lifepete.com/.well-known/oauth-protected-resource/api/mcp`
+answers 200. Requirements checked on 2026-12-15.
+
+### The MCP Registry
+
+`server.json`, at the root of the repository, is valid against the registry's
+schema of 2025-12-11. It is named `io.github.lanterno/lifepete`, because a name
+under a GitHub account is proved by signing in to GitHub and by nothing else: no
+DNS record, no file to serve and no key to keep. `com.lifepete/…` would need one
+of those. Choose before publishing, since a published name is not changed later.
+
+1. Install `mcp-publisher` (Homebrew, or the registry's releases on GitHub).
+2. Prove the namespace: `mcp-publisher login github`, as `lanterno`.
+3. Publish, from the root of the repository: `mcp-publisher publish`.
+
+Each publication needs a version of its own and none can be edited. The version
+is the API's (`api/pyproject.toml`). A change to the entry alone, while the API
+is still 0.3.0, is published as `0.3.1-1`: later than `0.3.0`, and earlier than
+the API's own `0.3.1`.
+
+### Anthropic's directory
+
+From the developer portal, [claude.ai/directory/manage](https://claude.ai/directory/manage),
+*Submit new*, *MCP connector*. It takes a paid Claude plan; on Team or Enterprise
+an owner submits. The listing is checked by a scan and appears as a *Community*
+connector. A *Verified* review is Anthropic's to start.
+
+1. **Test it first**: add `https://api.lifepete.com/api/mcp` to Claude as a
+   custom connector, sign in, and call every tool once. The form asks for a
+   confirmation that this was done.
+2. **Fill in the form**:
+
+   | It asks for | LifePete has |
+   |-------------|--------------|
+   | Server URL | Yes |
+   | Name, one line (200 characters), description (2,000), categories (one to five), the listing's permanent short name | To write |
+   | Privacy policy URL | Yes: [PRIVACY.md on GitHub](https://github.com/lanterno/beats/blob/main/PRIVACY.md), which the landing page links to. Not on lifepete.com itself |
+   | Documentation URL | In part: [docs/mcp.md on GitHub](https://github.com/lanterno/beats/blob/main/docs/mcp.md#connecting-an-assistant) is public and has the steps, inside a design document. A short page for users is lacking |
+   | Support contact | Yes: the address in `shared/brand.json`, and [SUPPORT.md](https://github.com/lanterno/beats/blob/main/.github/SUPPORT.md) |
+   | Icon | Yes: `https://lifepete.com/apple-touch-icon.png` (180 px) and `https://lifepete.com/pwa-512.svg`. The form does not publish a size; a larger PNG would have to be rendered |
+   | Company name and website, and a contact for the review | The website, yes; the name is the owner's to give |
+   | Use cases, what a person needs first, whether it reads, writes or both | To write: a LifePete account; both |
+   | How users sign in | OAuth, required. Claude brings its own client, so there is no client id or secret to enter |
+   | Whose API it is, and whether it handles health data | Our own. Answer the second with care: a sick day is a day off's type, sent when the person asks for one to be marked |
+   | Seven acknowledgements of policy | The owner's to read and give |
+
+3. **Have an account ready for a reviewer**, with made-up projects and sessions,
+   in case of a Verified review. LifePete has no password to hand over, so the
+   reviewer signs up with a passkey of their own, and needs a backup to import
+   that was made up for them: one taken from another account is refused (409
+   `BACKUP_OF_ANOTHER_ACCOUNT`).
+
+Two things the scan or a reviewer may stop at:
+
+- The portal flags tools without hints. The seven that change something say
+  `readOnlyHint: false` and `destructiveHint: false`, which is what they do; the
+  directory's checklist words it as `destructiveHint: true` for a tool that
+  modifies data.
+- Descriptions that tell Claude how to behave are refused. Those of the seven say
+  to use them only when the person asks, which is about the tool itself (decision
+  44 in docs/mcp.md), and are the first to reword if it is read otherwise.
 
 ## Security
 
@@ -170,8 +224,8 @@ what their notes say, how their balance stands with an employer, and, with
 billing, what they earn. The ways it could be taken or misused:
 
 - **A leaked token**: from a config file, a dotfiles repository, a shared
-  screen, a client's logs. Pasted tokens leak; that is the main argument for
-  OAuth.
+  screen, a client's logs. Pasted tokens leak, which is why signing in comes
+  first in Settings.
 - **The assistant itself**: a client the person trusted that behaves badly,
   or a provider's breach. Everything it reads has left LifePete
   (PRIVACY.md, *Outside assistants*).
@@ -185,8 +239,11 @@ billing, what they earn. The ways it could be taken or misused:
   injected text can also cause changes: to the timer, in a note the next agent
   reads, and in what the person is asked to approve.
 - **A confused deputy at the organisation level**: one key shared through an
-  organisation's connector, so every member reads one person's hours. This
-  is documented against in the first cut and fixed by OAuth.
+  organisation's connector, so every member reads one person's hours. A
+  connector added by signing in does not have it; one added with a token still
+  would, and Settings says so beside the token.
+- **A client that is not what it says**: any site can call itself Claude, so the
+  page names the site (docs/mcp.md, Who is asking).
 - **Cost and availability**: an agent in a loop, or many tokens on one
   account. Reads are ranged and the account has a ceiling (docs/mcp.md);
   every new read has to stay bounded the same way.
@@ -202,11 +259,12 @@ are built (docs/mcp.md). What remains:
 
 - **Reported when leaked.** Join GitHub's secret-scanning partner programme,
   so a token pushed to a public repository is reported and revoked. The
-  format is ready for it: docs/mcp.md has the pattern and the checksum. The
+  format is ready for it: docs/mcp.md has the pattern, for a pasted token and
+  for what an assistant that signed in holds, and the checksum. The
   programme sends its reports to an endpoint of ours, which is not built.
 - **No notification by email.** The API sends no email, by decision 11 in
-  docs/organisations.md. A new token is instead shown on the next sign-in,
-  where the surfaces already put reminders.
+  docs/organisations.md. A new assistant, by a token or by signing in, is
+  instead shown on the next sign-in, where the surfaces already put reminders.
 
 **Scopes and reach**
 
@@ -248,15 +306,10 @@ keeps to the same:
 
 **OAuth**
 
-- PKCE with S256 only, and redirect URIs matched exactly.
-- Access tokens bound to `/api/mcp` as their audience (RFC 8707 resource
-  indicators), short-lived and stored hashed. Refresh tokens rotate, and the
-  reuse of an old one revokes the whole grant.
-- No token passthrough: a token LifePete minted for an assistant is never
-  sent on to another service, and no token from another service is accepted.
-- The consent page names the client and the domain its metadata came from,
-  which matters with CIMD, where any site can describe itself as any client.
-  Registration (DCR, if it is offered) is rate-limited like sign-up.
+*PKCE, tokens bound to the server, rotation, and a page that names the client's
+site: built 2026-12-15 (docs/mcp.md, Signing in).* What has to stay so: a token
+LifePete gave an assistant is never sent on to another service, and no token
+from another service is accepted.
 
 **Privacy**
 
@@ -273,7 +326,7 @@ keeps to the same:
    - **The GitHub secret-scanning partner registration.** It needs the owner,
      who applies to GitHub with the token's pattern; then the endpoint that
      takes its reports and revokes what they name.
-   - **The notice of a new token** at the next sign-in (*Tokens*, above).
+   - **The notice of a new assistant** at the next sign-in (*Tokens*, above).
 3. *Structured results and paging, with ranged queries and the per-account
    ceiling, done 2026-12-15 (docs/mcp.md).*
 4. *The new reads, resources and prompts, done 2026-12-15 (docs/mcp.md).* What
@@ -286,6 +339,8 @@ keeps to the same:
    it leaves is a look at **the link in a real client**, once and by hand: that
    Claude Code offers to open it and calls again has been tried with the SDK's
    client only.
-7. **OAuth 2.1**, then the listings.
+7. *OAuth 2.1, and the registry's `server.json`, done 2026-12-15 (docs/mcp.md,
+   Signing in).* What it leaves is the owner's: publishing the two
+   **listings** (*Listings*, above).
 8. **Billing reads**, then invoices when roadmaps/billing.md builds them.
 9. **Later**: inline views and `beatsd mcp`.

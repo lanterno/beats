@@ -124,7 +124,7 @@ Type aliases like `BeatServiceDep = Annotated[BeatService, Depends(get_beat_serv
 
 ### Authentication
 
-All requests (except public paths) require a JWT Bearer token from WebAuthn passkey sessions, checked by middleware in `server.py`.
+All requests (except public paths) require a JWT Bearer token from WebAuthn passkey sessions, checked by middleware in `server.py`. The MCP server, `/api/mcp`, takes an outside assistant's token instead, pasted from Settings or given when the assistant signed in ([docs/mcp.md](docs/mcp.md)).
 
 ### Webhook Dispatch
 
@@ -277,7 +277,8 @@ environment variable of the same name:
 | `FORWARDED_ALLOW_IPS` | none: required | The proxies whose `X-Forwarded-For` is believed, as IP addresses and CIDR networks; never `*`. The rate limits key on the right-most entry none of them wrote. Cloud Run: `169.254.0.0/16` (terraform); self-hosted: nginx's fixed address (`compose.selfhost.yml`); local: `127.0.0.1` |
 | `WEBAUTHN_RP_ID` | `localhost` | WebAuthn relying party ID; every passkey is bound to it |
 | `WEBAUTHN_RP_NAME` | the product name (`beats/brand.py`) | The name in the passkey prompt; display only |
-| `WEBAUTHN_ORIGIN` | `http://localhost:8080` | WebAuthn origin |
+| `WEBAUTHN_ORIGIN` | `http://localhost:8080` | WebAuthn origin, which is the web app's address |
+| `API_ORIGIN` | empty: the web app's origin | The address this API answers on, which an assistant that signs in is told ([docs/mcp.md](docs/mcp.md)). Needed where the API is on another origin than the web app: lifepete.com (terraform) and a local run (`http://localhost:7999`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty: Calendar off | Google Calendar's OAuth app |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:8080/settings?calendar=callback` | Registered with that app |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | empty: GitHub off | GitHub's OAuth app |

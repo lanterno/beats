@@ -388,6 +388,9 @@ The zone id is the `cloudflare_zone_id` output and the record id is
 - `cloudflare_api_token`: Your Cloudflare API token (required, sensitive)
 - `cloudflare_zone_name`: Your Cloudflare zone name (optional, auto-detected from `api_domain`)
 - `dns_ttl`: DNS record TTL in seconds (default: `1` for automatic)
+- `api_domain`: the name this record is for, and `API_ORIGIN` on the API (`cloudrun.tf`),
+  the address an assistant that signs in is told ([docs/mcp.md](../docs/mcp.md)). Changing
+  it disconnects every assistant, since each was given the old address
 
 ### Notes
 

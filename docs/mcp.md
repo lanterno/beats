@@ -8,9 +8,11 @@ the figures the project page shows. If the person lets it, it also starts,
 switches and stops their timer when they say so, leaves notes on their
 projects and sessions for the assistant that works there next, and asks for a
 past session, a day off or a week's plan, which the person approves in the app
-before anything is written. Nothing else can be changed through it. Designed
-2026-12-13 and decided by the owner the same day; built 2026-12-15. What is not
-built, OAuth and billing among it, is planned in
+before anything is written. Nothing else can be changed through it. The
+assistant is connected by signing in to LifePete, on a page where the person
+chooses what it may do, or with a token made in Settings for one that cannot
+sign in. Designed 2026-12-13 and decided by the owner the same day; built
+2026-12-15. What is not built, billing among it, is planned in
 [roadmaps/mcp.md](../roadmaps/mcp.md).
 
 ## Decided by the owner, 2026-12-13
@@ -28,13 +30,14 @@ built, OAuth and billing among it, is planned in
    the changes the person approves the third (68 to 85).
 3. **The person's own figures**, without billing, an organisation's record,
    biometrics, calendar or coach memory (*What it reads*, below).
-4. **A pasted bearer token first**; OAuth later.
+4. **A pasted bearer token first**, and signing in (OAuth) after it (86 to 99).
 5. **Every account.**
 
 Decided while building it, 2026-12-15:
 
 6. **The timezone is on the URL** (`?tz=Europe/Berlin`), as every other route
-   takes it, and Settings writes it into the URL it hands out. Without one, UTC.
+   takes it, and Settings writes it into the URL it hands out with a token.
+   Without one, UTC, but for an assistant that signed in (97).
 7. **`/api/mcp` takes an MCP token and nothing else.** A session would work,
    but what it read would not be on the token page the person revokes access
    from.
@@ -306,7 +309,8 @@ Decided while letting an assistant ask for a change to the figures, 2026-12-15:
 70. **A request is figures and ids.** No tool takes a reason or a note, so the
     page the person approves on carries no words that reached the assistant
     from somewhere else. The one name on it that is the assistant's is the one
-    the person gave its token.
+    it has in Settings: the person's own for a token, and for one that signed in
+    the name it gave itself, with the site it comes from (89).
 71. **Asking is a permission of its own**, `write:time`, though it writes
     nothing: an assistant that may ask can put questions in front of the
     person. A token made before it does not gain it (45).
@@ -360,23 +364,90 @@ Decided while letting an assistant ask for a change to the figures, 2026-12-15:
     person press Approve without seeing it. `ui/firebase.json` and
     `ui/nginx.conf` send `frame-ancestors 'none'` with every page.
 
+Decided while letting an assistant sign in, 2026-12-15:
+
+86. **An assistant that signs in has a row beside the pasted tokens**, its
+    grant, in the same collection. So the list in Settings, the ten an account
+    holds, the lifetime, the 90 days, revoking, a sign-out everywhere, a
+    suspension, an erasure, the projects, the permissions and the two ceilings
+    on calls hold for it because they hold for the row, and none of them was
+    written twice.
+87. **A client describes itself at its own address, and none is registered.**
+    The protocol also lets a client register, which would be a row written by
+    anyone who asks and one more for every connection, with nothing behind the
+    name in it. An address is on a site, and the site vouches. Claude, on the
+    web, the desktop and in Claude Code, has such an address; a client that has
+    none is given a token from Settings.
+88. **The page where the person decides is the web app's.** Their session,
+    their passkey and the list of their projects are there. It is told what
+    the API read in the request and judges nothing itself: it passes on the
+    query string of its own address untouched, and each call reads that from
+    the start.
+89. **The site is what to go by, and the name is only a claim.** Any client can
+    call itself Claude. So the page shows the site as large as the name, and the
+    site stays beside the name in Settings, on a request to approve and in the
+    record. A logo the client names is neither fetched nor shown.
+90. **Every permission is asked for and none is given unless it is picked.** A
+    client asks only for what the server's 401 names, and the person can give
+    no more than was asked, so the 401 names all of them. On the page each is
+    off, as in the token form, with the same choice of projects and lifetime.
+91. **Nothing is in Settings until the assistant has finished.** What the
+    person approved waits with the code, for a minute. The grant is made when
+    the code is exchanged, dated from the approval, so that a sign-out
+    everywhere in between ends it.
+92. **A refresh token sent again gets the same next one.** Each is used once
+    and the next is worked out from it, so a repeated call can never start a
+    second line of them. The protocol's usual rule, that a used one ends
+    everything, would also disconnect an assistant whose answer was lost on the
+    way. Here it ends everything only once the answer is known to have arrived,
+    and a minute has passed (*The grant*, below).
+93. **A request with nobody to answer stays on the page.** If the client cannot
+    be checked, or the address for the answer is not one of its own, the browser
+    is sent nowhere. Any other fault is one the client has to hear, and the
+    person sends it back with a button; the page does not do it by itself.
+94. **A client's document is fetched from an address checked to be public.**
+    Whoever asks chooses the address, so it could be one inside our network.
+    Why a document was refused is in the log alone, and the person gets one
+    sentence for every reason, so that nobody learns from it what answers where.
+95. **The API's own address is a setting, never the request's `Host`.** A client
+    compares what it is told with the address it called and refuses another, and
+    a `Host` is the caller's to write.
+96. **No signing in over plain http**, but for this computer's own address. A
+    client would not send a code there. Nothing is offered, and a token from
+    Settings still works.
+97. **The days are those of the person's clock where they approved**, unless the
+    address carries `?tz=`. The address given out for signing in carries none: a
+    client compares it with the one the server's document names, and the members
+    of an organisation share it.
+98. **Connect counts only once the page has been in front for half a second.** A
+    site can open it behind another window and close that window between the two
+    clicks of a double-click it asked for. The page is not in a frame then, so
+    85 does not stop it.
+99. **The back office does not say which way an assistant came in**, nor from
+    what site: which assistants a person uses is theirs (13).
+
 ## The token
 
-Made, listed and revoked in Settings → Integrations → *Assistants*
+For a client that cannot sign in, and for anybody who prefers one. Made, listed
+and revoked in Settings → Integrations → *Assistants*
 (`ui/client/pages/settings/AssistantsSection.tsx`), through
 `/api/account/mcp-tokens` (`api/src/beats/api/routers/mcp_tokens.py`), which
-only a signed-in browser reaches.
+only a signed-in browser reaches. Where signing in is offered, the form is
+folded behind it. The list has both kinds, and says of each how it is connected
+(`connected_by`, `client_domain`). What is said here of a token's scopes,
+projects, lifetime, count and end holds for an assistant that signed in too
+(86); how that one gets in is *Signing in*, below.
 
 - **Opaque**: `lpm_`, 256 random bits and a six-character checksum
   (`auth/mcp_tokens.py`). The prefix tells the middleware what it holds before
-  it reads anything, and tells a person or a secret scanner what a pasted
-  string is; the checksum (the CRC32 of the random part in base62, GitHub's
-  format) lets a scanner drop a lookalike without asking the API. A scanner
-  finds candidates with
-  `lpm_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])` and keeps those whose
-  checksum matches (`is_well_formed`). A token made before the checksum
-  (2026-12-15) does not match the pattern and still works: the middleware
-  finds every token by its hash, never its shape.
+  it reads anything, and tells a person or a secret scanner what a pasted string
+  is; the checksum (the CRC32 of the random part in base62, GitHub's format)
+  lets a scanner drop a lookalike without asking the API. A scanner finds
+  candidates with `lp[macr]_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])`
+  and keeps those whose checksum matches (`is_well_formed`); `lpa_`, `lpc_` and
+  `lpr_` are what an assistant that signed in holds. A token made before the
+  checksum (2026-12-15) does not match the pattern and still works: the
+  middleware finds every token by its hash, never its shape.
 - **Stored as its SHA-256 only**, in `mcp_tokens`, with its name, when it was
   made, when its lifetime ends, the day it was last used, what it may do and
   the projects it is limited to, if any. A fast hash is enough for a value with
@@ -420,7 +491,8 @@ only a signed-in browser reaches.
   (`expires_on`, deleting what has lapsed so it counts against nothing) and
   the back office read. Tokens made before lifetimes were given the default,
   counted from the day they were made (`migrations.date_mcp_tokens`).
-- **At most ten per account** (409 `MCP_TOKEN_LIMIT`), and ten made a minute.
+- **At most ten per account**, those that signed in counted with them (409
+  `MCP_TOKEN_LIMIT`), and ten made a minute.
 - **Revoking deletes it.** Nothing caches a token's verdict, so the next call
   is refused: one indexed read per call, which an assistant's handful of calls
   a question can afford.
@@ -437,22 +509,183 @@ only a signed-in browser reaches.
 - **What its assistant changed stays** when it is revoked, for as long as the
   record is kept (*The record*, below), and so do the notes it left. What it
   asked for and nobody had decided can no longer be approved (76).
-- **The back office shows the tokens that still work**, as three dates each:
-  made, last used, lifetime's end. The sign-out's review page says how many it
-  will end ([backoffice.md](backoffice.md)).
+- **The back office shows the assistants that still get in**, as three dates
+  each: made, last used, lifetime's end. The sign-out's review page says how
+  many it will end ([backoffice.md](backoffice.md)).
 - **Erasing the account deletes them** with every other collection keyed on
   `user_id` (`infrastructure/erasure.py`).
+
+## Signing in
+
+An assistant that can sign in is given an address and no secret:
+`https://api.lifepete.com/api/mcp`. The protocol is OAuth 2.1's authorization
+code with PKCE, and this API is the authorization server of its own MCP server
+and of nothing else.
+
+1. The assistant calls the server with no token. The 401 carries a
+   `WWW-Authenticate` that names a public document and every scope
+   (`oauth.challenge`). No other route's 401 has one.
+2. It reads that document (`/.well-known/oauth-protected-resource/api/mcp`,
+   and the same at `/.well-known/oauth-protected-resource`), which says whose
+   server this is, and then `/.well-known/oauth-authorization-server`, which
+   says where to send the person and where to get tokens. Both may be kept for
+   five minutes.
+3. It sends the person's browser to `/connect-assistant` in the web app, which
+   shows who asks and takes the person's choices.
+4. *Connect* or *Cancel* sends the browser on to the assistant, with a code or
+   with a no.
+5. The assistant exchanges the code at `/api/oauth/token` for an access token,
+   which it presents to the server from then on, and a refresh token.
+
+The checks on a request are `api/src/beats/auth/oauth.py`, the codes and tokens
+`auth/oauth_grants.py`, the client's document `auth/client_metadata.py` and the
+routes `api/routers/oauth.py`. The SDK's own handlers are not used: they answer
+a request with a redirect to a page that still has to find out who is asking,
+and look clients up among registered ones.
+
+### Who is asking
+
+A `client_id` is an https address of the client's own (OAuth Client ID Metadata
+Documents, 87). The document there says what the client is called and where
+answers may be sent, and has to name that same address as its own. A client that
+signs in with a secret, or without a code, is refused. The name is cut to 60
+characters on one line, with what the app draws nothing for dropped from it.
+
+Whoever asks chooses the address, so it is fetched with care (94):
+
+- it is a host name on port 443, never an address in figures, with no user, no
+  fragment and no dot segment in its path;
+- **every** address the name has must be on the public internet, IPv4 carried
+  inside IPv6 looked at too, or none is called;
+- the connection goes to the address that was checked, not to a second look-up,
+  which could answer otherwise. TLS still has to prove the name;
+- it is one GET with nothing of the person's in it, no redirect followed, JSON
+  only, 5 seconds and 10 KB in all. Look-ups have eight threads of their own, so
+  a name server that never answers holds up nothing but other clients'
+  documents.
+
+A good document is kept for five minutes in the instance's memory, a hundred at
+most, so *Connect* does not fetch again what the page showed. A bad one is not
+kept.
+
+The address for the answer (`redirect_uri`) must be one the document lists, the
+same string, and https. On this computer it may be plain http, on any port,
+since an app picks its port as it starts.
+
+### The page
+
+`ui/client/pages/connect-assistant`, behind a sign-in: someone signed out, or
+with no account yet, comes back to the same request afterwards. It shows the
+name and the site, where the browser goes next, with a warning when that is an
+app on this computer, what the assistant will read and that it goes to its
+provider. Then come the choices of the token form (`features/assistant-access`),
+with only the permissions the assistant asked for.
+
+It speaks to three routes, which take the person's session and nothing else:
+`POST /api/oauth/authorization/check`, `/approve` and `/decline`. Approving asks
+for what making a token does: a sign-in from the last ten minutes, projects that
+are the person's to open, and room among the ten. Two clicks send one request,
+and the browser then goes to the address the API answers with, in place of the
+page. The tab remembers the answer, so that a reload does not offer it again.
+Search engines are told to leave the page out.
+
+### The grant
+
+What the person allowed is a row in `mcp_tokens`, with the client's address
+(`client_id`) and the person's timezone beside what a token's row has. Its
+`token_hash` is nothing's hash, so nothing can be presented for the row itself.
+What the assistant holds is this, each kept only as its SHA-256:
+
+| | Starts with | Lasts | For |
+|-|-------------|-------|-----|
+| Code | `lpc_` | 60 seconds, one use | The first pair |
+| Access token | `lpa_` | An hour | Calling the server |
+| Refresh token | `lpr_` | As long as the grant, one use | The next pair |
+
+The grant lasts what the person picked, 30 days, 90 or a year, and ends sooner
+when the server has not been called for 90 days; refreshing alone is not a use.
+None of the three works without it, and the middleware reads it at every call, so
+revoking stops the assistant at the next one. Deleting it deletes its tokens
+(`oauth_tokens`). A code's row (`oauth_codes`) goes ten minutes after the code.
+
+- **A code is spent by the first try**, whatever comes of that. Presented again,
+  somebody else has it, and the grant it led to goes, also when the two arrive
+  at once.
+- **A refresh gives a new pair**, and the access token before it runs to its own
+  hour. An assistant may ask for fewer permissions for that hour, never for
+  more.
+- **The next refresh token is worked out from the one presented**, by an HMAC
+  under `JWT_SECRET` (92). Each pair records which refresh token it was given
+  for, and when either half of the pair is presented, that one is marked
+  answered. Presented again, a refresh token is one of three things:
+  - not answered: its answer was lost, and it is given another pair, however
+    long ago that was;
+  - answered, less than 60 seconds after its first use: two calls at once, and
+    both get the same next refresh token;
+  - answered, and later than that: two hold it, one of them not the assistant,
+    and the grant goes with everything it gave.
+
+  Whoever steals a refresh token and presents each one within the same minute as
+  the assistant, every time, is not found this way.
+
+**What is bound to what.** A code is for the client, the redirect address and the
+PKCE challenge of the request it was approved in. A refresh token is for its
+client. All of them are for this server: a `resource` that is another's is
+refused when the person is asked, at the exchange and at a refresh, and what is
+given opens `/api/mcp` and nothing else (*The wall*). The address with a `?tz=`,
+which Settings gives out with a token, counts as the same one.
+
+### What a failure answers
+
+| Where | What is wrong | Answer |
+|-------|---------------|--------|
+| The page | Not a whole request, a parameter given twice, a `state` over 2,048 characters | 400 `OAUTH_REQUEST_INVALID`, shown there |
+| | The client's document cannot be read or trusted | 400 `OAUTH_CLIENT_REFUSED`, shown there |
+| | The redirect address is not the client's | 400 `OAUTH_REDIRECT_REFUSED`, shown there |
+| | No PKCE with S256, another `response_type`, another `resource` | To the client, by a button: `invalid_request`, `unsupported_response_type`, `invalid_target` |
+| | The person says no | To the client: `access_denied` |
+| *Connect* | An older sign-in; ten already; a project that is not theirs; a permission not asked for | 403 `REAUTH_REQUIRED`; 409 `MCP_TOKEN_LIMIT`; 422 `MCP_TOKEN_PROJECT_NOT_FOUND`; 422 `OAUTH_SCOPE_NOT_ASKED` |
+| `/api/oauth/token` | A code or refresh token that is unknown, spent, expired or another client's; an account suspended, erased or signed out everywhere; an eleventh assistant | 400 `invalid_grant` |
+| | Another `resource`; more than was allowed; another `grant_type`; no form, or one with a parameter twice | 400 `invalid_target`, `invalid_scope`, `unsupported_grant_type`, `invalid_request` |
+| `/api/oauth/revoke` | Another client's token | 400 `invalid_client`; one nothing knows is 200 |
+| `/api/mcp` | A token that does not work | 401 `INVALID_TOKEN`, with the `WWW-Authenticate` |
+
+What goes to the client carries its `state` and `iss`, this API's address. The
+token and revocation endpoints answer in OAuth's own words (`error` and
+`error_description`, never stored by a cache), not the envelope, since a client
+reads them by those names; only a 429 there is the envelope's. A suspended
+account's refresh token is not spent by the refusal, so the assistant works
+again once the suspension is lifted. `/check` and `/decline` take 20 calls a
+minute from an account and `/approve` 10; the two endpoints take 600 a minute
+from an address, since everyone's claude.ai comes from a few of Anthropic's and
+there is nothing to guess.
+
+### Where it is offered
+
+The documents and the challenge name `API_ORIGIN`, or the web app's address
+(`WEBAUTHN_ORIGIN`) where that is not set, which is right wherever one host
+serves both. On lifepete.com Terraform sets it, and in `compose.selfhost.yml` it
+is `BEATS_ORIGIN`. On an address that is neither https nor `localhost` or
+`127.0.0.1`, every route above answers 404 `OAUTH_NOT_SERVED` and the 401 has no
+challenge (96).
+
+Settings learns whether signing in is offered, and at which address, from the
+first document, fetched without the session: an API older than signing in
+answers it with a 401, and then only the token is shown.
 
 ## The wall
 
 `AuthenticationMiddleware` in `api/src/server.py` has a third branch beside
 sessions and device tokens:
 
-- An MCP token is found by its hash, and one not found, revoked included, is
-  refused (401 `INVALID_TOKEN`). One that has lapsed, its lifetime over or 90
+- An assistant's token is told by its prefix and found by its hash: a pasted
+  one's own row, or the grant behind an access token. One not found, revoked
+  included, is refused (401 `INVALID_TOKEN`), and so is a code or a refresh
+  token, which open nothing here. One that has lapsed, its lifetime over or 90
   days unused, is deleted and refused with the same code and a sentence saying
-  to make a new one in Settings. The TTL index alone would not do: it runs
-  about once a minute and knows nothing of idleness.
+  to make a new token in Settings, or to connect the assistant again. The TTL
+  index alone would not do: it runs about once a minute and knows nothing of
+  idleness.
 - A token that still works is refused for an erased account (401
   `INVALID_TOKEN`) or a suspended one (403 `ACCOUNT_SUSPENDED`) as the other
   branches refuse, and let through to `/api/mcp` and **no other path** (403
@@ -462,6 +695,10 @@ sessions and device tokens:
   bearer is the usual 401.
 - A call stamps the token's `last_used_on` and the account's `last_seen_on`,
   each at most once a day.
+- Five paths are public, each matched whole: the three documents and
+  `/api/oauth/token` and `/api/oauth/revoke` (`PUBLIC_PATHS` in
+  `auth/oauth.py`). What the person decides is under `/api/oauth` too, and takes
+  their session.
 
 `/api/mcp` is in no device prefix list, and `/api/account` is in none either,
 so neither a device nor an assistant can mint or revoke a token, or read the
@@ -469,7 +706,7 @@ record of what assistants changed. The same holds for `/api/assistant-notes`,
 the person's list of notes: an assistant reads notes through its tools and
 deletes none. And for `/api/assistant-requests`, where the person approves what
 an assistant asked for: the token that asks is refused there like every other
-path.
+path. And for `/api/oauth/authorization`: no assistant lets another in.
 
 ### A token limited to some projects
 
@@ -516,9 +753,11 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
 2025-11-25 `initialize` handshake and 2026-07-28's discovery.
 
 - **Who is asking** is settled before the SDK sees the request. The
-  middleware stamps the account, the token's projects, what it may do, its id
-  and its name on `request.state`, the route adds the timezone, and the SDK
-  hands them to each handler as `ctx.request`.
+  middleware stamps the account, the token's projects, what it may do, its id,
+  its name and the site it comes from on `request.state`, the route adds the
+  timezone, and the SDK hands them to each handler as `ctx.request`. The
+  timezone is the URL's `?tz=`, else the one kept when the assistant signed in,
+  else UTC.
 - **The tools** are `tools_for("mcp")` from the registry: those whose scope the
   token has (`Tool.scope`, which has no default), and fewer for a limited token
   (above). Each carries a title for the client to show, and says whether it
@@ -969,9 +1208,10 @@ whose token has stopped working are the same 404. An approval does not count
 against the operator's ceiling on session writes, which is on `/api/beats`
 alone ([account-controls.md](account-controls.md)).
 
-The page (`ui/client/pages/assistant-request`) shows who asks, by the name the
-person gave the token, and the change as it would be written, with nothing on
-it to edit. A session is shown with those it would overlap, on any project,
+The page (`ui/client/pages/assistant-request`) shows who asks, by the name in
+Settings and, for an assistant that signed in, the site it comes from
+(`client_domain`), and the change as it would be written, with nothing on it to
+edit. A session is shown with those it would overlap, on any project,
 since both would stay and the shared time would count twice; a plan's target
 with what the plan says now. It goes by the request's state and never by the
 button pressed, and a decision is not sent again by itself. Those waiting are
@@ -990,22 +1230,22 @@ press the button, as it could press any other there.
 ### The record
 
 Each real change leaves a row in `assistant_changes`: the token's id and the
-name it had, what was done (`timer.start`, `timer.stop`, `timer.switch`,
-`note.leave`, and for what the person approved `session.log`, `day_off.mark`
-and `plan.set`), the session and its project, and when. A tool's own change is
-written down by `AssistantWriter` (`coach/writes/base.py`), the only thing a
-tool is given to change anything with, and an approved one by the approval. A
-note on a project has no session there, and what a note says is not repeated.
-Days off and a plan have none either: the row for a range of days off says
-neither which days nor which type, and a plan has a row for each project it
-named (84). A switch is one row, with the session it closed and that one's
-project beside it; a switch with nothing running is a start, and one whose
-start failed is a stop. A row that could not be written is logged and does not
-undo the change.
+name it had, the site of an assistant that signed in, what was done
+(`timer.start`, `timer.stop`, `timer.switch`, `note.leave`, and for what the
+person approved `session.log`, `day_off.mark` and `plan.set`), the session and
+its project, and when. A tool's own change is written down by `AssistantWriter`
+(`coach/writes/base.py`), the only thing a tool is given to change anything
+with, and an approved one by the approval. A note on a project has no session
+there, and what a note says is not repeated. Days off and a plan have none
+either: the row for a range of days off says neither which days nor which type,
+and a plan has a row for each project it named (84). A switch is one row, with
+the session it closed and that one's project beside it; a switch with nothing
+running is a start, and one whose start failed is a stop. A row that could not
+be written is logged and does not undo the change.
 
-- **Read in Settings**, under the tokens, as *Recent changes*: "Claude Code
-  switched from Acme to Beta, today at 02:03 PM", "left a note on Acme", or
-  "added a session on Acme, with your approval". It comes from
+- **Read in Settings**, under the list of assistants, as *Recent changes*:
+  "Claude from claude.ai switched from Acme to Beta, today at 02:03 PM", "left a
+  note on Acme", or "added a session on Acme, with your approval". It comes from
   `GET /api/account/assistant-changes`, the latest 50, newest first, which only
   a signed-in browser reaches.
 - **Kept 90 days** (`ASSISTANT_CHANGE_DAYS`), then removed by a TTL index. It
@@ -1019,9 +1259,27 @@ undo the change.
 
 ## Connecting an assistant
 
-Checked against the clients' documentation on 2026-12-15. Settings shows the
-URL, with the person's timezone, and the Claude Code command with the token
-filled in.
+Checked against the clients' documentation on 2026-12-15. Settings →
+Integrations → *Assistants* shows the address and the commands, ready to copy.
+
+By signing in:
+
+- **claude.ai, and Claude Desktop with it**: Customize → Connectors → Add → Add
+  custom connector, the address `https://api.lifepete.com/api/mcp`, the sign-in
+  it detects, then *Connect*. That opens LifePete, to choose and say yes.
+  Connectors added there appear in Claude Desktop. Claude calls the server from
+  Anthropic's cloud, so it must be public on 443, which `api.lifepete.com` is.
+- **For an organisation's Claude (Team or Enterprise)**: an owner adds the
+  connector once, in the organisation's settings. Each member then presses
+  *Connect* and signs in to their own LifePete account, so each has a grant of
+  their own and nobody reads anybody else's hours. LifePete is not told that the
+  connector is an organisation's.
+- **Claude Code**:
+  `claude mcp add --transport http lifepete https://api.lifepete.com/api/mcp`,
+  then `/mcp`, choose `lifepete` and sign in.
+
+With a token, for a client that cannot sign in. The URL carries the person's
+timezone:
 
 - **Claude Code**:
   `claude mcp add --transport http lifepete "https://api.lifepete.com/api/mcp?tz=Europe/Berlin" --header "Authorization: Bearer lpm_…"`.
@@ -1029,13 +1287,19 @@ filled in.
   rejected one shows as a failed connection.
 - **claude.ai, and Claude Desktop with it**: Customize → Connectors → Add
   custom connector, the URL, sign-in **API key** sent as
-  **Authorization: Bearer**, and the token. Connectors added there appear in
-  Claude Desktop. Claude calls the server from Anthropic's cloud, so it must be
-  public on 443, which `api.lifepete.com` is. A self-hosted instance on a
-  private network is reachable from Claude Code only.
-- **Added for oneself, never for a Team or Enterprise organisation**: an
-  organisation's connector shares its one credential with every member, and a
-  LifePete token reads one person's hours.
+  **Authorization: Bearer**, and the token.
+- **Added for oneself, never for a Team or Enterprise organisation**: a
+  connector added with a token shares it with every member, and a LifePete token
+  reads one person's hours. An organisation's connector is added by signing in.
+
+A self-hosted instance on a private network is reachable from Claude Code only,
+either way. Signing in to one needs https or `localhost` (*Where it is offered*,
+above).
+
+`server.json`, at the root of the repository, describes the server for the MCP
+Registry: its name, the address and nothing to fill in, since a client learns
+from the 401 how to sign in. It is not published yet
+([roadmaps/mcp.md](../roadmaps/mcp.md)).
 
 ### Using the resources and prompts
 
@@ -1127,15 +1391,28 @@ the link, through the SDK's client on both revisions, with one that can open it
 and one that cannot. That no organisation's page shows one is in
 `test_organisations.py`'s wall.
 
-What the seven files share is in `api/src/mcp_helpers.py`. Two starts or two
-stops at once, and the API starting on an account with two open sessions, are
-in `test_api_beats.py`; which project a directory or a repository belongs to is
-`src/beats/test_project_places.py`'s.
+`api/src/test_api_oauth.py` is an assistant that signs in: the 401 that leads to
+the documents, and no other route's; what the page is told, and each request that
+is sent nowhere or sent back; a yes, a no, an old sign-in and more than was
+asked; the code for another client, late, twice and twice at once; the refresh
+twice at once, after a lost answer and after a used one, by either half of the
+pair; everything that ends a grant, the operator's sign-out and suspension among
+it; and the SDK's own client from the 401 to a tool's answer and through a
+refresh, with the test as the person on the page.
+`src/beats/test_client_metadata.py` is the fetch: which addresses are public,
+what a client's address may look like, that the address checked is the one
+called, and the answers it does not take. The walls of `test_api_mcp.py` and
+`test_api_mcp_reach.py` are run with a pasted token and with a signed-in one.
+
+What the eight files over HTTP share is in `api/src/mcp_helpers.py`. Two starts
+or two stops at once, and the API starting on an account with two open sessions,
+are in `test_api_beats.py`; which project a directory or a repository belongs to
+is `src/beats/test_project_places.py`'s.
 
 What ends a token from outside these routes is tested where it lives: the
 person's sign-out in `test_account_controls.py`, the operator's in
 `test_operator_commands.py`, and the back office's dates without a name, a
-scope, a change, a request or a note in `test_operator.py`'s wall.
+site, a scope, a change, a request or a note in `test_operator.py`'s wall.
 
 What the tools say is `src/beats/test_coach_tools.py`'s: the week's figures
 beside its text, the notes that try to pass for something else, the refusals;
@@ -1144,13 +1421,18 @@ and for the tools over weeks, days off, focus and approvals,
 `ui/client/pages/settings/assistantSetup.test.ts` pins the URL's encoding
 (`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`) and the day a new token's
 panel names, the list's UTC day. `AssistantsSection.test.tsx` beside it holds
-that a token an older API made without its limit, or without a change asked
-for, is revoked and never shown, that *Recent changes* is absent on an API
-older than the record, and that the notes on projects the person left are
+that a token an older API made without its limit, or without a change asked for,
+is revoked and never shown, that signing in comes first where the API offers it
+and the list says how each is connected, that *Recent changes* is absent on an
+API older than the record, and that the notes on projects the person left are
 listed only when there are some; `assistantTokens.test.ts` holds what Settings
-says a token reads, and `assistantChanges.test.ts` what it says of a change.
-How the app shows and deletes notes is tested beside `entities/assistant-note`
-and in `AssistantNotesPanel.test.tsx`. `AssistantRequestPage.test.tsx` holds
-that a double click approves once, that the page says what became of a request
-decided elsewhere, written in part or not known to be written, and that a
-change it cannot show has no Approve.
+says a token reads, and `assistantChanges.test.ts` what it says of a change. How
+the app shows and deletes notes is tested beside `entities/assistant-note` and
+in `AssistantNotesPanel.test.tsx`. `AssistantRequestPage.test.tsx` holds that a
+double click approves once, that the page says what became of a request decided
+elsewhere, written in part or not known to be written, and that a change it
+cannot show has no Approve. `ConnectAssistantPage.test.tsx` holds that the API
+is handed the address as it came, that nobody is let in before the click, that a
+double click sends once and none counts as the page comes to the front, that
+only what was asked for is offered, that the choices outlast a fresh sign-in,
+and that the browser is sent to no address that is not safe.

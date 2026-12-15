@@ -17,6 +17,7 @@ integrations/vscode-beats/    VS Code extension (workspace heartbeats + status b
 wall-clock/                   ESP32 firmware (Arduino/C++)
 terraform/                    GCP infrastructure
 docs/                         What is built, and why — one file per area, plus the README's images
+server.json                   The MCP server's entry for the MCP Registry, not published yet (roadmaps/mcp.md)
 roadmaps/                     What is not built yet: the plan behind an epic, design seeds, drafts, open work
 ```
 
@@ -102,7 +103,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2165 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2330 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -137,7 +138,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2165 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2330 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -160,7 +161,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1035 of them across 135 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1057 of them across 136 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 39 of them, last
   run green against a real API + Mongo. They need the API on :7999 and a
   MongoDB behind it; the dev server starts itself. A `setup` project
@@ -313,7 +314,7 @@ nothing.
   Either way the token is an ordinary beats session; nothing downstream knows which
   door was used.
 - Dates: API sends UTC, UI converts to local timezone on display
-- API errors: every non-2xx response shares the unified envelope `{detail, code, fields?}` (see `api/src/beats/api/errors.py`). The daemon Go client, UI ApiError, and companion ApiException all parse this shape.
+- API errors: every non-2xx response shares the unified envelope `{detail, code, fields?}` (see `api/src/beats/api/errors.py`), but for `/api/oauth/token` and `/revoke`, whose refusals are OAuth's own JSON. The daemon Go client, UI ApiError, and companion ApiException all parse this shape.
 - Contracts: every project has a `kind` (`day_job`, `freelance`, `side_project`) and only a
   day job carries a `contract` — dated terms, the employer's holiday region, an opening
   balance, an `ended_on`. `ProjectService` refuses a contract on any other kind
@@ -440,6 +441,11 @@ Cloudflare proxy on `api.lifepete.com` would be a second hop to name). A change 
 touches origins, hosts, proxies, auth cookies, or the deploy pipeline has to be
 considered against that topology.
 
+An assistant that signs in is told the API's own address, `API_ORIGIN`, which
+`terraform/cloudrun.tf` sets from `api_domain` (docs/mcp.md, *Where it is offered*).
+Without it the API would name the web app's origin, and every client would refuse it, on
+lifepete.com and nowhere else.
+
 A second deployment, `beats-operator`, runs the same image with the
 `operator_server:app` command behind Cloud Run's own IAP, at
 `backoffice.lifepete.com`: the operator's control plane
@@ -455,15 +461,16 @@ your own — connects through single sign-on or an integration.
 
 ### Self-hosted
 
-`compose.selfhost.yml` is for anyone running LifePete themselves: Mongo and the
-API on an internal network, plus an nginx that serves the built SPA and proxies
-`/api`, on **one** published port, 6008. The root `justfile` wraps it
-(`up-detached`, `down`, `build`, `health`, `logs`, `backup`, `restore`).
-`BEATS_DB_PASSWORD`, `BEATS_RP_ID` and `BEATS_ORIGIN` are required; the rest
-comes from `api/.env`, except `FORWARDED_ALLOW_IPS`, which the file sets to nginx's
-fixed address on its pinned network. The SPA and the API share one origin, so it needs no CORS
-entry: `ui/Dockerfile` builds with `VITE_API_URL=""` and fails the build if the
-bundle still names `localhost:7999`.
+`compose.selfhost.yml` is for anyone running LifePete themselves: Mongo and the API
+on an internal network, plus an nginx that serves the built SPA and proxies `/api`,
+on **one** published port, 6008. The root `justfile` wraps it (`up-detached`,
+`down`, `build`, `health`, `logs`, `backup`, `restore`). `BEATS_DB_PASSWORD`,
+`BEATS_RP_ID` and `BEATS_ORIGIN` are required; the rest comes from `api/.env`,
+except `FORWARDED_ALLOW_IPS`, which the file sets to nginx's fixed address on its
+pinned network, and `API_ORIGIN`, which it sets to `BEATS_ORIGIN`. nginx also
+proxies `/.well-known/oauth-*`, where an assistant that signs in starts. The SPA and
+the API share one origin, so it needs no CORS entry: `ui/Dockerfile` builds with
+`VITE_API_URL=""` and fails the build if the bundle still names `localhost:7999`.
 
 ### Single sign-on (OpenID Connect)
 
@@ -537,8 +544,10 @@ changing anything both ends share.
 | `/api/signals` | Daemon-emitted flow windows and signal summaries |
 | `/api/device` | Wall clock status, favorites, weekly bars, heartbeat, pairing |
 | `/api/export` | CSV/JSON export and import |
-| `/api/account` | User account management (me, refresh, credentials — including `/credentials/start` and `/verify`, the ceremony that puts another passkey on a signed-in account — logout, `/sign-out-everywhere` (every sign-in, and every assistant token unless `keep_assistants`), linking SSO identities, `/reauth/options` and `/verify` (a passkey renewing the session's sign-in without signing out), and `/mcp-tokens`: the tokens outside assistants present to `/api/mcp`, made, listed and revoked here, each for every project or for the ones in `project_ids` (422 `MCP_TOKEN_PROJECT_NOT_FOUND` for one the person cannot open), to read and, with `write:timer`, `write:notes` or `write:time` in `scopes`, to run the timer, leave notes or ask for changes to the person's hours too; and `/assistant-changes`, the latest 50 changes assistants made or had approved, kept 90 days and shown to the person alone. Making a token, adding a passkey and linking an identity take a sign-in from the last ten minutes, else 403 `REAUTH_REQUIRED`) |
-| `/api/mcp` | **The MCP server** (docs/mcp.md): Pete's tools, which only read, for assistants outside LifePete (claude.ai, Claude Desktop, Claude Code), over Streamable HTTP, stateless, `?tz=` for the person's days. Each answer is text and the same figures as data, and the session lists are paged by cursor. Beside the tools are resources (the week, a project's ledger, a day job's month as CSV) and prompts (a weekly review, a stand-up, a contract check, a month end, starting work on a project). Takes an MCP token and nothing else, and an MCP token reaches nothing else. A token limited to some projects reads those alone and is not offered the score, patterns, nudges or focus. A token with `write:timer` is also offered `start_timer`, `switch_timer` and `stop_timer`, for when the person asks, through the app's own path (`api/timer_actions.py`), and one with `write:notes` `leave_note`, a note on a project or a session that later assistants and Pete read back with `get_notes`. One with `write:time` is offered `log_session`, `mark_day_off` and `set_plan_targets`, which write nothing: each makes a request the person approves at `/api/assistant-requests`, and answers with the link. Pete has none of these seven. 120 calls a minute per token and 300 per account; a web page's `Origin` outside `origins` is 403 `ORIGIN_FORBIDDEN`. POST only |
+| `/api/account` | User account management (me, refresh, credentials — including `/credentials/start` and `/verify`, the ceremony that puts another passkey on a signed-in account — logout, `/sign-out-everywhere` (every sign-in, and every assistant token unless `keep_assistants`), linking SSO identities, `/reauth/options` and `/verify` (a passkey renewing the session's sign-in without signing out), and `/mcp-tokens`: the outside assistants that reach `/api/mcp`, those with a token made here and those that signed in (`connected_by`, `client_domain`), listed and revoked alike, each for every project or for the ones in `project_ids` (422 `MCP_TOKEN_PROJECT_NOT_FOUND` for one the person cannot open), to read and, with `write:timer`, `write:notes` or `write:time` in `scopes`, to run the timer, leave notes or ask for changes to the person's hours too; and `/assistant-changes`, the latest 50 changes assistants made or had approved, kept 90 days and shown to the person alone. Making a token, letting an assistant in, adding a passkey and linking an identity take a sign-in from the last ten minutes, else 403 `REAUTH_REQUIRED`) |
+| `/api/oauth` | An assistant signing in to `/api/mcp` (docs/mcp.md, *Signing in*). `POST /authorization/check`, `/approve` and `/decline` take the person's session and the query string the assistant sent the browser to `/connect-assistant` with, and answer who asks and where the browser goes next; nothing is registered, a client being the document at its `client_id`. **Public**, as whole paths: `POST /token` (a code or a refresh token for the next pair) and `/revoke`, forms in and OAuth's own JSON out, not the envelope. 404 `OAUTH_NOT_SERVED` where the API's address is plain http and not this computer's. No device token and no MCP token |
+| `/.well-known/oauth-protected-resource` (also with `/api/mcp` after it), `/.well-known/oauth-authorization-server` | **Public.** Where an assistant finds how to sign in, as the 401 of `/api/mcp` tells it. The web app reads the first, to know whether signing in is offered |
+| `/api/mcp` | **The MCP server** (docs/mcp.md): Pete's tools, which only read, for assistants outside LifePete (claude.ai, Claude Desktop, Claude Code), over Streamable HTTP, stateless, `?tz=` for the person's days. Each answer is text and the same figures as data, and the session lists are paged by cursor. Beside the tools are resources (the week, a project's ledger, a day job's month as CSV) and prompts (a weekly review, a stand-up, a contract check, a month end, starting work on a project). Takes an assistant's token and nothing else, pasted (`lpm_`) or given when it signed in (`lpa_`), and such a token reaches nothing else; its 401 carries the `WWW-Authenticate` that starts a sign-in. A token limited to some projects reads those alone and is not offered the score, patterns, nudges or focus. A token with `write:timer` is also offered `start_timer`, `switch_timer` and `stop_timer`, for when the person asks, through the app's own path (`api/timer_actions.py`), and one with `write:notes` `leave_note`, a note on a project or a session that later assistants and Pete read back with `get_notes`. One with `write:time` is offered `log_session`, `mark_day_off` and `set_plan_targets`, which write nothing: each makes a request the person approves at `/api/assistant-requests`, and answers with the link. Pete has none of these seven. 120 calls a minute per token and 300 per account; a web page's `Origin` outside `origins` is 403 `ORIGIN_FORBIDDEN`. POST only |
 | `/api/assistant-notes` | The notes outside assistants left on the person's projects and sessions, for the person to read and delete; nothing here writes one. `GET` newest first, `limit` 100 at most and `before` the last answer's `next_before`: all of them, or with `project_id` (its sessions' included), `beat_id` (repeated, 100 at most) or `out_of_reach=true` (those on projects the person can no longer open); `DELETE /{id}`. No device token and no MCP token, and no organisation's route shows one |
 | `/api/assistant-requests` | What outside assistants ask the person to approve (a past session, days off, a week's plan); nothing here makes one. `GET` those waiting, newest first; `GET /{id}` one, in whatever state, with the sessions it overlaps; `POST /{id}/approve` writes it through the app's own services and passes on their refusals (409 `PERIOD_APPROVED`, `CONTRACT_MANAGED` and the like, the request waiting on), `POST /{id}/decline` writes nothing. 409 `ASSISTANT_REQUEST_DECIDED` the second time, `ASSISTANT_REQUEST_EXPIRED` after 24 hours, `ASSISTANT_REQUEST_PARTLY_WRITTEN` when a range of days off failed midway; gone two days after it lapses. No device token and no MCP token, so no assistant approves its own |
 | `/api/auth` | WebAuthn registration + login (public) |
