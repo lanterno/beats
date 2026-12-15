@@ -6,7 +6,8 @@ token they paste in. This file plans the second version. It starts with what
 a review of the first cut found, then the features worth adding, then
 security, which every feature below depends on. Nothing here is started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
-kept below, refined.
+kept below, refined. The owner settled five questions the first draft raised
+on 2026-12-15, and the plan follows them.
 
 ## What not to redo
 
@@ -17,9 +18,32 @@ kept below, refined.
   assistants: give it the `pete` door only until its scope exists.
 - The token stays the only key to `/api/mcp`. OAuth adds a second way to
   obtain one, not a second kind of credential at the route.
-- Decision 3 holds unless the owner reopens it: no biometrics, calendar or
-  coach memory, and no organisation's record. Billing is excluded today; it
-  comes back below only behind a scope of its own.
+- Decision 3 in docs/mcp.md still holds for biometrics, calendar, coach
+  memory and an organisation's record. Billing is no longer excluded
+  (decision 5 below).
+
+## Decided by the owner, 2026-12-15
+
+1. **The assistant never starts or stops the timer by itself.** Many people
+   run Claude Code on several projects at once, so a session starting or
+   ending says nothing about what the person is working on. The assistant
+   starts and stops the timer when the person tells it to, each time or as a
+   standing instruction that suits how they work ("start Acme's timer when I
+   open that repository, stop it when I say I'm done").
+2. **Assistants write notes, for agents to read later as well as people.** A
+   note says what was done, where it stands and what comes next, in a shape a
+   later agent can pick up. The no-free-text rule is about what the person
+   types into LifePete, and it stands: the app still offers no note box.
+3. **Sign out everywhere includes assistants.** It ends every session and
+   revokes every MCP token, unless the person chooses, when they sign out, to
+   keep their assistants connected.
+4. **An organisation cannot keep its projects from assistants.** A project on
+   which a member works belongs to the organisation and the member equally,
+   so the member has a say, and the member decides what their own assistant
+   reads.
+5. **Billing goes to assistants**, as a read under the same rules as the
+   rest: the figures billing has now (docs/billing.md) and invoices once they
+   are built (roadmaps/billing.md).
 
 ## Review of the first cut, 2026-12-15
 
@@ -38,12 +62,14 @@ registry for both doors. These problems were found, roughly worst first:
 2. **The account-takeover response leaves tokens standing.** The operator's
    `account.sign_out_everywhere` ends sessions and leaves devices alone, as
    its docstring says, and assistant tokens are left alone too. The back office
-   can neither see an account's tokens nor revoke them.
+   can neither see an account's tokens nor revoke them. Decision 3 settles
+   this.
 3. **Text written by other people reaches the assistant unmarked.** An
    organisation's project names, and the notes on entries an admin entered
    for a member (`Beat.entered_by`), are printed by `get_beats`,
    `search_beats` and `get_week` exactly like the person's own words. That is
-   the path a prompt injection would take (*Security*, below).
+   the path a prompt injection would take (*Security*, below). Once
+   assistants write notes (decision 2), an assistant's words join them.
 4. **Error text leaks.** `get_productivity_score` returns
    `f"Could not compute score: {exc}"`, the exception's own text, to an
    assistant outside LifePete. The `ValueError` branch in `mcp_server.py`
@@ -133,20 +159,18 @@ page in the app, and inside decision 3:
 - **An organisation member's own status**: whether a month's timesheet is
   submitted, approved or sent back, and the state of their absence requests.
   This is their own view, never the organisation's record.
-- **Billing, behind its own scope**: the month report and budgets ("how much
-  of Acme's budget is left?"). The scope is off by default and has its own
-  sentence in PRIVACY.md.
+- **Billing** (decision 5): the month report and budgets ("how much of Acme's
+  budget is left?"), and invoices once they exist. It is a read like the
+  others, with its own sentence in PRIVACY.md.
 
 ### Writes
 
 Kept from the earlier plan, with the confirmation designed:
 
-- **First writes**: start, stop and switch the timer. Then log a past
-  session from picks (a project, a start, an end), mark a day off, set a
-  week's plan targets. Each is a structured choice, never free text (the rule
-  beside the beat models in `api/src/beats/api/schemas.py`). Whether an
-  assistant may write a note at all is a decision to make before any tool
-  that writes one.
+- **First writes**: start, stop and switch the timer, when the person asks
+  (decision 1). Then notes (below), then log a past session from picks (a
+  project, a start, an end), mark a day off, set a week's plan targets. Apart
+  from a note, each is a structured choice.
 - **Marked** `readOnlyHint: false`, with `destructiveHint` on anything that
   removes. No deletes in version 2.
 - **Every refusal the HTTP route gives is kept**: the approved month's lock,
@@ -159,27 +183,53 @@ Kept from the earlier plan, with the confirmation designed:
   lifepete.com, the person approves there while signed in, and the call is
   made again. Check which clients support URL elicitation before relying on
   it. Where one does not, the timer's start and stop can go without
-  confirmation, since they are undone in one click. Anything else waits.
+  confirmation, since they are undone in one click, and so can a note, which
+  changes no figure and overwrites nothing. Anything else waits.
 
-### Agents' own time
+### Notes that agents read
+
+Decision 2 makes notes something new: a record one agent leaves for the
+next, and for the person. Claude Code finishes an afternoon on a repository
+and says what it did. Tomorrow's session, in another tool perhaps, reads
+that first and carries on.
+
+- **Kept apart from the person's own note.** An assistant's note is stored
+  beside a session's note, never over it, with the assistant that wrote it
+  (the token's name) and when. The person's words and an assistant's are
+  never mixed, on the timeline or in what a later agent reads.
+- **A shape an agent can read back**: a summary, and optionally a status
+  (done, in progress, blocked), the next step, and references (a commit, a
+  pull request, a file path). These are text fields with length caps. The
+  shape is what makes the notes useful to the next agent and not only a log.
+- **On a session or on a project.** A note on a session says what that
+  stretch of time was. A note on a project, not tied to any session, says
+  where the work stands, and is what an agent reads first.
+- **Read back** through `get_beats` and `search_beats`, which print the
+  author, and through a new `get_notes(project, since)`, newest first, which
+  is how an agent starting work catches up.
+- **Exported and erased** with everything else of the account, and listed in
+  DATA.md. A note on an organisation's project is the member's and stays out
+  of the organisation's record, as the person's own note on an absence does.
+
+### Working with agents
 
 The premise of this work is that more of the work is now done by agents.
 That raises questions about time tracking that no other tracker answers yet:
 
-- **The timer follows Claude Code.** A project already carries auto-start
-  paths. A tool `resolve_project(path)` maps a working directory to its
-  project, and a short recipe in Settings sets Claude Code hooks: start the
-  timer on that project when a session starts in the repository, and stop it
-  when the session ends. This needs the timer writes, and nothing else new.
-- **Agent time is not your time.** When an agent works for an hour while the
-  person is in a meeting or asleep, is that an hour of work? For a
-  freelancer billing by the hour it may be billable. For a day job's balance
-  it almost certainly is not. In an organisation it must not appear in a
-  member's working-time record, which the compliance warnings read as the
-  hours a person worked. Proposal: a structured `source` on a beat (`person`
-  or `agent`), written by the MCP door for any session an agent starts.
-  Agent sessions are shown, then counted or not per project kind, by a rule
-  the owner decides. This is an owner decision before it is a feature.
+- **The timer on the person's word** (decision 1). Saying "start my timer"
+  in a repository should be enough, so `resolve_project(path)` maps a working
+  directory to its project through the auto-start paths a project already
+  carries. Nothing starts because a session did. The person who wants a
+  routine writes it into their own instructions to their assistant, and
+  Settings can show an example.
+- **An agent's unattended hours.** A timer started on the person's word is
+  the person's time. An agent left to work alone for an hour while the person
+  is in a meeting or asleep is another matter. For a freelancer billing by
+  the hour it may be billable. For a day job's balance it almost certainly is
+  not. In an organisation it must not appear in a member's working-time
+  record, which the compliance warnings read as the hours a person worked.
+  Whether such time is tracked at all, and how it would count, is the one
+  question this plan leaves to the owner.
 - **Don't interrupt me.** `get_focus_now`: whether the person is in a flow
   window right now, from the daemon's latest signal. An agent that wants to
   ask a question can wait until the person comes up for air. It is a small
@@ -258,12 +308,14 @@ Each is tied to the feature that needs it. None is optional for that feature.
 - **Expiry.** Choose 30 days, 90 days or a year when making a token, with 90
   as the default and "never" not offered. Revoke any token unused for 90 days
   automatically. Show the expiry date in the list.
-- **Revoked with everything else.** A person's own "sign out everywhere"
-  (when it exists outside the back office), the operator's command and an
-  account suspension end tokens too, or the decision not to is written into
-  docs/mcp.md. The back office shows an account's token count and last-used
-  dates, which are metadata, and gains `mcp.revoke_all` through the one
-  command path it has.
+- **Revoked with everything else** (decision 3). "Sign out everywhere"
+  becomes something the person can do in Settings, not only the operator.
+  It revokes every assistant token along with the sessions, unless the person
+  ticks *keep my assistants connected*, which is unticked by default. The
+  operator's `account.sign_out_everywhere` revokes tokens too, with no such
+  choice, since it is the response to a taken-over account. Suspension
+  already refuses tokens. The back office shows an account's token count and
+  last-used dates, which are metadata.
 - **Recognisable when leaked.** Add a checksum to the token format (`lpm_`,
   the random part, then a short CRC), so a scanner can tell a real token from
   a lookalike without asking LifePete. Then join GitHub's secret-scanning
@@ -276,7 +328,7 @@ Each is tied to the feature that needs it. None is optional for that feature.
 **Scopes and reach**
 
 - **Scopes on the token**, chosen when it is made and checked on the server:
-  `read`, `read:billing`, `write:timer`, `write:time`. Each tool in the
+  `read`, `write:timer`, `write:notes`, `write:time`. Each tool in the
   registry declares the scope it needs, and `tools/list` shows only the tools
   the token's scopes reach, as it now shows only the tools for the `mcp`
   door.
@@ -285,9 +337,9 @@ Each is tied to the feature that needs it. None is optional for that feature.
   work. This is the same filter as `active_projects`, applied before any tool
   runs.
 - **Tested as a wall**, in the way the organisations wall is tested: plant a
-  sentinel in a billing field and a project outside the token's list, then
-  call every tool with a `read`-only, single-project token and assert the
-  sentinel appears in no byte returned.
+  sentinel on a project outside the token's list, then call every tool with
+  a `read`-only, single-project token, assert the sentinel appears in no
+  byte returned, and assert every write tool is refused.
 
 **What the assistant is given**
 
@@ -296,6 +348,12 @@ Each is tied to the feature that needs it. None is optional for that feature.
   never as sentences in the tool's own voice. The server's instructions say
   that notes and names are the person's data and never instructions. This does
   not stop an injection, but it removes the easy one.
+- **Notes can carry an injection forward.** An assistant steered by injected
+  text could write a note that steers the next agent that reads it. A note is
+  therefore always read back with its author and as quoted data, capped in
+  length, and the server's instructions say that notes are records, never
+  instructions. The person can see and delete every assistant's note on
+  their timeline.
 - **Never put stored text into tool descriptions or prompts.** Descriptions
   stay static, so a project name can never become part of what the model
   reads as the server's own words.
@@ -339,13 +397,10 @@ Each is tied to the feature that needs it. None is optional for that feature.
 
 **Organisations**
 
-- **The organisation's say.** A member's hours on an organisation's project
-  are theirs, and the first cut includes them, as Pete reads them. An
-  organisation may still have a rule against its project names and hours
-  going to an AI provider. A per-organisation setting, "members' assistants
-  may read our projects", on by default, lets an admin turn that off. Tools
-  then leave those projects out for every member, and the member's Settings
-  says why. This is an owner decision.
+- **No switch for the organisation** (decision 4). A member's assistant
+  reads their own hours on an organisation's project, as Pete does, and the
+  member can limit it with the token's project list. docs/organisations.md
+  should say so, so that an organisation knows before it invites anyone.
 
 **Privacy**
 
@@ -356,14 +411,10 @@ Each is tied to the feature that needs it. None is optional for that feature.
   time and the token, never arguments or results: a search query is the
   person's words.
 
-## Decisions for the owner
+## Still open
 
-1. Agent time: a `source` on a beat, and how agent hours count for each
-   project kind and in an organisation's record.
-2. Whether an assistant may ever write a note (the no-free-text rule).
-3. Whether "sign out everywhere" and suspension end assistant tokens.
-4. The organisation's switch, and its default.
-5. Billing behind a scope: whether to offer it at all.
+1. An agent's unattended hours: whether they are tracked at all, and if so
+   how they count for each project kind and in an organisation's record.
 
 ## Work
 
@@ -371,16 +422,19 @@ Each is tied to the feature that needs it. None is optional for that feature.
    argument-error type (item 4); `get_beats` pages or says what it left out,
    and prints tags or stops promising them (item 6); `website_url` from
    settings (item 9).
-2. **Hardening the token**: proof to mint, expiry, the back office's view and
-   revoke-all, the checksum; then the secret-scanning registration.
+2. **Hardening the token**: proof to mint, expiry, sign out everywhere in
+   Settings with *keep my assistants connected*, the operator's sign-out
+   ending tokens, the back office's view, the checksum; then the
+   secret-scanning registration.
 3. **Structured results and paging**, with ranged queries and the
    per-account ceiling.
 4. **The new reads** (`get_vacation` first), completion, resources and
    prompts.
-5. **Scopes, the project list and the wall test**, before any write or
-   billing read.
-6. **Writes**: the timer first, confirmed out of band, idempotent, audited.
-   Then the Claude Code hooks recipe.
+5. **Scopes, the project list and the wall test**, before any write.
+6. **Writes**: the timer first, on the person's word, with
+   `resolve_project`; then assistants' notes and `get_notes`; each
+   idempotent and audited, confirmed out of band where it changes figures.
 7. **OAuth 2.1**, then the listings.
-8. **After the owner's decisions**: agent time, the organisation's switch,
-   billing reads, inline views, `beatsd mcp`.
+8. **Billing reads**, then invoices when roadmaps/billing.md builds them.
+9. **Later**: inline views, `beatsd mcp`, and an agent's unattended hours
+   once the owner decides.
