@@ -236,8 +236,15 @@ def planted(mongo, operator_client):
             "expires_at": now + timedelta(days=90),
             "last_used_on": now.date().isoformat(),
             "scopes": ["read", TOKEN_SCOPE, NOTE_SCOPE, TIME_SCOPE],
+            # Which assistant it is, when it signed in, and the person's zone.
+            "client_id": f"https://{SENTINEL}.example/client.json",
+            "tz": f"Europe/{SENTINEL}",
         }
     )
+    # What that one holds, and the code it got it for.
+    held = {"_id": f"hash-{SENTINEL}", "user_id": user_id, "grant_id": SENTINEL}
+    mongo.oauth_tokens.insert_one({**held, "kind": "refresh"})
+    mongo.oauth_codes.insert_one({**held, "client_id": SENTINEL, "name": SENTINEL})
     # What an assistant changed is the person's to read, and nobody else's.
     mongo.assistant_changes.insert_one(
         {

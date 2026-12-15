@@ -77,7 +77,8 @@ from beats.platform_controls import PAUSES, SIGNUP_NETWORK_COUNTS, control_from_
 logger = logging.getLogger(__name__)
 
 # The collections the storage estimate sums, each keyed on `user_id` and led
-# by an index on it. What the account stores, never what it says.
+# by an index on it. What the account stores, never what it says. `oauth_codes`
+# is left out: its rows last minutes.
 USER_COLLECTIONS = (
     "projects",
     "timeLogs",
@@ -102,6 +103,7 @@ USER_COLLECTIONS = (
     "assistant_changes",
     "assistant_notes",
     "assistant_requests",
+    "oauth_tokens",
 )
 
 # Which integrations an account has connected — existence only, never a token
@@ -627,10 +629,11 @@ class MongoOperatorReads:
             )
         ]
 
-        # Only the tokens that still work: one past its idle deadline, or
-        # ended by a sign-out everywhere, stays stored until its owner's list
-        # or an assistant next meets it, and an operator reading a takeover
-        # must not count it as a way in.
+        # A token made in Settings and an assistant that signed in are one row
+        # each, not told apart here. Only those that still work: one past its
+        # idle deadline, or ended by a sign-out everywhere, stays stored until
+        # its owner's list or an assistant next meets it, and an operator
+        # reading a takeover must not count it as a way in.
         now = datetime.now(UTC)
         assistants_cut = _as_datetime(doc.get("assistants_valid_after"))
         assistant_tokens = [

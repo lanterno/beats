@@ -9,6 +9,9 @@ token.
 
 Making one takes a fresh sign-in, not only a live session
 (`beats/api/fresh_sign_in.py`).
+
+An assistant that signed in (`routers/oauth.py`) is in the same list and is
+revoked the same way.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -21,7 +24,7 @@ from beats.api.dependencies import CurrentUserId, McpTokenRepoDep, ProjectRepoDe
 from beats.api.fresh_sign_in import require_fresh_sign_in
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import limiter
-from beats.auth.mcp_tokens import live_tokens, new_token
+from beats.auth.mcp_tokens import MAX_MCP_TOKENS, live_tokens, new_token
 from beats.domain.models import (
     MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     READ,
@@ -34,17 +37,13 @@ from beats.infrastructure.project_repositories import ProjectRepository
 
 router = APIRouter(prefix="/api/account/mcp-tokens", tags=["account"])
 
-MAX_MCP_TOKENS = 10
-"""One for each assistant a person uses, with room to spare: past this, a
-script minting tokens is more likely than a person."""
-
 MAX_MCP_TOKEN_PROJECTS = 200
 """More than anyone picks by hand; somebody who wants them all picks none."""
 
 
-class McpTokenCreate(BaseModel):
-    # What the person calls the assistant ("Claude Code", "claude.ai").
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+class AssistantAllowed(BaseModel):
+    """What the person lets an assistant do, however it is connected."""
+
     # Kept in step with MCP_TOKEN_LIFETIME_DAYS, which the type cannot name.
     lifetime_days: Literal[30, 90, 365] = MCP_TOKEN_DEFAULT_LIFETIME_DAYS
     # The projects the assistant may read; left out, every one, those made
@@ -59,6 +58,14 @@ class McpTokenCreate(BaseModel):
     # What the assistant may do besides reading, which every token may,
     # whether it is named here or not. Left out, it only reads.
     scopes: list[Scope] | None = None
+
+    def granted(self) -> list[str]:
+        return [s for s in SCOPES if s == READ or s in (self.scopes or ())]
+
+
+class McpTokenCreate(AssistantAllowed):
+    # What the person calls the assistant ("Claude Code", "claude.ai").
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 
 
 class McpTokenInfo(BaseModel):
@@ -77,6 +84,12 @@ class McpTokenInfo(BaseModel):
     # "read", always, and what else it may do. Strings, so that a client reads
     # one it does not know yet.
     scopes: list[str]
+    # "token", pasted from here, or "sign_in", by an assistant the person signed
+    # in to.
+    connected_by: Literal["token", "sign_in"]
+    # Where an assistant that signed in describes itself, which is what vouches
+    # for its name; null for a token, which the person named.
+    client_domain: str | None
 
 
 class McpTokenCreated(McpTokenInfo):
@@ -94,10 +107,14 @@ def _info(token: McpToken) -> McpTokenInfo:
         expires_on=token.ends_at().date(),
         project_ids=token.project_ids,
         scopes=token.scopes,
+        connected_by="sign_in" if token.client_id else "token",
+        client_domain=token.client_domain,
     )
 
 
-async def _chosen(projects: ProjectRepository, wanted: list[str] | None) -> list[str] | None:
+async def chosen_projects(
+    projects: ProjectRepository, wanted: list[str] | None
+) -> list[str] | None:
     """The projects a new token is limited to, each once. Every one has to be
     the person's to open now, archived or not; which is not is left unsaid,
     as an id that is somebody else's reads the same as one that is nobody's."""
@@ -115,6 +132,20 @@ async def _chosen(projects: ProjectRepository, wanted: list[str] | None) -> list
             },
         )
     return chosen
+
+
+async def require_room(user_id: str) -> None:
+    """Refuse with 409 for an account that holds as many as it may, those that
+    signed in and those with a pasted token together."""
+    if len(await live_tokens(Database.get_db(), user_id)) >= MAX_MCP_TOKENS:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "MCP_TOKEN_LIMIT",
+                "message": f"An account holds at most {MAX_MCP_TOKENS} assistants. "
+                "Revoke one you no longer use first.",
+            },
+        )
 
 
 @router.get("", response_model=list[McpTokenInfo])
@@ -141,16 +172,8 @@ async def create_mcp_token(
     # after that read is later than this, so it ends the token made here.
     asked_at = datetime.now(UTC)
     await require_fresh_sign_in(request, user_id, "make an assistant token")
-    project_ids = await _chosen(projects, body.project_ids)
-    if len(await live_tokens(Database.get_db(), user_id)) >= MAX_MCP_TOKENS:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "code": "MCP_TOKEN_LIMIT",
-                "message": f"An account holds at most {MAX_MCP_TOKENS} assistant tokens. "
-                "Revoke one you no longer use first.",
-            },
-        )
+    project_ids = await chosen_projects(projects, body.project_ids)
+    await require_room(user_id)
     token, token_hash = new_token()
     stored = await repo.create(
         McpToken(
@@ -160,7 +183,7 @@ async def create_mcp_token(
             created_at=asked_at,
             expires_at=asked_at + timedelta(days=body.lifetime_days),
             project_ids=project_ids,
-            scopes=[s for s in SCOPES if s == READ or s in (body.scopes or ())],
+            scopes=body.granted(),
         )
     )
     return McpTokenCreated(**_info(stored).model_dump(), token=token)

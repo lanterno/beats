@@ -50,7 +50,7 @@ from beats.domain.models import (
     SessionToLog,
 )
 from beats.domain.ports import BeatSearch
-from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _text
+from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _sign_in, _text
 from organisation_helpers import (
     FULL_TIME,
     _assign,
@@ -337,8 +337,15 @@ def _but_the_time(said: dict[str, str]) -> dict[str, str]:
 
 
 class TestTheWall:
-    def test_nothing_of_a_project_outside_is_in_any_byte(self, client, auth_headers, mongo, life):
-        assistant = _limited(client, life)
+    @pytest.mark.parametrize("signs_in", [False, True])
+    def test_nothing_of_a_project_outside_is_in_any_byte(
+        self, client, auth_headers, mongo, life, signs_in
+    ):
+        if signs_in:
+            signed_in = _sign_in(client, life.session, project_ids=life.given)
+            assistant = _bearer(signed_in["access_token"])
+        else:
+            assistant = _limited(client, life)
         before = _everything(client, assistant, life.given)
 
         _plant(client, auth_headers, mongo, life)

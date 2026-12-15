@@ -510,6 +510,7 @@ class MongoDeviceRegistrationRepository(DeviceRegistrationRepository):
 
 class McpTokenRepository(Protocol):
     async def create(self, token: McpToken) -> McpToken: ...
+    async def get(self, token_id: str) -> McpToken | None: ...
     async def get_by_hash(self, token_hash: str) -> McpToken | None: ...
     async def list_by_user(self, user_id: str) -> list[McpToken]: ...
     async def delete(self, token_id: str, user_id: str) -> bool: ...
@@ -564,7 +565,11 @@ project for such a token, and so must not find it (docs/mcp.md)."""
 class MongoMcpTokenRepository(McpTokenRepository):
     """Not user-scoped, as device registrations are not: the middleware
     resolves a presented token by its hash before its owner is known. Every
-    write that a person makes names their `user_id` as well as the token."""
+    write that a person makes names their `user_id` as well as the token.
+
+    What an assistant that signed in holds (`oauth_tokens`) goes with its grant
+    here. Nothing depends on it, since none of them works without the grant;
+    what is of no more use is only not kept."""
 
     def __init__(self, collection: AsyncCollection):
         self.collection = collection
@@ -583,6 +588,10 @@ class MongoMcpTokenRepository(McpTokenRepository):
         result = await self.collection.insert_one(data)
         return self._model({**data, "_id": result.inserted_id})
 
+    async def get(self, token_id: str) -> McpToken | None:
+        doc = await self.collection.find_one({"_id": ObjectId(token_id)})
+        return self._model(doc) if doc else None
+
     async def get_by_hash(self, token_hash: str) -> McpToken | None:
         stored_as = [token_hash, LIMITED_HASH + token_hash]
         doc = await self.collection.find_one({"token_hash": {"$in": stored_as}})
@@ -596,11 +605,14 @@ class MongoMcpTokenRepository(McpTokenRepository):
         if not ObjectId.is_valid(token_id):
             return False
         result = await self.collection.delete_one({"_id": ObjectId(token_id), "user_id": user_id})
+        if result.deleted_count:
+            await self.collection.database.oauth_tokens.delete_many({"grant_id": token_id})
         return result.deleted_count > 0
 
     async def delete_for_user(self, user_id: str) -> int:
         """Revoke every token of the account: sign out everywhere."""
         result = await self.collection.delete_many({"user_id": user_id})
+        await self.collection.database.oauth_tokens.delete_many({"user_id": user_id})
         return result.deleted_count
 
     async def stamp_used(self, token_id: str, today: date) -> None:

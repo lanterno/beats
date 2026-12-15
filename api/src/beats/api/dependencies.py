@@ -162,7 +162,7 @@ def get_timezone(
     """
     if not tz:
         return ZoneInfo("UTC")
-    return _zone(tz)
+    return known_zone(tz)
 
 
 def get_required_timezone(
@@ -180,10 +180,11 @@ def get_required_timezone(
     """``get_timezone`` without the UTC default, for a write whose rules
     depend on the caller's today: a missing ``tz`` is a 422 naming it,
     rather than a quiet answer for a day the caller is not in."""
-    return _zone(tz)
+    return known_zone(tz)
 
 
-def _zone(tz: str) -> ZoneInfo:
+def known_zone(tz: str) -> ZoneInfo:
+    """An IANA timezone by its name, or 400 INVALID_TIMEZONE."""
     try:
         return ZoneInfo(tz)
     except ZoneInfoNotFoundError, ValueError:

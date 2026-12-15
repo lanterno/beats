@@ -82,6 +82,10 @@ services:
       WEBAUTHN_RP_ID: ${BEATS_RP_ID:?set BEATS_RP_ID to the host name the browser sees}
       WEBAUTHN_ORIGIN: ${BEATS_ORIGIN:?set BEATS_ORIGIN to the origin the browser sees}
 
+      # The API is on the web app's origin here, whatever api/.env says: the
+      # example file names the port of a local run.
+      API_ORIGIN: ${BEATS_ORIGIN:?set BEATS_ORIGIN to the origin the browser sees}
+
       # The proxy whose X-Forwarded-For is believed: nginx, at its fixed
       # address (top of this file). Set here, not in api/.env, because it is
       # a fact of this topology, and it overrides the env file's value.

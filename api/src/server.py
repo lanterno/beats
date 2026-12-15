@@ -49,6 +49,7 @@ from beats.api.routers.github import router as github_router
 from beats.api.routers.intelligence import router as intelligence_router
 from beats.api.routers.mcp_tokens import router as mcp_tokens_router
 from beats.api.routers.meta import router as meta_router
+from beats.api.routers.oauth import router as oauth_router
 from beats.api.routers.organisations import router as organisations_router
 from beats.api.routers.oura import router as oura_router
 from beats.api.routers.planning import router as planning_router
@@ -59,7 +60,9 @@ from beats.api.routers.sso import router as sso_router
 from beats.api.routers.timer import router as timer_router
 from beats.api.routers.webhooks import router as webhooks_router
 from beats.auth import account_access, device_access
-from beats.auth.mcp_tokens import MCP_TOKEN_PREFIX, hash_token, is_mcp_path
+from beats.auth import oauth as assistant_sign_in
+from beats.auth.mcp_tokens import ASSISTANT_PREFIXES, is_mcp_path
+from beats.auth.oauth_grants import find_presented
 from beats.auth.session import session_id_of
 from beats.domain.accounts import suspension_detail
 from beats.domain.exceptions import DomainException
@@ -105,6 +108,9 @@ except PackageNotFoundError:  # running from a source tree without an install
 # token is the whole of its authorisation, and the route serves exactly one
 # shape, assembled from one client's inputs (docs/billing.md, phase 1c).
 # Nothing else belongs here on those terms.
+#
+# Beside these are the few whole paths an assistant signs in through
+# (`PUBLIC_PATHS` in auth/oauth.py).
 PUBLIC_PREFIXES = (
     "/api/auth",
     "/health",
@@ -274,14 +280,14 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         account_access.note_seen(user_id, today)
 
     async def _mcp_token(self, request: Request, call_next: Callable, token: str) -> Response:
-        """An outside assistant's token (docs/mcp.md): found by its hash,
-        refused for a suspended or erased account as the other branches
-        refuse, and let through to `/api/mcp` and nowhere else. Not cached:
-        an assistant calls a few times a question, and a revoked token must
-        stop at once."""
+        """An outside assistant's token (docs/mcp.md), pasted from Settings or
+        given to it when it signed in: found by its hash, refused for a
+        suspended or erased account as the other branches refuse, and let
+        through to `/api/mcp` and nowhere else. Not cached: an assistant calls
+        a few times a question, and a revoked token must stop at once."""
         db = Database.get_db()
         repo = MongoMcpTokenRepository(db.mcp_tokens)
-        stored = await repo.get_by_hash(hash_token(token))
+        stored = await find_presented(db, token)
         if stored is None or stored.id is None:
             return error_envelope(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -296,7 +302,9 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
             await repo.delete(stored.id, stored.user_id)
             return error_envelope(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="This assistant token has expired. Make a new one in Settings.",
+                detail="This assistant's access has ended. Connect it again."
+                if stored.client_id
+                else "This assistant token has expired. Make a new one in Settings.",
                 code="INVALID_TOKEN",
             )
         access = await account_access.resolve(db, stored.user_id)
@@ -328,22 +336,37 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         request.state.user_id = stored.user_id
         request.state.mcp_token_id = stored.id
         request.state.mcp_token_name = stored.name
+        request.state.mcp_client_domain = stored.client_domain
         request.state.mcp_project_ids = stored.project_ids
         request.state.mcp_scopes = stored.scopes
+        request.state.mcp_signed_in_tz = stored.tz
         return await call_next(request)
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        response = await self._authenticate(request, call_next)
+        # How an assistant learns that it can sign in. The MCP server's 401
+        # only: no other route is one an assistant signs in to.
+        refused = response.status_code == status.HTTP_401_UNAUTHORIZED
+        if refused and is_mcp_path(request.url.path) and assistant_sign_in.is_served():
+            response.headers["WWW-Authenticate"] = assistant_sign_in.challenge(
+                token_sent="Authorization" in request.headers
+            )
+        return response
+
+    async def _authenticate(self, request: Request, call_next: Callable) -> Response:
         # Allow OPTIONS requests (CORS preflight) to pass through
         if request.method == "OPTIONS":
             return await call_next(request)
 
-        is_public = any(request.url.path.startswith(prefix) for prefix in PUBLIC_PREFIXES)
+        is_public = request.url.path in assistant_sign_in.PUBLIC_PATHS or any(
+            request.url.path.startswith(prefix) for prefix in PUBLIC_PREFIXES
+        )
 
         # Try to extract user_id from Bearer token (for both public and protected paths)
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
             token = auth_header[7:]
-            if token.startswith(MCP_TOKEN_PREFIX):
+            if token.startswith(ASSISTANT_PREFIXES):
                 return await self._mcp_token(request, call_next, token)
             # The MCP server takes its own tokens and nothing else: a session
             # would work, but then what an assistant reads would not be on the
@@ -351,7 +374,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
             if is_mcp_path(request.url.path):
                 return error_envelope(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="The MCP server takes an assistant token from Settings",
+                    detail="The MCP server takes an assistant's token, not a session or a device's",
                     code="MCP_TOKEN_REQUIRED",
                 )
             session_manager = get_session_manager()
@@ -531,6 +554,7 @@ app.include_router(auth_router)
 app.include_router(sso_router)
 app.include_router(account_router)
 app.include_router(mcp_tokens_router)
+app.include_router(oauth_router)
 app.include_router(assistant_changes_router)
 app.include_router(assistant_notes_router)
 app.include_router(assistant_requests_router)

@@ -213,9 +213,10 @@ class DeviceSummary:
 
 @dataclass(frozen=True)
 class AssistantTokenSummary:
-    """One of the account's MCP tokens, as metadata: when it was made, last
-    used and stops working. Never its name, which the person wrote, and
-    never its hash."""
+    """One way an outside assistant has into the account, as metadata: when it
+    was made, last used and stops working. A token made in Settings or an
+    assistant that signed in, and not which: never its name or the site it is
+    from, which say what the person uses, and never a hash."""
 
     created_at: datetime | None
     last_used_on: date | None

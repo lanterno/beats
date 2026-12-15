@@ -1,6 +1,6 @@
-"""Outside assistants: the tokens they present to the MCP server, what a token
-may do, what its assistant changed or asked to, and the notes it left
-(docs/mcp.md).
+"""Outside assistants: the tokens they present to the MCP server, how one signs
+in for them, what a token may do, what its assistant changed or asked to, and
+the notes it left (docs/mcp.md).
 
 Split out of `models.py` at the size ceiling (CLAUDE.md § Conventions) and
 re-exported from it, so every import site still names `beats.domain.models`.
@@ -9,6 +9,7 @@ re-exported from it, so every import site still names `beats.domain.models`.
 from datetime import UTC, datetime, timedelta
 from datetime import date as date_type
 from typing import Annotated, Any, Final, Literal, get_args
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -75,6 +76,12 @@ class McpToken(BaseModel):
     `scopes` are what it may do, chosen when it was made and never changed
     after. A token without any stored was made when there was only reading,
     and reads. A name this release does not know opens nothing here.
+
+    An assistant that signed in has a row here too, its grant, so everything
+    that holds for a token holds for it. `client_id` is the address it describes
+    itself at, None for a token pasted from Settings; `tz` is the person's, for
+    an address with no `?tz=`. Its `token_hash` is no token's hash: what it
+    presents are `OAuthToken`s, each of which names this row.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -88,6 +95,13 @@ class McpToken(BaseModel):
     last_used_on: date_type | None = None
     project_ids: list[str] | None = None
     scopes: list[str] = Field(default_factory=lambda: [READ])
+    client_id: str | None = None
+    tz: str | None = None
+
+    @property
+    def client_domain(self) -> str | None:
+        """The site that vouches for the assistant's name, as DNS has it."""
+        return urlsplit(self.client_id).hostname if self.client_id else None
 
     def idle_deadline(self) -> datetime:
         """The start of the UTC day `MCP_TOKEN_IDLE_DAYS` after the token was
@@ -109,6 +123,62 @@ class McpToken(BaseModel):
         """Whether a sign-out everywhere (`User.assistants_valid_after`)
         ended this token."""
         return cut is not None and self.created_at <= cut
+
+
+OAUTH_CODE_KEPT_SECONDS = 10 * 60
+"""How long a code's row outlives the code."""
+
+
+class OAuthCode(TzNormalizedModel):
+    """What the person approved when an assistant asked to sign in, until the
+    assistant exchanges the code for it (docs/mcp.md).
+
+    The grant is made at the exchange and not before, so a sign-in nobody
+    finished leaves nothing in Settings. `approved_at` becomes its
+    `created_at`: a sign-out everywhere in between ends it.
+
+    Used once. A row outlives its use by some minutes, so that a code presented
+    again is known for one, and then the grant it led to (`grant_id`) goes:
+    somebody besides the assistant has the code. `replayed` tells the first
+    exchange, should it still be running."""
+
+    code_hash: str
+    user_id: str
+    client_id: str
+    name: str
+    redirect_uri: str
+    code_challenge: str
+    scopes: list[str]
+    project_ids: list[str] | None = None
+    lifetime_days: int
+    tz: str | None = None
+    approved_at: datetime
+    expires_at: datetime
+    used_at: datetime | None = None
+    grant_id: str | None = None
+    replayed: bool = False
+
+
+class OAuthToken(TzNormalizedModel):
+    """A token an assistant that signed in holds: `access`, which it presents to
+    the MCP server for an hour, or `refresh`, which gets it the next pair.
+    Neither works without its grant, the `McpToken` named by `grant_id`.
+
+    `scopes` are what an access token may do, the grant's unless the assistant
+    asked for fewer; a refresh token has none. It is used once, and `used_at`
+    is when. `given_for` is the hash of the refresh token a pair was exchanged
+    for, None for the first pair; when either half of the pair is presented,
+    that one is `answered`, which tells a lost answer from a stolen token."""
+
+    token_hash: str
+    kind: Literal["access", "refresh"]
+    grant_id: str
+    user_id: str
+    scopes: list[str] = Field(default_factory=list)
+    expires_at: datetime
+    given_for: str | None = None
+    used_at: datetime | None = None
+    answered: bool = False
 
 
 AssistantAction = Literal[
@@ -133,7 +203,9 @@ class AssistantChange(TzNormalizedModel):
 
     Theirs alone: it is in no organisation's record or audit log, and nothing
     on the session itself says who started it. `assistant` is the token's name
-    when the change was made, so the record outlives the token.
+    when the change was made, so the record outlives the token. An assistant
+    that signed in chose that name itself, so `client_domain` is the site that
+    vouches for it; None for a pasted token, which the person named.
 
     `project_id` and `beat_id` are the session started, or the one stopped. A
     switch is one change, not two, since it was asked for as one: the session
@@ -150,6 +222,7 @@ class AssistantChange(TzNormalizedModel):
     id: str | None = None
     token_id: str
     assistant: str
+    client_domain: str | None = None
     action: str
     project_id: str
     beat_id: str | None = None
@@ -266,14 +339,15 @@ class AssistantRequest(TzNormalizedModel):
 
     Theirs alone, like the record and the notes: it is in no organisation's
     read, no webhook and no backup. `assistant` is the token's name when it
-    asked. `written` is what the approval led to: the session's id, the
-    absences' or the plan's."""
+    asked, and `client_domain` is as on an `AssistantChange`. `written` is what
+    the approval led to: the session's id, the absences' or the plan's."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     id: str | None = None
     token_id: str
     assistant: str
+    client_domain: str | None = None
     change: ChangeAsked
     state: AssistantRequestState = "pending"
     written: list[str] = Field(default_factory=list)

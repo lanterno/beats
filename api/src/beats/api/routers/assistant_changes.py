@@ -25,6 +25,9 @@ class AssistantChangeInfo(BaseModel):
     # and the name it had then.
     token_id: str
     assistant: str
+    # The site that vouches for that name, when the assistant signed in and so
+    # chose it itself; null for a token, which the person named.
+    client_domain: str | None
     # "timer.start", "timer.stop", "timer.switch", "note.leave", and what the
     # person approved: "session.log", "day_off.mark", or "plan.set", a row for
     # each project the plan was set for. A string here, so that a client reads a

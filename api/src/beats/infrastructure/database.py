@@ -15,7 +15,11 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError
 
-from beats.domain.models import ASSISTANT_CHANGE_DAYS, ASSISTANT_REQUEST_KEPT_DAYS
+from beats.domain.models import (
+    ASSISTANT_CHANGE_DAYS,
+    ASSISTANT_REQUEST_KEPT_DAYS,
+    OAUTH_CODE_KEPT_SECONDS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +54,13 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # Gone once its lifetime ends. The middleware refuses it from that instant
     # too, since the TTL monitor runs once a minute.
     await db.mcp_tokens.create_index("expires_at", expireAfterSeconds=0)
+    # What an assistant that signed in holds: each found by its hash, which is
+    # the document's id, and gone with its grant or its person.
+    await db.oauth_tokens.create_index("grant_id")
+    await db.oauth_tokens.create_index("user_id")
+    await db.oauth_tokens.create_index("expires_at", expireAfterSeconds=0)
+    # A code is kept past its minute, so that one presented again is known.
+    await db.oauth_codes.create_index("expires_at", expireAfterSeconds=OAUTH_CODE_KEPT_SECONDS)
     # What assistants changed, newest first for its person, and gone by itself.
     await db.assistant_changes.create_index([("user_id", 1), ("at", -1)])
     await db.assistant_changes.create_index(

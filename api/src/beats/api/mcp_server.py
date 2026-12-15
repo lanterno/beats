@@ -16,7 +16,8 @@ a tool to them is under the tools (`coach/reach.py`). A tool that changes the
 timer does it as the app's routes do (`timer_actions.py`); that, leaving a
 note and asking for a change to the figures are each offered only to a token
 given the scope. The request's `tz` query parameter, read here as every other
-route reads it, decides the person's days and weeks.
+route reads it, decides the person's days and weeks; without one, the timezone
+the person had when the assistant signed in does.
 
 Beside the tools are the resources a person attaches to a conversation
 (`coach/resources.py`) and the prompts a client offers as commands
@@ -149,6 +150,8 @@ class Caller(NamedTuple):
     scopes: list[str]
     token_id: str
     token_name: str
+    client_domain: str | None
+    """The site an assistant that signed in describes itself on."""
 
     async def context(self) -> ToolContext:
         return await tool_context(self.user_id, project_ids=self.project_ids, tz=self.tz)
@@ -166,6 +169,7 @@ class Caller(NamedTuple):
             MongoAssistantChangeRepository(db.assistant_changes, user_id=self.user_id),
             token_id=self.token_id,
             assistant=self.token_name,
+            client_domain=self.client_domain,
             answering=answering,
         )
 
@@ -186,6 +190,7 @@ def _caller(ctx: Any) -> Caller:
         state.mcp_scopes,
         state.mcp_token_id,
         state.mcp_token_name,
+        state.mcp_client_domain,
     )
 
 
@@ -486,6 +491,9 @@ router = APIRouter(tags=["mcp"])
 @limiter.limit(MCP_CALLS_PER_MINUTE_PER_ACCOUNT, key_func=mcp_account_key)
 @limiter.limit(MCP_CALLS_PER_MINUTE, key_func=mcp_token_key)
 async def mcp_endpoint(request: Request, tz: TimezoneDep) -> Response:
+    signed_in_with = request.state.mcp_signed_in_tz
+    if signed_in_with and not request.query_params.get("tz"):
+        tz = ZoneInfo(signed_in_with)
     request.state.mcp_tz = tz
     return _Transport(request.app.state.mcp_sessions)
 

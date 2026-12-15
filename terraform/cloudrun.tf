@@ -65,6 +65,13 @@ resource "google_cloud_run_service" "beats_api" {
           value = var.webauthn_origin
         }
 
+        # Where assistants that sign in find this API (settings.py): the domain
+        # mapped to this service below, which is not the web app's.
+        env {
+          name  = "API_ORIGIN"
+          value = "https://${var.api_domain}"
+        }
+
         env {
           name = "ANTHROPIC_API_KEY"
           value_from {

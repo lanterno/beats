@@ -16,7 +16,7 @@ import pytest
 from bson import ObjectId
 
 from api_helpers import FULL_TIME, _create_project, _log, _pair_device, signed_in
-from mcp_helpers import ACCEPT, _bearer, _call, _data, _mint, _rpc, _text
+from mcp_helpers import ACCEPT, _bearer, _call, _data, _mint, _rpc, _sign_in, _text
 
 
 @pytest.fixture(autouse=True)
@@ -328,11 +328,19 @@ class TestMcpTokenWall:
             # Not even more tokens, or its own revocation's list.
             ("POST", "/api/account/mcp-tokens"),
             ("GET", "/api/mcp-anything"),
+            # Or what lets another assistant in.
+            ("POST", "/api/oauth/authorization/approve"),
         ],
     )
-    def test_the_token_reaches_nothing_but_the_server(self, client, auth_headers, method, path):
-        made = _mint(client, auth_headers)
-        resp = client.request(method, path, headers=_bearer(made["token"]), json={"name": "x"})
+    @pytest.mark.parametrize("signs_in", [False, True])
+    def test_the_token_reaches_nothing_but_the_server(
+        self, client, auth_headers, method, path, signs_in
+    ):
+        if signs_in:
+            token = _sign_in(client, auth_headers)["access_token"]
+        else:
+            token = _mint(client, auth_headers)["token"]
+        resp = client.request(method, path, headers=_bearer(token), json={"name": "x"})
         assert resp.status_code == 403
         assert resp.json()["code"] == "MCP_PATH_FORBIDDEN"
 

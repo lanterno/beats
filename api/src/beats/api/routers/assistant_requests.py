@@ -70,6 +70,9 @@ class AssistantRequestInfo(BaseModel):
     id: str
     # The name the assistant's token had when it asked.
     assistant: str
+    # The site that vouches for that name, when the assistant signed in and so
+    # chose it itself; null for a token, which the person named.
+    client_domain: str | None
     # "session.log", "day_off.mark" or "plan.set", and the one of the three
     # below it that says what. A string here, so that a client reads a list
     # holding one it does not know yet: that has none of the three.
@@ -108,6 +111,7 @@ async def _info(
     info = AssistantRequestInfo(
         id=request.id or "",
         assistant=request.assistant,
+        client_domain=request.client_domain,
         kind=change.kind,
         state="expired" if request.has_expired(datetime.now(UTC)) else request.state,
         written=request.written,

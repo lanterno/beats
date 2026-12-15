@@ -157,7 +157,7 @@ class ReauthVerifyResponse(BaseModel):
 
 
 # A fresh sign-in without signing out: a passkey assertion behind the
-# session, asked for before making an assistant token, adding a passkey or
+# session, asked for before letting an assistant in, adding a passkey or
 # linking an identity (beats/api/fresh_sign_in.py).
 # `/credentials/*` registers a passkey and proves nothing about the person at
 # the keyboard; this asserts one. The account is the session's and only its

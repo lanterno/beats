@@ -73,6 +73,7 @@ class AssistantWriter:
         *,
         token_id: str,
         assistant: str,
+        client_domain: str | None = None,
         answering: str | None = None,
     ) -> None:
         self._timer = timer
@@ -82,6 +83,7 @@ class AssistantWriter:
         self._record = record
         self._token_id = token_id
         self._assistant = assistant
+        self._client_domain = client_domain
 
     async def start_timer(self, project_id: str) -> Beat:
         """Start now, by the server's clock."""
@@ -163,6 +165,7 @@ class AssistantWriter:
         change = AssistantChange(
             token_id=self._token_id,
             assistant=self._assistant,
+            client_domain=self._client_domain,
             action=action,
             project_id=project_id,
             beat_id=beat_id,

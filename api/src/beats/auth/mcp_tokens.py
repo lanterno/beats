@@ -5,13 +5,16 @@ only its SHA-256 is stored. A fast hash is enough for a value with that much
 entropy; there is no password here to stretch. The prefix is how the auth
 middleware tells one from a session or a device token before reading
 anything, and how a person (or a secret scanner) recognises one pasted
-somewhere it should not be.
+somewhere it should not be. What an assistant that signs in is given
+(`auth/oauth_grants.py`) has the same shape under prefixes of its own.
 
 When a token stops working is the model's rule (`McpToken.ends_at`), which
 the operator's side reads too and so cannot live in this package.
 """
 
+import base64
 import hashlib
+import hmac
 import re
 import secrets
 import zlib
@@ -24,15 +27,24 @@ from beats.domain.models import McpToken
 from beats.infrastructure.repositories import MongoMcpTokenRepository
 
 MCP_TOKEN_PREFIX = "lpm_"
+ACCESS_PREFIX = "lpa_"
+REFRESH_PREFIX = "lpr_"
+CODE_PREFIX = "lpc_"
+ASSISTANT_PREFIXES = (MCP_TOKEN_PREFIX, ACCESS_PREFIX, REFRESH_PREFIX, CODE_PREFIX)
+"""A token from Settings, and the three kinds an assistant that signed in gets."""
 
 MCP_PATH = "/api/mcp"
 """The one path an MCP token reaches, and the one path that takes nothing else."""
+
+MAX_MCP_TOKENS = 10
+"""One for each assistant a person uses, with room to spare: past this, a
+script minting tokens is more likely than a person."""
 
 _RANDOM_LENGTH = 43  # secrets.token_urlsafe(32): 32 bytes, base64url, unpadded
 _CHECKSUM_LENGTH = 6
 _BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 _WELL_FORMED = re.compile(
-    rf"{MCP_TOKEN_PREFIX}([A-Za-z0-9_-]{{{_RANDOM_LENGTH}}})([0-9A-Za-z]{{{_CHECKSUM_LENGTH}}})"
+    rf"(?:{'|'.join(ASSISTANT_PREFIXES)})([A-Za-z0-9_-]{{{_RANDOM_LENGTH}}})([0-9A-Za-z]{{{_CHECKSUM_LENGTH}}})"
 )
 
 
@@ -63,7 +75,7 @@ def is_well_formed(token: str) -> bool:
 
     A secret scanner finds candidates with
 
-        lpm_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])
+        lp[macr]_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])
 
     and keeps the ones this accepts, without asking the API: a lookalike or a
     token with one character changed fails the checksum. Tokens made before
@@ -74,11 +86,23 @@ def is_well_formed(token: str) -> bool:
     return match is not None and _checksum(match.group(1)) == match.group(2)
 
 
-def new_token() -> tuple[str, str]:
-    """A fresh token and its hash: the token is shown to the person once,
-    the hash is what is kept."""
-    random_part = secrets.token_urlsafe(32)
-    token = MCP_TOKEN_PREFIX + random_part + _checksum(random_part)
+def new_token(prefix: str = MCP_TOKEN_PREFIX) -> tuple[str, str]:
+    """A fresh token and its hash: the token is shown to the person once, or
+    handed to the assistant that signed in; the hash is what is kept."""
+    return _token(prefix, secrets.token_urlsafe(32))
+
+
+def following_token(refresh_token: str, secret: str) -> tuple[str, str]:
+    """The refresh token that comes after this one, and its hash. Always the
+    same one, so that a refresh sent again is given what it was given before;
+    nobody without `secret` can work it out."""
+    said = f"refresh-token-after:{refresh_token}".encode()
+    digest = hmac.digest(secret.encode(), said, "sha256")
+    return _token(REFRESH_PREFIX, base64.urlsafe_b64encode(digest).decode().rstrip("="))
+
+
+def _token(prefix: str, random_part: str) -> tuple[str, str]:
+    token = prefix + random_part + _checksum(random_part)
     return token, hash_token(token)
 
 

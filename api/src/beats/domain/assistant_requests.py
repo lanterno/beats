@@ -203,7 +203,8 @@ class AssistantRequests:
             return Asked(standing, made=False)
         tokens = {token.id: token for token in await self._tokens()}
         # One revoked since it called reaches nothing: an empty list, not None.
-        within = tokens[token_id].project_ids if token_id in tokens else []
+        token = tokens.get(token_id)
+        within = token.project_ids if token else []
         await (await self._changes_within(within)).check(change)
         waiting = [r for r in await self._requests.pending(now) if r.token_id in tokens]
         if len(waiting) >= REQUESTS_WAITING:
@@ -212,6 +213,7 @@ class AssistantRequests:
             id=_id_for(token_id, change, before[0] if before else None),
             token_id=token_id,
             assistant=assistant,
+            client_domain=token.client_domain if token else None,
             change=change,
             at=now,
             expires_at=now + timedelta(hours=ASSISTANT_REQUEST_HOURS),
@@ -321,6 +323,7 @@ def _recorded(request: AssistantRequest, written: list[str]) -> list[AssistantCh
         AssistantChange(
             token_id=request.token_id,
             assistant=request.assistant,
+            client_domain=request.client_domain,
             action=change.kind,
             project_id=project_id,
             beat_id=beat_id,

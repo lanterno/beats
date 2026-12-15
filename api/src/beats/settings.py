@@ -1,5 +1,6 @@
 import ipaddress
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -24,13 +25,18 @@ _api_dir = Path(__file__).resolve().parent.parent.parent
 _env_file = _api_dir / os.getenv("BEATS_ENV_FILE", ".env")
 
 
+def is_private_in_transit(url: str) -> bool:
+    """HTTPS, or plain http that never leaves this machine."""
+    parsed = urlparse(url)
+    local = parsed.hostname in ("localhost", "127.0.0.1")
+    return parsed.scheme == "https" or (parsed.scheme == "http" and local)
+
+
 def _require_https(url: str, what: str) -> None:
     """HTTPS, except on this machine: a code or a client secret sent in the
     clear can be read by anyone on the path, and a local IdP for development
     has no certificate."""
-    parsed = urlparse(url)
-    local = parsed.hostname in ("localhost", "127.0.0.1")
-    if parsed.scheme != "https" and not (parsed.scheme == "http" and local):
+    if not is_private_in_transit(url):
         raise ValueError(f"{what} must be an https:// URL (http:// only for localhost): {url}")
 
 
@@ -102,6 +108,22 @@ class Settings(BaseSettings):
     webauthn_origin: str = Field(
         default="http://localhost:8080", validation_alias="WEBAUTHN_ORIGIN"
     )
+
+    # The origin this API answers on, as a browser or an assistant writes it.
+    # Assistants that sign in (docs/mcp.md) are told it, and compare what they
+    # are told with the address they called, so it is named here and never
+    # read off a request's Host. Unset, it is the web app's origin, which is
+    # right wherever one host serves both; on lifepete.com they are two
+    # (terraform/cloudrun.tf).
+    api_origin: str = Field(default="", validation_alias="API_ORIGIN")
+
+    @field_validator("api_origin")
+    @classmethod
+    def _validate_api_origin(cls, v: str) -> str:
+        origin = v.strip().rstrip("/").lower()
+        if origin and not re.fullmatch(r"https?://[^/?#@\s]+", origin):
+            raise ValueError("API_ORIGIN must be an origin, such as https://api.example.com")
+        return origin
 
     # JWT settings
     jwt_secret: str = Field(validation_alias="JWT_SECRET")
