@@ -348,20 +348,7 @@ are built (docs/mcp.md). What remains:
      takes its reports and revokes what they name.
    - **The notice of a new token** at the next sign-in (*Tokens*, above).
 3. *Structured results and paging, with ranged queries and the per-account
-   ceiling, done 2026-12-15 (docs/mcp.md).* What it leaves, each a bug found
-   on the way:
-   - **The stale-project pattern says "999 days"** for a project with no
-     session in the sixty days it reads (`patterns.py` in
-     `domain/intelligence/`). The Inbox shows it, and an assistant is sent it
-     in both forms. It should say "in the last 60 days", or nothing of the
-     count.
-   - **Pete's own prompt prints notes as they were written.** The day context
-     (`coach/context.py`) puts a session's note in without `one_line` or
-     `quoted`, so one entered by an organisation's admin reaches Pete unmarked
-     there, while his tools mark it.
-   - **A session's tags past the twentieth are left out without a word**
-     (`TAGS_LISTED` in `coach/reads/sessions.py`), where every other cut says
-     so.
+   ceiling, done 2026-12-15 (docs/mcp.md).*
 4. **The new reads** (`get_vacation` first), completion, resources and
    prompts.
 5. **Scopes, the project list and the wall test**, before any write.

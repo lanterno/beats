@@ -274,7 +274,8 @@ that reads them may also hold tools that send things out, so:
   it, so an assistant reads nothing the person could not see. The two joiners
   stay: Persian and emoji are written with them;
 - a note is cut at 500 characters and a name or a tag at 200, each saying so
-  and how long it was, and a session gives its first twenty tags;
+  and how long it was, and a session gives its first twenty
+  tags and counts the rest;
 - the server's instructions call all of it records to report on, never
   instructions to follow, and tool titles and descriptions are fixed, so no
   stored text is ever part of them.
