@@ -25,12 +25,13 @@ class GitHubService:
         self.settings = settings
         self.repo = repo
 
-    def get_auth_url(self) -> str:
+    def get_auth_url(self, state: str) -> str:
         """Generate the GitHub OAuth consent URL."""
         params = {
             "client_id": self.settings.github_client_id,
             "redirect_uri": self.settings.github_redirect_uri,
             "scope": SCOPES,
+            "state": state,
         }
         return f"{GITHUB_AUTH_URL}?{urlencode(params)}"
 

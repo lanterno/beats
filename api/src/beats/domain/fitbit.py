@@ -26,13 +26,14 @@ class FitbitService:
         self.settings = settings
         self.repo = repo
 
-    def get_auth_url(self) -> str:
+    def get_auth_url(self, state: str) -> str:
         """Generate the Fitbit OAuth consent URL."""
         params = {
             "client_id": self.settings.fitbit_client_id,
             "redirect_uri": self.settings.fitbit_redirect_uri,
             "response_type": "code",
             "scope": SCOPES,
+            "state": state,
         }
         return f"{FITBIT_AUTH_URL}?{urlencode(params)}"
 

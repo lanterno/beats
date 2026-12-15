@@ -2,20 +2,27 @@
 
 from fastapi import APIRouter
 
-from beats.api.dependencies import GitHubServiceDep
+from beats.api.dependencies import CurrentUserId, GitHubServiceDep
+from beats.auth.integration_state import new_state, require_state
 
 router = APIRouter(prefix="/api/github", tags=["github"])
 
 
 @router.get("/auth-url")
-async def get_auth_url(service: GitHubServiceDep):
+async def get_auth_url(user_id: CurrentUserId, service: GitHubServiceDep):
     """Get the GitHub OAuth consent URL to start the connection flow."""
-    return {"url": service.get_auth_url()}
+    return {"url": service.get_auth_url(new_state("github", user_id))}
 
 
 @router.post("/connect")
-async def connect_github(code: str, service: GitHubServiceDep):
+async def connect_github(
+    code: str,
+    user_id: CurrentUserId,
+    service: GitHubServiceDep,
+    state: str | None = None,
+):
     """Exchange an OAuth authorization code for a token and store the integration."""
+    require_state(state, "github", user_id)
     integration = await service.exchange_code(code)
     return {
         "connected": True,

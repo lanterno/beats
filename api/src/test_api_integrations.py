@@ -5,6 +5,7 @@ harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 """
 
 from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -54,6 +55,74 @@ class TestOAuthIntegrationRouters:
             ):
                 db[coll].delete_many({"user_id": auth_info["user_id"]})
             sync_client.close()
+
+    # -------- who asked --------
+
+    @pytest.fixture
+    def exchanged(self, monkeypatch) -> list[str]:
+        """The codes that reached a service: none does in a test."""
+        from beats.domain.calendar import CalendarService
+        from beats.domain.fitbit import FitbitService
+        from beats.domain.github import GitHubService
+        from beats.domain.models import CalendarIntegration, FitbitIntegration, GitHubIntegration
+
+        codes: list[str] = []
+        for service, made in (
+            (CalendarService, CalendarIntegration(access_token="t", refresh_token="r")),
+            (FitbitService, FitbitIntegration(access_token="t", refresh_token="r")),
+            (GitHubService, GitHubIntegration(access_token="t")),
+        ):
+
+            async def exchange(_self, code: str, made=made):
+                codes.append(code)
+                return made
+
+            monkeypatch.setattr(service, "exchange_code", exchange)
+        return codes
+
+    @staticmethod
+    def _state(client, service: str, headers) -> str:
+        url = client.get(f"/api/{service}/auth-url", headers=headers).json()["url"]
+        (state,) = parse_qs(urlsplit(url).query)["state"]
+        return state
+
+    @pytest.mark.parametrize("service", ["calendar", "github", "fitbit"])
+    def test_a_service_is_connected_by_the_account_that_asked(
+        self, client, mongo, auth_info, exchanged, service
+    ):
+        """A link with a stranger's code would otherwise put the stranger's
+        calendar, commits or sleep on the account of whoever opened it."""
+        connect = f"/api/{service}/connect"
+        mine = auth_info["headers"]
+        another = "calendar" if service != "calendar" else "github"
+        eve = mongo.users.insert_one({"email": f"eve-{service}@example.test"}).inserted_id
+        stranger = signed_in(str(eve))
+        for state in (
+            None,
+            "",
+            "soon.x",
+            "99999999999.x",
+            self._state(client, service, stranger),
+            self._state(client, another, mine),
+        ):
+            sent = {"code": "theirs"} | ({} if state is None else {"state": state})
+            refused = client.post(connect, params=sent, headers=mine)
+            assert refused.status_code == 400, (state, refused.text)
+            assert refused.json()["code"] == "INTEGRATION_STATE_INVALID"
+        assert exchanged == []
+
+        sent = {"code": "mine", "state": self._state(client, service, mine)}
+        assert client.post(connect, params=sent, headers=mine).status_code == 200
+        assert exchanged == ["mine"]
+
+    def test_and_not_long_after_asking(self, client, auth_info, exchanged, monkeypatch):
+        from beats.auth import integration_state
+
+        monkeypatch.setattr(integration_state, "STATE_TTL_SECONDS", -1)
+        sent = {"code": "late", "state": self._state(client, "github", auth_info["headers"])}
+        late = client.post("/api/github/connect", params=sent, headers=auth_info["headers"])
+        assert late.json()["code"] == "INTEGRATION_STATE_INVALID"
+        assert exchanged == []
 
     # -------- /api/calendar --------
 

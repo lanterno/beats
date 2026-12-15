@@ -214,8 +214,9 @@ class TestFitbitAuthUrl:
         from beats.domain.fitbit import FitbitService
 
         svc = FitbitService(_fitbit_settings(monkeypatch), _FakeFitbitIntegrationRepo())
-        url = svc.get_auth_url()
+        url = svc.get_auth_url("state-1")
         assert url.startswith("https://www.fitbit.com/oauth2/authorize?")
+        assert "state=state-1" in url
         assert "client_id=cid-fb" in url
         # redirect_uri is URL-encoded (colons + slashes escaped)
         assert "redirect_uri=https%3A%2F%2Fbeats.test%2Foauth%2Ffitbit" in url

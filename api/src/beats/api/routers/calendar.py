@@ -4,20 +4,27 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Query
 
-from beats.api.dependencies import CalendarServiceDep
+from beats.api.dependencies import CalendarServiceDep, CurrentUserId
+from beats.auth.integration_state import new_state, require_state
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
 
 @router.get("/auth-url")
-async def get_auth_url(service: CalendarServiceDep):
+async def get_auth_url(user_id: CurrentUserId, service: CalendarServiceDep):
     """Get the Google OAuth consent URL to start the connection flow."""
-    return {"url": service.get_auth_url()}
+    return {"url": service.get_auth_url(new_state("calendar", user_id))}
 
 
 @router.post("/connect")
-async def connect_calendar(code: str, service: CalendarServiceDep):
+async def connect_calendar(
+    code: str,
+    user_id: CurrentUserId,
+    service: CalendarServiceDep,
+    state: str | None = None,
+):
     """Exchange an OAuth authorization code for tokens and store the integration."""
+    require_state(state, "calendar", user_id)
     integration = await service.exchange_code(code)
     return {"connected": True, "provider": integration.provider}
 

@@ -28,8 +28,9 @@ class TestGitHubAuthUrl:
         from beats.domain.github import GitHubService
 
         svc = GitHubService(_github_settings(monkeypatch), _FakeGitHubIntegrationRepo())
-        url = svc.get_auth_url()
+        url = svc.get_auth_url("state-1")
         assert url.startswith("https://github.com/login/oauth/authorize?")
+        assert "state=state-1" in url
         assert "client_id=cid-gh" in url
         assert "redirect_uri=https%3A%2F%2Fbeats.test%2Foauth%2Fgithub" in url
         # scope = "repo:status read:user" — pin both tokens
@@ -275,8 +276,9 @@ class TestCalendarAuthUrl:
         from beats.domain.calendar import CalendarService
 
         svc = CalendarService(_calendar_settings(monkeypatch), _FakeCalendarIntegrationRepo())
-        url = svc.get_auth_url()
+        url = svc.get_auth_url("state-1")
         assert url.startswith("https://accounts.google.com/o/oauth2/v2/auth?")
+        assert "state=state-1" in url
         assert "client_id=cid-g" in url
         assert "redirect_uri=https%3A%2F%2Fbeats.test%2Foauth%2Fgoogle" in url
         assert "response_type=code" in url

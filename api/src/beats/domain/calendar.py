@@ -25,7 +25,7 @@ class CalendarService:
         self.settings = settings
         self.repo = repo
 
-    def get_auth_url(self) -> str:
+    def get_auth_url(self, state: str) -> str:
         """Generate the Google OAuth consent URL."""
         params = {
             "client_id": self.settings.google_client_id,
@@ -34,6 +34,7 @@ class CalendarService:
             "scope": SCOPES,
             "access_type": "offline",
             "prompt": "consent",
+            "state": state,
         }
         return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
 
