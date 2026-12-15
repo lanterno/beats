@@ -56,6 +56,7 @@ from beats.domain.models import (
     VacationStanding,
     WeeklyPlan,
 )
+from beats.domain.project_places import PlacedProjects
 from beats.domain.timesheet import Timesheet
 
 
@@ -125,6 +126,12 @@ class ProjectLister(Protocol):
     async def list(self, archived: bool = False) -> builtins.list[Project]: ...
 
 
+class ProjectPlaceReader(Protocol):
+    """Which active projects a directory or a git repository belongs to."""
+
+    async def find(self, path: str, repository: str) -> PlacedProjects: ...
+
+
 class FlowWindowReader(Protocol):
     """Flow windows over a time range."""
 
@@ -133,19 +140,21 @@ class FlowWindowReader(Protocol):
 
 class TimerBeatStore(Protocol):
     """The four beat operations running a timer needs: open one, find the
-    open one, find the last one, close it. `update` writes only the fields
-    named, as `BeatStore.update` does."""
+    open one, find the last one, close it. `close` writes only the fields
+    named, as `BeatStore.update` does, and only while the session is still
+    open: None when another stop got there first. `create` raises
+    `TimerAlreadyRunning` for a second open session, which only two starts at
+    once get as far as."""
 
     async def create(self, beat: Beat) -> Beat: ...
     async def get_active(self) -> Beat | None: ...
     async def get_last(self) -> Beat: ...
-    async def update(self, beat: Beat, fields: Collection[str]) -> Beat: ...
+    async def close(self, beat: Beat, fields: Collection[str]) -> Beat | None: ...
 
 
 class TimerProjectReader(Protocol):
     """What the timer asks about a project before starting against it."""
 
-    async def exists(self, project_id: str) -> bool: ...
     async def get_by_id(self, project_id: str) -> Project: ...
 
 

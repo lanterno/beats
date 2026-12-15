@@ -1,12 +1,13 @@
 """Domain models - pure business entities with no external dependencies.
 
 The vocabulary is one name — `beats.domain.models` — however many files it
-is written in. Past the size ceiling (CLAUDE.md § Conventions), three sections
+is written in. Past the size ceiling (CLAUDE.md § Conventions), four sections
 moved to modules of their own and are re-exported here, so no import site
 changed: goals and work contracts (`models_contracts.py`), billing
-(`models_billing.py`) and organisations (`models_organisations.py`). The
-dependency runs one way — contracts knows nothing of the other two, and
-organisations reads contracts — so the facade cannot cycle.
+(`models_billing.py`), organisations (`models_organisations.py`) and outside
+assistants (`models_assistants.py`). The dependency runs one way — contracts
+knows nothing of the others, and organisations reads contracts — so the
+facade cannot cycle.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -21,6 +22,20 @@ from pydantic import (
     computed_field,
 )
 
+from beats.domain.models_assistants import (
+    ASSISTANT_CHANGE_DAYS,
+    MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
+    MCP_TOKEN_IDLE_DAYS,
+    MCP_TOKEN_LIFETIME_DAYS,
+    READ,
+    READ_ONLY,
+    SCOPES,
+    WRITE_TIMER,
+    AssistantAction,
+    AssistantChange,
+    McpToken,
+    Scope,
+)
 from beats.domain.models_billing import (
     BILLING_BUDGET_HOURS_MAX,
     BILLING_BUDGET_MINOR_MAX,
@@ -43,8 +58,8 @@ from beats.domain.models_billing import (
 )
 
 # The domain vocabulary is one name — `beats.domain.models` — however many
-# files it is written in. Contracts, billing and organisations each have
-# their own module (the size ceiling, CLAUDE.md § Conventions); re-exported here with the
+# files it is written in. Contracts, billing, organisations and assistants each
+# have their own module (the size ceiling, CLAUDE.md § Conventions); re-exported here with the
 # explicit `X as X` form, so every import site is unchanged and the
 # re-export is a declaration rather than an unused import.
 from beats.domain.models_contracts import (
@@ -577,73 +592,6 @@ class DeviceRegistration(BaseModel):
     revoked: bool = False
 
 
-class McpToken(BaseModel):
-    """A token an outside assistant presents to the MCP server (docs/mcp.md).
-
-    Only the SHA-256 of the token is kept; the token itself is shown once,
-    when it is made. It reaches `/api/mcp` and nothing else, and revoking it
-    deletes it; a sign-out everywhere ends it (`revoked_by`). `last_used_on`
-    is a date, not a time, as `User.last_seen_on` is: when an assistant read
-    is the person's business.
-
-    `expires_at` is the end of the lifetime chosen when it was made, stored as
-    a BSON date so the collection's TTL index removes the token after it. A
-    token no assistant has presented for `MCP_TOKEN_IDLE_DAYS` lapses sooner.
-    Whichever comes first is `ends_at`, the one rule the middleware, the
-    Settings list and the back office all read.
-
-    `project_ids` are the projects it may read, chosen when it was made and
-    never changed by the person after; None, also on a token made before there
-    was a choice, is every project, those made later included. An empty list
-    is not None: a token whose projects are gone reads nothing.
-    """
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    id: str | None = None
-    user_id: str
-    name: str
-    token_hash: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    expires_at: datetime
-    last_used_on: date_type | None = None
-    project_ids: list[str] | None = None
-
-    def idle_deadline(self) -> datetime:
-        """The start of the UTC day `MCP_TOKEN_IDLE_DAYS` after the token was
-        last used, or after it was made if it never was."""
-        last_day = self.last_used_on or self.created_at.astimezone(UTC).date()
-        return datetime.combine(
-            last_day + timedelta(days=MCP_TOKEN_IDLE_DAYS), datetime.min.time(), tzinfo=UTC
-        )
-
-    def ends_at(self) -> datetime:
-        """When the token stops working: its lifetime's end or its idle
-        deadline, whichever comes first."""
-        return min(self.expires_at, self.idle_deadline())
-
-    def has_lapsed(self, now: datetime) -> bool:
-        return now >= self.ends_at()
-
-    def revoked_by(self, cut: datetime | None) -> bool:
-        """Whether a sign-out everywhere (`User.assistants_valid_after`)
-        ended this token."""
-        return cut is not None and self.created_at <= cut
-
-
-MCP_TOKEN_LIFETIME_DAYS = (30, 90, 365)
-"""The lifetimes a person may choose for an assistant token. No "never": a
-pasted token leaks."""
-
-MCP_TOKEN_DEFAULT_LIFETIME_DAYS = 90
-"""A token's lifetime when none is chosen, and the one a token made before
-lifetimes existed was given (`migrations.date_mcp_tokens`)."""
-
-MCP_TOKEN_IDLE_DAYS = 90
-"""A token no assistant has presented for this many days is refused and
-deleted: nobody would miss it, and a forgotten token is the one that leaks."""
-
-
 class GitHubIntegration(BaseModel):
     """A connected GitHub OAuth integration (per-user)."""
 
@@ -815,21 +763,31 @@ class Webhook(TzNormalizedModel):
 
 
 # The facade: `models.py` is the one name every import site uses for the
-# domain vocabulary, and `__all__` is what makes the three sections above
+# domain vocabulary, and `__all__` is what makes the four sections above
 # part of this module's surface rather than unused imports.
 __all__ = [
+    "ASSISTANT_CHANGE_DAYS",
     "BILLING_BUDGET_HOURS_MAX",
     "BILLING_BUDGET_MINOR_MAX",
+    "MCP_TOKEN_DEFAULT_LIFETIME_DAYS",
+    "MCP_TOKEN_IDLE_DAYS",
+    "MCP_TOKEN_LIFETIME_DAYS",
     "ORGANISATION_FIELDS",
     "PERSONAL_FIELDS",
     "RATE_MINOR_MAX",
+    "READ",
+    "READ_ONLY",
     "REPORT_RANGE_MAX_DAYS",
+    "SCOPES",
     "WORKDAYS_PER_WEEK",
+    "WRITE_TIMER",
     "Absence",
     "AbsenceType",
     "AccountLimits",
     "ActorKind",
     "AdjustmentKind",
+    "AssistantAction",
+    "AssistantChange",
     "BalanceAdjustment",
     "BalanceAdjustmentFields",
     "Beat",
@@ -868,6 +826,7 @@ __all__ = [
     "LedgerTotals",
     "LedgerWeek",
     "LinkedIdentity",
+    "McpToken",
     "MemberTotals",
     "MembershipEnd",
     "OrgAbsenceRequest",
@@ -897,6 +856,7 @@ __all__ = [
     "RequestStatus",
     "SSOFlow",
     "ScheduleType",
+    "Scope",
     "SignalSummary",
     "SuspensionKind",
     "TimesheetAction",

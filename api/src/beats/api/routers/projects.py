@@ -9,16 +9,12 @@ from fastapi import APIRouter, Query, Response
 from beats.api.dependencies import (
     BeatRepoDep,
     ContractServiceDep,
-    CurrentUserId,
     GitHubServiceDep,
     MondayDate,
     ProjectServiceDep,
-    TimerServiceDep,
     TimezoneDep,
-    WebhookRepoDep,
 )
 from beats.api.params import MonthQuery
-from beats.api.routers.webhooks import dispatch_webhook_event
 from beats.api.schemas import (
     CreateProjectRequest,
     DurationResponse,
@@ -30,6 +26,7 @@ from beats.api.schemas import (
     StopTimerRequest,
     UpdateProjectRequest,
 )
+from beats.api.timer_actions import TimerActionsDep
 from beats.domain.holidays import Holiday
 from beats.domain.models import (
     Contract,
@@ -439,40 +436,19 @@ async def get_project_summary(project_id: str, service: ProjectServiceDep):
 async def start_project_timer(
     project_id: str,
     time_validator: RecordTimeRequest,
-    user_id: CurrentUserId,
-    service: TimerServiceDep,
-    webhook_repo: WebhookRepoDep,
+    timer: TimerActionsDep,
 ):
     """Start a timer for a project."""
-    beat = await service.start_timer(project_id, time_validator.time)
-    project = await service.project_repo.get_by_id(project_id)
-    await dispatch_webhook_event(
-        "timer.start",
-        {"project_id": project_id, "project_name": project.name, "beat_id": beat.id},
-        webhook_repo,
-        user_id,
-    )
+    beat = await timer.start(project_id, time_validator.time)
     return beat.model_dump()
 
 
 @router.post("/stop")
 async def end_project_timer(
     time_validator: StopTimerRequest,
-    user_id: CurrentUserId,
-    service: TimerServiceDep,
-    webhook_repo: WebhookRepoDep,
+    timer: TimerActionsDep,
 ):
     """Stop the currently running timer — or, with `expected`, only the one
     the caller saw running (409 TIMER_CHANGED when another runs)."""
-    beat = await service.stop_timer(time_validator.time, expected=time_validator.expected)
-    await dispatch_webhook_event(
-        "timer.stop",
-        {
-            "project_id": beat.project_id,
-            "beat_id": beat.id,
-            "duration_minutes": int(beat.duration.total_seconds() / 60),
-        },
-        webhook_repo,
-        user_id,
-    )
+    beat = await timer.stop(time_validator.time, expected=time_validator.expected)
     return beat.model_dump()

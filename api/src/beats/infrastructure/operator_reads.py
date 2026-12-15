@@ -99,6 +99,7 @@ USER_COLLECTIONS = (
     "coach_conversations",
     "daily_briefs",
     "weekly_plans",
+    "assistant_changes",
 )
 
 # Which integrations an account has connected — existence only, never a token

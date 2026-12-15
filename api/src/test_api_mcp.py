@@ -474,6 +474,7 @@ ALL_TOOLS = {
     "get_days_off": {},
     "get_focus": {},
     "get_approvals": {},
+    "resolve_project": {"path": "/home/me/harbour"},
 }
 
 

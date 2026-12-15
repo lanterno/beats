@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from beats.brand import ASSISTANT_NAME
 from beats.coach.nudges import gather_nudges
-from beats.coach.reads.base import NOTE_LENGTH, Answer, Reading, Tool, ToolContext, one_line
+from beats.coach.reads.base import NOTE_LENGTH, READ, Answer, Reading, Tool, ToolContext, one_line
 from beats.coach.repos import NudgeRepos
 from beats.domain.intelligence import IntelligenceService
 
@@ -107,6 +107,7 @@ GET_PRODUCTIVITY_SCORE = Tool(
     input_schema=NO_ARGUMENTS,
     output=Score,
     handler=_get_productivity_score,
+    scope=READ,
     by_project=False,
 )
 
@@ -151,6 +152,7 @@ GET_PATTERNS = Tool(
     input_schema=NO_ARGUMENTS,
     output=Patterns,
     handler=_get_patterns,
+    scope=READ,
     by_project=False,
 )
 
@@ -189,5 +191,6 @@ GET_NUDGES = Tool(
     input_schema=NO_ARGUMENTS,
     output=Nudges,
     handler=_get_nudges,
+    scope=READ,
     by_project=False,
 )

@@ -25,6 +25,7 @@ from beats.coach.contract_section import (
 from beats.coach.reads.base import (
     ENTERED_BY_ORGANISATION,
     PROJECT_NAME,
+    READ,
     Answer,
     Reading,
     Tool,
@@ -291,6 +292,7 @@ GET_LEDGER = Tool(
     },
     output=ProjectLedger,
     handler=_get_ledger,
+    scope=READ,
     by_project=True,
 )
 
@@ -409,5 +411,6 @@ GET_PLAN = Tool(
     },
     output=Plan,
     handler=_get_plan,
+    scope=READ,
     by_project=True,
 )

@@ -15,21 +15,35 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from functools import cached_property
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
 
 from beats.coach.repos import CoachRepos, fmt_hours
 from beats.domain.intelligence.focus import EARLIEST_SCORABLE_DAY
-from beats.domain.models import Project
+from beats.domain.models import READ, Project, Scope
 from beats.domain.utils import local_dt
+
+if TYPE_CHECKING:
+    from beats.coach.writes.base import AssistantWriter
 
 Door = Literal["pete", "mcp"]
 """Who may call a tool: Pete in the chat loop, or an outside assistant through
 the MCP server (docs/pete.md, *Pete's tools*: one set of tools, two doors)."""
 
 BOTH: frozenset[Door] = frozenset({"pete", "mcp"})
+
+ASSISTANTS: frozenset[Door] = frozenset({"mcp"})
+"""The door of every tool that changes something. Pete is a reader: he answers
+inside the app, where the person has the timer in front of them."""
+
+
+class ToolRefused(Exception):
+    """What a tool was asked to change and did not, or not all of it, in a
+    sentence written for the model; the MCP server answers with it as an
+    error. Of a project a limited assistant was not given, it says only that
+    there is one."""
 
 
 class ToolInputError(Exception):
@@ -47,7 +61,7 @@ PARTIAL = (
     "This covers only the projects this assistant was given, which may not be all of the "
     "person's work."
 )
-"""The first line of every tool's answer to an assistant limited to some projects."""
+"""The first line of whatever a tool reads to an assistant limited to some projects."""
 
 
 class Reading(BaseModel):
@@ -83,7 +97,7 @@ Handler = Callable[["ToolContext", dict], Awaitable[Answer]]
 @dataclass(frozen=True)
 class Tool:
     """One tool, defined once: what the model is told, what runs, what comes
-    back, and who is offered it. Every tool here reads and never writes."""
+    back, and who is offered it."""
 
     name: str
     title: str
@@ -92,6 +106,10 @@ class Tool:
     input_schema: dict[str, Any]
     output: type[Reading]
     handler: Handler
+    scope: Scope
+    """What a token must be allowed for this to be offered to its assistant:
+    `read`, or the kind of change it makes. Asked of every tool, so that one
+    that changes something cannot pass for a read by leaving it out."""
     by_project: bool
     """Whether every figure it gives is of one project or a sum of such. False
     for one worked out over all the person's work at once, such as the score:
@@ -100,11 +118,17 @@ class Tool:
     so there is no default."""
     doors: frozenset[Door] = BOTH
 
+    @property
+    def reads(self) -> bool:
+        """Whether it only reads."""
+        return self.scope == READ
+
     async def answer(self, ctx: ToolContext, tool_input: dict) -> Answer:
         """What the handler answers, saying first that it is partial when it
-        is. Every caller comes through here, so no handler has to say it."""
+        is. Every caller comes through here, so no handler has to say it. A
+        change is not partial: it was made or it was not."""
         answer = await self.handler(ctx, tool_input)
-        if not ctx.repos.limited:
+        if not (ctx.repos.limited and self.reads):
             return answer
         return Answer(f"{PARTIAL}\n\n{answer.text}", answer.data)
 
@@ -127,13 +151,27 @@ class ToolContext:
     their names as a tool prints them (`one_line`)."""
 
     def __init__(
-        self, repos: CoachRepos, projects: list[Project], tz: ZoneInfo, now: datetime
+        self,
+        repos: CoachRepos,
+        projects: list[Project],
+        tz: ZoneInfo,
+        now: datetime,
+        writer: AssistantWriter | None = None,
     ) -> None:
         self.repos = repos
         self.projects = [printable(p) for p in projects]
         self.tz = tz
         self.now = now.astimezone(UTC)
         self._every_project: list[Project] | None = None
+        self._writer = writer
+
+    @property
+    def writer(self) -> AssistantWriter:
+        """What this caller may change things through. Only an assistant whose
+        token may write is given one, so there is none for Pete or a reader."""
+        if self._writer is None:
+            raise RuntimeError("a tool that changes something ran for a caller that may not")
+        return self._writer
 
     @property
     def today(self) -> date:

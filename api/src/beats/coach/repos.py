@@ -21,9 +21,11 @@ from beats.domain.ports import (
     NudgeContractReader,
     OwnApprovalsReader,
     ProjectLister,
+    ProjectPlaceReader,
     RunningBeatReader,
     WeeklyPlanReader,
 )
+from beats.domain.project_places import PlacedProjects, projects_of_place
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
     MongoAdjustmentRepository,
@@ -44,6 +46,17 @@ COACH_CONVERSATIONS_COLLECTION = "coach_conversations"
 LLM_USAGE_COLLECTION = "llm_usage"
 
 
+class ProjectPlaces:
+    """The places set on the person's active projects. Satisfies
+    `ProjectPlaceReader`."""
+
+    def __init__(self, projects: ProjectLister):
+        self._projects = projects
+
+    async def find(self, path: str, repository: str) -> PlacedProjects:
+        return projects_of_place(await self._projects.list(), path, repository)
+
+
 @dataclass(frozen=True, slots=True)
 class CoachRepos:
     """The user-scoped repositories the coach reads.
@@ -52,8 +65,8 @@ class CoachRepos:
     beats (directly, a page at a time, and again through IntelligenceService), the open beat,
     flow windows, of the project page its ledger, each day job's current week
     and year of days off and, through IntelligenceService, a week's adjusted
-    expectation, the week's plan, and the person's own months and requests
-    in their organisations. Typed by
+    expectation, the week's plan, the person's own months and requests
+    in their organisations, and where each project is worked on. Typed by
     protocol rather than by the Mongo classes that satisfy it, so the coach has
     no business knowing where the data lives and the tests' in-memory fakes are
     as valid here as the real thing.
@@ -72,6 +85,7 @@ class CoachRepos:
     contracts: CoachContractReader
     plans: WeeklyPlanReader
     approvals: OwnApprovalsReader
+    places: ProjectPlaceReader
     limited: bool = False
 
 
@@ -144,6 +158,7 @@ async def build_repos(user_id: str) -> CoachRepos:
         ),
         plans=MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id),
         approvals=MongoOwnApprovals(db, user_id),
+        places=ProjectPlaces(projects),
     )
 
 

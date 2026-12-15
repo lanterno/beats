@@ -1,16 +1,21 @@
-"""What an assistant limited to some projects can read: the wall under the
-tools (docs/mcp.md).
+"""What an assistant limited to some projects can read and change: the wall
+under the tools (docs/mcp.md).
 
 An assistant token may be given a list of projects when it is made. Every
 reader such a token gets is built here to answer for those projects and no
 others, so a tool or a resource is limited without knowing that it is, and a
-count or a total is of the given projects because the query is. Three readers
+count or a total is of the given projects because the query is. Four readers
 have no such query and drop the rest before they answer: the project list, the
-week's plan, which is one document, and the approvals, read by organisation.
+week's plan, which is one document, the approvals, read by organisation, and
+the places projects are worked on, where the nearest of all has to be found.
 
 The readers are named one by one, never copied from `build_repos`: a field
 added to `CoachRepos` has to be given its limited reader here before a
 limited token works at all.
+
+What such a token changes goes through the app's own service, built here over
+the same projects (`build_timer_service`), so a change outside them is refused
+where it would be written and not only where it was asked for.
 """
 
 from __future__ import annotations
@@ -19,11 +24,13 @@ import builtins
 from collections.abc import Collection, Iterable
 from datetime import date
 
-from beats.coach.repos import CoachRepos
+from beats.coach.repos import CoachRepos, ProjectPlaces
 from beats.domain.contract_service import ContractService
 from beats.domain.exceptions import ProjectNotFound
-from beats.domain.models import Project, WeeklyPlan
-from beats.domain.ports import WeeklyPlanReader
+from beats.domain.models import Beat, Project, WeeklyPlan
+from beats.domain.ports import ProjectPlaceReader, WeeklyPlanReader
+from beats.domain.project_places import PlacedProjects
+from beats.domain.services import TimerService
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
     MongoAdjustmentRepository,
@@ -32,6 +39,7 @@ from beats.infrastructure.database import Database
 from beats.infrastructure.own_approvals import MongoOwnApprovals
 from beats.infrastructure.project_repositories import (
     MongoBeatRepository,
+    MongoPeriodLocks,
     project_repository_for,
 )
 from beats.infrastructure.repositories import MongoWeeklyPlanRepository
@@ -72,19 +80,87 @@ class GivenPlans:
         return plan.model_copy(update={"budgets": budgets}) if budgets else None
 
 
-async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> CoachRepos:
-    """The coach's repositories for a token given `project_ids`.
+class GivenPlaces:
+    """Where the given projects are worked on. A place is looked for among all
+    of the person's projects first: a directory of another project inside a
+    given one's is not the given one's, and to say so would put the person's
+    time on it in the wrong record. It is answered as a place no project
+    lists."""
 
-    Of those, only the projects the person can open now count: one they have
-    left with its organisation is read no more, though their sessions on it
-    are still theirs. A list of which nothing is left reads nothing; it is
+    def __init__(self, places: ProjectPlaceReader, project_ids: Collection[str]):
+        self._places = places
+        self._project_ids = project_ids
+
+    async def find(self, path: str, repository: str) -> PlacedProjects:
+        matched_by, found = await self._places.find(path, repository)
+        given = [p for p in found if p.id in self._project_ids]
+        return PlacedProjects(matched_by if given else None, given)
+
+
+class GivenSessions:
+    """The sessions a limited token's timer is run over. It has to see that a
+    timer runs whatever project it is on, since an account has one; it opens
+    and closes one on the given projects only. Satisfies `TimerBeatStore`."""
+
+    def __init__(
+        self, every: MongoBeatRepository, on_given: MongoBeatRepository, given: Collection[str]
+    ):
+        self._every = every
+        self._on_given = on_given
+        self._given = given
+
+    async def get_active(self) -> Beat | None:
+        return await self._every.get_active()
+
+    async def get_last(self) -> Beat:
+        return await self._on_given.get_last()
+
+    async def create(self, beat: Beat) -> Beat:
+        if beat.project_id not in self._given:
+            raise ProjectNotFound()
+        return await self._on_given.create(beat)
+
+    async def close(self, beat: Beat, fields: Collection[str]) -> Beat | None:
+        return await self._on_given.close(beat, fields)
+
+
+async def _given(user_id: str, project_ids: Collection[str]) -> builtins.list[Project]:
+    """Of the projects a token was given, those the person can open now: one
+    they have left with its organisation counts no more, though their sessions
+    on it are still theirs. A list of which nothing is left is empty; it is
     never taken for no list at all."""
-    db = Database.get_db()
-    person = project_repository_for(db, user_id)
+    person = project_repository_for(Database.get_db(), user_id)
     every = [*await person.list(), *await person.list(archived=True)]
-    given = [p for p in every if p.id in project_ids]
+    return [p for p in every if p.id in project_ids]
+
+
+def _on(project_ids: Collection[str]) -> dict:
+    """The condition every query of a session meets."""
+    return {"project_id": {"$in": list(project_ids)}}
+
+
+async def build_timer_service(user_id: str, project_ids: Collection[str] | None) -> TimerService:
+    """The timer an assistant runs, as the app's routes are given it: for a
+    token limited to `project_ids`, one that finds and writes to no other
+    project, and knows of a timer outside them only that it runs."""
+    db = Database.get_db()
+    every = MongoBeatRepository(db.timeLogs, user_id=user_id)
+    flow = MongoFlowWindowRepository(db.flow_windows, user_id=user_id)
+    locks = MongoPeriodLocks(db, user_id)
+    if project_ids is None:
+        return TimerService(every, project_repository_for(db, user_id), flow, locks)
+    given = await _given(user_id, project_ids)
     ids = [p.id for p in given if p.id]
-    on_them = {"project_id": {"$in": ids}}
+    on_given = MongoBeatRepository(db.timeLogs, user_id=user_id, within=_on(ids))
+    return TimerService(GivenSessions(every, on_given, ids), GivenProjects(given), flow, locks)
+
+
+async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> CoachRepos:
+    """The coach's repositories for a token given `project_ids`."""
+    db = Database.get_db()
+    given = await _given(user_id, project_ids)
+    ids = [p.id for p in given if p.id]
+    on_them = _on(ids)
     projects = GivenProjects(given)
     beats = MongoBeatRepository(db.timeLogs, user_id=user_id, within=on_them)
     return CoachRepos(
@@ -105,5 +181,6 @@ async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> Coa
         ),
         plans=GivenPlans(MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id), ids),
         approvals=MongoOwnApprovals(db, user_id, given=given),
+        places=GivenPlaces(ProjectPlaces(project_repository_for(db, user_id)), ids),
         limited=True,
     )

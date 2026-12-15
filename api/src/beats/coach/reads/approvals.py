@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from beats.coach.contract_section import Balance, absence_words, describe_balance
 from beats.coach.reads.base import (
     NOTE_LENGTH,
+    READ,
     Answer,
     Reading,
     Tool,
@@ -204,5 +205,6 @@ GET_APPROVALS = Tool(
     input_schema=NO_ARGUMENTS,
     output=Approvals,
     handler=_get_approvals,
+    scope=READ,
     by_project=True,
 )

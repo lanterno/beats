@@ -20,6 +20,7 @@ from beats.coach.reads.base import (
     ENTERED_BY_ORGANISATION,
     NOTE_LENGTH,
     PROJECT_NAME,
+    READ,
     Answer,
     Reading,
     Tool,
@@ -267,6 +268,7 @@ GET_BEATS = Tool(
     },
     output=Sessions,
     handler=_get_beats,
+    scope=READ,
     by_project=True,
 )
 
@@ -339,6 +341,7 @@ SEARCH_BEATS = Tool(
     },
     output=Matches,
     handler=_search_beats,
+    scope=READ,
     by_project=True,
 )
 
@@ -356,6 +359,22 @@ class RunningTimer(BaseModel):
     counted_today: bool = Field(
         description="False when it started on an earlier day, whose hours it belongs to."
     )
+
+    @classmethod
+    def of(cls, ctx: ToolContext, beat: Beat, name: str) -> RunningTimer:
+        started = ctx.local(beat.start)
+        return cls(
+            project_id=beat.project_id,
+            project_name=name,
+            started=started,
+            minutes_so_far=whole_minutes(max(0.0, (ctx.now - started).total_seconds() / 60)),
+            counted_today=started.date() == ctx.today,
+        )
+
+    @property
+    def since(self) -> str:
+        """When it started, with the day unless that is today."""
+        return f"{self.started:%H:%M}" if self.counted_today else f"{self.started:%Y-%m-%d %H:%M}"
 
 
 class ProjectToday(BaseModel):
@@ -424,25 +443,15 @@ async def _running_timer(ctx: ToolContext) -> RunningTimer | None:
     name = next((p.name for p in ctx.projects if active and p.id == active.project_id), None)
     if active is None or name is None:
         return None
-    started = ctx.local(active.start)
-    return RunningTimer(
-        project_id=active.project_id,
-        project_name=name,
-        started=started,
-        minutes_so_far=whole_minutes((ctx.now - started).total_seconds() / 60),
-        counted_today=started.date() == ctx.today,
-    )
+    return RunningTimer.of(ctx, active, name)
 
 
 def _today_lines(today: Today) -> Iterable[str]:
     yield f"Today, {today.weekday} {today.today}, at {today.now:%H:%M}:"
     timer = today.running_timer
     if timer is not None:
-        since = (
-            f"{timer.started:%H:%M}" if timer.counted_today else f"{timer.started:%Y-%m-%d %H:%M}"
-        )
         yield (
-            f"Timer running: {timer.project_name}, since {since}"
+            f"Timer running: {timer.project_name}, since {timer.since}"
             f" ({fmt_minutes(timer.minutes_so_far)} so far)"
         )
     else:
@@ -473,5 +482,6 @@ GET_TODAY = Tool(
     },
     output=Today,
     handler=_get_today,
+    scope=READ,
     by_project=True,
 )

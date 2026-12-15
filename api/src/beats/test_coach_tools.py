@@ -68,6 +68,7 @@ class TestToolsDispatch:
             input_schema={"type": "object", "properties": {}, "required": []},
             output=Reading,
             handler=handler,
+            scope="read",
             by_project=True,
             doors=frozenset({"pete"}),
         )

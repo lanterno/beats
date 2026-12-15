@@ -9,8 +9,15 @@ database; `server.py` passes the API's settings, `operator_server.py` its
 own.
 """
 
+import logging
+
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
+from pymongo.errors import DuplicateKeyError
+
+from beats.domain.models import ASSISTANT_CHANGE_DAYS
+
+logger = logging.getLogger(__name__)
 
 
 async def ensure_indexes(db: AsyncDatabase) -> None:
@@ -43,6 +50,11 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # Gone once its lifetime ends. The middleware refuses it from that instant
     # too, since the TTL monitor runs once a minute.
     await db.mcp_tokens.create_index("expires_at", expireAfterSeconds=0)
+    # What assistants changed, newest first for its person, and gone by itself.
+    await db.assistant_changes.create_index([("user_id", 1), ("at", -1)])
+    await db.assistant_changes.create_index(
+        "at", expireAfterSeconds=ASSISTANT_CHANGE_DAYS * 24 * 60 * 60
+    )
     await db.flow_windows.create_index([("user_id", 1), ("window_start", -1)])
     await db.signal_summaries.create_index(
         [("user_id", 1), ("device_id", 1), ("hour", 1)], unique=True
@@ -62,6 +74,7 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # The same across every project, in the order the assistants' session lists
     # are paged in (`completed_page`), and every date-range read.
     await db.timeLogs.create_index([("user_id", 1), ("start", 1), ("_id", 1)])
+    await _one_running_timer(db)
     # The project list, as `MongoProjectRepository.list` asks for it. Until
     # organisations this was the one collection read by `user_id` without an
     # index — a scan at one person's scale, and wrong once the read became
@@ -150,6 +163,29 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # (infrastructure/database_sizes.py): SIZE_KEEP_DAYS, by the TTL on
     # `expires_at`. Keyed on the day as its _id, so it needs no other index.
     await db.database_sizes.create_index("expires_at", expireAfterSeconds=0)
+
+
+async def _one_running_timer(db: AsyncDatabase) -> None:
+    """One open session an account, held by the store: two starts at once both
+    find nothing running, and the second is refused when it is written
+    (`MongoBeatRepository`). `end: None` is also a document without the field,
+    which is how a running session is stored.
+
+    An account that already has two open sessions keeps the index from being
+    built at all. The API starts without it, as it ran before there was one,
+    and the next start tries again once one of the two is stopped."""
+    try:
+        await db.timeLogs.create_index(
+            [("user_id", 1)],
+            name="one_running_timer",
+            unique=True,
+            partialFilterExpression={"end": None},
+        )
+    except DuplicateKeyError:
+        logger.warning(
+            "an account has two sessions running: two starts at once are not told apart "
+            "until one of them is stopped and the API starts again"
+        )
 
 
 class Database:

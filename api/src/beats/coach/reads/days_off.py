@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from beats.coach.contract_section import DayOff, absence_words, holiday_words
 from beats.coach.reads.base import (
     PROJECT_NAME,
+    READ,
     Answer,
     Reading,
     Tool,
@@ -207,6 +208,7 @@ GET_VACATION = Tool(
     },
     output=Vacation,
     handler=_get_vacation,
+    scope=READ,
     by_project=True,
 )
 
@@ -343,5 +345,6 @@ GET_DAYS_OFF = Tool(
     },
     output=DaysOff,
     handler=_get_days_off,
+    scope=READ,
     by_project=True,
 )

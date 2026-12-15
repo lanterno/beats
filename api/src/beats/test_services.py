@@ -11,11 +11,13 @@ import pytest
 from beats.domain.exceptions import (
     InvalidEndTime,
     NoActiveTimer,
+    PeriodApproved,
     ProjectNotFound,
     TimerAlreadyRunning,
 )
 from beats.domain.models import (
     Beat,
+    ProjectOrganisation,
 )
 from beats.domain_fakes import (
     _beat_service,
@@ -178,6 +180,80 @@ class TestTimerServiceStart:
         # in `detail`, which is what reaches the client in the error envelope.
         assert "Alpha" in str(exc.value)
         assert exc.value.detail["project_name"] == "Alpha"
+
+
+class TestTimerServiceSwitch:
+    """TimerService.switch_timer: one instant ends the one session and starts
+    the other, and what would refuse the start is found before the stop, so
+    that a refusal never leaves the person with no timer."""
+
+    @staticmethod
+    def _running(project_id: str = "p1", start: datetime | None = None) -> Beat:
+        begun = start or datetime.now(UTC) - timedelta(hours=1)
+        return Beat(id="b-active", project_id=project_id, start=begun)
+
+    def _service(self, *beats: Beat, projects=("p1", "p2"), locks=None):
+        svc = _timer_service(beats=[*beats], projects=[_project(p, p.upper()) for p in projects])
+        svc.locks = locks
+        return svc
+
+    async def test_the_two_sessions_meet_at_one_instant(self):
+        svc = self._service(self._running())
+        switch = await svc.switch_timer("p2")
+        assert switch.changed
+        assert switch.stopped is not None
+        assert (switch.stopped.id, switch.running.project_id) == ("b-active", "p2")
+        assert switch.stopped.end == switch.running.start
+        assert await svc.beat_repo.get_active() == switch.running
+
+    async def test_with_nothing_running_it_starts(self):
+        switch = await self._service().switch_timer("p2")
+        assert switch.changed
+        assert switch.stopped is None
+        assert switch.running.project_id == "p2"
+
+    async def test_already_there_it_changes_nothing(self):
+        active = self._running("p2")
+        svc = self._service(active)
+        assert await svc.switch_timer("p2") == (active, None, False)
+        assert await svc.beat_repo.list() == [active]
+
+    async def test_every_refusal_leaves_the_timer_running(self):
+        class Approved:
+            async def locked_instant(self, _project_id, _instant):
+                return date(2026, 4, 1)
+
+            async def locked_day(self, _project_id, _day):
+                return None
+
+        ours = self._running()
+        ahead = self._running(start=datetime.now(UTC) + timedelta(hours=1))
+        unseen = self._running("left")
+        for active, wanted, locks, refusal in (
+            (ours, "ghost", None, ProjectNotFound),
+            (ours, "p2", Approved(), PeriodApproved),
+            (ahead, "p2", None, InvalidEndTime),
+            (unseen, "p2", None, TimerAlreadyRunning),
+        ):
+            svc = self._service(active, locks=locks)
+            owner = ProjectOrganisation(id="o1", name="Acme", shared_from=datetime.now(UTC))
+            (await svc.project_repo.get_by_id("p2")).organisation = owner
+            with pytest.raises(refusal):
+                await svc.switch_timer(wanted)
+            assert await svc.beat_repo.list() == [active]
+
+    async def test_stopped_from_elsewhere_meanwhile_it_still_starts(self):
+        svc = self._service(self._running())
+        read = svc.project_repo.get_by_id
+
+        async def get_by_id(project_id: str):
+            if project_id == "p1":
+                await svc.stop_timer()
+            return await read(project_id)
+
+        svc.project_repo.get_by_id = get_by_id
+        switch = await svc.switch_timer("p2")
+        assert (switch.stopped, switch.running.project_id) == (None, "p2")
 
 
 class TestTimerServiceStop:

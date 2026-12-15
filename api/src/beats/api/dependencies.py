@@ -56,12 +56,14 @@ from beats.infrastructure.project_repositories import (
     project_repository_for as _project_repository_for,
 )
 from beats.infrastructure.repositories import (
+    AssistantChangeRepository,
     CalendarIntegrationRepository,
     DeviceRegistrationRepository,
     FitbitIntegrationRepository,
     GitHubIntegrationRepository,
     InsightsRepository,
     McpTokenRepository,
+    MongoAssistantChangeRepository,
     MongoCalendarIntegrationRepository,
     MongoDeviceRegistrationRepository,
     MongoFitbitIntegrationRepository,
@@ -397,33 +399,26 @@ class LeavingTimerStop:
         active = await beats.get_active()
         if active is None or active.project_id not in project_ids:
             return None
-        service = TimerService(
-            beat_repo=beats,
-            project_repo=project_repository_for(user_id),
-            flow_repo=MongoFlowWindowRepository(db.flow_windows, user_id=user_id),
+        # Imported here: the timer's actions import this module.
+        from beats.api.timer_actions import TimerActions
+
+        timer = TimerActions(
+            TimerService(
+                beat_repo=beats,
+                project_repo=project_repository_for(user_id),
+                flow_repo=MongoFlowWindowRepository(db.flow_windows, user_id=user_id),
+            ),
+            MongoWebhookRepository(db.webhooks, user_id=user_id),
+            user_id,
         )
         try:
             # A timer started with a time still ahead closes where it began.
-            beat = await service.stop_timer(
+            return await timer.stop(
                 max(at, normalize_tz(active.start)),
                 expected=ExpectedBeat(project_id=active.project_id, start=active.start),
             )
         except NoActiveTimer, TimerChanged:
             return None
-        # Imported here: the webhooks router imports this module.
-        from beats.api.routers.webhooks import dispatch_webhook_event
-
-        await dispatch_webhook_event(
-            "timer.stop",
-            {
-                "project_id": beat.project_id,
-                "beat_id": beat.id,
-                "duration_minutes": int(beat.duration.total_seconds() / 60),
-            },
-            MongoWebhookRepository(db.webhooks, user_id=user_id),
-            user_id,
-        )
-        return beat
 
 
 def get_organisation_service(
@@ -578,6 +573,13 @@ DeviceRegistrationRepoDep = Annotated[
 get_mcp_token_repository = _unscoped(MongoMcpTokenRepository, "mcp_tokens")
 
 McpTokenRepoDep = Annotated[McpTokenRepository, Depends(get_mcp_token_repository)]
+
+
+get_assistant_change_repository = _user_scoped(MongoAssistantChangeRepository, "assistant_changes")
+
+AssistantChangeRepoDep = Annotated[
+    AssistantChangeRepository, Depends(get_assistant_change_repository)
+]
 
 
 get_signal_summary_repository = _user_scoped(MongoSignalSummaryRepository, "signal_summaries")

@@ -1,0 +1,46 @@
+"""What the person's assistants changed, for the person to look back on
+(docs/mcp.md).
+
+Under `/api/account`, which neither a device token nor an MCP token reaches:
+an assistant does not read what it, or another, did. It is in no
+organisation's record and no backup, and it goes by itself after
+`ASSISTANT_CHANGE_DAYS`.
+"""
+
+from datetime import datetime
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from beats.api.dependencies import AssistantChangeRepoDep
+
+router = APIRouter(prefix="/api/account/assistant-changes", tags=["account"])
+
+CHANGES_LISTED = 50
+
+
+class AssistantChangeInfo(BaseModel):
+    id: str
+    # The token that made it, which may have been revoked or have lapsed since,
+    # and the name it had then.
+    token_id: str
+    assistant: str
+    # "timer.start", "timer.stop" or "timer.switch". A string here, so that a
+    # client reads a list holding one it does not know yet.
+    action: str
+    # The session started, or the one stopped, and its project.
+    project_id: str
+    beat_id: str
+    # On a switch, the session it stopped and that one's project.
+    from_project_id: str | None
+    from_beat_id: str | None
+    at: datetime
+
+
+@router.get("", response_model=list[AssistantChangeInfo])
+async def list_assistant_changes(repo: AssistantChangeRepoDep) -> list[AssistantChangeInfo]:
+    """The latest changes assistants made to the account, newest first, 50 at
+    most. Projects are given by id: one may have been deleted since."""
+    return [
+        AssistantChangeInfo(**change.model_dump()) for change in await repo.latest(CHANGES_LISTED)
+    ]

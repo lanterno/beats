@@ -4,6 +4,7 @@ import logging
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from beats.domain.contracts import (
@@ -227,6 +228,28 @@ def check_organisation_fields(existing: Project, project: Project) -> None:
             )
 
 
+async def already_running(active: Beat, projects: TimerProjectReader | None) -> TimerAlreadyRunning:
+    """The refusal of a second open session, naming the project of the first
+    where the caller can read it. One they cannot (an assignment that has
+    ended, a project an assistant was not given) still refuses; it just
+    cannot be named."""
+    name: str | None = None
+    if projects is not None:
+        try:
+            name = (await projects.get_by_id(active.project_id)).name
+        except DomainException:
+            name = None
+    return TimerAlreadyRunning(project_name=name, beat=active.model_dump(mode="json"))
+
+
+class TimerSwitch(NamedTuple):
+    """What `switch_timer` did."""
+
+    running: Beat | None  # on the project asked for; None when only the stop was made
+    stopped: Beat | None  # the session closed to make room for it, if one was open
+    changed: bool  # False when the timer already ran on that project
+
+
 class TimerService:
     """Service for managing timer operations.
 
@@ -271,21 +294,78 @@ class TimerService:
         # Check no active timer
         active = await self.beat_repo.get_active()
         if active:
-            active_project = await self.project_repo.get_by_id(active.project_id)
-            raise TimerAlreadyRunning(
-                project_name=active_project.name,
-                beat=active.model_dump(mode="json"),
-            )
+            raise await already_running(active, self.project_repo)
 
-        # Create new beat, stamped as the organisation's record when the
-        # project is an organisation's and the start is on or after the day
-        # the member shares from (docs/organisations.md).
         start = start_time or datetime.now(UTC)
         await refuse_locked(self.locks, project, start)
+        return await self._open(project_id, project, start)
+
+    async def _open(self, project_id: str, project: Project, start: datetime) -> Beat:
+        """Create the running beat, stamped as the organisation's record when
+        the project is an organisation's and the start is on or after the day
+        the member shares from (docs/organisations.md). Two starts that both
+        found nothing running are told apart by the store, which holds one
+        open session an account: the second is refused as any other is."""
         beat = Beat(
             project_id=project_id, start=start, organisation_id=organisation_stamp(project, start)
         )
-        return await self.beat_repo.create(beat)
+        try:
+            return await self.beat_repo.create(beat)
+        except TimerAlreadyRunning:
+            active = await self.beat_repo.get_active()
+            if active is None:
+                raise
+            raise await already_running(active, self.project_repo) from None
+
+    async def switch_timer(self, project_id: str) -> TimerSwitch:
+        """Move the running timer to another project: stop the session that is
+        open and start one on `project_id` at the same instant. With none open
+        it starts; already on that project, it changes nothing.
+
+        Everything that can refuse the start is asked before the stop, so a
+        refusal leaves the timer running as it was. A start that fails after
+        the stop all the same (another one landed between the two, the store
+        went away) is answered and not raised: the session was closed, and an
+        error would leave nobody knowing it.
+
+        Raises:
+            ProjectNotFound: If the project doesn't exist.
+            PeriodApproved: If the month is approved, as for a start.
+            TimerAlreadyRunning: If the open session is on a project the
+                caller cannot read, which is not theirs to stop from here; or
+                if it was stopped from elsewhere and another start landed first.
+            InvalidEndTime: If the open session starts later than now.
+            TimerChanged: If another session replaced the open one meanwhile.
+        """
+        project = await self.project_repo.get_by_id(project_id)
+        active = await self.beat_repo.get_active()
+        if active is not None and active.project_id == project_id:
+            return TimerSwitch(running=active, stopped=None, changed=False)
+        now = datetime.now(UTC)
+        await refuse_locked(self.locks, project, now)
+        stopped: Beat | None = None
+        if active is not None:
+            try:
+                await self.project_repo.get_by_id(active.project_id)
+            except ProjectNotFound:
+                raise await already_running(active, self.project_repo) from None
+            try:
+                stopped = await self.stop_timer(
+                    now, expected=ExpectedBeat(project_id=active.project_id, start=active.start)
+                )
+            except NoActiveTimer:
+                # Stopped from somewhere else since it was read: nothing is in
+                # the way, and the start was asked for.
+                stopped = None
+        running: Beat | None = None
+        try:
+            running = await self._open(project_id, project, now)
+        except Exception as exc:
+            if stopped is None:
+                raise
+            if not isinstance(exc, TimerAlreadyRunning):
+                logger.exception("a switch stopped the timer and could not start the other")
+        return TimerSwitch(running=running, stopped=stopped, changed=True)
 
     async def stop_timer(
         self, end_time: datetime | None = None, expected: ExpectedBeat | None = None
@@ -301,7 +381,8 @@ class TimerService:
             The updated Beat with end time set.
 
         Raises:
-            NoActiveTimer: If no timer is currently running.
+            NoActiveTimer: If no timer is currently running, or another stop
+                closed it first.
             TimerChanged: If `expected` is given and another session is running.
             InvalidEndTime: If end_time is before the start time.
         """
@@ -327,7 +408,10 @@ class TimerService:
         if self.flow_repo is not None:
             active.tags = await derive_flow_tags(self.flow_repo, active.start, end)
             written.add("tags")
-        return await self.beat_repo.update(active, written)
+        stopped = await self.beat_repo.close(active, written)
+        if stopped is None:
+            raise NoActiveTimer()
+        return stopped
 
     async def get_status(self) -> dict:
         """Get the current timer status.
@@ -414,16 +498,7 @@ class BeatService:
         active = await self.beat_repo.get_active()
         if active is None or active.id == beat.id:
             return
-        name: str | None = None
-        if self.projects is not None:
-            try:
-                name = (await self.projects.get_by_id(active.project_id)).name
-            except DomainException:
-                # The open session is on a project this caller can no longer
-                # read (an assignment that ended). It still blocks the write;
-                # it just cannot be named.
-                name = None
-        raise TimerAlreadyRunning(project_name=name, beat=active.model_dump(mode="json"))
+        raise await already_running(active, self.projects)
 
     async def create_beat(self, beat: Beat) -> Beat:
         """Create a new beat, auto-tagging it from daemon flow signals. A

@@ -14,6 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from beats.coach.reads.base import (
+    READ,
     Answer,
     Reading,
     Tool,
@@ -245,5 +246,6 @@ GET_FOCUS = Tool(
     },
     output=Focus,
     handler=_get_focus,
+    scope=READ,
     by_project=False,
 )

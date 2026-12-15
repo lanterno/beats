@@ -47,6 +47,10 @@ RATE_SENTINEL = 86423911
 BIOMETRIC_SENTINEL = 77311733
 # A session planted years before the run, so no account's own dates match.
 OLD_DAY = "1999-04-12"
+# What an assistant's token may do, and what its assistant did with it: fixed
+# words, so the sentinel cannot stand in for them.
+TOKEN_SCOPE = "write:timer"
+ASSISTANT_ACTION = "timer.switch"
 
 
 def _env_for_subprocess() -> dict[str, str]:
@@ -227,6 +231,19 @@ def planted(mongo, operator_client):
             "created_at": now.isoformat(),
             "expires_at": now + timedelta(days=90),
             "last_used_on": now.date().isoformat(),
+            "scopes": ["read", TOKEN_SCOPE],
+        }
+    )
+    # What an assistant changed is the person's to read, and nobody else's.
+    mongo.assistant_changes.insert_one(
+        {
+            "user_id": user_id,
+            "token_id": f"token-{SENTINEL}",
+            "assistant": f"Assistant {SENTINEL}",
+            "action": ASSISTANT_ACTION,
+            "project_id": f"project-{SENTINEL}",
+            "beat_id": f"beat-{SENTINEL}",
+            "at": now,
         }
     )
     mongo.organisations.insert_one(
@@ -328,6 +345,8 @@ class TestOperatorWall:
             # field of its own, so a planted session decades back must not
             # surface its day anywhere.
             assert OLD_DAY not in body, f"a session's day leaked on {path}"
+            assert TOKEN_SCOPE not in body, f"an assistant token's scope leaked on {path}"
+            assert ASSISTANT_ACTION not in body, f"an assistant's change leaked on {path}"
 
     def test_what_the_pages_do_show(self, operator_client, planted):
         """The wall has two sides: the left-hand column must actually be

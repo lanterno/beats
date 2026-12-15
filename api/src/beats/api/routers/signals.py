@@ -20,6 +20,7 @@ from beats.api.rate_limits import account_key, signals_writes_limit, signals_wri
 from beats.api.routers.auth import limiter
 from beats.domain.flow import flow_figures
 from beats.domain.models import FlowWindow, PendingSuggestion, Project, SignalSummary
+from beats.domain.project_places import projects_at_path
 
 router = APIRouter(prefix="/api/signals", tags=["signals"])
 
@@ -474,7 +475,8 @@ async def suggest_timer(
     Matching priority:
     1. editor_repo against project.autostart_repos — if the user's
        editor heartbeat carries a workspace path that one project
-       claims as its autostart_repo, that's the most-specific match.
+       claims as its autostart_repo, or one inside it, that's the
+       most-specific match (domain/project_places.py).
        Disambiguates two coding projects with the same category.
     2. dominant_category against project.category — fallback when
        the editor_repo is empty (no editor active) or no project
@@ -519,10 +521,8 @@ async def suggest_timer(
         )
 
     # 1. Try the most-specific match: editor_repo in autostart_repos.
-    if body.editor_repo:
-        for p in projects:
-            if body.editor_repo in p.autostart_repos:
-                return await _persist_and_return(p, body.editor_repo)
+    if body.editor_repo and (here := projects_at_path(projects, body.editor_repo)):
+        return await _persist_and_return(here[0], body.editor_repo)
 
     # 2. Fallback: match by category.
     for p in projects:

@@ -3,7 +3,8 @@
 `test_api_mcp.py` holds the tokens, the wall and the protocol;
 `test_api_mcp_reads.py` holds single tools against the routes they answer
 for; `test_api_mcp_resources.py` holds the resources and the prompts;
-`test_api_mcp_reach.py` holds a token limited to some projects. Not
+`test_api_mcp_reach.py` holds a token limited to some projects;
+`test_api_mcp_writes.py` holds what an assistant may change. Not
 `test_`-prefixed, so pytest does not collect it.
 """
 

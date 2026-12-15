@@ -30,6 +30,7 @@ from beats.api.routers.absences import router as absences_router
 from beats.api.routers.account import router as account_router
 from beats.api.routers.adjustments import router as adjustments_router
 from beats.api.routers.analytics import router as analytics_router
+from beats.api.routers.assistant_changes import router as assistant_changes_router
 from beats.api.routers.auth import get_session_manager, limiter
 from beats.api.routers.auth import router as auth_router
 from beats.api.routers.beats import router as beats_router
@@ -324,7 +325,9 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         await platform_controls.resolve(db)
         request.state.user_id = stored.user_id
         request.state.mcp_token_id = stored.id
+        request.state.mcp_token_name = stored.name
         request.state.mcp_project_ids = stored.project_ids
+        request.state.mcp_scopes = stored.scopes
         return await call_next(request)
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
@@ -526,6 +529,7 @@ app.include_router(auth_router)
 app.include_router(sso_router)
 app.include_router(account_router)
 app.include_router(mcp_tokens_router)
+app.include_router(assistant_changes_router)
 app.include_router(projects_router)
 app.include_router(absences_router)
 app.include_router(adjustments_router)

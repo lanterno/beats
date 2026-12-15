@@ -4,10 +4,12 @@ Split out of `test_api.py` at the size ceiling (CLAUDE.md § Conventions); the
 harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 """
 
+import asyncio
 import contextlib
 import json
 import time
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 import pytest
 
@@ -568,6 +570,120 @@ class TestOneTimerAtATime:
 
         assert resp.status_code == 200, resp.text
         assert resp.json()["start"].startswith("2026-05-01T08:30")
+
+
+class TestTwoAtOnce:
+    """Two starts both look, both find nothing running, and both write: the
+    store keeps one of them (`one_running_timer`), for the routes as for an
+    assistant. Of two stops it keeps the first."""
+
+    @pytest.fixture
+    def projects(self, client, auth_headers, auth_info, mongo) -> list[str]:
+        mongo.timeLogs.delete_many({"user_id": auth_info["user_id"]})
+        return [
+            client.post("/api/projects/", json={"name": name}, headers=auth_headers).json()["id"]
+            for name in ("One", "Two")
+        ]
+
+    def test_one_runs_and_the_other_is_told_which(self, client, auth_info, mongo, projects):
+        from beats.coach.reach import build_timer_service
+        from beats.domain.exceptions import TimerAlreadyRunning
+
+        async def start(project_id: str, looked: asyncio.Barrier):
+            timer = await build_timer_service(auth_info["user_id"], None)
+            find, first = timer.beat_repo.get_active, iter([True])
+
+            async def get_active():
+                found = await find()
+                if next(first, False):
+                    await looked.wait()
+                return found
+
+            with patch.object(timer.beat_repo, "get_active", get_active):
+                return await timer.start_timer(project_id)
+
+        async def both():
+            looked = asyncio.Barrier(2)
+            return await asyncio.gather(
+                *(start(pid, looked) for pid in projects), return_exceptions=True
+            )
+
+        outcomes = client.portal.call(both)
+        [refused] = [o for o in outcomes if isinstance(o, TimerAlreadyRunning)]
+        [started] = [o for o in outcomes if o is not refused]
+        assert refused.detail["beat"]["id"] == started.id
+        assert refused.detail["project_name"] in ("One", "Two")
+        assert mongo.timeLogs.count_documents({"user_id": auth_info["user_id"]}) == 1
+
+    def test_a_backup_made_with_a_timer_running_leaves_the_one_running_now(
+        self, client, auth_headers, projects
+    ):
+        one, two = projects
+        client.post(f"/api/projects/{one}/start", json={}, headers=auth_headers)
+        backup = {"beats": [{"project_id": two, "start": "2026-05-01T09:00:00Z"}]}
+        resp = client.post(
+            "/api/export/import",
+            files={"file": ("backup.json", json.dumps(backup), "application/json")},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["imported"]["beats"] == 0
+        [skipped] = resp.json()["skipped"]
+        assert (skipped["project_id"], skipped["detail"]) == (two, "A timer is already running")
+        status = client.get("/api/timer/status", headers=auth_headers).json()
+        assert status["project"]["id"] == one
+
+    def test_an_account_with_two_running_already_does_not_stop_the_api_starting(
+        self, client, auth_info, mongo, projects, caplog
+    ):
+        from beats.infrastructure.database import Database, ensure_indexes
+
+        async def build():
+            await ensure_indexes(Database.get_db())
+
+        mongo.timeLogs.drop_index("one_running_timer")
+        running = [
+            {"user_id": auth_info["user_id"], "project_id": pid, "start": datetime.now(UTC)}
+            for pid in projects
+        ]
+        ids = mongo.timeLogs.insert_many(running).inserted_ids
+        client.portal.call(build)
+        assert "two sessions running" in caplog.text
+        assert "one_running_timer" not in mongo.timeLogs.index_information()
+
+        mongo.timeLogs.delete_one({"_id": ids[0]})
+        client.portal.call(build)
+        assert "one_running_timer" in mongo.timeLogs.index_information()
+
+    def test_of_two_stops_at_once_the_first_ones_end_is_kept(
+        self, client, auth_headers, auth_info, mongo, projects
+    ):
+        """The second reads the running session, then the flow windows, and
+        writes: by then it is stopped, at a time somebody chose."""
+        from beats.coach.reach import build_timer_service
+        from beats.domain.exceptions import NoActiveTimer
+
+        start = {"time": "2026-05-01T09:00:00Z"}
+        client.post(f"/api/projects/{projects[0]}/start", json=start, headers=auth_headers)
+        chosen = datetime(2026, 5, 1, 10, tzinfo=UTC)
+
+        async def stop_twice():
+            first = await build_timer_service(auth_info["user_id"], None)
+            second = await build_timer_service(auth_info["user_id"], None)
+
+            async def meanwhile(_start, _end):
+                await first.stop_timer(chosen)
+                return []
+
+            with (
+                patch.object(second.flow_repo, "list_by_range", meanwhile),
+                pytest.raises(NoActiveTimer),
+            ):
+                await second.stop_timer()
+
+        client.portal.call(stop_twice)
+        [stored] = mongo.timeLogs.find({"user_id": auth_info["user_id"]})
+        assert stored["end"].replace(tzinfo=UTC) == chosen
 
 
 class TestTimerAPI:

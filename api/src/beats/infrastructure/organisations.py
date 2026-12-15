@@ -47,6 +47,7 @@ from beats.domain.models import (
     TimesheetStatus,
 )
 from beats.infrastructure.project_references import (
+    repoint_assistant_changes,
     repoint_assistant_tokens,
     repoint_plans_and_windows,
 )
@@ -547,6 +548,7 @@ class MongoOrganisationStore:
             moved[name] = result.modified_count
         moved.update(await repoint_plans_and_windows(self._db, source_id, target_id))
         await repoint_assistant_tokens(self._db, source_id, target_id, user_ids=members)
+        await repoint_assistant_changes(self._db, source_id, target_id)
         return moved
 
     async def delete_assignment(self, organisation_id: str, project_id: str, user_id: str) -> bool:
@@ -636,6 +638,7 @@ class MongoOrganisationStore:
         moved.update(
             await repoint_plans_and_windows(self._db, project_id, new_project_id, user_id=user_id)
         )
+        await repoint_assistant_changes(self._db, project_id, new_project_id, user_id=user_id)
         return moved
 
     async def delete_organisation_rows(

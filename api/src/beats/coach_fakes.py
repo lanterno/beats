@@ -20,6 +20,7 @@ from beats.coach.gateway import (
 from beats.coach.pricing import MODEL_PRICING
 from beats.coach.repos import (
     CoachRepos,
+    ProjectPlaces,
 )
 from beats.domain.ports import BeatPage, OwnApprovals
 
@@ -300,6 +301,7 @@ def _fake_coach_repos(
         ),
         plans=_FakePlansForCoach(plans or []),
         approvals=_FakeApprovalsForCoach(approvals or OwnApprovals([], [], False, [], False)),
+        places=ProjectPlaces(project_repo),
     )
 
 

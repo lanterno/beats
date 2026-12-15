@@ -2,9 +2,10 @@
 
 Under `/api/account`, which neither a device token nor an MCP token reaches,
 so only a signed-in browser can mint or revoke one. The token is returned once,
-by the POST that makes it; every other read has its name, its dates and the
-projects it may read. None of that is changed later: an assistant that should
-read other projects gets another token.
+by the POST that makes it; every other read has its name, its dates, what it
+may do and the projects it may do it on. None of that is changed later: an
+assistant that should read other projects, or change the timer, gets another
+token.
 
 Making one takes a fresh sign-in, not only a live session
 (`beats/api/fresh_sign_in.py`).
@@ -22,7 +23,13 @@ from beats.api.rate_limits import account_key
 from beats.api.routers.auth import limiter
 from beats.auth import account_access
 from beats.auth.mcp_tokens import new_token
-from beats.domain.models import MCP_TOKEN_DEFAULT_LIFETIME_DAYS, McpToken
+from beats.domain.models import (
+    MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
+    READ,
+    SCOPES,
+    McpToken,
+    Scope,
+)
 from beats.infrastructure.database import Database
 from beats.infrastructure.project_repositories import ProjectRepository
 from beats.infrastructure.repositories import McpTokenRepository
@@ -51,6 +58,9 @@ class McpTokenCreate(BaseModel):
         ]
         | None
     ) = None
+    # What the assistant may do besides reading, which every token may,
+    # whether it is named here or not. Left out, it only reads.
+    scopes: list[Scope] | None = None
 
 
 class McpTokenInfo(BaseModel):
@@ -66,6 +76,9 @@ class McpTokenInfo(BaseModel):
     # The projects it may read; null, every one. An id stays when the person
     # can no longer open its project, and then reads nothing.
     project_ids: list[str] | None
+    # "read", always, and what else it may do. Strings, so that a client reads
+    # one it does not know yet.
+    scopes: list[str]
 
 
 class McpTokenCreated(McpTokenInfo):
@@ -82,6 +95,7 @@ def _info(token: McpToken) -> McpTokenInfo:
         expires_at=token.expires_at,
         expires_on=token.ends_at().date(),
         project_ids=token.project_ids,
+        scopes=token.scopes,
     )
 
 
@@ -140,9 +154,9 @@ async def create_mcp_token(
     projects: ProjectRepoDep,
 ) -> McpTokenCreated:
     """Make a token for one assistant, for every project or for those named in
-    `project_ids`. The response is the only place the token is ever shown.
-    Refused with 403 REAUTH_REQUIRED unless the session signed in within the
-    last ten minutes."""
+    `project_ids`, to read and no more unless `scopes` says so. The response is
+    the only place the token is ever shown. Refused with 403 REAUTH_REQUIRED
+    unless the session signed in within the last ten minutes."""
     # Taken before the account is read: a sign-out everywhere that lands
     # after that read is later than this, so it ends the token made here.
     asked_at = datetime.now(UTC)
@@ -166,6 +180,7 @@ async def create_mcp_token(
             created_at=asked_at,
             expires_at=asked_at + timedelta(days=body.lifetime_days),
             project_ids=project_ids,
+            scopes=[s for s in SCOPES if s == READ or s in (body.scopes or ())],
         )
     )
     return McpTokenCreated(**_info(stored).model_dump(), token=token)

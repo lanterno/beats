@@ -347,7 +347,8 @@ class ImportSkip(BaseModel):
     absence and adjustment on it, is a third — a backup does not restore a
     project the organisation owns (docs/organisations.md) — and so is a
     session that would overwrite an entry in an organisation's record on a
-    project the account has left."""
+    project the account has left. A session still running in the backup is
+    left out while another runs."""
 
     collection: Literal["projects", "beats", "absences", "balance_adjustments"]
     project_id: str

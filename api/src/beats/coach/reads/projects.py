@@ -16,6 +16,7 @@ from beats.coach.contract_section import (
 )
 from beats.coach.reads.base import (
     PROJECT_NAME,
+    READ,
     Answer,
     Reading,
     Tool,
@@ -142,6 +143,7 @@ GET_PROJECTS = Tool(
     },
     output=Projects,
     handler=_get_projects,
+    scope=READ,
     by_project=True,
 )
 
@@ -349,5 +351,6 @@ GET_WEEK = Tool(
     },
     output=Week,
     handler=_get_week,
+    scope=READ,
     by_project=True,
 )

@@ -32,8 +32,12 @@ coach/
 ├── reads/              the tools' handlers: projects.py (and the week),
 │                        sessions.py (and today), insights.py, weeks.py (the
 │                        ledger and the plan), days_off.py (and vacation),
-│                        focus.py, approvals.py; base.py is what every tool is
-│                        made of
+│                        focus.py, approvals.py, places.py (an assistant's own:
+│                        whose directory this is); base.py is what every tool
+│                        is made of
+├── writes/             what an outside assistant may change: timer.py, the
+│                        timer's three tools; base.py runs and records each
+│                        change; not Pete's
 ├── reach.py            the repositories of an outside assistant limited to some
 │                        projects: each reads those and no others; not Pete's
 ├── resources.py        what an outside assistant attaches over MCP (docs/mcp.md):
@@ -191,9 +195,9 @@ The chat coach can call these tools via Anthropic's tool-use API. Each is a smal
 | `get_focus` | The daemon's flow and the sessions' focus scores, for a day or a week by day; says so when the daemon sent nothing |
 | `get_approvals` | The person's own timesheets and requests for days off in their organisations, the latest twelve of each |
 
-An argument a tool cannot read becomes `"Error: <msg>"` in the `tool_result` SSE event, and any other exception a fixed sentence, its own text kept in the log — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. Every tool is read-only over the repos.
+An argument a tool cannot read becomes `"Error: <msg>"` in the `tool_result` SSE event, and any other exception a fixed sentence, its own text kept in the log — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. Every tool Pete has is read-only over the repos.
 
-Each tool is one `Tool` (`reads/base.py`), defined beside its handler in `reads/` and listed in `tools.py`: name, title, description, input schema, the model of its figures, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server (docs/mcp.md). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool is on both doors today. A `Tool` also says, with no default, whether its figures are a project's own (`by_project`): an MCP token limited to some projects is not offered one whose are not (the score, the patterns, the nudges and focus), and reads through `reach.py`'s repositories with the rest. `execute_tool` takes `now`, the instant the handlers read as today (the clock's unless given), so a test fixes it beside the contract service's clock.
+Each tool is one `Tool` (`reads/base.py`), defined beside its handler in `reads/` or `writes/` and listed in `tools.py`: name, title, description, input schema, the model of its figures, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server (docs/mcp.md). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool that reads is on both doors but `resolve_project`, which answers a program that knows its directory; every tool that changes something is on `mcp` alone, since Pete is a reader. A `Tool` says, with no default, its `scope`: `read`, or what it changes (`write:timer`), and a token is offered the tools its scopes reach. It also says, with no default either, whether its figures are a project's own (`by_project`): an MCP token limited to some projects is not offered one whose are not (the score, the patterns, the nudges and focus), and reads through `reach.py`'s repositories with the rest. `execute_tool` takes `now`, the instant the handlers read as today (the clock's unless given), so a test fixes it beside the contract service's clock.
 
 A handler returns an `Answer`: the text, and the same answer as a Pydantic model, which the text is worded from. `execute_tool` gives the chat loop the text; `answer_tool` gives the MCP door both (docs/mcp.md, *Two forms of one answer*). Text somebody wrote goes through `one_line`, and a note through `quoted` besides. An argument a tool cannot read is a `ToolInputError`.
 
@@ -241,6 +245,6 @@ Constants (in source):
 ## Conventions
 
 - **No raw Anthropic calls outside `gateway.py`.** Every LLM call goes through `complete()` or `stream()` so caching, cost, retries, and budget enforcement are consistent. Adding a new coach feature means adding a `purpose` tag, not bypassing the gateway.
-- **No tool with side effects on user data.** Every tool is read-only over the repos. A tool that mutated state would need to plumb through the API's auth/idempotency middleware, not the coach loop.
+- **Pete changes nothing.** Every tool on the `pete` door is read-only over the repos. The tools that change the timer are for outside assistants only: they are given an `AssistantWriter` (`writes/base.py`), which the MCP server builds and the chat loop never does, and it runs the same service and webhooks as the app's routes (`api/timer_actions.py`).
 - **Markdown out, structured JSON for tool_use only.** Coach text replies are Markdown so the UI can render rich formatting. Tool inputs and outputs use the typed Anthropic tool-use protocol; the schemas in `TOOL_SCHEMAS` are the contract.
 - **`purpose` tag on every call.** Distinguishes the cost buckets in the dashboard. New coach surfaces should pick a unique purpose value rather than reusing an existing one.

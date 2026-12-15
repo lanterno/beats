@@ -8,7 +8,8 @@ assigned to (docs/organisations.md).
 
 import builtins
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Generator, Iterable
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from typing import Any, NamedTuple, Protocol
 from zoneinfo import ZoneInfo
@@ -17,11 +18,13 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.errors import DuplicateKeyError
 
 from beats.domain.exceptions import (
     BeatNotFound,
     NoObjectMatched,
     ProjectNotFound,
+    TimerAlreadyRunning,
 )
 from beats.domain.models import (
     PERSONAL_FIELDS,
@@ -45,6 +48,7 @@ class BeatRepository(Protocol):
     async def get_last(self) -> Beat: ...
     async def create(self, beat: Beat) -> Beat: ...
     async def update(self, beat: Beat, fields: Collection[str]) -> Beat: ...
+    async def close(self, beat: Beat, fields: Collection[str]) -> Beat | None: ...
     async def delete(self, beat_id: str) -> bool: ...
     async def list(
         self, project_id: str | None = None, date_filter: date | None = None
@@ -83,8 +87,22 @@ class ProjectRepository(Protocol):
     async def ids_held_elsewhere(self, ids: Iterable[str]) -> set[str]: ...
 
 
+@contextmanager
+def _one_open_session() -> Generator[None]:
+    """A write that would leave an account two open sessions, refused by the
+    `one_running_timer` index, in the domain's words."""
+    try:
+        yield
+    except DuplicateKeyError as exc:
+        if (exc.details or {}).get("keyPattern") != {"user_id": 1}:
+            raise
+        raise TimerAlreadyRunning() from None
+
+
 class MongoBeatRepository(MongoStore[Beat], BeatRepository):
-    """MongoDB implementation of BeatRepository."""
+    """MongoDB implementation of BeatRepository. A write that opens a session
+    while another is open is `TimerAlreadyRunning`: the services look first and
+    say it better, and this is for two that looked at once."""
 
     model = Beat
     dump_mode = "python"
@@ -105,7 +123,8 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         return self._load(doc)
 
     async def create(self, beat: Beat) -> Beat:
-        return await self._insert(beat)
+        with _one_open_session():
+            return await self._insert(beat)
 
     async def update(self, beat: Beat, fields: Collection[str]) -> Beat:
         """Write `fields` of `beat` onto the stored beat with its id, and only
@@ -114,6 +133,19 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         it. A field written as None is unset, the shape `create` stores a
         running beat's `end` in. Scoped to this user like every other write:
         an id the user does not hold is `BeatNotFound`."""
+        written = await self._set(beat, fields)
+        if written is None:
+            raise BeatNotFound(beat.id)
+        return written
+
+    async def close(self, beat: Beat, fields: Collection[str]) -> Beat | None:
+        """`update`, for a session that is still open: None, and nothing
+        written, when it was stopped or deleted since the caller read it."""
+        return await self._set(beat, fields, {"end": None})
+
+    async def _set(
+        self, beat: Beat, fields: Collection[str], only: dict[str, Any] | None = None
+    ) -> Beat | None:
         if beat.id is None:
             raise ValueError("Beat ID is required for update")
         data = beat.model_dump(mode=self.dump_mode, include=set(fields))
@@ -122,12 +154,13 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
             changes["$set"] = values
         if unset := {k: "" for k, v in data.items() if v is None}:
             changes["$unset"] = unset
-        doc = await self.collection.find_one_and_update(
-            self._q({"_id": ObjectId(beat.id)}), changes, return_document=ReturnDocument.AFTER
-        )
-        if doc is None:
-            raise BeatNotFound(beat.id)
-        return self._load(doc)
+        with _one_open_session():
+            doc = await self.collection.find_one_and_update(
+                self._q({"_id": ObjectId(beat.id), **(only or {})}),
+                changes,
+                return_document=ReturnDocument.AFTER,
+            )
+        return None if doc is None else self._load(doc)
 
     async def delete(self, beat_id: str) -> bool:
         return await self._delete_one({"_id": ObjectId(beat_id)})
@@ -323,12 +356,13 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         write, so an id another user holds cannot move their beat across.
         Through `_dump`, so `start` and `end` are stored as dates, as a
         tracked beat's are, and the date-range reads find it."""
-        if beat.id is None:
-            await self._insert(beat)
-            return
-        await self.collection.replace_one(
-            self._q({"_id": ObjectId(beat.id)}), self._dump(beat), upsert=True
-        )
+        with _one_open_session():
+            if beat.id is None:
+                await self._insert(beat)
+                return
+            await self.collection.replace_one(
+                self._q({"_id": ObjectId(beat.id)}), self._dump(beat), upsert=True
+            )
 
     async def ids_held_elsewhere(self, ids: Iterable[str]) -> set[str]:
         return await self._ids_held_elsewhere(ids)

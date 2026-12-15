@@ -1,6 +1,6 @@
 """Where a person names a project outside their own rows on it: the budgets
-of a weekly plan, the project a flow window was recorded against, and the
-list an assistant token is limited to.
+of a weekly plan, the project a flow window was recorded against, the list an
+assistant token is limited to, and the record of what an assistant changed.
 
 Carved out of `organisations.py`, whose merge and hand-back move these when a
 project's document gives way to another: left behind, each names a project
@@ -43,3 +43,16 @@ async def repoint_assistant_tokens(
     theirs = {"user_id": {"$in": list(user_ids)}, "project_ids": source_id}
     await db.mcp_tokens.update_many(theirs, {"$addToSet": {"project_ids": target_id}})
     await db.mcp_tokens.update_many(theirs, {"$pull": {"project_ids": source_id}})
+
+
+async def repoint_assistant_changes(
+    db: AsyncDatabase, source_id: str, target_id: str, *, user_id: str | None = None
+) -> None:
+    """What assistants changed on the source reads as changed on the target,
+    where the sessions now are: everybody's, or one member's. Counted nowhere,
+    as the tokens are not."""
+    whose: dict[str, Any] = {} if user_id is None else {"user_id": user_id}
+    for field in ("project_id", "from_project_id"):
+        await db.assistant_changes.update_many(
+            {**whose, field: source_id}, {"$set": {field: target_id}}
+        )

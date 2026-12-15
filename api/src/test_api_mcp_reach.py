@@ -7,6 +7,9 @@ resource is asked. Nothing that comes back names it, and nothing that comes
 back is changed by its being there, so none of its hours are in a total. The
 tools are the registry's and not a list of this file's: one added later is
 asked too.
+
+The same round what a token may change: no call to a tool that writes moves
+anything outside the list, and a token that only reads has no such tool.
 """
 
 import hashlib
@@ -20,12 +23,13 @@ import pytest
 from bson import ObjectId
 
 from api_helpers import NOWHERE, VACATION, _create_project
-from beats.coach.reach import build_limited_repos
-from beats.coach.reads.base import PARTIAL
+from beats.coach.reach import build_limited_repos, build_timer_service
+from beats.coach.reads.base import ASSISTANTS, PARTIAL
 from beats.coach.repos import CoachRepos, build_repos
 from beats.coach.resources import TEMPLATES
-from beats.coach.tools import tools_for
-from beats.domain.exceptions import ProjectNotFound
+from beats.coach.tools import TOOLS, tools_for
+from beats.domain.exceptions import NoActiveTimer, ProjectNotFound, TimerAlreadyRunning
+from beats.domain.models import SCOPES, Beat
 from beats.domain.ports import BeatSearch
 from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _text
 from organisation_helpers import (
@@ -57,6 +61,10 @@ SENTINELS = (
 """What is planted on the projects outside, beside their ids. Each can be read
 by an assistant that was given every project, which is checked too: a
 sentinel nothing prints would guard nothing."""
+
+
+PLACE = "/home/me/planted-place"
+REPOSITORY = "planted/repository"
 
 
 @dataclass
@@ -167,6 +175,13 @@ def _plant(client, admin, mongo, life: Life) -> None:
         client.post(f"{url}/absence-requests/{asked['id']}/decision", json=no, headers=admin),
     )
 
+    # Where it is worked on, which nothing prints, not even to the full token.
+    places = {"autostart_repos": [PLACE]}
+    _ok(client.put("/api/projects/", json={**outside, **places}, headers=life.session))
+    mongo.projects.update_one(
+        {"_id": ObjectId(outside["id"])}, {"$set": {"github_repo": REPOSITORY}}
+    )
+
     life.attic = _create_project(client, life.session, name="Sentinel Attic")
     _ok(client.post(f"/api/projects/{life.attic['id']}/archive", headers=life.session))
     _plan(client, life, **{life.side["id"]: 4, outside["id"]: 37.25})
@@ -183,8 +198,8 @@ def _plant(client, admin, mongo, life: Life) -> None:
     _ok(client.post(f"{page}/start", json={}, headers=life.session))
 
 
-def _limited(client, life: Life, ids: list[str] | None = None) -> dict[str, str]:
-    return _bearer(_mint(client, life.session, project_ids=ids or life.given)["token"])
+def _limited(client, life: Life, ids: list[str] | None = None, **body) -> dict[str, str]:
+    return _bearer(_mint(client, life.session, project_ids=ids or life.given, **body)["token"])
 
 
 # ── Asking everything ────────────────────────────────────────────────
@@ -198,15 +213,21 @@ ARGUMENTS = {
     "week": datetime.now(UTC).date().isoformat(),
     "date": datetime.now(UTC).date().isoformat(),
     "year": 2026,
+    "path": f"{PLACE}/src",
+    "repository": f"git@github.com:{REPOSITORY}.git",
 }
 """What to send for an argument, by its name, for the widest answer. A new
 tool whose argument is not here fails the wall until it is."""
 
 
+AT_LEAST = {"resolve_project": ["repository"]}
+"""Of a tool that needs one of its arguments and requires none by itself."""
+
+
 def _askings(tool, project: str | None) -> Iterator[dict]:
     """A tool's arguments: all of them, then only the ones it requires."""
     names = list(tool.input_schema["properties"])
-    for wanted in (names, tool.input_schema["required"]):
+    for wanted in (names, AT_LEAST.get(tool.name, tool.input_schema["required"])):
         yield {
             name: project if name == "project_name" else ARGUMENTS[name]
             for name in wanted
@@ -271,14 +292,17 @@ class TestTheWall:
         told = "".join(_everything(client, every, [life.outside["id"]]).values())
         for hidden in life.hidden:
             assert hidden in told, hidden
+        for text in (*after.values(), told):
+            assert PLACE not in text
+            assert REPOSITORY not in text
 
     def test_one_asked_for_by_name_or_id_is_one_that_does_not_exist(
         self, client, auth_headers, mongo, life
     ):
         _plant(client, auth_headers, mongo, life)
-        assistant = _limited(client, life)
+        assistant = _limited(client, life, scopes=list(SCOPES))
         assert life.outside is not None
-        for tool in tools_for("mcp", limited=True):
+        for tool in tools_for("mcp", limited=True, scopes=SCOPES):
             if "project_name" not in tool.input_schema["properties"]:
                 continue
             for wanted, nothing in ((life.outside["id"], NOWHERE), (NAME, "Nobody's")):
@@ -337,6 +361,120 @@ class TestTheWall:
         assert plan["planned_hours_in_all"] == 4
 
 
+WRITES = [tool for tool in TOOLS if not tool.reads]
+
+
+def _stored(mongo, life: Life) -> dict[str, list[str]]:
+    """Every stored document that names a project outside, or is a session."""
+    return {
+        name: sorted(
+            repr(doc)
+            for doc in mongo[name].find({})
+            if name == "timeLogs" or any(hidden in repr(doc) for hidden in life.hidden)
+        )
+        for name in mongo.list_collection_names()
+    }
+
+
+class TestTheWallRoundWrites:
+    def test_no_change_reaches_outside_and_none_is_said_to_be_there(
+        self, client, auth_headers, mongo, life
+    ):
+        """With the timer running outside, every tool that writes, over every
+        project inside and out: nothing stored moves, and no byte that comes
+        back names what is there."""
+        _plant(client, auth_headers, mongo, life)
+        assert life.outside is not None
+        assistant = _limited(client, life, scopes=list(SCOPES))
+        before = _stored(mongo, life)
+        assert before["timeLogs"]
+
+        said = {}
+        for tool in WRITES:
+            for project in (None, *life.given, life.outside["id"], NAME):
+                for arguments in _askings(tool, project):
+                    asked = {"name": tool.name, "arguments": arguments}
+                    resp = _rpc(client, assistant, "tools/call", asked)
+                    said[(tool.name, project)] = resp.json().get("result")
+                    for hidden in {*life.hidden} - set(arguments.values()):
+                        assert hidden not in resp.text, asked
+
+        assert _stored(mongo, life) == before
+        assert mongo.assistant_changes.count_documents({"user_id": life.user_id}) == 0
+        for name in ("start_timer", "switch_timer"):
+            refused = said[(name, life.side["id"])]
+            assert refused["isError"] is True
+            assert _text({"result": refused}) == (
+                "A timer is running on a project this assistant was not given, so nothing was "
+                "changed. The person can stop it themselves."
+            )
+        assert _text({"result": said[("stop_timer", None)]}) == (
+            "No timer is running on the projects this assistant was given, so nothing was stopped."
+        )
+
+    def test_the_service_under_the_tools_refuses_by_itself(self, client, auth_headers, mongo, life):
+        """What holds if a tool forgets to ask."""
+        _plant(client, auth_headers, mongo, life)
+        assert life.outside is not None
+        outside = life.outside["id"]
+
+        async def refusals() -> list[Exception]:
+            timer = await build_timer_service(life.user_id, life.given)
+            raised: list[Exception] = []
+            for attempt in (
+                timer.start_timer(outside),
+                timer.switch_timer(outside),
+                timer.start_timer(life.side["id"]),
+                timer.switch_timer(life.side["id"]),
+                timer.stop_timer(),
+                timer.beat_repo.create(Beat(project_id=outside)),
+            ):
+                try:
+                    await attempt
+                except Exception as exc:  # noqa: BLE001
+                    raised.append(exc)
+            return raised
+
+        before = _stored(mongo, life)
+        raised = client.portal.call(refusals)
+        assert NAME not in repr([str(exc) for exc in raised])
+        assert [type(exc) for exc in raised] == [
+            ProjectNotFound,
+            ProjectNotFound,
+            TimerAlreadyRunning,
+            TimerAlreadyRunning,
+            NoActiveTimer,
+            ProjectNotFound,
+        ]
+        assert _stored(mongo, life) == before
+
+    def test_inside_the_list_it_writes(self, client, life):
+        assistant = _limited(client, life, scopes=list(SCOPES))
+        _ok(client.post(f"/api/projects/{life.job['id']}/start", json={}, headers=life.session))
+        _data(_call(client, assistant, "switch_timer", {"project_name": "Side"}))
+        stopped = _data(_call(client, assistant, "stop_timer"))["stopped_session"]
+        assert stopped["project_id"] == life.side["id"]
+
+    @pytest.mark.parametrize("limited", [False, True])
+    def test_a_token_that_only_reads_has_no_tool_that_writes(self, client, life, limited):
+        """Neither listed nor called, and the refusal is an unknown tool's."""
+        ids = life.given if limited else None
+        for scopes in (None, [], ["read"]):
+            reader = _bearer(_mint(client, life.session, project_ids=ids, scopes=scopes)["token"])
+            tools = _rpc(client, reader, "tools/list").json()["result"]["tools"]
+            assert not {tool["name"] for tool in tools} & {tool.name for tool in WRITES}
+            unknown = _call(client, reader, "no_such_tool")["error"]
+            for tool in WRITES:
+                error = _call(client, reader, tool.name, {"project_name": "Side"})["error"]
+                assert error["code"] == unknown["code"]
+                assert error["message"] == unknown["message"].replace("no_such_tool", tool.name)
+        assert not client.get("/api/timer/status", headers=life.session).json()["isBeating"]
+
+    def test_no_tool_that_writes_is_petes_and_every_scope_has_one(self):
+        assert all(tool.doors == ASSISTANTS for tool in WRITES)
+        assert {tool.scope for tool in TOOLS} == set(SCOPES)
+
+
 async def _by_contract(repos: CoachRepos, outside: str) -> list:
     contracts, utc, first = repos.contracts, UTC_ZONE, date(2026, 3, 1)
     found = []
@@ -383,6 +521,10 @@ async def _by_approvals(repos: CoachRepos, _outside: str):
     return await repos.approvals.recent(100)
 
 
+async def _by_places(repos: CoachRepos, _outside: str) -> list:
+    return [await repos.places.find(PLACE, ""), await repos.places.find("", REPOSITORY)]
+
+
 READS = {
     "project": _by_project,
     "beat": _by_beats,
@@ -391,6 +533,7 @@ READS = {
     "contracts": _by_contract,
     "plans": _by_plans,
     "approvals": _by_approvals,
+    "places": _by_places,
 }
 """How to read all there is through each of the coach's repositories."""
 

@@ -38,6 +38,7 @@ from beats.domain.exceptions import (
     DomainException,
     PeriodApproved,
     ProjectNotFound,
+    TimerAlreadyRunning,
 )
 from beats.domain.models import (
     PERSONAL_FIELDS,
@@ -594,7 +595,21 @@ async def import_full_json(
                 if owner is not None and normalize_tz(beat.start) >= normalize_tz(owner.shared_from)
                 else None
             )
-        await beat_repo.restore(beat)
+        try:
+            await beat_repo.restore(beat)
+        except TimerAlreadyRunning as exc:
+            # A session that was running when the backup was made, with another
+            # running now: one is open at a time, and the one open now stays.
+            skipped.append(
+                ImportSkip(
+                    collection="beats",
+                    project_id=beat.project_id,
+                    date=normalize_tz(beat.start).date(),
+                    code=error_code(exc.status_code, exc.code),
+                    detail=exc.message,
+                )
+            )
+            continue
         counts.beats += 1
 
     for override in backup.billable_overrides:

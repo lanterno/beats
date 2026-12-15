@@ -173,7 +173,9 @@ class _FakeBeatRepoForServices:
     async def get_active(self) -> Beat | None:
         for b in self._beats:
             if b.end is None:
-                return b
+                # A copy, as a read from the store is: what the caller sets on
+                # it is not stored until it is written.
+                return b.model_copy()
         return None
 
     async def get_last(self) -> Beat:
@@ -199,6 +201,12 @@ class _FakeBeatRepoForServices:
         from beats.domain.exceptions import BeatNotFound
 
         raise BeatNotFound(beat.id)
+
+    async def close(self, beat: Beat, fields: Collection[str]) -> Beat | None:
+        stored = next((b for b in self._beats if b.id == beat.id), None)
+        if stored is None or stored.end is not None:
+            return None
+        return await self.update(beat, fields)
 
     async def delete(self, beat_id: str) -> bool:
         for i, b in enumerate(self._beats):

@@ -22,6 +22,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 
 from beats.domain.models import (
     MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
+    AssistantChange,
     CalendarIntegration,
     DeviceRegistration,
     FitbitIntegration,
@@ -609,3 +610,20 @@ class MongoMcpTokenRepository(McpTokenRepository):
             {"_id": ObjectId(token_id), "last_used_on": {"$ne": today.isoformat()}},
             {"$set": {"last_used_on": today.isoformat()}},
         )
+
+
+class AssistantChangeRepository(Protocol):
+    async def create(self, change: AssistantChange) -> AssistantChange: ...
+    async def latest(self, limit: int) -> list[AssistantChange]: ...
+
+
+class MongoAssistantChangeRepository(MongoStore[AssistantChange], AssistantChangeRepository):
+    model = AssistantChange
+    # `at` as a BSON date: the collection's TTL index reads it.
+    dump_mode = "python"
+
+    async def create(self, change: AssistantChange) -> AssistantChange:
+        return await self._insert(change)
+
+    async def latest(self, limit: int) -> list[AssistantChange]:
+        return await self._find_many(sort=("at", -1), limit=limit)
