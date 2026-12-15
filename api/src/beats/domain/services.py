@@ -503,12 +503,17 @@ class BeatService:
             return
         raise await already_running(active, self.projects)
 
-    async def create_beat(self, beat: Beat) -> Beat:
-        """Create a new beat, auto-tagging it from daemon flow signals. A
-        create that leaves `end` unset opens a session, and is refused while
-        another is open."""
+    async def check_new(self, beat: Beat) -> Beat:
+        """What `create_beat` refuses, asked without writing: the beat as it
+        would be stamped, or the refusal. A create that leaves `end` unset
+        opens a session, and is refused while another is open."""
         await self._refuse_second_timer(beat)
-        beat = await self._stamped(beat)
+        return await self._stamped(beat)
+
+    async def create_beat(self, beat: Beat) -> Beat:
+        """Create a new beat, auto-tagging it from daemon flow signals, unless
+        `check_new` refuses it."""
+        beat = await self.check_new(beat)
         if self.flow_repo is not None and beat.end is not None:
             beat.tags = await derive_flow_tags(self.flow_repo, beat.start, beat.end)
         return await self.beat_repo.create(beat)

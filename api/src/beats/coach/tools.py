@@ -43,6 +43,7 @@ from beats.coach.reads.weeks import GET_LEDGER, GET_PLAN
 from beats.coach.repos import CoachRepos, build_repos
 from beats.coach.writes.base import AssistantWriter
 from beats.coach.writes.notes import LEAVE_NOTE
+from beats.coach.writes.requests import LOG_SESSION, MARK_DAY_OFF, SET_PLAN_TARGETS
 from beats.coach.writes.timer import START_TIMER, STOP_TIMER, SWITCH_TIMER
 from beats.domain.models import READ_ONLY
 
@@ -84,6 +85,9 @@ TOOLS: tuple[Tool, ...] = (
     SWITCH_TIMER,
     STOP_TIMER,
     LEAVE_NOTE,
+    LOG_SESSION,
+    MARK_DAY_OFF,
+    SET_PLAN_TARGETS,
 )
 """Every tool, in the order the model is shown them."""
 

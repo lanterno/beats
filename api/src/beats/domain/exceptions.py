@@ -512,6 +512,84 @@ class NotesForTodayUsedUp(DomainException):
         )
 
 
+# What assistants ask the person to approve
+class AssistantRequestNotFound(DomainException):
+    """Raised for a request that is not there: somebody else's, one that has
+    gone by itself, or one whose assistant's token has stopped working."""
+
+    status_code = 404
+    message = "Request not found"
+    code = "ASSISTANT_REQUEST_NOT_FOUND"
+
+
+class AssistantRequestDecided(DomainException):
+    """Raised when a request is approved or declined a second time."""
+
+    status_code = 409
+    message = "This request has already been decided"
+    code = "ASSISTANT_REQUEST_DECIDED"
+
+
+class AssistantRequestExpired(DomainException):
+    """Raised when a request is decided after it stopped waiting."""
+
+    status_code = 409
+    message = "This request has expired; ask the assistant to send it again"
+    code = "ASSISTANT_REQUEST_EXPIRED"
+
+
+class AssistantRequestPartlyWritten(DomainException):
+    """Raised when days off were approved and something failed between two of
+    them. The ones marked stay, and it says which: they are on the page, and
+    the rest can be marked there."""
+
+    status_code = 409
+    code = "ASSISTANT_REQUEST_PARTLY_WRITTEN"
+
+    def __init__(self, marked: list[date], asked: int):
+        days = ", ".join(day.isoformat() for day in marked)
+        super().__init__(
+            f"{len(marked)} of the {asked} days off were marked ({days}) and the rest were not. "
+            "Mark those on the project's page"
+        )
+
+
+class TooManyAssistantRequests(DomainException):
+    """Raised when an account's assistants have as many requests waiting as it
+    takes at once."""
+
+    status_code = 429
+    code = "ASSISTANT_REQUESTS_LIMIT"
+
+    def __init__(self, waiting: int):
+        super().__init__(
+            f"{waiting} requests are waiting for the person already, which is as many as an "
+            "account takes: they approve or decline some first"
+        )
+
+
+class DayOffAlreadyMarked(DomainException):
+    """Raised when an assistant asks for a day off on a day that has one.
+    Written again it would replace the first, and the person's note with it."""
+
+    status_code = 409
+    code = "DAY_OFF_ALREADY_MARKED"
+
+    def __init__(self, day: date):
+        super().__init__(f"{day.isoformat()} is marked as a day off already")
+
+
+class DayOffOutsideContract(DomainException):
+    """Raised when an assistant asks for a day off before the contract starts
+    or after it ends, where it would take nothing off what is owed."""
+
+    status_code = 409
+    code = "DAY_OFF_OUTSIDE_CONTRACT"
+
+    def __init__(self, day: date):
+        super().__init__(f"{day.isoformat()} is outside the contract's dates")
+
+
 # Beat-related exceptions
 class BeatNotFound(DomainException):
     """Raised when a beat cannot be found by ID."""

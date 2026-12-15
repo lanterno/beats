@@ -9,7 +9,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import Depends, HTTPException, Query, Request, status
 from pydantic import AfterValidator
 
+from beats.coach.reach import build_requests
 from beats.domain.analytics import AnalyticsService
+from beats.domain.assistant_requests import AssistantRequests
 from beats.domain.billing_service import BillingService
 from beats.domain.calendar import CalendarService
 from beats.domain.contract_service import ContractService
@@ -590,6 +592,16 @@ get_assistant_change_repository = _user_scoped(MongoAssistantChangeRepository, "
 AssistantChangeRepoDep = Annotated[
     AssistantChangeRepository, Depends(get_assistant_change_repository)
 ]
+
+
+def get_assistant_requests(user_id: CurrentUserId) -> AssistantRequests:
+    """What the caller's assistants ask them to approve, built where the
+    assistants' own side of it is: what an approval may write is the token's
+    reach, not the caller's."""
+    return build_requests(user_id)
+
+
+AssistantRequestsDep = Annotated[AssistantRequests, Depends(get_assistant_requests)]
 
 
 AssistantNoteRepoDep = Annotated[AssistantNoteRepository, Depends(get_assistant_note_repository)]

@@ -82,12 +82,25 @@ class Reading(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
+class ToOpen:
+    """A page only the person can act on. `words` say what it is for, and
+    `about` is what a client that showed it comes back with."""
+
+    url: str
+    words: str
+    about: str
+
+
+@dataclass(frozen=True, slots=True)
 class Answer:
     """One answer in its two forms. `data` is None when the tool has no
-    figures to give, because it could not work them out."""
+    figures to give, because it could not work them out. With `to_open`, a
+    client that can open a page for the person is asked to, before it is
+    answered (`api/mcp_server.py`); the text gives the link to every other."""
 
     text: str
     data: Reading | None
+    to_open: ToOpen | None = None
 
 
 Handler = Callable[["ToolContext", dict], Awaitable[Answer]]

@@ -24,7 +24,10 @@ from zoneinfo import ZoneInfo
 from beats.domain.holidays import Holiday
 from beats.domain.models import (
     Absence,
+    AssistantChange,
     AssistantNote,
+    AssistantRequest,
+    AssistantRequestState,
     BalanceAdjustment,
     Beat,
     BillableOverride,
@@ -354,6 +357,12 @@ class WeeklyPlanReader(Protocol):
     async def get_by_week(self, week_of: date) -> WeeklyPlan | None: ...
 
 
+class WeeklyPlanStore(WeeklyPlanReader, Protocol):
+    """A week's plan, read and written whole, as the plan page writes it."""
+
+    async def upsert(self, plan: WeeklyPlan) -> WeeklyPlan: ...
+
+
 @dataclass(frozen=True, slots=True)
 class OwnTimesheet:
     """A member's own month, with the names of what it is on. A project
@@ -443,6 +452,29 @@ class AssistantNoteStore(NotesOfBeats, Protocol):
     async def same_since(self, note: AssistantNote, since: datetime) -> AssistantNote | None: ...
     async def count_since(self, since: datetime) -> int: ...
     async def delete(self, note_id: str) -> bool: ...
+
+
+class ChangeRecorder(Protocol):
+    """Where the person's record of their assistants' changes is kept."""
+
+    async def create(self, change: AssistantChange) -> AssistantChange: ...
+
+
+class AssistantRequestStore(Protocol):
+    """The changes assistants asked one person for. `create` answers None when
+    the request's id is taken: the same one, sent twice at once. `of_token` is
+    every one that is kept, newest first. `decide` is the one step out of
+    `pending`, and answers None when it is too late for it."""
+
+    async def create(self, request: AssistantRequest) -> AssistantRequest | None: ...
+    async def get(self, request_id: str) -> AssistantRequest | None: ...
+    async def of_token(self, token_id: str) -> list[AssistantRequest]: ...
+    async def pending(self, now: datetime) -> list[AssistantRequest]: ...
+    async def decide(
+        self, request_id: str, state: AssistantRequestState, at: datetime
+    ) -> AssistantRequest | None: ...
+    async def reopen(self, request_id: str) -> None: ...
+    async def wrote(self, request_id: str, written: list[str]) -> None: ...
 
 
 class NotedBeatReader(Protocol):

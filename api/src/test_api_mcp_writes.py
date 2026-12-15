@@ -80,7 +80,7 @@ class TestScopes:
 
     def test_a_scope_nothing_answers_to_is_refused(self, client, mongo):
         session = _new_user()
-        for scope in ("write:time", "write", "*"):
+        for scope in ("write:contract", "write", "*"):
             body = {"name": "x", "scopes": ["read", scope]}
             resp = client.post("/api/account/mcp-tokens", json=body, headers=session)
             assert resp.status_code == 422

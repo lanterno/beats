@@ -23,7 +23,12 @@ import pytest
 from bson import ObjectId
 
 from api_helpers import NOWHERE, VACATION, _create_project
-from beats.coach.reach import build_limited_repos, build_notes, build_timer_service
+from beats.coach.reach import (
+    build_asked_changes,
+    build_limited_repos,
+    build_notes,
+    build_timer_service,
+)
 from beats.coach.reads.base import ASSISTANTS, PARTIAL
 from beats.coach.repos import CoachRepos, build_repos
 from beats.coach.resources import TEMPLATES
@@ -34,7 +39,16 @@ from beats.domain.exceptions import (
     ProjectNotFound,
     TimerAlreadyRunning,
 )
-from beats.domain.models import SCOPES, AssistantNote, Beat
+from beats.domain.models import (
+    SCOPES,
+    AbsenceType,
+    AssistantNote,
+    Beat,
+    DaysOffToMark,
+    PlanTarget,
+    PlanToSet,
+    SessionToLog,
+)
 from beats.domain.ports import BeatSearch
 from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _text
 from organisation_helpers import (
@@ -246,6 +260,11 @@ ARGUMENTS = {
     "status": "done",
     "next_step": "the crane",
     "references": ["abc123"],
+    "start": "2026-03-05T09:00",
+    "end": "2026-03-05T10:00",
+    "type": "vacation",
+    "half_day": True,
+    "ask_again": True,
 }
 """What to send for an argument, by its name, for the widest answer. A new
 tool whose argument is not here fails the wall until it is."""
@@ -255,12 +274,27 @@ AT_LEAST = {"resolve_project": ["repository"], "leave_note": ["project_name", "s
 """Of a tool that needs one of its arguments and requires none by itself."""
 
 
+def _argument(name: str, project: str | None):
+    if name == "targets":
+        return [{"hours": 5} if project is None else {"project_name": project, "hours": 5}]
+    return project if name == "project_name" else ARGUMENTS[name]
+
+
+def _on(tool, project: str) -> dict | None:
+    """The call that names this project and nothing else; None for a tool that
+    takes none."""
+    for name in ("project_name", "targets"):
+        if name in tool.input_schema["properties"]:
+            return {name: _argument(name, project)}
+    return None
+
+
 def _askings(tool, project: str | None) -> Iterator[dict]:
     """A tool's arguments: all of them, then only the ones it requires."""
     names = list(tool.input_schema["properties"])
     for wanted in (names, AT_LEAST.get(tool.name, tool.input_schema["required"])):
         yield {
-            name: project if name == "project_name" else ARGUMENTS[name]
+            name: _argument(name, project)
             for name in wanted
             if name != "cursor" and (name != "project_name" or project is not None)
         }
@@ -334,11 +368,11 @@ class TestTheWall:
         assistant = _limited(client, life, scopes=list(SCOPES))
         assert life.outside is not None
         for tool in tools_for("mcp", limited=True, scopes=SCOPES):
-            if "project_name" not in tool.input_schema["properties"]:
+            if _on(tool, NAME) is None:
                 continue
             for wanted, nothing in ((life.outside["id"], NOWHERE), (NAME, "Nobody's")):
                 theirs, nobodys = (
-                    _call(client, assistant, tool.name, {"project_name": name})["result"]
+                    _call(client, assistant, tool.name, _on(tool, name))["result"]
                     for name in (wanted, nothing)
                 )
                 assert theirs["isError"] is True, tool.name
@@ -471,6 +505,20 @@ class TestTheWallRoundWrites:
         async def refusals() -> list[Exception]:
             timer = await build_timer_service(life.user_id, life.given)
             notes = await build_notes(life.user_id, life.given)
+            asked = await build_asked_changes(life.user_id, life.given)
+            begun = datetime(2026, 3, 5, 9, tzinfo=UTC)
+            session = SessionToLog(project_id=outside, start=begun, end=begun + timedelta(hours=1))
+            day = date(2026, 3, 5)
+            off = DaysOffToMark(
+                project_id=outside, start=day, end=day, type=AbsenceType.SICK, days=[day]
+            )
+            plan = PlanToSet(
+                week_of=date(2026, 3, 2),
+                targets=[
+                    PlanTarget(project_id=life.side["id"], hours=5),
+                    PlanTarget(project_id=outside, hours=5),
+                ],
+            )
             on_it = AssistantNote(token_id="t", assistant="x", project_id=outside, summary="x")
             raised: list[Exception] = []
             for attempt in (
@@ -482,6 +530,7 @@ class TestTheWallRoundWrites:
                 timer.beat_repo.create(Beat(project_id=outside)),
                 notes.leave(on_it),
                 notes.leave(on_it.model_copy(update={"beat_id": life.noted})),
+                *(asked.write(change, []) for change in (session, off, plan)),
             ):
                 try:
                     await attempt
@@ -501,7 +550,9 @@ class TestTheWallRoundWrites:
             ProjectNotFound,
             ProjectNotFound,
             BeatNotFound,
+            *[ProjectNotFound] * 3,
         ]
+        assert mongo.weekly_plans.count_documents({"week_of": "2026-03-02"}) == 0
         assert _stored(mongo, life) == before
 
     def test_inside_the_list_it_writes(self, client, life):

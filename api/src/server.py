@@ -32,6 +32,7 @@ from beats.api.routers.adjustments import router as adjustments_router
 from beats.api.routers.analytics import router as analytics_router
 from beats.api.routers.assistant_changes import router as assistant_changes_router
 from beats.api.routers.assistant_notes import router as assistant_notes_router
+from beats.api.routers.assistant_requests import router as assistant_requests_router
 from beats.api.routers.auth import get_session_manager, limiter
 from beats.api.routers.auth import router as auth_router
 from beats.api.routers.beats import router as beats_router
@@ -532,6 +533,7 @@ app.include_router(account_router)
 app.include_router(mcp_tokens_router)
 app.include_router(assistant_changes_router)
 app.include_router(assistant_notes_router)
+app.include_router(assistant_requests_router)
 app.include_router(projects_router)
 app.include_router(absences_router)
 app.include_router(adjustments_router)

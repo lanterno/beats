@@ -24,6 +24,8 @@ from pydantic import (
 
 from beats.domain.models_assistants import (
     ASSISTANT_CHANGE_DAYS,
+    ASSISTANT_REQUEST_HOURS,
+    ASSISTANT_REQUEST_KEPT_DAYS,
     MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     MCP_TOKEN_IDLE_DAYS,
     MCP_TOKEN_LIFETIME_DAYS,
@@ -35,13 +37,21 @@ from beats.domain.models_assistants import (
     READ_ONLY,
     SCOPES,
     WRITE_NOTES,
+    WRITE_TIME,
     WRITE_TIMER,
     AssistantAction,
     AssistantChange,
     AssistantNote,
+    AssistantRequest,
+    AssistantRequestState,
+    ChangeAsked,
+    DaysOffToMark,
     McpToken,
     NoteStatus,
+    PlanTarget,
+    PlanToSet,
     Scope,
+    SessionToLog,
 )
 from beats.domain.models_billing import (
     BILLING_BUDGET_HOURS_MAX,
@@ -544,6 +554,11 @@ class WeeklyPlan(BaseModel):
     budgets: list[dict] = Field(default_factory=list)  # [{project_id, planned_hours}]
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
+    def targets(self) -> dict[str, float]:
+        """The hours planned for each project that has any: zero is no target."""
+        hours = {b["project_id"]: b["planned_hours"] for b in self.budgets}
+        return {project_id: planned for project_id, planned in hours.items() if planned > 0}
+
 
 class PairingCode(BaseModel):
     """A short-lived pairing code for daemon-to-API authentication.
@@ -774,6 +789,8 @@ class Webhook(TzNormalizedModel):
 # part of this module's surface rather than unused imports.
 __all__ = [
     "ASSISTANT_CHANGE_DAYS",
+    "ASSISTANT_REQUEST_HOURS",
+    "ASSISTANT_REQUEST_KEPT_DAYS",
     "BILLING_BUDGET_HOURS_MAX",
     "BILLING_BUDGET_MINOR_MAX",
     "MCP_TOKEN_DEFAULT_LIFETIME_DAYS",
@@ -792,6 +809,7 @@ __all__ = [
     "SCOPES",
     "WORKDAYS_PER_WEEK",
     "WRITE_NOTES",
+    "WRITE_TIME",
     "WRITE_TIMER",
     "Absence",
     "AbsenceType",
@@ -801,6 +819,8 @@ __all__ = [
     "AssistantAction",
     "AssistantChange",
     "AssistantNote",
+    "AssistantRequest",
+    "AssistantRequestState",
     "BalanceAdjustment",
     "BalanceAdjustmentFields",
     "Beat",
@@ -814,6 +834,7 @@ __all__ = [
     "BiometricDay",
     "CalendarIntegration",
     "CarryOver",
+    "ChangeAsked",
     "Client",
     "ClientFields",
     "CompanyHoliday",
@@ -822,6 +843,7 @@ __all__ = [
     "ContractTerm",
     "ContractWeek",
     "DayAbsence",
+    "DaysOffToMark",
     "DeviceRegistration",
     "ExpectedBeat",
     "FitbitIntegration",
@@ -858,6 +880,8 @@ __all__ = [
     "OuraIntegration",
     "PairingCode",
     "PendingSuggestion",
+    "PlanTarget",
+    "PlanToSet",
     "Project",
     "ProjectBilling",
     "ProjectBillingFields",
@@ -871,6 +895,7 @@ __all__ = [
     "SSOFlow",
     "ScheduleType",
     "Scope",
+    "SessionToLog",
     "SignalSummary",
     "SuspensionKind",
     "TimesheetAction",

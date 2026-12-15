@@ -25,10 +25,12 @@ class AssistantChangeInfo(BaseModel):
     # and the name it had then.
     token_id: str
     assistant: str
-    # "timer.start", "timer.stop", "timer.switch" or "note.leave". A string
-    # here, so that a client reads a list holding one it does not know yet.
+    # "timer.start", "timer.stop", "timer.switch", "note.leave", and what the
+    # person approved: "session.log", "day_off.mark", or "plan.set", a row for
+    # each project the plan was set for. A string here, so that a client reads a
+    # list holding one it does not know yet.
     action: str
-    # The session started, or the one stopped, and its project; or what a note
+    # The session started, logged or stopped, and its project; or what a note
     # was left on, `beat_id` null when that is the project itself.
     project_id: str
     beat_id: str | None

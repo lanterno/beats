@@ -15,6 +15,13 @@ import hashlib
 import re
 import secrets
 import zlib
+from datetime import UTC, datetime
+
+from pymongo.asynchronous.database import AsyncDatabase
+
+from beats.auth import account_access
+from beats.domain.models import McpToken
+from beats.infrastructure.repositories import MongoMcpTokenRepository
 
 MCP_TOKEN_PREFIX = "lpm_"
 
@@ -73,3 +80,22 @@ def new_token() -> tuple[str, str]:
     random_part = secrets.token_urlsafe(32)
     token = MCP_TOKEN_PREFIX + random_part + _checksum(random_part)
     return token, hash_token(token)
+
+
+async def live_tokens(db: AsyncDatabase, user_id: str) -> list[McpToken]:
+    """The account's tokens that still work, oldest first. Those that have
+    lapsed, or that a sign-out everywhere ended, are deleted on the way: the
+    TTL index removes a token whose lifetime is over, but nothing else removes
+    these, and a token Settings does not show must not count against the
+    ceiling. The cut is read past the middleware's cache, so a list opened
+    right after a sign-out shows no token it ended."""
+    now = datetime.now(UTC)
+    tokens = MongoMcpTokenRepository(db.mcp_tokens)
+    cut = (await account_access.lookup(db, user_id)).assistants_valid_after
+    live = []
+    for token in await tokens.list_by_user(user_id):
+        if token.has_lapsed(now) or token.revoked_by(cut):
+            await tokens.delete(token.id or "", user_id)
+        else:
+            live.append(token)
+    return live

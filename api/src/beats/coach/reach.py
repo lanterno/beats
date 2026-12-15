@@ -14,9 +14,9 @@ added to `CoachRepos` has to be given its limited reader here before a
 limited token works at all.
 
 What such a token changes goes through the services the app's own writes do,
-built here over the same projects (`build_timer_service`, `build_notes`), so a
-change outside them is refused where it would be written and not only where it
-was asked for.
+built here over the same projects (`build_timer_service`, `build_notes`,
+`build_asked_changes`), so a change outside them is refused where it would be
+written and not only where it was asked for.
 """
 
 from __future__ import annotations
@@ -24,16 +24,21 @@ from __future__ import annotations
 import builtins
 from collections.abc import Collection, Iterable
 from datetime import date
+from functools import partial
 
+from beats.auth.mcp_tokens import live_tokens
 from beats.coach.repos import CoachRepos, ProjectPlaces
 from beats.domain.assistant_notes import AssistantNotes
+from beats.domain.assistant_requests import AskedChanges, AssistantRequests
 from beats.domain.contract_service import ContractService
 from beats.domain.exceptions import ProjectNotFound
 from beats.domain.models import Beat, Project, WeeklyPlan
 from beats.domain.ports import ProjectPlaceReader, WeeklyPlanReader
 from beats.domain.project_places import PlacedProjects
-from beats.domain.services import TimerService
+from beats.domain.services import BeatService, TimerService
 from beats.infrastructure.assistant_notes import MongoAssistantNoteRepository
+from beats.infrastructure.assistant_requests import MongoAssistantRequestRepository
+from beats.infrastructure.billing_repositories import MongoBillableOverrideRepository
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
     MongoAdjustmentRepository,
@@ -45,7 +50,10 @@ from beats.infrastructure.project_repositories import (
     MongoPeriodLocks,
     project_repository_for,
 )
-from beats.infrastructure.repositories import MongoWeeklyPlanRepository
+from beats.infrastructure.repositories import (
+    MongoAssistantChangeRepository,
+    MongoWeeklyPlanRepository,
+)
 from beats.infrastructure.signal_repositories import MongoFlowWindowRepository
 
 
@@ -173,6 +181,54 @@ async def build_notes(user_id: str, project_ids: Collection[str] | None) -> Assi
         db.timeLogs, user_id=user_id, within=_on([p.id for p in given if p.id])
     )
     return AssistantNotes(notes, on_given, GivenProjects(given))
+
+
+async def build_asked_changes(user_id: str, project_ids: Collection[str] | None) -> AskedChanges:
+    """What checks and writes a change an assistant asked for: the services
+    the app's routes are given, which for a token limited to `project_ids` find
+    no other project. A week's plan is one document, so it is read and written
+    whole; the projects it names are looked for among those given first."""
+    db = Database.get_db()
+    within = None
+    projects = project_repository_for(db, user_id)
+    if project_ids is not None:
+        given = await _given(user_id, project_ids)
+        projects, within = GivenProjects(given), _on([p.id for p in given if p.id])
+    beats = MongoBeatRepository(db.timeLogs, user_id=user_id, within=within)
+    locks = MongoPeriodLocks(db, user_id)
+    return AskedChanges(
+        projects,
+        BeatService(
+            beats,
+            MongoBillableOverrideRepository(db.billable_overrides, user_id=user_id),
+            MongoAssistantNoteRepository(db.assistant_notes, user_id=user_id),
+            MongoFlowWindowRepository(db.flow_windows, user_id=user_id),
+            projects,
+            locks,
+        ),
+        ContractService(
+            project_repo=projects,
+            beat_repo=beats,
+            absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id, within=within),
+            adjustment_repo=MongoAdjustmentRepository(
+                db.balance_adjustments, user_id=user_id, within=within
+            ),
+            locks=locks,
+        ),
+        MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id),
+    )
+
+
+def build_requests(user_id: str) -> AssistantRequests:
+    """What a person's assistants ask them for, for the assistant that asks
+    and for the person who decides."""
+    db = Database.get_db()
+    return AssistantRequests(
+        MongoAssistantRequestRepository(db.assistant_requests, user_id=user_id),
+        partial(live_tokens, db, user_id),
+        partial(build_asked_changes, user_id),
+        MongoAssistantChangeRepository(db.assistant_changes, user_id=user_id),
+    )
 
 
 async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> CoachRepos:

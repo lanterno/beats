@@ -15,7 +15,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError
 
-from beats.domain.models import ASSISTANT_CHANGE_DAYS
+from beats.domain.models import ASSISTANT_CHANGE_DAYS, ASSISTANT_REQUEST_KEPT_DAYS
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +61,12 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     await db.assistant_notes.create_index([("user_id", 1), *newest])
     await db.assistant_notes.create_index([("user_id", 1), ("project_id", 1), *newest])
     await db.assistant_notes.create_index([("user_id", 1), ("beat_id", 1), *newest])
+    # What assistants ask the person to approve, newest first, gone some days
+    # after it stopped waiting.
+    await db.assistant_requests.create_index([("user_id", 1), ("at", -1)])
+    await db.assistant_requests.create_index(
+        "expires_at", expireAfterSeconds=ASSISTANT_REQUEST_KEPT_DAYS * 24 * 60 * 60
+    )
     await db.flow_windows.create_index([("user_id", 1), ("window_start", -1)])
     await db.signal_summaries.create_index(
         [("user_id", 1), ("device_id", 1), ("hour", 1)], unique=True

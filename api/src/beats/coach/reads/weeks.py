@@ -356,13 +356,9 @@ async def _get_plan(ctx: ToolContext, tool_input: dict) -> Answer:
     day = day_argument(tool_input, "week") or ctx.today
     monday = day - timedelta(days=day.weekday())
     plan = await ctx.repos.plans.get_by_week(monday)
-    budgets: dict[str, float] = {
-        budget["project_id"]: budget["planned_hours"]
-        for budget in (plan.budgets if plan is not None else [])
-    }
     worked = await _worked_in_week(ctx, monday)
     names = {p.id: p.name for p in await ctx.every_project()}
-    planned = {project_id: hours for project_id, hours in budgets.items() if hours > 0}
+    planned = plan.targets() if plan is not None else {}
     unplanned = sorted(worked.keys() - planned.keys(), key=lambda p: -worked[p])
     data = Plan(
         **ctx.clock,

@@ -19,7 +19,7 @@ locale, so a container on `C` answered "Fronleichnam" where a laptop on
 `en_US` answered "Corpus Christi".
 """
 
-from datetime import date
+from datetime import date, timedelta
 from enum import StrEnum
 from functools import cache, lru_cache
 
@@ -152,6 +152,15 @@ def contract_holidays(
         return holiday.name
 
     return {h.date: name(h) for h in contract_calendar(contract, start, end) if h.given}
+
+
+def bookable_days(contract: Contract | None, start: date, end: date) -> list[date]:
+    """The days a day off from `start` through `end` is booked on: weekdays
+    that are no holiday of the contract's, which owes nothing on the others.
+    The twin of the booking dialog's `bookable` (AbsenceDialog.tsx)."""
+    off = contract_holidays(contract, start, end) if contract is not None else {}
+    days = (start + timedelta(days=n) for n in range((end - start).days + 1))
+    return [day for day in days if day.weekday() < 5 and day not in off]
 
 
 # The bound is what keeps the cache small: `/api/meta/holidays` takes any

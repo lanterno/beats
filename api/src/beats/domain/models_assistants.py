@@ -1,5 +1,6 @@
 """Outside assistants: the tokens they present to the MCP server, what a token
-may do, what its assistant changed, and the notes it left (docs/mcp.md).
+may do, what its assistant changed or asked to, and the notes it left
+(docs/mcp.md).
 
 Split out of `models.py` at the size ceiling (CLAUDE.md § Conventions) and
 re-exported from it, so every import site still names `beats.domain.models`.
@@ -7,13 +8,14 @@ re-exported from it, so every import site still names `beats.domain.models`.
 
 from datetime import UTC, datetime, timedelta
 from datetime import date as date_type
-from typing import Final, Literal, get_args
+from typing import Annotated, Any, Final, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from beats.domain.models_contracts import AbsenceType
 from beats.domain.utils import TzNormalizedModel
 
-Scope = Literal["read", "write:timer", "write:notes"]
+Scope = Literal["read", "write:timer", "write:notes", "write:time"]
 """What a token may do. Each is a kind of tool (`Tool.scope`), and only one that
 has a tool is here: a scope offered before there is anything to do with it would
 be a permission the person gave without knowing to what."""
@@ -27,6 +29,10 @@ WRITE_TIMER: Final = "write:timer"
 WRITE_NOTES: Final = "write:notes"
 """Leave notes on the person's projects and sessions, for later assistants.
 It says nothing about the timer, as `write:timer` says nothing about notes."""
+
+WRITE_TIME: Final = "write:time"
+"""Ask for a change to the person's figures: a past session, a day off, a
+week's plan. It only asks; the person's approval in the app is what writes."""
 
 SCOPES: tuple[Scope, ...] = get_args(Scope)
 
@@ -105,8 +111,17 @@ class McpToken(BaseModel):
         return cut is not None and self.created_at <= cut
 
 
-AssistantAction = Literal["timer.start", "timer.stop", "timer.switch", "note.leave"]
-"""What an assistant changed; the timer's in the words of the webhook events."""
+AssistantAction = Literal[
+    "timer.start",
+    "timer.stop",
+    "timer.switch",
+    "note.leave",
+    "session.log",
+    "day_off.mark",
+    "plan.set",
+]
+"""What an assistant changed; the timer's in the words of the webhook events.
+The last three are what it asked for and the person approved."""
 
 ASSISTANT_CHANGE_DAYS = 90
 """How long the record of a change is kept: long enough to look back on, and no
@@ -124,7 +139,8 @@ class AssistantChange(TzNormalizedModel):
     switch is one change, not two, since it was asked for as one: the session
     it stopped is in `from_project_id` and `from_beat_id`. Of a note they are
     what it was left on, and `beat_id` is None when that is the project itself;
-    what the note says is not repeated here.
+    what the note says is not repeated here. A week's plan set for several
+    projects is a change to each, since every row names one project.
 
     `action` is an `AssistantAction` when it is written and any string when it
     is read: a release that does not know a newer one still lists the rest."""
@@ -180,3 +196,98 @@ class AssistantNote(TzNormalizedModel):
     next_step: str | None = None
     references: list[str] = Field(default_factory=list)
     at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class _Asked(BaseModel):
+    """A change an assistant asks for, in figures and ids alone: nothing it
+    says in words is in one, so nothing it read can speak to the person from
+    the page they approve it on."""
+
+    def terms(self) -> dict[str, Any]:
+        """What was asked, by which the same request sent again is known."""
+        return self.model_dump(mode="json")
+
+
+class SessionToLog(_Asked):
+    """A finished session in the past."""
+
+    kind: Literal["session.log"] = "session.log"
+    project_id: str
+    start: datetime
+    end: datetime
+
+
+class DaysOffToMark(_Asked):
+    """One absence on each of `days`: the weekdays of the range asked for that
+    were no holiday of the contract's. They are kept as they were worked out, so
+    the days written are the ones the person was shown."""
+
+    kind: Literal["day_off.mark"] = "day_off.mark"
+    project_id: str
+    start: date_type
+    end: date_type
+    type: AbsenceType
+    half_day: bool = False
+    days: list[date_type]
+
+
+class PlanTarget(BaseModel):
+    project_id: str
+    hours: float
+
+
+class PlanToSet(_Asked):
+    """Targets in the plan of the week that starts on `week_of`. Every target
+    it does not name stays as it is."""
+
+    kind: Literal["plan.set"] = "plan.set"
+    week_of: date_type
+    targets: list[PlanTarget]
+
+
+ChangeAsked = Annotated[SessionToLog | DaysOffToMark | PlanToSet, Field(discriminator="kind")]
+
+AssistantRequestState = Literal["pending", "approved", "declined"]
+
+ASSISTANT_REQUEST_HOURS = 24
+"""How long a request waits for the person. One older than that is of a moment
+they have left behind."""
+
+ASSISTANT_REQUEST_KEPT_DAYS = 2
+"""How long one is kept past that, decided or not: for a link opened late, and
+so that the same call sent again finds what was decided and does not ask for a
+session that is written already. The lasting trace of an approved one is its
+`AssistantChange`."""
+
+
+class AssistantRequest(TzNormalizedModel):
+    """A change an assistant asks for, which nothing has written until the
+    person approves it in the app (docs/mcp.md).
+
+    Theirs alone, like the record and the notes: it is in no organisation's
+    read, no webhook and no backup. `assistant` is the token's name when it
+    asked. `written` is what the approval led to: the session's id, the
+    absences' or the plan's."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str | None = None
+    token_id: str
+    assistant: str
+    change: ChangeAsked
+    state: AssistantRequestState = "pending"
+    written: list[str] = Field(default_factory=list)
+    at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    decided_at: datetime | None = None
+    expires_at: datetime
+
+    @property
+    def is_written(self) -> bool:
+        """Whether the approval wrote all of it: a range of days off is written
+        a day at a time, and something may have failed between two."""
+        wanted = len(self.change.days) if isinstance(self.change, DaysOffToMark) else 1
+        return len(self.written) >= wanted
+
+    def has_expired(self, now: datetime) -> bool:
+        """Whether the person let it go by."""
+        return self.state == "pending" and now >= self.expires_at

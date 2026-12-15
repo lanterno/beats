@@ -71,6 +71,7 @@ class BeatRepository(Protocol):
     async def exists(self, beat_id: str) -> bool: ...
     async def restore(self, beat: Beat) -> None: ...
     async def ids_held_elsewhere(self, ids: Iterable[str]) -> set[str]: ...
+    async def list_overlapping(self, start: datetime, end: datetime) -> builtins.list[Beat]: ...
     async def list_for_organisation(self, organisation_id: str) -> builtins.list[Beat]: ...
     async def stamp_organisation(
         self, project_id: str, organisation_id: str, since: datetime
@@ -324,6 +325,12 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         return await self._find_many(
             {"project_id": {"$in": ids}, "start": {"$gte": start, "$lt": end}}
         )
+
+    async def list_overlapping(self, start: datetime, end: datetime) -> builtins.list[Beat]:
+        """The beats on any project that ran at some moment in [start, end),
+        the running one included, in the order they started."""
+        ended_after = [{"end": {"$gt": start}}, {"end": None}]
+        return await self._find_many({"start": {"$lt": end}, "$or": ended_after}, sort=("start", 1))
 
     async def list_for_organisation(self, organisation_id: str) -> builtins.list[Beat]:
         """The caller's own finished beats stamped as one organisation's

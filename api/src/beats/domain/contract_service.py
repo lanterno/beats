@@ -447,6 +447,15 @@ class ContractService:
             project_id, start or date(today.year, 1, 1), end or date(today.year, 12, 31)
         )
 
+    async def check_absences(self, project_id: str, days: Iterable[date]) -> Project:
+        """What recording an absence on any of these days refuses, asked
+        without writing: the project, or the refusal."""
+        project = await self._day_job(project_id)
+        _refuse_managed(project)
+        for day in days:
+            await refuse_locked(self.locks, project, None, day)
+        return project
+
     async def record_absence(self, absence: Absence) -> Absence:
         """Record an absence; one already on that date is replaced. On an
         organisation's project it is stamped as that organisation's record,
@@ -454,9 +463,7 @@ class ContractService:
         shares from. Where the employer manages the contract the member asks
         instead (409 CONTRACT_MANAGED), and a date inside an approved month
         is refused."""
-        project = await self._day_job(absence.project_id)
-        _refuse_managed(project)
-        await refuse_locked(self.locks, project, None, absence.date)
+        project = await self.check_absences(absence.project_id, [absence.date])
         absence.organisation_id = organisation_stamp_for_day(project, absence.date)
         return await self.absence_repo.upsert(absence)
 

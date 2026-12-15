@@ -754,8 +754,8 @@ class TestOrganisationWall:
         [row] = _members_of_record(everything[0], project["id"])
         assert row["totals"]["entries"] == 1
 
-    def test_a_note_an_assistant_left_is_the_members_alone(self, client, auth_headers):
-        """On the organisation's own project and on a session in its record:
+    def test_what_an_assistant_left_or_asked_for_is_the_members_alone(self, client, auth_headers):
+        """A note and a request, on the organisation's own project and on a session in its record:
         every page of the organisation's is read, to its owner and to the
         member, with the member's own timesheet and their archive after they
         left. It is looked for where it is to be found too, or the search
@@ -774,6 +774,18 @@ class TestOrganisationWall:
             "at": datetime(2026, 3, 3, 10, tzinfo=UTC),
         }
         _db().assistant_notes.insert_many([{**note}, {**note, "beat_id": beat["id"]}])
+        times = {"start": "2026-03-04T09:00:00Z", "end": "2026-03-04T10:00:00Z"}
+        asked = {
+            "user_id": member_id,
+            "token_id": "sentinel-token",
+            "assistant": "Sentinel Agent",
+            "change": {"kind": "session.log", "project_id": project["id"], **times},
+            "state": "declined",
+            "at": datetime.now(UTC),
+            "decided_at": datetime.now(UTC),
+            "expires_at": datetime.now(UTC) + timedelta(hours=24),
+        }
+        asked_id = _db().assistant_requests.insert_one(asked).inserted_id
         assert _submit(client, member, org["id"], project["id"], "2026-03").status_code == 201
 
         pages = [
@@ -807,6 +819,8 @@ class TestOrganisationWall:
         assert any(page.endswith("/archive") for page in told[-1])
         mine = client.get("/api/assistant-notes", headers=member).json()["notes"]
         assert [n["summary"] for n in mine] == ["sentinel-hand-over"] * 2
+        request = client.get(f"/api/assistant-requests/{asked_id}", headers=member).json()
+        assert request["assistant"] == "Sentinel Agent"
 
     def test_the_organisations_read_is_keyed_on_its_own_stamp(self, client, auth_headers):
         """The query itself: a beat on the organisation's project but without

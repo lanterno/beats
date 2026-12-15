@@ -141,7 +141,9 @@ async def export_full_json(
     backup: the projects (contract included), the sessions, the absences and
     the balance adjustments; the clients, each project's billing, the
     entries marked billable or not, and the billing budgets. With them the
-    notes assistants left on the projects and the sessions."""
+    notes assistants left on the projects and the sessions. Not what assistants
+    ask the person to approve, which waits a day: what was approved is in the
+    rows above."""
     beats = await beat_repo.list()
     # Archived too: archiving is how a finished day job leaves the readers,
     # and its final balance, settlement included, is still the user's.

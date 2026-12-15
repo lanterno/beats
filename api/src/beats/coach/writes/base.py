@@ -8,22 +8,23 @@ Which projects it can reach was settled before it was built, in the service
 under the actions (`coach/reach.py`).
 """
 
-import logging
 from datetime import datetime
 from typing import Protocol
 
+from beats.domain.assistant_changes import write_down
 from beats.domain.assistant_notes import LeftNote
+from beats.domain.assistant_requests import Asked
 from beats.domain.models import (
     AssistantAction,
     AssistantChange,
     AssistantNote,
     Beat,
+    ChangeAsked,
     ExpectedBeat,
     NoteStatus,
 )
+from beats.domain.ports import ChangeRecorder
 from beats.domain.services import TimerSwitch
-
-logger = logging.getLogger(__name__)
 
 
 class TimerActions(Protocol):
@@ -42,27 +43,42 @@ class NoteLeaver(Protocol):
     async def leave(self, note: AssistantNote) -> LeftNote: ...
 
 
-class ChangeRecorder(Protocol):
-    """Where the person's record of their assistants' changes is kept."""
+class Asker(Protocol):
+    """Where the person is asked (`domain/assistant_requests.py`)."""
 
-    async def create(self, change: AssistantChange) -> AssistantChange: ...
+    async def ask(
+        self,
+        change: ChangeAsked,
+        *,
+        token_id: str,
+        assistant: str,
+        again: bool = False,
+        named: str | None = None,
+    ) -> Asked: ...
 
 
 class AssistantWriter:
     """What one assistant's token may change, each change recorded as that
-    assistant's."""
+    assistant's, and what it may only ask for (`ask`).
+
+    `answering` is the request a client was told to come back about, when this
+    call is it coming back (`api/mcp_server.py`)."""
 
     def __init__(
         self,
         timer: TimerActions,
         notes: NoteLeaver,
+        requests: Asker,
         record: ChangeRecorder,
         *,
         token_id: str,
         assistant: str,
+        answering: str | None = None,
     ) -> None:
         self._timer = timer
         self._notes = notes
+        self._requests = requests
+        self._answering = answering
         self._record = record
         self._token_id = token_id
         self._assistant = assistant
@@ -119,6 +135,18 @@ class AssistantWriter:
             await self._recorded("note.leave", left.note.project_id, left.note.beat_id)
         return left
 
+    async def ask(self, change: ChangeAsked, *, again: bool) -> Asked:
+        """Ask the person for it, `again` when they decided it before and want
+        it asked once more. Nothing is written and so nothing is recorded:
+        their approval does both."""
+        return await self._requests.ask(
+            change,
+            token_id=self._token_id,
+            assistant=self._assistant,
+            again=again,
+            named=self._answering,
+        )
+
     async def _recorded_timer(
         self, action: AssistantAction, beat: Beat, *, stopped: Beat | None = None
     ) -> None:
@@ -132,19 +160,13 @@ class AssistantWriter:
         *,
         stopped: Beat | None = None,
     ) -> None:
-        """Write the change down. It has been made by now, so a record that
-        could not be kept is logged and neither undoes nor fails it."""
-        try:
-            await self._record.create(
-                AssistantChange(
-                    token_id=self._token_id,
-                    assistant=self._assistant,
-                    action=action,
-                    project_id=project_id,
-                    beat_id=beat_id,
-                    from_project_id=stopped.project_id if stopped else None,
-                    from_beat_id=stopped.id if stopped else None,
-                )
-            )
-        except Exception:
-            logger.exception("a change by an assistant was not recorded: %s", action)
+        change = AssistantChange(
+            token_id=self._token_id,
+            assistant=self._assistant,
+            action=action,
+            project_id=project_id,
+            beat_id=beat_id,
+            from_project_id=stopped.project_id if stopped else None,
+            from_beat_id=stopped.id if stopped else None,
+        )
+        await write_down(self._record, change)

@@ -21,8 +21,7 @@ from beats.api.dependencies import CurrentUserId, McpTokenRepoDep, ProjectRepoDe
 from beats.api.fresh_sign_in import require_fresh_sign_in
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import limiter
-from beats.auth import account_access
-from beats.auth.mcp_tokens import new_token
+from beats.auth.mcp_tokens import live_tokens, new_token
 from beats.domain.models import (
     MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     READ,
@@ -32,7 +31,6 @@ from beats.domain.models import (
 )
 from beats.infrastructure.database import Database
 from beats.infrastructure.project_repositories import ProjectRepository
-from beats.infrastructure.repositories import McpTokenRepository
 
 router = APIRouter(prefix="/api/account/mcp-tokens", tags=["account"])
 
@@ -119,29 +117,11 @@ async def _chosen(projects: ProjectRepository, wanted: list[str] | None) -> list
     return chosen
 
 
-async def _live(repo: McpTokenRepository, user_id: str) -> list[McpToken]:
-    """The account's tokens that still work, oldest first. Those that have
-    lapsed, or that the operator's sign-out everywhere ended, are deleted on
-    the way: the TTL index removes a token whose lifetime is over, but
-    nothing else removes these, and a token the list does not show must not
-    count against the ceiling. The cut is read past the middleware's cache,
-    so a list opened right after a sign-out shows no token it ended."""
-    now = datetime.now(UTC)
-    cut = (await account_access.lookup(Database.get_db(), user_id)).assistants_valid_after
-    live = []
-    for token in await repo.list_by_user(user_id):
-        if token.has_lapsed(now) or token.revoked_by(cut):
-            await repo.delete(token.id or "", user_id)
-        else:
-            live.append(token)
-    return live
-
-
 @router.get("", response_model=list[McpTokenInfo])
-async def list_mcp_tokens(user_id: CurrentUserId, repo: McpTokenRepoDep) -> list[McpTokenInfo]:
+async def list_mcp_tokens(user_id: CurrentUserId) -> list[McpTokenInfo]:
     """The account's tokens that still work, oldest first, with when each
     was last used and when it stops working."""
-    return [_info(t) for t in await _live(repo, user_id)]
+    return [_info(t) for t in await live_tokens(Database.get_db(), user_id)]
 
 
 @router.post("", response_model=McpTokenCreated, status_code=status.HTTP_201_CREATED)
@@ -162,7 +142,7 @@ async def create_mcp_token(
     asked_at = datetime.now(UTC)
     await require_fresh_sign_in(request, user_id, "make an assistant token")
     project_ids = await _chosen(projects, body.project_ids)
-    if len(await _live(repo, user_id)) >= MAX_MCP_TOKENS:
+    if len(await live_tokens(Database.get_db(), user_id)) >= MAX_MCP_TOKENS:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={

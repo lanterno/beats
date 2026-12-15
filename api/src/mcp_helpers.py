@@ -4,9 +4,10 @@
 `test_api_mcp_reads.py` holds single tools against the routes they answer
 for; `test_api_mcp_resources.py` holds the resources and the prompts;
 `test_api_mcp_reach.py` holds a token limited to some projects;
-`test_api_mcp_writes.py` holds what an assistant may change, and
-`test_api_mcp_notes.py` the notes it leaves and reads. Not `test_`-prefixed,
-so pytest does not collect it.
+`test_api_mcp_writes.py` holds what an assistant may change,
+`test_api_mcp_notes.py` the notes it leaves and reads, and
+`test_api_mcp_requests.py` what it asks the person to approve. Not
+`test_`-prefixed, so pytest does not collect it.
 """
 
 ACCEPT = {"Accept": "application/json, text/event-stream"}
