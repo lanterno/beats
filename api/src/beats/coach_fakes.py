@@ -171,6 +171,9 @@ class _FakeBeatRepoForTools:
             hours=sum(b.duration.total_seconds() for b in found) / 3600,
         )
 
+    async def list_by_ids(self, beat_ids):
+        return [b for b in self._beats if b.id in beat_ids]
+
     async def list_by_project(self, project_id, since=None):
         out = [b for b in self._beats if b.project_id == project_id]
         return out if since is None else [b for b in out if b.start >= since]
@@ -262,6 +265,17 @@ CONTRACT_TODAY = CONTRACT_NOW.date()
 CONTRACT_MONDAY = date(2026, 5, 25)
 
 
+class _FakeNotesForCoach:
+    """Satisfies AssistantNoteReader: no assistant has left any. What the tools
+    make of them is read over HTTP (`test_api_mcp_notes.py`)."""
+
+    async def page(self, *, limit, project_ids=None, since=None, after=None):
+        return [], False
+
+    async def on_beats(self, beat_ids, each):
+        return {}
+
+
 def _fake_coach_repos(
     *,
     projects=None,
@@ -302,6 +316,7 @@ def _fake_coach_repos(
         plans=_FakePlansForCoach(plans or []),
         approvals=_FakeApprovalsForCoach(approvals or OwnApprovals([], [], False, [], False)),
         places=ProjectPlaces(project_repo),
+        notes=_FakeNotesForCoach(),
     )
 
 

@@ -1,5 +1,5 @@
 """Outside assistants: the tokens they present to the MCP server, what a token
-may do, and what its assistant changed (docs/mcp.md).
+may do, what its assistant changed, and the notes it left (docs/mcp.md).
 
 Split out of `models.py` at the size ceiling (CLAUDE.md § Conventions) and
 re-exported from it, so every import site still names `beats.domain.models`.
@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from beats.domain.utils import TzNormalizedModel
 
-Scope = Literal["read", "write:timer"]
+Scope = Literal["read", "write:timer", "write:notes"]
 """What a token may do. Each is a kind of tool (`Tool.scope`), and only one that
 has a tool is here: a scope offered before there is anything to do with it would
 be a permission the person gave without knowing to what."""
@@ -23,6 +23,10 @@ READ: Final = "read"
 
 WRITE_TIMER: Final = "write:timer"
 """Start, stop and switch the person's timer."""
+
+WRITE_NOTES: Final = "write:notes"
+"""Leave notes on the person's projects and sessions, for later assistants.
+It says nothing about the timer, as `write:timer` says nothing about notes."""
 
 SCOPES: tuple[Scope, ...] = get_args(Scope)
 
@@ -56,8 +60,8 @@ class McpToken(BaseModel):
     Whichever comes first is `ends_at`, the one rule the middleware, the
     Settings list and the back office all read.
 
-    `project_ids` are the projects it may read, and run the timer on if it may
-    do that, chosen when it was made and never changed by the person after;
+    `project_ids` are the projects it may read, and change what it may change
+    on, chosen when it was made and never changed by the person after;
     None, also on a token made before there was a choice, is every project,
     those made later included. An empty list is not None: a token whose
     projects are gone reads nothing.
@@ -101,8 +105,8 @@ class McpToken(BaseModel):
         return cut is not None and self.created_at <= cut
 
 
-AssistantAction = Literal["timer.start", "timer.stop", "timer.switch"]
-"""What an assistant changed, in the words of the webhook events."""
+AssistantAction = Literal["timer.start", "timer.stop", "timer.switch", "note.leave"]
+"""What an assistant changed; the timer's in the words of the webhook events."""
 
 ASSISTANT_CHANGE_DAYS = 90
 """How long the record of a change is kept: long enough to look back on, and no
@@ -118,16 +122,61 @@ class AssistantChange(TzNormalizedModel):
 
     `project_id` and `beat_id` are the session started, or the one stopped. A
     switch is one change, not two, since it was asked for as one: the session
-    it stopped is in `from_project_id` and `from_beat_id`."""
+    it stopped is in `from_project_id` and `from_beat_id`. Of a note they are
+    what it was left on, and `beat_id` is None when that is the project itself;
+    what the note says is not repeated here.
+
+    `action` is an `AssistantAction` when it is written and any string when it
+    is read: a release that does not know a newer one still lists the rest."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     id: str | None = None
     token_id: str
     assistant: str
-    action: AssistantAction
+    action: str
     project_id: str
-    beat_id: str
+    beat_id: str | None = None
     from_project_id: str | None = None
     from_beat_id: str | None = None
+    at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+NoteStatus = Literal["done", "in_progress", "blocked"]
+"""Where the work stood when the note was left."""
+
+NOTE_SUMMARY_LENGTH = 1000
+NOTE_NEXT_STEP_LENGTH = 500
+NOTE_REFERENCES = 10
+NOTE_REFERENCE_LENGTH = 300
+"""A hand-over and not a transcript. Over one of these a note is refused, never
+cut: the assistant can shorten what it wrote, and a reader of half a note does
+not know what the other half said."""
+
+
+class AssistantNote(TzNormalizedModel):
+    """What an assistant wrote down for whoever works on a project next: what
+    was done, where it stands and what it would do then.
+
+    It is kept beside the person's own note on a session and never in it, so
+    the two cannot be taken for each other, until the person deletes it. Theirs
+    alone: an organisation that owns the project reads the hours on it and
+    not this.
+
+    `project_id` is the project it is on, and follows the session when it is on
+    one (`beat_id`) and the session moves. `assistant` is the token's name when
+    the note was left, so it outlives the token. `references` are a commit, a
+    pull request, a file's path, each on one line."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str | None = None
+    token_id: str
+    assistant: str
+    project_id: str
+    beat_id: str | None = None
+    summary: str
+    status: NoteStatus | None = None
+    next_step: str | None = None
+    references: list[str] = Field(default_factory=list)
     at: datetime = Field(default_factory=lambda: datetime.now(UTC))

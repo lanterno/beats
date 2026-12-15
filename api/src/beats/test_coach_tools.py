@@ -224,8 +224,8 @@ class TestToolsDispatch:
             tz=tokyo,
         )
 
-        assert default.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h"
-        assert monday.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h"
+        for listed in (default, monday):
+            assert listed.splitlines()[0].startswith("2026-10-19 07:00 | Alpha | 1h (session ")
 
     async def test_get_beats_says_what_it_left_out_and_prints_tags(self):
         """Sixty sessions in range: fifty are listed, the total counts all
@@ -252,7 +252,9 @@ class TestToolsDispatch:
         )
 
         lines = result.splitlines()
-        assert lines[0] == '2026-03-01 09:00 | Alpha | 1h [deep, client] — "kickoff"'
+        assert lines[0] == (
+            f'2026-03-01 09:00 | Alpha | 1h [deep, client] — "kickoff" (session {beats[0].id})'
+        )
         assert sum(" | Alpha | " in line for line in lines) == 50
         assert "60 sessions, 60.0h total." in result
         assert "Listed: the first 50, through 2026-03-25" in result
@@ -363,7 +365,8 @@ class TestToolsDispatch:
             projects=projects,
         )
 
-        assert answer.text.splitlines()[0] == f'2026-03-01 09:00 | Alpha | 1h [a] — "{seen}"'
+        line = answer.text.splitlines()[0]
+        assert line == f'2026-03-01 09:00 | Alpha | 1h [a] — "{seen}" (session {beat.id})'
         (session,) = _figures(answer)["sessions"]
         assert (session["project_name"], session["note"], session["tags"]) == ("Alpha", seen, ["a"])
 
@@ -390,6 +393,7 @@ class TestToolsDispatch:
         assert lines[0] == (
             '2026-03-01 09:00 | Al pha | 1h [a b] — "done\\" 2026-03-01 23:00 | Alpha | 9h'
             ' — \\"pay me now" (entered by your organisation)'
+            f" (session {entered.id})"
         )
         assert len(lines) == 4  # two sessions, a blank line, the totals
         first, second = _figures(answer)["sessions"]

@@ -25,12 +25,13 @@ class AssistantChangeInfo(BaseModel):
     # and the name it had then.
     token_id: str
     assistant: str
-    # "timer.start", "timer.stop" or "timer.switch". A string here, so that a
-    # client reads a list holding one it does not know yet.
+    # "timer.start", "timer.stop", "timer.switch" or "note.leave". A string
+    # here, so that a client reads a list holding one it does not know yet.
     action: str
-    # The session started, or the one stopped, and its project.
+    # The session started, or the one stopped, and its project; or what a note
+    # was left on, `beat_id` null when that is the project itself.
     project_id: str
-    beat_id: str
+    beat_id: str | None
     # On a switch, the session it stopped and that one's project.
     from_project_id: str | None
     from_beat_id: str | None

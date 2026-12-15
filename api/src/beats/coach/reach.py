@@ -13,9 +13,10 @@ The readers are named one by one, never copied from `build_repos`: a field
 added to `CoachRepos` has to be given its limited reader here before a
 limited token works at all.
 
-What such a token changes goes through the app's own service, built here over
-the same projects (`build_timer_service`), so a change outside them is refused
-where it would be written and not only where it was asked for.
+What such a token changes goes through the services the app's own writes do,
+built here over the same projects (`build_timer_service`, `build_notes`), so a
+change outside them is refused where it would be written and not only where it
+was asked for.
 """
 
 from __future__ import annotations
@@ -25,12 +26,14 @@ from collections.abc import Collection, Iterable
 from datetime import date
 
 from beats.coach.repos import CoachRepos, ProjectPlaces
+from beats.domain.assistant_notes import AssistantNotes
 from beats.domain.contract_service import ContractService
 from beats.domain.exceptions import ProjectNotFound
 from beats.domain.models import Beat, Project, WeeklyPlan
 from beats.domain.ports import ProjectPlaceReader, WeeklyPlanReader
 from beats.domain.project_places import PlacedProjects
 from beats.domain.services import TimerService
+from beats.infrastructure.assistant_notes import MongoAssistantNoteRepository
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
     MongoAdjustmentRepository,
@@ -155,6 +158,23 @@ async def build_timer_service(user_id: str, project_ids: Collection[str] | None)
     return TimerService(GivenSessions(every, on_given, ids), GivenProjects(given), flow, locks)
 
 
+async def build_notes(user_id: str, project_ids: Collection[str] | None) -> AssistantNotes:
+    """Where an assistant leaves its notes: for a token limited to
+    `project_ids`, on those and the sessions on them, and one outside them is
+    not found. What it reads of the notes there are is how many the account
+    took today, its own ones sent before, and nothing else."""
+    db = Database.get_db()
+    notes = MongoAssistantNoteRepository(db.assistant_notes, user_id=user_id)
+    if project_ids is None:
+        every = MongoBeatRepository(db.timeLogs, user_id=user_id)
+        return AssistantNotes(notes, every, project_repository_for(db, user_id))
+    given = await _given(user_id, project_ids)
+    on_given = MongoBeatRepository(
+        db.timeLogs, user_id=user_id, within=_on([p.id for p in given if p.id])
+    )
+    return AssistantNotes(notes, on_given, GivenProjects(given))
+
+
 async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> CoachRepos:
     """The coach's repositories for a token given `project_ids`."""
     db = Database.get_db()
@@ -182,5 +202,7 @@ async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> Coa
         plans=GivenPlans(MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id), ids),
         approvals=MongoOwnApprovals(db, user_id, given=given),
         places=GivenPlaces(ProjectPlaces(project_repository_for(db, user_id)), ids),
+        # A note on a session carries the session's project, and follows it.
+        notes=MongoAssistantNoteRepository(db.assistant_notes, user_id=user_id, within=on_them),
         limited=True,
     )

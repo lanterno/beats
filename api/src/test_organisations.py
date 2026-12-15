@@ -21,6 +21,7 @@ from organisation_helpers import (
     _beat,
     _create_org,
     _db,
+    _employed,
     _invite,
     _join,
     _me,
@@ -31,6 +32,7 @@ from organisation_helpers import (
     _projects,
     _record,
     _seeded_id,
+    _submit,
     _visible,
 )
 
@@ -751,6 +753,60 @@ class TestOrganisationWall:
         # And the one entry it does see is the one on its own project.
         [row] = _members_of_record(everything[0], project["id"])
         assert row["totals"]["entries"] == 1
+
+    def test_a_note_an_assistant_left_is_the_members_alone(self, client, auth_headers):
+        """On the organisation's own project and on a session in its record:
+        every page of the organisation's is read, to its owner and to the
+        member, with the member's own timesheet and their archive after they
+        left. It is looked for where it is to be found too, or the search
+        would pass for want of a note."""
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member)
+        beat = _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+        note = {
+            "user_id": member_id,
+            "token_id": "sentinel-token",
+            "assistant": "Sentinel Agent",
+            "project_id": project["id"],
+            "summary": "sentinel-hand-over",
+            "next_step": "sentinel-next-step",
+            "references": ["sentinel-reference"],
+            "at": datetime(2026, 3, 3, 10, tzinfo=UTC),
+        }
+        _db().assistant_notes.insert_many([{**note}, {**note, "beat_id": beat["id"]}])
+        assert _submit(client, member, org["id"], project["id"], "2026-03").status_code == 201
+
+        pages = [
+            path.format(
+                organisation_id=org["id"], project_id=project["id"], member_user_id=member_id
+            )
+            for path, methods in client.app.openapi()["paths"].items()
+            if path.startswith("/api/organisations/{organisation_id}") and "get" in methods
+        ]
+        assert len(pages) > 10
+
+        def read_by(headers) -> dict[str, str]:
+            answers = {
+                page: client.get(page, params={"month": "2026-03"}, headers=headers)
+                for page in pages
+            }
+            return {page: resp.text for page, resp in answers.items() if resp.status_code == 200}
+
+        told = [read_by(auth_headers), read_by(member)]
+        sheet = f"/api/projects/{project['id']}/timesheet.csv"
+        own = client.get(sheet, params={"month": "2026-03"}, headers=member)
+        assert own.status_code == 200, own.text
+        left = client.post(f"/api/organisations/{org['id']}/leave", headers=member)
+        assert left.status_code in (200, 204), left.text
+        told += [{sheet: own.text}, read_by(auth_headers), read_by(member)]
+        for answers in told:
+            assert answers
+            for page, text in answers.items():
+                assert "sentinel" not in text.lower(), page
+        assert any(page.endswith("/record") for page in told[0])
+        assert any(page.endswith("/archive") for page in told[-1])
+        mine = client.get("/api/assistant-notes", headers=member).json()["notes"]
+        assert [n["summary"] for n in mine] == ["sentinel-hand-over"] * 2
 
     def test_the_organisations_read_is_keyed_on_its_own_stamp(self, client, auth_headers):
         """The query itself: a beat on the organisation's project but without

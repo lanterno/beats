@@ -55,6 +55,12 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     await db.assistant_changes.create_index(
         "at", expireAfterSeconds=ASSISTANT_CHANGE_DAYS * 24 * 60 * 60
     )
+    # The notes assistants left: all of a person's, a project's and a session's,
+    # newest first, the id telling apart two left at one instant.
+    newest = [("at", -1), ("_id", -1)]
+    await db.assistant_notes.create_index([("user_id", 1), *newest])
+    await db.assistant_notes.create_index([("user_id", 1), ("project_id", 1), *newest])
+    await db.assistant_notes.create_index([("user_id", 1), ("beat_id", 1), *newest])
     await db.flow_windows.create_index([("user_id", 1), ("window_start", -1)])
     await db.signal_summaries.create_index(
         [("user_id", 1), ("device_id", 1), ("hour", 1)], unique=True

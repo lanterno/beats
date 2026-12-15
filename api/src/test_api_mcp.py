@@ -475,6 +475,7 @@ ALL_TOOLS = {
     "get_focus": {},
     "get_approvals": {},
     "resolve_project": {"path": "/home/me/harbour"},
+    "get_notes": {},
 }
 
 

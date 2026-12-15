@@ -22,6 +22,10 @@ from beats.domain.models import Beat, ExpectedBeat
 from beats.domain.oura import OuraService
 from beats.domain.services import BeatService, ProjectService, TimerService
 from beats.domain.utils import normalize_tz
+from beats.infrastructure.assistant_notes import (
+    AssistantNoteRepository,
+    MongoAssistantNoteRepository,
+)
 from beats.infrastructure.billing_repositories import (
     BillableOverrideRepository,
     BillingBudgetRepository,
@@ -272,20 +276,26 @@ def get_timer_service(
     )
 
 
+get_assistant_note_repository = _user_scoped(MongoAssistantNoteRepository, "assistant_notes")
+
+
 def get_beat_service(
     beat_repo: Annotated[BeatRepository, Depends(get_beat_repository)],
     override_repo: Annotated[BillableOverrideRepository, Depends(get_billable_override_repository)],
     flow_repo: Annotated[FlowWindowRepository, Depends(get_flow_window_repository)],
     project_repo: Annotated[ProjectRepository, Depends(get_project_repository)],
+    note_repo: Annotated[AssistantNoteRepository, Depends(get_assistant_note_repository)],
     locks: PeriodLocksDep,
 ) -> BeatService:
     """Get the beat service with injected repositories. The billable
-    overrides are there for the delete: a beat's override goes with it. The
+    overrides are there for the delete: a beat's override goes with it, as do
+    the notes assistants left on it, which also move with it. The
     projects are there for the organisation stamp: a beat written against an
     organisation's project is that organisation's record."""
     return BeatService(
         beat_repo=beat_repo,
         overrides=override_repo,
+        notes=note_repo,
         flow_repo=flow_repo,
         projects=project_repo,
         locks=locks,
@@ -580,6 +590,9 @@ get_assistant_change_repository = _user_scoped(MongoAssistantChangeRepository, "
 AssistantChangeRepoDep = Annotated[
     AssistantChangeRepository, Depends(get_assistant_change_repository)
 ]
+
+
+AssistantNoteRepoDep = Annotated[AssistantNoteRepository, Depends(get_assistant_note_repository)]
 
 
 get_signal_summary_repository = _user_scoped(MongoSignalSummaryRepository, "signal_summaries")

@@ -33,7 +33,7 @@ from beats.domain.models import (
     Project,
     ProjectOrganisation,
 )
-from beats.domain.ports import BeatPage, BeatPosition, BeatSearch
+from beats.domain.ports import BeatPage, BeatSearch, PagePosition
 from beats.infrastructure.repositories import (
     MongoStore,
     serialize_from_document,
@@ -62,8 +62,9 @@ class BeatRepository(Protocol):
     async def list_all_completed(self) -> builtins.list[Beat]: ...
     async def list_completed_in_range(self, start: date, end: date) -> builtins.list[Beat]: ...
     async def completed_page(
-        self, search: BeatSearch, *, after: BeatPosition | None, limit: int
+        self, search: BeatSearch, *, after: PagePosition | None, limit: int
     ) -> BeatPage: ...
+    async def list_by_ids(self, beat_ids: Collection[str]) -> builtins.list[Beat]: ...
     async def list_started_between(
         self, project_ids: Iterable[str], start: datetime, end: datetime
     ) -> builtins.list[Beat]: ...
@@ -232,7 +233,7 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         )
 
     async def completed_page(
-        self, search: BeatSearch, *, after: BeatPosition | None, limit: int
+        self, search: BeatSearch, *, after: PagePosition | None, limit: int
     ) -> BeatPage:
         """One page of the finished beats `search` matches, ordered by start
         and then by id, so beats that start together keep one order and a page
@@ -269,10 +270,10 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
                 "$and": [
                     matching,
                     # Implied by the clause below, and the one an index serves.
-                    {"start": {f"{beyond}e": after.start}},
+                    {"start": {f"{beyond}e": after.at}},
                     {
                         "$or": [
-                            {"start": {beyond: after.start}},
+                            {"start": {beyond: after.at}},
                             {"_id": {beyond: ObjectId(after.id)}},
                         ]
                     },
@@ -304,6 +305,11 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
             count=whole["count"],
             hours=whole["milliseconds"] / 3_600_000,
         )
+
+    async def list_by_ids(self, beat_ids: Collection[str]) -> builtins.list[Beat]:
+        if not beat_ids:
+            return []
+        return await self._find_many({"_id": {"$in": [ObjectId(i) for i in beat_ids]}})
 
     async def list_started_between(
         self, project_ids: Iterable[str], start: datetime, end: datetime

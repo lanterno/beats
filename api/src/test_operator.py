@@ -50,6 +50,8 @@ OLD_DAY = "1999-04-12"
 # What an assistant's token may do, and what its assistant did with it: fixed
 # words, so the sentinel cannot stand in for them.
 TOKEN_SCOPE = "write:timer"
+NOTE_SCOPE = "write:notes"
+NOTE_STATUS = "in_progress"
 ASSISTANT_ACTION = "timer.switch"
 
 
@@ -231,7 +233,7 @@ def planted(mongo, operator_client):
             "created_at": now.isoformat(),
             "expires_at": now + timedelta(days=90),
             "last_used_on": now.date().isoformat(),
-            "scopes": ["read", TOKEN_SCOPE],
+            "scopes": ["read", TOKEN_SCOPE, NOTE_SCOPE],
         }
     )
     # What an assistant changed is the person's to read, and nobody else's.
@@ -243,6 +245,21 @@ def planted(mongo, operator_client):
             "action": ASSISTANT_ACTION,
             "project_id": f"project-{SENTINEL}",
             "beat_id": f"beat-{SENTINEL}",
+            "at": now,
+        }
+    )
+    # Nor what one wrote down for the next.
+    mongo.assistant_notes.insert_one(
+        {
+            "user_id": user_id,
+            "token_id": f"token-{SENTINEL}",
+            "assistant": f"Assistant {SENTINEL}",
+            "project_id": f"project-{SENTINEL}",
+            "beat_id": f"beat-{SENTINEL}",
+            "summary": f"summary {SENTINEL}",
+            "status": NOTE_STATUS,
+            "next_step": f"next {SENTINEL}",
+            "references": [f"reference-{SENTINEL}"],
             "at": now,
         }
     )
@@ -345,7 +362,9 @@ class TestOperatorWall:
             # field of its own, so a planted session decades back must not
             # surface its day anywhere.
             assert OLD_DAY not in body, f"a session's day leaked on {path}"
-            assert TOKEN_SCOPE not in body, f"an assistant token's scope leaked on {path}"
+            for scope in (TOKEN_SCOPE, NOTE_SCOPE):
+                assert scope not in body, f"an assistant token's scope leaked on {path}"
+            assert NOTE_STATUS not in body, f"an assistant's note leaked on {path}"
             assert ASSISTANT_ACTION not in body, f"an assistant's change leaked on {path}"
 
     def test_what_the_pages_do_show(self, operator_client, planted):

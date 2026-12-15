@@ -10,7 +10,6 @@ the figures and not the text, so each must say everything on its own.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -23,7 +22,7 @@ from pydantic import BaseModel, Field
 from beats.coach.repos import CoachRepos, fmt_hours
 from beats.domain.intelligence.focus import EARLIEST_SCORABLE_DAY
 from beats.domain.models import READ, Project, Scope
-from beats.domain.utils import local_dt
+from beats.domain.utils import UNSEEN, local_dt
 
 if TYPE_CHECKING:
     from beats.coach.writes.base import AssistantWriter
@@ -331,21 +330,12 @@ NOTE_LENGTH = 500
 assistant will take. A note may be 2,000 characters, an imported one longer."""
 
 
-_UNSEEN = re.compile(
-    "[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\U000e0000-\U000e01ef]"
-)
-"""Characters an app draws nothing for and a model still reads: the tag block,
-which can spell a sentence, the marks that reorder text, and the zero-width
-ones. The joiners stay (U+200C, U+200D): Persian and emoji are written with
-them."""
-
-
 def one_line(text: str, limit: int = NAME_LENGTH) -> str:
     """Text somebody wrote, as a tool prints it: without what the person could
-    not see in it (`_UNSEEN`), every line break and run of whitespace a single
+    not see in it (`UNSEEN`), every line break and run of whitespace a single
     space, so it cannot pass for a line of the tool's own, and cut, saying so,
     at `limit`."""
-    line = " ".join(_UNSEEN.sub("", text).split())
+    line = " ".join(UNSEEN.sub("", text).split())
     if len(line) <= limit:
         return line
     return f"{line[:limit].rstrip()}… [cut, {len(line)} characters in all]"

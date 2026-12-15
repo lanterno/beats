@@ -356,10 +356,22 @@ class _NoBilling:
         return False
 
 
+class _NoNotes:
+    """The assistants' notes as the beat service sees them, with none left."""
+
+    async def delete_for_beat(self, beat_id: str) -> None:
+        return None
+
+    async def follow_beat(self, beat_id: str, project_id: str) -> None:
+        return None
+
+
 def _beat_service(beats: list[Beat] | None = None):
     from beats.domain.services import BeatService
 
-    return BeatService(beat_repo=_FakeBeatRepoForServices(beats), overrides=_NoBilling())
+    return BeatService(
+        beat_repo=_FakeBeatRepoForServices(beats), overrides=_NoBilling(), notes=_NoNotes()
+    )
 
 
 class _FakeAdjustmentRepo:

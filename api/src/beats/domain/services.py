@@ -47,6 +47,7 @@ from beats.domain.ports import (
     BillingPresence,
     ContractAdjustments,
     FlowWindowReader,
+    NotesOfBeats,
     PeriodLocks,
     ProjectBeatReader,
     ProjectReader,
@@ -455,12 +456,14 @@ class BeatService:
         self,
         beat_repo: BeatStore,
         overrides: BillableOverrideRemover,
+        notes: NotesOfBeats,
         flow_repo: FlowWindowReader | None = None,
         projects: ProjectReader | None = None,
         locks: PeriodLocks | None = None,
     ):
         self.beat_repo = beat_repo
         self.overrides = overrides
+        self.notes = notes
         self.flow_repo = flow_repo
         # Stage 3: a create, edit or delete dated inside an approved
         # timesheet month on an organisation's project is refused.
@@ -571,13 +574,17 @@ class BeatService:
             if derived:
                 beat.tags = derived
                 written.add("tags")
-        return await self.beat_repo.update(beat, written)
+        updated = await self.beat_repo.update(beat, written)
+        if updated.id is not None:
+            await self.notes.follow_beat(updated.id, updated.project_id)
+        return updated
 
     async def delete_beat(self, beat_id: str) -> bool:
-        """Delete a beat by ID, and its billable override with it. The
-        override goes whether or not the beat was there: one left without
-        its beat is a leftover either way. One inside an approved timesheet
-        month is refused: the frozen figure was made of it."""
+        """Delete a beat by ID, and with it its billable override and the
+        notes assistants left on it. They go whether or not the beat was
+        there: one left without its beat is a leftover either way. One inside
+        an approved timesheet month is refused: the frozen figure was made of
+        it."""
         if self.locks is not None and self.projects is not None:
             try:
                 stored = await self.beat_repo.get_by_id(beat_id)
@@ -588,6 +595,7 @@ class BeatService:
                 await refuse_locked(self.locks, project, stored.start)
         deleted = await self.beat_repo.delete(beat_id)
         await self.overrides.delete(beat_id)
+        await self.notes.delete_for_beat(beat_id)
         return deleted
 
     async def list_beats(

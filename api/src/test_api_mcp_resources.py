@@ -360,6 +360,7 @@ class TestBothRevisions:
             "stand_up",
             "contract_check",
             "month_end",
+            "start_work",
         ]
         for prompt, result in zip(listed, got, strict=True):
             assert prompt.title

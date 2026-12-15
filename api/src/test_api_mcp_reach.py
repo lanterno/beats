@@ -23,13 +23,18 @@ import pytest
 from bson import ObjectId
 
 from api_helpers import NOWHERE, VACATION, _create_project
-from beats.coach.reach import build_limited_repos, build_timer_service
+from beats.coach.reach import build_limited_repos, build_notes, build_timer_service
 from beats.coach.reads.base import ASSISTANTS, PARTIAL
 from beats.coach.repos import CoachRepos, build_repos
 from beats.coach.resources import TEMPLATES
 from beats.coach.tools import TOOLS, tools_for
-from beats.domain.exceptions import NoActiveTimer, ProjectNotFound, TimerAlreadyRunning
-from beats.domain.models import SCOPES, Beat
+from beats.domain.exceptions import (
+    BeatNotFound,
+    NoActiveTimer,
+    ProjectNotFound,
+    TimerAlreadyRunning,
+)
+from beats.domain.models import SCOPES, AssistantNote, Beat
 from beats.domain.ports import BeatSearch
 from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _text
 from organisation_helpers import (
@@ -57,6 +62,10 @@ SENTINELS = (
     "sentinel-declined",
     "37.25",  # planned
     "113.75",  # adjusted by
+    "Sentinel Agent",
+    "sentinel-hand-over",
+    "sentinel-next-step",
+    "sentinel-reference",
 )
 """What is planted on the projects outside, beside their ids. Each can be read
 by an assistant that was given every project, which is checked too: a
@@ -78,6 +87,8 @@ class Life:
     side: dict
     outside: dict | None = None
     attic: dict | None = None
+    noted: str = ""
+    """The session outside that has an assistant's note on it."""
 
     @property
     def given(self) -> list[str]:
@@ -87,7 +98,7 @@ class Life:
     def hidden(self) -> list[str]:
         assert self.outside is not None
         assert self.attic is not None
-        return [*SENTINELS, self.outside["id"], self.attic["id"]]
+        return [*SENTINELS, self.outside["id"], self.attic["id"], self.noted]
 
 
 def _ok(resp):
@@ -100,13 +111,14 @@ def _monday() -> date:
     return today - timedelta(days=today.weekday())
 
 
-def _session(client, mongo, life: Life, project_id: str, hours: float, minutes: int, **said):
+def _session(client, mongo, life: Life, project_id: str, hours: float, minutes: int, **said) -> str:
     """A finished session of `minutes` that began `hours` ago, with its note
     and tags, which an import brings and no route takes."""
     begun = (datetime.now(UTC) - timedelta(hours=hours)).replace(tzinfo=None).isoformat()
     beat = _beat(client, life.session, project_id, begun, minutes)
     if said:
         mongo.timeLogs.update_one({"_id": ObjectId(beat["id"])}, {"$set": said})
+    return beat["id"]
 
 
 def _plan(client, life: Life, **hours: float) -> None:
@@ -153,7 +165,19 @@ def _plant(client, admin, mongo, life: Life) -> None:
     _ok(client.post(f"{page}/adjustments?tz=UTC", json=change, headers=life.session))
     _beat(client, life.session, outside["id"], "2026-03-04T09:00:00", 433)
     said = {"note": "sentinel-note on the pier", "tags": ["sentinel-tag"]}
-    _session(client, mongo, life, outside["id"], 5, 73, **said)
+    life.noted = _session(client, mongo, life, outside["id"], 5, 73, **said)
+    # What another assistant, given every project, wrote there.
+    note = {
+        "user_id": life.user_id,
+        "token_id": "t",
+        "assistant": "Sentinel Agent",
+        "project_id": outside["id"],
+        "summary": "sentinel-hand-over",
+        "next_step": "sentinel-next-step",
+        "references": ["sentinel-reference"],
+        "at": datetime.now(UTC),
+    }
+    mongo.assistant_notes.insert_many([{**note}, {**note, "beat_id": life.noted}])
 
     _ok(
         client.put(
@@ -215,12 +239,19 @@ ARGUMENTS = {
     "year": 2026,
     "path": f"{PLACE}/src",
     "repository": f"git@github.com:{REPOSITORY}.git",
+    "since": "2026-01-01",
+    "limit": 20,
+    "session_id": NOWHERE,
+    "summary": "the pier is done",
+    "status": "done",
+    "next_step": "the crane",
+    "references": ["abc123"],
 }
 """What to send for an argument, by its name, for the widest answer. A new
 tool whose argument is not here fails the wall until it is."""
 
 
-AT_LEAST = {"resolve_project": ["repository"]}
+AT_LEAST = {"resolve_project": ["repository"], "leave_note": ["project_name", "summary"]}
 """Of a tool that needs one of its arguments and requires none by itself."""
 
 
@@ -396,11 +427,14 @@ class TestTheWallRoundWrites:
                     asked = {"name": tool.name, "arguments": arguments}
                     resp = _rpc(client, assistant, "tools/call", asked)
                     said[(tool.name, project)] = resp.json().get("result")
-                    for hidden in {*life.hidden} - set(arguments.values()):
-                        assert hidden not in resp.text, asked
+                    for hidden in life.hidden:
+                        assert hidden in repr(arguments) or hidden not in resp.text, asked
 
         assert _stored(mongo, life) == before
-        assert mongo.assistant_changes.count_documents({"user_id": life.user_id}) == 0
+        # Only the notes it left on what it was given.
+        made = [*mongo.assistant_changes.find({"user_id": life.user_id})]
+        assert [row["action"] for row in made] == ["note.leave"] * len(life.given)
+        assert {row["project_id"] for row in made} == {*life.given}
         for name in ("start_timer", "switch_timer"):
             refused = said[(name, life.side["id"])]
             assert refused["isError"] is True
@@ -412,6 +446,22 @@ class TestTheWallRoundWrites:
             "No timer is running on the projects this assistant was given, so nothing was stopped."
         )
 
+    def test_a_session_outside_is_one_that_does_not_exist(self, client, auth_headers, mongo, life):
+        """To a note, which is the one change that names a session: the one
+        the timer runs on too, an id of nobody's and one that is no id."""
+        _plant(client, auth_headers, mongo, life)
+        assistant = _limited(client, life, scopes=list(SCOPES))
+        before = _stored(mongo, life)
+        running = str(mongo.timeLogs.find_one({"user_id": life.user_id, "end": None})["_id"])
+        told = set()
+        for session_id in (life.noted, running, NOWHERE, "not-an-id"):
+            asked = {"session_id": session_id, "summary": "the pier is done"}
+            result = _call(client, assistant, "leave_note", asked)
+            assert result["result"]["isError"] is True
+            told.add(_text(result).replace(session_id, ""))
+        assert len(told) == 1
+        assert _stored(mongo, life) == before
+
     def test_the_service_under_the_tools_refuses_by_itself(self, client, auth_headers, mongo, life):
         """What holds if a tool forgets to ask."""
         _plant(client, auth_headers, mongo, life)
@@ -420,6 +470,8 @@ class TestTheWallRoundWrites:
 
         async def refusals() -> list[Exception]:
             timer = await build_timer_service(life.user_id, life.given)
+            notes = await build_notes(life.user_id, life.given)
+            on_it = AssistantNote(token_id="t", assistant="x", project_id=outside, summary="x")
             raised: list[Exception] = []
             for attempt in (
                 timer.start_timer(outside),
@@ -428,6 +480,8 @@ class TestTheWallRoundWrites:
                 timer.switch_timer(life.side["id"]),
                 timer.stop_timer(),
                 timer.beat_repo.create(Beat(project_id=outside)),
+                notes.leave(on_it),
+                notes.leave(on_it.model_copy(update={"beat_id": life.noted})),
             ):
                 try:
                     await attempt
@@ -445,6 +499,8 @@ class TestTheWallRoundWrites:
             TimerAlreadyRunning,
             NoActiveTimer,
             ProjectNotFound,
+            ProjectNotFound,
+            BeatNotFound,
         ]
         assert _stored(mongo, life) == before
 
@@ -475,7 +531,9 @@ class TestTheWallRoundWrites:
         assert {tool.scope for tool in TOOLS} == set(SCOPES)
 
 
-async def _by_contract(repos: CoachRepos, outside: str) -> list:
+async def _by_contract(repos: CoachRepos, life: Life) -> list:
+    assert life.outside is not None
+    outside = life.outside["id"]
     contracts, utc, first = repos.contracts, UTC_ZONE, date(2026, 3, 1)
     found = []
     for read in (
@@ -492,37 +550,47 @@ async def _by_contract(repos: CoachRepos, outside: str) -> list:
     return found
 
 
-async def _by_beats(repos: CoachRepos, _outside: str) -> list:
+async def _by_beats(repos: CoachRepos, life: Life) -> list:
     return [
+        await repos.beat.list_by_ids([life.noted]),
         await repos.beat.list_all_completed(),
         await repos.beat.list_completed_in_range(date(2026, 1, 1), date(2100, 1, 1)),
         await repos.beat.completed_page(BeatSearch(), after=None, limit=1000),
     ]
 
 
-async def _by_project(repos: CoachRepos, _outside: str) -> list:
+async def _by_project(repos: CoachRepos, _life: Life) -> list:
     return [*await repos.project.list(), *await repos.project.list(archived=True)]
 
 
-async def _by_timer(repos: CoachRepos, _outside: str):
+async def _by_timer(repos: CoachRepos, _life: Life):
     return await repos.timer.get_active()
 
 
-async def _by_flow(repos: CoachRepos, _outside: str) -> list:
+async def _by_flow(repos: CoachRepos, _life: Life) -> list:
     now = datetime.now(UTC)
     return await repos.flow.list_by_range(now - timedelta(days=30), now)
 
 
-async def _by_plans(repos: CoachRepos, _outside: str):
+async def _by_plans(repos: CoachRepos, _life: Life):
     return await repos.plans.get_by_week(_monday())
 
 
-async def _by_approvals(repos: CoachRepos, _outside: str):
+async def _by_approvals(repos: CoachRepos, _life: Life):
     return await repos.approvals.recent(100)
 
 
-async def _by_places(repos: CoachRepos, _outside: str) -> list:
+async def _by_places(repos: CoachRepos, _life: Life) -> list:
     return [await repos.places.find(PLACE, ""), await repos.places.find("", REPOSITORY)]
+
+
+async def _by_notes(repos: CoachRepos, life: Life) -> list:
+    assert life.outside is not None
+    return [
+        await repos.notes.page(limit=100),
+        await repos.notes.page(project_ids=[life.outside["id"]], limit=100),
+        await repos.notes.on_beats([life.noted], 5),
+    ]
 
 
 READS = {
@@ -534,6 +602,7 @@ READS = {
     "plans": _by_plans,
     "approvals": _by_approvals,
     "places": _by_places,
+    "notes": _by_notes,
 }
 """How to read all there is through each of the coach's repositories."""
 
@@ -546,13 +615,12 @@ class TestEveryReader:
             "a repository the coach reads has no limited reader tested here"
         )
         _plant(client, auth_headers, mongo, life)
-        outside = life.hidden[-2]
 
         async def read_all():
             limited = await build_limited_repos(life.user_id, life.given)
             every = await build_repos(life.user_id)
             return {
-                name: (await read(limited, outside), await read(every, outside))
+                name: (await read(limited, life), await read(every, life))
                 for name, read in READS.items()
             }
 

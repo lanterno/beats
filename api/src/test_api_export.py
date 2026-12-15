@@ -158,9 +158,9 @@ class TestCsvAndJsonExport:
             "billable_overrides",
             "billing_budgets",
         }
-        # 1.3 is the format that carries billing budgets, beside 1.2's
-        # clients and their billing and 1.1's absences and balance adjustments.
-        assert body["version"] == "1.3"
+        # 1.4 is the format that carries assistants' notes, beside 1.3's billing
+        # budgets and 1.2's clients and their billing.
+        assert body["version"] == "1.4"
 
     def test_full_json_export_carries_absences_and_adjustments(self, client, auth_headers):
         """What a day job's balance is made of beyond its contract and its
@@ -348,16 +348,8 @@ class TestBackupImport:
 
         assert resp.status_code == 200, resp.text
         assert resp.json()["skipped"] == []
-        assert resp.json()["imported"] == {
-            "projects": len(backup["projects"]),
-            "beats": len(backup["beats"]),
-            "absences": len(backup["absences"]),
-            "balance_adjustments": len(backup["balance_adjustments"]),
-            "clients": len(backup["clients"]),
-            "project_billing": len(backup["project_billing"]),
-            "billable_overrides": len(backup["billable_overrides"]),
-            "billing_budgets": len(backup["billing_budgets"]),
-        }
+        written = {name: len(rows) for name, rows in backup.items() if isinstance(rows, list)}
+        assert resp.json()["imported"] == written
         after = self._standing(client, auth_headers, pid)
         assert after[0]["balance"] is not None
         assert _without_ids(after) == _without_ids(before)
@@ -416,6 +408,7 @@ class TestBackupImport:
                 "project_billing": 0,
                 "billable_overrides": 0,
                 "billing_budgets": 0,
+                "assistant_notes": 0,
             },
             "skipped": [],
         }
@@ -614,7 +607,7 @@ class TestBackupImport:
         assert (figures["archived"], figures["amount_minor"]) == (True, 17000)
 
         backup = self._export(client, auth_headers)
-        assert backup["version"] == "1.3"
+        assert backup["version"] == "1.4"
         for collection in (
             "projects",
             "timeLogs",
@@ -876,7 +869,7 @@ class TestBackupImport:
         ]
 
         backup = self._export(client, auth_headers)
-        assert backup["version"] == "1.3"
+        assert backup["version"] == "1.4"
         assert {b["scope_id"] for b in backup["billing_budgets"]} >= mine
         for collection in ("projects", "timeLogs", *BILLING_BACKUP_KEYS, "billing_budgets"):
             mongo[collection].delete_many({"user_id": auth_info["user_id"]})

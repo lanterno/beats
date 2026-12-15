@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from beats.domain.contract_service import ContractService
 from beats.domain.models import ContractTerm, ScheduleType
 from beats.domain.ports import (
+    AssistantNoteReader,
     CoachBeatReader,
     CoachContractReader,
     FlowWindowReader,
@@ -26,6 +27,7 @@ from beats.domain.ports import (
     WeeklyPlanReader,
 )
 from beats.domain.project_places import PlacedProjects, projects_of_place
+from beats.infrastructure.assistant_notes import MongoAssistantNoteRepository
 from beats.infrastructure.contract_repositories import (
     MongoAbsenceRepository,
     MongoAdjustmentRepository,
@@ -66,7 +68,8 @@ class CoachRepos:
     flow windows, of the project page its ledger, each day job's current week
     and year of days off and, through IntelligenceService, a week's adjusted
     expectation, the week's plan, the person's own months and requests
-    in their organisations, and where each project is worked on. Typed by
+    in their organisations, where each project is worked on, and the notes
+    assistants left, which only a tool reads: no prompt of Pete's does. Typed by
     protocol rather than by the Mongo classes that satisfy it, so the coach has
     no business knowing where the data lives and the tests' in-memory fakes are
     as valid here as the real thing.
@@ -86,6 +89,7 @@ class CoachRepos:
     plans: WeeklyPlanReader
     approvals: OwnApprovalsReader
     places: ProjectPlaceReader
+    notes: AssistantNoteReader
     limited: bool = False
 
 
@@ -159,6 +163,7 @@ async def build_repos(user_id: str) -> CoachRepos:
         plans=MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id),
         approvals=MongoOwnApprovals(db, user_id),
         places=ProjectPlaces(projects),
+        notes=MongoAssistantNoteRepository(db.assistant_notes, user_id=user_id),
     )
 
 

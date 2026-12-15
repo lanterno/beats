@@ -17,6 +17,7 @@ from beats import platform_controls
 from beats.api.dependencies import (
     AbsenceRepoDep,
     AdjustmentRepoDep,
+    AssistantNoteRepoDep,
     BeatRepoDep,
     BillableOverrideRepoDep,
     BillingBudgetRepoDep,
@@ -41,8 +42,13 @@ from beats.domain.exceptions import (
     TimerAlreadyRunning,
 )
 from beats.domain.models import (
+    NOTE_NEXT_STEP_LENGTH,
+    NOTE_REFERENCE_LENGTH,
+    NOTE_REFERENCES,
+    NOTE_SUMMARY_LENGTH,
     PERSONAL_FIELDS,
     Absence,
+    AssistantNote,
     BalanceAdjustment,
     Beat,
     BillableOverride,
@@ -53,7 +59,7 @@ from beats.domain.models import (
     ProjectBilling,
 )
 from beats.domain.services import refuse_locked
-from beats.domain.utils import normalize_tz
+from beats.domain.utils import normalize_tz, plain_text
 from beats.infrastructure.billing_repositories import ClientRepository
 from beats.infrastructure.database import Database
 from beats.infrastructure.project_repositories import (
@@ -113,9 +119,10 @@ async def export_sessions_csv(
 
 
 # The backup's format. 1.1 added `absences` and `balance_adjustments`, 1.2
-# `clients`, `project_billing` and `billable_overrides`, 1.3 `billing_budgets`;
-# an older file, which lacks them, still imports, as a backup with none of them.
-_BACKUP_VERSION = "1.3"
+# `clients`, `project_billing` and `billable_overrides`, 1.3 `billing_budgets`,
+# 1.4 `assistant_notes`; an older file, which lacks them, still imports, as a
+# backup with none of them.
+_BACKUP_VERSION = "1.4"
 
 
 @router.get("/full")
@@ -128,11 +135,13 @@ async def export_full_json(
     billing_repo: ProjectBillingRepoDep,
     override_repo: BillableOverrideRepoDep,
     billing_budget_repo: BillingBudgetRepoDep,
+    note_repo: AssistantNoteRepoDep,
 ):
     """Export everything a balance and a bill are made of, as JSON for
     backup: the projects (contract included), the sessions, the absences and
     the balance adjustments; the clients, each project's billing, the
-    entries marked billable or not, and the billing budgets."""
+    entries marked billable or not, and the billing budgets. With them the
+    notes assistants left on the projects and the sessions."""
     beats = await beat_repo.list()
     # Archived too: archiving is how a finished day job leaves the readers,
     # and its final balance, settlement included, is still the user's.
@@ -166,6 +175,7 @@ async def export_full_json(
         "project_billing": [b.model_dump(mode="json") for b in billings],
         "billable_overrides": [o.model_dump(mode="json") for o in overrides],
         "billing_budgets": [b.model_dump(mode="json") for b in billing_budgets],
+        "assistant_notes": [n.model_dump(mode="json") for n in await note_repo.list_all()],
     }
 
     output = json.dumps(data, indent=2, default=str)
@@ -183,8 +193,8 @@ def _object_id(value: str | None) -> str | None:
     return value
 
 
-# A project's, a beat's and a client's id are kept on restore, so each has to
-# be one Mongo can store as an `_id`. An absence's and an adjustment's are not
+# A project's, a beat's, a client's and a note's id are kept on restore, so each
+# has to be one Mongo can store as an `_id`. An absence's and an adjustment's are not
 # read: their project and date are their identity, as a billing's project and
 # an override's beat are theirs.
 _KeptId = Annotated[str | None, AfterValidator(_object_id)]
@@ -202,11 +212,34 @@ class _BackupClient(Client):
     id: _KeptId = None
 
 
+def _given_id(value: str | None) -> str | None:
+    if value is None:
+        raise ValueError("a note in a backup needs its id")
+    return _object_id(value)
+
+
+_PlainText = Annotated[str, AfterValidator(plain_text)]
+
+
+class _BackupNote(AssistantNote):
+    """Its id is all that tells it from another, so the file has to give one:
+    without it, importing twice would leave it twice. Held to the characters
+    and the lengths a note is left with, as no other text in a backup is, since
+    assistants are given every one of these to read."""
+
+    id: Annotated[str | None, AfterValidator(_given_id)]
+    summary: Annotated[_PlainText, Field(min_length=1, max_length=NOTE_SUMMARY_LENGTH)]
+    next_step: Annotated[_PlainText, Field(max_length=NOTE_NEXT_STEP_LENGTH)] | None = None
+    references: list[Annotated[_PlainText, Field(max_length=NOTE_REFERENCE_LENGTH)]] = Field(
+        default_factory=list, max_length=NOTE_REFERENCES
+    )
+
+
 class _Backup(BaseModel):
     """A backup file as the import reads it. Every list may be missing, so a
     1.0 file, made before absences and adjustments were exported, a 1.1 one,
-    made before billing, or a 1.2 one, made before billing budgets, reads as
-    a backup with none of them. A beat's
+    made before billing, a 1.2 one, made before billing budgets, or a 1.3 one,
+    made before assistants' notes, reads as a backup with none of them. A beat's
     derived fields (`is_active`, `duration`, `day`) are in the file but not
     read back."""
 
@@ -218,6 +251,7 @@ class _Backup(BaseModel):
     project_billing: list[ProjectBilling] = Field(default_factory=list)
     billable_overrides: list[BillableOverride] = Field(default_factory=list)
     billing_budgets: list[BillingBudget] = Field(default_factory=list)
+    assistant_notes: list[_BackupNote] = Field(default_factory=list)
 
 
 async def _split_organisation_projects(
@@ -225,8 +259,9 @@ async def _split_organisation_projects(
 ) -> tuple[list[_BackupProject], _Backup]:
     """Take the organisation-owned projects out of the file. Those the
     account still sees (assigned, in that organisation) are returned to be
-    written as their personal half; the rest, and every session, absence and
-    adjustment on them, go to `skipped`, each with ORGANISATION_PROJECT."""
+    written as their personal half; the rest, and every session, absence,
+    adjustment and assistant's note on them, go to `skipped`, each with
+    ORGANISATION_PROJECT."""
     held: list[_BackupProject] = []
     dropped: set[str] = set()
     personal: list[_BackupProject] = []
@@ -263,8 +298,9 @@ async def _split_organisation_projects(
     if not dropped:
         return held, backup.model_copy(update={"projects": personal})
 
-    def keep[T: Beat | Absence | BalanceAdjustment](
-        records: list[T], collection: Literal["beats", "absences", "balance_adjustments"]
+    def keep[T: Beat | Absence | BalanceAdjustment | AssistantNote](
+        records: list[T],
+        collection: Literal["beats", "absences", "balance_adjustments", "assistant_notes"],
     ) -> list[T]:
         kept: list[T] = []
         for record in records:
@@ -273,7 +309,11 @@ async def _split_organisation_projects(
                     ImportSkip(
                         collection=collection,
                         project_id=record.project_id,
-                        date=getattr(record, "date", None) or getattr(record, "day", None),
+                        date=(
+                            record.at.date()
+                            if isinstance(record, AssistantNote)
+                            else getattr(record, "date", None) or getattr(record, "day", None)
+                        ),
                         code="ORGANISATION_PROJECT",
                         detail="on an organisation's project the backup does not restore",
                     )
@@ -288,6 +328,7 @@ async def _split_organisation_projects(
             "beats": keep(backup.beats, "beats"),
             "absences": keep(backup.absences, "absences"),
             "balance_adjustments": keep(backup.balance_adjustments, "balance_adjustments"),
+            "assistant_notes": keep(backup.assistant_notes, "assistant_notes"),
         }
     )
 
@@ -374,11 +415,12 @@ async def import_full_json(
     contract_service: ContractServiceDep,
     client_repo: ClientRepoDep,
     billing_service: BillingServiceDep,
+    note_repo: AssistantNoteRepoDep,
     tz: TimezoneDep,
 ):
-    """Import a full JSON backup, version 1.0 to 1.3, into the caller's
-    account. Safe to re-import: projects, beats and clients are written by
-    id, a project's billing replaces the one on its project, a billing
+    """Import a full JSON backup, version 1.0 to 1.4, into the caller's
+    account. Safe to re-import: projects, beats, clients and assistants' notes
+    are written by id, a project's billing replaces the one on its project, a billing
     budget the one on its scope and an override the one on its beat, and an
     absence or an adjustment replaces the one on its project and date, as
     its own route does. Nothing is deleted: the account's own budgets
@@ -386,10 +428,10 @@ async def import_full_json(
 
     The whole file is checked first, and a file that fails writes nothing:
 
-    - a malformed record, a project's, a session's or a client's id
-      included, is a 422 that names it;
-    - a file holding a project, a session or a client whose id is another
-      account's is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`;
+    - a malformed record, a project's, a session's, a client's or a note's
+      id included, is a 422 that names it;
+    - a file holding a project, a session, a client or a note whose id is
+      another account's is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`;
     - a billing whose project or client, an override whose session, or a
       billing budget whose client or project is in neither the file nor the
       account is a 422 that names it;
@@ -415,7 +457,9 @@ async def import_full_json(
     refuse (an absence on a project that is no longer a day job; an
     adjustment outside the contract's first day through today in `tz`) is
     left out and listed under `skipped` with the code its route would
-    answer. Billing, budgets included, is never skipped: its rules ran
+    answer. An assistant's note is put back on the session or the project it
+    names when the account has it by then, and is listed under `skipped` when
+    it does not. Billing, budgets included, is never skipped: its rules ran
     before the first write."""
     raw = await file.read()
     # The one record kept of how big a restore was: the Abuse page reads the
@@ -450,9 +494,12 @@ async def import_full_json(
     foreign_clients = await client_repo.ids_held_elsewhere(
         c.id for c in backup.clients if c.id is not None
     )
-    if foreign_projects or foreign_beats or foreign_clients:
+    foreign_notes = await note_repo.ids_held_elsewhere(
+        n.id for n in backup.assistant_notes if n.id is not None
+    )
+    if foreign_projects or foreign_beats or foreign_clients or foreign_notes:
         raise BackupOfAnotherAccount(
-            len(foreign_projects), len(foreign_beats), len(foreign_clients)
+            len(foreign_projects), len(foreign_beats), len(foreign_clients), len(foreign_notes)
         )
     await _check_references(backup, project_repo, client_repo, beat_repo)
     await billing_service.check_restore(
@@ -474,6 +521,7 @@ async def import_full_json(
         project_billing=0,
         billable_overrides=0,
         billing_budgets=0,
+        assistant_notes=0,
     )
 
     # Clients before the billing that names them; projects before their
@@ -610,6 +658,9 @@ async def import_full_json(
                 )
             )
             continue
+        if stored is not None and stored.id is not None:
+            # The notes already on it are on the project it is on now.
+            await note_repo.follow_beat(stored.id, beat.project_id)
         counts.beats += 1
 
     for override in backup.billable_overrides:
@@ -633,5 +684,41 @@ async def import_full_json(
             skipped.append(_skip("balance_adjustments", adjustment, exc))
         else:
             counts.balance_adjustments += 1
+
+    # Last, when every session and project they could be on is there. One on a
+    # session takes the session's project, whatever the file says.
+    sessions = {
+        beat.id: beat
+        for beat in await beat_repo.list_by_ids(
+            {
+                n.beat_id
+                for n in backup.assistant_notes
+                if n.beat_id and ObjectId.is_valid(n.beat_id)
+            }
+        )
+    }
+    for note in backup.assistant_notes:
+        missing: DomainException | None = None
+        if note.beat_id is not None:
+            session = sessions.get(note.beat_id)
+            if session is None:
+                missing = BeatNotFound(note.beat_id)
+            else:
+                note.project_id = session.project_id
+        elif await _owner_of(note.project_id) is None:
+            missing = ProjectNotFound(note.project_id)
+        if missing is not None:
+            skipped.append(
+                ImportSkip(
+                    collection="assistant_notes",
+                    project_id=note.project_id,
+                    date=note.at.date(),
+                    code=error_code(missing.status_code, missing.code),
+                    detail=missing.message,
+                )
+            )
+            continue
+        await note_repo.restore(note)
+        counts.assistant_notes += 1
 
     return ImportResponse(status="ok", imported=counts, skipped=skipped)

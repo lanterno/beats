@@ -35,12 +35,14 @@ from beats.coach.reads.insights import (
     GET_PATTERNS,
     GET_PRODUCTIVITY_SCORE,
 )
+from beats.coach.reads.notes import GET_NOTES
 from beats.coach.reads.places import RESOLVE_PROJECT
 from beats.coach.reads.projects import GET_PROJECTS, GET_WEEK
 from beats.coach.reads.sessions import GET_BEATS, GET_TODAY, SEARCH_BEATS
 from beats.coach.reads.weeks import GET_LEDGER, GET_PLAN
 from beats.coach.repos import CoachRepos, build_repos
 from beats.coach.writes.base import AssistantWriter
+from beats.coach.writes.notes import LEAVE_NOTE
 from beats.coach.writes.timer import START_TIMER, STOP_TIMER, SWITCH_TIMER
 from beats.domain.models import READ_ONLY
 
@@ -77,9 +79,11 @@ TOOLS: tuple[Tool, ...] = (
     GET_FOCUS,
     GET_APPROVALS,
     RESOLVE_PROJECT,
+    GET_NOTES,
     START_TIMER,
     SWITCH_TIMER,
     STOP_TIMER,
+    LEAVE_NOTE,
 )
 """Every tool, in the order the model is shown them."""
 

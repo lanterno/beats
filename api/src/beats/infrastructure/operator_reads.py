@@ -100,6 +100,7 @@ USER_COLLECTIONS = (
     "daily_briefs",
     "weekly_plans",
     "assistant_changes",
+    "assistant_notes",
 )
 
 # Which integrations an account has connected — existence only, never a token

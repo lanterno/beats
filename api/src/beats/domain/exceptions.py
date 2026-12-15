@@ -266,18 +266,20 @@ class AdjustmentNotFound(DomainException):
 
 
 class BackupOfAnotherAccount(DomainException):
-    """Raised when a backup being imported holds a project, a session or a
-    client whose id is another account's. A restore keeps ids, so writing it
-    would collide with that account's record, or, unscoped, take it over."""
+    """Raised when a backup being imported holds a project, a session, a
+    client or an assistant's note whose id is another account's. A restore
+    keeps ids, so writing it would collide with that account's record, or,
+    unscoped, take it over."""
 
     status_code = 409
-    message = "This backup holds projects, sessions or clients of another account"
+    message = "This backup holds projects, sessions, clients or notes of another account"
     code = "BACKUP_OF_ANOTHER_ACCOUNT"
 
-    def __init__(self, projects: int, beats: int, clients: int):
+    def __init__(self, projects: int, beats: int, clients: int, assistant_notes: int):
         super().__init__(
-            f"This backup holds {projects} project(s), {beats} session(s) and {clients} "
-            "client(s) of another account; import it into the account it was exported from"
+            f"This backup holds {projects} project(s), {beats} session(s), {clients} client(s) "
+            f"and {assistant_notes} assistant note(s) of another account; import it into the "
+            "account it was exported from"
         )
 
 
@@ -492,6 +494,22 @@ class MonthNotStarted(DomainException):
 
     def __init__(self, month: date):
         super().__init__(f"{_spoken_month(month)} has not started yet")
+
+
+# Assistants' notes
+class NotesForTodayUsedUp(DomainException):
+    """Raised when the account's assistants have left as many notes in a UTC
+    day as it takes."""
+
+    status_code = 429
+    message = "Assistants have left as many notes today as an account takes in a day"
+    code = "ASSISTANT_NOTES_LIMIT"
+
+    def __init__(self, a_day: int):
+        super().__init__(
+            f"Assistants have left {a_day} notes today, which is as many as an account takes in "
+            "a day (the day is UTC's)"
+        )
 
 
 # Beat-related exceptions

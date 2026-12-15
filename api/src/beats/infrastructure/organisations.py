@@ -47,7 +47,7 @@ from beats.domain.models import (
     TimesheetStatus,
 )
 from beats.infrastructure.project_references import (
-    repoint_assistant_changes,
+    repoint_assistant_records,
     repoint_assistant_tokens,
     repoint_plans_and_windows,
 )
@@ -548,7 +548,7 @@ class MongoOrganisationStore:
             moved[name] = result.modified_count
         moved.update(await repoint_plans_and_windows(self._db, source_id, target_id))
         await repoint_assistant_tokens(self._db, source_id, target_id, user_ids=members)
-        await repoint_assistant_changes(self._db, source_id, target_id)
+        await repoint_assistant_records(self._db, source_id, target_id)
         return moved
 
     async def delete_assignment(self, organisation_id: str, project_id: str, user_id: str) -> bool:
@@ -585,10 +585,12 @@ class MongoOrganisationStore:
     # --- deleting the organisation (#347) ----------------------------------------
 
     async def row_owner_ids(self, project_id: str) -> set[str]:
-        """Who holds rows on this project — tombstones left out, since a
-        deleted account has nobody to hand anything back to."""
+        """Who holds rows on this project, or only a note an assistant left
+        them — tombstones left out, since a deleted account has nobody to hand
+        anything back to."""
         owners: set[str] = set()
-        for _, collection in member_row_collections(self._db):
+        rows = [collection for _, collection in member_row_collections(self._db)]
+        for collection in (*rows, self._db.assistant_notes):
             owners.update(await collection.distinct("user_id", {"project_id": project_id}))
         return {o for o in owners if not o.startswith("erased:")}
 
@@ -638,7 +640,7 @@ class MongoOrganisationStore:
         moved.update(
             await repoint_plans_and_windows(self._db, project_id, new_project_id, user_id=user_id)
         )
-        await repoint_assistant_changes(self._db, project_id, new_project_id, user_id=user_id)
+        await repoint_assistant_records(self._db, project_id, new_project_id, user_id=user_id)
         return moved
 
     async def delete_organisation_rows(

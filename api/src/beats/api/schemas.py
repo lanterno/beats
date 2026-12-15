@@ -336,6 +336,7 @@ class ImportCounts(BaseModel):
     project_billing: int
     billable_overrides: int
     billing_budgets: int
+    assistant_notes: int
 
 
 class ImportSkip(BaseModel):
@@ -348,9 +349,10 @@ class ImportSkip(BaseModel):
     project the organisation owns (docs/organisations.md) — and so is a
     session that would overwrite an entry in an organisation's record on a
     project the account has left. A session still running in the backup is
-    left out while another runs."""
+    left out while another runs, and an assistant's note whose project or
+    session the account does not have after the rest was restored."""
 
-    collection: Literal["projects", "beats", "absences", "balance_adjustments"]
+    collection: Literal["projects", "beats", "absences", "balance_adjustments", "assistant_notes"]
     project_id: str
     date: date_type | None
     code: str

@@ -49,6 +49,7 @@ THE_PROJECT = {
 class StoppedSession(BaseModel):
     """The session a stop closed."""
 
+    session_id: str
     project_id: str
     project_name: str | None = Field(description="Null when the person can no longer open it.")
     start: datetime
@@ -58,6 +59,7 @@ class StoppedSession(BaseModel):
     @classmethod
     async def of(cls, ctx: ToolContext, beat: Beat) -> StoppedSession:
         return cls(
+            session_id=beat.id or "",
             project_id=beat.project_id,
             project_name=await _name_of(ctx, beat),
             start=ctx.local(beat.start),
@@ -69,7 +71,7 @@ class StoppedSession(BaseModel):
         day = "" if self.start.date() == self.end.date() else f"{self.start:%Y-%m-%d} "
         return (
             f"{_called(self.project_name)}: {day}{self.start:%H:%M} to {self.end:%H:%M}, "
-            f"{fmt_minutes(self.duration_minutes)}"
+            f"{fmt_minutes(self.duration_minutes)} (session {self.session_id})"
         )
 
 
@@ -137,7 +139,7 @@ async def _in_the_way(ctx: ToolContext, project: Project, refusal: str) -> Runni
     if active.project_id == project.id:
         return RunningTimer.of(ctx, active, project.name)
     name = await _name_of(ctx, active)
-    since = RunningTimer.of(ctx, active, name or "").since
+    since = RunningTimer.of(ctx, active, name).since
     if name is None:
         # A switch is refused here too, so it is not offered as the way on.
         raise ToolRefused(
@@ -172,10 +174,14 @@ async def _start_timer(ctx: ToolContext, tool_input: dict) -> Answer:
 
 def _running_now(data: TimerStarted) -> str:
     timer = data.running_timer
-    name = quoted(timer.project_name)
+    name = _called(timer.project_name)
+    session = f"(session {timer.session_id})"
     if data.changed:
-        return f"Timer started on {name} at {timer.since}."
-    return f"The timer was already running on {name}, since {timer.since}. Nothing was changed."
+        return f"Timer started on {name} at {timer.since} {session}."
+    return (
+        f"The timer was already running on {name}, since {timer.since} {session}. Nothing was "
+        "changed."
+    )
 
 
 START_TIMER = Tool(
@@ -265,8 +271,7 @@ async def _stop_timer(ctx: ToolContext, tool_input: dict) -> Answer:
     if active is None:
         return _nothing_stopped(ctx)
     if wanted is not None and active.project_id != wanted.id:
-        name = await _name_of(ctx, active)
-        timer = None if name is None else RunningTimer.of(ctx, active, name)
+        timer = RunningTimer.of(ctx, active, await _name_of(ctx, active))
         return _nothing_stopped(ctx, wanted, timer)
     with _in_its_own_words():
         try:
@@ -286,7 +291,7 @@ def _nothing_stopped(
     data = TimerStopped(**ctx.clock, changed=False, stopped_session=None, running_timer=timer)
     if wanted is None:
         return Answer(f"No timer is running{data.on_given}, so nothing was stopped.", data)
-    runs = f" It runs on {quoted(timer.project_name)}, since {timer.since}." if timer else ""
+    runs = f" It runs on {_called(timer.project_name)}, since {timer.since}." if timer else ""
     return Answer(
         f"The timer is not running on {quoted(wanted.name)}, so nothing was stopped.{runs}", data
     )
@@ -298,7 +303,7 @@ STOP_TIMER = Tool(
     description=f"Stop the person's running timer, now. {WHEN_ASKED} With a project named, "
     "only if the timer runs on it; name it when you know which one the person means, so that a "
     "timer they have since started on something else is left alone. With no timer running "
-    "nothing changes. Gives the session's project, start, end and length.",
+    "nothing changes. Gives the session's id, project, start, end and length.",
     input_schema={
         "type": "object",
         "properties": {"project_name": THE_PROJECT},

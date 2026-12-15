@@ -80,7 +80,7 @@ class TestScopes:
 
     def test_a_scope_nothing_answers_to_is_refused(self, client, mongo):
         session = _new_user()
-        for scope in ("write:notes", "write", "*"):
+        for scope in ("write:time", "write", "*"):
             body = {"name": "x", "scopes": ["read", scope]}
             resp = client.post("/api/account/mcp-tokens", json=body, headers=session)
             assert resp.status_code == 422
@@ -116,9 +116,12 @@ class TestStart:
         started = datetime.fromisoformat(_data(first)["running_timer"]["started"])
         assert before <= started <= datetime.now(UTC)
         assert _data(again)["running_timer"]["started"] == _data(first)["running_timer"]["started"]
-        assert _text(first) == f'Timer started on "Harbour" at {started:%H:%M}.'
+        # With the session's id, which a note can then be left on.
+        session = f"(session {_data(first)['running_timer']['session_id']})"
+        assert session == f"(session {_sessions(mongo, desk)[0]['_id']})"
+        assert _text(first) == f'Timer started on "Harbour" at {started:%H:%M} {session}.'
         assert _text(again) == (
-            f'The timer was already running on "Harbour", since {started:%H:%M}. '
+            f'The timer was already running on "Harbour", since {started:%H:%M} {session}. '
             "Nothing was changed."
         )
         assert len(_sessions(mongo, desk)) == 1
@@ -268,6 +271,11 @@ class TestSwitch:
             assert "a project the person can no longer open" in text
             assert "stop_timer does that" in text
             assert "switch_timer" not in text
+        # And a stop of another project says that one runs, with no name to it.
+        stop = _call(client, desk.assistant, "stop_timer", {"project_name": "Side"})
+        timer = _data(stop)["running_timer"]
+        assert (timer["project_id"], timer["project_name"]) == (NOWHERE, None)
+        assert "It runs on a project the person can no longer open, since " in _text(stop)
         assert _data(_call(client, desk.assistant, "stop_timer"))["changed"] is True
         started = _call(client, desk.assistant, "start_timer", {"project_name": "Side"})
         assert _data(started)["changed"] is True
@@ -289,7 +297,8 @@ class TestStop:
         assert session["duration_minutes"] == 95
         assert datetime.fromisoformat(session["start"]) == start
         assert session["start"].endswith("+09:00")
-        assert _text(stopped).endswith(", 1h 35m.")
+        assert session["session_id"] == str(_sessions(mongo, desk)[0]["_id"])
+        assert _text(stopped).endswith(f", 1h 35m (session {session['session_id']}).")
         assert "end" in _sessions(mongo, desk)[0]
 
     def test_with_none_running_it_says_so_and_is_no_error(self, client, desk):
@@ -401,6 +410,21 @@ class TestTheRecord:
         assert [c["beat_id"] for c in _changes(client, desk.session)] == [
             str(minutes) for minutes in range(50)
         ]
+
+    def test_one_of_a_kind_this_release_does_not_know_is_listed(self, client, desk, mongo):
+        """Two releases run side by side during a deploy, and the newer one's
+        row must not take the rest of the list with it."""
+        mongo.assistant_changes.insert_one(
+            {
+                "user_id": desk.user_id,
+                "token_id": "t",
+                "assistant": "Claude Code",
+                "action": "something.newer",
+                "project_id": desk.side["id"],
+                "at": datetime.now(UTC),
+            }
+        )
+        assert [c["action"] for c in _changes(client, desk.session)] == ["something.newer"]
 
     def test_a_change_that_cannot_be_recorded_still_happened(self, client, desk, monkeypatch):
         async def create(_self, _change):

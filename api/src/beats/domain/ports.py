@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from beats.domain.holidays import Holiday
 from beats.domain.models import (
     Absence,
+    AssistantNote,
     BalanceAdjustment,
     Beat,
     BillableOverride,
@@ -80,11 +81,12 @@ class BeatSearch:
     newest_first: bool = False
 
 
-class BeatPosition(NamedTuple):
-    """Where a page ended. The id as well as the start, since two beats can
-    start at the same instant and a page may end between them."""
+class PagePosition(NamedTuple):
+    """Where a page ended: the instant its list is ordered by, a beat's start
+    or when a note was left, and the id, since two can have one instant and a
+    page may end between them."""
 
-    start: datetime
+    at: datetime
     id: str
 
 
@@ -103,11 +105,18 @@ class PagedBeatReader(Protocol):
     search's order, `limit` at most."""
 
     async def completed_page(
-        self, search: BeatSearch, *, after: BeatPosition | None, limit: int
+        self, search: BeatSearch, *, after: PagePosition | None, limit: int
     ) -> BeatPage: ...
 
 
-class CoachBeatReader(CompletedBeatReader, PagedBeatReader, Protocol):
+class BeatByIdReader(Protocol):
+    """Beats by their ids, running ones included; one that is not there is
+    left out."""
+
+    async def list_by_ids(self, beat_ids: Collection[str]) -> list[Beat]: ...
+
+
+class CoachBeatReader(CompletedBeatReader, PagedBeatReader, BeatByIdReader, Protocol):
     """What the coach reads of finished beats: the reads the domain services
     it calls need, and the pages its own tools list."""
 
@@ -390,6 +399,57 @@ class BillingPresence(Protocol):
     leaving money dormant on a project that cannot read it."""
 
     async def exists(self, project_id: str) -> bool: ...
+
+
+@dataclass(frozen=True, slots=True)
+class NotesOnBeat:
+    """The assistants' notes on one session: the latest of them, newest first,
+    and how many there are."""
+
+    latest: list[AssistantNote]
+    count: int
+
+
+class AssistantNoteReader(Protocol):
+    """The notes assistants left, newest first (docs/mcp.md): a page of them
+    and whether more follow, and the latest `each` of every one of some
+    sessions that has any, in one read."""
+
+    async def page(
+        self,
+        *,
+        limit: int,
+        project_ids: Collection[str] | None = None,
+        since: datetime | None = None,
+        after: PagePosition | None = None,
+    ) -> tuple[list[AssistantNote], bool]: ...
+
+    async def on_beats(self, beat_ids: Collection[str], each: int) -> dict[str, NotesOnBeat]: ...
+
+
+class NotesOfBeats(Protocol):
+    """What a session's notes do with it: they go when it is deleted, and move
+    with it to another project."""
+
+    async def delete_for_beat(self, beat_id: str) -> None: ...
+    async def follow_beat(self, beat_id: str, project_id: str) -> None: ...
+
+
+class AssistantNoteStore(NotesOfBeats, Protocol):
+    """What leaving a note needs of the notes there are. `create` answers None
+    when the note's id is taken: the same one, sent twice at once."""
+
+    async def create(self, note: AssistantNote) -> AssistantNote | None: ...
+    async def same_since(self, note: AssistantNote, since: datetime) -> AssistantNote | None: ...
+    async def count_since(self, since: datetime) -> int: ...
+    async def delete(self, note_id: str) -> bool: ...
+
+
+class NotedBeatReader(Protocol):
+    """The session a note is left on. BeatNotFound for one that is not there,
+    or not for this caller."""
+
+    async def get_by_id(self, beat_id: str) -> Beat: ...
 
 
 class BillableOverrideRemover(Protocol):
