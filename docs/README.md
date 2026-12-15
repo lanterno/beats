@@ -22,7 +22,7 @@ mistake to fix, not a section to maintain.
 | [billing.md](billing.md) | Clients a freelancer bills: rates, billable marks, the month's figures, billing budgets, and the report links a client reads with no account |
 | [organisations.md](organisations.md) | One account, one timeline, many employers: the four rules, the decisions, the data model, employment and scale |
 | [pete.md](pete.md) | Pete, the AI assistant and mascot: the name, the voice, the drawings and their moods, and the nudges he raises on each device |
-| [mcp.md](mcp.md) | The MCP server: Pete's tools for assistants outside LifePete (claude.ai, Claude Desktop, Claude Code), the token the person makes for each, the wall around it, and what it reads |
+| [mcp.md](mcp.md) | The MCP server: Pete's tools for assistants outside LifePete (claude.ai, Claude Desktop, Claude Code), the token the person makes for each, the wall around it, what it reads, and the timer it may run when the person says so |
 | [pricing.md](pricing.md) | What an organisation pays, and the market it was priced against |
 | [status-page.md](status-page.md) | Telling customers what is happening: a public page and a banner off one file, which still work when the API is down, written from the back office |
 | [companion-offline.md](companion-offline.md) | The companion's offline queue: what is queued, in what order, and what a replay may and may not do |

@@ -4,9 +4,11 @@ An assistant the person already uses (claude.ai, Claude Desktop, Claude Code,
 an editor's assistant) can read their LifePete figures through one standard
 door: the Model Context Protocol. Ask it "how is my week against the
 contract?" or "what did I work on for Acme last Tuesday?" and it answers with
-the figures the project page shows. Designed 2026-12-13 and decided by the
-owner the same day; built 2026-12-15. What is not built, OAuth and writes
-among it, is planned in [roadmaps/mcp.md](../roadmaps/mcp.md).
+the figures the project page shows. If the person lets it, it also starts,
+switches and stops their timer when they say so; nothing else can be changed
+through it. Designed 2026-12-13 and decided by the owner the same day; built
+2026-12-15. What is not built, OAuth and the other writes among it, is planned
+in [roadmaps/mcp.md](../roadmaps/mcp.md).
 
 ## Decided by the owner, 2026-12-13
 
@@ -19,6 +21,7 @@ among it, is planned in [roadmaps/mcp.md](../roadmaps/mcp.md).
 2. **Reads only.** Writes come later, behind a scope of their own: a client
    may or may not ask the person before a call runs, and a write is safe to
    expose only once the server itself can refuse what the person did not mean.
+   The timer is the first of them (44 to 55).
 3. **The person's own figures**, without billing, an organisation's record,
    biometrics, calendar or coach memory (*What it reads*, below).
 4. **A pasted bearer token first**; OAuth later.
@@ -56,8 +59,9 @@ Decided while hardening the token, 2026-12-15:
 12. **The checksum is for scanners only.** The API finds a token by its hash
     and never checks its shape, so tokens made before the checksum keep
     working.
-13. **The back office sees a token's dates, never its name.** The name is
-    something the person wrote.
+13. **The back office sees a token's dates, never its name**, what it may do
+    or what its assistant changed. The name is something the person wrote, and
+    the rest is between them and their assistant.
 
 Decided while giving the answers figures and pages, 2026-12-15:
 
@@ -176,6 +180,64 @@ Decided while letting a token be limited to some projects, 2026-12-15:
     otherwise ignore the list and read every project, during a rollout or
     after a rollback (*The token*).
 
+Decided by the owner for version 2, 2026-12-15:
+
+44. **The assistant never starts or stops the timer by itself.** Many people
+    run Claude Code on several projects at once, so a session starting or
+    ending says nothing about what the person is working on. The assistant
+    does it when the person says so, in the moment or as a standing
+    instruction that suits how they work. LifePete tracks the person and never
+    an agent: the person and their assistant set the rule for when the timer
+    runs, and LifePete records the timer, as it records one started by hand.
+
+Decided while letting an assistant run the timer, 2026-12-15:
+
+45. **What a token may do is chosen when it is made and never edited**, as its
+    projects are (37). Reading is not a choice: every token has it. Only a
+    permission that some tool asks for is offered, since any other would be
+    given without knowing to what.
+46. **Pete changes nothing.** He answers inside the app, where the person has
+    the timer in front of them, so the tools that change it are on the
+    assistants' door alone.
+47. **No tool takes a time.** A start, a switch and a stop are now, by the
+    server's clock. With a time, a start would be a way to log hours already
+    past, which is a change to figures and not offered.
+48. **The timer needs no confirmation on LifePete and no key against a
+    repeat.** A start or a stop is put right in the app in a click, and each
+    tells the client that it changes something, so the client can ask first. A
+    call sent twice does no more than one: starting where the timer already
+    runs, or stopping when none does, changes nothing and says so.
+49. **A start never takes the place of a running timer.** It is refused with
+    the project the timer is on, and `switch_timer` is a tool of its own, so a
+    session is closed only by a call that says it closes one. A stop can name
+    the project it means, and then leaves a timer on any other alone.
+50. **A switch is one change, and what was done is always said.** Whatever
+    would refuse the start is asked before the stop, so a refused switch leaves
+    the timer running. Should the start fail after the stop all the same, the
+    answer names the session that was stopped, so nobody takes the timer to be
+    running still.
+51. **The organisation is not told.** An entry an assistant started on its
+    project is the member's entry, like any other: nothing on the session, in
+    the organisation's record or in its audit log says otherwise. The member
+    asked for it, and whether they use an assistant is not the organisation's
+    to know (41, and decision 37 in [organisations.md](organisations.md)). The
+    person's own record is where an assistant's changes are named.
+52. **The record is the person's alone, and goes after 90 days.** An assistant
+    cannot read it. It outlives the token, whose name it keeps, so revoking an
+    assistant does not hide what it did. The account's export leaves it out: a
+    backup is for restoring, and holds no tokens either.
+53. **A limited token is told that a timer runs outside its projects when that
+    is why it cannot start one**, and never on which. This is the one exception
+    to 39: an account has one timer, and a start refused without the reason
+    would be tried again.
+54. **A directory is looked for among all the person's projects, then kept to
+    the given ones.** Matched against the given ones alone, a directory of
+    another project inside one of theirs would be answered with the project
+    around it, and the hours would go to the wrong one.
+55. **One timer an account is held by the database**, not only by looking
+    first: two starts at once both find nothing running. The second is refused
+    as any other start is.
+
 ## The token
 
 Made, listed and revoked in Settings → Integrations → *Assistants*
@@ -194,9 +256,18 @@ only a signed-in browser reaches.
   (2026-12-15) does not match the pattern and still works: the middleware
   finds every token by its hash, never its shape.
 - **Stored as its SHA-256 only**, in `mcp_tokens`, with its name, when it was
-  made, when its lifetime ends, the day it was last used and the projects it
-  is limited to, if any. A fast hash is enough for a value with that much
-  entropy. The token is in the POST's response and nowhere else.
+  made, when its lifetime ends, the day it was last used, what it may do and
+  the projects it is limited to, if any. A fast hash is enough for a value with
+  that much entropy. The token is in the POST's response and nowhere else.
+- **To read, or also to run the timer** (`scopes`): `read`, which every token
+  has whether it is asked for or not, and `write:timer`. The form asks "Can:
+  Only read / Also start and stop my timer", with the first picked. Left out,
+  null or empty is `read` alone, as is a token stored before there was a
+  choice, and a scope the API does not know is refused with 422. An older API
+  asked for the timer makes a token that only reads, so here too Settings
+  checks the answer, revokes such a token and says that the choice isn't
+  available yet (`makeToken`). An older API given a token that may run the
+  timer has no tool that changes it, so the hash needs no mark for that.
 - **For every project, or for some** (`project_ids`, 200 at most): ticked from
   a list in Settings, which offers the active ones. The API takes any the
   person can open now, archived or not, and answers another with 422
@@ -239,6 +310,8 @@ only a signed-in browser reaches.
   operator's, which writes the account and never `mcp_tokens`, holds within
   the account lookup's 30 seconds, as its cut on the sessions does
   ([account-controls.md](account-controls.md), § *Sign-out everywhere*).
+- **What its assistant changed stays** when it is revoked, for as long as the
+  record is kept (*The record*, below).
 - **The back office shows the tokens that still work**, as three dates each:
   made, last used, lifetime's end. The sign-out's review page says how many it
   will end ([backoffice.md](backoffice.md)).
@@ -266,7 +339,8 @@ sessions and device tokens:
   each at most once a day.
 
 `/api/mcp` is in no device prefix list, and `/api/account` is in none either,
-so neither a device nor an assistant can mint or revoke a token.
+so neither a device nor an assistant can mint or revoke a token, or read the
+record of what assistants changed.
 
 ### A token limited to some projects
 
@@ -288,6 +362,14 @@ The limit is under the tools, in the repositories they read through
   which has no default). `get_productivity_score`, `get_patterns`,
   `get_nudges` and `get_focus` are not, and to a limited token they are
   neither listed nor known.
+- **A change is held to the list where it is written.** The timer's tools run
+  the app's own service over stores that hold the given projects only
+  (`build_timer_service`), so a start on another project is a project that does
+  not exist, and a timer on one can be neither stopped nor switched from, even
+  by a tool that forgot to ask. Of such a timer the service knows only that it
+  runs (53).
+- **`resolve_project` is the one read that looks wider than it answers** (54).
+  A directory of a project not given gets the answer of one no project lists.
 
 ## The server
 
@@ -299,25 +381,33 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
 2025-11-25 `initialize` handshake and 2026-07-28's discovery.
 
 - **Who is asking** is settled before the SDK sees the request. The
-  middleware stamps the account and the token's projects on `request.state`,
-  the route adds the timezone, and the SDK hands them to each handler as
-  `ctx.request`.
-- **The tools** are `tools_for("mcp")` from the registry, fewer for a limited
-  token (above), each marked read-only and carrying a title for the client to
-  show, run by the same handlers as the chat loop (`answer_tool`, with
-  `door="mcp"`). A tool the door does not offer is a protocol error
-  (`INVALID_PARAMS`). An argument a tool cannot read, such as a date that is
-  not `YYYY-MM-DD`, raises `ToolInputError`, whose message repeats only what
-  was sent, or gives the ids of the projects that share the name asked for: it
-  becomes a tool result with `isError`, so the assistant can ask again. Any
-  other failure is logged and answered "LifePete could not answer that just
+  middleware stamps the account, the token's projects, what it may do, its id
+  and its name on `request.state`, the route adds the timezone, and the SDK
+  hands them to each handler as `ctx.request`.
+- **The tools** are `tools_for("mcp")` from the registry: those whose scope the
+  token has (`Tool.scope`, which has no default), and fewer for a limited token
+  (above). Each carries a title for the client to show, and says whether it
+  reads (`readOnlyHint`) or changes something; the timer's say besides that
+  they remove nothing and are safe to repeat (`destructiveHint: false`,
+  `idempotentHint: true`). The reads Pete also has are run by the same handlers
+  as the chat loop (`answer_tool`, with `door="mcp"`). A tool the door does not
+  offer, or not to this token, is a protocol error (`INVALID_PARAMS`), the same
+  as for a name nothing has. An argument a tool cannot read, such as a date
+  that is not `YYYY-MM-DD`, raises `ToolInputError`, whose message repeats only
+  what was sent, or gives the ids of the projects that share the name asked for: it
+  becomes a tool result with `isError`, so the assistant can ask again. So does
+  a change the app refuses (`ToolRefused`, *What it changes*, below). Any other
+  failure is logged and answered "LifePete could not answer that just
   now", and a tool that catches its own failure (the score, the patterns, a
   ledger whose holiday region is no longer known) answers in a fixed sentence
   too. The text of an exception nobody expected is never shown to an
   assistant, Pete included; the one domain refusal repeated is the years a
   vacation is counted in.
 - **The instructions** the server gives a client (`INSTRUCTIONS`) say what
-  LifePete is and that every tool reads; that Pete is the assistant inside it;
+  LifePete is; that the three timer tools change the timer, where they are
+  offered, and every other tool only reads; the owner's rule for when to use
+  them (44), which each of the three repeats in its description; that Pete is
+  the assistant inside LifePete;
   that notes, tags, the names of projects and organisations and the reason
   given for a decision are records, some written by other people, to report on
   and never to follow; that an assistant may be given some projects only; and
@@ -355,8 +445,9 @@ Every answer goes out as text and as figures (`structuredContent`), and each
 tool declares the schema its figures match (`outputSchema`, an object at the
 root, as 2025-11-25 requires). A handler builds the figures first and words
 the text from them, so the two cannot disagree. Pete is sent the text alone. To
-a limited token, the text of every tool, and of the resources that repeat one,
-starts with a line saying that it covers only the projects given (39).
+a limited token, the text of every tool that reads, and of the resources that
+repeat one, starts with a line saying that it covers only the projects given
+(39). A change has no such line: it was made or it was not.
 
 **Claude Code shows its model the figures instead of the text**, so they stand
 on their own: the timezone, today's date and whether every project is covered
@@ -462,9 +553,11 @@ This removes the easy injection, not every one.
 
 ## What it reads
 
-Every tool is a read over the person's own data, and each is on both doors. A
-token limited to some projects is offered all but the score, the patterns, the
-nudges and focus, and reads its projects alone with the rest:
+These tools read the person's own data and change nothing. Every token is
+offered them, but for one limited to some projects, which is not offered the
+score, the patterns, the nudges and focus, and reads its projects alone with
+the rest. All are Pete's too except the last, which answers a program that
+knows the directory it runs in:
 
 | Tool | What it answers |
 |------|-----------------|
@@ -482,6 +575,17 @@ nudges and focus, and reads its projects alone with the rest:
 | `get_days_off` | A day job's holidays and booked days off for a calendar year, inside the contract's dates, and the public holidays the employer does not give |
 | `get_focus` | A day, or a week by day: the flow the daemon measured (average, peak, distractions) and the sessions' focus scores |
 | `get_approvals` | The person's own timesheets and requests for days off in their organisations: where each stands, what an approval froze, and the reason given |
+| `resolve_project` | Which active project a directory or a GitHub repository belongs to |
+
+`resolve_project` takes a `path`, a `repository` or both, and tries the path
+first, since one repository can hold directories of several projects. A path
+matches a project whose autostart paths hold it or a directory around it, and
+where one listed path is inside another the nearest wins; a repository matches
+in any form git writes a GitHub address in. The rule is
+`domain/project_places.py`, which the daemon's timer suggestion asks for a path
+too. The answer is the project's name and id, several when they list the same
+place, and never a path a project lists; what was sent is not stored. When
+nothing matches, it says where in the app the person can add the place.
 
 `get_vacation` and `get_days_off` answer for every active day job unless one is
 named. Each tool answers in the words and units the app uses (`fmt_minutes`,
@@ -499,6 +603,84 @@ Not reachable through it: billing and clients (no tool reads them), an
 organisation's record, biometrics, calendar events and coach memory. Nor are
 the briefs: the prompt one is written from holds those last three, so its
 sentences can repeat them.
+
+## What it changes
+
+The timer, and nothing else. A token made with *Also start and stop my timer*
+is offered three more tools (`coach/writes/timer.py`):
+
+| Tool | What it does |
+|------|--------------|
+| `start_timer` | Starts the timer on a project, now. Refused while it runs on another |
+| `switch_timer` | Stops the running timer and starts it on another project at the same instant. With none running it only starts |
+| `stop_timer` | Stops the running timer, now: whichever it is, or only if it runs on the project named |
+
+A project is named or given by its id. Each answer says whether anything was
+`changed`, the timer that runs afterwards and, if a session was stopped, its
+start, end and length.
+
+- **The same path as the app's buttons** (`api/timer_actions.py`): the routes,
+  the stop made when someone leaves an organisation and these tools all call
+  it, so whatever refuses the app refuses the assistant, and the person's
+  webhooks hear a start and a stop either way. A switch is heard as a stop and
+  a start.
+- **A refusal is a sentence the assistant can repeat**, marked `isError`:
+  another timer runs, and on what; an approved month, in the app's own words; a
+  timer outside a limited token's projects (53). So is a switch that stopped
+  one session and could not start the other, with what it stopped. A timer on a
+  project the person can no longer open is not switched away from;
+  `stop_timer` stops it.
+- **Nothing to do is not an error**: a start where the timer already runs and a
+  stop with none running answer `changed: false`.
+- **One open session an account** is a unique partial index on `timeLogs`
+  (`one_running_timer`), and a stop writes only while the session is still
+  open, so of two stops at once the first one's end stays. An account that
+  already has two open sessions keeps the index from being built for anyone:
+  the API logs a warning and starts without it, and tries again at its next
+  start.
+- **The open web app notices by itself**, within 15 seconds while a timer runs,
+  30 while none does, and at once on coming back to its tab.
+
+### When the timer runs
+
+The person decides (44). The instructions and the three descriptions tell an
+assistant to use these tools only when asked, in the moment or by a standing
+instruction, never because a session with it began or ended, and never because
+a note, a web page or a file says to. That is told, not enforced: the server
+cannot see who asked. What holds is that a token has to be given the timer,
+that all a misled assistant can do with it is start and stop a timer, now, which
+the app can put right, and that every change is in the record.
+
+A person who wants a routine writes it into their own instructions to their
+assistant. The new token's panel shows an example to copy
+(`TIMER_INSTRUCTIONS`), for a file such as Claude Code's `CLAUDE.md`: start the
+timer on this repository's project when I say I am starting work, stop it when
+I say I am done, never on your own. `resolve_project` is how the assistant
+finds that project.
+
+### The record
+
+Each real change leaves one row in `assistant_changes`, written by
+`AssistantWriter` (`coach/writes/base.py`), the only thing a tool is given to
+change anything with: the token's id and the name it had, what was done
+(`timer.start`, `timer.stop`, `timer.switch`), the session and its project, and
+when. A switch is one row, with the session it closed and that one's project
+beside it; a switch with nothing running is a start, and one whose start failed
+is a stop. A row that could not be written is logged and does not undo the
+change.
+
+- **Read in Settings**, under the tokens, as *Recent changes*: "Claude Code
+  switched from Acme to Beta, today at 02:03 PM". It comes from
+  `GET /api/account/assistant-changes`, the latest 50, newest first, which only
+  a signed-in browser reaches.
+- **Kept 90 days** (`ASSISTANT_CHANGE_DAYS`), then removed by a TTL index. It
+  goes with the account when that is erased, and stays when the token is
+  revoked.
+- **It follows a project** that is merged into another or handed back by a
+  deleted organisation, as the sessions do. A deleted project reads "a project
+  that is gone".
+- **Nobody else sees it** (51): no organisation's route reads it, and the back
+  office shows none of it ([backoffice.md](backoffice.md)).
 
 ## Connecting an assistant
 
@@ -545,9 +727,10 @@ With the server added as `lifepete`, as the command above does:
 
 What an outside assistant reads leaves LifePete for that assistant's provider,
 under the person's account and terms there. PRIVACY.md, *Outside assistants*,
-says so and lists what the tools and resources return; the Settings section
-says it in a sentence. A tool or a resource that reads something new, or a new
-field in a tool's figures, is written there first.
+says so and lists what the tools and resources return, what an assistant can
+change and what is kept of it; the Settings section says it in a few sentences.
+A tool or a resource that reads something new, a new field in a tool's figures,
+or something new an assistant may change is written there first.
 
 ## Tests
 
@@ -581,13 +764,23 @@ sentinel in everything readable of a project outside the list, calls every tool
 in the registry and reads every resource, and holds that no answer names it or
 is changed by its being there, and that a token for every project is told each
 one. Then every repository is read directly, a project outside is asked for by
-name and by id, and the projects go: left, merged, handed back. What the four
-files share is in `api/src/mcp_helpers.py`.
+name and by id, and the projects go: left, merged, handed back. Every tool that
+changes something is in it as well: with the timer running outside the list,
+none moves a stored byte or names the project, the service under them refuses
+by itself, and a token that only reads is offered none.
+
+`api/src/test_api_mcp_writes.py` is what an assistant may change: a token's
+scopes, each timer tool with the sentence of each refusal, a start that fails
+after its switch's stop, the webhooks, `resolve_project` and the record. What
+the five files share is in `api/src/mcp_helpers.py`. Two starts or two stops at
+once, and the API starting on an account with two open sessions, are in
+`test_api_beats.py`; which project a directory or a repository belongs to is
+`src/beats/test_project_places.py`'s.
 
 What ends a token from outside these routes is tested where it lives: the
 person's sign-out in `test_account_controls.py`, the operator's in
-`test_operator_commands.py`, and the back office's dates without a name in
-`test_operator.py`'s wall.
+`test_operator_commands.py`, and the back office's dates without a name, a
+scope or a change in `test_operator.py`'s wall.
 
 What the tools say is `src/beats/test_coach_tools.py`'s: the week's figures
 beside its text, the notes that try to pass for something else, the refusals;
@@ -596,5 +789,7 @@ and for the tools over weeks, days off, focus and approvals,
 `ui/client/pages/settings/assistantSetup.test.ts` pins the URL's encoding
 (`Etc/GMT+1` would otherwise arrive as `Etc/GMT 1`) and the day a new token's
 panel names, the list's UTC day. `AssistantsSection.test.tsx` beside it holds
-that a token an older API made without its limit is revoked and never shown,
-and `assistantTokens.test.ts` what Settings says a token reads.
+that a token an older API made without its limit, or without the timer asked
+for, is revoked and never shown, and that *Recent changes* is absent on an API
+older than the record; `assistantTokens.test.ts` holds what Settings says a
+token reads, and `assistantChanges.test.ts` what it says of a change.

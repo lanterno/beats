@@ -6,8 +6,9 @@ they paste in. This file plans the second version. It starts with what a
 review of the first cut found, then the features worth adding, then security,
 which every feature below depends on. Built so far are the fixes, the token's
 hardening, structured results with paging, the new reads but for Pete's brief
-and billing, resources and prompts, and a token limited to some projects
-(*Work*, steps 1 to 5); the other features are not started.
+and billing, resources and prompts, a token limited to some projects, and the
+timer, with the scopes a token is given (*Work*, steps 1 to 5 and the first
+part of 6); the other features are not started.
 OAuth and writes were planned here before (as `roadmaps/pete.md`) and are
 kept below, refined. The owner settled every question the first draft raised on
 2026-12-15, and the plan follows them.
@@ -17,8 +18,8 @@ kept below, refined. The owner settled every question the first draft raised on
 - Pete still calls his tools in process, never through the server (decision 1
   in docs/mcp.md). Nothing below changes that.
 - A tool is added once, to the registry (`coach/tools.py`), with the doors
-  that offer it. A tool offered to Pete is not thereby offered to outside
-  assistants: give it the `pete` door only until its scope exists.
+  that offer it and the scope a token needs for it. A tool that changes
+  something is never on Pete's door (decision 46 in docs/mcp.md).
 - The token stays the only key to `/api/mcp`. OAuth adds a second way to
   obtain one, not a second kind of credential at the route.
 - Decision 3 in docs/mcp.md still holds for biometrics, calendar, coach
@@ -27,15 +28,8 @@ kept below, refined. The owner settled every question the first draft raised on
 
 ## Decided by the owner, 2026-12-15
 
-1. **The assistant never starts or stops the timer by itself.** Many people
-   run Claude Code on several projects at once, so a session starting or
-   ending says nothing about what the person is working on. The assistant
-   starts and stops the timer when the person tells it to, each time or as a
-   standing instruction that suits how they work ("start Acme's timer when I
-   open that repository, stop it when I say I'm done"). LifePete does not
-   track agents. The agent and its person set their own rules for when the
-   timer starts and stops, and LifePete records the timer they run, as it
-   records one started by hand.
+1. *The assistant never starts or stops the timer by itself: built 2026-12-15
+   (decision 44 in docs/mcp.md).*
 2. **Assistants write notes, for agents to read later as well as people.** A
    note says what was done, where it stands and what comes next, in a shape a
    later agent can pick up. The no-free-text rule is about what the person
@@ -73,7 +67,8 @@ registry for both doors. These problems were found, roughly worst first:
 8. *No `Origin` check: fixed 2026-12-15 (docs/mcp.md, The server).*
 9. *`website_url` was hard-coded to lifepete.com: fixed 2026-12-15.*
 10. **The person cannot see what was read.** A token records the day it was
-    last used, and nothing about which calls were made.
+    last used, and nothing about which reads were made. What an assistant
+    changed is listed in Settings (docs/mcp.md, The record).
 11. *Results were prose only: fixed 2026-12-15 (docs/mcp.md, Two forms of one
     answer).*
 
@@ -112,26 +107,26 @@ member's own approvals are built (docs/mcp.md, What it reads). What is left:
 
 ### Writes
 
-Kept from the earlier plan, with the confirmation designed:
+*Starting, switching and stopping the timer: built 2026-12-15 (docs/mcp.md,
+What it changes).* The rest is kept from the earlier plan, with the
+confirmation designed:
 
-- **First writes**: start, stop and switch the timer, when the person asks
-  (decision 1). Then notes (below), then log a past session from picks (a
-  project, a start, an end), mark a day off, set a week's plan targets. Apart
-  from a note, each is a structured choice.
-- **Marked** `readOnlyHint: false`, with `destructiveHint` on anything that
+- **Next**: notes (below), then log a past session from picks (a project, a
+  start, an end), mark a day off, set a week's plan targets. Apart from a
+  note, each is a structured choice.
+- **Marked** as the timer's tools are, with `destructiveHint` on anything that
   removes. No deletes in version 2.
 - **Every refusal the HTTP route gives is kept**: the approved month's lock,
-  an organisation's fields, a contract an employer manages, a running timer.
-  A write tool calls the same service the route calls, never a repository
-  directly.
+  an organisation's fields, a contract an employer manages. A write tool calls
+  the same service the route calls, through `AssistantWriter`
+  (`coach/writes/base.py`), never a repository directly.
 - **Confirmed on LifePete, not in the client** (*Security*). A client may or
   may not ask the person before a call runs. The server can ask itself, with
   a URL elicitation: the call answers that it needs confirmation at a link on
   lifepete.com, the person approves there while signed in, and the call is
   made again. Check which clients support URL elicitation before relying on
-  it. Where one does not, the timer's start and stop can go without
-  confirmation, since they are undone in one click, and so can a note, which
-  changes no figure and overwrites nothing. Anything else waits.
+  it. Where one does not, a note can go without confirmation, since it changes
+  no figure and overwrites nothing. Anything else waits.
 
 ### Notes that agents read
 
@@ -161,14 +156,10 @@ that first and carries on.
 ### Working with agents
 
 More of the work is now done alongside agents. LifePete tracks the person,
-never the agent, and gives the agent what it needs to work with them:
+never the agent, and gives the agent what it needs to work with them. *The
+timer on the person's word, and `resolve_project` to find the project of a
+directory: built 2026-12-15 (docs/mcp.md, When the timer runs).* What is left:
 
-- **The timer on the person's word** (decision 1). Saying "start my timer"
-  in a repository should be enough, so `resolve_project(path)` maps a working
-  directory to its project through the auto-start paths a project already
-  carries. Nothing starts because a session did. The person who wants a
-  routine writes it into their own instructions to their assistant, and
-  Settings can show an example.
 - **Don't interrupt me.** `get_focus_now`: whether the person is in a flow
   window right now, from the daemon's latest signal. An agent that wants to
   ask a question can wait until the person comes up for air. It is a small
@@ -227,7 +218,8 @@ billing, what they earn. The ways it could be taken or misused:
   names, admin-entered entries' notes and the reason given with a decision are
   the cases. All are kept to their line and the entries are marked
   (docs/mcp.md, Text somebody wrote). Writes raise the stakes, because then
-  injected text can also cause changes.
+  injected text can also cause changes: today to the timer alone, and every
+  write below adds to it.
 - **A confused deputy at the organisation level**: one key shared through an
   organisation's connector, so every member reads one person's hours. This
   is documented against in the first cut and fixed by OAuth.
@@ -254,23 +246,18 @@ are built (docs/mcp.md). What remains:
 
 **Scopes and reach**
 
-*Projects on the token, and the wall test round them: built 2026-12-15
-(docs/mcp.md, A token limited to some projects).*
+*Projects on the token, scopes on the token, and the wall test round both:
+built 2026-12-15 (docs/mcp.md, The token; A token limited to some projects).*
+What each further write has to bring:
 
-- **Scopes on the token**, chosen when it is made and checked on the server:
-  `read`, `write:timer`, `write:notes`, `write:time`. Each tool in the
-  registry declares the scope it needs, and `tools/list` shows only the tools
-  the token's scopes reach, as it now shows a limited token only the tools
-  whose figures are a project's own. They come with the first write: until
-  there is one, a scope would separate nothing. A token made before them has
-  `read` alone.
-- **A write is held to the token's projects too.** What limits a token today
-  is under the reads (`coach/reach.py`), and a write tool calls the route's
-  service, so the project it names has to be checked against the list first.
-  One outside is refused as one that does not exist.
-- **Writes join the wall test** (`test_api_mcp_reach.py`): every write tool is
-  refused to a `read`-only token, and to a limited one on a project outside
-  its list.
+- **Its own scope**, added with the first tool that needs it and not before:
+  `write:notes`, then `write:time`. A token made earlier does not gain it; the
+  person makes another.
+- **Its limited store in `coach/reach.py`**, as the timer has, so that a write
+  on a project outside the token's list is refused where it would be written,
+  as one on a project that does not exist.
+- **Its place in the wall test** (`test_api_mcp_reach.py`), which goes through
+  every write tool in the registry and needs an argument to send for each.
 
 **What the assistant is given**
 
@@ -286,12 +273,13 @@ are built (docs/mcp.md). What remains:
 
 - **Confirmed out of band** on lifepete.com, as under *Writes*: injected
   text can make an assistant ask, but only the signed-in person can approve.
-- **Idempotent.** Each write takes a key, so that a client retrying after a
-  timeout does not start two timers. The HTTP routes' idempotency middleware
-  does not see inside a JSON-RPC body, so this is the write tools' own job.
-- **Audited.** A write records "by assistant *name*" where an admin's
-  records `entered_by`, so the person's timeline and an organisation's record
-  both show it.
+- **Idempotent.** The timer's tools are safe to repeat by what they do. A note
+  or a logged session is not: each of those takes a key, so that a client
+  retrying after a timeout does not write it twice. The HTTP routes'
+  idempotency middleware does not see inside a JSON-RPC body, so this is the
+  write tools' own job.
+- **Recorded** in the person's own record of what assistants changed
+  (`assistant_changes`, docs/mcp.md, The record), under an action of its own.
 
 **OAuth**
 
@@ -308,8 +296,7 @@ are built (docs/mcp.md). What remains:
 **Privacy**
 
 - Every new scope and every new read has its sentence in PRIVACY.md,
-  *Outside assistants*, before it ships. A new stored field (a token's
-  scopes, `source` on a beat) goes into DATA.md.
+  *Outside assistants*, before it ships. A new stored field goes into DATA.md.
 - Call logs, if a per-token activity view is built, keep the tool name, the
   time and the token, never arguments or results: a search query is the
   person's words.
@@ -328,10 +315,16 @@ are built (docs/mcp.md). What remains:
    they leave is `get_brief`, for the owner to decide (*More to read*, above).
 5. *A token limited to some projects, and the wall test, done 2026-12-15
    (docs/mcp.md).*
-6. **Writes, and the token's scopes with the first of them** (*Scopes and
-   reach*, above): the timer first, on the person's word, with
-   `resolve_project`; then assistants' notes and `get_notes`; each
-   idempotent and audited, confirmed out of band where it changes figures.
+6. *The timer on the person's word, the token's scopes, `resolve_project` and
+   the person's record of changes, done 2026-12-15 (docs/mcp.md).* What is left
+   of the writes, in this order:
+   - **Assistants' notes and `get_notes`** (*Notes that agents read*, above),
+     with `write:notes`.
+   - **The writes that change figures**: log a past session, mark a day off, set
+     a plan's targets, with `write:time`, each confirmed out of band.
+   - **A `stop_timer` that names a project** says only that the timer is not
+     running there when it runs on one the person can no longer open. It should
+     say that another runs, as it does for a project they can.
 7. **OAuth 2.1**, then the listings.
 8. **Billing reads**, then invoices when roadmaps/billing.md builds them.
 9. **Later**: inline views and `beatsd mcp`.

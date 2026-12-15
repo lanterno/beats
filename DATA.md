@@ -244,12 +244,24 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
 - **Assistant tokens** (`mcp_tokens`): for each token you make in Settings → Integrations
   for an outside assistant, the name you gave it, the SHA-256 of the token (never the token
   itself), when it was made, when the lifetime you chose for it ends (30 days, 90 or a
-  year), the day it was last used (a date, written at most once a day) and, if you limited
-  it to some projects, their ids (`project_ids`; absent, it reads every project). Revoking one
+  year), the day it was last used (a date, written at most once a day), what it may do
+  (`scopes`: `read`, and `write:timer` if you let it start and stop your timer; absent, it
+  only reads) and, if you limited it to some projects, their ids (`project_ids`; absent, it
+  reads every project). Revoking one
   deletes it, and so does signing out everywhere unless you keep your assistants; one the
   operator's sign-out ended is deleted the next time it is presented or your list is read. A TTL
   index deletes it once its lifetime ends; one no assistant has used for 90 days stops
   working then, and is deleted the next time it is presented or your token list is read.
+- **What assistants changed** (`assistant_changes`): one document for each time an
+  outside assistant started, stopped or switched your timer: the token's id and the name it
+  had then, what was done (`timer.start`, `timer.stop` or `timer.switch`), the ids of the
+  session and its project, on a switch those of the session it stopped too, and when. You
+  read the latest 50 in Settings, and nobody else is shown them: the session itself, an
+  organisation's record and its audit log say nothing of an assistant. Revoking the token
+  leaves them. 90 days, then deleted by a TTL index.
+
+A folder's path or a repository's address that an assistant sends to ask which project it
+belongs to is compared with your projects' own and not stored.
 
 ### Short-lived records
 
@@ -282,7 +294,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 
 ## Retention
 
-Beats deletes none of your own records on its own. Beats, notes, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request.
+Beats deletes none of your own records on its own. Beats, notes, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, an assistant token at the end of its lifetime, and the record of what assistants changed, after 90 days.
 
 **One bounded exception, for an organisation's working-time record.** An
 organisation keeps the hours on its own projects for a retention period —
@@ -319,7 +331,8 @@ An outside assistant you made a token for can read the same sheet through `/api/
 `day off` in place of the absence type.
 
 Plans, webhooks, signals, biometrics and coach history are in neither export; they stay
-in the database until deleted.
+in the database until deleted. Nor are assistant tokens and what assistants changed, which
+expire as above.
 
 `POST /api/export/import` takes a `/full` file back, a `1.2` one from before billing
 budgets were exported, a `1.1` one from before billing was or a `1.0` one from before
@@ -347,7 +360,8 @@ before it in the file are already restored, and nothing after it is written, no 
 budgets, sessions, marks, absences or adjustments. Fixing the conflict and importing the file
 again is safe. A refused absence or adjustment does not stop it (time off on a project that
 is no longer a day job, an adjustment outside its contract): it is left out, and the
-response lists it under `skipped`.
+response lists it under `skipped`. So is a session that was still running when the file was
+made, if another timer runs now: an account has one at a time.
 
 An API older than the file drops what it does not know without a word: a `1.3` file
 imported into an API from before billing budgets restores everything but the budgets, as

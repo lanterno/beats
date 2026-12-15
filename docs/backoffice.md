@@ -23,7 +23,7 @@ The operator's job never requires reading what someone tracked.
 | Account id, email, created, the day last seen, state | Sessions, their times, their notes |
 | Counts: projects, sessions, devices, organisations | Project names, tags, absence notes |
 | Which integrations are connected | Any integration's token or fetched content |
-| Assistant tokens: when each was made, last used and expires | What one is called, or its hash |
+| Assistant tokens: when each was made, last used and expires | What one is called, its hash, what it may do, or what its assistant changed |
 | Webhook destinations, by domain | A webhook's full URL, or what was sent to it |
 | Coach spend, tokens, model | Any coach conversation or memory |
 | Organisation name, settings, members, roles | Clients, rates, amounts, report contents |
@@ -38,8 +38,10 @@ that doesn't happen. **The wall test** (`api/src/test_operator.py`,
 sentinel is planted in every right-column thing — a session's note and its
 day decades back, a project's and a team's name, a tag, an absence note, a
 client's name and rate, a webhook URL's path, a coach message and a memory,
-an integration's token, an assistant token's name and hash, a biometric
-value, an audit entry's reason — and every operator response is searched for it.
+an integration's token, an assistant token's name and hash, the record of
+what an assistant changed, a biometric value, an audit entry's reason — and
+every operator response is searched for it, and for the words of that token's
+scope and that change, which cannot carry a sentinel.
 
 What must not happen, held by construction or by that test: no "view as this
 user", ever (PRIVACY.md's "we don't watch you" depends on it); no free-text
@@ -622,7 +624,8 @@ cannot keep.
   this page only, never for a list), coach spend against its cap, connected
   integrations, its paired devices and its assistant tokens (when each was
   made, last used and its lifetime ends — never the name the person gave it,
-  nor its hash; only the tokens that still work, `McpToken.ends_at`, so one
+  its hash, what it may do or what its assistant changed; only the tokens
+  that still work, `McpToken.ends_at`, so one
   past its idle deadline or ended by a sign-out, which nothing has deleted
   yet, is no way in here) —
   and its actions. Which identities it holds per provider is

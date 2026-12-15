@@ -763,11 +763,15 @@ Three questions found re-reading the legal drafts against the code
     and never the record, whatever the member's role. The project is the
     organisation's and the member's alike, so the member decides what their
     own assistant reads, and can limit its token to some projects and leave
-    the organisation's off it. What it reads goes to the assistant's provider
-    under the member's account there, the names of the project and the
-    organisation included. An organisation has to know this before it invites
-    anyone, because nothing in LifePete tells it afterwards: its settings do
-    not mention assistants, and the audit log does not say who uses one.
+    the organisation's off it. A member can also let an assistant start and
+    stop their timer, on these projects as on their own: the entry is the
+    member's like any other, under the same refusals, and only the member's own
+    settings say that an assistant made the change (decision 51 in mcp.md).
+    What the assistant reads goes to its provider under the member's account
+    there, the names of the project and the organisation included. An
+    organisation has to know this before it invites anyone, because nothing in
+    LifePete tells it afterwards: its settings do not mention assistants, and
+    the audit log does not say who uses one.
 
 ### Stage 4 items that wait
 
