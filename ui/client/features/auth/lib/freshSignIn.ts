@@ -1,5 +1,5 @@
 /**
- * A route that asks for a recent sign-in — making an assistant token, adding a
+ * A route that asks for a recent sign-in — letting an assistant in, adding a
  * passkey, linking a single sign-on account (docs/account-controls.md § Fresh
  * sign-in) — answers 403 REAUTH_REQUIRED to an older session. The SPA
  * then asks the person to show it is them, which renews the session, and

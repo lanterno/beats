@@ -1151,11 +1151,13 @@ export const ApiArchiveSchema = z.object({
 });
 export type ApiArchive = z.infer<typeof ApiArchiveSchema>;
 
-// An assistant's token (docs/mcp.md). `project_ids` is what it may read: null,
+// An assistant of the person's, with a token from Settings or signed in
+// (docs/mcp.md). `project_ids` is what it may read: null,
 // every project. Absent, the API is older than the limit, and every token of
 // its making reads every project too. `scopes` is what it may do; absent, the
 // API is older than a token that may do more than read. The dates are absent
-// from one older than lifetimes.
+// from one older than lifetimes, and `connected_by` from one older than
+// assistants that sign in, which has tokens only.
 export const ApiMcpTokenSchema = z.object({
 	id: z.string(),
 	name: z.string(),
@@ -1164,6 +1166,8 @@ export const ApiMcpTokenSchema = z.object({
 	expires_on: z.string().nullish(), // YYYY-MM-DD
 	project_ids: z.array(z.string()).nullish(),
 	scopes: z.array(z.string()).nullish(),
+	connected_by: z.string().nullish(), // "token" or "sign_in"
+	client_domain: z.string().nullish(),
 });
 export type ApiMcpToken = z.infer<typeof ApiMcpTokenSchema>;
 export const ApiMcpTokenListSchema = z.array(ApiMcpTokenSchema);
@@ -1174,10 +1178,12 @@ export type ApiMcpTokenCreated = z.infer<typeof ApiMcpTokenCreatedSchema>;
 
 // One change an assistant made. `action` is a string, so that a newer API's
 // list holding one this page does not know still reads. `from_project_id` is
-// the project a switch left.
+// the project a switch left. `client_domain` is where an assistant that signed
+// in, and so named itself, comes from; absent from an older API.
 export const ApiAssistantChangeSchema = z.object({
 	id: z.string(),
 	assistant: z.string(),
+	client_domain: z.string().nullish(),
 	action: z.string(),
 	project_id: z.string(),
 	from_project_id: z.string().nullish(),
@@ -1207,9 +1213,11 @@ export const ApiAssistantNotePageSchema = z.object({
 
 // What an assistant asks the person to approve. One of the three blocks says
 // what; a newer API's kind that this page does not know has none of them.
+// `client_domain` is as on a change.
 export const ApiAssistantRequestSchema = z.object({
 	id: z.string(),
 	assistant: z.string(),
+	client_domain: z.string().nullish(),
 	state: z.enum(["pending", "approved", "declined", "expired"]),
 	written: z.array(z.string()),
 	decided_at: z.string().nullish(), // ISO datetime

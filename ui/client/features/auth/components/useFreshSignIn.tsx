@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { listCredentials, reauthenticate, withFreshSignIn } from "@/features/auth";
 import { ApiError } from "@/shared/api";
 import { signOut } from "@/shared/session";
 import { useConfirm } from "@/shared/ui";
-import { LEAD, LINKISH } from "./styles";
+import { listCredentials, reauthenticate } from "../api/authApi";
+import { withFreshSignIn } from "../lib/freshSignIn";
 
 /**
- * Making an assistant token, adding a passkey and linking a single sign-on
- * account each leave a way in that outlasts the session, so the API asks for a
+ * Letting an assistant in, by a token or by signing in, adding a passkey and
+ * linking a single sign-on account each leave a way in that outlasts the session, so the API asks for a
  * sign-in from the last ten minutes before any of them (403 REAUTH_REQUIRED,
  * docs/account-controls.md § Fresh sign-in). This asks the person to confirm
  * it's them with a passkey, which renews the session, and the call is sent once
@@ -65,19 +65,33 @@ export function useFreshSignIn(why: string) {
 /**
  * What an account that signs in only through single sign-on is told when an
  * act needs a fresh sign-in: sign out, sign in through the provider, and do it
- * straight after. `act` finishes "… and {act} straight after".
+ * straight after. `act` finishes "… and {act} straight after". A page that has
+ * something to keep until the person is back does it in `beforeLeaving`.
  */
-export function SignInAgainNote({ needs, act }: { needs: string; act: string }) {
+export function SignInAgainNote({
+	needs,
+	act,
+	beforeLeaving,
+}: {
+	needs: string;
+	act: string;
+	beforeLeaving?: () => void;
+}) {
 	const navigate = useNavigate();
 	const handleSignOut = async () => {
+		beforeLeaving?.();
 		await signOut();
 		navigate("/");
 	};
 	return (
-		<p className={LEAD}>
+		<p className="text-[12.5px] leading-normal text-muted-foreground">
 			{needs} needs a sign-in from the last ten minutes, and this account signs in through single
 			sign-on. Sign out, sign in again through your provider, and {act} straight after.{" "}
-			<button type="button" onClick={handleSignOut} className={LINKISH}>
+			<button
+				type="button"
+				onClick={handleSignOut}
+				className="text-accent-ink text-[12.5px] font-bold hover:underline underline-offset-[3px] rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+			>
 				Sign out
 			</button>
 		</p>

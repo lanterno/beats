@@ -1,7 +1,9 @@
 /**
- * Assistant tokens on the wire (docs/mcp.md § The token), and what one may
- * read and change in words.
+ * The person's assistants on the wire (docs/mcp.md § The token), those with a
+ * token from here and those that signed in, and what one may read and change in
+ * words.
  */
+import type { Access, Change } from "@/features/assistant-access";
 import {
 	ApiError,
 	type ApiMcpToken,
@@ -18,10 +20,6 @@ import {
 const PATH = "/api/account/mcp-tokens";
 
 type NewToken = Schemas["McpTokenCreate"];
-export type Lifetime = NewToken["lifetime_days"];
-
-/** What a token may be let do besides read, each on its own. */
-export type Change = Exclude<NonNullable<NewToken["scopes"]>[number], "read">;
 
 /** Each in words, to follow "it can", in the order they are asked and said. */
 const CHANGES: readonly (readonly [Change, string])[] = [
@@ -44,6 +42,20 @@ export function describeChanges(token: Pick<ApiMcpToken, "scopes" | "project_ids
 	return CHANGES.filter(([change]) => may(token, change)).map(
 		([, words]) => `can ${words}${there}`,
 	);
+}
+
+/**
+ * How an assistant is connected. The site is what vouches for the name of one
+ * that signed in, which it gave itself; a token's is the person's own. An API
+ * older than signing in says nothing, and has tokens only.
+ */
+export function describeConnection(
+	token: Pick<ApiMcpToken, "connected_by" | "client_domain">,
+): string {
+	if (token.connected_by !== "sign_in") return "Token";
+	return token.client_domain
+		? `Connected by signing in, from ${token.client_domain}`
+		: "Connected by signing in";
 }
 
 export async function fetchTokens(): Promise<ApiMcpToken[]> {
@@ -70,12 +82,7 @@ export async function makeToken({
 	lifetime,
 	projectIds,
 	changes,
-}: {
-	name: string;
-	lifetime: Lifetime;
-	projectIds: string[] | null;
-	changes: readonly Change[];
-}): Promise<ApiMcpTokenCreated> {
+}: Access & { name: string }): Promise<ApiMcpTokenCreated> {
 	const body: NewToken = { name, lifetime_days: lifetime };
 	if (projectIds) body.project_ids = projectIds;
 	if (changes.length > 0) body.scopes = ["read", ...changes];

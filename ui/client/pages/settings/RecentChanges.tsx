@@ -9,8 +9,8 @@ import { LABEL, LINKISH, LIST } from "./styles";
 const SHOWN_AT_FIRST = 3;
 
 /**
- * What assistants changed lately, under the Assistants section's tokens, whose
- * changes outlive them. Nothing at all while there is none to show, or none
+ * What assistants changed lately, under the list of them in Settings, which
+ * their changes outlive. Nothing at all while there is none to show, or none
  * that can be read. Read again on coming back to the tab, since the person may
  * be coming from the assistant.
  */
@@ -37,7 +37,8 @@ function ChangeList({ changes }: { changes: ApiAssistantChange[] }) {
 			<ul aria-label="Recent changes" className={LIST}>
 				{(all ? changes : changes.slice(0, SHOWN_AT_FIRST)).map((c) => (
 					<li key={c.id} className="py-2 text-[12.5px] text-foreground break-words">
-						<span className="font-bold">{c.assistant}</span> {describeChange(c, nameOf)},{" "}
+						<span className="font-bold">{c.assistant}</span>
+						{c.client_domain && ` from ${c.client_domain}`} {describeChange(c, nameOf)},{" "}
 						<span className="text-muted-foreground">{describeWhen(c.at)}</span>
 					</li>
 				))}

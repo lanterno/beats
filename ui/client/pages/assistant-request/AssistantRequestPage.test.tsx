@@ -117,6 +117,13 @@ describe("approving", () => {
 		await waitFor(() => expect(readsOfProjects()).toBeGreaterThan(before));
 	});
 
+	it("says where an assistant that named itself comes from", async () => {
+		stored = () => request({ client_domain: "tool.example" });
+		open();
+		await approve();
+		expect(screen.getByText("tool.example")).toBeTruthy();
+	});
+
 	it("gives a refusal in the API's words, and can be tried again", async () => {
 		post.mockRejectedValue(new ApiError(409, "December 2026 is approved", "PERIOD_APPROVED"));
 		open();

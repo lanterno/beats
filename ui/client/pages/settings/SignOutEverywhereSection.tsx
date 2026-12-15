@@ -9,9 +9,9 @@ import { HEADING, HEADING_ICON, LEAD } from "./styles";
 
 /**
  * Ending every sign-in of the account at once, for a device lost or a session
- * that may have been taken (docs/account-controls.md). The assistant tokens go
- * with them unless the person keeps them, since a token left behind reads the
- * same hours a session does; paired devices stay paired. This session ends too,
+ * that may have been taken (docs/account-controls.md). The assistants go with
+ * them unless the person keeps them, since one left connected reads the same
+ * hours a session does; paired devices stay paired. This session ends too,
  * so the page leaves for the start once the API has answered.
  */
 export function SignOutEverywhereSection() {
@@ -24,8 +24,8 @@ export function SignOutEverywhereSection() {
 		const ok = await confirm({
 			title: "Sign out everywhere?",
 			detail: keepAssistants
-				? "Every browser and app signed in to this account is signed out, this one included. Your assistant tokens keep working."
-				: "Every browser and app signed in to this account is signed out, this one included, and every assistant token stops working.",
+				? "Every browser and app signed in to this account is signed out, this one included. Your assistants stay connected."
+				: "Every browser and app signed in to this account is signed out, this one included, and every assistant is disconnected.",
 			confirmLabel: "Sign out everywhere",
 			tone: "danger",
 		});
@@ -36,7 +36,7 @@ export function SignOutEverywhereSection() {
 			toast.success(
 				revoked === 0
 					? "Signed out everywhere."
-					: `Signed out everywhere, and ${revoked === 1 ? "one assistant token" : `${revoked} assistant tokens`} revoked.`,
+					: `Signed out everywhere, and ${revoked === 1 ? "one assistant" : `${revoked} assistants`} disconnected.`,
 			);
 			navigate("/");
 		} catch (err) {
@@ -53,7 +53,7 @@ export function SignOutEverywhereSection() {
 			</h2>
 			<Panel padding="p-5" className="space-y-3">
 				<p className={LEAD}>
-					Ends every sign-in of this account, this one included, and revokes your assistant tokens
+					Ends every sign-in of this account, this one included, and disconnects your assistants
 					unless you keep them. Devices you paired, such as the daemon or the wall clock, stay
 					paired.
 				</p>

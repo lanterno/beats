@@ -10,6 +10,7 @@ import { initializeAuth, useAuth } from "@/features/auth";
 import AssistantRequestPage from "@/pages/assistant-request";
 import Clients from "@/pages/clients";
 import Coach from "@/pages/coach/Coach";
+import ConnectAssistantPage from "@/pages/connect-assistant";
 import HomePage from "@/pages/homepage/HomePage";
 import Index from "@/pages/index";
 import Insights from "@/pages/insights";
@@ -224,6 +225,9 @@ export function App() {
 									<Route path="/settings" element={<Settings />} />
 									{/* Where an assistant sends the person to approve a change (docs/mcp.md). */}
 									<Route path="/assistant-requests/:id" element={<AssistantRequestPage />} />
+									{/* Where an assistant that signs in sends the person to let it in: the
+									    authorization endpoint the API names (CONSENT_PAGE in auth/oauth.py). */}
+									<Route path="/connect-assistant" element={<ConnectAssistantPage />} />
 								</Route>
 
 								{/* Fallback */}

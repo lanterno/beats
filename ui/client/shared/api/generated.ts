@@ -2314,6 +2314,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/oauth/authorization/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Authorization
+         * @description Let the assistant in, to what the person chose: a code for it, good for
+         *     a minute, in the address to send the browser to. Refused as making a token
+         *     is (403 REAUTH_REQUIRED, 409 MCP_TOKEN_LIMIT, 422
+         *     MCP_TOKEN_PROJECT_NOT_FOUND), and with 422 OAUTH_SCOPE_NOT_ASKED for a
+         *     permission the assistant did not ask for.
+         */
+        post: operations["approve_authorization_api_oauth_authorization_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/oauth/authorization/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Authorization
+         * @description Who is asking, for what, and where the answer goes. 400
+         *     OAUTH_REQUEST_INVALID, OAUTH_CLIENT_REFUSED or OAUTH_REDIRECT_REFUSED when
+         *     the browser must not be sent anywhere. Nothing is written.
+         */
+        post: operations["check_authorization_api_oauth_authorization_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/oauth/authorization/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Authorization
+         * @description Tell the assistant no. Nothing is written.
+         */
+        post: operations["decline_authorization_api_oauth_authorization_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organisations/": {
         parameters: {
             query?: never;
@@ -4441,6 +4507,8 @@ export interface components {
             at: string;
             /** Beat Id */
             beat_id: string | null;
+            /** Client Domain */
+            client_domain: string | null;
             /** From Beat Id */
             from_beat_id: string | null;
             /** From Project Id */
@@ -4492,6 +4560,8 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Client Domain */
+            client_domain: string | null;
             days_off?: components["schemas"]["DaysOffAskedInfo"] | null;
             /** Decided At */
             decided_at: string | null;
@@ -4535,6 +4605,53 @@ export interface components {
             project_id: string | null;
             /** Subject User Id */
             subject_user_id: string | null;
+        };
+        /** AuthorizationAnswer */
+        AuthorizationAnswer: {
+            /** Redirect To */
+            redirect_to: string;
+        };
+        /** AuthorizationApproval */
+        AuthorizationApproval: {
+            /**
+             * Lifetime Days
+             * @default 90
+             * @enum {integer}
+             */
+            lifetime_days: 30 | 90 | 365;
+            /** Project Ids */
+            project_ids?: string[] | null;
+            /** Query */
+            query: string;
+            /** Scopes */
+            scopes?: ("read" | "write:timer" | "write:notes" | "write:time")[] | null;
+            /** Tz */
+            tz?: string | null;
+        };
+        /**
+         * AuthorizationChecked
+         * @description What the page shows the person before they decide.
+         */
+        AuthorizationChecked: {
+            /** Client Domain */
+            client_domain: string;
+            /** Client Name */
+            client_name: string;
+            /** Error */
+            error?: string | null;
+            /** Redirect Host */
+            redirect_host: string;
+            /** Redirect Is Local */
+            redirect_is_local: boolean;
+            /** Redirect To */
+            redirect_to?: string | null;
+            /** Scopes */
+            scopes: string[];
+        };
+        /** AuthorizationQuery */
+        AuthorizationQuery: {
+            /** Query */
+            query: string;
         };
         /** AutoTimerSuggestion */
         AutoTimerSuggestion: {
@@ -6157,6 +6274,13 @@ export interface components {
         };
         /** McpTokenCreated */
         McpTokenCreated: {
+            /** Client Domain */
+            client_domain: string | null;
+            /**
+             * Connected By
+             * @enum {string}
+             */
+            connected_by: "token" | "sign_in";
             /**
              * Created At
              * Format: date-time
@@ -6187,6 +6311,13 @@ export interface components {
         };
         /** McpTokenInfo */
         McpTokenInfo: {
+            /** Client Domain */
+            client_domain: string | null;
+            /**
+             * Connected By
+             * @enum {string}
+             */
+            connected_by: "token" | "sign_in";
             /**
              * Created At
              * Format: date-time
@@ -11426,6 +11557,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegionHoliday"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_authorization_api_oauth_authorization_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizationApproval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_authorization_api_oauth_authorization_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizationQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationChecked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_authorization_api_oauth_authorization_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizationQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationAnswer"];
                 };
             };
             /** @description Validation Error */

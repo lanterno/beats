@@ -6,6 +6,7 @@ export function toAssistantRequest(api: ApiAssistantRequest): AssistantRequest {
 	return {
 		id: api.id,
 		assistant: api.assistant,
+		clientDomain: api.client_domain ?? undefined,
 		change: toChange(api),
 		state: api.state,
 		written: api.written.length,

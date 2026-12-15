@@ -49,9 +49,16 @@ let archivedAnswers: boolean;
 let changes: () => object[];
 let leftBehind: object[];
 let waiting: () => object[];
+/** The answer about signing in; as an API older than it gives, unless a test says otherwise. */
+let signIn: Response;
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	signIn = new Response('{"detail":"Not authenticated"}', { status: 401 });
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => signIn),
+	);
 	listed = [];
 	archivedAnswers = true;
 	changes = () => [];
@@ -68,9 +75,12 @@ beforeEach(() => {
 	});
 	del.mockResolvedValue(undefined);
 });
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 
-function renderSection() {
+async function renderSection() {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	render(
 		<MemoryRouter>
@@ -79,7 +89,9 @@ function renderSection() {
 			</QueryClientProvider>
 		</MemoryRouter>,
 	);
-	fireEvent.change(screen.getByLabelText("Assistant name"), { target: { value: "Claude Code" } });
+	fireEvent.change(await screen.findByLabelText("Assistant name"), {
+		target: { value: "Claude Code" },
+	});
 }
 
 const newToken = () => screen.getByRole("button", { name: "New token" });
@@ -88,7 +100,7 @@ const hoursToo = () => screen.getByRole("button", { name: "Ask to change my hour
 const notesToo = () => screen.getByRole("button", { name: "Leave notes" });
 
 async function askForAcmeOnly() {
-	renderSection();
+	await renderSection();
 	fireEvent.click(screen.getByRole("button", { name: "Only some" }));
 	fireEvent.click(await screen.findByRole("checkbox", { name: "Acme" }));
 	fireEvent.click(newToken());
@@ -97,7 +109,7 @@ async function askForAcmeOnly() {
 describe("making a token", () => {
 	it("asks for every project by sending no list", async () => {
 		post.mockResolvedValue(token({ token: SECRET, project_ids: null }));
-		renderSection();
+		await renderSection();
 		fireEvent.click(newToken());
 
 		expect(await screen.findByText(SECRET)).toBeTruthy();
@@ -123,7 +135,7 @@ describe("making a token", () => {
 		post.mockResolvedValue(
 			token({ token: SECRET, project_ids: null, scopes: ["read", "write:timer"] }),
 		);
-		renderSection();
+		await renderSection();
 		fireEvent.click(timerToo());
 		fireEvent.click(newToken());
 
@@ -143,7 +155,7 @@ describe("making a token", () => {
 		["answers one that only reads", { scopes: ["read"] }],
 	])("revokes a token meant for the timer when the API %s", async (_, answer) => {
 		post.mockResolvedValue(token({ token: SECRET, project_ids: null, ...answer }));
-		renderSection();
+		await renderSection();
 		fireEvent.click(timerToo());
 		fireEvent.click(newToken());
 
@@ -161,7 +173,7 @@ describe("making a token", () => {
 		post.mockResolvedValue(
 			token({ token: SECRET, project_ids: ["a"], scopes: ["read", "write:notes"] }),
 		);
-		renderSection();
+		await renderSection();
 		expect(screen.getByText("With all three off, it only reads.")).toBeTruthy();
 		fireEvent.click(notesToo());
 		fireEvent.click(screen.getByRole("button", { name: "Only some" }));
@@ -183,7 +195,7 @@ describe("making a token", () => {
 		post.mockResolvedValue(
 			token({ token: SECRET, project_ids: null, scopes: ["read", "write:time"] }),
 		);
-		renderSection();
+		await renderSection();
 		fireEvent.click(hoursToo());
 		expect(screen.getByText(/Nothing is written until you approve it here/)).toBeTruthy();
 		fireEvent.click(newToken());
@@ -202,7 +214,7 @@ describe("making a token", () => {
 		post.mockResolvedValue(
 			token({ token: SECRET, project_ids: null, scopes: ["read", "write:timer"] }),
 		);
-		renderSection();
+		await renderSection();
 		fireEvent.click(timerToo());
 		fireEvent.click(notesToo());
 		fireEvent.click(newToken());
@@ -222,7 +234,7 @@ describe("making a token", () => {
 				{ path: "scopes.2", message: "Input should be 'read' or 'write:timer'", type: "literal" },
 			]),
 		);
-		renderSection();
+		await renderSection();
 		fireEvent.click(timerToo());
 		fireEvent.click(notesToo());
 		fireEvent.click(newToken());
@@ -236,7 +248,7 @@ describe("making a token", () => {
 	});
 
 	it("makes none while the choice is some projects and none is picked", async () => {
-		renderSection();
+		await renderSection();
 		fireEvent.click(screen.getByRole("button", { name: "Only some" }));
 		await screen.findByRole("checkbox", { name: "Acme" });
 
@@ -271,17 +283,74 @@ describe("making a token", () => {
 		await askForAcmeOnly();
 
 		expect(
-			await screen.findByRole("button", { name: "Revoke the token for Claude Code" }),
+			await screen.findByRole("button", { name: "Revoke access for Claude Code" }),
 		).toBeTruthy();
 		expect(toastError).toHaveBeenCalledWith(expect.stringContaining("couldn't be revoked"));
 		expect(document.body.innerHTML).not.toContain(SECRET);
 	});
 });
 
-describe("the token list", () => {
+describe("connecting by signing in", () => {
+	const ADDRESS = "https://api.example.test/api/mcp";
+	const form = () => screen.queryByRole("button", { name: "New token" });
+
+	it("comes first where the API offers it, with the token folded behind it", async () => {
+		signIn = Response.json({ resource: ADDRESS });
+		await renderSection();
+
+		expect(screen.getByText(ADDRESS)).toBeTruthy();
+		expect(screen.getByText(`claude mcp add --transport http lifepete ${ADDRESS}`)).toBeTruthy();
+		expect(form()).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /^Use a token/ }));
+		expect(form()).toBeTruthy();
+	});
+
+	it("keeps a token just made when its way is folded, since it is shown once", async () => {
+		signIn = Response.json({ resource: ADDRESS });
+		post.mockResolvedValue({ ...token(), token: SECRET });
+		await renderSection();
+		const fold = screen.getByRole("button", { name: /^Use a token/ });
+		fireEvent.click(fold);
+		fireEvent.click(newToken());
+		await screen.findByText(SECRET);
+
+		fireEvent.click(fold);
+		fireEvent.click(fold);
+		expect(screen.getByText(SECRET)).toBeVisible();
+	});
+
+	it.each([
+		["an API older than it", () => new Response("{}", { status: 401 })],
+		["a server over plain http", () => new Response("{}", { status: 404 })],
+		["a server that answers every path with the app", () => new Response("<!doctype html>")],
+	])("is not offered by %s, and the token is", async (_, answer) => {
+		signIn = answer();
+		await renderSection();
+		expect(form()).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /^Use a token/ })).toBeNull();
+	});
+});
+
+describe("the list", () => {
+	it("says how each is connected, and from where", async () => {
+		listed = [
+			token({ id: "s", connected_by: "sign_in", client_domain: "claude.ai" }),
+			token({ id: "t", connected_by: "token", client_domain: null }),
+			token({ id: "older" }),
+		];
+		await renderSection();
+
+		const list = within(await screen.findByRole("list", { name: "Connected assistants" }));
+		expect(list.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+			expect.stringContaining("Connected by signing in, from claude.ai · "),
+			expect.stringContaining("Token · "),
+			expect.stringContaining("Token · "),
+		]);
+	});
+
 	it("says what a token may change, where it reads", async () => {
 		listed = [token({ project_ids: ["a"], scopes: ["read", "write:timer", "write:notes"] })];
-		renderSection();
+		await renderSection();
 
 		expect(
 			await screen.findByText(
@@ -292,7 +361,7 @@ describe("the token list", () => {
 
 	it("names an archived project, and says which are gone", async () => {
 		listed = [token({ project_ids: ["old", "deleted"] })];
-		renderSection();
+		await renderSection();
 
 		expect(await screen.findByText("Reads Old site and one project that is gone")).toBeTruthy();
 	});
@@ -300,7 +369,7 @@ describe("the token list", () => {
 	it("calls nothing gone while the archived projects can't be read", async () => {
 		listed = [token({ project_ids: ["a", "old"] })];
 		archivedAnswers = false;
-		renderSection();
+		await renderSection();
 
 		expect(await screen.findByText("Reads Acme and 1 more")).toBeTruthy();
 	});
@@ -330,7 +399,7 @@ describe("waiting for you", () => {
 				},
 			},
 		];
-		renderSection();
+		await renderSection();
 
 		const list = within(await screen.findByRole("region", { name: "Waiting for you" }));
 		expect(list.getByRole("listitem")).toHaveTextContent(
@@ -347,7 +416,7 @@ describe("waiting for you", () => {
 			throw new ApiError(404, "Not Found");
 		};
 		listed = [token()];
-		renderSection();
+		await renderSection();
 
 		await screen.findByText("Reads every project");
 		expect(get).toHaveBeenCalledWith(WAITING);
@@ -376,7 +445,7 @@ describe("recent changes", () => {
 			throw new ApiError(404, "Not Found");
 		};
 		listed = [token()];
-		renderSection();
+		await renderSection();
 
 		await screen.findByText("Reads every project");
 		expect(get).toHaveBeenCalledWith(CHANGES);
@@ -387,16 +456,16 @@ describe("recent changes", () => {
 	it("names archived and gone projects, and keeps the older changes behind a button", async () => {
 		changes = () => [
 			change("5", { action: "timer.switch", project_id: "b", from_project_id: "a" }),
-			change("4", { action: "timer.stop", project_id: "old" }),
+			change("4", { action: "timer.stop", project_id: "old", client_domain: "tool.example" }),
 			change("3", { project_id: "deleted" }),
 			change("2", { assistant: "Revoked since" }),
 		];
-		renderSection();
+		await renderSection();
 
 		await screen.findByText(/started a project that is gone/);
 		expect(rows()).toEqual([
 			expect.stringContaining("Claude Code switched from Acme to Beta, "),
-			expect.stringContaining("Claude Code stopped Old site, "),
+			expect.stringContaining("Claude Code from tool.example stopped Old site, "),
 			expect.stringContaining("Claude Code started a project that is gone, "),
 		]);
 
@@ -408,7 +477,7 @@ describe("recent changes", () => {
 	it("calls no project gone while the archived ones can't be read", async () => {
 		archivedAnswers = false;
 		changes = () => [change("1", { project_id: "old" })];
-		renderSection();
+		await renderSection();
 
 		await screen.findByText("Recent changes");
 		await waitFor(() => expect(rows()[0]).toContain("started a project, "));
@@ -428,7 +497,7 @@ describe("notes on projects the person has left", () => {
 				at: "2026-12-15T10:00:00Z",
 			},
 		];
-		renderSection();
+		await renderSection();
 
 		const region = await screen.findByRole("region", { name: "Notes on projects you've left" });
 		expect(within(region).getByText("Moved the crane")).toBeTruthy();

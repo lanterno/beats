@@ -1,11 +1,40 @@
 /**
  * What the Assistants section hands a person to paste into an assistant
- * (docs/mcp.md): the server's URL, carrying their timezone, the command that
- * adds it to Claude Code, and an example of when to run the timer, leave
- * notes and ask for a change to their hours.
+ * (docs/mcp.md): the address to sign in at, or the server's URL for a token,
+ * carrying their timezone; the command that adds either to Claude Code; and an
+ * example of when to run the timer, leave notes and ask for a change to their
+ * hours.
  */
-import { APP_NAME } from "@/shared/config";
+import { APP_NAME, config } from "@/shared/config";
 import { may } from "./assistantTokens";
+
+/**
+ * The address an assistant signs in at, or null where none can: an API that is
+ * older than signing in, or is reached over plain http, which no client would
+ * send a code over. It is read off the document a client reads first, so the
+ * page offers what the API does and shows the one address a client accepts.
+ *
+ * A bare fetch, and not the API client: an older API answers 401 to a path it
+ * does not know, which there would end the person's session. A server that
+ * answers any path with the app's own page is no yes either.
+ */
+export async function fetchSignInAddress(): Promise<string | null> {
+	try {
+		const response = await fetch(
+			`${config.apiBaseUrl}/.well-known/oauth-protected-resource/api/mcp`,
+		);
+		if (!response.ok) return null;
+		const { resource } = await response.json();
+		return typeof resource === "string" ? resource : null;
+	} catch {
+		return null;
+	}
+}
+
+/** The one line that adds the server to Claude Code, to sign in from there. */
+export function claudeCodeSignInCommand(address: string): string {
+	return `claude mcp add --transport http lifepete ${address}`;
+}
 
 /**
  * The MCP server's URL for this API, with `tz=` so the person's days are
@@ -17,7 +46,7 @@ export function mcpServerUrl(api: string, tz: string): string {
 	return `${api.replace(/\/+$/, "")}/api/mcp?tz=${zone}`;
 }
 
-/** The one line that adds the server to Claude Code, the token in its header. */
+/** The same for a token, in its header. */
 export function claudeCodeCommand(url: string, token: string): string {
 	return `claude mcp add --transport http lifepete "${url}" --header "Authorization: Bearer ${token}"`;
 }

@@ -3,11 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useCountReportLinks } from "@/entities/billing";
 import { useClients } from "@/entities/client";
-import type { CredentialInfo } from "@/features/auth";
+import { type CredentialInfo, SignInAgainNote, useFreshSignIn } from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { type ConfirmRequest, Panel, useConfirm } from "@/shared/ui";
 import { CHIP_BUTTON, HEADING, HEADING_ICON, LEAD, LINKISH, LIST, REMOVE, ROW } from "./styles";
-import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
 
 function formatDate(iso: string) {
 	try {

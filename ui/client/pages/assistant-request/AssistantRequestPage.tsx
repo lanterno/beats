@@ -2,8 +2,9 @@
  * AssistantRequestPage — `/assistant-requests/:id`, the link an assistant gives
  * the person when it wants to change their figures (docs/mcp.md). It shows the
  * change as it would be written, and Approve writes it; nothing on it can be
- * edited. No words of the assistant's are on it but the name its token was
- * given here, since something it read may have told it what to ask.
+ * edited. No words of the assistant's are on it but the name it is
+ * listed under in Settings, since something it read may have told it what to ask.
+ * One that signed in chose that name itself, so the site it comes from is under it.
  *
  * What is on screen follows the request's own state, never which button was
  * pressed, so a request decided in another tab, twice, or only in part reads
@@ -45,7 +46,7 @@ function RequestById({ id }: { id: string }) {
 			<Panel role="alert" padding="px-6 py-[22px]" className="space-y-3">
 				<h1 className={TITLE}>This request isn't here</h1>
 				<p className={LEAD}>
-					It may be for another account, it may be days old, or its assistant's token was revoked.
+					It may be for another account, it may be days old, or its assistant was disconnected.
 					Nothing can be approved here.
 				</p>
 				<Link to="/app" className={LINKISH}>
@@ -92,7 +93,7 @@ function RequestById({ id }: { id: string }) {
 function Request({ request, projects }: { request: AssistantRequest; projects: ProjectNames }) {
 	const decide = useDecideRequest(request.id);
 	const sent = useRef(false);
-	const { assistant, change, state } = request;
+	const { assistant, clientDomain, change, state } = request;
 	const pending = state === "pending";
 
 	// Held here and not by `isPending`, which a second click can come before.
@@ -108,10 +109,18 @@ function Request({ request, projects }: { request: AssistantRequest; projects: P
 
 	return (
 		<Panel padding="px-6 py-[22px]" className="space-y-4">
-			<h1 className={TITLE}>
-				{assistant} {pending ? "asks" : "asked"} to{" "}
-				{describeAsked(change, (id) => projects.get(id)?.name ?? "a project that is gone")}
-			</h1>
+			<div className="space-y-1">
+				<h1 className={TITLE}>
+					{assistant} {pending ? "asks" : "asked"} to{" "}
+					{describeAsked(change, (id) => projects.get(id)?.name ?? "a project that is gone")}
+				</h1>
+				{clientDomain && (
+					<p className={LEAD}>
+						This assistant comes from{" "}
+						<span className="font-bold text-foreground">{clientDomain}</span>.
+					</p>
+				)}
+			</div>
 
 			<ChangeDetails request={request} projects={projects} />
 

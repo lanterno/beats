@@ -575,6 +575,17 @@
             ],
             "title": "Beat Id"
           },
+          "client_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Domain"
+          },
           "from_beat_id": {
             "anyOf": [
               {
@@ -614,6 +625,7 @@
           "id",
           "token_id",
           "assistant",
+          "client_domain",
           "action",
           "project_id",
           "beat_id",
@@ -741,6 +753,17 @@
             "title": "At",
             "type": "string"
           },
+          "client_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Domain"
+          },
           "days_off": {
             "anyOf": [
               {
@@ -817,6 +840,7 @@
         "required": [
           "id",
           "assistant",
+          "client_domain",
           "kind",
           "state",
           "written",
@@ -898,6 +922,166 @@
           "details"
         ],
         "title": "AuditEventResponse",
+        "type": "object"
+      },
+      "AuthorizationAnswer": {
+        "properties": {
+          "redirect_to": {
+            "title": "Redirect To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_to"
+        ],
+        "title": "AuthorizationAnswer",
+        "type": "object"
+      },
+      "AuthorizationApproval": {
+        "properties": {
+          "lifetime_days": {
+            "default": 90,
+            "enum": [
+              30,
+              90,
+              365
+            ],
+            "title": "Lifetime Days",
+            "type": "integer"
+          },
+          "project_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Ids"
+          },
+          "query": {
+            "maxLength": 8192,
+            "title": "Query",
+            "type": "string"
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "read",
+                    "write:timer",
+                    "write:notes",
+                    "write:time"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes"
+          },
+          "tz": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tz"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "AuthorizationApproval",
+        "type": "object"
+      },
+      "AuthorizationChecked": {
+        "description": "What the page shows the person before they decide.",
+        "properties": {
+          "client_domain": {
+            "title": "Client Domain",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "redirect_host": {
+            "title": "Redirect Host",
+            "type": "string"
+          },
+          "redirect_is_local": {
+            "title": "Redirect Is Local",
+            "type": "boolean"
+          },
+          "redirect_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect To"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_name",
+          "client_domain",
+          "redirect_host",
+          "redirect_is_local",
+          "scopes"
+        ],
+        "title": "AuthorizationChecked",
+        "type": "object"
+      },
+      "AuthorizationQuery": {
+        "properties": {
+          "query": {
+            "maxLength": 8192,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "AuthorizationQuery",
         "type": "object"
       },
       "AutoTimerSuggestion": {
@@ -4872,6 +5056,25 @@
       },
       "McpTokenCreated": {
         "properties": {
+          "client_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Domain"
+          },
+          "connected_by": {
+            "enum": [
+              "token",
+              "sign_in"
+            ],
+            "title": "Connected By",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4942,6 +5145,8 @@
           "expires_on",
           "project_ids",
           "scopes",
+          "connected_by",
+          "client_domain",
           "token"
         ],
         "title": "McpTokenCreated",
@@ -4949,6 +5154,25 @@
       },
       "McpTokenInfo": {
         "properties": {
+          "client_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Domain"
+          },
+          "connected_by": {
+            "enum": [
+              "token",
+              "sign_in"
+            ],
+            "title": "Connected By",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -5014,7 +5238,9 @@
           "expires_at",
           "expires_on",
           "project_ids",
-          "scopes"
+          "scopes",
+          "connected_by",
+          "client_domain"
         ],
         "title": "McpTokenInfo",
         "type": "object"
@@ -13962,6 +14188,132 @@
         "summary": "List Region Holidays",
         "tags": [
           "Meta"
+        ]
+      }
+    },
+    "/api/oauth/authorization/approve": {
+      "post": {
+        "description": "Let the assistant in, to what the person chose: a code for it, good for\na minute, in the address to send the browser to. Refused as making a token\nis (403 REAUTH_REQUIRED, 409 MCP_TOKEN_LIMIT, 422\nMCP_TOKEN_PROJECT_NOT_FOUND), and with 422 OAUTH_SCOPE_NOT_ASKED for a\npermission the assistant did not ask for.",
+        "operationId": "approve_authorization_api_oauth_authorization_approve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Authorization",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/api/oauth/authorization/check": {
+      "post": {
+        "description": "Who is asking, for what, and where the answer goes. 400\nOAUTH_REQUEST_INVALID, OAUTH_CLIENT_REFUSED or OAUTH_REDIRECT_REFUSED when\nthe browser must not be sent anywhere. Nothing is written.",
+        "operationId": "check_authorization_api_oauth_authorization_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationChecked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Authorization",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/api/oauth/authorization/decline": {
+      "post": {
+        "description": "Tell the assistant no. Nothing is written.",
+        "operationId": "decline_authorization_api_oauth_authorization_decline_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Authorization",
+        "tags": [
+          "oauth"
         ]
       }
     },

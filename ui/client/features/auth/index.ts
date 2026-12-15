@@ -24,7 +24,6 @@ export {
 	getSsoProviders,
 	listCredentials,
 	logout,
-	reauthenticate,
 	signOutEverywhere,
 	startSsoLink,
 	takeSsoState,
@@ -32,7 +31,7 @@ export {
 } from "./api/authApi";
 // Components
 export { default as AuthModal } from "./components/AuthModal";
-export { needsFreshSignIn, withFreshSignIn } from "./lib/freshSignIn";
+export { SignInAgainNote, useFreshSignIn } from "./components/useFreshSignIn";
 export type { UserInfo as UserState } from "./stores/authStore";
 // Store
 export {

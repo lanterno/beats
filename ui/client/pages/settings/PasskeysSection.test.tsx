@@ -23,11 +23,11 @@ const { listCredentials, deleteCredential, addPasskey, reauthenticate, get } = v
 	get: vi.fn(),
 }));
 
-vi.mock("@/features/auth", async () => {
-	const { withFreshSignIn } = await vi.importActual<
-		typeof import("@/features/auth/lib/freshSignIn")
-	>("@/features/auth/lib/freshSignIn");
-	return { listCredentials, deleteCredential, addPasskey, reauthenticate, withFreshSignIn };
+vi.mock("@/features/auth/api/authApi", async () => {
+	const actual = await vi.importActual<typeof import("@/features/auth/api/authApi")>(
+		"@/features/auth/api/authApi",
+	);
+	return { ...actual, listCredentials, deleteCredential, addPasskey, reauthenticate };
 });
 const { toastError, toastSuccess } = vi.hoisted(() => ({
 	toastError: vi.fn(),

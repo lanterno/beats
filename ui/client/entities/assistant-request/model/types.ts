@@ -38,6 +38,8 @@ export interface AssistantRequest {
 	id: string;
 	/** The name the assistant's token had when it asked. */
 	assistant: string;
+	/** Where it comes from, when it signed in and so named itself. */
+	clientDomain?: string;
 	change: ChangeAsked;
 	state: "pending" | "approved" | "declined" | "expired";
 	/** How many things the approval wrote: one, or one for each day off. */

@@ -1,12 +1,16 @@
 import { KeyRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { LinkedIdentity, SSOProvider } from "@/features/auth";
+import {
+	type LinkedIdentity,
+	SignInAgainNote,
+	type SSOProvider,
+	useFreshSignIn,
+} from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { cn } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { HEADING, HEADING_ICON, LEAD, LINKISH } from "./styles";
-import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
 
 interface Row {
 	id: string;
