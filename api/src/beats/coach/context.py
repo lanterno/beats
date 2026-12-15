@@ -100,18 +100,19 @@ async def build_user_context(user_id: str, repos: CoachRepos, tz: ZoneInfo = UTC
 
     # Goals — this week's in the request timezone, as the day context's
     # contract week is: the contract's hours on a day job it governs, the
-    # personal goal elsewhere. One line either way.
+    # personal goal with its overrides elsewhere. One line either way.
     goals = []
     for p in active:
+        # A governing term of 0 hours is no goal, and hides the personal one.
+        goal, goal_type = p.effective_goal(monday)
+        if not goal:
+            continue
         term = p.goal_term(monday)
         if term is not None:
-            # A governing term of 0 hours is no goal, and hides the personal one.
             # The hours to the hundredth, as the page's term reads (`fmt_hours`).
-            goal, _ = p.effective_goal(monday)
-            if goal:
-                goals.append(f"  {p.name}: {fmt_hours(goal)}h/week ({fmt_contract_goal(term)})")
-        elif p.weekly_goal:
-            goals.append(f"  {p.name}: {p.weekly_goal}h/week ({p.goal_type})")
+            goals.append(f"  {p.name}: {fmt_hours(goal)}h/week ({fmt_contract_goal(term)})")
+        else:
+            goals.append(f"  {p.name}: {goal}h/week ({goal_type})")
 
     # 30-day flow rollup from the ambient daemon (best-effort — the coach
     # must render even when the daemon has never reported).

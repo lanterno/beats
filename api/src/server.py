@@ -242,6 +242,9 @@ origins = [
     "https://lifepete.com",
     "https://api.lifepete.com",
 ]
+# Read by the MCP server's own Origin check (`refuse_web_origin`), so the two
+# are one list.
+app.state.allowed_origins = origins
 
 
 class AuthenticationMiddleware(BaseHTTPMiddleware):

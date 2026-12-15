@@ -59,6 +59,9 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # A user's sessions by project and start: the billing month's range read
     # over its projects, and every per-project read before it.
     await db.timeLogs.create_index([("user_id", 1), ("project_id", 1), ("start", 1)])
+    # The same across every project, in the order the assistants' session lists
+    # are paged in (`completed_page`), and every date-range read.
+    await db.timeLogs.create_index([("user_id", 1), ("start", 1), ("_id", 1)])
     # The project list, as `MongoProjectRepository.list` asks for it. Until
     # organisations this was the one collection read by `user_id` without an
     # index — a scan at one person's scale, and wrong once the read became

@@ -7,6 +7,7 @@ assigned to (docs/organisations.md).
 """
 
 import builtins
+import re
 from collections.abc import Collection, Iterable
 from datetime import UTC, date, datetime
 from typing import Any, NamedTuple, Protocol
@@ -29,6 +30,7 @@ from beats.domain.models import (
     Project,
     ProjectOrganisation,
 )
+from beats.domain.ports import BeatPage, BeatPosition, BeatSearch
 from beats.infrastructure.repositories import (
     MongoStore,
     serialize_from_document,
@@ -55,6 +57,9 @@ class BeatRepository(Protocol):
     ) -> dict[str, builtins.list[Beat]]: ...
     async def list_all_completed(self) -> builtins.list[Beat]: ...
     async def list_completed_in_range(self, start: date, end: date) -> builtins.list[Beat]: ...
+    async def completed_page(
+        self, search: BeatSearch, *, after: BeatPosition | None, limit: int
+    ) -> BeatPage: ...
     async def list_started_between(
         self, project_ids: Iterable[str], start: datetime, end: datetime
     ) -> builtins.list[Beat]: ...
@@ -191,6 +196,80 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
                 },
                 "end": {"$ne": None},
             }
+        )
+
+    async def completed_page(
+        self, search: BeatSearch, *, after: BeatPosition | None, limit: int
+    ) -> BeatPage:
+        """One page of the finished beats `search` matches, ordered by start
+        and then by id, so beats that start together keep one order and a page
+        that ends between them neither skips nor repeats one. The count and
+        the hours are of the whole match, added up in Mongo: only the page's
+        own documents are read into the process.
+
+        `$type` rather than a null check, so a beat an old import stored with
+        string dates is in neither the page nor the totals, as it is in no
+        other date-range read."""
+        start: dict[str, Any] = {"$type": "date"}
+        if search.since is not None:
+            start["$gte"] = search.since
+        if search.until is not None:
+            start["$lt"] = search.until
+        matching: dict[str, Any] = {"start": start, "end": {"$type": "date"}}
+        if search.project_ids is not None:
+            matching["project_id"] = {"$in": list(search.project_ids)}
+        if search.text is not None:
+            # Escaped word by word: what is searched for is text, never a
+            # pattern. The gap is what `str.split` splits on, which is how the
+            # words were parted and the notes printed; Mongo's `\s` is
+            # ASCII's alone.
+            pattern = r"[\s\x1c-\x1f\x85\p{Z}]+".join(
+                re.escape(word) for word in search.text.split()
+            )
+            found = {"$regex": pattern, "$options": "i"}
+            matching["$or"] = [{"note": found}, {"tags": found}]
+
+        page = matching
+        if after is not None:
+            beyond = "$lt" if search.newest_first else "$gt"
+            page = {
+                "$and": [
+                    matching,
+                    # Implied by the clause below, and the one an index serves.
+                    {"start": {f"{beyond}e": after.start}},
+                    {
+                        "$or": [
+                            {"start": {beyond: after.start}},
+                            {"_id": {beyond: ObjectId(after.id)}},
+                        ]
+                    },
+                ]
+            }
+        order = -1 if search.newest_first else 1
+        docs = (
+            await self.collection.find(self._q(page))
+            .sort([("start", order), ("_id", order)])
+            .limit(limit + 1)
+            .to_list(length=None)
+        )
+        totals = await self.collection.aggregate(
+            [
+                {"$match": self._q(matching)},
+                {
+                    "$group": {
+                        "_id": None,
+                        "count": {"$sum": 1},
+                        "milliseconds": {"$sum": {"$subtract": ["$end", "$start"]}},
+                    }
+                },
+            ]
+        )
+        whole = next(iter(await totals.to_list(length=None)), {"count": 0, "milliseconds": 0})
+        return BeatPage(
+            beats=[self._load(doc) for doc in docs[:limit]],
+            more=len(docs) > limit,
+            count=whole["count"],
+            hours=whole["milliseconds"] / 3_600_000,
         )
 
     async def list_started_between(

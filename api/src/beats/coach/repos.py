@@ -15,8 +15,8 @@ from zoneinfo import ZoneInfo
 from beats.domain.contract_service import ContractService
 from beats.domain.models import ContractTerm, ScheduleType
 from beats.domain.ports import (
+    CoachBeatReader,
     CoachContractReader,
-    CompletedBeatReader,
     FlowWindowReader,
     NudgeContractReader,
     ProjectLister,
@@ -45,7 +45,7 @@ class CoachRepos:
     """The user-scoped repositories the coach reads.
 
     Each field names only what the coach reads: the project list, completed
-    beats (directly, and again through IntelligenceService), the open beat,
+    beats (directly, a page at a time, and again through IntelligenceService), the open beat,
     flow windows, and of the project page its ledger's week, each day job's
     current week and, through IntelligenceService, a week's adjusted
     expectation. Typed by
@@ -57,7 +57,7 @@ class CoachRepos:
     """
 
     project: ProjectLister
-    beat: CompletedBeatReader
+    beat: CoachBeatReader
     timer: RunningBeatReader
     flow: FlowWindowReader
     contracts: CoachContractReader

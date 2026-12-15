@@ -1,0 +1,216 @@
+"""What every tool is made of: its definition, its answer, the context it
+runs in, its arguments, and how it prints text somebody wrote.
+
+An answer is built once and given twice: as the text Pete's chat loop sends
+the model, and as the figures an outside assistant computes with
+(docs/mcp.md, *Two forms of one answer*). Some assistants show their model
+the figures and not the text, so each must say everything on its own.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from functools import cached_property
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, Field
+
+from beats.coach.repos import CoachRepos, fmt_hours
+from beats.domain.models import Project
+from beats.domain.utils import local_dt
+
+Door = Literal["pete", "mcp"]
+"""Who may call a tool: Pete in the chat loop, or an outside assistant through
+the MCP server (docs/pete.md, *Pete's tools*: one set of tools, two doors)."""
+
+BOTH: frozenset[Door] = frozenset({"pete", "mcp"})
+
+
+class ToolInputError(Exception):
+    """An argument a tool cannot read, such as a date that is not
+    YYYY-MM-DD. Its message is written for the model and repeats only what
+    the model sent, so both doors may show it; any other exception's text
+    stays in the log (docs/mcp.md, *The server*)."""
+
+
+class Reading(BaseModel):
+    """What every tool's figures say first: whose clock they are read on."""
+
+    timezone: str = Field(description="The person's, which every date and time here is in.")
+    today: date = Field(description="Today's date there.")
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """One answer in its two forms. `data` is None when the tool has no
+    figures to give, because it could not work them out."""
+
+    text: str
+    data: Reading | None
+
+
+Handler = Callable[["ToolContext", dict], Awaitable[Answer]]
+
+
+@dataclass(frozen=True)
+class Tool:
+    """One tool, defined once: what the model is told, what runs, what comes
+    back, and which doors offer it. Every tool here reads and never writes."""
+
+    name: str
+    title: str
+    """What a client calls it on screen."""
+    description: str
+    input_schema: dict[str, Any]
+    output: type[Reading]
+    handler: Handler
+    doors: frozenset[Door] = BOTH
+
+    def schema(self) -> dict[str, Any]:
+        """The Anthropic tool definition the chat loop sends."""
+        return {
+            "name": self.name,
+            "description": self.description,
+            "input_schema": self.input_schema,
+        }
+
+    @cached_property
+    def output_schema(self) -> dict[str, Any]:
+        """The JSON Schema every answer's `data` validates against."""
+        return self.output.model_json_schema(mode="serialization")
+
+
+class ToolContext:
+    """Shared state for a single tool execution round. The projects carry
+    their names as a tool prints them (`one_line`)."""
+
+    def __init__(
+        self, repos: CoachRepos, projects: list[Project], tz: ZoneInfo, now: datetime
+    ) -> None:
+        self.repos = repos
+        self.projects = [_printable(p) for p in projects]
+        self.tz = tz
+        self.now = now.astimezone(UTC)
+        self._every_project: list[Project] | None = None
+
+    @property
+    def today(self) -> date:
+        return self.now.astimezone(self.tz).date()
+
+    @property
+    def monday(self) -> date:
+        return self.today - timedelta(days=self.today.weekday())
+
+    @property
+    def clock(self) -> dict[str, Any]:
+        """The fields every `Reading` starts with."""
+        return {"timezone": str(self.tz), "today": self.today}
+
+    def local(self, instant: datetime) -> datetime:
+        """An instant on the person's clock, to the second, with its offset."""
+        return local_dt(instant, self.tz).replace(microsecond=0)
+
+    async def every_project(self) -> list[Project]:
+        """The person's projects, the archived ones after the rest: a session
+        keeps its project's name once the project is archived."""
+        if self._every_project is None:
+            known = {p.id for p in self.projects}
+            archived = await self.repos.project.list(archived=True)
+            self._every_project = self.projects + [
+                _printable(p) for p in archived if p.id not in known
+            ]
+        return self._every_project
+
+
+def named(projects: list[Project], wanted: str) -> list[Project]:
+    """The projects `wanted` names, by name whatever the case or by id."""
+    wanted = wanted.lower()
+    return [p for p in projects if p.name.lower() == wanted or p.id == wanted]
+
+
+# ── Arguments ────────────────────────────────────────────────────────
+
+
+PROJECT_NAME = {
+    "type": "string",
+    "description": "Only this project: its name (case-insensitive) or its id.",
+}
+
+
+def text_argument(tool_input: dict, key: str) -> str:
+    """An optional text argument on one line, empty when it was left out."""
+    value = tool_input.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ToolInputError(f"{key} must be text")
+    return " ".join(value.split())
+
+
+def date_argument(tool_input: dict, key: str) -> date | None:
+    """An optional ISO date argument, or a ToolInputError naming it."""
+    value = tool_input.get(key)
+    if not value:
+        return None
+    try:
+        day = date.fromisoformat(value)
+    except TypeError, ValueError:
+        raise ToolInputError(f"{key} must be a date as YYYY-MM-DD, not {value!r}") from None
+    if day.year == date.max.year:
+        # Its last day has no day after it to end at.
+        raise ToolInputError(f"{key} is too far ahead: {value!r}")
+    return day
+
+
+# ── Figures and text ─────────────────────────────────────────────────
+
+
+def whole_minutes(minutes: float) -> int:
+    """A minute count rounded as `fmt_minutes` prints it."""
+    return int(minutes + 0.5)
+
+
+def page_hours(hours: float) -> float:
+    """Weekly hours at the hundredth the project page prints (`fmt_hours`)."""
+    return float(fmt_hours(hours))
+
+
+NAME_LENGTH = 200
+NOTE_LENGTH = 500
+"""What one note adds to an answer, so that fifty of them still fit in one an
+assistant will take. A note may be 2,000 characters, an imported one longer."""
+
+
+_UNSEEN = re.compile(
+    "[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\U000e0000-\U000e01ef]"
+)
+"""Characters an app draws nothing for and a model still reads: the tag block,
+which can spell a sentence, the marks that reorder text, and the zero-width
+ones. The joiners stay (U+200C, U+200D): Persian and emoji are written with
+them."""
+
+
+def one_line(text: str, limit: int = NAME_LENGTH) -> str:
+    """Text somebody wrote, as a tool prints it: without what the person could
+    not see in it (`_UNSEEN`), every line break and run of whitespace a single
+    space, so it cannot pass for a line of the tool's own, and cut, saying so,
+    at `limit`."""
+    line = " ".join(_UNSEEN.sub("", text).split())
+    if len(line) <= limit:
+        return line
+    return f"{line[:limit].rstrip()}… [cut, {len(line)} characters in all]"
+
+
+def quoted(text: str) -> str:
+    """One line of text in quotation marks, with any of its own escaped."""
+    return json.dumps(text, ensure_ascii=False)
+
+
+def _printable(project: Project) -> Project:
+    name = one_line(project.name)
+    return project if name == project.name else project.model_copy(update={"name": name})

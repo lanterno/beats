@@ -9,13 +9,13 @@ timezone, and no one else's.
 
 import hashlib
 import secrets
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from bson import ObjectId
 
-from api_helpers import _create_project, _log, _pair_device, signed_in
+from api_helpers import _create_project, _day_job, _log, _pair_device, signed_in
 
 ACCEPT = {"Accept": "application/json, text/event-stream"}
 
@@ -62,6 +62,10 @@ def _call(client, headers, tool: str, arguments: dict | None = None, tz: str | N
 
 def _text(result: dict) -> str:
     return result["result"]["content"][0]["text"]
+
+
+def _data(result: dict) -> dict:
+    return result["result"]["structuredContent"]
 
 
 class TestMcpTokensAPI:
@@ -488,3 +492,307 @@ class TestMcpServer:
         resp = client.get("/api/mcp", headers=token_headers)
         assert resp.status_code == 405
         assert resp.headers["allow"] == "POST"
+
+
+ALL_TOOLS = {
+    "get_projects": {"include_archived": True},
+    "get_beats": {"start_date": "2026-03-01"},
+    "get_productivity_score": {},
+    "get_patterns": {},
+    "search_beats": {"query": "pier"},
+    "get_week": {},
+    "get_today": {},
+    "get_nudges": {},
+}
+
+
+class TestStructuredResults:
+    """Through the SDK's own client, which lists the tools and refuses a
+    result that does not match the schema its tool declared."""
+
+    @pytest.fixture
+    def a_working_life(self, client, auth_headers, auth_info, mongo) -> None:
+        """Something in every tool's answer: a day job behind its week, a
+        goal, a running timer, and a note somebody else entered."""
+        mongo.timeLogs.delete_many({"user_id": auth_info["user_id"]})
+        job = _day_job(client, auth_headers, name="Harbour")
+        side = _create_project(client, auth_headers, name="Side", weekly_goal=40)
+        now = datetime.now(UTC)
+        for hours_ago in (2, 30, 60):
+            mongo.timeLogs.insert_one(
+                {
+                    "user_id": auth_info["user_id"],
+                    "project_id": job["id"],
+                    "start": now - timedelta(hours=hours_ago),
+                    "end": now - timedelta(hours=hours_ago - 1),
+                    "note": "the pier\nand the crane",
+                    "tags": ["pier"],
+                    "entered_by": "somebody",
+                }
+            )
+        resp = client.post(f"/api/projects/{side['id']}/start", json={}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+
+    def test_every_tool_is_listed(self):
+        from beats.coach.tools import tools_for
+
+        assert set(ALL_TOOLS) == {tool.name for tool in tools_for("mcp")}
+
+    @pytest.mark.parametrize(
+        ("mode", "revision"), [("legacy", "2025-11-25"), ("2026-07-28", "2026-07-28")]
+    )
+    def test_every_answer_matches_the_schema_its_tool_declares(
+        self, client, auth_headers, a_working_life, mode, revision
+    ):
+        import httpx2
+        import jsonschema
+        from mcp import Client
+        from mcp.client.streamable_http import streamable_http_client
+
+        token = _mint(client, auth_headers)["token"]
+
+        async def ask_everything():
+            http = httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app=client.app),
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            url = "http://testserver/api/mcp?tz=Europe/Berlin"
+            async with (
+                http,
+                Client(streamable_http_client(url, http_client=http), mode=mode) as assistant,
+            ):
+                listed = await assistant.list_tools()
+                answers = {
+                    name: await assistant.call_tool(name, arguments)
+                    for name, arguments in ALL_TOOLS.items()
+                }
+                return assistant.protocol_version, listed, answers
+
+        # In the app's own event loop, where its transport runs.
+        spoken, listed, answers = client.portal.call(ask_everything)
+
+        assert spoken == revision
+        for tool in listed.tools:
+            answer = answers[tool.name]
+            assert tool.title, tool.name
+            assert tool.output_schema["type"] == "object", tool.name
+            assert not answer.is_error, answer.content
+            assert answer.content[0].text
+            jsonschema.validate(answer.structured_content, tool.output_schema)
+            assert answer.structured_content["timezone"] == "Europe/Berlin"
+        today = answers["get_today"].structured_content
+        assert today["running_timer"]["project_name"] == "Side"
+
+    def test_the_2026_revision_carries_its_result_fields(self, client, auth_headers):
+        """`resultType` on every result; a freshness on the list, which is the
+        same for every account, and none on an answer, which is not."""
+        headers = {
+            **_bearer(_mint(client, auth_headers)["token"]),
+            "MCP-Protocol-Version": "2026-07-28",
+        }
+        meta = {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+        }
+
+        def ask(method: str, params: dict, **routing: str) -> dict:
+            resp = client.post(
+                "/api/mcp",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": method,
+                    "params": {**params, "_meta": meta},
+                },
+                headers={**headers, "Mcp-Method": method, **routing},
+            )
+            assert resp.status_code == 200, resp.text
+            return resp.json()["result"]
+
+        listed = ask("tools/list", {})
+        assert listed["resultType"] == "complete"
+        assert listed["ttlMs"] > 0
+        assert listed["cacheScope"] == "public"
+
+        called = ask(
+            "tools/call", {"name": "get_today", "arguments": {}}, **{"Mcp-Name": "get_today"}
+        )
+        assert called["resultType"] == "complete"
+        assert "ttlMs" not in called
+        assert called["structuredContent"]["timezone"] == "UTC"
+
+    def test_a_tool_that_could_not_work_it_out_is_an_error_without_figures(
+        self, client, auth_headers, monkeypatch
+    ):
+        from beats.domain.intelligence import IntelligenceService
+
+        async def boom(_self, tz):
+            raise ValueError("score broke")
+
+        monkeypatch.setattr(IntelligenceService, "compute_productivity_score", boom)
+        headers = _bearer(_mint(client, auth_headers)["token"])
+        result = _call(client, headers, "get_productivity_score")["result"]
+        assert result["isError"] is True
+        assert "structuredContent" not in result
+        assert "score broke" not in str(result)
+
+
+class TestListsOfSessions:
+    """What the two lists read out of Mongo: the right days, every session
+    once, and text that is never a pattern."""
+
+    @pytest.fixture
+    def token_headers(self, client, auth_headers) -> dict[str, str]:
+        return _bearer(_mint(client, auth_headers)["token"])
+
+    @pytest.fixture
+    def insert(self, client, auth_headers, auth_info, mongo) -> Callable[..., str]:
+        mongo.timeLogs.delete_many({"user_id": auth_info["user_id"]})
+        project = _create_project(client, auth_headers)
+
+        def insert(start: str | datetime, minutes: int = 30, **fields) -> str:
+            begun = datetime.fromisoformat(start) if isinstance(start, str) else start
+            doc = {
+                "user_id": auth_info["user_id"],
+                "project_id": project["id"],
+                "start": begun,
+                "end": begun + timedelta(minutes=minutes),
+                **fields,
+            }
+            return str(mongo.timeLogs.insert_one(doc).inserted_id)
+
+        return insert
+
+    @pytest.mark.parametrize(
+        ("tool", "arguments", "total", "page"),
+        [
+            ("get_beats", {"start_date": "2026-03-01", "end_date": "2026-03-31"}, 120, 50),
+            ("search_beats", {"query": "crane"}, 50, 20),
+        ],
+    )
+    def test_the_pages_visit_every_session_once(
+        self, client, token_headers, insert, tool, arguments, total, page
+    ):
+        """Seven start together every time, so each page ends among sessions
+        that share an instant. The note tells them apart."""
+        begun = datetime(2026, 3, 2, 8, tzinfo=UTC)
+        for n in range(total):
+            insert(begun + timedelta(hours=n // 7), note=f"crane {n}")
+
+        seen: list[dict] = []
+        sizes: list[int] = []
+        cursor = None
+        while cursor or not sizes:
+            extra = {"cursor": cursor} if cursor else {}
+            answer = _data(_call(client, token_headers, tool, {**arguments, **extra}))
+            assert answer.get("sessions_in_all", answer.get("matches_in_all")) == total
+            seen += answer["sessions"]
+            sizes.append(len(answer["sessions"]))
+            cursor = answer["next_cursor"]
+
+        assert sizes[:-1] == [page] * (len(sizes) - 1)
+        assert sorted(s["note"] for s in seen) == sorted(f"crane {n}" for n in range(total))
+        starts = [s["start"] for s in seen]
+        assert starts == sorted(starts, reverse=tool == "search_beats")
+
+    def test_the_day_the_clocks_change_is_the_persons(self, client, token_headers, insert):
+        """29 March 2026 in Berlin runs from 23:00 UTC to 22:00 UTC: 23 hours,
+        the first at +01:00 and the last at +02:00."""
+        insert("2026-03-28T22:59:00+00:00", note="the evening before")
+        insert("2026-03-28T23:00:00+00:00", note="its first minute")
+        insert("2026-03-29T21:59:00+00:00", note="its last minute")
+        insert("2026-03-29T22:00:00+00:00", note="the day after")
+
+        day = {"start_date": "2026-03-29", "end_date": "2026-03-29"}
+        answer = _data(_call(client, token_headers, "get_beats", day, tz="Europe/Berlin"))
+        assert [(s["note"], s["start"]) for s in answer["sessions"]] == [
+            ("its first minute", "2026-03-29T00:00:00+01:00"),
+            ("its last minute", "2026-03-29T23:59:00+02:00"),
+        ]
+        assert answer["hours_in_all"] == 1.0
+
+    @pytest.mark.parametrize(
+        ("tz", "first", "last"),
+        [
+            ("Pacific/Kiritimati", "2026-03-09T10:00:00+00:00", "2026-03-10T09:59:00+00:00"),
+            ("Pacific/Pago_Pago", "2026-03-10T11:00:00+00:00", "2026-03-11T10:59:00+00:00"),
+        ],
+    )
+    def test_a_day_far_from_greenwich_is_the_persons(
+        self, client, token_headers, insert, tz, first, last
+    ):
+        for edge, outward in ((first, -1), (last, 1)):
+            instant = datetime.fromisoformat(edge)
+            insert(instant, note="in")
+            insert(instant + timedelta(minutes=outward), note="out")
+
+        day = {"start_date": "2026-03-10", "end_date": "2026-03-10"}
+        answer = _data(_call(client, token_headers, "get_beats", day, tz=tz))
+        assert [s["note"] for s in answer["sessions"]] == ["in", "in"]
+
+    def test_a_search_is_for_text_and_never_a_pattern(self, client, token_headers, insert):
+        insert("2026-03-02T09:00:00+00:00", note="fix (a|b)* [draft].")
+        insert("2026-03-03T09:00:00+00:00", note="Über die\nBrücke")
+        insert("2026-03-04T09:00:00+00:00", tags=["C++"])
+        insert("2026-03-05T09:00:00+00:00", note="Réunion\u00a0: client")
+        insert("2026-03-06T09:00:00+00:00", note="会議\u3000資料")
+        insert("2026-03-07T09:00:00+00:00", note="pay\u2028me\x85now")
+
+        def found(query: str) -> list[str]:
+            answer = _data(_call(client, token_headers, "search_beats", {"query": query}))
+            assert answer["matches_in_all"] == len(answer["sessions"])
+            return [s["start"][:10] for s in answer["sessions"]]
+
+        assert found("(A|B)* [DRAFT].") == ["2026-03-02"]
+        assert found(".*") == []
+        assert found("c++") == ["2026-03-04"]
+        # Printed on one line, so found as printed.
+        assert found("über die brücke") == ["2026-03-03"]
+        assert found("réunion : client") == ["2026-03-05"]
+        assert found("会議 資料") == found("会議\u3000資料") == ["2026-03-06"]
+        assert found("pay me now") == ["2026-03-07"]
+
+
+class TestTheRoute:
+    def test_the_ceiling_is_the_accounts_across_its_tokens(
+        self, client, auth_headers, auth_info, other_auth_headers
+    ):
+        from limits import parse
+
+        from beats.api.mcp_server import MCP_CALLS_PER_MINUTE_PER_ACCOUNT
+        from beats.api.routers.auth import limiter
+        from beats.auth.mcp_tokens import MCP_PATH
+
+        one, two = (_bearer(_mint(client, auth_headers, n)["token"]) for n in ("one", "two"))
+        someone_else = _bearer(_mint(client, other_auth_headers)["token"])
+        # All but two of the minute's calls, spent without making them.
+        ceiling = parse(MCP_CALLS_PER_MINUTE_PER_ACCOUNT)
+        limiter.limiter.hit(ceiling, auth_info["user_id"], MCP_PATH, cost=ceiling.amount - 2)
+
+        assert _rpc(client, one, "tools/list").status_code == 200
+        assert _rpc(client, two, "tools/list").status_code == 200
+        for headers in (one, two):
+            resp = _rpc(client, headers, "tools/list")
+            assert resp.status_code == 429
+            assert resp.json()["code"] == "RATE_LIMITED"
+        assert _rpc(client, someone_else, "tools/list").status_code == 200
+
+    @pytest.mark.parametrize(
+        ("origin", "answered"),
+        [
+            ("https://evil.example", False),
+            ("http://localhost:9999", False),
+            ("https://lifepete.com.evil.example", False),
+            ("https://lifepete.com", True),
+            ("vscode-webview://1a2b3c", True),
+            ("null", True),
+        ],
+    )
+    def test_a_page_on_another_site_is_refused(self, client, auth_headers, origin, answered):
+        token = _bearer(_mint(client, auth_headers)["token"])
+        resp = _rpc(client, {**token, "Origin": origin}, "tools/list")
+        if answered:
+            assert resp.status_code == 200
+        else:
+            assert resp.status_code == 403
+            assert resp.json()["code"] == "ORIGIN_FORBIDDEN"

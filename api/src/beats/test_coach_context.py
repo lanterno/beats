@@ -431,6 +431,21 @@ class TestBuildUserContext:
         assert "  Acme: 28.88h/week (contract, 68.75%)" in user_ctx.splitlines()
         assert "- Acme (goal: 28.88h/wk, contract, 68.75%)" in tool
 
+    async def test_the_goal_line_reads_an_override_as_get_projects_does(self):
+        from beats.domain.models import GoalOverride
+
+        side = _project("p1", "Side", weekly_goal=5)
+        side.goal_overrides = [GoalOverride(effective_from=date(2026, 1, 5), weekly_goal=10)]
+        repos = _fake_coach_repos(projects=[side])
+
+        user_ctx = await context_module.build_user_context("user-1", repos)
+        tool = await tools_module.execute_tool(
+            "user-1", "get_projects", {}, repos=repos, projects=[side]
+        )
+
+        assert "  Side: 10.0h/week (target)" in user_ctx.splitlines()
+        assert "- Side (goal: 10.0h/wk target)" in tool
+
     async def test_weekly_totals_are_the_users_weeks(self, monkeypatch):
         """At 18:00 on Tuesday 20 October in Los Angeles, an hour from 20:00
         on Sunday the 18th belongs to the week of 12 October there, though

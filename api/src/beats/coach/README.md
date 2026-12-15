@@ -29,12 +29,15 @@ coach/
 ├── brief.py            generate_brief / get_brief / list_briefs
 ├── chat.py             handle_chat_turn — the streaming tool-use loop
 ├── tools.py            the tool registry (one Tool each, with its doors) + execute_tool
+├── reads/              the tools' handlers: projects.py (and the week),
+│                        sessions.py (and today), insights.py; base.py is what
+│                        every tool is made of
 └── README.md           ← you are here
 ```
 
 ## The day job's week
 
-`build_day_context` carries a "Day-job contracts" section for each day job with a contract: what this week expects after holidays and days off, the hours worked and what is left, the days that made the week shorter, today's expected hours, the running balance, and where it would stand by Sunday (or, in the contract's first seven days, that it is the first week under the contract). The figures come from `ContractService.current_weeks`, the project page's own read, and `contract_section.py` words them.
+`build_day_context` carries a "Day-job contracts" section for each day job with a contract: what this week expects after holidays and days off, the hours worked and what is left, the days that made the week shorter, today's expected hours, the running balance, and where it would stand by Sunday (or, in the contract's first seven days, that it is the first week under the contract). The figures come from `ContractService.current_weeks`, the project page's own read; `contract_section.py` picks what may leave (`ContractStanding`) and words it, and `get_week` answers with the same object.
 
 - **Today only, by the service's clock.** `current_weeks` answers nothing unless the day asked for is today in the request timezone by `ContractService`'s clock, so a backdated brief carries no section, and a test that fixes that clock fixes both the gate and the figures.
 - **The request's timezone, on every path.** The brief, the chat and the memory rewrite each take the request's `tz` and pass it to `build_coach_messages`; without it the day context is UTC's, and the week, the days off and the balance's as-of date are another day's than the project page's. Every other day and week the coach reads is that timezone's too: in the day context the calendar's day, asked of Google with its offset, and each event's time; in the cached user context the goal line's week (so it and the week's label name one term between UTC's Monday and the user's), the weekly totals and the productivity score; in the tools `get_projects`' week, the dates `get_beats` takes and prints, and the score and the patterns; and the memory rewrite's last seven days of sessions, each under the local date it started on.
@@ -167,17 +170,19 @@ The chat coach can call eight tools via Anthropic's tool-use API. Each is a smal
 | Name | Purpose |
 |------|---------|
 | `get_projects` | Active project list with weekly goals — on a day job the contract governs, its hours and their origin (`contract, 80%`) — or the full list if `include_archived` |
-| `get_beats` | Sessions in a date range (default last 7 days), optionally filtered by project name |
+| `get_beats` | Finished sessions in a date range (default last 7 days), optionally of one project by name or id, 50 a page |
 | `get_productivity_score` | Score 0-100 with consistency / goals / quality components |
 | `get_patterns` | Detected patterns (day patterns, peak hours, stale projects, session trends) |
-| `search_beats` | Sessions whose notes or tags match a query (case-insensitive) |
+| `search_beats` | Sessions whose notes or tags contain a query (case-insensitive), newest first, 20 a page |
 | `get_week` | This week for each active project, optionally one by name: the ledger's hours (a running timer included) against the goal the project page uses — on a day job the contract's expectation after holidays and days off — then the day context's contract section for the day jobs |
 | `get_today` | The running timer (project, start, how long), today's finished sessions by the local day each started on, and the totals per project and in all; a timer started yesterday is reported and left out of today's totals |
 | `get_nudges` | What `gather_nudges` answers now (`nudges.py`): the same rules and words the devices raise as notifications |
 
-A tool exception becomes `"Error: <msg>"` in the `tool_result` SSE event — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. All eight tools are read-only over the repos.
+An argument a tool cannot read becomes `"Error: <msg>"` in the `tool_result` SSE event, and any other exception a fixed sentence, its own text kept in the log — the LLM gets the error in the next round and can recover gracefully rather than 500'ing the whole stream. All eight tools are read-only over the repos.
 
-Each tool is one `Tool` in `tools.py`, defined beside its handler: name, description, input schema, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server (docs/mcp.md). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool is on both doors today. `execute_tool` takes `now`, the instant `get_week`, `get_today` and `get_nudges` read as today (the clock's unless given), so a test fixes it beside the contract service's clock.
+Each tool is one `Tool` (`reads/base.py`), defined beside its handler in `reads/` and listed in `tools.py`: name, title, description, input schema, the model of its figures, handler, and the **doors** that offer it — `pete`, the chat loop, and `mcp`, the MCP server (docs/mcp.md). `TOOLS` is the registry, in the order the model is shown them; `tool_schemas(door)` is what a door sends, and the chat loop's `TOOL_SCHEMAS` is `tool_schemas("pete")`, built once at module load. `execute_tool` takes the door and answers a tool the door does not offer as an unknown one, so naming a tool is never a way past its door. Every tool is on both doors today. `execute_tool` takes `now`, the instant the handlers read as today (the clock's unless given), so a test fixes it beside the contract service's clock.
+
+A handler returns an `Answer`: the text, and the same answer as a Pydantic model, which the text is worded from. `execute_tool` gives the chat loop the text; `answer_tool` gives the MCP door both (docs/mcp.md, *Two forms of one answer*). Text somebody wrote goes through `one_line`, and a note through `quoted` besides. An argument a tool cannot read is a `ToolInputError`.
 
 ## Persistence
 

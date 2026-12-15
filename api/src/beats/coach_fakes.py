@@ -6,6 +6,7 @@ the small factories are used by more than one of those files. Not
 `test_`-prefixed, so pytest does not collect it.
 """
 
+import itertools
 import os
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -20,6 +21,7 @@ from beats.coach.pricing import MODEL_PRICING
 from beats.coach.repos import (
     CoachRepos,
 )
+from beats.domain.ports import BeatPage
 
 
 def _async_db():
@@ -113,7 +115,7 @@ class _FakeProjectRepoForTools:
 
 
 class _FakeBeatRepoForTools:
-    """A fixed list of beats, satisfying CompletedBeatReader and
+    """A fixed list of beats, satisfying CoachBeatReader and
     RunningBeatReader: the beat without an end is the open one.
 
     `list_completed_in_range` is here for the contract rather than the tests —
@@ -131,6 +133,42 @@ class _FakeBeatRepoForTools:
 
     async def list_completed_in_range(self, start, end):
         return [b for b in self._beats if b.end is not None and start <= b.start.date() <= end]
+
+    async def completed_page(self, search, *, after, limit):
+        """`MongoBeatRepository.completed_page` over the list."""
+
+        def flat(text):
+            return " ".join(text.split()).lower()
+
+        def matches(b):
+            return (
+                b.end is not None
+                and (search.since is None or b.start >= search.since)
+                and (search.until is None or b.start < search.until)
+                and (search.project_ids is None or b.project_id in search.project_ids)
+                and (
+                    search.text is None
+                    or any(flat(search.text) in flat(text) for text in [b.note or "", *b.tags])
+                )
+            )
+
+        found = sorted(
+            (b for b in self._beats if matches(b)),
+            key=lambda b: (b.start, b.id),
+            reverse=search.newest_first,
+        )
+        rest = [
+            b
+            for b in found
+            if after is None
+            or ((b.start, b.id) < after if search.newest_first else (b.start, b.id) > after)
+        ]
+        return BeatPage(
+            beats=rest[:limit],
+            more=len(rest) > limit,
+            count=len(found),
+            hours=sum(b.duration.total_seconds() for b in found) / 3600,
+        )
 
     async def list_by_project(self, project_id, since=None):
         out = [b for b in self._beats if b.project_id == project_id]
@@ -253,12 +291,16 @@ def _project(id_: str, name: str, *, weekly_goal=None, goal_type="target", archi
     )
 
 
+_beat_ids = itertools.count(1)
+
+
 def _completed_beat(start_iso: str, minutes: int, project_id: str, *, note=None, tags=None):
     from beats.domain.models import Beat
 
     s = datetime.fromisoformat(start_iso).replace(tzinfo=UTC)
     return Beat(
-        id="b-" + start_iso,
+        # Shaped as an ObjectId, which a page's cursor carries.
+        id=f"{next(_beat_ids):024x}",
         project_id=project_id,
         start=s,
         end=s + timedelta(minutes=minutes),

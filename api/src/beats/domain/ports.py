@@ -16,8 +16,9 @@ there is nothing to register.
 
 import builtins
 from collections.abc import Collection, Iterable
+from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Protocol
+from typing import NamedTuple, Protocol
 from zoneinfo import ZoneInfo
 
 from beats.domain.models import (
@@ -59,6 +60,51 @@ class CompletedBeatReader(Protocol):
 
     async def list_all_completed(self) -> list[Beat]: ...
     async def list_completed_in_range(self, start: date, end: date) -> list[Beat]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class BeatSearch:
+    """Which finished beats a list is read from, and in what order. `since`
+    and `until` are instants, [since, until); `text` matches a note or a tag,
+    whatever the case, with any run of whitespace standing for any other."""
+
+    since: datetime | None = None
+    until: datetime | None = None
+    project_ids: tuple[str, ...] | None = None
+    text: str | None = None
+    newest_first: bool = False
+
+
+class BeatPosition(NamedTuple):
+    """Where a page ended. The id as well as the start, since two beats can
+    start at the same instant and a page may end between them."""
+
+    start: datetime
+    id: str
+
+
+@dataclass(frozen=True, slots=True)
+class BeatPage:
+    """One page of a `BeatSearch`, and the size of the whole of it."""
+
+    beats: list[Beat]
+    more: bool
+    count: int  # every beat the search matches, not this page's
+    hours: float  # theirs, likewise
+
+
+class PagedBeatReader(Protocol):
+    """Finished beats a page at a time: those that come after `after` in the
+    search's order, `limit` at most."""
+
+    async def completed_page(
+        self, search: BeatSearch, *, after: BeatPosition | None, limit: int
+    ) -> BeatPage: ...
+
+
+class CoachBeatReader(CompletedBeatReader, PagedBeatReader, Protocol):
+    """What the coach reads of finished beats: the reads the domain services
+    it calls need, and the pages its own tools list."""
 
 
 class RangeBeatReader(Protocol):
