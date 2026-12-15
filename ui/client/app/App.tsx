@@ -7,6 +7,7 @@ import "../global.css";
 import { useEffect, useRef } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { initializeAuth, useAuth } from "@/features/auth";
+import AssistantRequestPage from "@/pages/assistant-request";
 import Clients from "@/pages/clients";
 import Coach from "@/pages/coach/Coach";
 import HomePage from "@/pages/homepage/HomePage";
@@ -221,6 +222,8 @@ export function App() {
 									<Route path="/plan" element={<PlanPage />} />
 									<Route path="/coach" element={<Coach />} />
 									<Route path="/settings" element={<Settings />} />
+									{/* Where an assistant sends the person to approve a change (docs/mcp.md). */}
+									<Route path="/assistant-requests/:id" element={<AssistantRequestPage />} />
 								</Route>
 
 								{/* Fallback */}

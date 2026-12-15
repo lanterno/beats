@@ -1205,6 +1205,59 @@ export const ApiAssistantNotePageSchema = z.object({
 	next_before: z.string().nullish(),
 });
 
+// What an assistant asks the person to approve. One of the three blocks says
+// what; a newer API's kind that this page does not know has none of them.
+export const ApiAssistantRequestSchema = z.object({
+	id: z.string(),
+	assistant: z.string(),
+	state: z.enum(["pending", "approved", "declined", "expired"]),
+	written: z.array(z.string()),
+	decided_at: z.string().nullish(), // ISO datetime
+	expires_at: z.string(), // ISO datetime
+	session: z
+		.object({
+			project_id: z.string(),
+			start: z.string(), // ISO datetime
+			end: z.string(), // ISO datetime
+			// Null in the list, which does not look for them.
+			overlaps: z
+				.array(
+					z.object({
+						id: z.string(),
+						project_id: z.string(),
+						start: z.string(),
+						end: z.string().nullable(), // null for the running timer
+					}),
+				)
+				.nullable(),
+		})
+		.nullish(),
+	days_off: z
+		.object({
+			project_id: z.string(),
+			start: z.string(), // YYYY-MM-DD
+			end: z.string(), // YYYY-MM-DD
+			days: z.array(z.string()), // YYYY-MM-DD
+			type: z.string(),
+			half_day: z.boolean(),
+		})
+		.nullish(),
+	plan: z
+		.object({
+			week_of: z.string(), // YYYY-MM-DD, a Monday
+			targets: z.array(
+				z.object({
+					project_id: z.string(),
+					hours: z.number(),
+					hours_now: z.number().nullable(), // null for no target
+				}),
+			),
+		})
+		.nullish(),
+});
+export type ApiAssistantRequest = z.infer<typeof ApiAssistantRequestSchema>;
+export const ApiAssistantRequestListSchema = z.array(ApiAssistantRequestSchema);
+
 // Array schemas for list endpoints
 
 export const ApiProjectListSchema = z.array(ApiProjectListItemSchema);

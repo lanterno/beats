@@ -201,6 +201,22 @@ export function formatDateShort(date: Date): string {
 }
 
 /**
+ * "Mon Aug 3, 2026" for a bare 'YYYY-MM-DD'. The weekday is always there, so a
+ * mid-week date says which. A malformed date falls to the epoch rather than
+ * throwing mid-render.
+ */
+export function longDate(yyyyMmDd: string): string {
+	const d = parseIsoDate(yyyyMmDd) ?? new Date(0);
+	return `${getDayName(d)} ${formatDateShort(d)}, ${d.getFullYear()}`;
+}
+
+/** "Tue Aug 18"; see longDate. */
+export function formatShortDate(yyyyMmDd: string): string {
+	const d = parseIsoDate(yyyyMmDd) ?? new Date(0);
+	return `${getDayName(d)} ${formatDateShort(d)}`;
+}
+
+/**
  * Get the Monday of the week that is `weeksAgo` weeks before the current week.
  */
 export function getMondayOfWeeksAgo(weeksAgo: number): Date {

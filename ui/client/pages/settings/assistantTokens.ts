@@ -23,10 +23,11 @@ export type Lifetime = NewToken["lifetime_days"];
 /** What a token may be let do besides read, each on its own. */
 export type Change = Exclude<NonNullable<NewToken["scopes"]>[number], "read">;
 
-/** The two in words, to follow "it can", in the order they are asked and said. */
+/** Each in words, to follow "it can", in the order they are asked and said. */
 const CHANGES: readonly (readonly [Change, string])[] = [
 	["write:timer", "start and stop your timer"],
 	["write:notes", "leave notes"],
+	["write:time", "ask to change your hours"],
 ];
 
 /** Whether a token may do this. One with no scopes only reads. */

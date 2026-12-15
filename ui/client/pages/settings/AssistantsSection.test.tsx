@@ -28,6 +28,7 @@ import { AssistantsSection } from "./AssistantsSection";
 const TOKENS = "/api/account/mcp-tokens";
 const CHANGES = "/api/account/assistant-changes";
 const NOTES = "/api/assistant-notes?out_of_reach=true&limit=100";
+const WAITING = "/api/assistant-requests";
 const SECRET = "lpm_secret";
 
 const project = (id: string, name: string, archived = false) => ({ id, name, archived });
@@ -47,6 +48,7 @@ let listed: object[];
 let archivedAnswers: boolean;
 let changes: () => object[];
 let leftBehind: object[];
+let waiting: () => object[];
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -54,9 +56,11 @@ beforeEach(() => {
 	archivedAnswers = true;
 	changes = () => [];
 	leftBehind = [];
+	waiting = () => [];
 	get.mockImplementation(async (path: string) => {
 		if (path === TOKENS) return listed;
 		if (path === CHANGES) return changes();
+		if (path === WAITING) return waiting();
 		if (path === NOTES) return { notes: leftBehind, next_before: null };
 		if (!path.includes("archived=true")) return [project("a", "Acme"), project("b", "Beta")];
 		if (!archivedAnswers) throw new Error("no answer");
@@ -80,6 +84,7 @@ function renderSection() {
 
 const newToken = () => screen.getByRole("button", { name: "New token" });
 const timerToo = () => screen.getByRole("button", { name: "Start and stop my timer" });
+const hoursToo = () => screen.getByRole("button", { name: "Ask to change my hours" });
 const notesToo = () => screen.getByRole("button", { name: "Leave notes" });
 
 async function askForAcmeOnly() {
@@ -157,7 +162,7 @@ describe("making a token", () => {
 			token({ token: SECRET, project_ids: ["a"], scopes: ["read", "write:notes"] }),
 		);
 		renderSection();
-		expect(screen.getByText("With both off, it only reads.")).toBeTruthy();
+		expect(screen.getByText("With all three off, it only reads.")).toBeTruthy();
 		fireEvent.click(notesToo());
 		fireEvent.click(screen.getByRole("button", { name: "Only some" }));
 		fireEvent.click(await screen.findByRole("checkbox", { name: "Acme" }));
@@ -172,6 +177,25 @@ describe("making a token", () => {
 		});
 		expect(screen.getByText("Reads Acme · can leave notes there")).toBeTruthy();
 		expect(screen.getByText(/^When we start, read the .* notes/)).toBeTruthy();
+	});
+
+	it("asks to let it ask for changes, and says nothing is written without a yes", async () => {
+		post.mockResolvedValue(
+			token({ token: SECRET, project_ids: null, scopes: ["read", "write:time"] }),
+		);
+		renderSection();
+		fireEvent.click(hoursToo());
+		expect(screen.getByText(/Nothing is written until you approve it here/)).toBeTruthy();
+		fireEvent.click(newToken());
+
+		expect(await screen.findByText(SECRET)).toBeTruthy();
+		expect(post).toHaveBeenCalledWith(TOKENS, {
+			name: "Claude Code",
+			lifetime_days: 90,
+			scopes: ["read", "write:time"],
+		});
+		expect(screen.getByText("Reads every project · can ask to change your hours")).toBeTruthy();
+		expect(screen.getByText(/give me the link to approve/)).toBeTruthy();
 	});
 
 	it("revokes a token that may do only one of the two asked for", async () => {
@@ -279,6 +303,56 @@ describe("the token list", () => {
 		renderSection();
 
 		expect(await screen.findByText("Reads Acme and 1 more")).toBeTruthy();
+	});
+});
+
+describe("waiting for you", () => {
+	it("lists what an assistant asked for, each leading to its page", async () => {
+		waiting = () => [
+			{
+				id: "r1",
+				assistant: "Claude Code",
+				kind: "day_off.mark",
+				state: "pending",
+				written: [],
+				at: "2026-12-15T10:00:00Z",
+				decided_at: null,
+				expires_at: "2026-12-16T10:00:00Z",
+				session: null,
+				plan: null,
+				days_off: {
+					project_id: "a",
+					start: "2026-12-21",
+					end: "2026-12-22",
+					days: ["2026-12-21", "2026-12-22"],
+					type: "vacation",
+					half_day: false,
+				},
+			},
+		];
+		renderSection();
+
+		const list = within(await screen.findByRole("region", { name: "Waiting for you" }));
+		expect(list.getByRole("listitem")).toHaveTextContent(
+			"Claude Code asks to mark 2 days off on Acme",
+		);
+		expect(list.getByRole("link", { name: "Review" })).toHaveAttribute(
+			"href",
+			"/assistant-requests/r1",
+		);
+	});
+
+	it("is absent, with no error, on an API older than requests", async () => {
+		waiting = () => {
+			throw new ApiError(404, "Not Found");
+		};
+		listed = [token()];
+		renderSection();
+
+		await screen.findByText("Reads every project");
+		expect(get).toHaveBeenCalledWith(WAITING);
+		expect(screen.queryByText("Waiting for you")).toBeNull();
+		expect(toastError).not.toHaveBeenCalled();
 	});
 });
 

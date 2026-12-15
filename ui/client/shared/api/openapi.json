@@ -730,6 +730,103 @@
         "title": "AssistantNoteList",
         "type": "object"
       },
+      "AssistantRequestInfo": {
+        "properties": {
+          "assistant": {
+            "title": "Assistant",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "days_off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DaysOffAskedInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAskedInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionAskedInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "declined",
+              "expired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "written": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Written",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "assistant",
+          "kind",
+          "state",
+          "written",
+          "at",
+          "decided_at",
+          "expires_at"
+        ],
+        "title": "AssistantRequestInfo",
+        "type": "object"
+      },
       "AuditEventResponse": {
         "properties": {
           "actor_kind": {
@@ -2834,6 +2931,50 @@
         "title": "DayAbsence",
         "type": "object"
       },
+      "DaysOffAskedInfo": {
+        "properties": {
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "half_day": {
+            "title": "Half Day",
+            "type": "boolean"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "start",
+          "end",
+          "days",
+          "type",
+          "half_day"
+        ],
+        "title": "DaysOffAskedInfo",
+        "type": "object"
+      },
       "DecideRequest": {
         "properties": {
           "decision": {
@@ -4709,7 +4850,8 @@
                   "enum": [
                     "read",
                     "write:timer",
-                    "write:notes"
+                    "write:notes",
+                    "write:time"
                   ],
                   "type": "string"
                 },
@@ -5783,6 +5925,43 @@
         "title": "OuraConnectRequest",
         "type": "object"
       },
+      "OverlappingSession": {
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "start",
+          "end"
+        ],
+        "title": "OverlappingSession",
+        "type": "object"
+      },
       "PairCodeResponse": {
         "properties": {
           "code": {
@@ -5934,6 +6113,58 @@
         ],
         "title": "PeteMood",
         "type": "string"
+      },
+      "PlanAskedInfo": {
+        "properties": {
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTargetInfo"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "week_of": {
+            "format": "date",
+            "title": "Week Of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_of",
+          "targets"
+        ],
+        "title": "PlanAskedInfo",
+        "type": "object"
+      },
+      "PlanTargetInfo": {
+        "properties": {
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "hours_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours Now"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "hours",
+          "hours_now"
+        ],
+        "title": "PlanTargetInfo",
+        "type": "object"
       },
       "PostDriftEventRequest": {
         "properties": {
@@ -7560,6 +7791,46 @@
           "score"
         ],
         "title": "ScoreHistoryItem",
+        "type": "object"
+      },
+      "SessionAskedInfo": {
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "overlaps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OverlappingSession"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlaps"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "start",
+          "end",
+          "overlaps"
+        ],
+        "title": "SessionAskedInfo",
         "type": "object"
       },
       "SignOutEverywhereRequest": {
@@ -9632,6 +9903,161 @@
           }
         },
         "summary": "Delete Assistant Note",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/assistant-requests": {
+      "get": {
+        "description": "Those waiting for the person, newest first. One whose assistant's token\nwas revoked or has lapsed is not among them.",
+        "operationId": "list_assistant_requests_api_assistant_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantRequestInfo"
+                  },
+                  "title": "Response List Assistant Requests Api Assistant Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Assistant Requests",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/assistant-requests/{request_id}": {
+      "get": {
+        "description": "One, waiting or decided, for the few days it is kept. 404\nASSISTANT_REQUEST_NOT_FOUND for anybody else's.",
+        "operationId": "get_assistant_request_api_assistant_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRequestInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Assistant Request",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/assistant-requests/{request_id}/approve": {
+      "post": {
+        "description": "Write what was asked for. Once: 409 ASSISTANT_REQUEST_DECIDED the second\ntime, ASSISTANT_REQUEST_EXPIRED when it waited too long. What the app\nrefuses by hand is refused here with the same code, such as\nPERIOD_APPROVED, and the request waits on. 409\nASSISTANT_REQUEST_PARTLY_WRITTEN names the days off that were marked when\nsomething failed between two of them.",
+        "operationId": "approve_assistant_request_api_assistant_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRequestInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Assistant Request",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/assistant-requests/{request_id}/decline": {
+      "post": {
+        "description": "Say no. Nothing is written, and the assistant is told when it asks again.",
+        "operationId": "decline_assistant_request_api_assistant_requests__request_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantRequestInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decline Assistant Request",
         "tags": [
           "account"
         ]
@@ -12412,7 +12838,7 @@
     },
     "/api/export/full": {
       "get": {
-        "description": "Export everything a balance and a bill are made of, as JSON for\nbackup: the projects (contract included), the sessions, the absences and\nthe balance adjustments; the clients, each project's billing, the\nentries marked billable or not, and the billing budgets. With them the\nnotes assistants left on the projects and the sessions.",
+        "description": "Export everything a balance and a bill are made of, as JSON for\nbackup: the projects (contract included), the sessions, the absences and\nthe balance adjustments; the clients, each project's billing, the\nentries marked billable or not, and the billing budgets. With them the\nnotes assistants left on the projects and the sessions. Not what assistants\nask the person to approve, which waits a day: what was approved is in the\nrows above.",
         "operationId": "export_full_json_api_export_full_get",
         "responses": {
           "200": {

@@ -11,7 +11,7 @@
  * "·· 3 weeks away · Jul 6 – 26 · vacation ··".
  */
 
-import { mondayOfIso } from "@/shared/lib";
+import { formatShortDate, longDate, mondayOfIso } from "@/shared/lib";
 import {
 	balanceIsFinal,
 	formatHours,
@@ -29,7 +29,7 @@ import type {
 	LedgerWeek,
 	ProjectKind,
 } from "./types";
-import { dateRange, formatShortDate, longDate, sundayOf, weekNumber, weekRange } from "./weekDates";
+import { dateRange, sundayOf, weekNumber, weekRange } from "./weekDates";
 
 export interface LedgerWeekRow {
 	type: "week";

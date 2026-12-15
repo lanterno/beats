@@ -39,6 +39,12 @@ export function describeChange(
 				: `switched to ${project}`;
 		case "note.leave":
 			return `left a note on ${project}`;
+		case "session.log":
+			return `added a session on ${project}, with your approval`;
+		case "day_off.mark":
+			return `marked time off on ${project}, with your approval`;
+		case "plan.set":
+			return `set a week's target for ${project}, with your approval`;
 		default:
 			return `made a change on ${project}`;
 	}

@@ -467,6 +467,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assistant Requests
+         * @description Those waiting for the person, newest first. One whose assistant's token
+         *     was revoked or has lapsed is not among them.
+         */
+        get: operations["list_assistant_requests_api_assistant_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Assistant Request
+         * @description One, waiting or decided, for the few days it is kept. 404
+         *     ASSISTANT_REQUEST_NOT_FOUND for anybody else's.
+         */
+        get: operations["get_assistant_request_api_assistant_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Assistant Request
+         * @description Write what was asked for. Once: 409 ASSISTANT_REQUEST_DECIDED the second
+         *     time, ASSISTANT_REQUEST_EXPIRED when it waited too long. What the app
+         *     refuses by hand is refused here with the same code, such as
+         *     PERIOD_APPROVED, and the request waits on. 409
+         *     ASSISTANT_REQUEST_PARTLY_WRITTEN names the days off that were marked when
+         *     something failed between two of them.
+         */
+        post: operations["approve_assistant_request_api_assistant_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant-requests/{request_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Assistant Request
+         * @description Say no. Nothing is written, and the assistant is told when it asks again.
+         */
+        post: operations["decline_assistant_request_api_assistant_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login/options": {
         parameters: {
             query?: never;
@@ -1641,7 +1728,9 @@ export interface paths {
          *     backup: the projects (contract included), the sessions, the absences and
          *     the balance adjustments; the clients, each project's billing, the
          *     entries marked billable or not, and the billing budgets. With them the
-         *     notes assistants left on the projects and the sessions.
+         *     notes assistants left on the projects and the sessions. Not what assistants
+         *     ask the person to approve, which waits a day: what was approved is in the
+         *     rows above.
          */
         get: operations["export_full_json_api_export_full_get"];
         put?: never;
@@ -4394,6 +4483,37 @@ export interface components {
             /** Notes */
             notes: components["schemas"]["AssistantNoteInfo"][];
         };
+        /** AssistantRequestInfo */
+        AssistantRequestInfo: {
+            /** Assistant */
+            assistant: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            days_off?: components["schemas"]["DaysOffAskedInfo"] | null;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            plan?: components["schemas"]["PlanAskedInfo"] | null;
+            session?: components["schemas"]["SessionAskedInfo"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "approved" | "declined" | "expired";
+            /** Written */
+            written: string[];
+        };
         /** AuditEventResponse */
         AuditEventResponse: {
             /** Actor Kind */
@@ -5225,6 +5345,27 @@ export interface components {
             note?: string | null;
             type: components["schemas"]["AbsenceType"];
         };
+        /** DaysOffAskedInfo */
+        DaysOffAskedInfo: {
+            /** Days */
+            days: string[];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Half Day */
+            half_day: boolean;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Type */
+            type: string;
+        };
         /** DecideRequest */
         DecideRequest: {
             decision: components["schemas"]["JoinDecision"];
@@ -6012,7 +6153,7 @@ export interface components {
             /** Project Ids */
             project_ids?: string[] | null;
             /** Scopes */
-            scopes?: ("read" | "write:timer" | "write:notes")[] | null;
+            scopes?: ("read" | "write:timer" | "write:notes" | "write:time")[] | null;
         };
         /** McpTokenCreated */
         McpTokenCreated: {
@@ -6429,6 +6570,20 @@ export interface components {
             /** Access Token */
             access_token: string;
         };
+        /** OverlappingSession */
+        OverlappingSession: {
+            /** End */
+            end: string | null;
+            /** Id */
+            id: string;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
         /** PairCodeResponse */
         PairCodeResponse: {
             /** Code */
@@ -6500,6 +6655,25 @@ export interface components {
          * @enum {string}
          */
         PeteMood: "happy" | "thinking" | "joy" | "worried" | "sleepy";
+        /** PlanAskedInfo */
+        PlanAskedInfo: {
+            /** Targets */
+            targets: components["schemas"]["PlanTargetInfo"][];
+            /**
+             * Week Of
+             * Format: date
+             */
+            week_of: string;
+        };
+        /** PlanTargetInfo */
+        PlanTargetInfo: {
+            /** Hours */
+            hours: number;
+            /** Hours Now */
+            hours_now: number | null;
+            /** Project Id */
+            project_id: string;
+        };
         /** PostDriftEventRequest */
         PostDriftEventRequest: {
             /** Bundle Id */
@@ -7228,6 +7402,23 @@ export interface components {
             score: number;
             /** Week Of */
             week_of: string;
+        };
+        /** SessionAskedInfo */
+        SessionAskedInfo: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Overlaps */
+            overlaps: components["schemas"]["OverlappingSession"][] | null;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /** SignOutEverywhereRequest */
         SignOutEverywhereRequest: {
@@ -8311,6 +8502,119 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assistant_requests_api_assistant_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRequestInfo"][];
+                };
+            };
+        };
+    };
+    get_assistant_request_api_assistant_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRequestInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_assistant_request_api_assistant_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRequestInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_assistant_request_api_assistant_requests__request_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantRequestInfo"];
+                };
             };
             /** @description Validation Error */
             422: {

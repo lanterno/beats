@@ -1,8 +1,8 @@
 /**
- * The dates as the project page writes them: "Mon Aug 3, 2026", "Aug 31 –
- * Sep 6", "W36". Every input is a bare 'YYYY-MM-DD' read as the local
- * calendar day it names, never a timestamp. Internal to the model; the
- * standing and the ledger both speak this way.
+ * The dates as the project page writes them, beside shared/lib's `longDate` and
+ * `formatShortDate`: "Mon", "Aug 31 – Sep 6", "W36". Every input is a bare
+ * 'YYYY-MM-DD' read as the local calendar day it names, never a timestamp.
+ * Internal to the model; the standing and the ledger both speak this way.
  */
 
 import { addIsoDays, formatDateShort, getDayName, getISOWeek, parseIsoDate } from "@/shared/lib";
@@ -26,18 +26,6 @@ export function weekdayLong(iso: string): string {
 export function isWeekday(iso: string): boolean {
 	const dow = day(iso).getDay();
 	return dow >= 1 && dow <= 5;
-}
-
-/** "Mon Aug 3, 2026" — the weekday is always there, so a mid-week date says which. */
-export function longDate(iso: string): string {
-	const d = day(iso);
-	return `${getDayName(d, "short")} ${formatDateShort(d)}, ${d.getFullYear()}`;
-}
-
-/** "Tue Aug 18". */
-export function formatShortDate(iso: string): string {
-	const d = day(iso);
-	return `${getDayName(d, "short")} ${formatDateShort(d)}`;
 }
 
 /** The ISO week number, 1–53. */

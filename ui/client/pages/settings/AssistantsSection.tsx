@@ -14,6 +14,7 @@ import { NotesLeftBehind } from "./NotesLeftBehind";
 import { RecentChanges } from "./RecentChanges";
 import { FIELD, HEADING, HEADING_ICON, LABEL, LEAD, LIST, REMOVE, ROW } from "./styles";
 import { SignInAgainNote, useFreshSignIn } from "./useFreshSignIn";
+import { WaitingRequests } from "./WaitingRequests";
 
 /** How long a new token works for, the API's three; 90 days unless picked otherwise. */
 const LIFETIMES: readonly { days: Lifetime; label: string }[] = [
@@ -24,11 +25,12 @@ const LIFETIMES: readonly { days: Lifetime; label: string }[] = [
 
 /**
  * Tokens for assistants outside LifePete, which read the person's figures
- * through the MCP server (docs/mcp.md), and start and stop their timer or
- * leave notes if they let it. A token is shown once, at its making, beside the
- * two ways to use it; afterwards the list has its name, its dates and what it
- * may do: read every project or the ones picked when it was made, and change
- * what it was let. What assistants changed is listed under it.
+ * through the MCP server (docs/mcp.md), and start and stop their timer, leave
+ * notes or ask for changes to their hours if they let it. A token is shown
+ * once, at its making, beside the two ways to use it; afterwards the list has
+ * its name, its dates and what it may do: read every project or the ones picked
+ * when it was made, and change what it was let. What assistants wait for the
+ * person to approve, and what they changed, are listed under it.
  *
  * Making one needs a sign-in from the last ten minutes. An older session is
  * asked to confirm it's the person, with a passkey, and the token is made
@@ -142,8 +144,8 @@ export function AssistantsSection() {
 					MCP: your projects and sessions, the notes assistants left on them, today, your weeks
 					against each goal, contract or plan, a day job's timesheets, vacation and days off, flow
 					and focus, and your own requests and approvals in an organisation. It changes nothing,
-					unless you let it start and stop your timer or leave notes. What it reads goes to that
-					assistant's provider, under your account there.
+					unless you let it start and stop your timer, leave notes, or ask to change your hours.
+					What it reads goes to that assistant's provider, under your account there.
 				</p>
 
 				{made ? (
@@ -234,13 +236,29 @@ export function AssistantsSection() {
 								chosen={changes.includes("write:notes")}
 								onChoose={() => toggleChange("write:notes")}
 							/>
-							<p className={cn(LEAD, "basis-full")}>
-								{changes.length === 0
-									? "With both off, it only reads."
-									: changes.includes("write:notes")
-										? "Its notes are for you and for the assistant that works there next. You can delete any of them."
-										: "It can't change anything else."}
-							</p>
+							<ChoicePill
+								label="Ask to change my hours"
+								chosen={changes.includes("write:time")}
+								onChoose={() => toggleChange("write:time")}
+							/>
+							<div className={cn(LEAD, "basis-full space-y-1")}>
+								{changes.length === 0 && <p>With all three off, it only reads.</p>}
+								{changes.includes("write:notes") && (
+									<p>
+										Its notes are for you and for the assistant that works there next. You can
+										delete any of them.
+									</p>
+								)}
+								{changes.includes("write:time") && (
+									<p>
+										It can ask to add a past session, a day off or a week's targets. Nothing is
+										written until you approve it here.
+									</p>
+								)}
+								{changes.length === 1 && changes[0] === "write:timer" && (
+									<p>It can't change anything else.</p>
+								)}
+							</div>
 						</fieldset>
 						<fieldset className="flex flex-wrap items-center gap-2">
 							<legend className={cn(LABEL, "float-left mr-1")}>On</legend>
@@ -299,6 +317,7 @@ export function AssistantsSection() {
 					</div>
 				)}
 
+				<WaitingRequests />
 				<RecentChanges />
 				<NotesLeftBehind />
 			</Panel>

@@ -1,8 +1,8 @@
 /**
  * What the Assistants section hands a person to paste into an assistant
  * (docs/mcp.md): the server's URL, carrying their timezone, the command that
- * adds it to Claude Code, and an example of when to run the timer and leave
- * notes.
+ * adds it to Claude Code, and an example of when to run the timer, leave
+ * notes and ask for a change to their hours.
  */
 import { APP_NAME } from "@/shared/config";
 import { may } from "./assistantTokens";
@@ -26,6 +26,8 @@ const TIMER_INSTRUCTIONS = `When I say I am starting work, start my ${APP_NAME} 
 
 const NOTE_INSTRUCTIONS = `When we start, read the ${APP_NAME} notes on this repository's project. When we finish a piece of work, leave one: what was done, where it stands, what comes next.`;
 
+const TIME_INSTRUCTIONS = `When I tell you about work I forgot to track, a day off or my plan for a week, ask for it in ${APP_NAME} and give me the link to approve. Never ask for anything I did not tell you to.`;
+
 /**
  * What a person could write into their assistant's own instructions, for what
  * this token may do; null for one that only reads. Only an example: they set
@@ -35,6 +37,7 @@ export function exampleInstructions(token: { scopes?: readonly string[] | null }
 	const parts: string[] = [];
 	if (may(token, "write:timer")) parts.push(TIMER_INSTRUCTIONS);
 	if (may(token, "write:notes")) parts.push(NOTE_INSTRUCTIONS);
+	if (may(token, "write:time")) parts.push(TIME_INSTRUCTIONS);
 	return parts.length > 0 ? parts.join("\n\n") : null;
 }
 

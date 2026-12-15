@@ -6,16 +6,30 @@
  * server-side (`POST /api/intelligence/inbox/{id}/dismiss`), so a dismissed
  * item stays gone across reloads and devices — the optimistic cache update
  * hides it instantly.
+ *
+ * What an assistant waits for the person to approve comes first
+ * (docs/mcp.md). It is no insight and has no dismissal: it goes once it is
+ * approved or declined on its own page, or lapses.
  */
 
-import { AlertTriangle, Inbox as InboxIcon, Lightbulb, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Bot, Inbox as InboxIcon, Lightbulb, Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import {
+	type AssistantRequest,
+	describeAsked,
+	describeWhenAsked,
+	useWaitingRequests,
+} from "@/entities/assistant-request";
 import { type InboxItem, useDismissInboxItem, useInbox } from "@/entities/intelligence";
+import { useProjects } from "@/entities/project";
 import { cn } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 
 const LABEL = "font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground";
+
+const CTA =
+	"mt-1.5 inline-block text-accent-ink text-[12.5px] font-bold hover:underline underline-offset-[3px] rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 const ICONS: Record<string, ReactNode> = {
 	pattern: <Sparkles className="w-4 h-4" />,
@@ -31,15 +45,39 @@ const SEVERITY_STYLES: Record<string, string> = {
 	low: "text-muted-foreground",
 };
 
+function RequestRow({ request }: { request: AssistantRequest }) {
+	const { data: projects } = useProjects();
+	const nameOf = (id: string) => projects?.find((p) => p.id === id)?.name ?? "a project";
+	return (
+		<li className="border-t border-border first:border-t-0 py-2.5 text-sm flex items-start gap-2.5">
+			<Bot className="w-4 h-4 mt-0.5 shrink-0 text-foreground" aria-hidden="true" />
+			<div className="flex-1 min-w-0 break-words">
+				<div className="font-bold text-foreground">
+					{request.assistant} asks to {describeAsked(request.change, nameOf)}
+				</div>
+				<div className="text-muted-foreground text-[13px] mt-0.5">
+					{describeWhenAsked(request.change)}
+				</div>
+				<Link to={`/assistant-requests/${request.id}`} className={CTA}>
+					Approve or decline →
+				</Link>
+			</div>
+		</li>
+	);
+}
+
 export function Inbox() {
 	const { data, isLoading } = useInbox();
 	const dismissItem = useDismissInboxItem();
 	const navigate = useNavigate();
 
-	const visible: InboxItem[] = data?.items ?? [];
+	const requests = useWaitingRequests().data ?? [];
 
-	if (isLoading) return null;
-	if (visible.length === 0) return null;
+	const visible: InboxItem[] = data?.items ?? [];
+	const count = requests.length + visible.length;
+
+	if (isLoading && requests.length === 0) return null;
+	if (count === 0) return null;
 
 	return (
 		<section aria-label="Inbox">
@@ -48,11 +86,14 @@ export function Inbox() {
 					<InboxIcon className="w-3.5 h-3.5 text-muted-foreground" />
 					<h2 className={LABEL}>Inbox</h2>
 					<span className="ml-auto text-xs font-medium text-muted-foreground">
-						{visible.length} {visible.length === 1 ? "item" : "items"}
+						{count} {count === 1 ? "item" : "items"}
 					</span>
 				</header>
 
 				<ul className="flex flex-col">
+					{requests.map((request) => (
+						<RequestRow key={request.id} request={request} />
+					))}
 					{visible.map((item: InboxItem) => (
 						<li
 							key={item.id}
@@ -74,7 +115,7 @@ export function Inbox() {
 										<button
 											type="button"
 											onClick={() => navigate(item.cta_href as string)}
-											className="mt-1.5 text-accent-ink text-[12.5px] font-bold hover:underline underline-offset-[3px] rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+											className={CTA}
 										>
 											{item.cta_label} →
 										</button>
