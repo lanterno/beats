@@ -73,21 +73,15 @@ registry for both doors. These problems were found, roughly worst first:
    `search_beats` and `get_week` exactly like the person's own words. That is
    the path a prompt injection would take (*Security*, below). Once
    assistants write notes (decision 2), an assistant's words join them.
-4. **Error text leaks.** `get_productivity_score` returns
-   `f"Could not compute score: {exc}"`, the exception's own text, to an
-   assistant outside LifePete. The `ValueError` branch in `mcp_server.py`
-   repeats any `ValueError` to the assistant, and pydantic's
-   `ValidationError` is one, so a model that fails to validate deep inside a
-   tool would be shown as well.
+4. *Error text leaked to the assistant: fixed 2026-12-15 (docs/mcp.md).*
 5. **Each call reads the whole history.** `get_beats` and `search_beats` load
    every finished beat the account has (`list_all_completed`) and filter in
    Python. That is affordable for Pete's few calls a turn. At 120 calls a
    minute per token, with ten tokens, it is a lot of reads one account can
    cause.
-6. **`get_beats` drops sessions without saying so.** It lists the 50 oldest
-   sessions in the range and then a total for all of them, so a question about
-   a busy month is answered from its first week or two. Its description also
-   promises tags, which it never prints.
+6. **`get_beats` cannot page.** Since 2026-12-15 it says where its 50 stop
+   and prints tags, but the rest of a busy month takes another call with a
+   later start date, chosen by the assistant.
 7. **The limits are per instance and per token.** slowapi counts in each
    instance's memory (a decision recorded beside the limiter), so the real
    ceiling is 120 × tokens × instances. Nothing limits an account as a whole.
@@ -96,15 +90,11 @@ registry for both doors. These problems were found, roughly worst first:
    only a bearer token is not exposed to DNS rebinding, and that reasoning
    holds. Still, refusing any request that carries a browser `Origin` not on
    a list costs one line and removes the question.
-9. **`website_url` is hard-coded** to `https://lifepete.com`, which is wrong
-   on a self-hosted instance.
+9. *`website_url` was hard-coded to lifepete.com: fixed 2026-12-15.*
 10. **The person cannot see what was read.** A token records the day it was
     last used, and nothing about which calls were made.
 11. **Results are prose only.** An agent that wants a number has to parse it
     out of a sentence.
-
-Items 4, 6 and 9 are small fixes, worth making before anything else
-(*Work*, step 1).
 
 ## Features
 
@@ -408,10 +398,7 @@ Each is tied to the feature that needs it. None is optional for that feature.
 
 ## Work
 
-1. **Fixes from the review**: one internal-error message and a narrow
-   argument-error type (item 4); `get_beats` pages or says what it left out,
-   and prints tags or stops promising them (item 6); `website_url` from
-   settings (item 9).
+1. *Fixes from the review, done 2026-12-15.*
 2. **Hardening the token**: proof to mint, expiry, sign out everywhere in
    Settings with *keep my assistants connected*, the operator's sign-out
    ending tokens, the back office's view, the checksum; then the

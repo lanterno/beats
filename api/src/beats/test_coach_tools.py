@@ -204,6 +204,46 @@ class TestToolsDispatch:
         assert default.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h"
         assert monday.splitlines()[0] == "2026-10-19 07:00 | Alpha | 1h"
 
+    async def test_get_beats_says_what_it_left_out_and_prints_tags(self):
+        """Sixty sessions in range: fifty are listed, the total counts all
+        sixty, and the answer says where the list stopped, so a busy month
+        is not read as its first fortnight. Tags print beside the note."""
+        projects = [_project("p1", "Alpha")]
+        beats = [
+            _completed_beat(
+                "2026-03-01T09:00:00", 60, "p1", note="kickoff", tags=["deep", "client"]
+            )
+        ] + [
+            _completed_beat(f"2026-03-{1 + i // 2:02d}T{9 + i % 2 * 3:02d}:00:00", 60, "p1")
+            for i in range(1, 60)
+        ]
+        repos = _fake_coach_repos(projects=projects, beats=beats)
+
+        result = await tools_module.execute_tool(
+            "user-1",
+            "get_beats",
+            {"start_date": "2026-03-01", "end_date": "2026-03-31"},
+            repos=repos,
+            projects=projects,
+        )
+
+        lines = result.splitlines()
+        assert lines[0] == "2026-03-01 09:00 | Alpha | 1h [deep, client] — kickoff"
+        assert sum(" | Alpha | " in line for line in lines) == 50
+        assert "60 sessions, 60.0h total." in result
+        assert "Listed: the first 50, through 2026-03-25" in result
+
+    async def test_get_beats_refuses_a_date_it_cannot_read_by_name(self):
+        """A ToolInputError, whose text both doors may show, naming the
+        argument and repeating only what was sent."""
+        import pytest
+
+        repos = _fake_coach_repos(projects=[], beats=[])
+        with pytest.raises(tools_module.ToolInputError, match=r"start_date.*last tuesday"):
+            await tools_module.execute_tool(
+                "user-1", "get_beats", {"start_date": "last tuesday"}, repos=repos, projects=[]
+            )
+
     async def test_get_beats_empty_returns_friendly_text(self):
         repos = _fake_coach_repos(projects=[], beats=[])
         result = await tools_module.execute_tool(
@@ -242,7 +282,9 @@ class TestToolsDispatch:
         """If IntelligenceService raises (e.g. divide-by-zero on fresh
         account), the tool returns an error message instead of
         crashing the chat stream. The LLM can describe the outcome
-        to the user instead of seeing a 500."""
+        to the user instead of seeing a 500. The exception's text is not
+        in it: the MCP door shows this answer to an assistant outside
+        LifePete."""
         from beats.domain.intelligence import IntelligenceService
 
         async def boom(_self, tz):
@@ -255,8 +297,8 @@ class TestToolsDispatch:
         result = await tools_module.execute_tool(
             "user-1", "get_productivity_score", {}, repos=repos, projects=projects
         )
-        assert "Could not compute score" in result
-        assert "score broke" in result
+        assert "Could not compute the score" in result
+        assert "score broke" not in result
 
     # -- get_patterns --
 
@@ -346,7 +388,7 @@ class TestToolsDispatch:
             "user-1", "get_patterns", {}, repos=repos, projects=[acme, globex], tz=ZURICH
         )
 
-        assert "Pattern detection failed" not in result
+        assert "Could not detect patterns" not in result
         assert "Acme needs attention" in result
         assert "your contract still expects 32.0h of it this week" in result
         assert "Globex needs attention" in result

@@ -29,7 +29,7 @@ from beats.coach.repos import (
 )
 from beats.domain.contracts import round_hours
 from beats.domain.intelligence import IntelligenceService
-from beats.domain.models import GoalType, LedgerWeek, Project, ProjectKind
+from beats.domain.models import Beat, GoalType, LedgerWeek, Project, ProjectKind
 from beats.domain.utils import local_date, local_dt, normalize_tz
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,25 @@ Door = Literal["pete", "mcp"]
 the MCP server (docs/pete.md, *Pete's tools*: one set of tools, two doors)."""
 
 BOTH: frozenset[Door] = frozenset({"pete", "mcp"})
+
+
+class ToolInputError(Exception):
+    """An argument a tool cannot read, such as a date that is not
+    YYYY-MM-DD. Its message is written for the model and repeats only what
+    the model sent, so both doors may show it; any other exception's text
+    stays in the log (docs/mcp.md, *The server*)."""
+
+
+def _parse_date(tool_input: dict, key: str) -> date | None:
+    """An optional ISO date argument, or a ToolInputError naming it."""
+    value = tool_input.get(key)
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except TypeError, ValueError:
+        raise ToolInputError(f"{key} must be a date as YYYY-MM-DD, not {value!r}") from None
+
 
 Handler = Callable[["_ToolContext", dict], Awaitable[str]]
 
@@ -141,15 +160,27 @@ GET_PROJECTS = Tool(
 )
 
 
+BEATS_LISTED = 50
+"""Sessions `get_beats` lists in one answer; the total counts them all."""
+
+SEARCH_LISTED = 20
+"""Matches `search_beats` lists, newest first."""
+
+
+def _extras(beat: Beat) -> str:
+    """A session's note and tags, as `get_beats` and `search_beats` print them."""
+    tags = f" [{', '.join(beat.tags)}]" if beat.tags else ""
+    note = f" — {beat.note}" if beat.note else ""
+    return tags + note
+
+
 async def _handle_get_beats(ctx: _ToolContext, tool_input: dict) -> str:
     # The user's days, as the day context's: a session belongs to the local
     # date it started on and is listed at its local time, so the dates the
     # coach is asked about and the ones it answers with are the user's.
     today = datetime.now(ctx.tz).date()
-    start_str = tool_input.get("start_date")
-    end_str = tool_input.get("end_date")
-    start_d = date.fromisoformat(start_str) if start_str else today - timedelta(days=7)
-    end_d = date.fromisoformat(end_str) if end_str else today
+    start_d = _parse_date(tool_input, "start_date") or today - timedelta(days=7)
+    end_d = _parse_date(tool_input, "end_date") or today
 
     beats = await ctx.repos.beat.list_all_completed()
     filtered = [b for b in beats if start_d <= local_date(b.start, ctx.tz) <= end_d]
@@ -162,15 +193,24 @@ async def _handle_get_beats(ctx: _ToolContext, tool_input: dict) -> str:
 
     filtered.sort(key=lambda b: b.start)
     lines = []
-    for b in filtered[:50]:
+    for b in filtered[:BEATS_LISTED]:
         name = ctx.project_map.get(b.project_id, "?")
         dur = fmt_minutes(b.duration.total_seconds() / 60)
-        note = f" — {b.note}" if b.note else ""
         start = local_dt(b.start, ctx.tz)
-        lines.append(f"{start.date().isoformat()} {start.strftime('%H:%M')} | {name} | {dur}{note}")
+        lines.append(
+            f"{start.date().isoformat()} {start.strftime('%H:%M')} | {name} | {dur}{_extras(b)}"
+        )
 
     total_h = sum(b.duration.total_seconds() / 3600 for b in filtered)
     summary = f"\n{len(filtered)} sessions, {total_h:.1f}h total."
+    if len(filtered) > BEATS_LISTED:
+        # Said, so a question about a busy month is not answered from its
+        # first week as though that were all of it.
+        last = local_date(filtered[BEATS_LISTED - 1].start, ctx.tz).isoformat()
+        summary += (
+            f" Listed: the first {BEATS_LISTED}, through {last}; "
+            "ask from the day after for the rest."
+        )
     return ("\n".join(lines) + summary) if lines else "No sessions found."
 
 
@@ -211,8 +251,10 @@ async def _handle_get_productivity_score(ctx: _ToolContext, _tool_input: dict) -
             f"  Goals: {c['goals']}\n"
             f"  Quality: {c['quality']}"
         )
-    except Exception as exc:  # noqa: BLE001
-        return f"Could not compute score: {exc}"
+    except Exception:
+        # The exception's text is for the log, not for a model on either door.
+        logger.exception("get_productivity_score failed")
+        return "Could not compute the score just now."
 
 
 GET_PRODUCTIVITY_SCORE = Tool(
@@ -238,8 +280,9 @@ async def _handle_get_patterns(ctx: _ToolContext, _tool_input: dict) -> str:
         for p in patterns[:10]:
             lines.append(f"**{p.title}** ({p.type})\n  {p.body}")
         return "\n\n".join(lines)
-    except Exception as exc:  # noqa: BLE001
-        return f"Pattern detection failed: {exc}"
+    except Exception:
+        logger.exception("get_patterns failed")
+        return "Could not detect patterns just now."
 
 
 GET_PATTERNS = Tool(
@@ -267,12 +310,15 @@ async def _handle_search_beats(ctx: _ToolContext, tool_input: dict) -> str:
     ]
     matched.sort(key=lambda b: b.start, reverse=True)
     lines = []
-    for b in matched[:20]:
+    for b in matched[:SEARCH_LISTED]:
         name = ctx.project_map.get(b.project_id, "?")
         dur = fmt_minutes(b.duration.total_seconds() / 60)
-        note = f" — {b.note}" if b.note else ""
-        lines.append(f"{local_date(b.start, ctx.tz).isoformat()} | {name} | {dur}{note}")
-    return "\n".join(lines) if lines else f"No sessions matching '{query}'."
+        lines.append(f"{local_date(b.start, ctx.tz).isoformat()} | {name} | {dur}{_extras(b)}")
+    if not lines:
+        return f"No sessions matching '{query}'."
+    if len(matched) > SEARCH_LISTED:
+        lines.append(f"\n{len(matched)} sessions match; listed: the newest {SEARCH_LISTED}.")
+    return "\n".join(lines)
 
 
 SEARCH_BEATS = Tool(

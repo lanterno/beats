@@ -35,7 +35,8 @@ from beats.api.errors import envelope
 from beats.api.routers.auth import limiter
 from beats.auth.mcp_tokens import MCP_PATH
 from beats.brand import APP_NAME, ASSISTANT_NAME
-from beats.coach.tools import execute_tool, tools_for
+from beats.coach.tools import ToolInputError, execute_tool, tools_for
+from beats.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -98,9 +99,10 @@ async def _call_tool(ctx: Any, params: types.CallToolRequestParams) -> types.Cal
     user_id, tz = _caller(ctx)
     try:
         text = await execute_tool(user_id, params.name, params.arguments or {}, tz=tz, door="mcp")
-    except ValueError as exc:
+    except ToolInputError as exc:
         # An argument the tool could not read, such as a date that is not
-        # YYYY-MM-DD: said to the assistant, which can ask again.
+        # YYYY-MM-DD: said to the assistant, which can ask again. Only this
+        # type's text is shown; any other exception's stays in the log.
         return types.CallToolResult(content=[types.TextContent(text=str(exc))], is_error=True)
     except Exception:
         logger.exception("MCP tool %s failed", params.name)
@@ -116,7 +118,9 @@ def build_server() -> Server[Any]:
         APP_NAME,
         version=_version(),
         instructions=INSTRUCTIONS,
-        website_url="https://lifepete.com",
+        # The web app this deployment serves, which is lifepete.com only on
+        # lifepete.com: a self-hosted instance names its own.
+        website_url=settings.webauthn_origin,
         on_list_tools=_list_tools,
         on_call_tool=_call_tool,
     )

@@ -187,7 +187,8 @@ class TestHandleChatTurn:
         """A tool that raises an exception must NOT 500 the chat
         stream — chat.py catches and surfaces "Error: ..." in the
         tool_result so the LLM can recover and the user sees the
-        failure."""
+        failure. The exception's own text stays in the log: it is shown
+        in the chat, and it is no message written for anyone."""
 
         async def failing_execute(*_args, **_kwargs):
             raise RuntimeError("tool blew up")
@@ -205,7 +206,8 @@ class TestHandleChatTurn:
         )
 
         tool_result = next(ev for ev in events if ev["type"] == "tool_result")
-        assert "Error: tool blew up" in tool_result["result"]
+        assert tool_result["result"].startswith("Error:")
+        assert "tool blew up" not in tool_result["result"]
 
     async def test_tool_result_truncated_in_sse_event_only(self, patch_complete, monkeypatch):
         """The SSE event truncates the tool result to

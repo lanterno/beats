@@ -89,9 +89,15 @@ lifespan in `server.py`. The SDK serves both protocol generations: the
   read-only, run by the same `execute_tool` as the chat loop with
   `door="mcp"`. A tool the door does not offer is a protocol error
   (`INVALID_PARAMS`). An argument a tool cannot read, such as a date that is
-  not `YYYY-MM-DD`, is a tool result with `isError`, so the assistant can ask
+  not `YYYY-MM-DD`, raises `ToolInputError`, whose message repeats only what
+  was sent: it becomes a tool result with `isError`, so the assistant can ask
   again. Any other failure is logged and answered "LifePete could not answer
-  that just now."
+  that just now", and a tool that catches its own failure (the score, the
+  patterns) answers in a fixed sentence too: an exception's text is never
+  shown to an assistant, Pete included.
+- **Lists say where they stop.** `get_beats` lists 50 sessions and
+  `search_beats` 20; past that, the answer says how many there were and
+  where the list ended, so a busy month is not read as its first fortnight.
 - **Rate-limited per token**, 120 calls a minute: claude.ai calls from
   Anthropic's cloud, where many people's assistants share addresses.
 - **No DNS-rebinding check.** That check guards a server on a person's own

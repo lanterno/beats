@@ -29,7 +29,7 @@ from anthropic.types import TextBlock, ToolUseBlock
 from beats.coach.context import UTC_TZ, build_coach_messages
 from beats.coach.gateway import complete
 from beats.coach.repos import COACH_CONVERSATIONS_COLLECTION, build_repos
-from beats.coach.tools import TOOL_SCHEMAS, execute_tool
+from beats.coach.tools import TOOL_SCHEMAS, ToolInputError, execute_tool
 from beats.infrastructure.database import Database
 
 logger = logging.getLogger(__name__)
@@ -192,8 +192,12 @@ async def handle_chat_turn(
                 result_text = await execute_tool(
                     user_id, tb["name"], tb["input"], repos=repos, projects=projects, tz=tz
                 )
-            except Exception as exc:  # noqa: BLE001
+            except ToolInputError as exc:
                 result_text = f"Error: {exc}"
+            except Exception:
+                # Shown in the chat's tool result too, so the text stays in the log.
+                logger.exception("Coach tool %s failed", tb["name"])
+                result_text = "Error: the tool could not answer just now."
 
             yield {
                 "type": "tool_result",
