@@ -14,7 +14,24 @@ import {
 	logout,
 	subscribeToAuth,
 } from "@/features/auth";
-import { provideSession } from "@/shared/session";
+import { provideSession, sessionAccountId } from "@/shared/session";
+import { queryClient } from "./providers";
+
+/**
+ * Empties the query cache when another account signs in. Signing out does not
+ * load the page again, so without this the next person in the tab would be shown
+ * what the last one had on screen. Not at the sign-out: the page being left
+ * would ask for it all again, with no session.
+ */
+function keepAccountsApart(): void {
+	let last: string | null = null;
+	subscribeToAuth(() => {
+		const account = sessionAccountId();
+		if (account === null || account === last) return;
+		if (last !== null) queryClient.clear();
+		last = account;
+	});
+}
 
 export function wireSession(): void {
 	provideSession({
@@ -30,4 +47,5 @@ export function wireSession(): void {
 				.catch(() => {})
 				.finally(clearSessionToken),
 	});
+	keepAccountsApart();
 }

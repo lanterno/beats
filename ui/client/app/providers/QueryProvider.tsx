@@ -5,7 +5,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-const queryClient = new QueryClient({
+export const queryClient = new QueryClient({
 	defaultOptions: {
 		queries: {
 			// Data is considered fresh for 30 seconds
@@ -31,7 +31,3 @@ interface QueryProviderProps {
 export function QueryProvider({ children }: QueryProviderProps) {
 	return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
-/**
- * Export the query client for use in components that need direct access
- * (e.g., for cache invalidation after mutations)
- */
