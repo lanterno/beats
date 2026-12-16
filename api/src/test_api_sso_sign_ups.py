@@ -12,10 +12,12 @@ import pytest
 from api_helpers import arriving_from, signed_in
 from beats import platform_controls
 from beats.api.mail import get_mail
+from beats.auth.github import GITHUB
 from beats.auth.oidc import GOOGLE, OIDCRegistry
 from beats.auth.signup_networks import key_for
 from beats.auth.sso_accounts import SSOAccountService
 from beats.settings import settings
+from fake_github import CALLBACK, FakeGitHub
 from fake_idp import REDIRECT_URI, FakeIdP
 
 # An address Google's word is enough for, and one it is not.
@@ -176,6 +178,61 @@ class TestTheQuestion:
             assert _refused(answer(client, closed)) == (403, "SSO_SIGNUP_CLOSED")
         assert outbox.sent == []
         assert _claim(client, closed, signed_in(_account(mongo))).status_code == 204
+
+
+class TestThroughGitHub:
+    """Which gives no ID token (`beats/auth/github.py`). What it says of somebody is
+    `beats/test_github_sign_in.py`'s."""
+
+    @pytest.fixture
+    def github(self, client, google) -> FakeGitHub:
+        from beats.api.ways_in import get_oidc_registry
+
+        github = FakeGitHub()
+        registry = OIDCRegistry([google, github.provider(allow_signup=True)])
+        client.app.dependency_overrides[get_oidc_registry] = lambda: registry
+        return github
+
+    def _arrive(self, client, github):
+        started = client.post("/api/auth/sso/github/start", json={"own_callback": True}).json()
+        code = github.issue_code(started["authorize_url"])
+        came_back = {"provider": "github", "iss": GITHUB}
+        finish = {"code": code, "state": started["state"], "can_ask": True, "came_back": came_back}
+        return client.post("/api/auth/sso/complete", json=finish)
+
+    def test_an_account_is_made_and_signs_in_after_a_new_username(
+        self, client, mongo, github, outbox
+    ):
+        asked = self._arrive(client, github).json()["first_time"]
+        assert (asked["provider_name"], asked["email"], asked["address"]) == (
+            "GitHub",
+            OTHER,
+            "code",
+        )
+        assert {one["redirect_uri"] for one in github.asked} == {CALLBACK}
+        confirmed = _mailed(client, outbox, asked)
+        assert _me(client, _create(client, asked, **confirmed))["email"] == OTHER
+
+        github.user["login"] = "ana-of-old"
+        assert self._arrive(client, github).json()["token"]
+        assert _made_by_a_provider(mongo) == 1
+
+    def test_comes_back_to_its_own_callback_whatever_is_asked(self, client, github):
+        """Where it left out its `iss`, the shared one would let another provider be
+        handed its codes."""
+        started = client.post("/api/auth/sso/github/start").json()
+        code = github.issue_code(started["authorize_url"])
+        assert github.asked[-1]["redirect_uri"] == CALLBACK
+        finish = {"code": code, "state": started["state"], "can_ask": True}
+        refused = client.post("/api/auth/sso/complete", json=finish)
+        assert _refused(refused) == (400, "SSO_REJECTED")
+        assert code in github.codes  # never sent on
+
+    def test_who_has_not_confirmed_an_address_there_is_told_to(self, client, github):
+        github.refuses = "unverified_user_email"
+        refused = self._arrive(client, github)
+        assert _refused(refused) == (400, "SSO_REJECTED")
+        assert "confirmed your email address there" in refused.json()["detail"]
 
 
 class TestAnAccountOfTheirOwn:

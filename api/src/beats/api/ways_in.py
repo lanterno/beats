@@ -12,7 +12,8 @@ from pydantic import BaseModel
 
 from beats.api.mail import EmailDoorDep, MailDep
 from beats.api.notices import Notices
-from beats.auth.oidc import OIDCRegistry
+from beats.auth.github import GITHUB, GitHubSignIn
+from beats.auth.oidc import OIDCProvider, OIDCRegistry
 from beats.domain.models import WayInAct
 from beats.domain.ways_in import (
     AccountWays,
@@ -29,7 +30,12 @@ from beats.settings import settings
 
 # Shared process-wide, so each provider's discovery document and keys are
 # fetched once. Makes no network call until a sign-in starts.
-_registry = OIDCRegistry.from_settings(settings.oidc_providers)
+_registry = OIDCRegistry(
+    [
+        GitHubSignIn(config) if config.issuer == GITHUB else OIDCProvider(config)
+        for config in settings.oidc_providers
+    ]
+)
 
 
 def get_oidc_registry() -> OIDCRegistry:

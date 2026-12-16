@@ -3,8 +3,8 @@
 Two independent ways in, deliberately kept separate:
 
 - `webauthn` / `session` — beats' own passkey login and JWT sessions.
-- `oidc` / `sso_accounts` — the optional single sign-on door, through any
-  OpenID Connect provider configured in `OIDC_PROVIDERS`.
+- `oidc` / `github` / `sso_accounts` — the optional single sign-on door, through
+  any OpenID Connect provider, or GitHub, configured in `OIDC_PROVIDERS`.
 
 Nothing in the first group imports the second. With no provider configured,
 the SSO modules are inert.

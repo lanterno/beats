@@ -49,7 +49,7 @@ def _keys(listed: str) -> list[str]:
 
 
 class OIDCProviderSettings(BaseModel):
-    """One OpenID Connect provider people can sign in with."""
+    """One provider people can sign in with: by OpenID Connect, or GitHub."""
 
     # Same reason as Settings below: a bad provider entry must not print the
     # client secret it was read from.
@@ -239,7 +239,8 @@ class Settings(BaseSettings):
     # Beats keeps its own email + passkey login exactly as it is. Each entry
     # here adds a "Continue with <name>" button for one OIDC provider —
     # Google, Microsoft, Keycloak, Authentik, anything that publishes
-    # `/.well-known/openid-configuration`. Empty (the default) means no
+    # `/.well-known/openid-configuration`, and GitHub, which is read another way
+    # (`auth/github.py`). Empty (the default) means no
     # buttons and /api/auth/sso/* answering that nothing is configured.
     #
     # Set as JSON, e.g.

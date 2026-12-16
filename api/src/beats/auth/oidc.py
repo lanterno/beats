@@ -51,17 +51,18 @@ LEEWAY_SECONDS = 60
 
 GOOGLE = "https://accounts.google.com"
 
-# What a token endpoint says of our client id or secret, rather than of the code
-# (RFC 6749 §5.2).
-_OUR_FAULT = frozenset({"invalid_client", "unauthorized_client"})
-
 
 class OIDCError(Exception):
     """Base for sign-in failures."""
 
 
 class OIDCRejected(OIDCError):
-    """A verdict: the code or the token is not good. Start the sign-in again."""
+    """A verdict: the code or the token is not good. Start the sign-in again, unless
+    `tell` has something else for the person to do first."""
+
+    def __init__(self, message: str, tell: str | None = None) -> None:
+        super().__init__(message)
+        self.tell = tell
 
 
 class OIDCUnavailable(OIDCError):
@@ -124,6 +125,14 @@ class OIDCProvider:
     One instance per provider is shared process-wide (see `OIDCRegistry`), so
     the discovery document and keys are fetched once and refreshed on a TTL.
     """
+
+    # What the token endpoint says of our client id or secret, rather than of the code
+    # (RFC 6749 §5.2).
+    our_fault = frozenset({"invalid_client", "unauthorized_client"})
+
+    # Whether it is never sent to the callback that providers share, also for a web app
+    # from before there were others.
+    own_callback_only = False
 
     def __init__(
         self,
@@ -246,7 +255,9 @@ class OIDCProvider:
     async def redeem(
         self, *, code: str, code_verifier: str, redirect_uri: str, nonce: str
     ) -> OIDCIdentity:
-        id_token = await self._exchange(code, code_verifier, redirect_uri)
+        id_token = (await self._exchange(code, code_verifier, redirect_uri)).get("id_token")
+        if not isinstance(id_token, str) or not id_token:
+            raise OIDCUnavailable(f"{self.id}: token response has no id_token (is openid a scope?)")
         claims = await self._verify_id_token(id_token, nonce)
         return OIDCIdentity(
             provider=self.id,
@@ -259,7 +270,7 @@ class OIDCProvider:
             managed=self.config.issuer == GOOGLE and bool(claims.get("hd")),
         )
 
-    async def _exchange(self, code: str, code_verifier: str, redirect_uri: str) -> str:
+    async def _exchange(self, code: str, code_verifier: str, redirect_uri: str) -> dict[str, Any]:
         meta = await self.metadata()
         form = {
             "grant_type": "authorization_code",
@@ -290,21 +301,25 @@ class OIDCProvider:
         except httpx.HTTPError as e:
             raise OIDCUnavailable(f"{self.id}: token endpoint: {e}") from e
 
-        if response.status_code in (400, 401):
-            # invalid_grant (a used, expired or foreign code) and friends.
-            error = _error_of(response)
-            if error in _OUR_FAULT:
-                # Nobody gets in this way until the configuration is put right.
-                logger.error("SSO_CLIENT_REFUSED provider=%s error=%s", self.id, error)
-                raise OIDCUnavailable(f"{self.id} refused this deployment's client ({error})")
-            logger.info("%s refused the code: %s", self.id, error)
-            raise OIDCRejected(f"{self.id} refused the sign-in code ({error})")
+        given = _fields_of(response)
+        # GitHub refuses with a 200.
+        if response.status_code in (400, 401) or (
+            response.status_code == 200 and given.get("error")
+        ):
+            raise self._refusal(str(given.get("error") or f"HTTP {response.status_code}"))
         if response.status_code != 200:
             raise OIDCUnavailable(f"{self.id}: token endpoint returned {response.status_code}")
-        id_token = _fields_of(response).get("id_token")
-        if not isinstance(id_token, str) or not id_token:
-            raise OIDCUnavailable(f"{self.id}: token response has no id_token (is openid a scope?)")
-        return id_token
+        return given
+
+    def _refusal(self, error: str) -> OIDCError:
+        """What to make of a code that was refused: invalid_grant (a used, expired or
+        foreign one) and friends."""
+        if error in self.our_fault:
+            # Nobody gets in this way until the configuration is put right.
+            logger.error("SSO_CLIENT_REFUSED provider=%s error=%s", self.id, error)
+            return OIDCUnavailable(f"{self.id} refused this deployment's client ({error})")
+        logger.info("%s refused the code: %s", self.id, error)
+        return OIDCRejected(f"{self.id} refused the sign-in code ({error})")
 
     async def _verify_id_token(self, id_token: str, nonce: str) -> dict[str, Any]:
         try:
@@ -378,19 +393,11 @@ def _fields_of(response: httpx.Response) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
-def _error_of(response: httpx.Response) -> str:
-    return str(_fields_of(response).get("error") or f"HTTP {response.status_code}")
-
-
 class OIDCRegistry:
     """The configured providers, by id, in the order they were configured."""
 
     def __init__(self, providers: list[OIDCProvider]):
         self._providers = {p.id: p for p in providers}
-
-    @classmethod
-    def from_settings(cls, configs: list[OIDCProviderSettings]) -> OIDCRegistry:
-        return cls([OIDCProvider(c) for c in configs])
 
     def get(self, provider_id: str) -> OIDCProvider | None:
         return self._providers.get(provider_id)

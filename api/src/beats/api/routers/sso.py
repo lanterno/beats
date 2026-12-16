@@ -201,7 +201,7 @@ async def start_flow(
 ) -> SSOStartResponse:
     """Keep a new flow and return where to send the browser. `own_callback` is
     whether the web app has one for each provider."""
-    own = own_callback and bool(provider.config.redirect_uri)
+    own = bool(provider.config.redirect_uri) and (own_callback or provider.own_callback_only)
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     verifier, challenge = new_pkce_pair()
@@ -330,7 +330,7 @@ async def complete(
         raise sso_error(
             status.HTTP_400_BAD_REQUEST,
             "SSO_REJECTED",
-            f"{provider.name} didn't confirm this sign-in. Start again.",
+            e.tell or f"{provider.name} didn't confirm this sign-in. Start again.",
         ) from e
     except OIDCUnavailable as e:
         raise unavailable(provider, e) from e
