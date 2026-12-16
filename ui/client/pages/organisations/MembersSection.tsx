@@ -28,6 +28,7 @@ import { formatDate } from "@/shared/lib";
 import { Chip, useConfirm } from "@/shared/ui";
 import { QueryBody, Section } from "./Section";
 import { LIST, REMOVE, ROW, SELECT } from "./styles";
+import { Unconfirmed } from "./Unconfirmed";
 
 const ROLES: OrgRole[] = ["member", "viewer", "manager", "admin", "owner"];
 
@@ -112,6 +113,7 @@ export function MembersSection({
 										<p className="text-muted-foreground truncate">
 											{member.email} · since {formatDate(member.joinedAt)}
 										</p>
+										{member.emailConfirmed === false && <Unconfirmed />}
 									</div>
 									{readOnly ? (
 										<Chip className="shrink-0">{ROLE_LABELS[member.role]}</Chip>

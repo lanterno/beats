@@ -14,6 +14,7 @@ const { state, idle } = vi.hoisted(() => ({
 	state: {
 		invitations: [] as unknown[],
 		memberships: [] as unknown[],
+		account: {} as object,
 	},
 	idle: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
 }));
@@ -29,6 +30,10 @@ vi.mock("@/entities/organisation", async () => {
 		useCreateOrganisation: idle,
 	};
 });
+
+vi.mock("@/features/auth", () => ({
+	addressesQuery: () => ({ queryKey: ["account"], queryFn: () => state.account }),
+}));
 
 const ACME: Membership = {
 	userId: "u-me",
@@ -77,6 +82,22 @@ function renderPage() {
 afterEach(cleanup);
 
 describe("Organisations", () => {
+	it("says of an address not confirmed that an invitation to it is not shown", async () => {
+		state.invitations = [];
+		state.memberships = [KITE];
+		const address = { address: "ana@home.test", proved_at: null };
+		state.account = { sendsMail: true, addresses: [address] };
+		renderPage();
+		expect(await screen.findByText(/An invitation sent to ana@home\.test/)).toBeVisible();
+
+		cleanup();
+		// Where no mail is sent, none can be confirmed and none is asked for.
+		state.account = { sendsMail: false, addresses: [address] };
+		renderPage();
+		await screen.findByText("Kite Studio");
+		expect(screen.queryByText(/ana@home\.test/)).not.toBeInTheDocument();
+	});
+
 	it("names a waiting invitation and the link it needs, and an organisation left", () => {
 		state.invitations = [INVITATION];
 		state.memberships = [KITE, ACME];

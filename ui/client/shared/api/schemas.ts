@@ -858,6 +858,8 @@ export const ApiMemberSchema = z.object({
 	user_id: z.string(),
 	name: z.string(),
 	email: z.string(),
+	// An API from before 2026-12-16 doesn't say; null where it can't be known.
+	email_confirmed: z.boolean().nullable().optional(),
 	role: OrgRoleSchema,
 	joined_at: z.string(),
 	left_at: z.string().nullable().optional(),
@@ -912,6 +914,8 @@ export const ApiJoinRequestSchema = z.object({
 	user_id: z.string(),
 	name: z.string(),
 	email: z.string(),
+	// An API from before 2026-12-16 doesn't say; null where it can't be known.
+	email_confirmed: z.boolean().nullable().optional(),
 	role: OrgRoleSchema,
 	requested_at: z.string(),
 });

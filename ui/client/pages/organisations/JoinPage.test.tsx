@@ -28,6 +28,13 @@ vi.mock("@/entities/organisation", async () => {
 	};
 });
 
+vi.mock("@/features/auth", () => ({
+	addressesQuery: () => ({
+		queryKey: ["account"],
+		queryFn: () => ({ sendsMail: true, addresses: [] }),
+	}),
+}));
+
 const PREVIEW: InvitePreview = {
 	organisation: { id: "o1", name: "Acme" },
 	role: "member",
@@ -57,12 +64,13 @@ describe("JoinPage", () => {
 		expect(screen.getByRole("alert")).toHaveTextContent("This invite is no longer valid.");
 	});
 
-	it("says an unknown invite is not for this account", () => {
+	it("says an unknown invite is not for this account, and what to do about it", async () => {
 		state.preview = { data: undefined, error: new ApiError(404, "Not found") };
 		renderPage();
 		expect(screen.getByRole("alert")).toHaveTextContent(
 			"This invite isn't for this account, or doesn't exist.",
 		);
+		expect(await screen.findByText(/another address of yours/)).toBeVisible();
 	});
 
 	it("offers Join on a live invite", () => {

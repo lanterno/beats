@@ -6,6 +6,7 @@
  * 410 for one that was real and has closed.
  */
 
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -16,13 +17,18 @@ import {
 	useInvitePreview,
 	useJoinOrganisation,
 } from "@/entities/organisation";
+import { addressesQuery } from "@/features/auth";
 import { ApiError, describeError } from "@/shared/api";
 import { Button, Panel } from "@/shared/ui";
 import { LEAD, LINKISH, TITLE } from "./styles";
 
+function isNotForThem(err: unknown): boolean {
+	return err instanceof ApiError && err.statusCode === 404;
+}
+
 function failure(err: unknown): string {
 	if (err instanceof ApiError && err.statusCode === 410) return "This invite is no longer valid.";
-	if (err instanceof ApiError && err.statusCode === 404) {
+	if (isNotForThem(err)) {
 		return "This invite isn't for this account, or doesn't exist.";
 	}
 	return describeError(err, "The invite could not be read.");
@@ -62,6 +68,8 @@ export default function JoinPage() {
 	};
 
 	const invite = preview.data;
+	const notForThem = isNotForThem(preview.error);
+	const sendsMail = useQuery(addressesQuery()).data?.sendsMail;
 	const role = invite ? ROLE_LABELS[invite.role].toLowerCase() : "";
 
 	return (
@@ -71,6 +79,15 @@ export default function JoinPage() {
 					<p className="font-heading text-lg font-extrabold text-foreground">
 						{failure(preview.error)}
 					</p>
+					{notForThem && sendsMail && (
+						<p className={`${LEAD} mt-2`}>
+							If it was sent to another address of yours, add that one in{" "}
+							<Link to="/settings?tab=security" className={LINKISH}>
+								Security settings
+							</Link>{" "}
+							and open the link again.
+						</p>
+					)}
 					<Link to="/organisations" className={`${LINKISH} mt-3 inline-block`}>
 						Your organisations
 					</Link>

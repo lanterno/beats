@@ -96,6 +96,7 @@ export function toMember(api: ApiMember): Member {
 		userId: api.user_id,
 		name: api.name,
 		email: api.email,
+		emailConfirmed: api.email_confirmed ?? undefined,
 		role: api.role,
 		joinedAt: api.joined_at,
 		leftAt: api.left_at ?? undefined,
@@ -155,6 +156,7 @@ export function toJoinRequest(api: ApiJoinRequest): JoinRequest {
 		userId: api.user_id,
 		name: api.name,
 		email: api.email,
+		emailConfirmed: api.email_confirmed ?? undefined,
 		role: api.role,
 		requestedAt: api.requested_at,
 	};

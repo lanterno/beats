@@ -15,6 +15,7 @@ import { formatDate } from "@/shared/lib";
 import { Button, Chip, useConfirm } from "@/shared/ui";
 import { QueryBody, Section } from "./Section";
 import { LIST, ROW } from "./styles";
+import { Unconfirmed } from "./Unconfirmed";
 
 export function JoinRequestsSection({ organisationId }: { organisationId: string }) {
 	const requests = useJoinRequests(organisationId);
@@ -58,14 +59,15 @@ export function JoinRequestsSection({ organisationId }: { organisationId: string
 				{(rows) => (
 					<ul className={LIST}>
 						{rows.map((request) => (
-							<li key={request.id} className={ROW}>
-								<div className="min-w-0 flex-1">
+							<li key={request.id} className={`${ROW} flex-wrap`}>
+								<div className="min-w-0 basis-full">
 									<p className="font-bold text-foreground truncate">{request.name}</p>
 									<p className="text-muted-foreground truncate">
 										{request.email} · asked {formatDate(request.requestedAt)}
 									</p>
+									{request.emailConfirmed === false && <Unconfirmed />}
 								</div>
-								<Chip tone={request.role === "member" ? "wait" : "warn"}>
+								<Chip tone={request.role === "member" ? "wait" : "warn"} className="mr-auto">
 									{ROLE_LABELS[request.role]}
 								</Chip>
 								<Button

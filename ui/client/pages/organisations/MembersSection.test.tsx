@@ -47,6 +47,20 @@ function renderSection(myRole: OrgRole, userId = "u-me") {
 afterEach(cleanup);
 
 describe("MembersSection", () => {
+	it("marks an address somebody could have made up, and not one it can't know of", () => {
+		state.members = [
+			{ ...member("u1", "Ana", "member"), emailConfirmed: false },
+			{ ...member("u2", "Bo", "member"), emailConfirmed: true },
+			member("u3", "Cy", "member"),
+		];
+		renderSection("admin");
+		const marked = screen
+			.getAllByRole("listitem")
+			.filter((row) => row.textContent?.includes("Address not confirmed"));
+		expect(marked).toHaveLength(1);
+		expect(marked[0]).toHaveTextContent("ana@acme.test");
+	});
+
 	it("offers an admin no Owner role and no control over an owner's row", () => {
 		state.members = [
 			member("u-me", "Admin", "admin"),

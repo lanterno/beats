@@ -14,6 +14,7 @@
  * list, so a card never offers what the page would not show.
  */
 
+import { useQuery } from "@tanstack/react-query";
 import { Building2, Eye, Mail, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -27,13 +28,14 @@ import {
 	useInvitations,
 	useMemberships,
 } from "@/entities/organisation";
+import { addressesQuery } from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { formatDate } from "@/shared/lib";
 import { Button, Chip, Dialog, Panel } from "@/shared/ui";
 import { tabsFor } from "./Organisation";
 import { OrganisationForm } from "./OrganisationForm";
 import { Section } from "./Section";
-import { LEAD, LIST, PAGE, PAGE_TITLE, PAGEBAR, ROW } from "./styles";
+import { LEAD, LINKISH, LIST, PAGE, PAGE_TITLE, PAGEBAR, ROW } from "./styles";
 
 const WHY: Record<MembershipEnd, string> = {
 	left: "you left",
@@ -102,6 +104,9 @@ export default function Organisations() {
 	const active = (memberships.data ?? []).filter((m) => !m.leftAt);
 	const left = (memberships.data ?? []).filter((m) => m.leftAt);
 	const pending = invitations.data ?? [];
+	// Said of the address and never of an invitation: that one waits is for who reads its mail.
+	const account = useQuery(addressesQuery()).data;
+	const unconfirmed = account?.sendsMail && account.addresses?.find((one) => !one.proved_at);
 
 	const saveNew = async (input: OrganisationInput) => {
 		const membership: Membership = await create.mutateAsync(input);
@@ -159,6 +164,16 @@ export default function Organisations() {
 						invited you.
 					</p>
 				</Section>
+			)}
+
+			{unconfirmed && (
+				<p className={`${LEAD} px-2 break-words`}>
+					An invitation sent to {unconfirmed.address} is shown here once you have{" "}
+					<Link to="/settings?tab=security" className={LINKISH}>
+						confirmed the address
+					</Link>
+					.
+				</p>
 			)}
 
 			<Section label="Your organisations" icon={Building2} bodyClassName="p-5">

@@ -58,6 +58,8 @@ export interface Member {
 	userId: string;
 	name: string;
 	email: string;
+	/** Whether the address is known to be theirs. Undefined where nobody can say. */
+	emailConfirmed?: boolean;
 	role: OrgRole;
 	joinedAt: string;
 	leftAt?: string;
@@ -117,6 +119,8 @@ export interface JoinRequest {
 	userId: string;
 	name: string;
 	email: string;
+	/** Whether the address is known to be theirs. Undefined where nobody can say. */
+	emailConfirmed?: boolean;
 	/** What approving grants: the invite's role. */
 	role: OrgRole;
 	requestedAt: string;
