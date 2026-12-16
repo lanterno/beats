@@ -17,7 +17,7 @@ export async function downloadFile(path: string, filename: string): Promise<void
 	const res = await fetch(`${config.apiBaseUrl}${path}`, {
 		headers: token ? { Authorization: `Bearer ${token}` } : {},
 	});
-	if (!res.ok) throw await apiErrorFrom(res);
+	if (!res.ok) throw await apiErrorFrom(res, token);
 	const blob = await res.blob();
 	const a = document.createElement("a");
 	a.href = URL.createObjectURL(blob);

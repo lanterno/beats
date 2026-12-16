@@ -21,6 +21,11 @@ export interface SessionPort {
 	getUserKey(): string | null;
 	/** Notify on any change to the above. Returns the unsubscribe. */
 	subscribe(onChange: () => void): () => void;
+	/**
+	 * Whether another token for the same account stands where the server refused this
+	 * one: this tab has changed it since, or another tab has, whose token is taken up.
+	 */
+	replaced?(refused: string): boolean;
 	/** Drop local session state — the server has already rejected us. */
 	clear(): void;
 	/** Tell the server first, then drop local state. Never rejects. */
@@ -65,6 +70,10 @@ export function accountIdOf(token: string | null): string | null {
 	} catch {
 		return null;
 	}
+}
+
+export function tokenReplaced(refused: string): boolean {
+	return port.replaced?.(refused) ?? false;
 }
 
 export function endSession(): void {

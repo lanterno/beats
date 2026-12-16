@@ -61,9 +61,11 @@ export type { UserInfo as UserState } from "./stores/authStore";
 // Store
 export {
 	clearSessionToken,
+	dropSessionToken,
 	getAuthUserKey,
 	getSessionToken,
 	initializeAuth,
+	replacedToken,
 	setSessionToken,
 	setUser,
 	subscribeToAuth,

@@ -9,9 +9,11 @@
 
 import {
 	clearSessionToken,
+	dropSessionToken,
 	getAuthUserKey,
 	getSessionToken,
 	logout,
+	replacedToken,
 	subscribeToAuth,
 } from "@/features/auth";
 import { provideSession, sessionAccountId } from "@/shared/session";
@@ -38,7 +40,8 @@ export function wireSession(): void {
 		getToken: getSessionToken,
 		getUserKey: getAuthUserKey,
 		subscribe: subscribeToAuth,
-		clear: clearSessionToken,
+		replaced: replacedToken,
+		clear: dropSessionToken,
 		// The server call is best-effort: a failed revoke must not strand the
 		// user in a session they asked to leave, so the local clear runs either
 		// way and the caller is never handed a rejection.

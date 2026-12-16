@@ -4,7 +4,7 @@
  * Mirrors the backend's exception handling pattern.
  */
 
-import { endSession, sessionAccountId, sessionToken } from "@/shared/session";
+import { endSession, sessionAccountId, sessionToken, tokenReplaced } from "@/shared/session";
 import { config } from "../config";
 import {
 	countPending,
@@ -155,19 +155,38 @@ function getReadHeaders(): Record<string, string> {
 	return headers;
 }
 
+/** The call whose answer holds this browser's next token, while there is one (`postForToken`). */
+let swap: Promise<unknown> | null = null;
+
+/**
+ * Whether a token that the API refused was only an old one, with another in its place.
+ * A call that brings the next one ends the old before it answers, so that is waited
+ * for; `waits` is false for that call itself.
+ */
+async function isOld(refused: string | null, waits: boolean): Promise<boolean> {
+	if (!refused) return false;
+	if (waits) await swap;
+	return tokenReplaced(refused);
+}
+
 /**
  * The ApiError a non-ok response stands for, read off the envelope
  * (`{detail, code, fields?}`). A 401 also ends the session and sends the
  * browser home, whoever made the call: an expired token is the same on
- * every route. A 403 ACCOUNT_SUSPENDED instead shows the suspension notice
- * (shared/lib/suspension.ts) — the session ends there too, but the person
- * is told why rather than finding themselves signed out into a loop.
+ * every route, but not where it has been replaced since it was `sent`. A 403
+ * ACCOUNT_SUSPENDED instead shows the suspension notice (shared/lib/suspension.ts):
+ * the session ends there too, but the person is told why rather than finding
+ * themselves signed out into a loop.
  */
-export async function apiErrorFrom(response: Response): Promise<ApiError> {
+export async function apiErrorFrom(
+	response: Response,
+	sent: string | null = null,
+	waits = true,
+): Promise<ApiError> {
 	const errorBody = await response.json().catch(() => ({}));
 
 	// Handle expired/invalid session tokens
-	if (response.status === 401) {
+	if (response.status === 401 && !(await isOld(sent, waits))) {
 		endSession();
 		window.location.replace("/");
 	}
@@ -193,20 +212,30 @@ export async function apiErrorFrom(response: Response): Promise<ApiError> {
 	return new ApiError(response.status, message, errorBody.code, fields);
 }
 
-export async function apiClient<T>(endpoint: string, options?: RequestInit): Promise<T> {
+export async function apiClient<T>(
+	endpoint: string,
+	options?: RequestInit,
+	waits = true,
+): Promise<T> {
 	const isWrite = options?.method && options.method !== "GET";
-	const defaultHeaders = isWrite ? getAuthHeaders() : getReadHeaders();
+	const send = async () => {
+		const sent = sessionToken();
+		const response = await fetch(`${config.apiBaseUrl}${endpoint}`, {
+			...options,
+			headers: {
+				...(isWrite ? getAuthHeaders() : getReadHeaders()),
+				...options?.headers,
+			},
+		});
+		return { sent, response };
+	};
 
-	const response = await fetch(`${config.apiBaseUrl}${endpoint}`, {
-		...options,
-		headers: {
-			...defaultHeaders,
-			...options?.headers,
-		},
-	});
+	let { sent, response } = await send();
+	// Refused before it was looked at, so that a write goes again as well as a read.
+	if (response.status === 401 && (await isOld(sent, waits))) ({ sent, response } = await send());
 
 	if (!response.ok) {
-		throw await apiErrorFrom(response);
+		throw await apiErrorFrom(response, sent, waits);
 	}
 
 	// Handle empty responses (204 No Content)
@@ -237,6 +266,30 @@ export function post<T>(
 		body: body ? JSON.stringify(body) : undefined,
 		headers,
 	});
+}
+
+/**
+ * A POST whose answer takes the place of the token it was sent with, which the API
+ * refuses from some time before it answers. `take` signs in with the new one, and
+ * whatever else was refused meanwhile waits for that.
+ */
+export async function postForToken<T>(
+	endpoint: string,
+	body: unknown,
+	take: (answer: T) => void,
+): Promise<T> {
+	const options = { method: "POST", body: JSON.stringify(body) };
+	const call = apiClient<T>(endpoint, options, false).then((answer) => {
+		take(answer);
+		return answer;
+	});
+	const settled = call.catch(() => {});
+	swap = settled;
+	try {
+		return await call;
+	} finally {
+		if (swap === settled) swap = null;
+	}
 }
 
 export function put<T>(endpoint: string, body: unknown): Promise<T> {

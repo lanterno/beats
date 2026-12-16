@@ -90,6 +90,7 @@ export function endsSession(error: unknown): boolean {
  * `getSessionToken` ends the session anyway, since the API would refuse it.
  */
 async function refreshSession(): Promise<void> {
+	const sent = state.token;
 	try {
 		const { refreshToken } = await import("../api/authApi");
 		const newToken = await refreshToken();
@@ -99,8 +100,8 @@ async function refreshSession(): Promise<void> {
 			clearSessionToken();
 		}
 	} catch (error) {
-		if (endsSession(error)) {
-			clearSessionToken();
+		if (endsSession(error) && state.token === sent) {
+			dropSessionToken();
 		} else if (state.token) {
 			if (refreshTimer) clearTimeout(refreshTimer);
 			refreshTimer = setTimeout(() => void refreshSession(), RETRY_MS);
@@ -159,14 +160,15 @@ if (typeof document !== "undefined") {
  * storage scoped by the account — pins, recent projects — reads empty).
  */
 async function loadUser(): Promise<void> {
-	if (!state.token) return;
+	const sent = state.token;
+	if (!sent) return;
 	try {
 		const { getCurrentUser } = await import("../api/authApi");
 		const userInfo = await getCurrentUser();
 		setUser({ email: userInfo.email, displayName: userInfo.display_name });
 	} catch (error) {
-		if (endsSession(error)) {
-			clearSessionToken();
+		if (endsSession(error) && state.token === sent) {
+			dropSessionToken();
 		} else if (state.token) {
 			userTimer = setTimeout(() => void loadUser(), RETRY_MS);
 		}
@@ -242,6 +244,17 @@ export function setUser(user: UserInfo): void {
 	emitChange();
 }
 
+/**
+ * The API refused this tab's token. What another tab has stored since, for whoever
+ * signed in there, is not this tab's to take away.
+ */
+export function dropSessionToken(): void {
+	const stored = localStorage.getItem(SESSION_TOKEN_KEY);
+	const own = state.token;
+	clearSessionToken();
+	if (stored !== null && stored !== own) localStorage.setItem(SESSION_TOKEN_KEY, stored);
+}
+
 export function clearSessionToken(): void {
 	cancelRefresh();
 	if (userTimer) {
@@ -256,6 +269,25 @@ export function clearSessionToken(): void {
 		user: null,
 	};
 	emitChange();
+}
+
+/**
+ * Whether another token for the same account stands where the API refused this one.
+ * Turning the authenticator app on or confirming it's you gives the tab a new one and
+ * ends the old, which the other open tabs still hold: they take up the one it stored.
+ */
+export function replacedToken(refused: string): boolean {
+	const stands = (token: string | null) =>
+		token !== null &&
+		token !== refused &&
+		!isTokenExpired(token) &&
+		accountIdOf(token) === accountIdOf(refused);
+	if (!state.token) return false;
+	if (stands(state.token)) return true;
+	const stored = localStorage.getItem(SESSION_TOKEN_KEY);
+	if (!stored || !stands(stored)) return false;
+	setSessionToken(stored);
+	return true;
 }
 
 export function getSessionToken(): string | null {

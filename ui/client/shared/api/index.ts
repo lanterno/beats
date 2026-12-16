@@ -13,6 +13,7 @@ export {
 	type MutateResult,
 	patch,
 	post,
+	postForToken,
 	put,
 	replayMutation,
 } from "./client";
