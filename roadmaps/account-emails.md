@@ -16,7 +16,7 @@ the owner:** the others are stored as a list on the user's record (option 2
 below), with pending addresses kept apart from it.
 
 **Changed 2026-12-15:** the owner asked for signing in by email, and
-[sign-in.md](sign-in.md) builds this file as its steps 3 and 9 (step 2 is built). It reverses
+[sign-in.md](sign-in.md) builds this file as its steps 3, 6 and 9 (2 and 6 are built). It reverses
 some of what is written here, each marked below. Its recommendations wait on the owner; what ships is deleted here.
 
 ---

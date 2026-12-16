@@ -25,7 +25,9 @@ none yet. Step 4, the authenticator app, was built on the same day
 ([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*) and
 is off on lifepete.com until its key is made. So was step 5 but for Google's own part: the
 page at `/sign-in`, and what somebody is asked who comes through a provider for the first
-time (§ *A first sign-in through a provider*, there). The rest is a plan. What the owner has decided is listed first below.
+time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
+(§ *Signing in by email*, there), which is off on lifepete.com until mail is on and the owner
+says so. The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -35,7 +37,7 @@ follows from it. The faults found while writing this were fixed on 2026-12-15, b
 
 | | Email code | Google | GitHub | Microsoft | Apple |
 |---|---|---|---|---|---|
-| Built today | the codes, and what an address opens | all of it; the client is the owner's to make | no | one company's accounts only | no |
+| Built today | all of it; mail is the owner's to turn on | all of it; the client is the owner's to make | no | one company's accounts only | no |
 | Needs | a mail provider, DNS, new code | a client ID | a small adapter | a change to one check | the most code |
 | Cost | cents a month at today's size | none | none | none | 99 USD a year |
 | Step | 2, 3 and 6 | 5 | 7 | 8 | later, if ever |
@@ -85,8 +87,8 @@ Three rules hold the design together:
 ## How it looks to a person
 
 One page, `/sign-in`, serves both somebody new and somebody returning, because the
-person often doesn't know which they are. It is there, with the passkey and the
-providers; the email field is step 6.
+person often doesn't know which they are. It is there, with the passkey, the providers
+and, where it is switched on, the email field.
 
 ```
             Sign in to LifePete
@@ -104,21 +106,11 @@ providers; the email field is step 6.
    No account yet? Any of these makes one.
 ```
 
-- **By email:** address, then *Enter the code we sent to ana@example.com*, in
-  the same tab, with *Send another* after a minute. No account yet: it is made
-  there and then.
-- **A new account by passkey:** address, the same code, then the passkey. An
-  account exists only once both have checked out.
-- **With the authenticator app on:** after the email code the same second step as after
-  a provider today.
-- **After a new account by email:** the offer that one made through a provider gets, a
-  passkey first and an authenticator app under it (`NewAccountOffer`). Both can be skipped.
-- **Settings → Security** says of each of the *Email addresses* whether it can sign in.
 - **Somebody who has an account already** sees nothing change until they press
-  *Confirm your address*, which the app offers once and Settings keeps. Confirming
-  asks one question with neither answer chosen: *Let this address sign me in;
-  anyone who can read its mail could too*, or *Only for security mail*. Every
-  address added later is asked about the same way.
+  *Confirm your address*, which the app offers once and Settings keeps. **Left out of step
+  6:** confirming one could ask, with neither answer chosen, *Let this address sign me in;
+  anyone who can read its mail could too*, or *Only for security mail*. Today it signs
+  nobody in until they press that beside it in Settings.
 
 The Mac and phone apps, the daemon, the wall clock and the VS Code extension need
 no change: each is paired with a code from a signed-in browser.
@@ -134,53 +126,18 @@ second way in is offered.
 
 **Switching a door off locks out whoever has only that one.** That goes for
 clearing the mail settings, dropping a provider, and letting Microsoft's secret
-expire. Count those accounts first and give them notice; the back office shows
-the count (step 6).
+expire. Count those accounts first and give them notice; *People* in the back office shows
+the count.
 
 ---
 
 ## Architecture
 
-### What holds an account's ways in
-
-```
-   passkeys            identities[]             emails[]
-   (credentials)       (users)                  (users, new)
-   public key          issuer + subject         address, proved_at, signs_in_since
-        \                   |                        /
-         \                  |                       /
-          `-----------  ways_in(...)  -------------'
-                            |
-     last one kept · confirming it's you · /me · the notice · the operator
-                            |
-                  SessionManager.create_session_token
-                  (a session does not say which door)
-```
-
-`domain/ways_in.py` is there since step 1, for passkeys and identities. It answers
-what signs the person in now, and what can confirm it's them. Steps 3, 4 and 6 add
-to it: the proved addresses, whether the email door is open, the authenticator app.
-
-The two differ between steps 3 and 6, when an address allowed to sign in can
-already confirm it's you and can't yet sign anybody in. Counted as a way in that
-early, it would let a person delete their only passkey and be locked out.
-
-### Removing a way in
-
-Built, for passkeys and linked identities. Still to come, with step 6: **an address
-is removed by the same rule**, and turning off *Let this address sign me in* is a
-removal.
-
 ### The second factor
 
 Built ([docs/account-controls.md](../docs/account-controls.md) § *The authenticator
-app*). What the next steps owe it: **a session made by an email code ends in
-`signed_in` like a provider's**, the ticket carrying when that address was proved; and
-an address that may sign in counts as a way in that would ask for a code, so that the
-app is offered to an account that has no other.
-
-The operator sees nothing of it yet. How many accounts have it, never which, goes with
-step 6's counts.
+app*). The operator sees nothing of it yet: how many accounts have it, never which, is
+still to come.
 
 ### Addresses
 
@@ -191,11 +148,7 @@ kept, and which removal is refused. Its text is marked where it changes.
 
 The list itself, the normal form, whose an address is when two accounts carry it,
 and that only proved addresses are unique are built
-([docs/account-controls.md](../docs/account-controls.md), *Addresses*). Left:
-
-- **An account made by email** is inserted with its address in the same write; a
-  duplicate there means the other of two requests won, and the person is signed in
-  to that account.
+([docs/account-controls.md](../docs/account-controls.md), *Addresses*).
 
 **A sign-up proves its address before the account is made.** The address waits with
 the sign-up, `webauthn_challenges` for a passkey's and the ticket for a provider's,
@@ -212,82 +165,24 @@ the account was made by the email door (6). Three things follow:
 - **A deployment that sends no mail** can't confirm anything. Sign-up there stays as
   it is today, and the address stays a label.
 
-### Signing in with a code
+### An address that is on another account
 
-```
- tab                          API                              mail provider
-  | POST /api/auth/email/start |                                     |
-  |   {address}                | caps: address, network, day         |
-  |                            | keep hash(ticket), hmac(code),      |
-  |                            |   address, tries 5, 10 minutes      |
-  |                            |---- "Your code is 4821 9035" ------>|
-  |<------- {ticket} ----------|                                     |
-  | the ticket stays in the tab (sessionStorage)                     |
-  | POST /api/auth/email/verify|                                     |
-  |   {ticket, code}           | one try taken before comparing      |
-  |                            | right: the row is deleted, then     |
-  |<-- {token}, {second_factor}|   the table below                   |
-  |    or {choice} ------------|                                     |
-```
+Signing in with a code is built ([docs/account-controls.md](../docs/account-controls.md)
+§ *Signing in by email*). What it leaves out is what somebody can do about an address that
+an account holds and they can't get into:
 
-- **The same mail and the same answer for every address**, with or without an
-  account, suspended or not, sign-ups paused or not. What is true of the account
-  is said only after the code is right, to somebody who holds the mailbox.
-- **The ticket ties the code to the tab that asked.** Nobody can be signed in to
-  somebody else's account by a link, and the page the person was going to is
-  still in that tab. It is 32 random bytes, and the database has its hash.
-- **The code is 8 digits**, shown as two groups of four. It is kept as an HMAC
-  under a key derived from `JWT_SECRET`: a plain hash of 8 digits is undone in
-  seconds.
-- **Each code allows 5 tries, and each address 10 codes a day.** Six digits would
-  be too few. With a ceiling of 300 codes a day for the whole deployment, all of
-  it spent on guessing for a year, somebody would get into some account with a
-  chance of 42% at six digits and 0.5% at eight. Against one address it is 1 in
-  55 and 1 in 5,500.
-- **One ceiling for everybody.** When the day's 300 are spent, every address gets
-  the same answer: no code can be sent today. Keeping a share for addresses with
-  an account would tell a stranger which those are. Security mail is outside it,
-  or a stranger could spend it first and change things unannounced. The sender
-  has a ceiling too: Cloudflare lets this account send 1,000 mails a day
-  (read on 2026-12-16), which leaves 700 for that.
-- **The counts are in Mongo**, on the code's own row and on a row per address and
-  day, each changed in one atomic step. The rate limiter in `routers/auth.py`
-  counts per instance, forgets when the service scales to zero, and says itself
-  that it must not guard a code short enough to enumerate. It stays in front as
-  the first line only. The address in a count is a keyed hash, gone after 48
-  hours. For the count alone, `+tags` and Gmail's dots are folded, or one mailbox
-  could be sent hundreds.
-- **A code asked for from inside an account, to an address it has proved, has a
-  small limit of its own**, outside the ceiling, so a stranger spending an
-  address's ten or the day's 300 can't also stop its owner confirming it's them.
-  One asked for to *add* an address counts with the public ones.
-- **It is sent within the request.** Cloud Run gives the process no time after
-  the answer. Since every address gets a mail, the time taken gives nothing away.
-- **A sign-out everywhere ends the codes asked for before it**, by comparing the
-  code's time with `sessions_valid_after`.
+- **Moving it.** Whoever types the right code for an address that opens nothing where it is
+  could take it off that account, which is told and can take it back for seven days, and
+  make one of their own. From inside an account, proving it would move it the same way.
+  Until then both are refused (409 `ADDRESS_NO_SIGN_IN` and `ADDRESS_ON_ACCOUNT`) and the
+  person writes to us.
+- **A first look.** In a browser that doesn't know the account, somebody signing in by
+  email could first see when it was made and every way into it, however old, with *This
+  isn't all mine*: a stranger with one phished code could have made it and be waiting for
+  them. Today there is the mail to the address, the notice of the last 14 days and the list
+  in Settings.
 
-What happens once the code is right:
-
-| The address is | Then |
-|---|---|
-| proved on an account, and may sign in | signed in, after the authenticator app's code where it is on. In a browser that doesn't know the account, they first see when it was made and every way into it, however old, with *This isn't all mine*: a stranger with one phished code could have made it and be waiting for them |
-| proved on an account, and may not | told so. **Sign in your usual way**, or **that isn't me, or I can't get in**: the address leaves that account, if it still opens nothing there, and a new account is made with it. The account it left is told, and can take it back for seven days by proving it again from inside |
-| on an account as typed, never proved | asked: *An account was made with this address, but nobody has confirmed it.* **It's mine**: sign in your usual way and confirm it. **It isn't, or I can't get in**: a new account, which then holds the address |
-| nowhere | a new account, unless sign-ups are paused |
-
-From inside an account, proving an address that another account holds moves it the
-same way if it opens nothing there. If it does, the person is told to sign in
-there and remove it. Until this step is built it is refused in both cases (409
-`ADDRESS_ON_ACCOUNT`).
-
-Where the person has to choose, `verify` answers with a second ticket, for that
-address alone, ten minutes, used once. The choice is made with it, and never with
-the address.
-
-The third row is what stops a stranger who registered somebody's address, with a
-passkey of their own, from being given that person's timeline later. It is never
-resolved by letting the mailbox's holder into the account that is there: that
-account's passkeys, devices and assistants would still be the stranger's.
+Neither is worth its screens until somebody needs it.
 
 ### Social sign-in
 
@@ -323,19 +218,10 @@ callback on the web app, the code redeemed by the API. What changes:
 
 ### Confirming it's you
 
-Adding a passkey, linking a sign-in and connecting an assistant take a sign-in from
-the last ten minutes, as pairing a device does, and from step 3 changing an
-address does too
-([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*).
-
-- A passkey, a code from the authenticator app and, where that is off, a linked
-  identity's provider can confirm today. To come: a code to an address that may sign
-  in, and only where the app is off.
-- A code for this is bound to the session that asked as well as to the tab, and
-  answers with a token for the same sign-in, as the passkey's does.
-- **Microsoft can be made to ask for the person again. Google and GitHub can't**,
-  so for an account with only those, confirming shows that this browser is signed
-  in to the provider and no more. Asking Microsoft to is step 8's.
+Built ([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*). Left:
+**Microsoft can be made to ask for the person again. Google and GitHub can't**,
+so for an account with only those, confirming shows that this browser is signed
+in to the provider and no more. Asking Microsoft to is step 8's.
 
 ### The mail
 
@@ -377,21 +263,6 @@ SMTP, so leaving one is two settings and the domain's records. While mail is dow
 passkeys and social sign-ins that are already there still open their accounts; new
 sign-ups and email codes wait.
 
-### What an attacker meets
-
-| They try | What stops it | What is left |
-|---|---|---|
-| Registering somebody's address first | An unproved address opens nothing | The label is still wrong on the stranger's own account. Where no mail is sent, it also still stops a passkey sign-up with that address |
-| Guessing a code | 8 digits, 5 tries, 10 codes a day, all counted in Mongo | 1 in 5,500 a year against one address, at the limit every day |
-| A page that asks for the code and passes it on | The authenticator app, where it is on and the page didn't ask for that code too; the mail's words; a mail after any lasting change, and a notice in the app of any new way in; the older way in wins (7) | **A real risk, and the main cost of this door.** The stranger is in, and reads everything, until the owner notices; after 90 days unnoticed they can't be told from the owner. A page can ask for the app's code as well and pass on both. Only a passkey can't be passed on, and NIST does not accept email as a way to authenticate at all |
-| Flooding a mailbox | Caps per address, per network and per day | Ten unwanted mails a day |
-| Using the caps to shut somebody out | Only the email door shuts; passkey and provider stay open, and confirming it's you has its own count | **Ten requests a day, from anybody who knows the address, keep an account with email alone shut out for as long as they go on.** 300 a day from many networks do it to everybody. The alert at half the ceiling says it has begun |
-| Learning who has an account | One answer and one mail for every address | Where no mail is sent, a passkey sign-up still says that an address is taken |
-| A borrowed laptop, signed in | Ten minutes, then it asks who you are | One click, if Google, GitHub or the mailbox is open on it too. A passkey is what protects it |
-| Taking over the mailbox | The authenticator app. Without it, nothing, for an address that may sign in: the mailbox is the key | With it, seven days in which nobody looks (10). The person can leave email off as a door |
-| Turning on an app of their own, to shut the owner out | Any older way in turns it off for seven days; the mail about it says so | An owner who looks at neither mail nor app for a week |
-| Stopping everybody's sign-ups | The caps per address and network; the alert at half the ceiling | 300 requests a day from many networks, and nobody new can join that day |
-
 ---
 
 ## Work
@@ -412,8 +283,7 @@ Microsoft can go in either order after step 5.
 - The rows that sign-ups from before 2026-12-15 left undone, with no way in of any
   kind, are in nobody's way now but still hold an address each. They are deleted
   once, after the owner has seen how many there are, and `_was_abandoned`
-  (`routers/auth.py`) goes with them. Before step 6: an account made by email has
-  neither a passkey nor an identity, and must not be taken for one.
+  (`routers/auth.py`) goes with them.
 
 ### Step 3: the mail, and confirming an address (L)
 
@@ -433,10 +303,8 @@ stranger types, and every cap ships here.
   list, and leave that one out of the *mail is failing* alert (`terraform/alerts.tf`),
   which until then goes off for one dead mailbox.
 - Bounced addresses in the back office. Until then Cloudflare's own page can clear
-  one; before step 6 it can stop a sign-up or the start of a removal, and no sign-in.
-- A code by mail as a way to confirm it's you. The security mails (5) are built, but for
-  that of an address allowed to sign in. The question whether an address may sign in (6) comes with
-  step 6: until then the offer to confirm one says that it won't.
+  one. A bounced address can stop a sign-up and the start of a removal and, once signing in
+  by email is on, keep out whoever has no other way in.
 - **Before the first mail is sent:** PRIVACY.md, DATA.md and the drafts beside them
   change. The words are written, for the owner to read
   ([legal/mail-words.md](legal/mail-words.md)). Whoever has signed an agreement is
@@ -472,21 +340,26 @@ this order:
 - The provider, tried on this machine and then switched on (terraform/README.md, *Sign-in
   providers*). Switching it on is a setting, so it is the last thing done.
 
-### Step 6: signing in by email (M)
+### Step 6: signing in by email (what is left)
 
-- The two public routes, the four outcomes above, and the code's screen on
-  `/sign-in`.
-- A test that a passkey sign-up with the address of an account made by email does
-  not reach that account.
-- The operator: new accounts by email counted among sign-ups, against the pause
-  and the slow-down; how many accounts have only one door, per door, as a total;
-  wrong codes in the alert on public routes, which does not count a 400 today.
-  When a code was asked for, and which door was used, are not shown.
-- **Before the route is switched on:** PRIVACY.md's promise that LifePete *"never
-  hands the way in to whoever holds"* an address, its *Authentication* section,
-  and DATA.md's short-lived collections.
-- A Playwright run from the address to the app, reading the code from the mail
-  catcher, as `signing-up.spec.ts` does for a passkey.
+The code is live on lifepete.com, switched off. What is left is the owner's, in this order
+(terraform/README.md, *Signing in by email*):
+
+- What is left of steps 3 and 4: mail that arrives, and the authenticator key.
+- PRIVACY.md. The words are written, for the owner to read
+  ([legal/email-words.md](legal/email-words.md)).
+- **Three things to decide before it is on.** The ceilings: a session lasts an hour after
+  the last tab is closed, so somebody with email alone asks for a code most times they come
+  back. 300 codes a day are about 100 people at three a day each, and 30 from one network
+  ten in one office. A higher one raises a guesser's odds in proportion (0.5% a year for the
+  whole deployment at 300) and needs more from the sender than 1,000 a day. Then that such
+  a person can't get in while a sender in beta fails. And whether that is reason to ask for
+  a second way in as the account is made, where one is only offered today.
+
+Left out, and not missed yet: the question as an address is confirmed, moving one between
+accounts, and the first look (all above); wrong codes in the alert on public routes, where a
+guesser has to ask for codes first and `MAIL_HALF_SPENT` goes off before they get anywhere;
+a link in the mail (*Later*, below).
 
 ### Step 7: GitHub (S) · Step 8: Microsoft (S)
 
