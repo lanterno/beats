@@ -120,13 +120,14 @@ export const RUNBOOKS: Runbook[] = [
 	{
 		id: "erasure-request",
 		title: "Someone asks for erasure",
-		reviewed_on: "2026-11-14",
+		reviewed_on: "2026-12-16",
 		about:
 			"A request arrives by mail at the address in PRIVACY.md. The law gives one month from that day; the promise is deletion seven days after queueing.",
 		steps: [
 			"Log it on Privacy and compliance the day it arrives, with a reference — a ticket number or the mail's date — and the account's id. Never a name or the address: the row outlives the account.",
 			"Find the account by the mail's exact address. It counts for the account that proved that address. If none has and one account carries it, it counts for that one. If several carry it, ask for the account's id, which Settings and the suspension message show. An address proved in the last seven days, or taken off the account, is not enough by itself: write to the account's other addresses first, the one proved longest ago first, those taken off too. It may still be the owner's, taken off by somebody else, so a no from an address proved since does not settle it. Never require them to be inside the account. A request logged before you knew the id is not tied to the account: the queue keeps saying that nothing is queued for it, and the erasure does not close it. Close it by hand, as erased, once the job has run.",
 			"Queue the erasure from the account's page. Queueing suspends the account with wording that names the day the window ends, so an impersonated request can still be stopped by them.",
+			"Before the job runs, look for the account's addresses on Cloudflare's suppression list, on its Email Sending page, and take them off: nobody can find them once the account is gone. PRIVACY.md promises it.",
 			"When the job runs, it closes the request naming the account as erased, which starts the year the request is kept. If there was no account, close it as no_account; if they changed their mind inside the window, cancel the job and close it as withdrawn.",
 		],
 	},
