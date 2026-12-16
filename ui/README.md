@@ -85,6 +85,7 @@ client/
 ├── pages/                      One directory per route
 │   ├── index/                  Today / dashboard
 │   ├── homepage/               Public landing
+│   ├── sign-in/                Signing in and signing up
 │   ├── insights/               Flow trends, contribution heatmap, retrospectives
 │   ├── coach/                  AI coach chat
 │   ├── plan/                   Weekly plan (per-project hour targets)
@@ -97,7 +98,7 @@ client/
 │
 ├── features/
 │   ├── timer/                  Timer state and status (useTimer); its UI is the sidebar's
-│   └── auth/                   AuthModal + WebAuthn flow + auth store
+│   └── auth/                   SignInForm + WebAuthn flow + auth store
 │
 ├── entities/
 │   ├── project/                Projects + goal overrides

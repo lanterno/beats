@@ -10,7 +10,6 @@ import {
 	Star,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { AuthModal, signUpWaiting } from "@/features/auth";
 import { BrandMark, Button, Pete, SkyBackdrop } from "@/shared/ui";
 import "./HomePage.css";
 import { APP_NAME, ASSISTANT_NAME } from "@/shared/config";
@@ -46,8 +45,6 @@ const REPO_RAW_API = `https://api.github.com/repos/${GITHUB_REPO}`;
 // Vite injects this at build time when VITE_GIT_SHA is set (CI / Cloud Build).
 // Falls back to "dev" locally so the footer never reads as fake metric.
 const DEPLOY_SHA = (import.meta.env.VITE_GIT_SHA as string | undefined)?.slice(0, 7) ?? "dev";
-
-type AuthHandler = (mode: "login" | "register-email") => void;
 
 // ───────────────────────── helpers ──────────────────────────
 
@@ -123,7 +120,7 @@ function useRepoStats(): RepoStats | null {
 
 // ───────────────────────── nav ──────────────────────────
 
-function Nav({ onSignIn }: { onSignIn: () => void }) {
+function Nav() {
 	const stats = useRepoStats();
 	return (
 		<nav className="homepage-nav">
@@ -156,9 +153,9 @@ function Nav({ onSignIn }: { onSignIn: () => void }) {
 							</span>
 						)}
 					</a>
-					<button type="button" className="homepage-nav-signin" onClick={onSignIn}>
+					<a href="/sign-in" className="homepage-nav-signin">
 						Sign in
-					</button>
+					</a>
 				</div>
 			</div>
 		</nav>
@@ -166,6 +163,21 @@ function Nav({ onSignIn }: { onSignIn: () => void }) {
 }
 
 // ───────────────────────── hero ──────────────────────────
+
+/**
+ * To making an account. The links to `/sign-in` load the page, as a router's would
+ * not: the analytics script may run on this page alone (shared/lib/landingAnalytics.ts).
+ */
+function GetStarted() {
+	return (
+		<Button asChild size="lg" className="homepage-cta-primary">
+			<a href="/sign-in?new">
+				<span>Get started</span>
+				<ArrowRight className="w-4 h-4" aria-hidden />
+			</a>
+		</Button>
+	);
+}
 
 function GhBadgeRow() {
 	const stats = useRepoStats();
@@ -240,7 +252,7 @@ const HEATMAP_3DAY: number[][] = [
 	[0, 0, 0, 0, 0, 0, 1, 2, 4, 4, 4, 3, 1, 0, 2, 3, 4, 3, 2, 1, 0, 0, 0, 0],
 ];
 
-function Hero({ onPrimary }: { onPrimary: () => void }) {
+function Hero() {
 	return (
 		<section id="top" className="homepage-hero">
 			<div className="homepage-hero-inner">
@@ -256,11 +268,7 @@ function Hero({ onPrimary }: { onPrimary: () => void }) {
 						<Pete crop="figure" size={112} className="homepage-hero-pete" />
 					</div>
 					<div className="homepage-hero-cta">
-						<Button size="lg" onClick={onPrimary} className="homepage-cta-primary">
-							<KeyRound className="w-4 h-4" aria-hidden />
-							<span>Sign in with passkey</span>
-							<ArrowRight className="w-4 h-4" aria-hidden />
-						</Button>
+						<GetStarted />
 						<a
 							href={GITHUB_URL}
 							target="_blank"
@@ -275,7 +283,7 @@ function Hero({ onPrimary }: { onPrimary: () => void }) {
 					<ul className="homepage-hero-trust" aria-label="Trust signals">
 						<li>
 							<KeyRound className="w-3 h-3" aria-hidden />
-							Passkey-only sign-in
+							Sign in without a password
 						</li>
 						<li>
 							<Scale className="w-3 h-3" aria-hidden />
@@ -801,7 +809,7 @@ function ObjectionRow() {
 				<li>
 					<a href="#why" className="homepage-objection">
 						<KeyRound className="w-3.5 h-3.5" aria-hidden />
-						<span>Passkey-only sign-in</span>
+						<span>Sign in without a password</span>
 						<span className="homepage-objection-sub">No passwords stored, ever.</span>
 					</a>
 				</li>
@@ -890,19 +898,15 @@ function PricingSection() {
 
 // ─────────────────── final CTA ───────────────────
 
-function FinalCta({ onPrimary }: { onPrimary: () => void }) {
+function FinalCta() {
 	return (
 		<section className="homepage-final-cta">
 			<h2 className="homepage-section-title">Start tracking the way you actually work.</h2>
 			<p className="homepage-final-sub">
-				Free. Open source. Passkey-only. Your data, your hardware, your call.
+				Free. Open source. No passwords. Your data, your hardware, your call.
 			</p>
 			<div className="homepage-final-actions">
-				<Button size="lg" onClick={onPrimary} className="homepage-cta-primary">
-					<KeyRound className="w-4 h-4" aria-hidden />
-					<span>Sign in with passkey</span>
-					<ArrowRight className="w-4 h-4" aria-hidden />
-				</Button>
+				<GetStarted />
 				<a
 					href={`${GITHUB_URL}#readme`}
 					target="_blank"
@@ -1005,35 +1009,24 @@ function FooterCol({ title, links }: { title: string; links: { label: string; hr
 // ───────────────────── homepage root ─────────────────────
 
 export default function HomePage() {
-	// Open at once on a sign-up that waits for its code, or for its passkey.
-	const [authOpen, setAuthOpen] = useState(() => signUpWaiting() !== null);
-	const [authMode, setAuthMode] = useState<"login" | "register-email">("register-email");
 	useEffect(() => {
 		loadLandingAnalytics();
 	}, []);
-
-	const open: AuthHandler = (mode) => {
-		setAuthMode(mode);
-		setAuthOpen(true);
-	};
-	const onSignIn = () => open("login");
-	const onPrimary = () => open("register-email");
 
 	return (
 		// No background on the root: the sky sits at z-index -1 and a painted
 		// ancestor would cover it (see the `.sky` note in global.css).
 		<div className="homepage-root">
 			<SkyBackdrop />
-			<Nav onSignIn={onSignIn} />
-			<Hero onPrimary={onPrimary} />
+			<Nav />
+			<Hero />
 			<SurfaceTour />
 			<WhyBeats />
 			<TrustBand />
 			<ObjectionRow />
 			<PricingSection />
-			<FinalCta onPrimary={onPrimary} />
+			<FinalCta />
 			<FooterNew />
-			<AuthModal open={authOpen} onClose={() => setAuthOpen(false)} initialMode={authMode} />
 		</div>
 	);
 }

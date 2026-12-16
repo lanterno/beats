@@ -29,6 +29,7 @@ import ProjectDetails from "@/pages/project-details";
 import ProjectsIndex from "@/pages/projects-index";
 import Report from "@/pages/report";
 import Settings from "@/pages/settings";
+import SignIn from "@/pages/sign-in";
 import SsoCallback from "@/pages/sso-callback";
 import { Status } from "@/pages/status/Status";
 import { config } from "@/shared/config";
@@ -63,7 +64,7 @@ function SuspendedNotice({ detail }: { detail: string }) {
 }
 
 /**
- * Protected Route wrapper that redirects to login if not authenticated.
+ * A page that needs a session: whoever has none signs in first.
  */
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
 	const { isAuthenticated, isLoading } = useAuth();
@@ -84,9 +85,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 	if (!isAuthenticated) {
 		// Kept for after sign-in: an invite URL or a project link opened while
-		// signed out must not be lost on the way to the homepage.
+		// signed out must not be lost while they sign in.
 		rememberReturnTo(location.pathname + location.search, account.current);
-		return <Navigate to="/" replace />;
+		return <Navigate to="/sign-in" replace />;
 	}
 
 	return <>{children}</>;
@@ -100,8 +101,8 @@ function HomeOrDashboard() {
 	const navigate = useNavigate();
 	const left = useRef(false);
 
-	// Signed in, on arrival or from the landing page: on to where the visitor
-	// was going, else the dashboard, leaving the landing page's analytics behind
+	// Signed in, on arrival or in another tab since: on to where the visitor was
+	// going, else the dashboard, leaving the landing page's analytics behind
 	// (leaveLanding says why it matters how). Once only: the return path is
 	// taken as it is read, and a second pass would land on /app instead.
 	useEffect(() => {
@@ -177,6 +178,14 @@ export function App() {
 									element={
 										<Public>
 											<HomeOrDashboard />
+										</Public>
+									}
+								/>
+								<Route
+									path="/sign-in"
+									element={
+										<Public>
+											<SignIn />
 										</Public>
 									}
 								/>

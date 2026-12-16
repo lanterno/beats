@@ -374,8 +374,8 @@ The rules (`parseNudge`, `nudgeSwitchFor`, `nudgesToRaise`, `nudgeTarget`) are p
   running API and Mongo; `e2e/auth.setup.ts` mints and plants a session because
   every page under test is behind `ProtectedRoute`. See the repo-root CLAUDE.md
   for the exact commands.
-- Mocking pattern: see `client/features/auth/components/AuthModal.test.tsx`
-  for the canonical setup — vi.mock the API module and the auth store; render under `MemoryRouter`; assert on visible DOM via
+- Mocking pattern: see `client/features/auth/components/SignInForm.test.tsx`
+  for the canonical setup — vi.mock the API module and the auth store; assert on visible DOM via
   `screen.findByRole` / `findByText`. Layout.test.tsx mirrors this shape for a
   hook-heavy component.
 

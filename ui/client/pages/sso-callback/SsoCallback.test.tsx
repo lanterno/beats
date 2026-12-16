@@ -272,7 +272,7 @@ describe("SsoCallback, for an account with an authenticator app", () => {
 		expect(await screen.findByText(/no longer good/)).toBeTruthy();
 		expect(sessionStorage.getItem("beats.second-step")).toBeNull();
 		press("Back to sign in");
-		expect(navigate).toHaveBeenCalledWith("/", { replace: true });
+		expect(navigate).toHaveBeenCalledWith("/sign-in", { replace: true });
 	});
 
 	it.each([

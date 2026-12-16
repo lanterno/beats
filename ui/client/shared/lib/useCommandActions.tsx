@@ -206,7 +206,7 @@ function buildItems(
 		keywords: ["logout", "signout", "exit"],
 		icon: <LogOut className="w-4 h-4" />,
 		action: () => {
-			void signOut().then(() => window.location.replace("/"));
+			void signOut().then(() => window.location.replace("/sign-in"));
 		},
 	});
 

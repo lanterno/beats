@@ -49,7 +49,7 @@ describe("SignOutEverywhereSection", () => {
 		renderSection();
 		await signOutAndConfirm();
 		await waitFor(() => expect(signOutEverywhere).toHaveBeenCalledWith(false));
-		await waitFor(() => expect(navigate).toHaveBeenCalledWith("/"));
+		await waitFor(() => expect(navigate).toHaveBeenCalledWith("/sign-in"));
 	});
 
 	it("keeps them when the person ticks the box", async () => {

@@ -6,7 +6,7 @@
  * back to that page, rather than dropping someone on a blank page with a code in the URL.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
@@ -29,7 +29,7 @@ import {
 import { describeError } from "@/shared/api";
 import { takeReturnTo } from "@/shared/lib";
 import { sessionAccountId } from "@/shared/session";
-import { Button, Panel } from "@/shared/ui";
+import { Button, Panel, SkyBackdrop } from "@/shared/ui";
 
 /**
  * The person linked it here, or signed up with it, so it is no news to this
@@ -51,6 +51,15 @@ function stepLeft(): SecondStepWaiting | null {
 	const params = new URLSearchParams(window.location.search);
 	if (params.has("code") || params.has("error") || sessionAccountId()) return null;
 	return secondStepWaiting();
+}
+
+function Shell({ children }: { children: ReactNode }) {
+	return (
+		<>
+			<SkyBackdrop />
+			<main className="min-h-screen flex items-center justify-center px-4 py-10">{children}</main>
+		</>
+	);
 }
 
 export default function SsoCallback() {
@@ -80,7 +89,7 @@ export default function SsoCallback() {
 		handled.current = true;
 		forgetSecondStep();
 
-		// The page is kept for a sign-in that failed, which is tried again from home.
+		// The page is kept for a sign-in that failed, which is tried again from there.
 		const fail = (why: string) =>
 			setFailure({ why, back: sessionAccountId() ? takeReturnTo() : null });
 
@@ -140,8 +149,8 @@ export default function SsoCallback() {
 
 	if (step) {
 		return (
-			<div className="min-h-screen bg-background flex items-center justify-center px-4">
-				<Panel className="w-full max-w-sm">
+			<Shell>
+				<Panel className="w-full max-w-md" padding="p-6 sm:p-8">
 					<SecondStep
 						waiting={step}
 						onSession={(token) => void enter(token)}
@@ -149,17 +158,17 @@ export default function SsoCallback() {
 						// What they came for is kept, for the sign-in that follows.
 						onLeave={() => {
 							forgetSecondStep();
-							navigate("/", { replace: true });
+							navigate("/sign-in", { replace: true });
 						}}
 					/>
 				</Panel>
-			</div>
+			</Shell>
 		);
 	}
 
 	return (
-		<div className="min-h-screen bg-background flex items-center justify-center">
-			<div className="text-center px-6 max-w-sm" aria-live="polite">
+		<Shell>
+			<Panel className="w-full max-w-md text-center" padding="p-6 sm:p-8" aria-live="polite">
 				{failure ? (
 					<>
 						<p className="text-base font-medium text-foreground">{failure.why}</p>
@@ -169,7 +178,7 @@ export default function SsoCallback() {
 									Back to where you were
 								</Link>
 							) : (
-								<Link to={isAuthenticated ? "/settings" : "/"} replace>
+								<Link to={isAuthenticated ? "/settings" : "/sign-in"} replace>
 									{isAuthenticated ? "Back to Settings" : "Back to sign in"}
 								</Link>
 							)}
@@ -178,7 +187,7 @@ export default function SsoCallback() {
 				) : (
 					<p className="text-muted-foreground">Signing you in…</p>
 				)}
-			</div>
-		</div>
+			</Panel>
+		</Shell>
 	);
 }

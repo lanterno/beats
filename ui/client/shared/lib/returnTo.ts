@@ -1,9 +1,9 @@
 /**
  * Where to go once signed in. A page behind `ProtectedRoute` opened while
  * signed out — an organisation's invite URL in a mail, a project link on a
- * new machine — sends the visitor to the homepage to sign in; without this,
- * the path they came for was lost on the way. The path is kept for this
- * tab alone (sessionStorage) and taken once.
+ * new machine — sends the visitor to sign in; without this, the path they came
+ * for was lost on the way. The path is kept for this tab alone (sessionStorage)
+ * and taken once.
  *
  * A page somebody was on as they signed out is theirs: it is there when they
  * sign in again, and not for the next person in the tab. But for the pages a

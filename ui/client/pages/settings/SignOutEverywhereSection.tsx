@@ -38,7 +38,7 @@ export function SignOutEverywhereSection() {
 					? "Signed out everywhere."
 					: `Signed out everywhere, and ${revoked === 1 ? "one assistant" : `${revoked} assistants`} disconnected.`,
 			);
-			navigate("/");
+			navigate("/sign-in");
 		} catch (err) {
 			toast.error(describeError(err, "Failed to sign out everywhere"));
 			setBusy(false);

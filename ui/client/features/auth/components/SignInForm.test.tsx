@@ -1,16 +1,15 @@
 /**
- * Tests for AuthModal — the WebAuthn login + registration entry point.
+ * Tests for SignInForm — signing in, and signing up with a passkey.
  *
  * Pin the contract that matters: mode switching, the
- * NotAllowedError-as-cancellation friendly-copy carve-out, the
- * unsupported-browser fallback, and Escape/backdrop dismissal. Skips
- * the actual WebAuthn ceremony — we mock @simplewebauthn/browser
- * because exercising it would require a synthetic authenticator and
- * isn't what these tests are about.
+ * NotAllowedError-as-cancellation friendly-copy carve-out, and the
+ * unsupported-browser fallback. Skips the actual WebAuthn ceremony —
+ * we mock @simplewebauthn/browser because exercising it would require a
+ * synthetic authenticator and isn't what these tests are about.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@simplewebauthn/browser", () => ({
@@ -58,16 +57,10 @@ import {
 	verifyRegistration,
 } from "../api/authApi";
 import { setSessionToken, setUser } from "../stores/authStore";
-import AuthModal from "./AuthModal";
+import { SignInForm } from "./SignInForm";
 
-function renderModal(props: Partial<React.ComponentProps<typeof AuthModal>> = {}) {
-	const onClose = props.onClose ?? vi.fn();
-	const utils = render(
-		<MemoryRouter>
-			<AuthModal open={props.open ?? true} onClose={onClose} initialMode={props.initialMode} />
-		</MemoryRouter>,
-	);
-	return { ...utils, onClose };
+function renderForm(props: ComponentProps<typeof SignInForm> = {}) {
+	return render(<SignInForm {...props} />);
 }
 
 afterEach(() => {
@@ -77,21 +70,16 @@ afterEach(() => {
 	(browserSupportsWebAuthn as ReturnType<typeof vi.fn>).mockReturnValue(true);
 });
 
-describe("AuthModal", () => {
-	describe("visibility", () => {
-		it("renders nothing when open is false", () => {
-			renderModal({ open: false });
-			expect(screen.queryByText(APP_NAME)).not.toBeInTheDocument();
-		});
-
+describe("SignInForm", () => {
+	describe("where it opens", () => {
 		it("renders the login mode by default", () => {
-			renderModal();
-			expect(screen.getByText("Sign in with your passkey")).toBeInTheDocument();
-			expect(screen.getByRole("button", { name: /Sign In with Passkey/i })).toBeInTheDocument();
+			renderForm();
+			expect(screen.getByRole("heading", { name: `Sign in to ${APP_NAME}` })).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Continue with a passkey" })).toBeInTheDocument();
 		});
 
 		it("renders the register-email mode when initialMode is register-email", () => {
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			expect(screen.getByText("Create your account")).toBeInTheDocument();
 			expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
 		});
@@ -100,11 +88,11 @@ describe("AuthModal", () => {
 	describe("browser support fallback", () => {
 		it("shows the unsupported-browser copy when WebAuthn is unavailable", () => {
 			(browserSupportsWebAuthn as ReturnType<typeof vi.fn>).mockReturnValue(false);
-			renderModal();
-			expect(screen.getByText("Browser Not Supported")).toBeInTheDocument();
+			renderForm();
+			expect(screen.getByText(/This browser can't use passkeys/)).toBeInTheDocument();
 			// And the auth UI is hidden — no sign-in button rendered.
 			expect(
-				screen.queryByRole("button", { name: /Sign In with Passkey/i }),
+				screen.queryByRole("button", { name: "Continue with a passkey" }),
 			).not.toBeInTheDocument();
 		});
 
@@ -113,7 +101,7 @@ describe("AuthModal", () => {
 			(getSsoProviders as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
 				{ id: "work", name: "Work" },
 			]);
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.click(await screen.findByRole("button", { name: "Continue with Work" }));
 			expect(startSsoSignIn).toHaveBeenCalledWith("work");
 			expect(screen.getByText(/This browser can't use passkeys/)).toBeInTheDocument();
@@ -124,17 +112,17 @@ describe("AuthModal", () => {
 
 	describe("mode switching", () => {
 		it("switches from login to register-email via the bottom link", async () => {
-			renderModal();
+			renderForm();
 			const switchBtn = screen.getByRole("button", { name: /Create an account/i });
 			await userEvent.click(switchBtn);
 			expect(screen.getByText("Create your account")).toBeInTheDocument();
 		});
 
 		it("switches back to login from register-email", async () => {
-			renderModal({ initialMode: "register-email" });
-			const switchBtn = screen.getByRole("button", { name: /Already have a passkey/i });
+			renderForm({ initialMode: "register-email" });
+			const switchBtn = screen.getByRole("button", { name: "Sign in" });
 			await userEvent.click(switchBtn);
-			expect(screen.getByText("Sign in with your passkey")).toBeInTheDocument();
+			expect(screen.getByRole("heading", { name: `Sign in to ${APP_NAME}` })).toBeInTheDocument();
 		});
 	});
 
@@ -149,8 +137,8 @@ describe("AuthModal", () => {
 				token: "jwt-abc",
 			});
 
-			renderModal();
-			await userEvent.click(screen.getByRole("button", { name: /Sign In with Passkey/i }));
+			renderForm();
+			await userEvent.click(screen.getByRole("button", { name: "Continue with a passkey" }));
 
 			// Wait for the side effects to settle.
 			await vi.waitFor(() => {
@@ -166,12 +154,10 @@ describe("AuthModal", () => {
 			cancelErr.name = "NotAllowedError";
 			(startAuthentication as ReturnType<typeof vi.fn>).mockRejectedValue(cancelErr);
 
-			renderModal();
-			await userEvent.click(screen.getByRole("button", { name: /Sign In with Passkey/i }));
+			renderForm();
+			await userEvent.click(screen.getByRole("button", { name: "Continue with a passkey" }));
 
-			expect(
-				await screen.findByText("Authentication was cancelled or timed out."),
-			).toBeInTheDocument();
+			expect(await screen.findByText(/No passkey was used/)).toBeInTheDocument();
 			// The friendly copy must NOT include the raw error message.
 			expect(screen.queryByText(/aborted/i)).not.toBeInTheDocument();
 			expect(setSessionToken).not.toHaveBeenCalled();
@@ -187,8 +173,8 @@ describe("AuthModal", () => {
 				token: "",
 			});
 
-			renderModal();
-			await userEvent.click(screen.getByRole("button", { name: /Sign In with Passkey/i }));
+			renderForm();
+			await userEvent.click(screen.getByRole("button", { name: "Continue with a passkey" }));
 
 			expect(
 				await screen.findByText("Authentication failed. Please try again."),
@@ -204,9 +190,9 @@ describe("AuthModal", () => {
 				user_id: "u1",
 			});
 
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
-			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 			expect(await screen.findByText("Set up your passkey")).toBeInTheDocument();
 			expect(registerStart).toHaveBeenCalledWith("new@example.com", undefined);
@@ -218,10 +204,10 @@ describe("AuthModal", () => {
 				user_id: "u1",
 			});
 
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText(/Email/i), "ada@example.com");
 			await userEvent.type(screen.getByLabelText(/Display name/i), "Ada");
-			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 			await vi.waitFor(() => {
 				expect(registerStart).toHaveBeenCalledWith("ada@example.com", "Ada");
@@ -239,12 +225,12 @@ describe("AuthModal", () => {
 				token: "jwt-new",
 			});
 
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
-			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 			// Now in passkey step; click Set Up Passkey.
-			const setUpBtn = await screen.findByRole("button", { name: /Set Up Passkey/i });
+			const setUpBtn = await screen.findByRole("button", { name: "Set up a passkey" });
 			await userEvent.click(setUpBtn);
 
 			await vi.waitFor(() => {
@@ -268,10 +254,10 @@ describe("AuthModal", () => {
 				kept = JSON.parse(localStorage.getItem("beats:passkeys-told:v1:ann:own") ?? "[]");
 			});
 
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
-			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
-			await userEvent.click(await screen.findByRole("button", { name: /Set Up Passkey/i }));
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+			await userEvent.click(await screen.findByRole("button", { name: "Set up a passkey" }));
 
 			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith(token));
 			expect(listCredentials).toHaveBeenCalledWith(token);
@@ -287,11 +273,11 @@ describe("AuthModal", () => {
 			cancelErr.name = "NotAllowedError";
 			(startRegistration as ReturnType<typeof vi.fn>).mockRejectedValue(cancelErr);
 
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
-			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-			const setUpBtn = await screen.findByRole("button", { name: /Set Up Passkey/i });
+			const setUpBtn = await screen.findByRole("button", { name: "Set up a passkey" });
 			await userEvent.click(setUpBtn);
 
 			expect(
@@ -303,18 +289,18 @@ describe("AuthModal", () => {
 			vi.mocked(registerStart).mockResolvedValue({ options: {} as never, user_id: "u1" });
 			vi.mocked(startRegistration).mockResolvedValue({ id: "cred-2" } as never);
 			vi.mocked(verifyRegistration).mockRejectedValue(reason);
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
-			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
-			await userEvent.click(await screen.findByRole("button", { name: /Set Up Passkey/i }));
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+			await userEvent.click(await screen.findByRole("button", { name: "Set up a passkey" }));
 		}
 
 		it("asks to sign in when the answer is lost, and makes no second passkey", async () => {
 			// It would replace the first on the device, and the API may have kept that.
 			await failToVerify(new TypeError("Failed to fetch"));
 			expect(await screen.findByText(/may be there already/)).toBeInTheDocument();
-			expect(screen.getByRole("button", { name: /Sign In with Passkey/i })).toBeInTheDocument();
-			expect(screen.queryByRole("button", { name: /Set Up Passkey/i })).toBeNull();
+			expect(screen.getByRole("button", { name: "Continue with a passkey" })).toBeInTheDocument();
+			expect(screen.queryByRole("button", { name: "Set up a passkey" })).toBeNull();
 		});
 
 		it("starts over when the API refuses", async () => {
@@ -328,10 +314,10 @@ describe("AuthModal", () => {
 			vi.mocked(startRegistration).mockResolvedValue({ id: "cred-2" } as never);
 			vi.mocked(verifyRegistration).mockResolvedValue({ verified: true, token: "jwt-new" });
 			vi.mocked(listCredentials).mockReturnValueOnce(new Promise(() => {}));
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText(/Email/i), "new@example.com");
-			await userEvent.click(screen.getByRole("button", { name: /Continue/i }));
-			const setUp = await screen.findByRole("button", { name: /Set Up Passkey/i });
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+			const setUp = await screen.findByRole("button", { name: "Set up a passkey" });
 			vi.useFakeTimers();
 			try {
 				fireEvent.click(setUp);
@@ -343,25 +329,13 @@ describe("AuthModal", () => {
 		});
 
 		it("the email Continue button is disabled until an email is typed", () => {
-			renderModal({ initialMode: "register-email" });
-			const btn = screen.getByRole("button", { name: /Continue/i });
+			renderForm({ initialMode: "register-email" });
+			const btn = screen.getByRole("button", { name: "Continue" });
 			expect(btn).toBeDisabled();
 		});
 	});
 
-	describe("dismissal", () => {
-		it("calls onClose when Escape is pressed", () => {
-			const { onClose } = renderModal();
-			fireEvent.keyDown(document, { key: "Escape" });
-			expect(onClose).toHaveBeenCalled();
-		});
-
-		it("calls onClose when the close (X) button is clicked", async () => {
-			const { onClose } = renderModal();
-			await userEvent.click(screen.getByRole("button", { name: "Close dialog" }));
-			expect(onClose).toHaveBeenCalled();
-		});
-
+	describe("who it is", () => {
 		it("setUser is invoked after a successful login (best-effort, no await)", async () => {
 			(getLoginOptions as ReturnType<typeof vi.fn>).mockResolvedValue({
 				options: { challenge: "x" },
@@ -372,8 +346,8 @@ describe("AuthModal", () => {
 				token: "jwt-abc",
 			});
 
-			renderModal();
-			await userEvent.click(screen.getByRole("button", { name: /Sign In with Passkey/i }));
+			renderForm();
+			await userEvent.click(screen.getByRole("button", { name: "Continue with a passkey" }));
 
 			await vi.waitFor(() => {
 				// setUser is called from the .then() of getCurrentUser, which is
@@ -392,7 +366,7 @@ describe("AuthModal", () => {
 
 		async function untilCode() {
 			vi.mocked(registerStart).mockResolvedValueOnce(sent("t1"));
-			const utils = renderModal({ initialMode: "register-email" });
+			const utils = renderForm({ initialMode: "register-email" });
 			await userEvent.type(screen.getByLabelText("Email"), "new@example.com");
 			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 			await screen.findByLabelText("Code");
@@ -408,7 +382,7 @@ describe("AuthModal", () => {
 			vi.mocked(confirmSignUp).mockResolvedValueOnce({ confirmed: true });
 			const utils = await untilCode();
 			await confirm();
-			await screen.findByRole("button", { name: "Set Up Passkey" });
+			await screen.findByRole("button", { name: "Set up a passkey" });
 			return utils;
 		}
 
@@ -426,7 +400,7 @@ describe("AuthModal", () => {
 			expect(await screen.findByRole("alert")).toHaveTextContent("That code is wrong.");
 			expect(screen.getByLabelText("Code")).toBeInTheDocument();
 			// It says nothing of signing in.
-			await userEvent.click(screen.getByRole("button", { name: /Already have a passkey/ }));
+			await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 			expect(screen.queryByRole("alert")).toBeNull();
 		});
 
@@ -436,7 +410,7 @@ describe("AuthModal", () => {
 				new ApiError(409, "There is an account with this address.", "ADDRESS_ON_ACCOUNT"),
 			);
 			await confirm();
-			expect(await screen.findByRole("button", { name: /Sign In with Passkey/ })).toBeVisible();
+			expect(await screen.findByRole("button", { name: "Continue with a passkey" })).toBeVisible();
 			expect(screen.getByRole("alert")).toHaveTextContent("There is an account with this address.");
 		});
 
@@ -447,7 +421,7 @@ describe("AuthModal", () => {
 			const kept = JSON.parse(sessionStorage.getItem("beats.sign-up") ?? "");
 			sessionStorage.setItem("beats.sign-up", JSON.stringify({ ...kept, resendAt: 0 }));
 			cleanup();
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 
 			vi.mocked(registerStart).mockResolvedValueOnce(sent("t2"));
 			await userEvent.type(screen.getByLabelText("Code"), "1111 1111");
@@ -462,18 +436,18 @@ describe("AuthModal", () => {
 		it("goes on after a reload, at the code and at the passkey", async () => {
 			await untilCode();
 			cleanup();
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			expect(screen.getByText("new@example.com")).toBeInTheDocument();
 
 			vi.mocked(confirmSignUp).mockResolvedValueOnce({ confirmed: true });
 			await confirm();
-			await screen.findByRole("button", { name: "Set Up Passkey" });
+			await screen.findByRole("button", { name: "Set up a passkey" });
 			cleanup();
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			vi.mocked(signUpOptions).mockResolvedValueOnce(options);
 			vi.mocked(startRegistration).mockResolvedValueOnce({ id: "cred-2" } as never);
 			vi.mocked(verifyRegistration).mockResolvedValueOnce({ verified: true, token: "jwt-new" });
-			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
+			await userEvent.click(screen.getByRole("button", { name: "Set up a passkey" }));
 			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith("jwt-new"));
 			expect(signUpOptions).toHaveBeenCalledWith("t1");
 			expect(sessionStorage.getItem("beats.sign-up")).toBeNull();
@@ -492,9 +466,9 @@ describe("AuthModal", () => {
 			vi.mocked(verifyRegistration)
 				.mockRejectedValueOnce(reason)
 				.mockResolvedValueOnce({ verified: true, token: "jwt-new" });
-			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
+			await userEvent.click(screen.getByRole("button", { name: "Set up a passkey" }));
 			expect(await screen.findByText(said)).toBeInTheDocument();
-			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
+			await userEvent.click(screen.getByRole("button", { name: "Set up a passkey" }));
 			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith("jwt-new"));
 			expect(startRegistration).toHaveBeenLastCalledWith({ optionsJSON: second });
 		});
@@ -504,7 +478,7 @@ describe("AuthModal", () => {
 			const kept = JSON.parse(sessionStorage.getItem("beats.sign-up") ?? "");
 			sessionStorage.setItem("beats.sign-up", JSON.stringify({ ...kept, resendAt: 0 }));
 			cleanup();
-			renderModal({ initialMode: "register-email" });
+			renderForm({ initialMode: "register-email" });
 			vi.mocked(registerStart).mockRejectedValueOnce(new TypeError("Failed to fetch"));
 			await userEvent.click(screen.getByRole("button", { name: "Send another" }));
 			expect(await screen.findByRole("alert")).toHaveTextContent("it won't work here");
@@ -513,7 +487,7 @@ describe("AuthModal", () => {
 		it("goes on when they come back to it through signing in", async () => {
 			await untilCode();
 			cleanup();
-			renderModal({ initialMode: "login" });
+			renderForm({ initialMode: "login" });
 			await userEvent.click(screen.getByRole("button", { name: "Create an account" }));
 			expect(screen.getByLabelText("Code")).toBeInTheDocument();
 			expect(screen.getByText("new@example.com")).toBeInTheDocument();
@@ -524,8 +498,8 @@ describe("AuthModal", () => {
 			vi.mocked(signUpOptions).mockRejectedValueOnce(
 				new ApiError(409, "Your account is there already.", "SIGN_UP_DONE"),
 			);
-			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
-			expect(await screen.findByRole("button", { name: /Sign In with Passkey/ })).toBeVisible();
+			await userEvent.click(screen.getByRole("button", { name: "Set up a passkey" }));
+			expect(await screen.findByRole("button", { name: "Continue with a passkey" })).toBeVisible();
 			expect(screen.getByRole("alert")).toHaveTextContent("Your account is there already.");
 			expect(startRegistration).not.toHaveBeenCalled();
 		});
@@ -536,46 +510,10 @@ describe("AuthModal", () => {
 			vi.mocked(getLoginOptions).mockResolvedValue({ options: {} as never });
 			vi.mocked(startAuthentication).mockResolvedValue({ id: "cred-1" } as never);
 			vi.mocked(verifyLogin).mockResolvedValue({ verified: true, token: "jwt-abc" });
-			renderModal();
-			await userEvent.click(screen.getByRole("button", { name: /Sign In with Passkey/i }));
+			renderForm();
+			await userEvent.click(screen.getByRole("button", { name: "Continue with a passkey" }));
 			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith("jwt-abc"));
 			expect(sessionStorage.getItem("beats.sign-up")).toBeNull();
-		});
-
-		it("is not closed by a click beside it", async () => {
-			const { onClose, container } = await untilCode();
-			await userEvent.click(container.querySelector('[aria-label="Close"]') as Element);
-			expect(onClose).not.toHaveBeenCalled();
-		});
-	});
-
-	describe("re-open resets state", () => {
-		it("clears the email field when the modal is reopened", () => {
-			const onClose = vi.fn();
-			const { rerender } = render(
-				<MemoryRouter>
-					<AuthModal open={true} onClose={onClose} initialMode="register-email" />
-				</MemoryRouter>,
-			);
-			const input = screen.getByLabelText(/Email/i) as HTMLInputElement;
-			fireEvent.change(input, { target: { value: "stale@example.com" } });
-			expect(input.value).toBe("stale@example.com");
-
-			// Close, then re-open. The reset effect runs on every open=true
-			// transition (including remounts via key change), so the email
-			// field should come back blank.
-			rerender(
-				<MemoryRouter>
-					<AuthModal open={false} onClose={onClose} initialMode="register-email" />
-				</MemoryRouter>,
-			);
-			rerender(
-				<MemoryRouter>
-					<AuthModal open={true} onClose={onClose} initialMode="register-email" />
-				</MemoryRouter>,
-			);
-
-			expect((screen.getByLabelText(/Email/i) as HTMLInputElement).value).toBe("");
 		});
 	});
 
@@ -586,35 +524,57 @@ describe("AuthModal", () => {
 		];
 
 		it("shows no provider buttons when none is set up", async () => {
-			renderModal({ initialMode: "login" });
+			renderForm({ initialMode: "login" });
 			// Wait for the fetch to settle, so this can't pass merely by being early.
 			await vi.waitFor(() => expect(getSsoProviders).toHaveBeenCalled());
-			expect(screen.queryByRole("button", { name: /Continue with/i })).toBeNull();
+			// The passkey's alone.
+			expect(screen.getAllByRole("button", { name: /Continue with/i })).toHaveLength(1);
 		});
 
 		it("offers one button per provider, alongside the passkey login", async () => {
 			vi.mocked(getSsoProviders).mockResolvedValue(providers);
-			renderModal({ initialMode: "login" });
+			renderForm({ initialMode: "login" });
 
 			expect(await screen.findByRole("button", { name: /Continue with Google/i })).toBeTruthy();
 			expect(screen.getByRole("button", { name: /Continue with Work/i })).toBeTruthy();
 			// Both doors stay open.
-			expect(screen.getByRole("button", { name: /Sign In with Passkey/i })).toBeTruthy();
+			expect(screen.getByRole("button", { name: "Continue with a passkey" })).toBeTruthy();
 		});
 
 		it("starts the sign-in with the provider that was clicked", async () => {
 			vi.mocked(getSsoProviders).mockResolvedValue(providers);
 			vi.mocked(startSsoSignIn).mockReturnValue(new Promise(() => {}));
-			renderModal({ initialMode: "login" });
+			renderForm({ initialMode: "login" });
 
 			await userEvent.click(await screen.findByRole("button", { name: /Continue with Work/i }));
 			expect(startSsoSignIn).toHaveBeenCalledWith("work");
 		});
 
+		it("says when they can't be read, and tries again", async () => {
+			// Somebody whose only way in is a provider would find no button, and no word.
+			vi.mocked(getSsoProviders).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+			renderForm();
+			expect(await screen.findByText(/couldn't be loaded/)).toBeTruthy();
+			vi.mocked(getSsoProviders).mockResolvedValueOnce(providers);
+			await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+			expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeTruthy();
+		});
+
+		it("can be used again in a page the browser brought back as it was left", async () => {
+			vi.mocked(getSsoProviders).mockResolvedValue(providers);
+			vi.mocked(startSsoSignIn).mockResolvedValue(undefined);
+			renderForm();
+			const button = await screen.findByRole("button", { name: "Continue with Google" });
+			await userEvent.click(button);
+			expect(button).toBeDisabled();
+			fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+			expect(button).toBeEnabled();
+		});
+
 		it("says so when the provider can't be reached, and lets you try again", async () => {
 			vi.mocked(getSsoProviders).mockResolvedValue(providers);
 			vi.mocked(startSsoSignIn).mockRejectedValue(new Error("Google can't be reached right now."));
-			renderModal({ initialMode: "login" });
+			renderForm({ initialMode: "login" });
 
 			const button = await screen.findByRole("button", { name: /Continue with Google/i });
 			await userEvent.click(button);

@@ -89,7 +89,7 @@ export function MobileHeader(props: MobileHeaderProps) {
 	const handleLogout = async () => {
 		closeDrawer();
 		await signOut();
-		navigate("/");
+		navigate("/sign-in");
 	};
 
 	return (

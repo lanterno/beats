@@ -47,10 +47,10 @@ export {
 	waysInQuery,
 } from "./api/queries";
 // Components
-export { default as AuthModal } from "./components/AuthModal";
 export { CodeEntry } from "./components/CodeEntry";
 export { AppCodeField, CodeField } from "./components/CodeField";
 export { SecondStep } from "./components/SecondStep";
+export { SignInForm } from "./components/SignInForm";
 export { useFreshSignIn } from "./components/useFreshSignIn";
 export { useProveAddress } from "./components/useProveAddress";
 export { rememberActed, saidOf, useWayInActs } from "./components/useWayInActs";

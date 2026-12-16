@@ -223,15 +223,9 @@ export function verifyLogin(credential: unknown): Promise<VerifyResponse> {
 
 const SSO_STATE_KEY = "beats.sso.state";
 
-/** The providers this instance offers. Never throws: none is an empty list. */
+/** The providers this instance offers, if any. */
 export async function getSsoProviders(): Promise<SSOProvider[]> {
-	try {
-		const response = await fetch(`${AUTH_BASE}/sso/providers`);
-		if (!response.ok) return [];
-		return (await response.json()).providers;
-	} catch {
-		return [];
-	}
+	return (await authGet<{ providers: SSOProvider[] }>("/sso/providers")).providers;
 }
 
 function goToProvider(started: SSOStart): void {

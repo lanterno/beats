@@ -58,7 +58,10 @@ export function SingleSignOnSection() {
 	const { acting, remove, keep, actsDialog } = useWayInActs();
 
 	useEffect(() => {
-		getSsoProviders().then(setProviders);
+		// Without them, the identities linked already are still listed.
+		getSsoProviders()
+			.then(setProviders)
+			.catch(() => {});
 	}, []);
 
 	const handleLink = async (row: Row) => {

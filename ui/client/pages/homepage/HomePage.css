@@ -168,7 +168,7 @@
 	border: none;
 	padding: 0.5rem 1.05rem;
 	border-radius: 999px;
-	cursor: pointer;
+	text-decoration: none;
 	transition: background-color 0.2s;
 }
 .homepage-nav-signin:hover {

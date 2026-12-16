@@ -104,7 +104,7 @@ export function Sidebar(props: SidebarProps) {
 
 	const handleLogout = async () => {
 		await signOut();
-		navigate("/");
+		navigate("/sign-in");
 	};
 
 	const isActive = (to: string, prefix: boolean) =>

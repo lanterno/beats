@@ -239,7 +239,7 @@ describe("a token with another in its place", () => {
 		await expect(codes).rejects.toThrow("Revoked");
 		await expect(poll).rejects.toThrow("Revoked");
 		expect(store.isAuthenticated()).toBe(false);
-		expect(replace).toHaveBeenCalledWith("/");
+		expect(replace).toHaveBeenCalledWith("/sign-in");
 	});
 
 	it("is taken up from the tab that stored it, and only for the same account", async () => {
