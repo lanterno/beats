@@ -134,6 +134,10 @@ class OIDCProvider:
     # from before there were others.
     own_callback_only = False
 
+    # Whether it is asked to let them choose the account. Else it comes straight back with
+    # the one the browser is signed in to, and somebody with two can't say which.
+    asks_which_account = False
+
     def __init__(
         self,
         config: OIDCProviderSettings,
@@ -182,6 +186,11 @@ class OIDCProvider:
 
     # Discovery
 
+    @property
+    def discovered_issuer(self) -> str:
+        """What its document has to name."""
+        return self.config.issuer
+
     async def metadata(self) -> dict[str, Any]:
         """The provider's discovery document, cached for the TTL."""
         if self._metadata is not None and time.monotonic() - self._metadata_at < self._ttl:
@@ -192,7 +201,7 @@ class OIDCProvider:
         # OpenID Connect Discovery §4.3: the document must name the issuer it
         # was fetched for, exactly. A mismatch is a misconfigured issuer URL,
         # and every token would then fail its `iss` check anyway.
-        if body.get("issuer") != self.config.issuer:
+        if body.get("issuer") != self.discovered_issuer:
             raise OIDCUnavailable(
                 f"{self.id}: discovery names issuer {body.get('issuer')!r}, "
                 f"configured as {self.config.issuer!r}"
@@ -231,9 +240,7 @@ class OIDCProvider:
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
         }
-        if self.config.issuer == GOOGLE:
-            # Else it comes straight back with the account the browser is signed in
-            # to, and somebody with two can't say which.
+        if self.asks_which_account or self.config.issuer == GOOGLE:
             asked["prompt"] = "select_account"
         endpoint = meta["authorization_endpoint"]
         return f"{endpoint}{'&' if '?' in endpoint else '?'}{urlencode(asked)}"
@@ -261,14 +268,17 @@ class OIDCProvider:
         claims = await self._verify_id_token(id_token, nonce)
         return OIDCIdentity(
             provider=self.id,
-            issuer=self.config.issuer,
+            issuer=claims["iss"],
             subject=claims["sub"],
             name=_text(claims, "name") or _text(claims, "preferred_username"),
             email=_text(claims, "email"),
             email_verified=claims.get("email_verified") is True,
             keeps_address=_keeps_address(self.config.issuer, claims),
-            managed=self.config.issuer == GOOGLE and bool(claims.get("hd")),
+            managed=self._managed(claims),
         )
+
+    def _managed(self, claims: dict[str, Any]) -> bool:
+        return self.config.issuer == GOOGLE and bool(claims.get("hd"))
 
     async def _exchange(self, code: str, code_verifier: str, redirect_uri: str) -> dict[str, Any]:
         meta = await self.metadata()
@@ -331,19 +341,21 @@ class OIDCProvider:
         if alg not in SAFE_ALGORITHMS:
             raise OIDCRejected(f"{self.id}: the ID token is signed with {alg!r}, not accepted")
 
-        key = await self._signing_key(header.get("kid"), alg)
+        jwk = await self._signing_key(header.get("kid"))
         try:
             claims = jwt.decode(
                 id_token,
-                key=key,
+                key=_key_for(jwk, alg, self.id),
                 algorithms=[alg],
                 audience=self.config.client_id,
-                issuer=self.config.issuer,
                 leeway=LEEWAY_SECONDS,
                 options={"require": ["iss", "sub", "aud", "exp", "iat"]},
             )
         except jwt.InvalidTokenError as e:
             raise OIDCRejected(f"{self.id}: the ID token failed a check: {e}") from e
+
+        if claims["iss"] != self._issuer_for(claims, jwk):
+            raise OIDCRejected(f"{self.id}: the ID token is from {claims['iss']!r}")
 
         # Core §3.1.3.7: with more than one audience, the token must have
         # been issued to us specifically.
@@ -357,7 +369,11 @@ class OIDCProvider:
             raise OIDCRejected(f"{self.id}: the ID token has no subject")
         return claims
 
-    async def _signing_key(self, kid: str | None, alg: str) -> Any:
+    def _issuer_for(self, claims: dict[str, Any], jwk: dict[str, Any]) -> str | None:
+        """The one issuer a token with these claims, signed with that key, may name."""
+        return self.config.issuer
+
+    async def _signing_key(self, kid: str | None) -> dict[str, Any]:
         """The published key that signed the token.
 
         Looked up by `kid`. A `kid` we have not seen means the provider has
@@ -369,11 +385,11 @@ class OIDCProvider:
             keys = await self._keys(refresh=refresh)
             if kid is None:
                 if len(keys) == 1:
-                    return _key_for(keys[0], alg, self.id)
+                    return keys[0]
                 raise OIDCRejected(f"{self.id}: the ID token names no key, and several exist")
             match = next((k for k in keys if k.get("kid") == kid), None)
             if match is not None:
-                return _key_for(match, alg, self.id)
+                return match
         raise OIDCRejected(f"{self.id}: the ID token was signed with an unknown key")
 
 

@@ -62,7 +62,8 @@ class OIDCProviderSettings(BaseModel):
     # On the button: "Continue with <name>".
     name: str = Field(min_length=1)
     # Exactly as the provider's discovery document states it; the ID token's
-    # `iss` must equal it.
+    # `iss` must equal it. Microsoft's `common/v2.0` is the exception, whose
+    # document states a template (`auth/microsoft.py`).
     issuer: str
     client_id: str = Field(min_length=1)
     # Empty for a public client. PKCE protects the code either way; a
@@ -240,7 +241,8 @@ class Settings(BaseSettings):
     # here adds a "Continue with <name>" button for one OIDC provider —
     # Google, Microsoft, Keycloak, Authentik, anything that publishes
     # `/.well-known/openid-configuration`, and GitHub, which is read another way
-    # (`auth/github.py`). Empty (the default) means no
+    # (`auth/github.py`). Microsoft's issuer for any account is
+    # `https://login.microsoftonline.com/common/v2.0`. Empty (the default) means no
     # buttons and /api/auth/sso/* answering that nothing is configured.
     #
     # Set as JSON, e.g.
