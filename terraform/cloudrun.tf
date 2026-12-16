@@ -150,6 +150,30 @@ resource "google_cloud_run_service" "beats_api" {
           }
         }
 
+        # Who else people sign in through (settings.py), and where each sends them back:
+        # the API doesn't start with the first alone, so one variable brings both. Off
+        # until the README's Sign-in providers section says when.
+        dynamic "env" {
+          for_each = var.oidc_redirect_uri == "" ? [] : [var.oidc_redirect_uri]
+          content {
+            name  = "OIDC_REDIRECT_URI"
+            value = env.value
+          }
+        }
+
+        dynamic "env" {
+          for_each = var.oidc_redirect_uri == "" ? [] : ["latest"]
+          content {
+            name = "OIDC_PROVIDERS"
+            value_from {
+              secret_key_ref {
+                name = google_secret_manager_secret.api["oidc_providers"].secret_id
+                key  = env.value
+              }
+            }
+          }
+        }
+
         resources {
           limits = {
             cpu    = var.cpu_limit

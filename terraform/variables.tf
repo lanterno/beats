@@ -185,6 +185,13 @@ variable "second_factor_enabled" {
   default     = false
 }
 
+# Sign-in providers (cloudrun.tf)
+variable "oidc_redirect_uri" {
+  description = "The web app's address that a sign-in provider sends the browser back to, such as https://lifepete.com/auth/callback. Empty, the default, offers no provider. Set it only after beats-oidc-providers has a version (README, Sign-in providers)."
+  type        = string
+  default     = ""
+}
+
 # Alerts (alerts.tf)
 variable "alert_email" {
   description = "Email address the production alerts are sent to (alerts.tf). No default: a deployment names its own."

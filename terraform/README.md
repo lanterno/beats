@@ -426,6 +426,7 @@ service account (`beats-api`):
 | `beats-github-client-secret` | `GITHUB_CLIENT_SECRET` | The GitHub OAuth app |
 | `beats-mail-smtp-url` | `MAIL_SMTP_URL` | Sending mail as the sender's domains. Empty, and read by nothing, until mail is turned on (below) |
 | `beats-second-factor-key` | `SECOND_FACTOR_KEY` | The secrets of people's authenticator apps, with the database beside it. Empty, and read by nothing, until they are turned on (below) |
+| `beats-oidc-providers` | `OIDC_PROVIDERS` | Each sign-in provider, with the secret of our client there. Empty, and read by nothing, until one is turned on (below) |
 
 Terraform (`secrets.tf`) manages the containers, the account and one
 `secretAccessor` binding per secret, to that account alone. It never manages
@@ -524,6 +525,39 @@ recovery code or a passkey. To change the key, the next version is the new one, 
 comma, and the old. The API never encrypts again what is there, so the old one
 stays for as long as anybody has an app from before. For the same reason no
 release from before there was an app may be served again.
+
+### Sign-in providers
+
+Off until `oidc_redirect_uri` is set. What people are asked and what becomes of their
+address is in [docs/account-controls.md](../docs/account-controls.md) § *A first sign-in
+through a provider*. **Mail goes first**, or every account made this way gets an invented
+address, and so do authenticator apps, or nothing guards these accounts. What else comes
+before is in [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 5. Then, for Google:
+
+1. Make an OAuth client (*Web application*) in a Google Cloud project of its own, so that
+   its consent page and review stay apart from the back office's. Its redirect addresses
+   are `https://lifepete.com/auth/callback/google` and, for a web app still open from
+   before each provider had one, `https://lifepete.com/auth/callback`. Take the second one
+   off before there is a second provider.
+2. Try a test client on your own machine, with `http://localhost:8080/auth/callback/google`
+   (`api/.env.example`, *OIDC_PROVIDERS*): once with a Gmail account and once with a Google
+   account on another address, which is asked for a code.
+3. Add `[]` as the first version of `beats-oidc-providers`, as above. Never an empty one:
+   the API can't read that, and doesn't start.
+4. Set `oidc_redirect_uri = "https://lifepete.com/auth/callback"` in the
+   `beats-terraform-tfvars` secret, and run the last build again.
+   `https://api.lifepete.com/api/auth/sso/providers` still answers none.
+5. Add the real value as the next version, and make a new revision by hand, as above:
+
+   ```json
+   [{"id": "google", "name": "Google", "issuer": "https://accounts.google.com",
+     "client_id": "…", "client_secret": "…", "allow_signup": true,
+     "redirect_uri": "https://lifepete.com/auth/callback/google"}]
+   ```
+
+**An `id` is for good**: it is in the address the provider sends people back to. To stop
+new accounts and keep the sign-ins, set `allow_signup` to false. Going back is `[]` and a
+new revision, and shuts out everybody who has no other way in, so count them first.
 
 ## Operator Deployment (One-Time Setup)
 
