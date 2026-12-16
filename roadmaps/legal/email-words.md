@@ -3,8 +3,8 @@
 **A draft for the owner, in force nowhere.** PRIVACY.md on `main` is the page
 lifepete.com links to, so pushing a change to it publishes it. These words go in
 **before** `email_sign_in_enabled` is set (terraform/README.md, *Signing in by email*).
-[mail-words.md](mail-words.md) and [authenticator-words.md](authenticator-words.md) go
-first: the three change the same sections, and this one is written on top of them. It is
+They are written on top of what PRIVACY.md says of mail and the authenticator app since
+2026-12-16, and what is left in [mail-words.md](mail-words.md) goes first. They are
 independent of [google-words.md](google-words.md). DATA.md describes the code already.
 
 ## PRIVACY.md

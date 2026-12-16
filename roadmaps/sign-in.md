@@ -22,7 +22,7 @@ an organisation is told which addresses are not confirmed
 ([docs/organisations.md](../docs/organisations.md), decision 11). lifepete.com sends
 none yet. Step 4, the authenticator app, was built on the same day
 ([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*) and
-is off on lifepete.com until its key is made. So was step 5 but for Google's own part: the
+is off on lifepete.com, whose key was made that day. So was step 5 but for Google's own part: the
 page at `/sign-in`, and what somebody is asked who comes through a provider for the first
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
 (§ *Signing in by email*, there), which is off on lifepete.com until mail is on and the owner
@@ -304,24 +304,20 @@ stranger types, and every cap ships here.
 - Bounced addresses in the back office. Until then Cloudflare's own page can clear
   one. A bounced address can stop a sign-up and the start of a removal and, once signing in
   by email is on, keep out whoever has no other way in.
-- **Before the first mail is sent:** PRIVACY.md, DATA.md and the drafts beside them
-  change. The words are written, for the owner to read
-  ([legal/mail-words.md](legal/mail-words.md)). Whoever has signed an agreement is
-  owed notice of it first (8).
+- **Before the first mail is sent:** the legal drafts change
+  ([legal/mail-words.md](legal/mail-words.md)), and whoever has signed an agreement is
+  owed notice of it (8). PRIVACY.md and DATA.md say it since 2026-12-16.
 
 ### Step 4: the authenticator app (what is left)
 
 Nobody on lifepete.com has anything that would ask for it until step 5, so all of this
 goes before that step's provider is switched on:
 
-- The first version of `beats-second-factor-key`, then `second_factor_enabled`
-  (terraform/README.md, *Authenticator apps*). **From the first person who has one on, no
+- `second_factor_enabled` (terraform/README.md, *Authenticator apps*). Its key is made. **From the first person who has one on, no
   release from before 2026-12-16 may be served again.**
 - The Atlas role of the control plane needs to write `credentials` and
   `second_factors` (terraform/README.md, *Operator deployment*). Until it does, lifting a
   suspension fails for an account with a passkey or an app that waits to go.
-- PRIVACY.md. The words are written, for the owner to read
-  ([legal/authenticator-words.md](legal/authenticator-words.md)).
 
 ### Step 5: Google (what is left)
 

@@ -4,9 +4,7 @@
 lifepete.com links to, so pushing a change to it publishes it. These words go in
 **before** the real value of `beats-oidc-providers` is added (terraform/README.md,
 *Sign-in providers*). They assume that mail is on, so
-[mail-words.md](mail-words.md) goes first, and
-[authenticator-words.md](authenticator-words.md) with it: the three change the same
-section. DATA.md describes the code already.
+what is left in [mail-words.md](mail-words.md) goes first. DATA.md describes the code already.
 
 One sentence can go in today, since `/sign-in` is there without Google. **The website**,
 *"When you sign in from the home page, the page reloads into the app, so the script is gone
@@ -44,7 +42,7 @@ At the end of that paragraph's part on the name and address the provider tells, 
 > confirmed by a code. You can give another address instead. An organisation you join is
 > shown your account's main address.
 
-**Mail** (the section mail-words.md adds), after the list of notices:
+**Mail**, after the list of notices:
 
 > One more goes to an address that may not be on your account: if a Google account is
 > linked to a LifePete account, or used to make one under another address, its own address
