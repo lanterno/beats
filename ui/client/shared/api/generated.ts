@@ -532,6 +532,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/sso/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim
+         * @description Link what they came with to the account they have signed in to since, once they
+         *     said so there. Takes a sign-in from the last ten minutes, as linking from Settings
+         *     does. Asked again it links nothing twice, and says the same.
+         */
+        post: operations["claim_api_account_sso_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/sso/{provider_id}": {
         parameters: {
             query?: never;
@@ -1013,6 +1035,49 @@ export interface paths {
          * @description Finish what was started, with the code the provider sent back.
          */
         post: operations["complete_api_auth_sso_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Account
+         * @description Make the account, and sign in to it. Never to one that is there: where this made
+         *     its account already, or the identity got on another, it is over, and the person
+         *     signs in as anybody does.
+         */
+        post: operations["create_account_api_auth_sso_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sso/create/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Code
+         * @description Mail a code to the address the account is to have. The same answer for every
+         *     address: whether an account has it is said once the code was right.
+         */
+        post: operations["send_code_api_auth_sso_create_code_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5767,6 +5832,20 @@ export interface components {
             /** Worked */
             worked: number;
         };
+        /** CreateAccountRequest */
+        CreateAccountRequest: {
+            /** Code */
+            code?: string | null;
+            /** Code Ticket */
+            code_ticket?: string | null;
+            /** Ticket */
+            ticket: string;
+        };
+        /** CreateAccountResponse */
+        CreateAccountResponse: {
+            /** Token */
+            token: string;
+        };
         /**
          * CreateBeatRequest
          * @description Request body for creating a beat.
@@ -6070,6 +6149,31 @@ export interface components {
              * Format: date-time
              */
             start: string;
+        };
+        /**
+         * FirstSignIn
+         * @description Who came, and what making them an account would take. Nothing is made yet.
+         */
+        FirstSignIn: {
+            /**
+             * Address
+             * @enum {string}
+             */
+            address: "none" | "kept" | "code";
+            /** Closed */
+            closed: ("paused" | "provider") | null;
+            /** Email */
+            email: string | null;
+            /** Email Verified */
+            email_verified: boolean;
+            /** Managed */
+            managed: boolean;
+            /** Name */
+            name: string | null;
+            /** Provider Name */
+            provider_name: string;
+            /** Ticket */
+            ticket: string;
         };
         /** FlowWindowResponse */
         FlowWindowResponse: {
@@ -7590,6 +7694,11 @@ export interface components {
         /** ReauthThroughProviderRequest */
         ReauthThroughProviderRequest: {
             act?: components["schemas"]["WayInAct"] | null;
+            /**
+             * Own Callback
+             * @default false
+             */
+            own_callback: boolean;
         };
         /** ReauthVerifyRequest */
         ReauthVerifyRequest: {
@@ -7942,8 +8051,24 @@ export interface components {
         RoleRequest: {
             role: components["schemas"]["OrgRole"];
         };
+        /**
+         * SSOCameBack
+         * @description How the browser came back, as the web app reads it off the address.
+         */
+        SSOCameBack: {
+            /** Iss */
+            iss?: string | null;
+            /** Provider */
+            provider?: string | null;
+        };
         /** SSOCompleteRequest */
         SSOCompleteRequest: {
+            came_back?: components["schemas"]["SSOCameBack"] | null;
+            /**
+             * Can Ask
+             * @default false
+             */
+            can_ask: boolean;
             /**
              * Can Second Factor
              * @default false
@@ -7956,12 +8081,8 @@ export interface components {
         };
         /** SSOCompleteResponse */
         SSOCompleteResponse: {
-            /**
-             * Created
-             * @default false
-             */
-            created: boolean;
             done?: components["schemas"]["WayInActResponse"] | null;
+            first_time?: components["schemas"]["FirstSignIn"] | null;
             /**
              * Intent
              * @enum {string}
@@ -7984,6 +8105,14 @@ export interface components {
         SSOProvidersResponse: {
             /** Providers */
             providers: components["schemas"]["SSOProviderInfo"][];
+        };
+        /** SSOStartRequest */
+        SSOStartRequest: {
+            /**
+             * Own Callback
+             * @default false
+             */
+            own_callback: boolean;
         };
         /** SSOStartResponse */
         SSOStartResponse: {
@@ -8085,15 +8214,13 @@ export interface components {
             /** Assistant Tokens Revoked */
             assistant_tokens_revoked: number;
         };
-        /** SignUpCodeRequest */
-        SignUpCodeRequest: {
-            /** Code */
-            code: string;
+        /** SignUpOptionsRequest */
+        SignUpOptionsRequest: {
             /** Ticket */
             ticket: string;
         };
-        /** SignUpOptionsRequest */
-        SignUpOptionsRequest: {
+        /** SignUpTicket */
+        SignUpTicket: {
             /** Ticket */
             ticket: string;
         };
@@ -8676,6 +8803,20 @@ export interface components {
             planned_hours: number;
             /** Project Id */
             project_id: string;
+        };
+        /** SignUpCodeRequest */
+        beats__api__routers__auth__SignUpCodeRequest: {
+            /** Code */
+            code: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /** SignUpCodeRequest */
+        beats__api__routers__sso_sign_ups__SignUpCodeRequest: {
+            /** Address */
+            address: string;
+            /** Ticket */
+            ticket: string;
         };
     };
     responses: never;
@@ -9371,6 +9512,37 @@ export interface operations {
             };
         };
     };
+    claim_api_account_sso_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpTicket"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     removing_moved_api_account_sso__provider_id__delete: {
         parameters: {
             query?: never;
@@ -9398,7 +9570,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SSOStartRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9818,7 +9994,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SignUpCodeRequest"];
+                "application/json": components["schemas"]["beats__api__routers__auth__SignUpCodeRequest"];
             };
         };
         responses: {
@@ -10040,6 +10216,72 @@ export interface operations {
             };
         };
     };
+    create_account_api_auth_sso_create_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateAccountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_code_api_auth_sso_create_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["beats__api__routers__sso_sign_ups__SignUpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_providers_api_auth_sso_providers_get: {
         parameters: {
             query?: never;
@@ -10069,7 +10311,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SSOStartRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
