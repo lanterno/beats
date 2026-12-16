@@ -16,6 +16,7 @@ from typing import Any
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
+from beats.domain.second_factor import NEW_FOR
 from beats.domain.ways_in import WAIT, Going, WayIn
 from beats.infrastructure import leaving
 
@@ -155,6 +156,28 @@ class MongoWaysIn:
             {"emails": {"$elemMatch": waits}}, {"$unset": {"emails.$.going": ""}}, {"_id": 1}
         )
         return str(user["_id"]) if user else None
+
+    async def stay_new(self, address: str) -> None:
+        """Start the first week of the authenticator app again on the account this address
+        opens, if the address is older and the week isn't over: in it the address turns
+        the app off at once (`domain/second_factor.py`). An app past it stays so, or
+        anybody could make an old one easier to turn off. As many calls for every address,
+        as above."""
+        now = datetime.now(UTC)
+        opens = {"address": address, "signs_in_since": {"$ne": None}}
+        user = await self._users.find_one({"emails": {"$elemMatch": opens}}, {"emails.$": 1})
+        since = _moment(user["emails"][0]["signs_in_since"]) if user else now
+        await self._second_factors.update_one(
+            {
+                "user_id": str(user["_id"]) if user else "",
+                "added_at": {"$gt": since.isoformat()},
+                "$or": [
+                    {"added_at": {"$gt": (now - NEW_FOR).isoformat()}},
+                    {"new_until": {"$gt": now.isoformat()}},
+                ],
+            },
+            {"$set": {"new_until": (now + NEW_FOR).isoformat()}},
+        )
 
     async def _update(
         self, user_id: str, way: WayIn, operator: str, field: str, value: object

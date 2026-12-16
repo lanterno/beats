@@ -37,6 +37,9 @@ class AuthenticatorApp:
     # The recovery codes not used yet, hashed.
     recovery: tuple[str, ...] = field(repr=False)
     going: Going | None = None
+    # Until when it is in its first week, where that was made longer (`MongoWaysIn.
+    # stay_new`). `added_at` stays, since it says what is older.
+    new_until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -63,5 +66,5 @@ def goes_off_at(app: AuthenticatorApp, by: WayIn, now: datetime) -> datetime:
     """When it is off, if `by` asks for that: now, or in seven days."""
     if by.kind == "passkey":
         return goes_at(app, by, now)
-    new = now < app.added_at + NEW_FOR
+    new = now < (app.new_until or app.added_at + NEW_FOR)
     return now if new and by.added_at < app.added_at else now + WAIT

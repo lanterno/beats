@@ -121,11 +121,41 @@ class TestAsking:
         mongo.users.update_one({"_id": ObjectId(user_id)}, {"$set": {"emails.0.going": going}})
         monkeypatch.setattr("beats.auth.email_codes.A_DAY_TO_A_MAILBOX", 1)
         _asked(client, email_door)
+        email_door.takes = 0.2
         spent = (409, "CODES_SPENT")
         for _ in range(2):
             assert _refused(_post(client, "auth/email/start", address=ANA)) == spent
-        assert [mail.kind for mail in email_door.sent] == ["sign_in", "way_in_kept_spent"]
+        # The answer didn't wait for the mail: how long it took would say who was to stop.
+        assert len(email_door.sent) == 1
         assert "going" not in _accounts(mongo)[0]["emails"][0]
+        assert email_door.kinds(2) == ["sign_in", "way_in_kept_spent"]
+
+    @pytest.mark.parametrize(("days", "at_once"), [(6, True), (8, False)])
+    def test_an_apps_first_week_begins_again_where_the_codes_are_spent(
+        self, client, mongo, email_door, monkeypatch, days, at_once
+    ):
+        """In it the address turns off at once an app that a stranger turned on. One that
+        is past it stays so, whoever spends them."""
+        user_id = _account(mongo, opens=True)
+        app = {"added_at": _days_ago(days), "secret": "sealed", "last_step": 0, "recovery": []}
+        mongo.second_factors.insert_one({"user_id": user_id, **app})
+        with monkeypatch.context() as spent:
+            spent.setattr("beats.auth.email_codes.A_DAY_TO_A_MAILBOX", 1)
+            _asked(client, email_door)
+            refused = _post(client, "auth/email/start", address=ANA)
+            assert _refused(refused) == (409, "CODES_SPENT")
+        # Two days later.
+        the_app = mongo.second_factors.find_one({"user_id": user_id})
+        moments = {name: the_app[name] for name in ("added_at", "new_until") if name in the_app}
+        for name, at in moments.items():
+            moments[name] = (datetime.fromisoformat(at) - timedelta(days=2)).isoformat()
+        mongo.second_factors.update_one({"user_id": user_id}, {"$set": moments})
+
+        step = _verify(client, email_door).json()["second_factor"]
+        assert step["goes_now"] is at_once
+        off = _post(client, "auth/second-factor/turn-off", ticket=step["ticket"])
+        assert off.status_code == 200, off.text
+        assert (off.json()["goes_at"] is None) is at_once
 
 
 class TestAnAddressThatOpensAnAccount:

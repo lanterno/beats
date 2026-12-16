@@ -8,8 +8,10 @@ both. Not `test_`-prefixed, so pytest does not collect it.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import time
 from datetime import datetime
 from typing import Any
 
@@ -181,11 +183,20 @@ class Outbox:
         self.sent: list[Mail] = []
         self.down = False
         self.refuses: set[str] = set()
+        self.takes = 0.0
 
     async def send(self, mail: Mail, within: float = 20) -> None:
+        await asyncio.sleep(self.takes)
         if self.down or mail.to in self.refuses:
             raise MailFailed("Down")
         self.sent.append(mail)
+
+    def kinds(self, count: int) -> list[str]:
+        """Of what was sent, once there are so many: some go out after the answer."""
+        until = time.monotonic() + 5
+        while len(self.sent) < count and time.monotonic() < until:
+            time.sleep(0.01)
+        return [mail.kind for mail in self.sent]
 
     @property
     def code(self) -> str:

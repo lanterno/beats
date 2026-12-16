@@ -466,7 +466,7 @@ class TestByEmail:
         self.outbox.sent.clear()
         refused = self._post("reauth/email", address=MAILBOX)
         assert (refused.status_code, refused.json()["code"]) == (409, "CODES_SPENT")
-        assert [mail.kind for mail in self.outbox.sent] == ["way_in_kept_spent"]
+        assert self.outbox.kinds(1) == ["way_in_kept_spent"]
         self._a_week_later()
         assert self._ways()[MAILBOX]["goes_at"] is None
 

@@ -6,6 +6,7 @@ ended, and on a public route a rise in any of them mails the operator
 (terraform/alerts.tf); a mistyped code is neither.
 """
 
+import asyncio
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager
 from typing import Annotated
@@ -33,6 +34,9 @@ def get_email_codes(mail: MailDep) -> EmailCodes | None:
     return EmailCodes(MongoEmailCodes(Database.get_db()), mail, settings.jwt_secret)
 
 
+# Kept here until they are done, or one could be collected while it runs.
+_telling: set[asyncio.Task[None]] = set()
+
 # None where no mail is sent.
 EmailCodesDep = Annotated[EmailCodes | None, Depends(get_email_codes)]
 
@@ -53,16 +57,25 @@ def door_closed() -> HTTPException:
 
 @asynccontextmanager
 async def kept_where_codes_are_spent(address: str, notices: Notices | None) -> AsyncGenerator[None]:
-    """An address that is to stop signing in goes on doing so where no code can be sent to
-    it today. Anybody can use up a mailbox's codes, and its person, who has the week to
-    say no and needs a code for that, would be shut out for good. Who wants it gone is
-    told, and asks again."""
+    """Where no code can be sent to an address today, the days its person has to act in
+    don't run out. Anybody can use up a mailbox's codes, and who needs one to say no would
+    be shut out for good. An address that is to stop signing in goes on doing so: who
+    wants it gone is told, and asks again. And an authenticator app in its first week,
+    when the address turns it off at once, begins that week again.
+
+    The mail is sent after the answer, which would otherwise take longer for an address
+    that was to stop, and say so to anybody. It may come late or be lost where the
+    instance stops first; what it tells of is done by then."""
     try:
         yield
     except CodesSpent:
-        whose = await MongoWaysIn(Database.get_db(), ()).call_off(normal_form(address))
+        ways, address = MongoWaysIn(Database.get_db(), ()), normal_form(address)
+        whose = await ways.call_off(address)
+        await ways.stay_new(address)
         if whose and notices:
-            await notices.tell(whose, "way_in_kept_spent")
+            task = asyncio.create_task(notices.tell(whose, "way_in_kept_spent"))
+            _telling.add(task)
+            task.add_done_callback(_telling.discard)
         raise
 
 

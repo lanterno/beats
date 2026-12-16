@@ -146,4 +146,5 @@ def _app(doc: dict[str, Any]) -> AuthenticatorApp:
         last_step=doc["last_step"],
         recovery=tuple(doc["recovery"]),
         going=read_going(doc),
+        new_until=datetime.fromisoformat(doc["new_until"]) if doc.get("new_until") else None,
     )
