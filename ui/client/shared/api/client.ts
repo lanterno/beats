@@ -173,7 +173,8 @@ async function isOld(refused: string | null, waits: boolean): Promise<boolean> {
  * The ApiError a non-ok response stands for, read off the envelope
  * (`{detail, code, fields?}`). A 401 also ends the session and sends the
  * browser to sign in, whoever made the call: an expired token is the same on
- * every route, but not where it has been replaced since it was `sent`. A 403
+ * every route, but not where it has been replaced since it was `sent`. A call
+ * sent with none has no session to end, and its caller says what was wrong. A 403
  * ACCOUNT_SUSPENDED instead shows the suspension notice (shared/lib/suspension.ts):
  * the session ends there too, but the person is told why rather than finding
  * themselves signed out into a loop.
@@ -185,7 +186,7 @@ export async function apiErrorFrom(
 ): Promise<ApiError> {
 	const errorBody = await response.json().catch(() => ({}));
 
-	if (response.status === 401 && !(await isOld(sent, waits))) {
+	if (response.status === 401 && sent !== null && !(await isOld(sent, waits))) {
 		endSession();
 		// Not from the page itself, where that would take what it says away.
 		if (window.location.pathname !== "/sign-in") window.location.replace("/sign-in");

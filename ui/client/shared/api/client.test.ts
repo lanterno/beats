@@ -164,28 +164,45 @@ describe("ApiError predicates", () => {
 	});
 });
 
-// Auth side-effect: a 401 triggers a session-token clear + redirect.
-// Asserting it here would require mocking the auth store and JSDOM's
-// window.location, which is more harness than this iteration warrants
-// — covered by the e2e suite (login + token-expiry path).
-describe("apiClient — 401 side effect (smoke)", () => {
+describe("a 401", () => {
+	const replace = vi.fn();
+	const clear = vi.fn();
 	beforeEach(() => {
-		// jsdom's window.location.replace is a noop but throws on some
-		// jsdom versions; pin a stub so the redirect doesn't crash
-		// the test.
-		Object.defineProperty(window, "location", {
-			configurable: true,
-			value: { ...window.location, replace: vi.fn() },
+		replace.mockReset();
+		clear.mockReset();
+		vi.stubGlobal("location", { ...window.location, pathname: "/app", replace });
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		asWhoever(null);
+	});
+	const asWhoever = (token: string | null) =>
+		provideSession({
+			getToken: () => token,
+			getUserKey: () => null,
+			subscribe: () => () => {},
+			clear,
+			signOut: async () => {},
 		});
+
+	it("ends the session it was sent with, and leads to signing in", async () => {
+		asWhoever("expired");
+		mockFetchOnce(401, { detail: "Token expired", code: "UNAUTHORIZED" });
+		await expect(apiClient("/api/anything")).rejects.toThrow("Token expired");
+		expect(clear).toHaveBeenCalled();
+		expect(replace).toHaveBeenCalledWith("/sign-in");
 	});
 
-	it("still throws the typed ApiError on 401 (so callers can catch it)", async () => {
-		mockFetchOnce(401, { detail: "Token expired", code: "UNAUTHORIZED" });
-
-		const err = (await apiClient("/api/anything").catch((e) => e)) as ApiError;
-		expect(err).toBeInstanceOf(ApiError);
-		expect(err.isUnauthorized()).toBe(true);
-		expect(err.code).toBe("UNAUTHORIZED");
+	it("is its caller's to tell where there was no session", async () => {
+		// A provider's refused sign-in used to lead home without a word.
+		asWhoever(null);
+		mockFetchOnce(401, { detail: "Google didn't confirm this.", code: "SSO_REJECTED" });
+		await expect(apiClient("/api/auth/sso/complete")).rejects.toMatchObject({
+			code: "SSO_REJECTED",
+			message: "Google didn't confirm this.",
+		});
+		expect(clear).not.toHaveBeenCalled();
+		expect(replace).not.toHaveBeenCalled();
 	});
 });
 
