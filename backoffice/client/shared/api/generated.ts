@@ -84,8 +84,8 @@ export interface paths {
          * Lookup Accounts
          * @description Every account an address matches, case-insensitively — `Ana@` and
          *     `ana@` can be two accounts, and a mail from either spelling must find
-         *     both. A read, despite the POST: the body keeps the address out of the
-         *     request log.
+         *     both — with the one that has proved it first. A read, despite the POST: the
+         *     body keeps the address out of the request log.
          */
         post: operations["lookup_accounts_api_operator_accounts_lookup_post"];
         delete?: never;
@@ -669,6 +669,8 @@ export interface components {
              * @default 0
              */
             projects: number;
+            /** Proved Addresses */
+            proved_addresses: string[];
             /**
              * Sessions
              * @default 0
@@ -720,8 +722,8 @@ export interface components {
         };
         /**
          * AccountMatch
-         * @description One row of the exact-email lookup. Case-insensitive, so one mail can
-         *     match two accounts spelled apart.
+         * @description One row of the exact-email lookup. One mail can match several accounts:
+         *     an address is spelled with other capitals, or two of them typed it.
          */
         AccountMatch: {
             /** Created At */
@@ -732,6 +734,8 @@ export interface components {
             id: string;
             /** Last Seen On */
             last_seen_on: string | null;
+            /** Proved */
+            proved: boolean;
             /** Suspended */
             suspended: boolean;
         };
@@ -927,6 +931,8 @@ export interface components {
             };
             /** Command */
             command: string;
+            /** Confirm With Id */
+            confirm_with_id: boolean;
             /** Confirmation Required */
             confirmation_required: boolean;
             /** Runs After */

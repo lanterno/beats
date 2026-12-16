@@ -321,6 +321,7 @@ function CommandReview() {
 	const queued = Boolean(done && "queued" in done);
 	const blocked = preview.data?.already_queued === true;
 	const needsTyping = preview.data?.confirmation_required === true;
+	const withId = preview.data?.confirm_with_id === true;
 	// The act runs only what was reviewed: typing has settled, and the
 	// preview has answered for these arguments — not still loading, and not
 	// the previous one kept on screen meanwhile.
@@ -421,14 +422,16 @@ function CommandReview() {
 								{needsTyping ? (
 									<div className="mb-3 max-w-[26rem]">
 										<TextField
-											label={family.typedLabel(subject)}
+											label={family.typedLabel(subject, withId)}
 											value={typed}
 											onChange={(e) => setTyped(e.target.value)}
 											autoComplete="off"
 											spellCheck={false}
 										/>
 										<p className="mt-1 text-[13px] text-ink-muted">
-											Typed from what you already know about the subject, never offered here.
+											{withId && spec.family === "account"
+												? "Another account carries the same address, so typing it would not say which you mean. Take the id from what brought you here, not from this page."
+												: "Typed from what you already know about the subject, never offered here."}
 										</p>
 									</div>
 								) : null}

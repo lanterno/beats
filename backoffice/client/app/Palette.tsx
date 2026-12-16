@@ -14,8 +14,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { post } from "@/shared/api/client";
 import type { AccountMatch } from "@/shared/api/schema";
+import { WHOSE_MAIL } from "@/shared/lib/addresses";
 import { intentOf, pagesFor, reviewsFor } from "@/shared/lib/palette";
-import { buttonClass, Failed, Id } from "@/shared/ui";
+import { buttonClass, Chip, Failed, Id } from "@/shared/ui";
 
 export function Palette() {
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -156,17 +157,23 @@ function AddressResult({
 		);
 	}
 	return (
-		<ul>
-			{matches.map((m) => (
-				<li key={m.id} className="flex items-center gap-3 px-3 py-2 text-[14px]">
-					<span className="min-w-0 flex-1 break-all">
-						{m.email} <Id>{m.id}</Id>
-					</span>
-					<button type="button" onClick={() => onOpen(m.id)} className={buttonClass("secondary")}>
-						Open
-					</button>
-				</li>
-			))}
-		</ul>
+		<>
+			<ul>
+				{matches.map((m) => (
+					<li key={m.id} className="flex items-center gap-3 px-3 py-2 text-[14px]">
+						<span className="min-w-0 flex-1 break-all">
+							{m.email} <Id>{m.id}</Id>
+						</span>
+						<Chip tone={m.proved ? "good" : "quiet"}>{m.proved ? "Proved" : "Only typed"}</Chip>
+						<button type="button" onClick={() => onOpen(m.id)} className={buttonClass("secondary")}>
+							Open
+						</button>
+					</li>
+				))}
+			</ul>
+			{matches.length > 1 ? (
+				<p className="px-3 py-2 text-[14px] text-ink-muted">{WHOSE_MAIL}</p>
+			) : null}
+		</>
 	);
 }

@@ -1,7 +1,8 @@
 /**
  * The one path a mutation takes: POST /api/operator/commands/{name} with
  * `args` and, where the command demands it, the confirmation the operator
- * typed — the account's email, the organisation's name. The browser attaches
+ * typed — the account's email (or id, see docs/backoffice.md § Commands), the
+ * organisation's name. The browser attaches
  * its own Origin header, which the server requires on every write; nothing
  * here can or should fake one.
  */

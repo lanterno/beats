@@ -208,7 +208,7 @@ function leadOf(s: OrganisationSummary, deletion: Deletion | null): string {
 		return `It goes when its window ends, at ${minuteOf(deletion.run_after)} UTC. Until then the deletion can be cancelled, which is what the window is for.`;
 	}
 	if (s.owners === 0) {
-		return "Nobody can manage its members, its settings or its closing until someone does. You step in only when someone there has asked, by mail from the address on their account.";
+		return "Nobody can manage its members, its settings or its closing until someone does. You step in only when someone there has asked, by a mail that counts for their account.";
 	}
 	if (s.all_owners_suspended) {
 		return "Its owners are still its owners, so nothing here can act on it. Somebody should know, all the same.";

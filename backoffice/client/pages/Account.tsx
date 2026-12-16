@@ -250,6 +250,7 @@ export function Account() {
 						<Panel title="Connected" note="Which services, never what they hold.">
 							<Facts
 								items={[
+									["Proved addresses", data.proved_addresses.join(", ") || "None"],
 									["Integrations", data.integrations?.join(", ") || "None"],
 									["Passkeys", whole(data.passkeys)],
 									["Assistants", whole((data.assistant_tokens ?? []).length)],

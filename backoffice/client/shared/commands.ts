@@ -47,8 +47,9 @@ export interface Family {
 	named: (subject: string) => Record<string, unknown>;
 	/** Where "back" goes, for a subject. */
 	back: (subject: string) => { to: string; label: string };
-	/** The confirmation field's label, when a command asks for one. */
-	typedLabel: (subject: string) => string;
+	/** The confirmation field's label, when a command asks for one; `withId`
+	 * when the API takes the subject's id there. */
+	typedLabel: (subject: string, withId: boolean) => string;
 	/** What the page says when `describe()` answers {exists: false}. */
 	missing: string;
 }
@@ -97,7 +98,7 @@ export const FAMILIES: Record<
 	account: {
 		named: as("user_id"),
 		back: (subject) => ({ to: `/accounts/${subject}`, label: "Back to the account" }),
-		typedLabel: () => "Type the account's email to confirm",
+		typedLabel: (_, withId) => `Type the account's ${withId ? "id" : "email"} to confirm`,
 		missing: "There is no account with that id.",
 	},
 	// The account is the subject; which of its devices is the one field.
@@ -327,7 +328,7 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 		title: "Erase this account",
 		action: "Queue this erasure",
 		about:
-			"Deletes everything they have, after a window in which you can still stop it, and only when they asked for it themselves from the address on the account.",
+			"Deletes everything they have, after a window in which you can still stop it, and only when they asked for it themselves, by a mail that counts for this account.",
 		notices:
 			"They do, at once: queueing suspends the account with wording that names the day the window ends, so an impersonated request can still be stopped by them.",
 		undo: "Yes, until the job runs. After that, never.",
@@ -406,7 +407,7 @@ export const ORGANISATION_COMMANDS: CommandSpec[] = [
 		title: "Make the requester owner",
 		action: "Make them owner",
 		about:
-			"Gives the owner role to the member who asked, by mail from the address on their account. Nobody else can be given it, and only if no active member outranks them. Once it has an owner, nothing here can act on the organisation again.",
+			"Gives the owner role to the member who asked, by a mail that counts for their account. Nobody else can be given it, and only if no active member outranks them. Once it has an owner, nothing here can act on the organisation again.",
 		notices: `The requester, who can run it again, and its admins, in its audit log, where it reads as done by ${APP_NAME} — never by you.`,
 		undo: "Not from here. The new owner can hand the role on.",
 		fields: [
@@ -414,7 +415,7 @@ export const ORGANISATION_COMMANDS: CommandSpec[] = [
 				key: "user_id",
 				label: "The requester's account id",
 				kind: "text",
-				hint: "Find their account by the address the mail came from, and copy its id.",
+				hint: "Find the account their mail counts for, and copy its id.",
 			},
 		],
 		changes: (before) => [
@@ -750,7 +751,7 @@ export const ERASURE_COMMANDS: CommandSpec[] = [
 				key: "user_id",
 				label: "Account id",
 				kind: "text",
-				hint: "The whole id, from the account's page. Leave empty when there is no account.",
+				hint: "The whole id, from the account's page. Leave empty when there is no account, or while you don't know which.",
 			},
 		],
 		changes: (before, args) => [

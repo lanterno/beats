@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { post } from "@/shared/api/client";
 import type { AccountMatch } from "@/shared/api/schema";
+import { WHOSE_MAIL } from "@/shared/lib/addresses";
 import { dayOf } from "@/shared/lib/format";
 import { type Opened, RECENT_DAYS, readRecent } from "@/shared/lib/recent";
 import {
@@ -106,11 +107,14 @@ export function Accounts() {
 				{lookup.data ? (
 					<div className="border-t border-hairline pt-2">
 						<Table
-							head={["Account", day("Created"), day("Last seen"), "State", ""]}
+							head={["Account", "That address", day("Created"), day("Last seen"), "State", ""]}
 							rows={lookup.data.map((m) => [
 								<span key="who" className="break-all">
 									{m.email}
 								</span>,
+								<Chip key="proved" tone={m.proved ? "good" : "quiet"}>
+									{m.proved ? "Proved" : "Only typed"}
+								</Chip>,
 								dayOf(m.created_at),
 								dayOf(m.last_seen_on),
 								<Chip key="state" tone={m.suspended ? "owed" : "good"}>
@@ -122,11 +126,12 @@ export function Accounts() {
 							])}
 							empty={
 								<Empty title="No account has that address.">
-									It has to match exactly, so check it against the mail it came in. The same address
-									spelled with different capitals can be two accounts, and both would show here.
+									It has to match exactly, so check it against the mail it came in. Several accounts
+									can carry one address, and all of them would show here.
 								</Empty>
 							}
 						/>
+						{lookup.data.length > 1 ? <Prose>{WHOSE_MAIL}</Prose> : null}
 					</div>
 				) : null}
 			</Panel>

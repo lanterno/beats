@@ -203,6 +203,13 @@
             "title": "Projects",
             "type": "integer"
           },
+          "proved_addresses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Proved Addresses",
+            "type": "array"
+          },
           "sessions": {
             "default": 0,
             "title": "Sessions",
@@ -270,6 +277,7 @@
         "required": [
           "id",
           "email",
+          "proved_addresses",
           "created_at",
           "last_seen_on",
           "suspended_at",
@@ -320,7 +328,7 @@
         "type": "object"
       },
       "AccountMatch": {
-        "description": "One row of the exact-email lookup. Case-insensitive, so one mail can\nmatch two accounts spelled apart.",
+        "description": "One row of the exact-email lookup. One mail can match several accounts:\nan address is spelled with other capitals, or two of them typed it.",
         "properties": {
           "created_at": {
             "anyOf": [
@@ -354,6 +362,10 @@
             ],
             "title": "Last Seen On"
           },
+          "proved": {
+            "title": "Proved",
+            "type": "boolean"
+          },
           "suspended": {
             "title": "Suspended",
             "type": "boolean"
@@ -362,6 +374,7 @@
         "required": [
           "id",
           "email",
+          "proved",
           "created_at",
           "last_seen_on",
           "suspended"
@@ -859,6 +872,10 @@
             "title": "Command",
             "type": "string"
           },
+          "confirm_with_id": {
+            "title": "Confirm With Id",
+            "type": "boolean"
+          },
           "confirmation_required": {
             "title": "Confirmation Required",
             "type": "boolean"
@@ -901,6 +918,7 @@
           "subject_id",
           "before",
           "confirmation_required",
+          "confirm_with_id",
           "window_days",
           "runs_after",
           "already_queued"
@@ -2923,7 +2941,7 @@
     },
     "/api/operator/accounts/lookup": {
       "post": {
-        "description": "Every account an address matches, case-insensitively \u2014 `Ana@` and\n`ana@` can be two accounts, and a mail from either spelling must find\nboth. A read, despite the POST: the body keeps the address out of the\nrequest log.",
+        "description": "Every account an address matches, case-insensitively \u2014 `Ana@` and\n`ana@` can be two accounts, and a mail from either spelling must find\nboth \u2014 with the one that has proved it first. A read, despite the POST: the\nbody keeps the address out of the request log.",
         "operationId": "lookup_accounts_api_operator_accounts_lookup_post",
         "requestBody": {
           "content": {
