@@ -228,6 +228,28 @@ is, and each prefers the proof:
   as well, which Settings → Security and the suspension message show. None of
   these requires being inside the account, since a suspended person can't be.
 
+### Codes sent by mail
+
+Eight digits sent to an address show that whoever types them reads its mail
+(`beats/auth/email_codes.py`, 2026-12-16). **No route sends one yet**, and none
+is sent where no mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`).
+
+- A code works for ten minutes, five tries, and only with the ticket its browser
+  was given; one asked for in Settings, only in that sign-in. A try is taken off
+  before the answer is looked at, so twenty at once are still five.
+- A day allows 30 codes from one network, 10 to one mailbox (a `+tag` and, at
+  Gmail, dots count as the same one) and 300 in all, which leaves room under the
+  sender's limit for mails that warn people. The network is counted first, so
+  that somebody at its limit can't use up anybody's mailbox. The log says
+  `MAIL_HALF_SPENT` at 150 and `MAIL_SPENT` when one is refused at 300.
+- A count that can't be written sends nothing. A mail that fails is counted.
+- `email_codes` keeps the ticket's SHA-256 and the code's HMAC, since eight digits
+  under a plain hash are read back in a second. `email_code_counts` is keyed by
+  HMACs that change every day, and names neither an address nor a network.
+- The mail holds the code in its text and not its subject, which a locked phone
+  shows, and nothing that anybody typed. It goes only to what every mail server
+  reads as one plain address (`may_be_mailed`).
+
 ## The ways into an account
 
 A passkey and an identity linked through a configured provider each sign a person

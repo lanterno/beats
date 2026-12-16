@@ -337,7 +337,17 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   code works for 60 seconds; the document goes ten minutes after that. A no, or a page left
   without an answer, writes nothing.
 - **Pairing codes** (`pairing_codes`): the hash of a code shown once to pair a device, your
-  account id and when you had signed in to the browser that asked for it. Taken when used; otherwise five minutes.
+  account id and when you had signed in to the browser that asked for it. Taken when used;
+  otherwise five minutes.
+- **Codes sent by mail** (`email_codes`): nothing sends one yet. When something does: the
+  SHA-256 of the ticket your browser holds, a keyed hash of the code, what it is for, the
+  address it went to, the tries left and, if you were signed in, your account id and that
+  sign-in; when you are signing up, the id your account will have and the address and name
+  you typed. Ten minutes; a sign-up's, once the code was right, until 15 minutes after that.
+- **How many codes were sent** (`email_code_counts`): a number per UTC day for each mailbox,
+  each network and for all of them, under a keyed hash (HMAC-SHA256 under a key made from
+  `JWT_SECRET`) that is new each day. No address and no account id; whoever holds the secret
+  can test a guess, as for the sign-up network counts below. 48 hours.
 - **Sign-up network counts** (`signup_network_counts`): per hour, per network — the
   visitor's address cut to its /24 (IPv4) or /48 (IPv6), and HMAC-SHA256 of the UTC day
   and that network under the API's signing secret (`JWT_SECRET`) — how many sign-ups
