@@ -4410,7 +4410,7 @@
         "type": "object"
       },
       "InvitationResponse": {
-        "description": "An open invitation addressed to the caller's own address: who, and as\nwhat. Not the token \u2014 an address is not verified at sign-up, so the way\nin is the link the inviter passed on, which the join route then checks\nagainst the address too.",
+        "description": "An open invitation addressed to the caller's own address: who, and as\nwhat. Not the token \u2014 an address may be one nobody has proved, so the way\nin is the link the inviter passed on, which the join route then checks\nagainst the address too.",
         "properties": {
           "expires_at": {
             "format": "date-time",
@@ -16265,7 +16265,7 @@
         ]
       },
       "post": {
-        "description": "An invitation to one address, taken once by the account that holds\nit, or with no address an invite link anyone may use until it expires.\nThe token is returned here and nowhere else: the API sends no email, the\ninviter passes it on. Admins.",
+        "description": "An invitation to one address, taken once by the account that holds\nit, or with no address an invite link anyone may use until it expires.\nThe token is returned here and nowhere else: no invitation is mailed, the\ninviter passes it on. Admins.",
         "operationId": "create_invite_api_organisations__organisation_id__invites_post",
         "parameters": [
           {

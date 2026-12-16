@@ -2949,7 +2949,7 @@ export interface paths {
          * Create Invite
          * @description An invitation to one address, taken once by the account that holds
          *     it, or with no address an invite link anyone may use until it expires.
-         *     The token is returned here and nowhere else: the API sends no email, the
+         *     The token is returned here and nowhere else: no invitation is mailed, the
          *     inviter passes it on. Admins.
          */
         post: operations["create_invite_api_organisations__organisation_id__invites_post"];
@@ -6211,7 +6211,7 @@ export interface components {
         /**
          * InvitationResponse
          * @description An open invitation addressed to the caller's own address: who, and as
-         *     what. Not the token — an address is not verified at sign-up, so the way
+         *     what. Not the token — an address may be one nobody has proved, so the way
          *     in is the link the inviter passed on, which the join route then checks
          *     against the address too.
          */
