@@ -68,8 +68,6 @@ and in the sentence on what is counted, *"how many notices an account was sent"*
 - **README.md**: *"Sign in with a passkey and start a timer"* becomes *"Sign in with a
   passkey or with Google and start a timer"*, and *"Passkey sign-in"* becomes *"Sign-in with
   no password to lose"*.
-- **The landing page** says *Passkey-only*. *No passwords* is true with Google and without
-  it, so it can change today.
 - **The Play Console's answer** on how accounts are made (`companion/store/README.md`,
   *Account creation*): *"On the LifePete website (lifepete.com) with an email and a passkey,
   or with a Google account; the app is then paired with a one-time code."* It is changed in

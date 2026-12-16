@@ -54,7 +54,7 @@ created and last seen"* becomes:
 > not again on that day. Nothing else is mailed: no news, no reminders, no invitations, and nothing to
 > your clients.
 >
-> The mails are plain text, with no pictures, no tracking, and no link that signs you in. A
+> The mails come from pete@mail.lifepete.com, and an answer reaches me. They are plain text, with no pictures, no tracking, and no link that signs you in. A
 > code goes to whatever address somebody types, so you may get one you didn't ask for:
 > ignore it. Nobody from LifePete will ever ask you for a code.
 >
@@ -131,7 +131,8 @@ subject, time and whether it arrived, and the addresses it no longer writes to.
   confirmed"*. The works council's sheet says that its
   list is the entire one.
 - **terms.md § 2** says *"We write to it about your account and about these terms."* It
-  becomes *"We write to it to confirm it and about the security of your account."*
-- **terms.md § 11** promises a mail 30 days before the terms change, which nothing sends.
-  **The owner's to choose:** *in the app* only, or a third kind of mail, which the section
-  above would then name.
+  becomes *"We write to it to confirm it, about the security of your account and about
+  changes to these terms."*
+- **terms.md § 11** keeps its promise of a mail 30 days before the terms change (decided
+  2026-12-16). Nothing sends one yet: it is built before they first change, and the section
+  above names it then.

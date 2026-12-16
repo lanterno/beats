@@ -75,7 +75,6 @@ you in"*.
 - **works-council-sheet.md**, **terms.md**: nothing in them becomes untrue.
 - **README.md**: *"Sign in with a passkey and start a timer"* becomes *"Sign in with a
   passkey or a code by email and start a timer"*.
-- **The landing page** says *Passkey-only*, as google-words.md has it.
 - **The Play Console's answer** on how accounts are made (`companion/store/README.md`,
   *Account creation*): *"On the LifePete website (lifepete.com) with an email address, and a
   passkey or a code sent to that address; the app is then paired with a one-time code."* It

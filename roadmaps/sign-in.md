@@ -27,9 +27,8 @@ page at `/sign-in`, and what somebody is asked who comes through a provider for 
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
 (§ *Signing in by email*, there), which is off on lifepete.com until mail is on and the owner
 says so. Steps 7 and 8, GitHub and Microsoft, are built too, with no app registered at either.
-What is left of every step is the owner's. What the owner has decided is listed first below.
-Everything under *For the owner to decide* is a recommendation, and the rest
-follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
+What is left of every step is the owner's. Every question this plan asked is decided but
+one (*The decisions*, 8). The faults found while writing this were fixed on 2026-12-15, before any of it.
 
 ---
 
@@ -64,19 +63,34 @@ Three rules hold the design together:
   can be taken over with the number.
 - **A passkey signs in by itself.** It asks for no second step, on any account.
 - **The older way in wins when one is removed** (2026-12-16; built).
+- **The mail comes from `pete@mail.lifepete.com`** (2026-12-16). Nothing takes mail for
+  that address, so an answer goes to the one in `mail_reply_to`.
 
-## For the owner to decide
+## The decisions
 
-| # | Question | Recommendation |
+On 2026-12-16 the owner asked for the ones still open to be decided for them. They are
+decided as they were recommended, with four more:
+
+- **The ceilings stay** at 300 codes a day and 30 from one network, until `MAIL_HALF_SPENT`
+  goes off. 300 are about 100 people at three codes a day each, and 30 are ten in one
+  office. Raising them raises a guesser's odds in proportion (0.5% a year for the whole
+  deployment at 300), and asks for more than the sender's 1,000 a day.
+- **A sender in beta is good enough**, though somebody with email alone can't get in while
+  it fails. A second way in is offered as an account is made, not asked for.
+- **The authenticator app is switched on before the first door beside the passkey.**
+- **The terms keep their promise of a mail 30 days before they change.** That mail is
+  built before they first change.
+
+| # | Question | Decided |
 |---|---|---|
 | 1 | Does "email-based" mean a code, a link or a password? | **A code.** A password needs a breach check, a reset and a store of secrets, and its reset is an email anyway; "No passwords stored, ever" is on the landing page. A link is opened by mail scanners and lands in another browser, where the page the person came for is lost |
 | 2 | Which social providers, in what order? | **Google, GitHub, Microsoft.** Apple only if a phone app ever gets its own sign-in. Facebook, X, LinkedIn and Discord: no |
 | 3 | Who sends the mail? | **Cloudflare Email Sending**, if its mail reaches the inbox in a test: the owner already uses Cloudflare and Google Cloud (said on 2026-12-16), and Google Cloud has no service that sends mail. It takes the Workers Paid plan, 5 USD a month, which the owner turned on that day. **Scaleway** (France) if not, or if the mail has to stay in the EU |
 | 4 | May an email code do everything a passkey can: add a passkey, connect an assistant? | **Yes**, with 5 and 7. Somebody who lost their only passkey gets back in no other way. **The cost, where no authenticator app is on: one code typed into a phishing page lets a stranger in,** and without 7 they could add a passkey of their own, remove everything of the owner's, and keep the account for good |
-| 5 | May LifePete also send security mail? | **Yes**, to the person's proved addresses: a passkey, sign-in or address added or removed, an address allowed to sign in or no longer, the main address changed, the authenticator app turned on or off or asked to be, five wrong codes from it, an assistant connected, a device paired. A removal is also told to the address removed. Nothing else: no reminders, no news, no invitations. One thing to settle: the draft terms promise a mail 30 days before they change (`roadmaps/legal/terms.md` § 11). Either that and the notice that a door is closing join this list, or the terms say *in the app* only |
+| 5 | May LifePete also send security mail? | **Yes**, to the person's proved addresses: a passkey, sign-in or address added or removed, an address allowed to sign in or no longer, the main address changed, the authenticator app turned on or off or asked to be, five wrong codes from it, an assistant connected, a device paired. A removal is also told to the address removed. Beside those only a change of the terms, 30 days ahead (`roadmaps/legal/terms.md` § 11), and the notice that a door is closing, neither of them built. Nothing else: no reminders, no news, no invitations |
 | 6 | Does an address a person proves open their account? | **Only if they say so**, for every address but the one an account was made with by email. Whoever runs a work mailbox could otherwise read their whole timeline |
 | 7 | What does removing a way in take? | Decided on 2026-12-16 and built. An address is one more way in under the same rule, and so is turning off *Let this address sign me in*. A work address that began an account is hard to take from an employer: it takes 90 days, or a week they don't look in |
-| 8 | Is anybody's signed processing agreement in force? | If so, its sub-processor clause owes them notice, and time to object, before step 3 sends anything (`roadmaps/legal/dpa.md`) |
+| 8 | Is anybody's signed processing agreement in force? | **Open: only the owner knows.** If so, its sub-processor clause owes them notice, and time to object, before step 3 sends anything (`roadmaps/legal/dpa.md`) |
 | 9 | Is the authenticator app optional? | **Yes, and offered** to whoever signs up by email or through a provider, beside the passkey. Required, it would send away people who only want to track an hour, and a lost phone would close more accounts than it saved. An organisation that asks it of its members is a later question |
 | 10 | What when the phone and the recovery codes are both lost? | **A passkey older than the app turns it off at once. Without one, it goes off after seven days**, told to every proved address and in the app, and the app's code cancels it. The cost: whoever reads the mail of somebody who doesn't look for a week gets past it. The other answer is that the account is closed for good, as a lost only passkey's is |
 | 11 | Is Google's word enough for an address that Google itself keeps? | **Yes, for `@gmail.com` and Workspace addresses**, the two cases Google says its claim can be relied on. Every other address, and every other provider's, is confirmed by a code. Asking everybody for a code is the simpler rule and one more step |
@@ -255,8 +269,8 @@ sign-ups and email codes wait.
 Each step ships by itself, and leaves the product whole if the next never comes.
 S, M and L compare the steps with each other. Mail comes before any new door,
 because every sign-up confirms its address; the authenticator app comes before
-them too, so that nobody has a door it should guard and no guard. GitHub and
-Microsoft can go in either order after step 5.
+them too, so that nobody has a door it should guard and no guard. After step 5
+GitHub is switched on, then Microsoft, whose secret has to be renewed.
 
 ### Left over from before (S)
 
@@ -281,7 +295,7 @@ stranger types, and every cap ships here.
   which Google documents for its network but not for Cloud Run. If it doesn't,
   Cloudflare also takes mail over HTTPS.
 - Turn it on: a token that only sends as the first version of
-  `beats-mail-smtp-url`, then `mail_from` (terraform/README.md, *Mail*). The sender
+  `beats-mail-smtp-url`, then `mail_from` and `mail_reply_to` (terraform/README.md, *Mail*). The sender
   is built (`MailSender`, `infrastructure/mail.py`), with its settings, a catcher
   in `api/compose.yml` and a trial (`python -m beats.mail_trial`). The passkey sign-up asks for a code as soon as it is on.
 - See in the trial with what code Cloudflare refuses an address on its suppression
@@ -317,11 +331,10 @@ this order:
 - What is left of steps 3 and 4: without mail every account made through Google gets an
   invented address, and without the key none of them can be guarded.
 - The words, for the owner to read ([legal/google-words.md](legal/google-words.md)):
-  PRIVACY.md, the README, the two legal drafts, the landing page's *Passkey-only*, and the
-  Play Console's answer on how accounts are made.
+  PRIVACY.md, the README, the two legal drafts, and the Play Console's answer on how
+  accounts are made.
 - The client at Google, and its brand check, which shows our name and logo on Google's
-  page. It asks for a privacy policy on the domain the home page is on, and ours is on
-  github.com.
+  page. The privacy policy it asks for is `https://lifepete.com/privacy.html`.
 - The provider, tried on this machine and then switched on (terraform/README.md, *Sign-in
   providers*). Switching it on is a setting, so it is the last thing done.
 
@@ -333,13 +346,8 @@ The code is live on lifepete.com, switched off. What is left is the owner's, in 
 - What is left of steps 3 and 4: mail that arrives, and the authenticator key.
 - PRIVACY.md. The words are written, for the owner to read
   ([legal/email-words.md](legal/email-words.md)).
-- **Three things to decide before it is on.** The ceilings: a session lasts an hour after
-  the last tab is closed, so somebody with email alone asks for a code most times they come
-  back. 300 codes a day are about 100 people at three a day each, and 30 from one network
-  ten in one office. A higher one raises a guesser's odds in proportion (0.5% a year for the
-  whole deployment at 300) and needs more from the sender than 1,000 a day. Then that such
-  a person can't get in while a sender in beta fails. And whether that is reason to ask for
-  a second way in as the account is made, where one is only offered today.
+- Once it is on, watch `MAIL_HALF_SPENT`: a session lasts an hour after the last tab is
+  closed, so somebody with email alone asks for a code most times they come back.
 
 Left out, and not missed yet: the question as an address is confirmed, moving one between
 accounts, and the first look (all above); wrong codes in the alert on public routes, where a
@@ -395,7 +403,7 @@ whose issuer is a template*), with no app registered. What is left is the owner'
   short records come near it, and PRIVACY.md names them: the host's log of
   requests (30 days, no account in it), the count of codes per address and day (a
   keyed hash, 48 hours), and the mail provider's log of who was written to.
-- **No mail but codes and security notices.** Reminders wait for push
+- **No mail but codes, security notices and what decision 5 adds.** Reminders wait for push
   ([server-push.md](server-push.md)), and an invitation is still a link its
   sender passes on.
 - **No address, code or ticket of ours in a URL.** Cloud Run keeps every URL for
