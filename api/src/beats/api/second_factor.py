@@ -182,7 +182,7 @@ def second_factor_info(
         on_since=app.added_at if app else None,
         goes_at=app.going.at if app and app.going else None,
         goes_now_with=[
-            way.id for way in ways if app and way.works and goes_off_at(app, way, now) <= now
+            way.id for way in ways if app and way.confirms and goes_off_at(app, way, now) <= now
         ],
         recovery_codes_left=len(app.recovery) if app else 0,
     )

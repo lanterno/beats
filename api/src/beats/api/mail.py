@@ -30,3 +30,11 @@ def get_mail() -> MailSender | None:
 
 
 MailDep = Annotated[MailSender | None, Depends(get_mail)]
+
+
+def email_signs_in(mail: MailDep) -> bool:
+    """Whether a code sent to an address can sign somebody in here."""
+    return mail is not None and settings.email_sign_in
+
+
+EmailDoorDep = Annotated[bool, Depends(email_signs_in)]

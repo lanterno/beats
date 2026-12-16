@@ -10,11 +10,13 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from pydantic import BaseModel
 
+from beats.api.mail import EmailDoorDep, MailDep
 from beats.api.notices import Notices
 from beats.auth.oidc import OIDCRegistry
 from beats.domain.models import WayInAct
 from beats.domain.ways_in import (
     AccountWays,
+    CannotBeKept,
     NoSuchWayIn,
     NotForThisOne,
     NotTold,
@@ -38,9 +40,12 @@ def get_oidc_registry() -> OIDCRegistry:
 RegistryDep = Annotated[OIDCRegistry, Depends(get_oidc_registry)]
 
 
-def get_ways_in(registry: RegistryDep) -> AccountWays:
+def get_ways_in(registry: RegistryDep, mail: MailDep, email_door: EmailDoorDep) -> AccountWays:
     configured = {provider.id for provider in registry.all()}
-    return AccountWays(MongoWaysIn(Database.get_db(), configured))
+    sends_mail = mail is not None
+    return AccountWays(
+        MongoWaysIn(Database.get_db(), configured, email_signs_in=email_door, sends_mail=sends_mail)
+    )
 
 
 WaysInDep = Annotated[AccountWays, Depends(get_ways_in)]
@@ -80,13 +85,21 @@ def removal_refusals() -> Generator[None]:
             "NEWER_WAY_IN",
             "Confirm with the one that is going, or with one you added before it.",
         ) from e
+    except CannotBeKept as e:
+        raise _refusal(
+            status.HTTP_409_CONFLICT,
+            "EMAIL_SIGN_IN_OFF",
+            "It would go in seven days, and signing in by email is off for now, so nobody "
+            "could sign in with it to keep it. Confirm with something you added before it.",
+        ) from e
     except NotTold as e:
         raise _refusal(
             status.HTTP_409_CONFLICT,
             "MAIL_FAILED",
             "It would go in seven days, and we couldn't write to you about it, so it stays, "
             "whatever a mail that still comes says. Try again later, and first take off "
-            "your account any email address you no longer read.",
+            "your account any email address you no longer read. One of those that signs you "
+            "in can go once what you confirm with is 90 days old.",
         ) from e
 
 

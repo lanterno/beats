@@ -23,7 +23,7 @@ from beats.api.errors import (
     rate_limit_exceeded_handler,
     validation_exception_handler,
 )
-from beats.api.mail import get_mail
+from beats.api.mail import email_signs_in, get_mail
 from beats.api.mcp_server import mcp_sessions
 from beats.api.mcp_server import router as mcp_router
 from beats.api.middleware import IdempotencyMiddleware, ensure_mutation_log_indexes
@@ -87,6 +87,7 @@ from beats.infrastructure.repositories import (
     MongoDeviceRegistrationRepository,
     MongoMcpTokenRepository,
 )
+from beats.infrastructure.ways_in import call_off_while_closed
 from beats.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -231,6 +232,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     await date_mcp_tokens(Database.get_db())
     # The address invented for an account a provider made named the provider.
     await unname_invented_addresses(Database.get_db())
+    if not email_signs_in(get_mail()):
+        await call_off_while_closed(Database.get_db())
     await ensure_mutation_log_indexes()
     # The MCP server's transport (docs/mcp.md), for as long as the app runs.
     async with mcp_sessions(app):

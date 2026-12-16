@@ -70,6 +70,7 @@ def pytest_configure(config):
     os.environ["ANTHROPIC_API_KEY"] = ""
     # Nor does it send mail, whatever a developer's .env says.
     os.environ["MAIL_SMTP_URL"] = os.environ["MAIL_FROM"] = ""
+    os.environ["EMAIL_SIGN_IN"] = "false"
     # And has the key of an authenticator app only where a test sets one.
     os.environ["SECOND_FACTOR_KEY"] = ""
 
@@ -270,6 +271,15 @@ def outbox(client):
     client.app.dependency_overrides[get_mail] = lambda: box
     yield box
     del client.app.dependency_overrides[get_mail]
+
+
+@pytest.fixture
+def email_door(outbox, monkeypatch):
+    """One where a code sent to an address signs people in too."""
+    from beats.settings import settings
+
+    monkeypatch.setattr(settings, "email_sign_in", True)
+    return outbox
 
 
 @pytest.fixture

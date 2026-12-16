@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from bson import ObjectId
 
-from beats.domain.models import LinkedIdentity, User
+from beats.domain.models import LinkedIdentity, ProvedAddress, User
 from beats.domain.ways_in import (
     WAIT,
     AccountWays,
@@ -22,6 +22,7 @@ from beats.domain.ways_in import (
     left_without,
     still_there,
 )
+from beats.infrastructure.addresses import MongoAddresses
 from beats.infrastructure.database import Database
 from beats.infrastructure.ways_in import MongoWaysIn
 from beats.settings import settings
@@ -255,7 +256,8 @@ class TestInTheDatabase:
         self.db = Database.get_db()
         self.user_id = str(ObjectId())
         linked = LinkedIdentity(provider="a", issuer="https://i", subject="s")
-        user = User(id=self.user_id, email="ways@example.test", identities=[linked])
+        address = ProvedAddress(address="ways@example.test", proved_at=NOW, signs_in_since=NOW)
+        user = User(id=self.user_id, email=address.address, identities=[linked], emails=[address])
         doc = user.model_dump(mode="json", exclude={"id"})
         await self.db.users.insert_one({"_id": ObjectId(self.user_id), **doc})
         await self.db.credentials.insert_one(
@@ -274,7 +276,7 @@ class TestInTheDatabase:
     async def _way(self, kind: str) -> WayIn:
         return next(w for w in await self.store.read(self.user_id) if w.kind == kind)
 
-    @pytest.mark.parametrize("kind", ["passkey", "provider"])
+    @pytest.mark.parametrize("kind", ["passkey", "provider", "address"])
     async def test_one_is_held_until_everybody_gave_up(self, kind):
         way = await self._way(kind)
         assert not way.held
@@ -287,7 +289,7 @@ class TestInTheDatabase:
         assert await self.store.delete_marked(self.user_id, way, "y", None) is True
         assert kind not in [w.kind for w in await self.store.read(self.user_id)]
 
-    @pytest.mark.parametrize("kind", ["passkey", "provider"])
+    @pytest.mark.parametrize("kind", ["passkey", "provider", "address"])
     async def test_a_removal_that_died_halfway_is_forgotten(self, kind):
         """Else it would stop counting for good, and the one a stranger added
         beside it could never be removed."""
@@ -302,11 +304,14 @@ class TestInTheDatabase:
                 {"identities.leaving": {"$exists": True}},
                 {"$set": {"identities.0.leaving.0.at": at}},
             )
+            await self.db.users.update_one(
+                {"emails.leaving": {"$exists": True}}, {"$set": {"emails.0.leaving.0.at": at}}
+            )
             assert (await self._way(kind)).held is held
             # And the removal, should it wake up after all, deletes nothing.
             assert await self.store.delete_marked(self.user_id, way, "x", None) is False
 
-    @pytest.mark.parametrize("kind", ["passkey", "provider"])
+    @pytest.mark.parametrize("kind", ["passkey", "provider", "address"])
     async def test_one_that_waits_is_deleted_only_while_it_does(self, kind):
         way = await self._way(kind)
         going = Going(at=NOW, asked_by=(way.added_at,))
@@ -333,5 +338,15 @@ class TestInTheDatabase:
         assert waiting[0][1] == first
 
     async def test_a_provider_that_was_dropped_signs_nobody_in(self):
-        (_, linked) = await MongoWaysIn(self.db, {"b"}).read(self.user_id)
+        (_, linked, _) = await MongoWaysIn(self.db, {"b"}).read(self.user_id)
         assert not linked.works
+
+    async def test_an_address_let_in_again_has_no_old_removal(self):
+        way = await self._way("address")
+        going = Going(at=NOW, asked_by=(way.added_at,))
+        await self.store.set_going(self.user_id, way, going)
+        await self.store.mark(self.user_id, way, "x")
+        assert await self.store.delete_marked(self.user_id, way, "x", going) is True
+        await MongoAddresses(self.db).let_in(self.user_id, way.id, NOW + WAIT)
+        again = await self._way("address")
+        assert (again.added_at, again.going, again.held) == (NOW + WAIT, None, False)

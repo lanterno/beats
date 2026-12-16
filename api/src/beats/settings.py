@@ -286,6 +286,12 @@ class Settings(BaseSettings):
             raise ValueError("MAIL_SMTP_URL and MAIL_FROM are set together or not at all")
         return self
 
+    # Whether an address can sign somebody in, by a code sent to it. Without mail it
+    # can't, and this then counts for nothing rather than stopping the start: emptying
+    # the two above is how mail is turned off in a hurry. Somebody may have no other way
+    # in, so turning this off shuts people out (docs/account-controls.md).
+    email_sign_in: bool = Field(default=False, validation_alias="EMAIL_SIGN_IN")
+
     # The keys an authenticator app's secret is encrypted under (docs/account-controls.md
     # § The authenticator app), comma-separated: the first encrypts, and all of them
     # decrypt, so a new one goes in front of the old. None, and nobody is offered an

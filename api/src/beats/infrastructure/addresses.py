@@ -63,6 +63,18 @@ class MongoAddresses:
         there = user is not None and any(one.address == proved.address for one in user.emails)
         return "there" if there else "full"
 
+    async def let_in(self, user_id: str, address: str, now: datetime) -> ProvedAddress | None:
+        """Have it open the account from `now` on, and answer it as it is then: with the
+        day it was let in before, if it was. None where the account hasn't proved it."""
+        since = ProvedAddress(address=address, proved_at=now, signs_in_since=now)
+        waits = {"address": address, "signs_in_since": None}
+        await self._users.update_one(
+            {"_id": ObjectId(user_id), "emails": {"$elemMatch": waits}},
+            {"$set": {"emails.$.signs_in_since": since.model_dump(mode="json")["signs_in_since"]}},
+        )
+        user = await self.of(user_id)
+        return next((one for one in user.emails if one.address == address), None) if user else None
+
     async def mark_proved(self, rows: Sequence[OrgMembership | OrgJoinRequest]) -> None:
         """Mark those proved, here and where they are stored, whose person has proved
         the address the organisation knows them by. Asked as the organisation reads

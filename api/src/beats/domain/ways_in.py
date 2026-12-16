@@ -9,6 +9,9 @@ of their own, and must not be able to take the person's away with it. So a
 removal is signed for by one of the ways in. One that was there before the one
 going removes it at once. Any other has it go in seven days, in which it works
 as before and can be kept.
+
+An address is a way in once the person let it be, which is not as it was proved.
+What is removed is that alone: the address stays on the account.
 """
 
 import secrets
@@ -22,7 +25,7 @@ WAIT = timedelta(days=7)
 # never be taken from whoever runs it, a past employer say.
 LONG_STANDING = timedelta(days=90)
 
-WayKind = Literal["passkey", "provider"]
+WayKind = Literal["passkey", "provider", "address"]
 
 
 @dataclass(frozen=True)
@@ -38,12 +41,18 @@ class Going:
 @dataclass(frozen=True)
 class WayIn:
     kind: WayKind
-    # A passkey's credential id, a linked identity's provider.
+    # A passkey's credential id, a linked identity's provider, an address in its
+    # normal form.
     id: str
+    # For an address, since when it signs in.
     added_at: datetime
     name: str | None = None
-    # False for an identity whose provider is no longer configured.
+    # Whether it signs in here now. Not an identity whose provider is no longer
+    # configured, nor an address where none does (`beats/api/mail.py`).
     works: bool = True
+    # Whether it can confirm that it's the person. An address still can where it no
+    # longer signs in, as long as mail is sent, so that who is in can add another way.
+    confirms: bool = True
     going: Going | None = None
     # Another request is removing it at this moment (`infrastructure/leaving.py`).
     held: bool = False
@@ -102,6 +111,10 @@ def goes_at(way: MayGo, by: WayIn, now: datetime) -> datetime:
     """When a removal signed for with `by` takes effect: now, or in seven days."""
     if by.added_at < way.added_at:
         return now
+    if isinstance(way, WayIn) and by.kind == "address" and by.is_the(way):
+        # A passkey asks for the person's finger or PIN. A mailbox left open asks for
+        # nothing, and would let whoever sits there shut them out for good.
+        return now + WAIT
     long_ago = now - LONG_STANDING
     if by.added_at < long_ago and way.added_at < long_ago:
         return now
@@ -131,6 +144,10 @@ class NotForThisOne(Exception):
 
 class NotTold(Exception):
     """The person couldn't be told that it is to go, so its week hasn't begun."""
+
+
+class CannotBeKept(Exception):
+    """It would go in seven days, in which nobody could sign in with it to keep it."""
 
 
 class WaysInStore(Protocol):
@@ -209,6 +226,8 @@ class AccountWays:
             return None
         if not left_without(await self._store.read(user_id), way):
             raise OnlyWayIn
+        if way.kind == "address" and not way.works:
+            raise CannotBeKept
         going = Going(at=at, asked_by=(by.added_at,))
         if way.going is not None:
             # Asked again, it goes no later than it was to. And it goes though

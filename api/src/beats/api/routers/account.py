@@ -52,15 +52,16 @@ class LinkedIdentityInfo(BaseModel):
 
 class WayInRef(BaseModel):
     kind: WayKind
-    # The passkey's id, or the provider's.
+    # The passkey's id, the provider's, or the address in its normal form.
     id: str
 
 
 class WayInInfo(WayInRef):
-    """A passkey or a linked identity, and what may be done about it. The web
-    app goes by this and works none of it out (`beats/domain/ways_in.py`)."""
+    """A passkey, a linked identity or an address that signs in, and what may be done
+    about it. The web app goes by this and works none of it out
+    (`beats/domain/ways_in.py`)."""
 
-    # What the passkey is called, or the address or name at the provider.
+    # What the passkey is called, the address or name at the provider, or the address.
     name: str | None
     # A linked identity's: what its provider is called.
     provider_name: str | None
@@ -157,12 +158,12 @@ def _user_response(
                 provider_name=registry.name_of(way.id) if way.kind == "provider" else None,
                 added_at=way.added_at,
                 signs_in=way.works,
-                confirms=way.works,
+                confirms=way.confirms,
                 only=not left_without(ways, way),
                 goes_now_with=[
                     WayInRef(kind=w.kind, id=w.id)
                     for w in ways
-                    if w.works and goes_at(way, w, now) <= now
+                    if w.confirms and goes_at(way, w, now) <= now
                 ],
                 goes_at=way.going.at if way.going else None,
             )

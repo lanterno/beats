@@ -1,9 +1,11 @@
-"""An account's passkeys and linked identities, read as its ways in.
+"""An account's passkeys, its linked identities and the addresses that sign in, read
+as its ways in.
 
-They are in two collections: a passkey is a document of `credentials`, and a
-linked identity an element of `identities` on the user. Neither the mark of a
-removal under way (`infrastructure/leaving.py`) nor the removal that waits
-(`going`) is in a model, so nothing writes them back from a read made earlier.
+They are in two collections: a passkey is a document of `credentials`, a linked
+identity an element of `identities` on the user, and an address one of `emails` that
+has `signs_in_since`. Neither the mark of a removal under way
+(`infrastructure/leaving.py`) nor the removal that waits (`going`) is in a model, so
+nothing writes them back from a read made earlier.
 """
 
 from collections.abc import Collection
@@ -17,24 +19,37 @@ from pymongo.asynchronous.database import AsyncDatabase
 from beats.domain.ways_in import WAIT, Going, WayIn
 from beats.infrastructure import leaving
 
-_UNNAMED = ("provider", "issuer", "subject", "linked_at", "going", "leaving")
+_UNNAMED = [
+    *(f"identities.{f}" for f in ("provider", "issuer", "subject", "linked_at")),
+    *(f"emails.{f}" for f in ("address", "signs_in_since")),
+    *(f"{listed}.{f}" for listed in ("identities", "emails") for f in ("going", "leaving")),
+]
 
 
 class MongoWaysIn:
-    def __init__(self, db: AsyncDatabase, configured: Collection[str]):
+    def __init__(
+        self,
+        db: AsyncDatabase,
+        configured: Collection[str],
+        *,
+        email_signs_in: bool = False,
+        sends_mail: bool = False,
+    ):
         """`configured` is the providers that sign people in here."""
         self._credentials = db.credentials
         self._users = db.users
         self._second_factors = db.second_factors
         self._configured = configured
+        self._email_signs_in = email_signs_in
+        self._sends_mail = sends_mail
 
     async def read(self, user_id: str, *, named: bool = True) -> list[WayIn]:
         """Without what each is called where `named` is False, which then never
-        leaves the database."""
+        leaves the database. But an address is its own id."""
         of_passkeys = None if named else {"device_name": 0}
-        of_identities = {"identities": 1} if named else {f"identities.{f}": 1 for f in _UNNAMED}
+        of_user = ["identities", "emails"] if named else _UNNAMED
         passkeys = await self._credentials.find({"user_id": user_id}, of_passkeys).to_list()
-        user = await self._users.find_one({"_id": ObjectId(user_id)}, of_identities) or {}
+        user = await self._users.find_one({"_id": ObjectId(user_id)}, of_user) or {}
         ways = [
             WayIn(
                 kind="passkey",
@@ -46,18 +61,33 @@ class MongoWaysIn:
             )
             for doc in passkeys
         ]
-        return ways + [
+        ways += [
             WayIn(
                 kind="provider",
                 id=doc["provider"],
                 added_at=_moment(doc["linked_at"]),
                 name=doc.get("email") or doc.get("name"),
                 works=doc["provider"] in self._configured,
+                confirms=doc["provider"] in self._configured,
                 going=read_going(doc),
                 held=leaving.is_held(doc),
                 identity=(doc["issuer"], doc["subject"]),
             )
             for doc in user.get("identities", [])
+        ]
+        return ways + [
+            WayIn(
+                kind="address",
+                id=doc["address"],
+                added_at=_moment(doc["signs_in_since"]),
+                name=doc["address"],
+                works=self._email_signs_in,
+                confirms=self._sends_mail,
+                going=read_going(doc),
+                held=leaving.is_held(doc),
+            )
+            for doc in user.get("emails", [])
+            if doc.get("signs_in_since")
         ]
 
     async def suspended(self, user_id: str) -> bool:
@@ -95,7 +125,7 @@ class MongoWaysIn:
         self, user_id: str, way: WayIn, removal: str, going: Going | None
     ) -> bool:
         due = {} if going is None else {"going.at": going.at.isoformat()}
-        if way.identity is None:
+        if way.kind == "passkey":
             result = await self._credentials.delete_one(
                 {
                     **_passkey(user_id, way),
@@ -104,24 +134,40 @@ class MongoWaysIn:
                 }
             )
             return result.deleted_count > 0
-        may = leaving.may_still_act("$$identity.leaving", removal)
-        result = await self._users.update_one(
-            {"_id": ObjectId(user_id), "$expr": leaving.any_of("$identities", "identity", may)},
-            {"$pull": {"identities": {**_identity(way), **due, "leaving.mark": removal}}},
+        listed, this = _listed(way)
+        may = leaving.any_of(f"${listed}", "one", leaving.may_still_act("$$one.leaving", removal))
+        marked = {**this, **due, "leaving.mark": removal}
+        theirs = {"_id": ObjectId(user_id), "$expr": may, listed: {"$elemMatch": marked}}
+        if way.kind == "provider":
+            change = {"$pull": {listed: marked}}
+        else:
+            # The removal with it, or it would still wait once the address is let in again.
+            ended = ("signs_in_since", "going", "leaving")
+            change = {"$unset": {f"{listed}.$.{field}": "" for field in ended}}
+        return (await self._users.update_one(theirs, change)).modified_count > 0
+
+    async def call_off(self, address: str) -> str | None:
+        """Have this address go on opening the account it was to stop opening, and answer
+        whose that is. One write for every address, so that how long it takes says nothing
+        of who has one."""
+        waits = {"address": address, "going.at": {"$gt": datetime.now(UTC).isoformat()}}
+        user = await self._users.find_one_and_update(
+            {"emails": {"$elemMatch": waits}}, {"$unset": {"emails.$.going": ""}}, {"_id": 1}
         )
-        return result.modified_count > 0
+        return str(user["_id"]) if user else None
 
     async def _update(
         self, user_id: str, way: WayIn, operator: str, field: str, value: object
     ) -> bool:
-        if way.identity is None:
+        if way.kind == "passkey":
             result = await self._credentials.update_one(
                 _passkey(user_id, way), {operator: {field: value}}
             )
         else:
+            listed, this = _listed(way)
             result = await self._users.update_one(
-                {"_id": ObjectId(user_id), "identities": {"$elemMatch": _identity(way)}},
-                {operator: {f"identities.$.{field}": value}},
+                {"_id": ObjectId(user_id), listed: {"$elemMatch": this}},
+                {operator: {f"{listed}.$.{field}": value}},
             )
         return result.matched_count > 0
 
@@ -130,11 +176,23 @@ def _passkey(user_id: str, way: WayIn) -> dict[str, Any]:
     return {"user_id": user_id, "credential_id": way.id}
 
 
-def _identity(way: WayIn) -> dict[str, Any]:
-    """With the provider: one that was renamed can be there under both names."""
+def _listed(way: WayIn) -> tuple[str, dict[str, Any]]:
+    """The list on the user that has it, and what it alone in there matches."""
+    if way.kind == "address":
+        return "emails", {"address": way.id, "signs_in_since": {"$ne": None}}
+    # With the provider: one that was renamed can be there under both names.
     assert way.identity is not None
     issuer, subject = way.identity
-    return {"provider": way.id, "issuer": issuer, "subject": subject}
+    return "identities", {"provider": way.id, "issuer": issuer, "subject": subject}
+
+
+async def call_off_while_closed(db: AsyncDatabase) -> None:
+    """Where no address signs in, none is to stop: its person can't sign in to keep it,
+    and the days would be over by the time that they can. Run at every such start, and a
+    removal that would wait is refused meanwhile (`domain/ways_in.py`)."""
+    await db.users.update_many(
+        {"emails.going.at": {"$exists": True}}, {"$unset": {"emails.$[].going": ""}}
+    )
 
 
 def _moment(stored: str) -> datetime:
