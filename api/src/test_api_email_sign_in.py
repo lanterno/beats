@@ -27,7 +27,7 @@ def _clean(mongo, email_door):
         "email_codes",
         "email_code_counts",
         "second_factors",
-        "second_factor_sign_ins",
+        "second_factor_tickets",
         "signup_network_counts",
         "platform_controls",
     ):
