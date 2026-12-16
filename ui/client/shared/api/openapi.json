@@ -329,6 +329,65 @@
         "title": "AddCredentialVerifyResponse",
         "type": "object"
       },
+      "AddressInfo": {
+        "description": "An address of the account's. One that nobody has proved is there only as the\nmain one, and never one that was invented, which is nobody's.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "main": {
+            "title": "Main",
+            "type": "boolean"
+          },
+          "proved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proved At"
+          },
+          "signs_in_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signs In Since"
+          }
+        },
+        "required": [
+          "address",
+          "main",
+          "proved_at",
+          "signs_in_since"
+        ],
+        "title": "AddressInfo",
+        "type": "object"
+      },
+      "AddressRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 1000,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "AddressRequest",
+        "type": "object"
+      },
       "AdjustmentKind": {
         "description": "How a balance adjustment moves the balance at the start of its day.",
         "enum": [
@@ -4969,6 +5028,35 @@
         "title": "LoginVerifyResponse",
         "type": "object"
       },
+      "MainAddressResponse": {
+        "description": "The new main address, and what a browser needs to tell the person's passkeys\nof it: they show the one they were made with\n(`PublicKeyCredential.signalCurrentUserDetails`).",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "rp_id": {
+            "title": "Rp Id",
+            "type": "string"
+          },
+          "user_handle": {
+            "title": "User Handle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "rp_id",
+          "user_handle",
+          "display_name"
+        ],
+        "title": "MainAddressResponse",
+        "type": "object"
+      },
       "ManagedContractRequest": {
         "description": "The employer's contract on an assignment. `managed` true takes the\nterms under the organisation's hand; false hands them back. `contract`\nleft null keeps what the assignment has.",
         "properties": {
@@ -7208,6 +7296,45 @@
         "title": "ProjectsListItemResponse",
         "type": "object"
       },
+      "ProveAddressRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "title": "Code",
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 100,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "code"
+        ],
+        "title": "ProveAddressRequest",
+        "type": "object"
+      },
+      "ProvedAddressResponse": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "proved_at": {
+            "format": "date-time",
+            "title": "Proved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "proved_at"
+        ],
+        "title": "ProvedAddressResponse",
+        "type": "object"
+      },
       "RateSource": {
         "description": "Which level a line's rate comes from.",
         "enum": [
@@ -8929,6 +9056,13 @@
       },
       "UserResponse": {
         "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/AddressInfo"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -8951,6 +9085,10 @@
             "title": "Identities",
             "type": "array"
           },
+          "sends_mail": {
+            "title": "Sends Mail",
+            "type": "boolean"
+          },
           "sso_provisioned": {
             "title": "Sso Provisioned",
             "type": "boolean"
@@ -8966,6 +9104,8 @@
         "required": [
           "email",
           "display_name",
+          "sends_mail",
+          "addresses",
           "identities",
           "ways_in",
           "sso_provisioned"
@@ -9515,6 +9655,167 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/addresses/code": {
+      "post": {
+        "description": "Mail a code to an address the person wants on their account, or to the main one\nto confirm it. Whether another account has it is said only once the code is\nright, to somebody who reads its mail.",
+        "operationId": "send_address_code_api_account_addresses_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Address Code",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/addresses/main": {
+      "post": {
+        "description": "Make a proved address the one the account is known by. The one it takes the\nplace of stays if it was proved, and is gone if it was only typed. What an\norganisation wrote down as somebody joined it keeps the address of that day.",
+        "operationId": "make_address_main_api_account_addresses_main_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MainAddressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Address Main",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/addresses/prove": {
+      "post": {
+        "description": "The code, good only in the sign-in that asked for it, and once.",
+        "operationId": "prove_address_api_account_addresses_prove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProveAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvedAddressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prove Address",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/addresses/remove": {
+      "post": {
+        "description": "Take an address off the account. It opened nothing, so it takes no more than a\nrecent sign-in, and the address itself is told.",
+        "operationId": "remove_address_api_account_addresses_remove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Address",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/assistant-changes": {
       "get": {
         "description": "The latest changes assistants made to the account, newest first, 50 at\nmost. Projects are given by id: one may have been deleted since.",

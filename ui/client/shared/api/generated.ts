@@ -4,6 +4,91 @@
  */
 
 export interface paths {
+    "/api/account/addresses/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Address Code
+         * @description Mail a code to an address the person wants on their account, or to the main one
+         *     to confirm it. Whether another account has it is said only once the code is
+         *     right, to somebody who reads its mail.
+         */
+        post: operations["send_address_code_api_account_addresses_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/addresses/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Address Main
+         * @description Make a proved address the one the account is known by. The one it takes the
+         *     place of stays if it was proved, and is gone if it was only typed. What an
+         *     organisation wrote down as somebody joined it keeps the address of that day.
+         */
+        post: operations["make_address_main_api_account_addresses_main_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/addresses/prove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove Address
+         * @description The code, good only in the sign-in that asked for it, and once.
+         */
+        post: operations["prove_address_api_account_addresses_prove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/addresses/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Address
+         * @description Take an address off the account. It opened nothing, so it takes no more than a
+         *     recent sign-in, and the address itself is told.
+         */
+        post: operations["remove_address_api_account_addresses_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/assistant-changes": {
         parameters: {
             query?: never;
@@ -4521,6 +4606,26 @@ export interface components {
             verified: boolean;
         };
         /**
+         * AddressInfo
+         * @description An address of the account's. One that nobody has proved is there only as the
+         *     main one, and never one that was invented, which is nobody's.
+         */
+        AddressInfo: {
+            /** Address */
+            address: string;
+            /** Main */
+            main: boolean;
+            /** Proved At */
+            proved_at: string | null;
+            /** Signs In Since */
+            signs_in_since: string | null;
+        };
+        /** AddressRequest */
+        AddressRequest: {
+            /** Address */
+            address: string;
+        };
+        /**
          * AdjustmentKind
          * @description How a balance adjustment moves the balance at the start of its day.
          * @enum {string}
@@ -6367,6 +6472,22 @@ export interface components {
             verified: boolean;
         };
         /**
+         * MainAddressResponse
+         * @description The new main address, and what a browser needs to tell the person's passkeys
+         *     of it: they show the one they were made with
+         *     (`PublicKeyCredential.signalCurrentUserDetails`).
+         */
+        MainAddressResponse: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Rp Id */
+            rp_id: string;
+            /** User Handle */
+            user_handle: string;
+        };
+        /**
          * ManagedContractRequest
          * @description The employer's contract on an assignment. `managed` true takes the
          *     terms under the organisation's hand; false hands them back. `contract`
@@ -7238,6 +7359,23 @@ export interface components {
             /** Weekly Minutes */
             weekly_minutes?: number | null;
         };
+        /** ProveAddressRequest */
+        ProveAddressRequest: {
+            /** Code */
+            code: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /** ProvedAddressResponse */
+        ProvedAddressResponse: {
+            /** Address */
+            address: string;
+            /**
+             * Proved At
+             * Format: date-time
+             */
+            proved_at: string;
+        };
         /**
          * RateSource
          * @description Which level a line's rate comes from.
@@ -8020,12 +8158,16 @@ export interface components {
         };
         /** UserResponse */
         UserResponse: {
+            /** Addresses */
+            addresses: components["schemas"]["AddressInfo"][];
             /** Display Name */
             display_name: string | null;
             /** Email */
             email: string;
             /** Identities */
             identities: components["schemas"]["LinkedIdentityInfo"][];
+            /** Sends Mail */
+            sends_mail: boolean;
             /** Sso Provisioned */
             sso_provisioned: boolean;
             /** Ways In */
@@ -8286,6 +8428,136 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    send_address_code_api_account_addresses_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_address_main_api_account_addresses_main_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainAddressResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prove_address_api_account_addresses_prove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProveAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProvedAddressResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_address_api_account_addresses_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_assistant_changes_api_account_assistant_changes_get: {
         parameters: {
             query?: never;
