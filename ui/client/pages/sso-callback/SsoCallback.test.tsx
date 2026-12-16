@@ -271,6 +271,12 @@ describe("SsoCallback", () => {
 		expect(completeSso).not.toHaveBeenCalled();
 	});
 
+	it("never repeats what the address says of an error", async () => {
+		arriveWith("error=application_suspended&error_description=Call+555+0100&state=s1");
+		expect(await screen.findByText(/couldn't sign you in/i)).toBeTruthy();
+		expect(screen.queryByText(/555/)).toBeNull();
+	});
+
 	it("leads somebody signed in back to the page they left, when it fails", async () => {
 		// An assistant's request is in that page's address, and nothing else leads to it.
 		signIn();

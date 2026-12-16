@@ -85,10 +85,12 @@ export default function SsoCallback() {
 		const providerError = params.get("error");
 		if (providerError) {
 			takeSsoState(params.get("state") ?? "");
+			// Never its `error_description`: that is for whoever registered the app, and
+			// anybody can link to this page with one of their own.
 			fail(
 				providerError === "access_denied"
 					? "Sign-in was cancelled."
-					: params.get("error_description") || `The provider refused (${providerError}).`,
+					: "The provider couldn't sign you in. Start again, or use another way in.",
 			);
 			return;
 		}
