@@ -642,6 +642,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/register/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Sign Up
+         * @description The code. Once it was right, `/register/options` has what comes next. The same
+         *     one again answers again, since an answer may be lost; each time costs a try.
+         */
+        post: operations["confirm_sign_up_api_auth_register_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/register/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign Up Options
+         * @description The options to make a passkey with, once the code was right: new ones for
+         *     each, right before the device is asked.
+         *
+         *     The account's id is the same each time, so that one account comes of it, and so
+         *     the device replaces a passkey it made for this sign-up before. That is why they
+         *     are asked for last: once the account is there, this refuses, and its passkey
+         *     stays on the device.
+         */
+        post: operations["sign_up_options_api_auth_register_options_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register/start": {
         parameters: {
             query?: never;
@@ -653,12 +700,14 @@ export interface paths {
         put?: never;
         /**
          * Register Start
-         * @description Start a sign-up: the options to make a passkey with.
+         * @description Start a sign-up: a code to the address, or where no mail is sent the options
+         *     to make a passkey with.
          *
-         *     No account is made yet. Its address and name wait with the challenge for
-         *     `/register/verify`, so a sign-up nobody finishes leaves nothing that a later
-         *     one could be mistaken for. Its id is new each time: an id two sign-ups share
-         *     is an account that one of them can be signed in to when the other gets it.
+         *     No account is made yet. Its address and name wait for `/register/verify`, with
+         *     the code and then with the challenge, so a sign-up nobody finishes leaves
+         *     nothing that a later one could be mistaken for. Its id is new each time: an id
+         *     two sign-ups share is an account that one of them can be signed in to when the
+         *     other gets it.
          */
         post: operations["register_start_api_auth_register_start_post"];
         delete?: never;
@@ -683,10 +732,12 @@ export interface paths {
          *     In that order. Nothing is written for a passkey that doesn't check out. And
          *     an account is never there without its passkey, which would look like a
          *     sign-up nobody finished; a passkey without its account signs nobody in.
-         *     Whether the address is taken is read again here, since the five minutes since
-         *     the start are long enough for somebody else to have finished. Two that finish
-         *     at the same moment each get an account of their own, which share a label and
-         *     nothing else.
+         *
+         *     An address shown to be theirs by a code goes on the account as proved, and the
+         *     index on those lets one account have it. Without a code, whether it is taken is
+         *     read again here, since the five minutes since the start are long enough for
+         *     somebody else to have finished; two that finish at the same moment each get an
+         *     account of their own, which share a label and nothing else.
          */
         post: operations["verify_registration_api_auth_register_verify_post"];
         delete?: never;
@@ -5245,6 +5296,21 @@ export interface components {
             /** Configured */
             configured: boolean;
         };
+        /** CodeConfirmedResponse */
+        CodeConfirmedResponse: {
+            /**
+             * Confirmed
+             * @default true
+             */
+            confirmed: boolean;
+        };
+        /** CodeSentResponse */
+        CodeSentResponse: {
+            /** Resend In Seconds */
+            resend_in_seconds: number;
+            /** Ticket */
+            ticket: string;
+        };
         /**
          * CompanyHoliday
          * @description A day off the employer gives that the region's calendar does not —
@@ -7340,6 +7406,11 @@ export interface components {
         };
         /** RegisterStartRequest */
         RegisterStartRequest: {
+            /**
+             * Can Confirm
+             * @default false
+             */
+            can_confirm: boolean;
             /** Display Name */
             display_name?: string | null;
             /** Email */
@@ -7632,6 +7703,18 @@ export interface components {
         SignOutEverywhereResponse: {
             /** Assistant Tokens Revoked */
             assistant_tokens_revoked: number;
+        };
+        /** SignUpCodeRequest */
+        SignUpCodeRequest: {
+            /** Code */
+            code: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /** SignUpOptionsRequest */
+        SignUpOptionsRequest: {
+            /** Ticket */
+            ticket: string;
         };
         /** SignalSummaryResponse */
         SignalSummaryResponse: {
@@ -9015,6 +9098,72 @@ export interface operations {
             };
         };
     };
+    confirm_sign_up_api_auth_register_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeConfirmedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_up_options_api_auth_register_options_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpOptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_start_api_auth_register_start_post: {
         parameters: {
             query?: never;
@@ -9034,7 +9183,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegisterStartResponse"];
+                    "application/json": components["schemas"]["RegisterStartResponse"] | components["schemas"]["CodeSentResponse"];
                 };
             };
             /** @description Validation Error */

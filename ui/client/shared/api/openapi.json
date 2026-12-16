@@ -2518,6 +2518,35 @@
         "title": "CoachStatusResponse",
         "type": "object"
       },
+      "CodeConfirmedResponse": {
+        "properties": {
+          "confirmed": {
+            "default": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          }
+        },
+        "title": "CodeConfirmedResponse",
+        "type": "object"
+      },
+      "CodeSentResponse": {
+        "properties": {
+          "resend_in_seconds": {
+            "title": "Resend In Seconds",
+            "type": "integer"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "resend_in_seconds"
+        ],
+        "title": "CodeSentResponse",
+        "type": "object"
+      },
       "CompanyHoliday": {
         "description": "A day off the employer gives that the region's calendar does not \u2014\nChristmas Eve, a bridge day, a company day. A whole day, on one date.",
         "properties": {
@@ -7474,6 +7503,11 @@
       },
       "RegisterStartRequest": {
         "properties": {
+          "can_confirm": {
+            "default": false,
+            "title": "Can Confirm",
+            "type": "boolean"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -8115,6 +8149,40 @@
           "assistant_tokens_revoked"
         ],
         "title": "SignOutEverywhereResponse",
+        "type": "object"
+      },
+      "SignUpCodeRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "title": "Code",
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 100,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "code"
+        ],
+        "title": "SignUpCodeRequest",
+        "type": "object"
+      },
+      "SignUpOptionsRequest": {
+        "properties": {
+          "ticket": {
+            "maxLength": 100,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "title": "SignUpOptionsRequest",
         "type": "object"
       },
       "SignalSummaryResponse": {
@@ -10651,15 +10719,57 @@
         ]
       }
     },
-    "/api/auth/register/start": {
+    "/api/auth/register/code": {
       "post": {
-        "description": "Start a sign-up: the options to make a passkey with.\n\nNo account is made yet. Its address and name wait with the challenge for\n`/register/verify`, so a sign-up nobody finishes leaves nothing that a later\none could be mistaken for. Its id is new each time: an id two sign-ups share\nis an account that one of them can be signed in to when the other gets it.",
-        "operationId": "register_start_api_auth_register_start_post",
+        "description": "The code. Once it was right, `/register/options` has what comes next. The same\none again answers again, since an answer may be lost; each time costs a try.",
+        "operationId": "confirm_sign_up_api_auth_register_code_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegisterStartRequest"
+                "$ref": "#/components/schemas/SignUpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeConfirmedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Sign Up",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/register/options": {
+      "post": {
+        "description": "The options to make a passkey with, once the code was right: new ones for\neach, right before the device is asked.\n\nThe account's id is the same each time, so that one account comes of it, and so\nthe device replaces a passkey it made for this sign-up before. That is why they\nare asked for last: once the account is there, this refuses, and its passkey\nstays on the device.",
+        "operationId": "sign_up_options_api_auth_register_options_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpOptionsRequest"
               }
             }
           },
@@ -10687,6 +10797,56 @@
             "description": "Validation Error"
           }
         },
+        "summary": "Sign Up Options",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/register/start": {
+      "post": {
+        "description": "Start a sign-up: a code to the address, or where no mail is sent the options\nto make a passkey with.\n\nNo account is made yet. Its address and name wait for `/register/verify`, with\nthe code and then with the challenge, so a sign-up nobody finishes leaves\nnothing that a later one could be mistaken for. Its id is new each time: an id\ntwo sign-ups share is an account that one of them can be signed in to when the\nother gets it.",
+        "operationId": "register_start_api_auth_register_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RegisterStartResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CodeSentResponse"
+                    }
+                  ],
+                  "title": "Response Register Start Api Auth Register Start Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
         "summary": "Register Start",
         "tags": [
           "auth"
@@ -10695,7 +10855,7 @@
     },
     "/api/auth/register/verify": {
       "post": {
-        "description": "Finish a sign-up: check the passkey, keep it, make the account.\n\nIn that order. Nothing is written for a passkey that doesn't check out. And\nan account is never there without its passkey, which would look like a\nsign-up nobody finished; a passkey without its account signs nobody in.\nWhether the address is taken is read again here, since the five minutes since\nthe start are long enough for somebody else to have finished. Two that finish\nat the same moment each get an account of their own, which share a label and\nnothing else.",
+        "description": "Finish a sign-up: check the passkey, keep it, make the account.\n\nIn that order. Nothing is written for a passkey that doesn't check out. And\nan account is never there without its passkey, which would look like a\nsign-up nobody finished; a passkey without its account signs nobody in.\n\nAn address shown to be theirs by a code goes on the account as proved, and the\nindex on those lets one account have it. Without a code, whether it is taken is\nread again here, since the five minutes since the start are long enough for\nsomebody else to have finished; two that finish at the same moment each get an\naccount of their own, which share a label and nothing else.",
         "operationId": "verify_registration_api_auth_register_verify_post",
         "requestBody": {
           "content": {
