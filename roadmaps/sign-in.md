@@ -7,8 +7,8 @@ authenticator app** for whoever wants it, which is built. The passkey stays, sta
 one the app recommends, and is never asked for a second step.
 
 **What comes first.** The mail: every sign-up is to confirm its address, so it comes
-before Google as well as before the email door. Cloudflare is to send it and
-`mail.lifepete.com` is set up there (2026-12-16); nothing has been sent yet.
+before Google as well as before the email door. Cloudflare sends it, from
+`mail.lifepete.com`, and it is on since 2026-12-17.
 
 **Status:** steps 1 and 2 shipped on 2026-12-16: one place that knows the ways in,
 the rule for removing one, and confirming it's you through a provider; then whose
@@ -19,13 +19,13 @@ passkey sign-up confirms its address (*Signing up with a code*, there), and an
 account's addresses are added, changed and removed in Settings (*Changing them*,
 there), a change to what opens the account is mailed (*What is mailed*, there), and
 an organisation is told which addresses are not confirmed
-([docs/organisations.md](../docs/organisations.md), decision 11). lifepete.com sends
-none yet. Step 4, the authenticator app, was built on the same day
+([docs/organisations.md](../docs/organisations.md), decision 11). lifepete.com does
+all of it since 2026-12-17. Step 4, the authenticator app, was built on the same day
 ([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*) and
 is off on lifepete.com, whose key was made that day. So was step 5 but for Google's own part: the
 page at `/sign-in`, and what somebody is asked who comes through a provider for the first
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
-(§ *Signing in by email*, there), which is off on lifepete.com until mail is on and the owner
+(§ *Signing in by email*, there), which is off on lifepete.com until the owner
 says so. Steps 7 and 8, GitHub and Microsoft, are built too, with no app registered at either.
 What is left of every step is the owner's. Every question this plan asked is decided but
 one (*The decisions*, 8). The faults found while writing this were fixed on 2026-12-15, before any of it.
@@ -284,21 +284,15 @@ GitHub is switched on, then Microsoft, whose secret has to be renewed.
   once, after the owner has seen how many there are, and `_was_abandoned`
   (`routers/auth.py`) goes with them.
 
-### Step 3: the mail, and confirming an address (L)
+### Step 3: the mail, and confirming an address (what is left)
 
 From here a passkey sign-up confirms its address. So mail goes to any address a
 stranger types, and every cap ships here.
 
-- Choose the sender: a trial from a Cloud Run revision to Gmail, Outlook, Yahoo,
-  iCloud, Proton and GMX, looking at whether it lands in the inbox. It also
-  settles whether Cloud Run lets SMTP out on 465, the one port Cloudflare takes,
-  which Google documents for its network but not for Cloud Run. If it doesn't,
-  Cloudflare also takes mail over HTTPS.
-- Turn it on: a token that only sends as the first version of
-  `beats-mail-smtp-url`, then `mail_from` and `mail_reply_to` (terraform/README.md, *Mail*). The sender
-  is built (`MailSender`, `infrastructure/mail.py`), with its settings, a catcher
-  in `api/compose.yml` and a trial (`python -m beats.mail_trial`). The passkey sign-up asks for a code as soon as it is on.
-- See in the trial with what code Cloudflare refuses an address on its suppression
+- Look at the other inboxes: Outlook, Yahoo, iCloud, Proton and GMX. The trial of
+  2026-12-17, from Cloud Run over port 465, landed in Gmail's inbox with SPF, DKIM and DMARC
+  passed, and so did a sign-up's code (`python -m beats.mail_trial`, terraform/README.md, *Mail*).
+- See with what code Cloudflare refuses an address on its suppression
   list, and leave that one out of the *mail is failing* alert (`terraform/alerts.tf`),
   which until then goes off for one dead mailbox.
 - Bounced addresses in the back office. Until then Cloudflare's own page can clear
