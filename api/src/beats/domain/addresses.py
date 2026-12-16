@@ -10,9 +10,11 @@ import re
 import secrets
 import unicodedata
 from contextlib import suppress
+from typing import Any
 
 import idna
 
+from beats.domain.models import User
 from beats.domain.ports import UserDirectory
 
 # RFC 5321's limit on what can be written to.
@@ -98,15 +100,28 @@ def is_invented(address: str) -> bool:
     return normal_form(address).endswith(f"@{INVENTED_DOMAIN}")
 
 
-async def invited_at(user_id: str, users: UserDirectory) -> set[str]:
+def known_by(user: User, invited: str | None) -> dict[str, Any]:
+    """What an organisation writes down of somebody joining it. One it invited is
+    known by the address it invited, and never shown another of theirs."""
+    email = invited or user.email
+    return {
+        "name": user.display_name or email,
+        "email": email,
+        "email_proved": normal_form(email) in {proved.address for proved in user.emails},
+    }
+
+
+async def invited_at(user_id: str, users: UserDirectory, *, proved_only: bool = False) -> set[str]:
     """The addresses, in their normal form, whose invitations are this
-    account's: every one it has proved, and the one it was made with unless
-    another account has proved that one."""
+    account's: every one it has proved and, without `proved_only`, the one it was
+    made with unless another account has proved that one."""
     user = await users.get_by_id(user_id)
     if user is None:
         return set()
     addresses = {proved.address for proved in user.emails}
     typed = normal_form(user.email)
+    if proved_only:
+        return addresses
     if typed not in addresses and await users.get_by_proved_address(typed) is None:
         addresses.add(typed)
     return addresses

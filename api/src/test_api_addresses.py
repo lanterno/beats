@@ -8,6 +8,8 @@ import pytest
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
+from api_helpers import signed_in
+from beats.domain.addresses import invented_address
 from conftest import OPERATOR_ORIGIN
 from organisation_helpers import _create_org, _invite, _join, _me, _new_user, _seeded_id
 
@@ -63,6 +65,125 @@ class TestInvitations:
         _prove(mongo, first, "one@example.test")
         with pytest.raises(DuplicateKeyError):
             _prove(mongo, second, "one@example.test")
+
+
+class TestWhatAnOrganisationIsToldOfAnAddress:
+    """Where mail is sent, so that a person could have proved it."""
+
+    def _members(self, client, headers, org: dict) -> dict[str, dict]:
+        rows = client.get(f"/api/organisations/{org['id']}/members", headers=headers).json()
+        return {row["user_id"]: row for row in rows}
+
+    def _waiting(self, client, headers) -> list:
+        return client.get("/api/organisations/invitations", headers=headers).json()
+
+    def _confirm(self, client, outbox, headers, address: str) -> None:
+        base = "/api/account/addresses"
+        asked = client.post(f"{base}/code", json={"address": address}, headers=headers)
+        typed = {"ticket": asked.json()["ticket"], "code": outbox.code}
+        assert client.post(f"{base}/prove", json=typed, headers=headers).status_code == 200
+
+    def test_an_invitation_is_shown_once_proved_and_taken_without(
+        self, client, auth_headers, mongo, outbox
+    ):
+        org = _create_org(client, auth_headers)
+        person = signed_in(str(mongo.users.insert_one({"email": "Ana@org.test"}).inserted_id))
+        invite = _invite(client, auth_headers, org["id"], email="ana@org.test")
+        assert self._waiting(client, person) == []
+        assert _join(client, person, invite["token"]).status_code == 200
+        assert (
+            self._members(client, auth_headers, org)[_seeded_id(person)]["email_confirmed"] is False
+        )
+
+        other = _create_org(client, auth_headers, name="Other")
+        _invite(client, auth_headers, other["id"], email="ana@org.test")
+        self._confirm(client, outbox, person, "ana@org.test")
+
+        assert len(self._waiting(client, person)) == 1
+        assert self._members(client, auth_headers, org)[_seeded_id(person)]["email_confirmed"]
+
+    def test_the_address_it_invited_is_the_one_it_sees(self, client, auth_headers, mongo, outbox):
+        org = _create_org(client, auth_headers)
+        person = signed_in(str(mongo.users.insert_one({"email": "private@org.test"}).inserted_id))
+        self._confirm(client, outbox, person, "work@org.test")
+        invite = _invite(client, auth_headers, org["id"], email="work@org.test")
+        assert _join(client, person, invite["token"]).status_code == 200
+
+        def seen() -> dict:
+            return self._members(client, auth_headers, org)[_seeded_id(person)]
+
+        # With no name of their own, the address is the name too.
+        assert (seen()["name"], seen()["email"]) == ("work@org.test", "work@org.test")
+        assert seen()["email_confirmed"] is True
+
+        mongo.users.update_one({"email": "private@org.test"}, {"$set": {"emails": []}})
+        assert seen()["email_confirmed"] is True
+
+    def test_a_request_says_it_and_hands_it_on(self, client, auth_headers, mongo, outbox):
+        org = _create_org(client, auth_headers)
+        person = signed_in(str(mongo.users.insert_one({"email": "Bo@org.test"}).inserted_id))
+        link = _invite(client, auth_headers, org["id"], requires_approval=True)
+        _join(client, person, link["token"])
+
+        def asking() -> dict:
+            path = f"/api/organisations/{org['id']}/requests"
+            (one,) = client.get(path, headers=auth_headers).json()
+            return one
+
+        assert asking()["email_confirmed"] is False
+        self._confirm(client, outbox, person, "bo@org.test")
+        assert asking()["email_confirmed"] is True
+
+        path = f"/api/organisations/{org['id']}/requests/{asking()['id']}"
+        client.post(path, json={"decision": "approved"}, headers=auth_headers)
+        assert self._members(client, auth_headers, org)[_seeded_id(person)]["email_confirmed"]
+
+    def test_one_marked_before_they_had_proved_it_is_marked_as_it_is_read(
+        self, client, auth_headers, mongo, outbox
+    ):
+        """As when the two were at the same moment: nothing told the organisation."""
+        org = _create_org(client, auth_headers)
+        person = signed_in(str(mongo.users.insert_one({"email": "Cy@org.test"}).inserted_id))
+        self._confirm(client, outbox, person, "cy@org.test")
+        link = _invite(client, auth_headers, org["id"])
+        _join(client, person, link["token"])
+        member = {"user_id": _seeded_id(person)}
+        mongo.org_members.update_one(member, {"$set": {"email_proved": False}})
+
+        assert self._members(client, auth_headers, org)[_seeded_id(person)]["email_confirmed"]
+        assert mongo.org_members.find_one(member)["email_proved"] is True
+
+    def test_a_request_left_over_does_not_undo_an_invitation_taken_since(
+        self, client, auth_headers, mongo, outbox
+    ):
+        org = _create_org(client, auth_headers)
+        person = signed_in(str(mongo.users.insert_one({"email": "own@org.test"}).inserted_id))
+        link = _invite(client, auth_headers, org["id"], requires_approval=True)
+        _join(client, person, link["token"])
+        self._confirm(client, outbox, person, "job@org.test")
+        invite = _invite(client, auth_headers, org["id"], email="job@org.test", role="admin")
+        assert _join(client, person, invite["token"]).status_code == 200
+
+        path = f"/api/organisations/{org['id']}/requests"
+        for left in client.get(path, headers=auth_headers).json():
+            decided = {"decision": "approved"}
+            client.post(f"{path}/{left['id']}", json=decided, headers=auth_headers)
+        row = self._members(client, auth_headers, org)[_seeded_id(person)]
+        assert (row["email"], row["role"]) == ("job@org.test", "admin")
+        assert row["email_confirmed"] is True
+
+    def test_nothing_is_said_where_nobody_could_have(self, client, auth_headers, mongo, outbox):
+        org = _create_org(client, auth_headers)
+        invented = signed_in(str(mongo.users.insert_one({"email": invented_address()}).inserted_id))
+        link = _invite(client, auth_headers, org["id"])
+        assert _join(client, invented, link["token"]).status_code == 200
+        row = self._members(client, auth_headers, org)[_seeded_id(invented)]
+        assert row["email_confirmed"] is None
+
+    def test_nothing_is_said_without_mail(self, client, auth_headers):
+        org = _create_org(client, auth_headers)
+        (row,) = self._members(client, auth_headers, org).values()
+        assert row["email_confirmed"] is None
 
 
 class TestTheOperatorsLookup:

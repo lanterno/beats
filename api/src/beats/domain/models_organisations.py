@@ -141,7 +141,8 @@ class OrgMembership(TzNormalizedModel):
     document, with `left_at`, and joining again reopens it.
 
     `name` and `email` are what the organisation knew the person by, taken
-    from the account when they joined. They stay when the account is erased
+    from the account when they joined; the address is the one it invited, where
+    it invited one. They stay when the account is erased
     and `user_id` becomes a tombstone (`erased:<membership id>`, which no
     account ever has) — the one place a name outlives its account, as the
     employer's record (docs/organisations.md, decision 3).
@@ -153,6 +154,11 @@ class OrgMembership(TzNormalizedModel):
     role: OrgRole
     name: str
     email: str
+    # Whether they had proved it as they joined, or had as the organisation last read
+    # it (`MongoAddresses.mark_proved`). Never taken back:
+    # that they later took an address off their account is not the organisation's
+    # to know. False on a row from before addresses were proved.
+    email_proved: bool = False
     joined_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     left_at: datetime | None = None
     left_reason: MembershipEnd | None = None
@@ -203,6 +209,7 @@ class OrgJoinRequest(TzNormalizedModel):
     invite_id: str
     name: str
     email: str
+    email_proved: bool = False  # as on a membership, which takes it over
     requested_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     decided_at: datetime | None = None
     decision: JoinDecision | None = None

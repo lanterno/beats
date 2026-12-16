@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import Depends, HTTPException, Query, Request, status
 from pydantic import AfterValidator
 
+from beats.api.mail import MailDep
 from beats.coach.reach import build_requests
 from beats.domain.analytics import AnalyticsService
 from beats.domain.assistant_requests import AssistantRequests
@@ -437,6 +438,7 @@ class LeavingTimerStop:
 
 def get_organisation_service(
     billing_repo: Annotated[ProjectBillingRepository, Depends(get_project_billing_repository)],
+    mail: MailDep,
 ) -> EmploymentService:
     """The organisation service. Its store and its records reader are the
     two classes in the system not scoped by `user_id`
@@ -451,6 +453,7 @@ def get_organisation_service(
         users=MongoUserRepository(db.users),
         billing=billing_repo,
         timers=LeavingTimerStop(),
+        addresses_proved=mail is not None,
     )
 
 

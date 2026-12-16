@@ -18,7 +18,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from beats.domain.addresses import invited_at, normal_form
+from beats.domain.addresses import invited_at, known_by, normal_form
 from beats.domain.billing import utc_midnight
 from beats.domain.exceptions import (
     AlreadyAMember,
@@ -130,6 +130,7 @@ class OrganisationService:
         billing: BillingPresence,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         timers: LeavingTimers | None = None,
+        addresses_proved: bool = False,
     ):
         self.store = store
         self.records = records
@@ -139,6 +140,8 @@ class OrganisationService:
         # Stops a timer left running when an assignment ends. None where no
         # assignment ends for a person (the operator's twins, the scripts).
         self.timers = timers
+        # Whether a person can prove an address here, which takes mail.
+        self.addresses_proved = addresses_proved
 
     # --- helpers ---------------------------------------------------------------
 
@@ -158,11 +161,11 @@ class OrganisationService:
             raise OrganisationRoleRequired(role.value)
         return Member(membership, organisation)
 
-    async def _identity(self, user_id: str) -> tuple[str, str]:
+    async def _identity(self, user_id: str, invited: str | None = None) -> dict[str, Any]:
         user = await self.users.get_by_id(user_id)
         if user is None:
             raise OrganisationNotFound()
-        return (user.display_name or user.email, user.email)
+        return known_by(user, invited)
 
     async def _audit(
         self,
@@ -210,7 +213,7 @@ class OrganisationService:
 
     async def create(self, user_id: str, fields: OrganisationFields) -> Member:
         self._check_fields(fields)
-        name, email = await self._identity(user_id)
+        identity = await self._identity(user_id)
         organisation = await self.store.create_organisation(
             Organisation(**fields.model_dump(), created_by=user_id, created_at=self._now())
         )
@@ -221,8 +224,7 @@ class OrganisationService:
                 organisation_id=organisation.id,
                 user_id=user_id,
                 role=OrgRole.OWNER,
-                name=name,
-                email=email,
+                **identity,
                 joined_at=self._now(),
             )
         )
@@ -656,11 +658,11 @@ class OrganisationService:
 
     async def my_invitations(self, user_id: str) -> list[tuple[OrgInvite, Organisation]]:
         """The open invitations addressed to the account (`invited_at`) — to
-        say who has invited them and as what. The route strips the token:
-        an address is not verified at sign-up, so whoever registered it
-        first must not be handed the way in. Joining takes the token the
-        inviter passed on *and* the address (`_open_invite`)."""
-        addresses = await invited_at(user_id, self.users)
+        say who has invited them and as what, where one can be proved only to
+        who has proved it. The route strips the token: without mail an address
+        is whoever typed it first, who must not be handed the way in. Joining
+        takes the token the inviter passed on *and* the address (`_open_invite`)."""
+        addresses = await invited_at(user_id, self.users, proved_only=self.addresses_proved)
         now = self._now()
         invites = [i for i in await self.store.invites_for(addresses) if i.open_at(now)]
         organisations = await self.store.get_organisations(i.organisation_id for i in invites)
@@ -672,7 +674,8 @@ class OrganisationService:
 
     async def _open_invite(self, token: str, user_id: str) -> tuple[OrgInvite, Organisation]:
         """Resolve a token for this account: unknown, or addressed to another
-        address, is 404; real but closed is 410."""
+        address, is 404; real but closed is 410. An address only typed is enough
+        beside the token, and the organisation is told that it was."""
         invite = await self.store.invite_by_token(token)
         if invite is None:
             raise InviteNotFound()
@@ -702,7 +705,7 @@ class OrganisationService:
         existing = await self.store.membership(organisation_id, user_id)
         if existing is not None and existing.active:
             raise AlreadyAMember()
-        name, email = await self._identity(user_id)
+        identity = await self._identity(user_id, invite.email)
         now = self._now()
         if invite.requires_approval:
             if await self.store.pending_request(organisation_id, user_id) is not None:
@@ -712,8 +715,7 @@ class OrganisationService:
                     organisation_id=organisation_id,
                     user_id=user_id,
                     invite_id=invite.id or "",
-                    name=name,
-                    email=email,
+                    **identity,
                     requested_at=now,
                 )
             )
@@ -724,8 +726,7 @@ class OrganisationService:
                 organisation_id=organisation_id,
                 user_id=user_id,
                 role=invite.role,
-                name=name,
-                email=email,
+                **identity,
                 joined_at=now,
             )
         )
@@ -767,7 +768,9 @@ class OrganisationService:
         if decided is None:
             raise JoinRequestNotFound()
         role = await self._requested_role(organisation_id, decided)
-        if decision is JoinDecision.APPROVED:
+        held = await self.store.membership(organisation_id, decided.user_id)
+        # One who was invited since is a member already, under that address and role.
+        if decision is JoinDecision.APPROVED and not (held and held.active):
             await self.store.open_membership(
                 OrgMembership(
                     organisation_id=organisation_id,
@@ -775,6 +778,7 @@ class OrganisationService:
                     role=role,
                     name=decided.name,
                     email=decided.email,
+                    email_proved=decided.email_proved,
                     joined_at=self._now(),
                 )
             )

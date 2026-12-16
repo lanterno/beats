@@ -40,6 +40,7 @@ from beats.api.dependencies import (
     TimezoneDep,
 )
 from beats.api.params import MonthQuery
+from beats.api.routers.addresses import AddressesDep
 from beats.api.schemas import (
     ArchiveProjectResponse,
     ArchiveResponse,
@@ -68,7 +69,8 @@ from beats.api.schemas import (
     RecordResponse,
     RoleRequest,
 )
-from beats.domain.models import Organisation, OrganisationFields, OrgMembership
+from beats.domain.addresses import is_invented
+from beats.domain.models import Organisation, OrganisationFields, OrgJoinRequest, OrgMembership
 from beats.domain.organisation_record import Archive, Record, RecordEntry, archive_csv
 from beats.domain.organisations import Member, ProjectMembers
 
@@ -108,11 +110,20 @@ def _membership(member: Member) -> MembershipResponse:
     )
 
 
-def _member(m: OrgMembership) -> MemberResponse:
+def _confirmed(who: OrgMembership | OrgJoinRequest, service: OrganisationServiceDep) -> bool | None:
+    """Whether the address beside a name is known to be theirs. None where nobody
+    could have said: no mail is sent, or a provider's account has no address."""
+    if not service.addresses_proved or is_invented(who.email):
+        return None
+    return who.email_proved
+
+
+def _member(m: OrgMembership, service: OrganisationServiceDep) -> MemberResponse:
     return MemberResponse(
         user_id=m.user_id,
         name=m.name,
         email=m.email,
+        email_confirmed=_confirmed(m, service),
         role=m.role,
         joined_at=m.joined_at,
         left_at=m.left_at,
@@ -214,10 +225,10 @@ async def create_organisation(
 
 @router.get("/invitations", response_model=list[InvitationResponse])
 async def list_invitations(user_id: CurrentUserId, service: OrganisationServiceDep):
-    """The open invitations addressed to the caller's own email address —
-    who has invited them, and as what. Without the token: an address is
-    not verified at sign-up, so the way in stays the link the inviter passed
-    on, and `POST /join` checks it against the address as well."""
+    """The open invitations addressed to the caller's own email addresses —
+    who has invited them, and as what. Where mail is sent, only to an address the
+    caller has proved. Without the token: the way in stays the link the inviter
+    passed on, and `POST /join` checks it against the address as well."""
     return [
         InvitationResponse(
             role=invite.role,
@@ -324,10 +335,16 @@ async def delete_organisation(
 
 @router.get("/{organisation_id}/members", response_model=list[MemberResponse])
 async def list_members(
-    organisation_id: str, user_id: CurrentUserId, service: OrganisationServiceDep
+    organisation_id: str,
+    user_id: CurrentUserId,
+    service: OrganisationServiceDep,
+    addresses: AddressesDep,
 ):
     """The active members, by the name and address each joined under."""
-    return [_member(m) for m in await service.members(organisation_id, user_id)]
+    members = await service.members(organisation_id, user_id)
+    if service.addresses_proved:
+        await addresses.mark_proved(members)
+    return [_member(m, service) for m in members]
 
 
 @router.patch("/{organisation_id}/members/{member_user_id}", response_model=MemberResponse)
@@ -337,11 +354,15 @@ async def set_role(
     request: RoleRequest,
     user_id: CurrentUserId,
     service: OrganisationServiceDep,
+    addresses: AddressesDep,
 ):
     """Change a member's role. Admins; the owner role is given and taken by
     owners alone (403 OWNER_ROLE_RESERVED), and the last owner keeps it
     (409 LAST_OWNER)."""
-    return _member(await service.set_role(organisation_id, user_id, member_user_id, request.role))
+    changed = await service.set_role(organisation_id, user_id, member_user_id, request.role)
+    if service.addresses_proved:
+        await addresses.mark_proved([changed])
+    return _member(changed, service)
 
 
 @router.delete(
@@ -417,16 +438,23 @@ async def revoke_invite(
 
 @router.get("/{organisation_id}/requests", response_model=list[JoinRequestResponse])
 async def list_requests(
-    organisation_id: str, user_id: CurrentUserId, service: OrganisationServiceDep
+    organisation_id: str,
+    user_id: CurrentUserId,
+    service: OrganisationServiceDep,
+    addresses: AddressesDep,
 ):
     """The join requests waiting on an invite link with an approval step,
     each with the role approving it would grant. Admins."""
+    waiting = await service.requests(organisation_id, user_id)
+    if service.addresses_proved:
+        await addresses.mark_proved([r for r, _ in waiting])
     return [
         JoinRequestResponse(
             **r.model_dump(include={"id", "user_id", "name", "email", "requested_at"}),
+            email_confirmed=_confirmed(r, service),
             role=role,
         )
-        for r, role in await service.requests(organisation_id, user_id)
+        for r, role in waiting
     ]
 
 
@@ -437,13 +465,17 @@ async def decide_request(
     request: DecideRequest,
     user_id: CurrentUserId,
     service: OrganisationServiceDep,
+    addresses: AddressesDep,
 ):
     """Approve or decline a join request; approving makes the member. Admins."""
     decided, role = await service.decide_request(
         organisation_id, user_id, request_id, request.decision
     )
+    if service.addresses_proved:
+        await addresses.mark_proved([decided])
     return JoinRequestResponse(
         **decided.model_dump(include={"id", "user_id", "name", "email", "requested_at"}),
+        email_confirmed=_confirmed(decided, service),
         role=role,
     )
 

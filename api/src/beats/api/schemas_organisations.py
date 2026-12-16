@@ -55,6 +55,8 @@ class MemberResponse(BaseModel):
     user_id: str
     name: str
     email: str
+    # Whether the address is known to be theirs; null where it can't be.
+    email_confirmed: bool | None
     role: OrgRole
     joined_at: datetime
     left_at: datetime | None
@@ -129,6 +131,7 @@ class JoinRequestResponse(BaseModel):
     user_id: str
     name: str
     email: str
+    email_confirmed: bool | None  # as on a member
     role: OrgRole
     requested_at: datetime
 
