@@ -17,6 +17,7 @@ src/beats/
 │   │                  schemas_billing.py and schemas_organisations.py and are
 │   │                  re-exported from here
 │   ├── mail.py       Whether this deployment sends mail, and the sender if it does (`MailDep`)
+│   ├── email_codes.py The codes it sends, for the routes (`EmailCodesDep`, None where no mail is sent), and what each refusal says
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
 │   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return
 │   ├── timer_actions.py The timer started, stopped or switched and its webhooks sent: the one path, for the routes, an assistant and a departure
@@ -98,7 +99,7 @@ src/beats/
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
 │   ├── account_addresses.py Every account an address may mean, for the operator's lookup, typed confirmation and scripts
 │   ├── ways_in.py       MongoWaysIn — an account's passkeys and linked identities read as its ways in, from their two collections, and the removal that waits
-│   ├── mail.py          The sender: SMTP over TLS with the standard library, and no settings read. No route sends mail yet (roadmaps/sign-in.md)
+│   ├── mail.py          The sender: SMTP over TLS with the standard library, and no settings read
 │   ├── email_codes.py   The codes sent by mail and how many were, each step one write; the rules are `auth/email_codes.py`'s
 │   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
@@ -129,7 +130,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Eighty-six test files cover different layers; the full run takes about 30
+Eighty-seven test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -169,6 +170,7 @@ suite.
 - **`src/beats/test_webauthn.py`** — `WebAuthnManager`'s options and refusals, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
 - **`src/test_api_addresses.py`** — whose an address is (docs/account-controls.md § Addresses): an invitation to one that somebody has proved, and the operator's lookup and typed confirmation where two accounts carry one. `src/beats/test_addresses.py` is the normal form on its interesting inputs, and what a mail can be sent to.
 - **`src/test_email_codes.py`** — codes sent by mail against real Mongo: the tries, whose a code is, the day's ceilings, each with many requests at once, and that nothing kept says a code or an address.
+- **`src/test_api_sign_up_codes.py`** — a passkey sign-up where mail is sent, over HTTP: no account before the code, the same answer whoever has the address, one account of two tries, an older web app, and what is refused without mail.
 - **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
 - **`src/beats/test_ways_in.py`** — what it takes to remove a way into an account: who removes whom, the 90 days, what is left, two removals at once, and the store's marks against Mongo. **`src/test_api_ways_in.py`** is the same over HTTP, with passkeys that sign and a provider that answers: at once, in a week, kept, and each way to confirm it's you with what it refuses.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.
@@ -209,9 +211,11 @@ whatever a mock was told to return are not worth pinning.
 - Device tokens (daemon, wall-clock) are a separate JWT type; the auth middleware allows them only on paths in `DEVICE_ALLOWED_PREFIXES`, plus GET/HEAD on `DEVICE_READ_ONLY_PREFIXES` (see `device_may_reach` in `src/server.py`). Adding a new daemon-reachable path means appending to one of those tuples — the read-only one when the prefix also carries writes a device shouldn't make (as `/api/coach/memory` carries delete and rewrite).
 - Error envelope: every non-2xx response carries `{detail, code, fields?}`, but for `/api/oauth/token` and `/revoke`. Routers can override the auto-mapped code by raising `HTTPException(detail={"code": "X", "message": "..."})` — see `coach.py` and `auth.py` for examples.
 - Multi-user: Each user's data is scoped via `user_id` field on all collections. Repos accept `user_id` in constructor. The exceptions are named: `MongoProjectRepository` also reads the organisation projects the user is assigned to (`project_repository_for`), and `infrastructure/organisations.py` is scoped by organisation, never by user — every route under `/api/organisations` resolves the caller's membership first.
-- Passkeys: `/api/auth/register/*` is the sign-up door and 409s for an email that
-  already has one — matching an existing account by email is how one would be taken
-  over. An account that wants a second passkey uses `POST /api/account/credentials/start`
+- Passkeys: `/api/auth/register/*` is the sign-up door, and never signs in to an
+  existing account: matching one by email is how it would be taken over. With mail on
+  (`EmailCodesDep` is not None) a code proves the address first and the account is made
+  with it in `emails`; without, an address an account was made with is 409
+  (docs/account-controls.md § Signing up with a code). An account that wants a second passkey uses `POST /api/account/credentials/start`
   and `/verify` instead: the same ceremony behind a session, so the account is the
   token's, and no second token is issued. A ceremony is finished by whom it was started
   for (`auth/challenges.py`), and a sign-up makes no account until its passkey checks

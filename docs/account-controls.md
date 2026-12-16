@@ -189,11 +189,12 @@ would outlive the sign-out meant to end it. A session that read shows ended is
 ## Addresses
 
 An address is a label until its holder has proved it. `User.email` is the main
-one, as it was typed, and has never been checked. `User.emails` holds the proved
-ones, each with when it was proved and whether it may sign in, and a unique index
-keeps a proved address to one account. **Nothing proves one yet**: the codes are
-[sign-in.md](../roadmaps/sign-in.md)'s next step, and until then the list is
-empty for everybody.
+one, as it was typed, checked or not. `User.emails` holds the proved ones, each
+with when it was proved and whether it may sign in, and a unique index keeps a
+proved address to one account. A passkey sign-up proves its address where the
+deployment sends mail (*Signing up with a code*, below). Nothing else proves one
+yet, so an account from before that, and one a provider made, has none
+([sign-in.md](../roadmaps/sign-in.md)).
 
 They are stored and compared in one form (`normal_form` in
 `beats/domain/addresses.py`): trimmed, in lower case, the domain in ASCII, as a
@@ -204,8 +205,9 @@ The main address keeps the spelling it was given.
 So an address can be on two accounts. `Ana@` and `ana@` can each sign up with a
 passkey, and so can two people who finish at the same moment with one spelling.
 `users.email` has an index and not a unique one: nothing may rest on there being
-one account with an address. A passkey sign-up is refused all the same when
-somebody's account was made with the address as it is spelled (409). A row that
+one account with an address. Where no mail is sent, a passkey sign-up is refused
+all the same when somebody's account was made with the address as it is spelled,
+or somebody has proved it (409). A row that
 a sign-up from before 2026-12-15 left undone keeps its address from nobody: the
 new account is made beside it. An account a provider made has an invented
 address, `<random>@sso.invalid`, which names neither the provider nor the
@@ -231,8 +233,8 @@ is, and each prefers the proof:
 ### Codes sent by mail
 
 Eight digits sent to an address show that whoever types them reads its mail
-(`beats/auth/email_codes.py`, 2026-12-16). **No route sends one yet**, and none
-is sent where no mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`).
+(`beats/auth/email_codes.py`, 2026-12-16). A passkey sign-up asks for one, where a
+mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`).
 
 - A code works for ten minutes, five tries, and only with the ticket its browser
   was given; one asked for in Settings, only in that sign-in. A try is taken off
@@ -249,6 +251,38 @@ is sent where no mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`).
 - The mail holds the code in its text and not its subject, which a locked phone
   shows, and nothing that anybody typed. It goes only to what every mail server
   reads as one plain address (`may_be_mailed`).
+
+### Signing up with a code
+
+Where the deployment sends mail, a passkey sign-up shows that its address is
+theirs before there is an account (2026-12-16):
+
+1. `POST /api/auth/register/start` mails a code and answers a ticket, the same for
+   every address. Nobody learns here who has an account, and the mail says only
+   that somebody is making one.
+2. `POST /register/code` takes the ticket and the code. Only now is it said that somebody has proved the address already (409
+   `ADDRESS_ON_ACCOUNT`). An address that another account only typed stops nobody:
+   the new account is made beside that one and reaches nothing of it.
+3. `POST /register/options` takes the ticket for the passkey's options, and
+   `POST /register/verify` makes the account with its address proved. Reading the
+   mailbox doesn't open it: the passkey does.
+
+Options are for one passkey, asked for right before the device is, and can be asked
+for again: after a reload, or a passkey that was refused. The account's id is the
+same each time, so one account comes of it, and the device puts a new passkey in the
+place of the last. That would shut the person out if the last was the one that opens
+the account. So there are no options once it is there (409 `SIGN_UP_DONE`); and where
+two were asked for at the same moment, in two tabs, the second to finish gets the same
+answer and its passkey is kept too.
+
+A web app from before this would go on to the passkey and find no options, so one
+that can ask for a code says so (`can_confirm`), and another is told to reload (409
+`EMAIL_CODE_REQUIRED`) and sent nothing. With no mail, nothing here happens and the
+options come at once. While mail fails, or the day's is spent, nobody new can join;
+everybody with an account signs in as always.
+
+The web app keeps the ticket in the tab (`features/auth/lib/signUpWaiting.ts`),
+since reading the mail may reload the page.
 
 ## The ways into an account
 
@@ -318,8 +352,8 @@ could have signed in to the row they shared.
 
 The web app says when an assistant was connected, a passkey added or a sign-in
 linked, until the person answers that it was them or takes it away (2026-12-15).
-The API sends no email ([organisations.md](organisations.md), decision 11), so
-this is where they hear of it. It is one notice for all three
+No mail tells them ([organisations.md](organisations.md), decision 11), so this is
+where they hear of it. It is one notice for all three
 (`ui/client/widgets/new-access`), on every signed-in page but the two where the
 person is answering an assistant. The assistants' part was decided first, in
 [mcp.md](mcp.md), 105 to 108, and the other two follow it:

@@ -15,8 +15,9 @@ before Google as well as before the email door. Cloudflare is to send it and
 the rule for removing one, and confirming it's you through a provider; then whose
 an address is ([docs/account-controls.md](../docs/account-controls.md) § *The ways
 into an account* and *Addresses*). Step 3 is under way: pairing a device takes a
-recent sign-in (*Fresh sign-in*, there), and the sender and
-the codes are built, with nothing that sends one (*Codes sent by mail*, there). The rest is a plan. What the owner has decided is listed first below.
+recent sign-in (*Fresh sign-in*, there), and where a deployment sends mail a
+passkey sign-up confirms its address (*Signing up with a code*, there). lifepete.com
+sends none yet. The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -480,10 +481,10 @@ Microsoft can go in either order after step 5.
 
 ### Left over from before (S)
 
-- A sign-up that the API refuses after the device made its passkey (the five
-  minutes were over, say) leaves that passkey on the device, where it is offered
-  beside the working one and signs nobody in: each start makes a new account id.
-  Confirming the address first (step 3) gives a place to keep one id for the retry.
+- Where no mail is sent, a sign-up that the API refuses after the device made its
+  passkey (the five minutes were over, say) leaves that passkey on the device, where
+  it is offered beside the working one and signs nobody in: each start makes a new
+  account id. With a code the id stays, and the next passkey takes its place.
 
 - The rows that sign-ups from before 2026-12-15 left undone, with no way in of any
   kind, are in nobody's way now but still hold an address each. They are deleted
@@ -504,14 +505,10 @@ stranger types, and every cap ships here.
 - Turn it on: a token that only sends as the first version of
   `beats-mail-smtp-url`, then `mail_from` (terraform/README.md, *Mail*). The sender
   is built (`MailSender`, `infrastructure/mail.py`), with its settings, a catcher
-  in `api/compose.yml` and a trial (`python -m beats.mail_trial`). No route uses it.
+  in `api/compose.yml` and a trial (`python -m beats.mail_trial`). The passkey sign-up asks for a code as soon as it is on.
 - Bounced addresses in the back office, and an alert on `mail_failures` and
   `mail_ceiling` (`terraform/monitoring.tf`): sending fails, or the day's mail
   passes half its ceiling.
-- The passkey sign-up's code, between the address and the passkey, where the
-  deployment sends mail. There an address another passkey account has typed is no
-  longer refused; the cost is that somebody who forgot their account can make a
-  second, empty one. The web app that can ask for the code ships first; an older one, open in a tab, is told to reload.
 - *Email addresses* in Settings, the offer to confirm with its question (6), the
   main address changeable, unproved addresses marked to an organisation, security
   mails (5), a fourth kind in the notice of a new way in, and a code as a way to confirm it's you.

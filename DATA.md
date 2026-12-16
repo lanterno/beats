@@ -24,7 +24,7 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 
 - User document: id, email, display name, created-at; the addresses you have
   proved are yours, each with when and whether it may sign you in (`emails`,
-  empty for now: nothing asks you to prove one yet); the day (UTC, never a
+  empty unless you signed up with a code sent by mail); the day (UTC, never a
   time) a request last carried the account's credential (`last_seen_on`,
   written at most once a day); and, when the operator has acted on the
   account, its suspension (`suspended_at`, `suspended_kind`, who suspended it
@@ -323,7 +323,8 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 - **Passkey ceremonies** (`webauthn_challenges`): for each time a passkey is asked for, the
   random value it has to sign and what for; when you are signed in, your account id and which
   sign-in asked; when you are signing up, the id your account will have and the address and
-  name you typed, since the account itself is made only once the passkey is. Taken when the
+  name you typed, with when you confirmed the address if a code was sent to it, since the
+  account itself is made only once the passkey is. Taken when the
   browser answers; otherwise five minutes.
 - **Single sign-on flows** (`sso_flows`): for each sign-in through a provider, a hash of its
   `state`, the provider, the nonce, the PKCE verifier and, when linking or confirming it's
@@ -339,7 +340,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 - **Pairing codes** (`pairing_codes`): the hash of a code shown once to pair a device, your
   account id and when you had signed in to the browser that asked for it. Taken when used;
   otherwise five minutes.
-- **Codes sent by mail** (`email_codes`): nothing sends one yet. When something does: the
+- **Codes sent by mail** (`email_codes`), where mail is sent, which it is not yet: the
   SHA-256 of the ticket your browser holds, a keyed hash of the code, what it is for, the
   address it went to, the tries left and, if you were signed in, your account id and that
   sign-in; when you are signing up, the id your account will have and the address and name
