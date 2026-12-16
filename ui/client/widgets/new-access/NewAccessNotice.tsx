@@ -1,24 +1,27 @@
-import { Bot, DoorOpen, Fingerprint, KeyRound } from "lucide-react";
-import { Link } from "react-router";
+import { Bot, DoorOpen, Fingerprint, KeyRound, Mail } from "lucide-react";
+import { Link, useLocation } from "react-router";
 import { CONTACT_EMAIL } from "@/shared/config";
 import { formatDate } from "@/shared/lib";
 import { sessionAccountId } from "@/shared/session";
 import { Button, Panel } from "@/shared/ui";
 import type { Access } from "./access";
+import { ConfirmOffer } from "./ConfirmOffer";
 import { Going } from "./Going";
 import { FLOATING } from "./styles";
+import { useConfirmOffer } from "./useConfirmOffer";
 import { useGoing } from "./useGoing";
 import { useNewAccess } from "./useNewAccess";
 
 /**
- * Says that an assistant was connected to the account, a passkey added or a
- * sign-in linked, until the person says it was them or takes it away. Somebody
- * who got hold of a session soon after its sign-in could leave any of the three
- * behind (docs/account-controls.md § Fresh sign-in), and the API sends no email
- * (docs/organisations.md, decision 11), so the app is where they hear of it.
+ * Says that an assistant was connected to the account, a passkey added, a sign-in
+ * linked or an address confirmed, until the person says it was them or takes it
+ * away. Somebody who got hold of a session soon after its sign-in could leave any of
+ * them behind (docs/account-controls.md § Fresh sign-in), and not every account has
+ * an address to be written to at, so the app is where they hear of it.
  *
  * Before any of it, that a way in is to go: it can be kept only until it does, and
- * the two would not fit a phone together.
+ * the two would not fit a phone together. After it, and only when there is nothing
+ * to warn of, the offer to confirm the address the account was made with.
  *
  * A passkey, a linked sign-in or a token made in this browser is not said in it.
  * An assistant that signed in is, though let in from here: it appears only once
@@ -34,6 +37,7 @@ const WORDS = {
 	assistant: { Icon: Bot, one: "assistant", many: "assistants" },
 	passkey: { Icon: Fingerprint, one: "passkey", many: "passkeys" },
 	link: { Icon: KeyRound, one: "linked sign-in", many: "linked sign-ins" },
+	address: { Icon: Mail, one: "email address", many: "email addresses" },
 };
 
 /**
@@ -42,9 +46,15 @@ const WORDS = {
  * over panels of its own colour, so it is opaque and has a hairline round it.
  */
 function Notice({ account }: { account: string }) {
-	const { added, onlyWayIn, dismiss } = useNewAccess(account);
+	const { added, read, onlyWayIn, dismiss } = useNewAccess(account);
 	const { going, hide } = useGoing();
-	const open = going.length > 0 || added.length > 0;
+	const offer = useConfirmOffer(account);
+	const { pathname, search } = useLocation();
+	// Where it would send them, over the list it would send them to.
+	const there = pathname === "/settings" && new URLSearchParams(search).get("tab") === "security";
+	// Not before everything was read: a warning would take its place under the pointer.
+	const offered = read && going.length === 0 && added.length === 0 && !there ? offer.address : null;
+	const open = going.length > 0 || added.length > 0 || offered !== null;
 	const several = added.length > 1;
 	const has = (kind: Access["kind"]) => added.some((a) => a.kind === kind);
 	return (
@@ -68,14 +78,12 @@ function Notice({ account }: { account: string }) {
 						{onlyWayIn ? (
 							<>
 								{has("assistant") && "If an assistant wasn't you, revoke it. "}
+								{has("address") && "If an email address wasn't you, remove it. "}
 								<OnlyWayIn what={WORDS[onlyWayIn.kind].one} />
 							</>
 						) : (
 							<>
-								If {several ? "one of them" : "it"} wasn't you,{" "}
-								{has("passkey") || has("link")
-									? `${has("assistant") ? "remove or revoke" : "remove"} it first and then sign out everywhere, or whoever added it can sign straight back in.`
-									: "revoke it and sign out everywhere: whoever connected it may still be signed in."}
+								If {several ? "one of them" : "it"} wasn't you, {whatToDo(has)}
 							</>
 						)}
 					</p>
@@ -94,8 +102,21 @@ function Notice({ account }: { account: string }) {
 					</div>
 				</Panel>
 			)}
+			{offered !== null && <ConfirmOffer address={offered} answer={offer.answer} />}
 		</div>
 	);
+}
+
+/** "If it wasn't you, …": a way in outlives signing out, so it is removed first. */
+function whatToDo(has: (kind: Access["kind"]) => boolean): string {
+	const remove = has("assistant") ? "remove or revoke" : "remove";
+	if (has("passkey") || has("link")) {
+		return `${remove} it first and then sign out everywhere, or whoever added it can sign straight back in.`;
+	}
+	if (has("address")) {
+		return `${remove} it and sign out everywhere: whoever added it may still be signed in.`;
+	}
+	return "revoke it and sign out everywhere: whoever connected it may still be signed in.";
 }
 
 /**
@@ -114,7 +135,7 @@ function OnlyWayIn({ what }: { what: string }) {
 			>
 				{CONTACT_EMAIL}
 			</a>{" "}
-			from your account's address.
+			with your account's id, which Security settings shows.
 		</>
 	);
 }
@@ -129,7 +150,9 @@ function Title({ added }: { added: Access[] }) {
 		<p id="new-access" className="flex items-center gap-2 font-heading font-extrabold">
 			<Mark className="w-4 h-4 text-muted-foreground" aria-hidden />
 			{mixed
-				? `${added.length} new ways into your account`
+				? added.some((a) => a.kind === "address")
+					? `${added.length} new things on your account`
+					: `${added.length} new ways into your account`
 				: `${added.length > 1 ? `${added.length} new ${many}` : `New ${one}`} on your account`}
 		</p>
 	);

@@ -23,7 +23,7 @@ import {
 } from "../api/authApi";
 import { deviceName } from "../lib/deviceName";
 import { forgetSignUp, keepSignUp, type SignUpWaiting, signUpWaiting } from "../lib/signUpWaiting";
-import { rememberOwnPasskey } from "../lib/told";
+import { rememberSignUp } from "../lib/told";
 import { setSessionToken, setUser } from "../stores/authStore";
 import { CodeEntry } from "./CodeEntry";
 
@@ -225,7 +225,7 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 
 			if (result.verified) {
 				// First, and waited for: signing in leaves the page.
-				await rememberOwnPasskey(credential.id, result.token);
+				await rememberSignUp(credential.id, result.token);
 				signIn(result.token);
 			} else {
 				setError("Registration failed. Please try again.");
@@ -410,7 +410,8 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 								busy={isProcessing}
 								onCode={(code) => void handleCode(code)}
 								onResend={() => void startSignUp()}
-								onOtherAddress={() => leaveSignUp("register-email")}
+								onLeave={() => leaveSignUp("register-email")}
+								leaveLabel="Use another address"
 							/>
 						)}
 

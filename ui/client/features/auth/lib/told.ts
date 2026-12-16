@@ -1,22 +1,23 @@
 /**
- * Which assistants, passkeys and linked sign-ins this browser has told the
- * account about (`widgets/new-access`), by id and each kind apart. It is kept
+ * Which assistants, passkeys, linked sign-ins and addresses this browser has told
+ * the account about (`widgets/new-access`), by id and each kind apart. It is kept
  * here and never on the server, so that somebody signed in to the account
  * elsewhere cannot dismiss the notice of what they added.
  *
- * An id is always the server's own. A passkey's and a linked sign-in's is the
- * moment it was added: whoever adds a passkey chooses its credential id, so a
+ * An id is always the server's own. All but an assistant's is the moment it was
+ * added: whoever adds a passkey chooses its credential id, so a
  * stranger could take one away and add their own under an id that is known here.
  */
 import { accountIdOf, sessionAccountId } from "@/shared/session";
-import { listCredentials } from "../api/authApi";
+import { getCurrentUser, listCredentials } from "../api/authApi";
 
-export type AccessKind = "assistant" | "passkey" | "link";
+export type AccessKind = "assistant" | "passkey" | "link" | "address";
 
 const PREFIX: Record<AccessKind, string> = {
 	assistant: "beats:assistants-told:v1",
 	passkey: "beats:passkeys-told:v1",
 	link: "beats:linked-sign-ins-told:v1",
+	address: "beats:addresses-told:v1",
 };
 /** Same-tab broadcast: `storage` only fires in the other tabs. */
 const CHANGED = "beats:access-told-changed";
@@ -70,8 +71,14 @@ export function rememberOwn(kind: AccessKind, id: string, account = sessionAccou
 	else write(ownKeyFor(kind, account), [...readOwn(kind, account), id]);
 }
 
-/** How long signing in waits for the list. */
+/** How long signing in waits for a list. */
 const LIST_PATIENCE_MS = 3000;
+
+const orNone = <T>(list: Promise<T[]>): Promise<T[]> =>
+	Promise.race([
+		list.catch(() => []),
+		new Promise<T[]>((resolve) => setTimeout(resolve, LIST_PATIENCE_MS, [])),
+	]);
 
 /**
  * The same for a passkey just registered here, which the API answers for without
@@ -79,13 +86,22 @@ const LIST_PATIENCE_MS = 3000;
  * told of it. `token` is a new account's, before it is signed in to.
  */
 export async function rememberOwnPasskey(credentialId: string, token?: string): Promise<void> {
-	const passkeys = await Promise.race([
-		listCredentials(token).catch(() => []),
-		new Promise<[]>((resolve) => setTimeout(resolve, LIST_PATIENCE_MS, [])),
-	]);
+	const passkeys = await orNone(listCredentials(token));
 	const own = passkeys.find((p) => p.id === credentialId);
 	if (!own) return;
 	rememberOwn("passkey", own.created_at, token ? accountIdOf(token) : sessionAccountId());
+}
+
+/** What an account just made here began with: its passkey, and the address confirmed. */
+export async function rememberSignUp(credentialId: string, token: string): Promise<void> {
+	const account = accountIdOf(token);
+	const addresses = getCurrentUser(token).then((user) => user.addresses ?? []);
+	await Promise.all([
+		rememberOwnPasskey(credentialId, token),
+		orNone(addresses).then((list) => {
+			for (const { proved_at } of list) if (proved_at) rememberOwn("address", proved_at, account);
+		}),
+	]);
 }
 
 /** Calls back when this tab or another remembers more for the account. */

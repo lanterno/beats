@@ -74,6 +74,14 @@ function waysIn() {
 }
 /** Paths that can't be read. */
 let down: string[];
+/** What `/me` says of addresses: nothing, from an API older than they are. */
+let owned: { sends_mail?: boolean; addresses?: object[] };
+const address = (name: string, proved_at: string | null, main = false) => ({
+	address: name,
+	main,
+	proved_at,
+	signs_in_since: null,
+});
 
 function signInAs(account: string) {
 	const token = `h.${btoa(JSON.stringify({ sub: account }))}.s`;
@@ -89,11 +97,12 @@ function signInAs(account: string) {
 /** The app opened afresh: nothing carried over but what the browser stored. */
 async function openApp(
 	client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+	at = "/",
 ) {
 	cleanup();
 	get.mockClear();
 	render(
-		<MemoryRouter>
+		<MemoryRouter initialEntries={[at]}>
 			<QueryClientProvider client={client}>
 				<NewAccessNotice />
 			</QueryClientProvider>
@@ -126,10 +135,13 @@ beforeEach(() => {
 	links = [];
 	going = {};
 	down = [];
+	owned = {};
 	get.mockImplementation(async (path: string) => {
 		if (down.includes(path)) throw new Error("down");
 		if (path === "/api/account/credentials") return passkeys;
-		if (path === "/api/account/me") return { identities: links, ways_in: waysIn() };
+		if (path === "/api/account/me") {
+			return { identities: links, ways_in: waysIn(), ...owned };
+		}
 		return connected;
 	});
 	signInAs("ann");
@@ -432,6 +444,79 @@ describe("what to do if it wasn't them", () => {
 		passkeys = [passkey("p1", 1)];
 		await openApp();
 		expect(shown()).toHaveTextContent("don't sign out");
+	});
+});
+
+describe("an address on the account", () => {
+	const home = address("ann@home.test", daysAgo(90), true);
+	beforeEach(async () => {
+		owned = { sends_mail: true, addresses: [home] };
+		await openApp();
+		expect(shown()).toBeNull();
+	});
+
+	it("is said when it was confirmed, until the person answers", async () => {
+		owned.addresses = [home, address("mallory@gmail.test", daysAgo(1))];
+		await openApp();
+		expect(shown()).toHaveAccessibleName("New email address on your account");
+		expect(named()).toEqual([
+			expect.stringMatching(/^Email address mallory@gmail\.test was confirmed on .*\d{4}\.$/),
+		]);
+		expect(shown()).toHaveTextContent("remove it and sign out everywhere");
+		itWasMe();
+		await openApp();
+		expect(shown()).toBeNull();
+	});
+
+	it("is not called a way in, beside one", async () => {
+		passkeys = [passkey("p2", 1)];
+		links = [link(365)];
+		owned.addresses = [home, address("mallory@gmail.test", daysAgo(2))];
+		await openApp();
+		expect(shown()).toHaveAccessibleName("3 new things on your account");
+		// The one that outlives a sign-out decides what to do.
+		expect(shown()).toHaveTextContent("remove it first and then sign out everywhere");
+	});
+});
+
+describe("the offer to confirm the address", () => {
+	const offer = () => screen.queryByRole("region", { name: "Confirm your email address" });
+	beforeEach(() => {
+		owned = { sends_mail: true, addresses: [address("ann@home.test", null, true)] };
+	});
+
+	it("is made once, whatever the answer", async () => {
+		await openApp();
+		expect(offer()).toHaveTextContent("ann@home.test");
+		fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+		expect(offer()).toBeNull();
+		await openApp();
+		expect(offer()).toBeNull();
+	});
+
+	it("waits for a warning to be answered", async () => {
+		passkeys = [passkey("p1", 1)];
+		await openApp();
+		expect(shown()).not.toBeNull();
+		expect(offer()).toBeNull();
+		itWasMe();
+		expect(offer()).not.toBeNull();
+	});
+
+	it("is not made over the settings it would lead to", async () => {
+		await openApp(undefined, "/settings?tab=security");
+		expect(offer()).toBeNull();
+		await openApp(undefined, "/settings");
+		expect(offer()).not.toBeNull();
+	});
+
+	it("is not made for an address that is confirmed, or nobody's", async () => {
+		owned.addresses = [address("ann@home.test", daysAgo(90), true)];
+		await openApp();
+		expect(offer()).toBeNull();
+		owned.addresses = [];
+		await openApp();
+		expect(offer()).toBeNull();
 	});
 });
 

@@ -16,11 +16,17 @@ export const passkeysQuery = () =>
 const accountKey = () => ["account", sessionAccountId()] as const;
 const identitiesOf = (user: UserInfo) => user.identities;
 const waysOf = (user: UserInfo) => user.ways_in;
+const addressesOf = ({ sends_mail, addresses }: UserInfo) => ({
+	/** Whether one can be confirmed here. */
+	sendsMail: sends_mail ?? false,
+	/** Undefined where the API is from before there were any. */
+	addresses,
+});
 
 export const linkedSignInsQuery = () =>
 	queryOptions({
 		queryKey: accountKey(),
-		queryFn: getCurrentUser,
+		queryFn: () => getCurrentUser(),
 		select: identitiesOf,
 	});
 
@@ -28,11 +34,19 @@ export const linkedSignInsQuery = () =>
 export const waysInQuery = () =>
 	queryOptions({
 		queryKey: accountKey(),
-		queryFn: getCurrentUser,
+		queryFn: () => getCurrentUser(),
 		select: waysOf,
 	});
 
-/** After one was added, removed or kept. Done once what is on show has been read again. */
+/** And read for the addresses on the account. */
+export const addressesQuery = () =>
+	queryOptions({
+		queryKey: accountKey(),
+		queryFn: () => getCurrentUser(),
+		select: addressesOf,
+	});
+
+/** After one was added, removed or kept, or an address was changed. Done once what is on show has been read again. */
 export async function waysInChanged(cache: QueryClient): Promise<void> {
 	await Promise.all([
 		cache.invalidateQueries({ queryKey: passkeysQuery().queryKey }),

@@ -1,8 +1,13 @@
 /**
- * The three things that can be let into an account, in the one shape the notice
- * reads: each says "{what} {name} {how} on {date}."
+ * What can be added to an account and stays, in the one shape the notice reads: each says "{what} {name} {how} on {date}."
  */
-import type { AccessKind, CredentialInfo, LinkedIdentity, WayIn } from "@/features/auth";
+import type {
+	AccessKind,
+	AddressInfo,
+	CredentialInfo,
+	LinkedIdentity,
+	WayIn,
+} from "@/features/auth";
 import type { ApiMcpToken } from "@/shared/api";
 import { parseUtcIso } from "@/shared/lib";
 
@@ -15,7 +20,7 @@ export interface Access {
 	/** Chosen by whoever added it, or by the provider: text to show, and nothing to rely on. */
 	name: string | null;
 	how: string;
-	/** Which way into the account it is. An assistant is none. */
+	/** Which way into the account it is. An assistant is none, nor is an address. */
 	way?: Pick<WayIn, "kind" | "id">;
 }
 
@@ -71,4 +76,19 @@ export function fromLink(i: LinkedIdentity): Access {
 		how: "was linked",
 		way: { kind: "provider", id: i.provider },
 	};
+}
+
+/** One that was confirmed: what is only typed is nobody's yet. */
+export function fromAddress(a: AddressInfo): Access[] {
+	if (!a.proved_at) return [];
+	return [
+		{
+			kind: "address",
+			id: a.proved_at,
+			at: a.proved_at,
+			what: "Email address",
+			name: a.address,
+			how: "was confirmed",
+		},
+	];
 }

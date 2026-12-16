@@ -37,6 +37,7 @@ import { CoachUsage } from "./CoachUsage";
 import { CodeBlock } from "./CodeBlock";
 import { DaemonPrivacySection } from "./DaemonPrivacySection";
 import { DaemonSection } from "./DaemonSection";
+import { EmailAddressesSection } from "./EmailAddressesSection";
 import { FitbitSection } from "./FitbitSection";
 import { GitHubSection } from "./GitHubSection";
 import { describeImport, type ImportResult } from "./importSummary";
@@ -273,6 +274,7 @@ export default function Settings() {
 				<PasskeysSection />
 				{/* Identities at sign-in providers */}
 				<SingleSignOnSection />
+				<EmailAddressesSection />
 				<SignOutEverywhereSection />
 				<AccountIdSection />
 			</TabPanel>

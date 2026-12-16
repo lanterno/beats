@@ -40,6 +40,19 @@ export interface UserInfo {
 	ways_in: WayIn[];
 	/** True when a sign-in through a provider created this account. */
 	sso_provisioned: boolean;
+	/** Whether an address can be confirmed here. An API from before 2026-12-16 doesn't say. */
+	sends_mail?: boolean;
+	/** The main one first. Nor does that API list them. */
+	addresses?: AddressInfo[];
+}
+
+/** An address on the account. One never confirmed is there as the main one alone. */
+export interface AddressInfo {
+	address: string;
+	main: boolean;
+	/** When the person showed that they read its mail. */
+	proved_at: string | null;
+	signs_in_since: string | null;
 }
 
 /**
@@ -358,7 +371,69 @@ export async function addPasskey(): Promise<string> {
 	return credential.id;
 }
 
-export async function getCurrentUser(): Promise<UserInfo> {
+/** `token` is for an account just made, before it is the one signed in. */
+export async function getCurrentUser(token?: string): Promise<UserInfo> {
 	const { get } = await import("@/shared/api");
-	return get<UserInfo>("/api/account/me");
+	return get<UserInfo>("/api/account/me", token ? { Authorization: `Bearer ${token}` } : undefined);
+}
+
+// The addresses on the account (docs/account-controls.md § Addresses). Each but the
+// code itself takes a recent sign-in.
+
+/** Mail a code to an address, to add it or to confirm the main one. */
+export async function sendAddressCode(address: string): Promise<CodeSent> {
+	const { post } = await import("@/shared/api");
+	return post<CodeSent>("/api/account/addresses/code", { address });
+}
+
+/** The code, which a right answer spends. */
+export async function proveAddress(
+	ticket: string,
+	code: string,
+): Promise<{ address: string; proved_at: string }> {
+	const { post } = await import("@/shared/api");
+	return post("/api/account/addresses/prove", { ticket, code });
+}
+
+/** Make a confirmed address the main one, and have the person's passkeys say so. */
+export async function makeAddressMain(address: string): Promise<string> {
+	const { post } = await import("@/shared/api");
+	const main = await post<{
+		email: string;
+		rp_id: string;
+		user_handle: string;
+		display_name: string;
+	}>("/api/account/addresses/main", { address });
+	tellPasskeys({
+		rpId: main.rp_id,
+		userId: main.user_handle,
+		name: main.email,
+		displayName: main.display_name,
+	});
+	return main.email;
+}
+
+export async function removeAddress(address: string): Promise<void> {
+	const { post } = await import("@/shared/api");
+	await post("/api/account/addresses/remove", { address });
+}
+
+/**
+ * A passkey shows the address it was made with. Not every browser can be told of
+ * another, nor every keeper of passkeys changes it, and nothing rests on it.
+ */
+function tellPasskeys(details: {
+	rpId: string;
+	userId: string;
+	name: string;
+	displayName: string;
+}): void {
+	const keeper = window.PublicKeyCredential as
+		| { signalCurrentUserDetails?: (told: typeof details) => Promise<void> }
+		| undefined;
+	try {
+		keeper?.signalCurrentUserDetails?.(details)?.catch(() => {});
+	} catch {
+		// It can be there and refuse.
+	}
 }

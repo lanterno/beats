@@ -11,6 +11,7 @@
 
 // API
 export type {
+	AddressInfo,
 	CredentialInfo,
 	LinkedIdentity,
 	SSOComplete,
@@ -25,14 +26,24 @@ export {
 	getSsoProviders,
 	listCredentials,
 	logout,
+	makeAddressMain,
+	removeAddress,
 	signOutEverywhere,
 	startSsoLink,
 	takeSsoState,
 } from "./api/authApi";
-export { linkedSignInsQuery, passkeysQuery, waysInChanged, waysInQuery } from "./api/queries";
+export {
+	addressesQuery,
+	linkedSignInsQuery,
+	passkeysQuery,
+	waysInChanged,
+	waysInQuery,
+} from "./api/queries";
 // Components
 export { default as AuthModal } from "./components/AuthModal";
+export { CodeEntry } from "./components/CodeEntry";
 export { useFreshSignIn } from "./components/useFreshSignIn";
+export { useProveAddress } from "./components/useProveAddress";
 export { saidOf, useWayInActs } from "./components/useWayInActs";
 export { comeBackHere } from "./lib/comeBackHere";
 export { forgetSignUp, signUpWaiting } from "./lib/signUpWaiting";

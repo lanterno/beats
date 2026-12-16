@@ -10,7 +10,9 @@ interface CodeEntryProps {
 	busy: boolean;
 	onCode: (code: string) => void;
 	onResend: () => void;
-	onOtherAddress: () => void;
+	/** What the last button does instead, and says. */
+	onLeave: () => void;
+	leaveLabel: string;
 }
 
 const QUIET =
@@ -23,7 +25,8 @@ export function CodeEntry({
 	busy,
 	onCode,
 	onResend,
-	onOtherAddress,
+	onLeave,
+	leaveLabel,
 }: CodeEntryProps) {
 	const [code, setCode] = useState("");
 	const now = useNow(1000);
@@ -66,8 +69,8 @@ export function CodeEntry({
 				<button type="button" className={QUIET} onClick={onResend} disabled={busy || wait > 0}>
 					{wait > 0 ? `Send another in ${wait} s` : "Send another"}
 				</button>
-				<button type="button" className={QUIET} onClick={onOtherAddress} disabled={busy}>
-					Use another address
+				<button type="button" className={QUIET} onClick={onLeave} disabled={busy}>
+					{leaveLabel}
 				</button>
 			</div>
 		</form>
