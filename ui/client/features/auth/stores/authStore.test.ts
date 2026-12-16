@@ -127,7 +127,7 @@ describe("authStore through an API outage", () => {
 
 		fetchMock.mockImplementation(async () => json(200, me));
 		await vi.advanceTimersByTimeAsync(30_000);
-		await vi.waitFor(() => expect(store.getAuthUserKey()).toBe("a@example.com"));
+		await vi.waitFor(() => expect(store.getAuthUserKey()).toBe("user-1"));
 	});
 
 	it("keeps the session when a refresh meets a failing API, and ends it when the refresh is refused", async () => {
@@ -154,4 +154,29 @@ describe("authStore through an API outage", () => {
 		await vi.advanceTimersByTimeAsync(30_000);
 		await vi.waitFor(() => expect(store.isAuthenticated()).toBe(false));
 	});
+});
+
+it("finds what was kept under the account's address, once, under its id", async () => {
+	localStorage.clear();
+	vi.resetModules();
+	const store = await import("./authStore");
+	localStorage.setItem("beats:project-pins:v1:a@example.com", '["p1"]');
+	localStorage.setItem("beats:project-pins:v1:aa@example.com", '["p2"]');
+	localStorage.setItem("beats:nudge-switches:v1:a@example.com", "old");
+	localStorage.setItem("beats:nudge-switches:v1:user-1", "newer");
+	store.setSessionToken(fakeJwt(Math.floor(Date.now() / 1000) + 3600));
+	expect(store.getAuthUserKey()).toBeNull();
+
+	store.setUser({ email: "a@example.com", displayName: null });
+
+	expect(store.getAuthUserKey()).toBe("user-1");
+	expect(localStorage.getItem("beats:project-pins:v1:user-1")).toBe('["p1"]');
+	expect(localStorage.getItem("beats:nudge-switches:v1:user-1")).toBe("newer");
+	for (const kept of ["project-pins", "nudge-switches"]) {
+		expect(localStorage.getItem(`beats:${kept}:v1:a@example.com`)).toBeNull();
+	}
+	// Somebody else's, whose address ends the same.
+	expect(localStorage.getItem("beats:project-pins:v1:aa@example.com")).toBe('["p2"]');
+	store.clearSessionToken();
+	localStorage.clear();
 });

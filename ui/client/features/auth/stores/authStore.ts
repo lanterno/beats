@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { ApiError } from "@/shared/api";
+import { accountIdOf } from "@/shared/session";
 
 const SESSION_TOKEN_KEY = "beats_session_token";
 
@@ -154,19 +155,15 @@ if (typeof document !== "undefined") {
 
 /**
  * Who is signed in, from /me. Asked again until it answers: the session
- * stands meanwhile, without the account's email (the sidebar shows none,
- * and storage scoped by it — pins, recent projects — reads empty).
+ * stands meanwhile, without the account's email (the sidebar shows none, and
+ * storage scoped by the account — pins, recent projects — reads empty).
  */
 async function loadUser(): Promise<void> {
 	if (!state.token) return;
 	try {
 		const { getCurrentUser } = await import("../api/authApi");
 		const userInfo = await getCurrentUser();
-		state = {
-			...state,
-			user: { email: userInfo.email, displayName: userInfo.display_name },
-		};
-		emitChange();
+		setUser({ email: userInfo.email, displayName: userInfo.display_name });
 	} catch (error) {
 		if (endsSession(error)) {
 			clearSessionToken();
@@ -218,7 +215,29 @@ export function setSessionToken(token: string): void {
 	scheduleRefresh(token);
 }
 
+/**
+ * What the browser keeps for an account was under its address until 2026-12-16.
+ * An address can change, and then everything kept would be lost, so it is under
+ * the account's id; what is there from before is moved.
+ */
+function moveKept(email: string, account: string): void {
+	try {
+		const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
+		for (const key of keys) {
+			if (!key.startsWith("beats") || !key.endsWith(`:${email}`)) continue;
+			const moved = key.slice(0, -email.length) + account;
+			const kept = localStorage.getItem(key);
+			if (kept !== null && localStorage.getItem(moved) === null) localStorage.setItem(moved, kept);
+			localStorage.removeItem(key);
+		}
+	} catch {
+		// Nothing is stored here, then.
+	}
+}
+
 export function setUser(user: UserInfo): void {
+	const account = accountIdOf(state.token);
+	if (account) moveKept(user.email, account);
 	state = { ...state, user };
 	emitChange();
 }
@@ -269,7 +288,8 @@ export function subscribeToAuth(callback: () => void): () => void {
 }
 
 export function getAuthUserKey(): string | null {
-	return state.user?.email ?? null;
+	// Once /me has answered, by when what was kept under the address has moved.
+	return state.user ? accountIdOf(state.token) : null;
 }
 
 /**
