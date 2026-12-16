@@ -63,7 +63,7 @@ api/src/
     │   ├── storage.py           # WebAuthn credential storage
     │   ├── device_access.py     # Cached device-revocation verdicts
     │   ├── oidc.py              # OpenID Connect: discovery, code exchange, ID-token checks
-    │   └── sso_accounts.py      # A provider's identity → a beats account (sign in, link, unlink)
+    │   └── sso_accounts.py      # A provider's identity → a beats account (whose it is, made, linked)
     └── api/
         ├── dependencies.py      # FastAPI Depends() wiring
         ├── schemas.py           # Request/response Pydantic models
@@ -84,7 +84,8 @@ api/src/
             ├── meta.py          # Holiday-region list
             ├── account.py       # me, refresh, credentials, logout
             ├── auth.py          # WebAuthn registration/login
-            └── sso.py           # SSO providers, start + complete a sign-in
+            ├── sso.py           # SSO providers, start + complete a sign-in
+            └── sso_sign_ups.py  # Somebody no account knows: make one, or link it to theirs
 ```
 
 `calendar.py`, `github.py`, `fitbit.py` and `oura.py` each have a router of the
@@ -286,7 +287,7 @@ environment variable of the same name:
 | `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET` | empty: Fitbit off | Fitbit's OAuth app |
 | `FITBIT_REDIRECT_URI` | `http://localhost:8080/settings?fitbit=callback` | Registered with that app |
 | `OIDC_PROVIDERS` | empty: no single sign-on | The OpenID Connect providers, as JSON (shape in `api/.env.example`) |
-| `OIDC_REDIRECT_URI` | empty, and required once a provider is set | The web app's `/auth/callback`; https, except localhost |
+| `OIDC_REDIRECT_URI` | empty, and required once a provider is set | The web app's `/auth/callback`; https, except localhost. Each provider may name one of its own, `/auth/callback/<id>` |
 | `ANTHROPIC_API_KEY` | empty: the coach answers 503 `COACH_NOT_CONFIGURED` | The coach's Anthropic key |
 | `COACH_MODEL` | `claude-sonnet-5-5` | The model the coach talks with |
 | `COACH_MONTHLY_BUDGET_USD` | `10.0` | What one account's coach may spend a month before it answers 429 |
