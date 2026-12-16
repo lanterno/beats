@@ -193,8 +193,15 @@ mail's headers write it. Dots
 and `+tags` stay, since only the domain's own mail server knows what they mean.
 The main address keeps the spelling it was given.
 
-So an address can be on two accounts: today by its capitals, `Ana@` and `ana@`,
-and once labels may repeat by simply being typed twice. Three things ask whose it
+So an address can be on two accounts. `Ana@` and `ana@` can each sign up with a
+passkey, and so can two people who finish at the same moment with one spelling.
+`users.email` has an index and not a unique one: nothing may rest on there being
+one account with an address. A passkey sign-up is refused all the same when
+somebody's account was made with the address as it is spelled (409). A row that
+a sign-up from before 2026-12-15 left undone keeps its address from nobody: the
+new account is made beside it. An account a provider made has an invented
+address, `<random>@sso.invalid`, which names neither the provider nor the
+identity, since an organisation the account joins is shown it. Three things ask whose it
 is, and each prefers the proof:
 
 - **An invitation** to a proved address is that account's alone, whether it is

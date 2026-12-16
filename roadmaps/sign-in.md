@@ -11,10 +11,10 @@ recommends, and is never asked for a second step.
 before Google as well as before the email door. Cloudflare is to send it and
 `mail.lifepete.com` is set up there (2026-12-16); nothing has been sent yet.
 
-**Status:** step 1 shipped on 2026-12-16: one place that knows the ways in, the
-rule for removing one, and confirming it's you through a provider
-([docs/account-controls.md](../docs/account-controls.md) § *The ways into an
-account*). The rest is a plan. What the owner has decided is listed first below.
+**Status:** steps 1 and 2 shipped on 2026-12-16: one place that knows the ways in,
+the rule for removing one, and confirming it's you through a provider; then whose
+an address is ([docs/account-controls.md](../docs/account-controls.md) § *The ways
+into an account* and *Addresses*). The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -241,19 +241,13 @@ is what this section is about.
 
 The list on the user's record is decided in [account-emails.md](account-emails.md).
 This plan builds it and **reverses things that file said**: that an address is not
-a door, that a verification message is the only mail, that `users.email` keeps its
-unique index, how a pending address is kept, and which removal is refused. Its
-text is marked where it changes.
+a door, that a verification message is the only mail, how a pending address is
+kept, and which removal is refused. Its text is marked where it changes.
 
-The list itself, the normal form, and whose an address is when two accounts
-carry it are built
+The list itself, the normal form, whose an address is when two accounts carry it,
+and that only proved addresses are unique are built
 ([docs/account-controls.md](../docs/account-controls.md), *Addresses*). Left:
 
-- **Only proved addresses are unique.** `users.email` has a unique index today,
-  which lets whoever types an address first keep it from its holder for good. An
-  unproved address becomes a label that two accounts may share, so this index
-  goes. `Ana@` and `ana@` can be two accounts today; they stay two, and the one
-  that proves the address first holds it.
 - **An account made by email** is inserted with its address in the same write; a
   duplicate there means the other of two requests won, and the person is signed in
   to that account.
@@ -378,9 +372,7 @@ callback on the web app, the code redeemed by the API. What changes:
   and GitHub's was true once. The person can change it, and confirms it by a code.
   It is never compared with anybody's account. Where no mail is sent, a new account
   gets an invented `@sso.invalid` address, as today, with the provider's shown
-  beside it. Step 2 takes the provider's name out of the invented ones, those
-  already made too, which answers the question left open at the end of #342 in
-  [organisation_sso.md](organisation_sso.md).
+  beside it.
 - **Microsoft's issuer is a template.** Accounts of every company and personal
   ones arrive under `https://login.microsoftonline.com/{tenant}/v2.0`. For that
   one provider, the tenant in the token has to be a GUID, the issuer has to be
@@ -486,32 +478,16 @@ Microsoft can go in either order after step 5.
 
 ### Left over from before (S)
 
-- Finding the account of a linked identity reads the whole `users` collection. Its
-  index is partial by `$type`, which the planner does not use to look a value up
-  (seen on 2026-12-16, MongoDB 9); by `$exists` it does. Due before step 5 brings
-  more of them, and never with a moment in which neither index is there.
-
 - A sign-up that the API refuses after the device made its passkey (the five
   minutes were over, say) leaves that passkey on the device, where it is offered
   beside the working one and signs nobody in: each start makes a new account id.
   Confirming the address first (step 3) gives a place to keep one id for the retry.
 
-### Step 2: addresses (M)
-
-Nothing a person notices. In this order:
-
-1. **A passkey sign-up stops deleting an abandoned row** (`_was_abandoned` in
-   `routers/auth.py`): an account made by email has neither a passkey nor an
-   identity, so left in place it could delete one nobody has been back to. No such
-   row is made since 2026-12-15; the old ones, with no way in of any kind, are
-   deleted once, after a count has been looked at.
-2. **The release that drops the unique index on `users.email` does nothing
-   else**, and is the oldest one that can be gone back to: an older API builds
-   that index as it starts, and can't once two accounts share a label.
-
-A passkey sign-up with an address that another passkey account has typed is
-refused today. Where the deployment sends mail that refusal goes with step 3; the
-cost is that somebody who forgot their account can make a second, empty one.
+- The rows that sign-ups from before 2026-12-15 left undone, with no way in of any
+  kind, are in nobody's way now but still hold an address each. They are deleted
+  once, after the owner has seen how many there are, and `_was_abandoned`
+  (`routers/auth.py`) goes with them. Before step 6: an account made by email has
+  neither a passkey nor an identity, and must not be taken for one.
 
 ### Step 3: the mail, and confirming an address (L)
 
@@ -528,8 +504,10 @@ stranger types, and every cap ships here.
   passes half its ceiling.
 - The codes' collection with its HMAC, tries, counts and ceilings, and its
   sentinel in `TestOperatorWall`.
-- The passkey sign-up's code, between the address and the passkey. The web app that
-  can ask for it ships first; an older one, open in a tab, is told to reload.
+- The passkey sign-up's code, between the address and the passkey, where the
+  deployment sends mail. There an address another passkey account has typed is no
+  longer refused; the cost is that somebody who forgot their account can make a
+  second, empty one. The web app that can ask for the code ships first; an older one, open in a tab, is told to reload.
 - *Email addresses* in Settings, the offer to confirm with its question (6), the
   main address changeable, unproved addresses marked to an organisation, security
   mails (5), a fourth kind in the notice of a new way in, and a code as a way to confirm it's you.

@@ -16,7 +16,7 @@ the owner:** the others are stored as a list on the user's record (option 2
 below), with pending addresses kept apart from it.
 
 **Changed 2026-12-15:** the owner asked for signing in by email, and
-[sign-in.md](sign-in.md) builds this file as its steps 2, 3 and 9. It reverses
+[sign-in.md](sign-in.md) builds this file as its steps 3 and 9 (step 2 is built). It reverses
 some of what is written here, each marked below. Its recommendations wait on the owner; what ships is deleted here.
 
 ---
@@ -40,16 +40,15 @@ second consumer, not the first.
 
 ## What is there now
 
-`User.email` is a single required string (`domain/models.py`), unique by
-index (`infrastructure/database.py`: `users.create_index("email", unique=True)`).
+`User.email` is a single required string (`domain/models.py`), and not unique.
 Five things in the API use it, and they want different things:
 
 | Where | What it wants |
 |---|---|
-| `routers/auth.py` registration | **Anti-takeover**: an address that already has a passkey is a 409, because matching an existing account by email is how one would be stolen |
+| `routers/auth.py` registration | **Anti-takeover**: an address somebody's account was made with is a 409, because matching an existing account by email is how one would be stolen |
 | `auth/webauthn.py` (`user_name`) | A **label** for the authenticator's own UI |
 | `routers/account.py` (`/me`) | What to **show** the person |
-| `auth/sso_accounts.py` (`sso_email_for`) | What to **name a new account** — it writes the field, with a synthetic `@sso.invalid` address no mail can reach; nothing is ever matched by email here, deliberately |
+| `auth/sso_accounts.py` (`invented_address`) | What to **name a new account** — it writes the field, with a synthetic `@sso.invalid` address no mail can reach; nothing is ever matched by email here, deliberately |
 | `domain/organisations.py` (`_identity`) | What the organisation **knew them by**, stamped onto `org_members` at joining |
 
 Only the first is an identity check, and it is a *refusal*, not a match.
@@ -71,9 +70,7 @@ compared in their normal form ([docs/account-controls.md](../docs/account-contro
 
 ## The shape, and the one real choice
 
-`User.email` **stays** as the main address. *(Was: its unique index stays too.
-It goes, since it lets whoever types an address first keep it from its holder;
-[sign-in.md](sign-in.md), Addresses.)* What is new is
+`User.email` **stays** as the main address. What is new is
 the set of other addresses, and it lives **on the user's record** (decided
 2026-12-08):
 

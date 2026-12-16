@@ -150,6 +150,11 @@ deploys), or apply a known-good image from a workstation once no build is
 deploying, `terraform apply -var="container_image_tag=<good sha>"` from
 `terraform/`. The next push to `main` deploys over a workstation apply.
 
+**No API from before 2026-12-16 can be gone back to.** It builds a unique index on
+`users.email` as it starts, which fails once two accounts carry one address
+(docs/account-controls.md, *Addresses*). A revert has to leave that index's change
+in `api/src/beats/infrastructure/database.py` standing.
+
 That holds for commits that carry the guard. A build runs the
 `api/cloudbuild.yaml` of its own commit, so re-running the build of a commit
 from before it runs the old pipeline, which applies that commit's
