@@ -287,11 +287,10 @@ async def complete(
         )
     except OIDCRejected as e:
         logger.info("SSO sign-in rejected: %s", e)
-        # Never a 401 to somebody signed in: the app would end a session that is
-        # still good.
-        signing_in = flow.intent == "sign_in"
+        # Never a 401: to somebody signed in the app would end a session that is
+        # still good, and it takes one for a session that ended in any case.
         raise sso_error(
-            status.HTTP_401_UNAUTHORIZED if signing_in else status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             "SSO_REJECTED",
             f"{provider.name} didn't confirm this sign-in. Start again.",
         ) from e

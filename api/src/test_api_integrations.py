@@ -504,12 +504,12 @@ class TestSSOAPI:
         resp = client.post("/api/auth/sso/complete", json={"code": code, "state": started["state"]})
         assert resp.json()["code"] == "SSO_FLOW_EXPIRED"
 
-    def test_a_code_the_provider_refuses_is_401(self, client):
+    def test_a_code_the_provider_refuses_is_400(self, client):
         started = self._start(client, "open")
         resp = client.post(
             "/api/auth/sso/complete", json={"code": "forged", "state": started["state"]}
         )
-        assert resp.status_code == 401
+        assert resp.status_code == 400
         assert resp.json()["code"] == "SSO_REJECTED"
 
     def test_a_sign_in_logs_nothing_that_names_the_account(self, client, auth_info, caplog):

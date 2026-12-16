@@ -18,7 +18,8 @@ What comes out is an `OIDCIdentity`, keyed on the provider's issuer and its
 Errors come in two kinds, and callers treat them differently: `OIDCRejected`
 is a verdict (a used or expired code, a token that fails a check) and says
 "start again"; `OIDCUnavailable` means the provider could not be reached or
-answered nonsense, and says "try again shortly".
+answered nonsense, or refused this deployment's client, and says "try again
+shortly": nothing the person does over again helps.
 """
 
 import base64
@@ -47,6 +48,10 @@ SAFE_ALGORITHMS = frozenset(
 
 # Clock skew allowed on `exp` and `iat`, between this server and the provider.
 LEEWAY_SECONDS = 60
+
+# What a token endpoint says of our client id or secret, rather than of the code
+# (RFC 6749 §5.2).
+_OUR_FAULT = frozenset({"invalid_client", "unauthorized_client"})
 
 
 class OIDCError(Exception):
@@ -241,6 +246,10 @@ class OIDCProvider:
         if response.status_code in (400, 401):
             # invalid_grant (a used, expired or foreign code) and friends.
             error = _error_of(response)
+            if error in _OUR_FAULT:
+                # Nobody gets in this way until the configuration is put right.
+                logger.error("SSO_CLIENT_REFUSED provider=%s error=%s", self.id, error)
+                raise OIDCUnavailable(f"{self.id} refused this deployment's client ({error})")
             logger.info("%s refused the code: %s", self.id, error)
             raise OIDCRejected(f"{self.id} refused the sign-in code ({error})")
         if response.status_code != 200:

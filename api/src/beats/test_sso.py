@@ -236,6 +236,10 @@ class TestProviderTrouble:
         with pytest.raises(OIDCUnavailable):
             await sign_in(idp)
 
+    async def test_nor_is_a_client_secret_that_ran_out(self, idp):
+        with pytest.raises(OIDCUnavailable):
+            await sign_in(idp, provider=idp.provider(client_secret="last-years"))
+
 
 class TestProviderSettings:
     def test_issuer_must_be_https_except_on_localhost(self):

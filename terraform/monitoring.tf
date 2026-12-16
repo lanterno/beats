@@ -171,10 +171,11 @@ resource "google_logging_metric" "api_rejections" {
 # api/src/server.py): passkey sign-in and registration, single sign-on, a
 # client's report link and a device's pairing code. /health is public too,
 # but there is nothing to guess there. By route and status, because each
-# route fails in its own way: a passkey or SSO sign-in that fails is a 401,
+# route fails in its own way: a passkey sign-in that fails is a 401,
 # while a report link or pairing code that does not exist is a 404, so
-# guessing either would never show among the 401s. Past the per-address
-# limit, any of them answers 429.
+# guessing either would never show among the 401s. One through a provider is
+# a 400: its code is the provider's to check, so nothing is guessed there.
+# Past the per-address limit, any of them answers 429.
 resource "google_logging_metric" "public_route_requests" {
   name        = "${var.api_service_name}/public_route_requests"
   project     = var.project_id
