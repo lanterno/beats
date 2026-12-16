@@ -187,7 +187,7 @@ connector. A *Verified* review is Anthropic's to start.
    |-------------|--------------|
    | Server URL | Yes |
    | Name, one line (200 characters), description (2,000), categories (one to five), the listing's permanent short name | To write |
-   | Privacy policy URL | Yes: [PRIVACY.md on GitHub](https://github.com/lanterno/beats/blob/main/PRIVACY.md), which the landing page links to. Not on lifepete.com itself |
+   | Privacy policy URL | Yes: `https://lifepete.com/privacy.html` |
    | Documentation URL | In part: [docs/mcp.md on GitHub](https://github.com/lanterno/beats/blob/main/docs/mcp.md#connecting-an-assistant) is public and has the steps, inside a design document. A short page for users is lacking |
    | Support contact | Yes: the address in `shared/brand.json`, and [SUPPORT.md](https://github.com/lanterno/beats/blob/main/.github/SUPPORT.md) |
    | Icon | Yes: `https://lifepete.com/apple-touch-icon.png` (180 px) and `https://lifepete.com/pwa-512.svg`. The form does not publish a size; a larger PNG would have to be rendered |

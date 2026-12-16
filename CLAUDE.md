@@ -6,7 +6,7 @@ Personal time-tracking system: Python API + React SPA + Go daemon + Flutter comp
 
 ```
 shared/                       Cross-surface data (app-labels.json, brand.json, brand/ — the logo's SVGs)
-scripts/                      Cross-surface codegen (gen_app_labels.py, gen_brand.py, gen_icons.py, gen_latin_dash.py)
+scripts/                      Cross-surface codegen (gen_app_labels.py, gen_brand.py, gen_icons.py, gen_latin_dash.py, gen_privacy.py)
 api/                          Python (FastAPI + PyMongo/MongoDB)
 ui/                           React 19 SPA (Vite + TypeScript)
 backoffice/                   The operator's control plane UI (its own pnpm workspace; served by the operator deployment)
@@ -211,6 +211,10 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Code, routes, collections and keys still say coach. `--check` runs in pre-push and the
   Brand workflow. Build identifiers (bundle IDs, package and binary names, `beatsd`, the
   `beats` repo and database) are not the name and stay put.
+- **The privacy policy** is one text, PRIVACY.md. `uv run scripts/gen_privacy.py` renders it
+  into `ui/public/privacy.html`, which lifepete.com serves at `/privacy.html` and the landing
+  page links to, so pushing a change to it publishes it. `--check` runs in pre-push and the
+  Brand workflow.
 - **The logo**, the day ring, is drawn by hand in `shared/brand/` (the tile, a full-bleed
   copy for launchers that cut their own shape, a tileless 32-grid favicon with its own
   light and dark colours, and the macOS icon on Apple's 1024 grid). `scripts/gen_icons.py`
