@@ -323,17 +323,17 @@ class TestInTheDatabase:
         assert await self.store.delete_marked(self.user_id, way, "x", going) is False
         assert (await self._way(kind)).going is None
 
-    @pytest.mark.parametrize("first", ["passkey", "provider"])
+    @pytest.mark.parametrize("first", ["passkey", "provider", "address"])
     async def test_those_that_wait_can_wait_anew_in_their_order(self, first):
         """Which goes first decides what is left."""
-        for kind in ("passkey", "provider"):
+        for kind in ("passkey", "provider", "address"):
             way = await self._way(kind)
             at = NOW + timedelta(hours=-1 if kind == first else 1)
             await self.store.set_going(self.user_id, way, Going(at=at, asked_by=(way.added_at,)))
         await self.store.wait_anew(self.user_id)
         ways = await self.store.read(self.user_id)
         waiting = sorted((w.going.at, w.kind) for w in ways if w.going)
-        assert len(waiting) == 2
+        assert len(waiting) == 3
         assert waiting[0][0] > NOW + WAIT
         assert waiting[0][1] == first
 
