@@ -4,17 +4,28 @@ import { describeError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import { takeFocus } from "@/shared/lib";
 import { Button } from "@/shared/ui";
-import { claimSignIn } from "../api/authApi";
+import { claimAddress, claimSignIn } from "../api/authApi";
 import { accountNameQuery, waysInChanged } from "../api/queries";
 import type { FirstSignInWaiting } from "../lib/firstSignIn";
 import { hasCode, wasRefused } from "../lib/refused";
-import { rememberOwnLink } from "../lib/told";
+import { rememberOwn, rememberOwnLink } from "../lib/told";
 import { Alert } from "./Alert";
 import { LEAD, TITLE } from "./styles";
 import { WhoCame } from "./WhoCame";
 
+const TOO_LONG = ["REAUTH_REQUIRED", "SIGN_UP_OVER"];
+/** Nothing here changes these. */
+const REFUSED = [
+	"SSO_ALREADY_LINKED",
+	"SSO_PROVIDER_LINKED",
+	"SSO_LINK_FAILED",
+	"ADDRESS_ON_ACCOUNT",
+	"TOO_MANY_ADDRESSES",
+	"EMAIL_SIGN_IN_OFF",
+];
+
 /**
- * The account at the provider, linked to the one they have signed in to since: on this
+ * The account at the provider, or the address, linked to the one they have signed in to since: on this
  * press and never before it, with both named, since either may be somebody else's.
  */
 export function ClaimSignIn({
@@ -31,23 +42,29 @@ export function ClaimSignIn({
 	const [error, setError] = useState<string | null>(null);
 	/** Why it can't be done from here. */
 	const [over, setOver] = useState<string | null>(null);
-	const provider = asked.provider_name;
+	const { provider: from, provider_name: provider } = asked;
 
 	const link = async () => {
 		if (busy) return;
 		setBusy(true);
 		setError(null);
 		try {
-			await claimSignIn(asked.ticket);
-			// Before the account is read again, which the notice of a new one reads too.
-			await rememberOwnLink(asked.provider);
+			// Remembered before the account is read again, which the notice of a new one reads too.
+			if (from === null) {
+				const { proved_at, signs_in_since } = await claimAddress(asked.ticket);
+				for (const at of new Set([proved_at, signs_in_since])) rememberOwn("address", at);
+			} else {
+				await claimSignIn(asked.ticket);
+				await rememberOwnLink(from);
+			}
 			await waysInChanged(cache);
 			onDone(true);
 		} catch (err) {
-			if (hasCode(err, ["REAUTH_REQUIRED", "SIGN_UP_OVER"]))
-				setOver("That took too long. You can link it in Settings, under Security.");
-			else if (hasCode(err, ["SSO_ALREADY_LINKED", "SSO_PROVIDER_LINKED", "SSO_LINK_FAILED"]))
-				setOver(describeError(err, "It can't be linked."));
+			if (hasCode(err, TOO_LONG))
+				setOver(
+					`That took too long. You can ${from === null ? "add" : "link"} it in Settings, under Security.`,
+				);
+			else if (hasCode(err, REFUSED)) setOver(describeError(err, "It can't be linked."));
 			else
 				setError(
 					wasRefused(err)
@@ -77,7 +94,7 @@ export function ClaimSignIn({
 	return (
 		<div className="space-y-6">
 			<h1 ref={takeFocus} tabIndex={-1} className={TITLE}>
-				Let this {provider} account open your {APP_NAME} account?
+				Let this {from === null ? "address" : `${provider} account`} open your {APP_NAME} account?
 			</h1>
 			<Alert why={error} />
 			<div className="space-y-2">
@@ -98,7 +115,9 @@ export function ClaimSignIn({
 				)}
 			</div>
 			<p className="text-sm text-muted-foreground text-center">
-				From then on, signing in to {provider} signs you in here too.
+				{from === null
+					? "From then on a code sent to it signs you in. Anyone who can read its mail could get in too, and that includes an employer or a school that gave you the address."
+					: `From then on, signing in to ${provider} signs you in here too.`}
 			</p>
 			<div className="space-y-2">
 				<Button
@@ -109,7 +128,7 @@ export function ClaimSignIn({
 					disabled={busy || !account}
 					onClick={() => void link()}
 				>
-					{busy ? "One moment..." : "Link it"}
+					{busy ? "One moment..." : from === null ? "Let it sign me in" : "Link it"}
 				</Button>
 				<Button
 					variant="ghost"

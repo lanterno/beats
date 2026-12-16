@@ -3,7 +3,11 @@
  * don't know which they are. Everything that needs a session sends a signed-out
  * visitor here, with the page they came for kept (`shared/lib/returnTo.ts`).
  *
- * Somebody a provider vouched for and no account knows is asked here what they want,
+ * A code sent to an address is typed in here, and so is the code of an authenticator
+ * app that a sign-in by email ends in.
+ *
+ * Somebody no account knows, whom a provider vouched for or a code showed to read an
+ * address's mail, is asked here what they want,
  * and is asked again before it is linked to the account they then signed in to. An
  * account made that way is offered a way in of its own. This
  * page alone says where to next, once, and not before the last of that is answered.
@@ -17,18 +21,32 @@ import { toast } from "sonner";
 import {
 	begin,
 	ClaimSignIn,
+	type CodeWaiting,
+	type EmailSignedIn,
+	EmailSignIn,
+	emailSignInWaiting,
+	FirstByEmail,
 	FirstSignIn,
 	type FirstSignInWaiting,
+	firstByEmail,
 	firstSignInWaiting,
+	forgetEmailSignIn,
 	forgetFirstSignIn,
 	forgetNewAccount,
+	forgetSecondStep,
+	keepEmailSignIn,
 	keepFirstSignIn,
 	keepNewAccount,
+	keepSecondStep,
 	NewAccountOffer,
 	newAccountThrough,
 	rememberSignUp,
+	SecondStep,
+	type SecondStepWaiting,
 	SignInForm,
+	secondStepWaiting,
 	signUpWaiting,
+	takeUpSession,
 	useAuth,
 } from "@/features/auth";
 import { APP_NAME } from "@/shared/config";
@@ -41,8 +59,10 @@ export default function SignIn() {
 	const [params] = useSearchParams();
 	const left = useRef(false);
 	const [asked, setAsked] = useState(firstSignInWaiting);
-	const [beganWithQuestion] = useState(asked !== null);
-	/** Why the question went away, where nobody answered it. */
+	const [code, setCode] = useState(emailSignInWaiting);
+	const [step, setStep] = useState(secondStepWaiting);
+	const [beganElsewhere] = useState(asked !== null || code !== null || step !== null);
+	/** Why they are back at the form, where that was not their doing. */
 	const [why, setWhy] = useState<string | null>(null);
 
 	const ask = (next: FirstSignInWaiting | null) => {
@@ -50,6 +70,18 @@ export default function SignIn() {
 		setAsked(next);
 		if (next) keepFirstSignIn(next);
 		else forgetFirstSignIn();
+	};
+
+	const wait = (next: CodeWaiting | null) => {
+		setWhy(null);
+		setCode(next);
+		if (next) keepEmailSignIn(next);
+		else forgetEmailSignIn();
+	};
+	const stepTo = (next: SecondStepWaiting | null) => {
+		setStep(next);
+		if (next) keepSecondStep(next);
+		else forgetSecondStep();
 	};
 
 	const [offerDone, setOfferDone] = useState(false);
@@ -69,9 +101,31 @@ export default function SignIn() {
 	const made = async (token: string) => {
 		// First, and waited for: signing in leaves the page.
 		await rememberSignUp(token);
-		if (asked) keepNewAccount(token, asked.provider_name);
+		if (asked) keepNewAccount(token, asked.provider === null ? null : asked.provider_name);
 		ask(null);
 		begin(token);
+	};
+
+	const rightCode = (sent: CodeWaiting, { token, second_factor, first_time }: EmailSignedIn) => {
+		if (token) {
+			begin(token);
+			return;
+		}
+		wait(null);
+		if (second_factor) {
+			stepTo({ ...second_factor, askedAt: Date.now() });
+		} else if (asked?.claiming) {
+			setWhy(`No account signs in with ${sent.email} yet. Sign in the way you usually do.`);
+		} else if (first_time && takeUpSession()) {
+			// Signed in here since, in another tab: they would take that account for the one
+			// the address opened.
+			toast.info(
+				`This browser is signed in already, and ${sent.email} is on no account. Add it in Settings, or sign out first to make an account with it.`,
+				{ duration: 15_000 },
+			);
+		} else if (first_time) {
+			ask(firstByEmail(sent, first_time));
+		}
 	};
 
 	const view = () => {
@@ -80,7 +134,7 @@ export default function SignIn() {
 		if (madeThrough) {
 			return (
 				<NewAccountOffer
-					provider={madeThrough}
+					provider={madeThrough.provider}
 					onDone={() => {
 						forgetNewAccount();
 						setOfferDone(true);
@@ -93,25 +147,22 @@ export default function SignIn() {
 				<ClaimSignIn
 					asked={asked}
 					onDone={(linked) => {
-						if (linked) toast.success(`${asked.provider_name} account linked`);
+						if (linked) {
+							toast.success(
+								asked.provider === null
+									? `${asked.email} signs you in now`
+									: `${asked.provider_name} account linked`,
+							);
+						}
 						ask(null);
 					}}
 				/>
 			);
 		}
-		if (asked?.claiming) {
+		if (asked && !asked.claiming) {
+			const Question = asked.provider === null ? FirstByEmail : FirstSignIn;
 			return (
-				<SignInForm
-					key="claiming"
-					takesPlace
-					claiming={asked}
-					onBack={() => ask({ ...asked, claiming: false })}
-				/>
-			);
-		}
-		if (asked) {
-			return (
-				<FirstSignIn
+				<Question
 					asked={asked}
 					onChange={ask}
 					onMade={made}
@@ -122,12 +173,49 @@ export default function SignIn() {
 				/>
 			);
 		}
+		if (step) {
+			return (
+				<SecondStep
+					waiting={step}
+					onSession={begin}
+					// The screen stays, to say why.
+					onOver={forgetSecondStep}
+					onLeave={() => stepTo(null)}
+				/>
+			);
+		}
+		if (code) {
+			return (
+				<EmailSignIn
+					waiting={code}
+					onChange={wait}
+					onRight={(answer) => rightCode(code, answer)}
+					onLeave={(why) => {
+						wait(null);
+						setWhy(why ?? null);
+					}}
+				/>
+			);
+		}
+		if (asked) {
+			return (
+				<SignInForm
+					key="claiming"
+					takesPlace
+					why={why}
+					claiming={asked}
+					onCode={wait}
+					onBack={() => ask({ ...asked, claiming: false })}
+				/>
+			);
+		}
 		const signingUp = params.has("new") || signUpWaiting() !== null;
 		return (
 			<SignInForm
 				why={why}
 				initialMode={signingUp ? "register-email" : "login"}
-				takesPlace={beganWithQuestion}
+				onCode={wait}
+				takesPlace={beganElsewhere || why !== null}
 			/>
 		);
 	};

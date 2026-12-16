@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { CATCHER, codeIn, newest } from "./mail";
 
 /**
  * The passkey ceremony for real, with Chromium's virtual authenticator in place
@@ -22,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("signing up or in from an invitation goes on to the invitation", async ({ page }) => {
-	test.skip(!!process.env.MAIL_CATCHER, "the code comes first: the next test's");
+	test.skip(!!CATCHER, "the code comes first: the next test's");
 	const invitation = "/organisations/join/e2e-no-such-invitation";
 	await page.goto(invitation);
 	await expect(page).toHaveURL("/sign-in");
@@ -51,18 +52,8 @@ test("signing up or in from an invitation goes on to the invitation", async ({ p
  * (docs/account-controls.md § Addresses).
  */
 test("signing up confirms the address, over a reload", async ({ page, request }) => {
-	const catcher = process.env.MAIL_CATCHER;
-	test.skip(!catcher, "the API sends no mail");
+	test.skip(!CATCHER, "the API sends no mail");
 	const address = `e2e-${Date.now()}@example.com`;
-	const code = async (mails: number) => {
-		const search = `${catcher}/api/v1/search?query=to:${address}`;
-		await expect
-			.poll(async () => (await (await request.get(search)).json()).messages_count)
-			.toBe(mails);
-		const newest = (await (await request.get(search)).json()).messages[0].ID;
-		const { Text } = await (await request.get(`${catcher}/api/v1/message/${newest}`)).json();
-		return /\d{4} \d{4}/.exec(Text)?.[0] ?? "";
-	};
 
 	await page.goto("/");
 	await page.getByRole("link", { name: "Get started" }).first().click();
@@ -72,7 +63,7 @@ test("signing up confirms the address, over a reload", async ({ page, request })
 	await page.getByRole("button", { name: "Confirm" }).click();
 	await expect(page.getByRole("alert")).toContainText("4 tries");
 
-	const typed = await code(1);
+	const typed = codeIn(await newest(request, address, 1));
 	await page.reload();
 	await page.getByLabel("Code", { exact: true }).fill(typed);
 	await page.getByRole("button", { name: "Confirm" }).click();

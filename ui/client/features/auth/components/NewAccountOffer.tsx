@@ -16,11 +16,18 @@ import { RecoveryCodes } from "./RecoveryCodes";
 import { TITLE } from "./styles";
 
 /**
- * What an account made through a provider is offered once, while the sign-in is recent
+ * What an account made through a provider or an address is offered once, while the sign-in is recent
  * enough to add it: a way in of its own, since losing the only one is losing the
  * account, and a second step for the one it has.
  */
-export function NewAccountOffer({ provider, onDone }: { provider: string; onDone: () => void }) {
+export function NewAccountOffer({
+	provider,
+	onDone,
+}: {
+	/** What it is called. Null where the account was made with an address. */
+	provider: string | null;
+	onDone: () => void;
+}) {
 	const cache = useQueryClient();
 	const [hasPasskeys] = useState(browserSupportsWebAuthn);
 	const { data: name } = useQuery(accountNameQuery());
@@ -108,8 +115,10 @@ export function NewAccountOffer({ provider, onDone }: { provider: string; onDone
 					</p>
 				)}
 				<p>
-					Your {provider} account is the only way into it. If you lose that, nobody can let you back
-					in.{hasPasskeys && " A passkey on this device is another way."}
+					{provider === null
+						? "A code sent to your email is the only way into it. If you lose that mailbox, nobody can let you back in."
+						: `Your ${provider} account is the only way into it. If you lose that, nobody can let you back in.`}
+					{hasPasskeys && " A passkey on this device is another way."}
 				</p>
 			</div>
 			<div className="space-y-2">

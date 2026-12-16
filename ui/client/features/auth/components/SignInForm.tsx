@@ -11,6 +11,7 @@ import { takeFocus } from "@/shared/lib";
 import { Button } from "@/shared/ui";
 import {
 	confirmSignUp,
+	getEmailDoor,
 	getLoginOptions,
 	getSsoProviders,
 	type RegisterStartResponse,
@@ -22,6 +23,7 @@ import {
 	verifyRegistration,
 } from "../api/authApi";
 import { begin } from "../lib/begin";
+import type { CodeWaiting } from "../lib/codeWaiting";
 import { deviceName } from "../lib/deviceName";
 import { type FirstSignInWaiting, whoCame } from "../lib/firstSignIn";
 import { hasCode, wasRefused } from "../lib/refused";
@@ -29,6 +31,7 @@ import { forgetSignUp, keepSignUp, type SignUpWaiting, signUpWaiting } from "../
 import { rememberSignUp } from "../lib/told";
 import { Alert } from "./Alert";
 import { CodeEntry } from "./CodeEntry";
+import { EmailField } from "./EmailField";
 import { FIELD, LABEL, LINKISH_QUIET, TITLE } from "./styles";
 
 type AuthMode = "register-email" | "register-code" | "register-passkey" | "login";
@@ -57,8 +60,8 @@ function start(at: "login" | "register-email") {
 
 /**
  * Signing in, and signing up with a passkey, as the page at `/sign-in` shows them.
- * The page sees the session begin and says where to next; a provider's way back
- * is `/auth/callback` (SsoCallback).
+ * The page sees the session begin and says where to next, and takes the code sent to an
+ * address (`EmailSignIn`); a provider's way back is `/auth/callback` (SsoCallback).
  *
  * With `claiming` it is for somebody who has an account and came with a sign-in that is
  * not linked to it yet: they sign in to it first, and make no other.
@@ -68,6 +71,7 @@ export function SignInForm({
 	why = null,
 	claiming,
 	onBack,
+	onCode,
 	takesPlace = false,
 }: {
 	initialMode?: "login" | "register-email";
@@ -76,6 +80,8 @@ export function SignInForm({
 	claiming?: FirstSignInWaiting;
 	/** Back to what they were asked, where they are claiming. */
 	onBack?: () => void;
+	/** A code went to the address they want to sign in with. */
+	onCode: (waiting: CodeWaiting) => void;
 	/** Whether something else was here before it, so that its heading takes the focus. */
 	takesPlace?: boolean;
 }) {
@@ -94,17 +100,22 @@ export function SignInForm({
 	// for as the passkey is made; none where no mail is sent.
 	const [waiting, setWaiting] = useState<SignUpWaiting | null>(opened.kept);
 
-	// Null until they are known, and "lost" when they can't be read: somebody whose
-	// only way in is a provider has to hear that, not find no button.
-	const [providers, setProviders] = useState<SSOProvider[] | "lost" | null>(null);
+	// Those that can't be read are said: somebody whose only way in is one of them has to
+	// hear that, not find no button.
+	const [offered, setOffered] = useState<SSOProvider[]>([]);
+	const [byEmail, setByEmail] = useState(false);
+	const [lost, setLost] = useState(false);
 
-	const loadProviders = useCallback(() => {
-		setProviders(null);
+	const loadOthers = useCallback(() => {
+		setLost(false);
 		getSsoProviders()
-			.then(setProviders)
-			.catch(() => setProviders("lost"));
+			.then(setOffered)
+			.catch(() => setLost(true));
+		getEmailDoor()
+			.then(setByEmail)
+			.catch(() => setLost(true));
 	}, []);
-	useEffect(loadProviders, [loadProviders]);
+	useEffect(loadOthers, [loadOthers]);
 
 	// A browser that brings the page back as it was left for a provider brings the
 	// buttons back as they were too, out of use.
@@ -295,7 +306,7 @@ export function SignInForm({
 	};
 
 	const signingUp = hasPasskeys && mode !== "login";
-	const offered = Array.isArray(providers) ? providers : [];
+	const emailHere = byEmail && !signingUp;
 
 	return (
 		<div>
@@ -314,9 +325,11 @@ export function SignInForm({
 
 				{claiming && (
 					<p className="text-sm text-muted-foreground text-center">
-						Then we ask before linking the {claiming.provider_name} account{" "}
-						<span className="text-foreground font-medium break-words">{whoCame(claiming)}</span> to
-						it.
+						{claiming.provider === null
+							? "Then we ask before letting"
+							: `Then we ask before linking the ${claiming.provider_name} account`}{" "}
+						<span className="text-foreground font-medium break-words">{whoCame(claiming)}</span>{" "}
+						{claiming.provider === null ? "sign you in to it." : "to it."}
 					</p>
 				)}
 
@@ -412,9 +425,9 @@ export function SignInForm({
 					</div>
 				)}
 
-				{/* The providers stand beside the passkey, never in place of it, and
-				    there are none where the deployment has set none up. */}
-				{(mode === "login" || mode === "register-email") && offered.length > 0 && (
+				{/* The providers and the code by email stand beside the passkey, never in
+				    place of it, and only those that the deployment has set up. */}
+				{(mode === "login" || mode === "register-email") && (offered.length > 0 || emailHere) && (
 					<>
 						{hasPasskeys && (
 							<div className="flex items-center gap-3">
@@ -442,12 +455,21 @@ export function SignInForm({
 								</Button>
 							))}
 						</div>
+						{emailHere && (
+							<EmailField
+								disabled={isProcessing}
+								note={claiming ? undefined : "New here? A code works for that too."}
+								onBusy={setIsProcessing}
+								onCode={onCode}
+								onFailed={setError}
+							/>
+						)}
 					</>
 				)}
-				{providers === "lost" && (
+				{lost && (
 					<p className="text-sm text-muted-foreground text-center">
 						Any other ways to sign in couldn't be loaded.{" "}
-						<button type="button" className={LINKISH_QUIET} onClick={loadProviders}>
+						<button type="button" className={LINKISH_QUIET} onClick={loadOthers}>
 							Try again
 						</button>
 					</p>

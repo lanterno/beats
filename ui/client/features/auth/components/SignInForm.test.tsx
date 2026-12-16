@@ -29,6 +29,7 @@ vi.mock("../api/authApi", () => ({
 	// No providers by default, matching a deployment without single sign-on —
 	// every test outside the SSO block asserts the single-door UI.
 	getSsoProviders: vi.fn(() => Promise.resolve([])),
+	getEmailDoor: vi.fn(() => Promise.resolve(false)),
 	startSsoSignIn: vi.fn(),
 	listCredentials: vi.fn(() => Promise.resolve([])),
 }));
@@ -57,7 +58,11 @@ import {
 	verifyRegistration,
 } from "../api/authApi";
 import { setSessionToken, setUser } from "../stores/authStore";
-import { SignInForm } from "./SignInForm";
+import { SignInForm as Form } from "./SignInForm";
+
+const SignInForm = (props: Partial<ComponentProps<typeof Form>>) => (
+	<Form onCode={() => {}} {...props} />
+);
 
 function renderForm(props: ComponentProps<typeof SignInForm> = {}) {
 	return render(<SignInForm {...props} />);

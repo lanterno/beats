@@ -3,9 +3,7 @@
  * nothing is made or linked before they press for it, and what they came for is there
  * at the end. Over the real session store, with only the network answered for.
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.fn();
@@ -21,7 +19,6 @@ vi.mock("@simplewebauthn/browser", () => ({
 }));
 
 import {
-	clearSessionToken,
 	type FirstSignInWaiting,
 	firstSignInWaiting,
 	getSessionToken,
@@ -29,12 +26,22 @@ import {
 	setSessionToken,
 } from "@/features/auth";
 import { rememberReturnTo } from "@/shared/lib";
-import { provideSession } from "@/shared/session";
-import SignIn from "./SignIn";
+import {
+	AT,
+	answers,
+	button,
+	EXP,
+	posted,
+	press,
+	refusal,
+	reopen,
+	sent,
+	setUp,
+	TOKEN,
+	tearDown,
+	type,
+} from "./signInHelpers";
 
-const exp = Math.floor(Date.now() / 1000) + 3600;
-const TOKEN = `h.${btoa(JSON.stringify({ sub: "ann", exp }))}.s`;
-const AT = "2026-12-16T09:00:00Z";
 const QUESTION: FirstSignInWaiting = {
 	ticket: "t1",
 	provider: "google",
@@ -55,60 +62,12 @@ const ME = {
 	addresses: [{ address: "ana@gmail.com", proved_at: AT }],
 };
 
-type Answer = { status?: number; body?: unknown } | "lost";
-const refusal = (status: number, code: string, detail = code) => ({
-	status,
-	body: { detail, code },
-});
-let answers: Record<string, Answer[]>;
-let sent: { path: string; body: Record<string, unknown> }[];
-
-/** The last of a path's answers stays. */
-function answer(path: string): Response {
-	const left = answers[path] ?? [{ status: 404, body: { detail: `nothing at ${path}` } }];
-	const next = left.length > 1 ? left.shift() : left[0];
-	if (!next || next === "lost") throw new TypeError("Failed to fetch");
-	const { status = 200, body = {} } = next;
-	return new Response(status === 204 ? null : JSON.stringify(body), { status });
-}
-
 function open(waiting: Partial<FirstSignInWaiting> = {}) {
 	keepFirstSignIn({ ...QUESTION, askedAt: Date.now(), ...waiting });
 	return reopen();
 }
-function reopen() {
-	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	return render(
-		<QueryClientProvider client={client}>
-			<MemoryRouter initialEntries={["/sign-in"]}>
-				<SignIn />
-			</MemoryRouter>
-		</QueryClientProvider>,
-	);
-}
-
-const button = (name: string) => screen.queryByRole("button", { name });
-const press = async (name: string) =>
-	act(async () => {
-		fireEvent.click(await screen.findByRole("button", { name }));
-	});
-const type = (label: string, value: string) =>
-	fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const posted = (path: string) => sent.filter((s) => s.path === path).map((s) => s.body);
-
-beforeEach(() => {
-	localStorage.clear();
-	sessionStorage.clear();
-	clearSessionToken();
-	provideSession({
-		getToken: getSessionToken,
-		getUserKey: () => null,
-		subscribe: () => () => {},
-		clear: clearSessionToken,
-		signOut: async () => {},
-	});
-	sent = [];
-	answers = {
+beforeEach(() =>
+	setUp({
 		"/api/auth/sso/providers": [{ body: { providers: [{ id: "google", name: "Google" }] } }],
 		"/api/account/me": [{ body: ME }],
 		"/api/account/credentials": [{ body: [{ id: "p2", device_name: "Mac", created_at: AT }] }],
@@ -119,20 +78,10 @@ beforeEach(() => {
 		"/api/auth/sso/create": [{ body: { token: TOKEN } }],
 		"/api/auth/sso/create/code": [{ body: { ticket: "c1", resend_in_seconds: 60 } }],
 		"/api/account/sso/claim": [{ status: 204 }],
-	};
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (url: string, init?: RequestInit) => {
-			const path = new URL(url, "http://here.test").pathname;
-			if (init?.method === "POST") sent.push({ path, body: JSON.parse(String(init.body ?? "{}")) });
-			return answer(path);
-		}),
-	);
-});
+	}),
+);
 afterEach(() => {
-	cleanup();
-	clearSessionToken();
-	vi.unstubAllGlobals();
+	tearDown();
 	navigate.mockReset();
 });
 
@@ -283,7 +232,7 @@ describe("what a new account is offered", () => {
 		reopen();
 		expect(screen.getByText("Your account is ready")).toBeVisible();
 		cleanup();
-		setSessionToken(`h.${btoa(JSON.stringify({ sub: "bo", exp }))}.s`);
+		setSessionToken(`h.${btoa(JSON.stringify({ sub: "bo", exp: EXP }))}.s`);
 		reopen();
 		expect(navigate).toHaveBeenCalledWith("/app", { replace: true });
 	});

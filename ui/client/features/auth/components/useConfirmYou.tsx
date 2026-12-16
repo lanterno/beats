@@ -255,7 +255,7 @@ function ConfirmYou({ asked, answer }: { asked: Asked; answer: (choice: Choice) 
 						type="button"
 						size="sm"
 						variant={passkey || withCode ? "secondary" : variant}
-						className="h-auto min-h-9 max-w-full whitespace-normal break-words"
+						className="h-auto min-h-9 max-w-full whitespace-normal px-4 py-1.5"
 						onClick={() => mailed.choose(address)}
 						disabled={busy}
 					>

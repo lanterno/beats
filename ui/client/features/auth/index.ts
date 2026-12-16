@@ -18,6 +18,7 @@
 export type {
 	AddressInfo,
 	CredentialInfo,
+	EmailSignedIn,
 	LinkedIdentity,
 	SecondFactorInfo,
 	SSOComplete,
@@ -54,7 +55,9 @@ export { AppSetUp } from "./components/AppSetUp";
 export { ClaimSignIn } from "./components/ClaimSignIn";
 export { CodeEntry } from "./components/CodeEntry";
 export { AppCodeField, CodeField } from "./components/CodeField";
+export { EmailSignIn } from "./components/EmailSignIn";
 export { Failure } from "./components/Failure";
+export { FirstByEmail } from "./components/FirstByEmail";
 export { FirstSignIn } from "./components/FirstSignIn";
 export { NewAccountOffer } from "./components/NewAccountOffer";
 export { RecoveryCodes } from "./components/RecoveryCodes";
@@ -65,9 +68,12 @@ export { useFreshSignIn } from "./components/useFreshSignIn";
 export { useProveAddress } from "./components/useProveAddress";
 export { rememberActed, saidOf, useWayInActs } from "./components/useWayInActs";
 export { begin, whereNext } from "./lib/begin";
+export type { CodeWaiting } from "./lib/codeWaiting";
 export { comeBackHere } from "./lib/comeBackHere";
+export { emailSignInWaiting, forgetEmailSignIn, keepEmailSignIn } from "./lib/emailSignIn";
 export {
 	type FirstSignInWaiting,
+	firstByEmail,
 	firstSignInWaiting,
 	forgetFirstSignIn,
 	keepFirstSignIn,
@@ -107,5 +113,6 @@ export {
 	setSessionToken,
 	setUser,
 	subscribeToAuth,
+	takeUpSession,
 	useAuth,
 } from "./stores/authStore";

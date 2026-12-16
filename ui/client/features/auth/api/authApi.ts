@@ -352,6 +352,43 @@ export async function getEmailDoor(): Promise<boolean> {
 	}
 }
 
+/** Mail a code. The same answer for every address: it says nothing of who has an account. */
+export function startEmailSignIn(address: string): Promise<CodeSent> {
+	return authPost("/email/start", { address });
+}
+
+/** What a right code came to: one of the three. */
+export interface EmailSignedIn {
+	token: string | null;
+	second_factor: SecondStepNeeded | null;
+	/** For an address on no account. */
+	first_time: FirstTimeByEmail | null;
+}
+
+export interface FirstTimeByEmail {
+	/** Why no account can be made now. */
+	closed: FirstSignIn["closed"];
+	/** Whether an account was made with this address, which was never confirmed there. */
+	unconfirmed: boolean;
+}
+
+export function verifyEmailSignIn(ticket: string, code: string): Promise<EmailSignedIn> {
+	return authPost("/email/verify", { ticket, code });
+}
+
+/** Make an account that the address opens, and answer its session. */
+export async function createAccountByEmail(ticket: string): Promise<string> {
+	return (await authPost<{ token: string }>("/email/create", { ticket })).token;
+}
+
+/** Let the address open the account signed in to since. Asked again, it changes nothing. */
+export async function claimAddress(
+	ticket: string,
+): Promise<{ proved_at: string; signs_in_since: string }> {
+	const { post } = await import("@/shared/api");
+	return post("/api/account/addresses/claim", { ticket });
+}
+
 // The second step of a sign-in: no session yet, so the ticket is what it goes by.
 
 /** A code from the app, or a recovery code, for the session. */

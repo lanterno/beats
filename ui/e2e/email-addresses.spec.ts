@@ -1,20 +1,12 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { CATCHER, codeIn, newest } from "./mail";
 
 /**
  * An address added to the account and made the main one, with codes that really go
  * through the mail: run where the API sends to a catcher (docs/account-controls.md
  * § Addresses).
  */
-const catcher = process.env.MAIL_CATCHER;
-test.skip(!catcher, "the API sends no mail");
-
-async function newest(request: APIRequestContext, to: string, mails: number): Promise<string> {
-	const search = `${catcher}/api/v1/search?query=to:${to}`;
-	const read = async () => (await request.get(search)).json();
-	await expect.poll(async () => (await read()).messages_count).toBe(mails);
-	const { ID } = (await read()).messages[0];
-	return (await (await request.get(`${catcher}/api/v1/message/${ID}`)).json()).Text;
-}
+test.skip(!CATCHER, "the API sends no mail");
 
 test("an address is added with its code, made the main one and removed", async ({
 	page,
@@ -26,7 +18,7 @@ test("an address is added with its code, made the main one and removed", async (
 	await page.getByLabel("Email address to add").fill(address);
 	await page.getByRole("button", { name: "Send a code" }).click();
 	await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
-	const code = /\d{4} \d{4}/.exec(await newest(request, address, 1))?.[0] ?? "";
+	const code = codeIn(await newest(request, address, 1));
 
 	// Reading the mail may reload the page.
 	await page.reload();

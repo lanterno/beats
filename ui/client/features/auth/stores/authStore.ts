@@ -290,6 +290,19 @@ export function replacedToken(refused: string): boolean {
 	return true;
 }
 
+/**
+ * Take up the session another tab of this browser began while this one was signed out.
+ * True where this tab is signed in by now.
+ */
+export function takeUpSession(): boolean {
+	if (getSessionToken()) return true;
+	const stored = localStorage.getItem(SESSION_TOKEN_KEY);
+	if (!stored || isTokenExpired(stored)) return false;
+	setSessionToken(stored);
+	void loadUser();
+	return true;
+}
+
 export function getSessionToken(): string | null {
 	if (state.token && isTokenExpired(state.token)) {
 		clearSessionToken();
