@@ -11,6 +11,23 @@ export interface CodeWaiting {
 	resendAt: number;
 }
 
+/** What is kept of a code just sent to `email`. */
+export function waitingFor(
+	email: string,
+	sent: { ticket: string; resend_in_seconds: number },
+): CodeWaiting {
+	const askedAt = Date.now();
+	return {
+		ticket: sent.ticket,
+		email,
+		askedAt,
+		resendAt: askedAt + sent.resend_in_seconds * 1000,
+	};
+}
+
+export const ANOTHER_MAY_COME =
+	"The answer got lost. If another code comes, it won't work here: send one more.";
+
 /** Longer than the API keeps any of them: past it there is nothing to go on with. */
 const FORGOTTEN_AFTER = 30 * 60_000;
 

@@ -21,8 +21,11 @@ export interface Access {
 	/** Chosen by whoever added it, or by the provider: text to show, and nothing to rely on. */
 	name: string | null;
 	how: string;
-	/** Which way into the account it is. An assistant is none, nor is an address or the app. */
+	/** Which way into the account it is. An assistant is none, nor is the app, nor an address
+	 * that signs nobody in. */
 	way?: Pick<WayIn, "kind" | "id">;
+	/** Another that is said with it, known by this. */
+	also?: string;
 }
 
 export const addedAt = (access: Access) => parseUtcIso(access.at).getTime();
@@ -79,19 +82,38 @@ export function fromLink(i: LinkedIdentity): Access {
 	};
 }
 
-/** One that was confirmed: what is only typed is nobody's yet. */
+/**
+ * One that was confirmed: what is only typed is nobody's yet. That it was let sign in is
+ * another thing, with a moment of its own, so that it is news to a browser which knew
+ * the address.
+ */
 export function fromAddress(a: AddressInfo): Access[] {
 	if (!a.proved_at) return [];
-	return [
-		{
-			kind: "address",
-			id: a.proved_at,
-			at: a.proved_at,
-			what: "Email address",
-			name: a.address,
-			how: "was confirmed",
-		},
-	];
+	const address = { kind: "address", what: "Email address", name: a.address } as const;
+	const confirmed = { ...address, id: a.proved_at, at: a.proved_at, how: "was confirmed" };
+	if (!a.signs_in_since) return [confirmed];
+	const signsIn = {
+		...address,
+		id: a.signs_in_since,
+		at: a.signs_in_since,
+		how: "was allowed to sign you in",
+		way: { kind: "address", id: a.address } as const,
+	};
+	// Made or added by signing in with it, which is both at once.
+	return a.signs_in_since === a.proved_at ? [{ ...signsIn, how: BOTH }] : [signsIn, confirmed];
+}
+
+const BOTH = "was confirmed and allowed to sign you in";
+
+/** Where an address is new and may sign in as well, that is one thing to say. */
+export function saidOnce(added: readonly Access[]): Access[] {
+	const opens = (a: Access) => a.kind === "address" && a.way !== undefined;
+	return added.flatMap((a) => {
+		if (a.kind !== "address") return [a];
+		const other = added.find((b) => b !== a && b.kind === "address" && b.name === a.name);
+		if (!other) return [a];
+		return opens(a) ? [{ ...a, how: BOTH, also: other.id }] : [];
+	});
 }
 
 /** The authenticator app, known by when it was turned on: turned on anew, it is another. */

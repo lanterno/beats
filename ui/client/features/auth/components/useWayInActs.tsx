@@ -18,9 +18,10 @@ import { type Confirmation, useConfirmYou } from "./useConfirmYou";
 /** There is one at most, so the id says nothing. */
 const THE_APP = { kind: "second_factor", id: "app" } as const;
 
-/** "the Mac passkey", "your Google sign-in". */
+/** "the Mac passkey", "your Google sign-in", "a code to ana@example.com". */
 export function nameOf(way: WayIn): string {
 	if (way.kind === "provider") return `your ${way.provider_name ?? way.id} sign-in`;
+	if (way.kind === "address") return `a code to ${way.id}`;
 	return way.name ? `the ${way.name} passkey` : "the passkey with no name";
 }
 
@@ -32,6 +33,11 @@ export function saidOf({ act, goes_at }: WayInActed): string {
 		return "Your authenticator app is off.";
 	}
 	if (act.act === "keep") return "It stays, and signs you in as before.";
+	if (act.kind === "address") {
+		// Stopped, it is still on the account, where a stranger's can do more than be there.
+		if (goes_at) return `It stops on ${formatDate(goes_at)}. You can keep it until then.`;
+		return "It no longer signs you in. A sign-in made with it lasts until you sign out everywhere. If the address isn't yours, remove it too.";
+	}
 	if (goes_at) return `It goes on ${formatDate(goes_at)}. You can keep it until then.`;
 	return "Removed. A sign-in made with it lasts until you sign out everywhere.";
 }
@@ -45,18 +51,20 @@ export function whenItGoes(way: WayIn, all: readonly WayIn[]): string {
 	const atOnce = confirming.filter((w) =>
 		way.goes_now_with.some((other) => other.kind === w.kind && other.id === w.id),
 	);
+	const address = way.kind === "address";
+	const goes = address ? "stops" : "goes";
 	if (atOnce.length === 0) {
 		const until = way.signs_in ? "It signs you in until then, and you" : "You";
-		return `Nothing on your account has been there longer, so it goes in seven days. ${until} can still keep it.`;
+		return `Nothing${address ? " else" : ""} on your account has been there longer, so it ${goes} in seven days. ${until} can still keep it.`;
 	}
 	if (atOnce.length === confirming.length) {
-		return "It goes at once, whichever you confirm with, and can't be brought back.";
+		return `It ${goes} at once, whichever you confirm with${address ? "" : ", and can't be brought back"}.`;
 	}
 	const names = atOnce.map((w) => (w.id === way.id ? "this one itself" : nameOf(w))).join(" or ");
 	const otherwise = way.goes_at
-		? `it still goes on ${formatDate(way.goes_at)}`
-		: "it goes in seven days, and you can keep it until then";
-	return `Confirm with ${names} and it goes at once. With any other ${otherwise}.`;
+		? `it still ${goes} on ${formatDate(way.goes_at)}`
+		: `it ${goes} in seven days, and you can keep it until then`;
+	return `Confirm with ${names} and it ${goes} at once. With any other ${otherwise}.`;
 }
 
 /** The same for the authenticator app, which its own code always turns off at once. */
@@ -69,7 +77,7 @@ export function whenTheAppGoes(app: SecondFactorInfo, all: readonly WayIn[]): st
 	const otherwise = app.goes_at
 		? `it still goes off on ${formatDate(app.goes_at)}`
 		: "it goes off in seven days, and you can keep it until then";
-	const names = ["a code", ...atOnce.map(nameOf)].join(" or ");
+	const names = ["a code from the app", ...atOnce.map(nameOf)].join(" or ");
 	return `Confirm with ${names} and it goes off at once. With anything else ${otherwise}.`;
 }
 
@@ -102,8 +110,9 @@ export function useWayInActs() {
 		try {
 			const how = await confirmYou({ ...confirmation, act: wanted });
 			if (!how) return;
-			// With a code it is done by now, and at once.
-			const done = how === "passkey" ? await actOnWayIn(wanted) : { act: wanted, goes_at: null };
+			// With a code it is done by now.
+			const done = how === "passkey" ? await actOnWayIn(wanted) : how.done;
+			if (!done) return;
 			rememberActed(done);
 			toast.success(saidOf(done));
 			await waysInChanged(cache);
@@ -126,15 +135,16 @@ export function useWayInActs() {
 		/** `detail` is what removing it means, beside when it goes. */
 		remove: (way: WayIn, all: readonly WayIn[], detail: string) =>
 			act(way, "remove", {
-				title: `Remove ${nameOf(way)}?`,
+				title:
+					way.kind === "address" ? `Stop signing in with ${way.id}?` : `Remove ${nameOf(way)}?`,
 				detail,
 				when: whenItGoes(way, all),
-				verb: "Remove with",
+				verb: way.kind === "address" ? "Confirm with" : "Remove with",
 				tone: "danger",
 			}),
 		keep: (way: WayIn) =>
 			act(way, "keep", {
-				title: `Keep ${nameOf(way)}?`,
+				title: way.kind === "address" ? `Keep signing in with ${way.id}?` : `Keep ${nameOf(way)}?`,
 				detail:
 					"Confirm with it, or with one you have had for longer, and it stays as it was before somebody asked to remove it.",
 				verb: "Keep it with",
@@ -143,7 +153,7 @@ export function useWayInActs() {
 			act(THE_APP, "remove", {
 				title: "Turn off your authenticator app?",
 				detail:
-					"Signing in with a linked account asks for no code from then on, and your recovery codes stop working.",
+					"Signing in without a passkey asks for no code from then on, and your recovery codes stop working.",
 				when: whenTheAppGoes(app, all),
 				verb: "Turn off with",
 				tone: "danger",

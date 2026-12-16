@@ -30,7 +30,7 @@ function removalCost(passkey: WayIn, others: WayIn[], liveLinks: number | null):
 		`Added ${formatDate(passkey.added_at)}. Once removed, it stops signing you in on every device that holds it.`,
 	];
 	if (others.length === 0) {
-		sentences.push("It is your only passkey: you will sign in through single sign-on alone.");
+		sentences.push("It is your only passkey: you will sign in with what else is on your account.");
 	} else if (others.length === 1) {
 		const [last] = others;
 		const going = last.goes_at ? `, and it is to go on ${formatDate(last.goes_at)}` : "";
@@ -125,7 +125,7 @@ export function PasskeysSection() {
 				{!passkeys && !isError && <p className={LEAD}>Loading...</p>}
 
 				{passkeys?.length === 0 && (
-					<p className={LEAD}>No passkeys on this account. It signs in through single sign-on.</p>
+					<p className={LEAD}>No passkeys on this account. It signs in another way.</p>
 				)}
 
 				{isError && (

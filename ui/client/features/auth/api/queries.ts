@@ -5,13 +5,17 @@
  */
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { sessionAccountId } from "@/shared/session";
-import { getCurrentUser, listCredentials, type UserInfo } from "./authApi";
+import { getCurrentUser, getEmailDoor, listCredentials, type UserInfo } from "./authApi";
 
 export const passkeysQuery = () =>
 	queryOptions({
 		queryKey: ["passkeys", sessionAccountId()],
 		queryFn: () => listCredentials(),
 	});
+
+/** Whether this instance signs people in by email: the deployment's, not the account's. */
+export const emailDoorQuery = () =>
+	queryOptions({ queryKey: ["email-door"], queryFn: getEmailDoor, staleTime: 10 * 60_000 });
 
 const accountKey = () => ["account", sessionAccountId()] as const;
 const identitiesOf = (user: UserInfo) => user.identities;

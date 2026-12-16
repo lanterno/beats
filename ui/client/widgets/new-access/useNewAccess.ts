@@ -11,6 +11,7 @@ import {
 	readOwn,
 	readTold,
 	secondFactorQuery,
+	type WayIn,
 	waysInQuery,
 	withAppsOff,
 	writeTold,
@@ -23,6 +24,7 @@ import {
 	fromAssistant,
 	fromLink,
 	fromPasskey,
+	saidOnce,
 } from "./access";
 
 const DAY = 24 * 60 * 60_000;
@@ -39,6 +41,11 @@ const byKind = <T>(of: (kind: AccessKind) => T): Record<AccessKind, T> => ({
 	address: of("address"),
 	app: of("app"),
 });
+/** An address is listed as the person wrote it, so it goes by its moment, as it does there. */
+const isSame = (a: Access, way: WayIn) =>
+	a.way?.kind === way.kind &&
+	(way.kind === "address" ? a.id === way.added_at : a.way.id === way.id);
+
 /** What the API has answered so far: a kind is missing until it has, or if it can't. */
 type Connected = Record<AccessKind, Access[] | undefined>;
 
@@ -100,10 +107,12 @@ export function useNewAccess(account: string): {
 		}
 	}, [account, told, connected]);
 
-	const added = KINDS.flatMap((kind) => {
-		const known = told[kind];
-		return known ? (connected[kind] ?? []).filter((a) => !known.includes(a.id)) : [];
-	}).sort((a, b) => addedAt(b) - addedAt(a));
+	const added = saidOnce(
+		KINDS.flatMap((kind) => {
+			const known = told[kind];
+			return known ? (connected[kind] ?? []).filter((a) => !known.includes(a.id)) : [];
+		}),
+	).sort((a, b) => addedAt(b) - addedAt(a));
 	const only = ways?.find((way) => way.only);
 	// Not by an answer from before it was turned on, which another tab may still have.
 	const gone = appsThoughtOn(told.app ?? []).filter((since) => Date.parse(since) < appReadAt);
@@ -112,8 +121,7 @@ export function useNewAccess(account: string): {
 		added,
 		appOff,
 		read: KINDS.every((kind) => connected[kind] && told[kind]),
-		onlyWayIn:
-			(only && added.find((a) => a.way?.kind === only.kind && a.way.id === only.id)) ?? null,
+		onlyWayIn: (only && added.find((a) => isSame(a, only))) ?? null,
 		// Added to what is stored by now: another tab may have remembered one that
 		// this tab's list, up to a day old, does not have.
 		dismiss: () => {
@@ -124,7 +132,9 @@ export function useNewAccess(account: string): {
 				writeTold("app", account, ids);
 			}
 			for (const kind of new Set(added.map((a) => a.kind))) {
-				const shown = added.filter((a) => a.kind === kind).map((a) => a.id);
+				const shown = added
+					.filter((a) => a.kind === kind)
+					.flatMap((a) => (a.also ? [a.id, a.also] : [a.id]));
 				const ids = [...(readTold(kind, account) ?? told[kind] ?? []), ...shown];
 				setTold((held) => ({ ...held, [kind]: ids }));
 				writeTold(kind, account, ids);

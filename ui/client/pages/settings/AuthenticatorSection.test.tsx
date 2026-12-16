@@ -175,7 +175,7 @@ it("goes off at once with a code, and says what else does that and what waits", 
 	press("Turn it off");
 	const dialog = await screen.findByRole("dialog");
 	expect(dialog).toHaveTextContent(
-		"Confirm with a code or the Mac passkey and it goes off at once. With anything else it goes off in seven days",
+		"Confirm with a code from the app or the Mac passkey and it goes off at once. With anything else it goes off in seven days",
 	);
 	press("Turn off with a code");
 	api.actOnAppWithCode.mockImplementationOnce(async () => {

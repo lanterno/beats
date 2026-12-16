@@ -20,7 +20,7 @@ export function useFreshSignIn(why: string, beforeLeaving?: () => void) {
 	/** True once a passkey or a code has renewed the sign-in. */
 	const stepUp = async (): Promise<boolean> => {
 		const how = await confirmYou({ title: "Confirm it's you", detail: why, beforeLeaving });
-		if (how !== "passkey") return how === "confirmed";
+		if (how !== "passkey") return how !== null;
 		try {
 			await reauthenticate();
 			return true;

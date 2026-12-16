@@ -17,7 +17,7 @@ vi.mock("@/shared/api", async () => {
 const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: toastSuccess } }));
 
-import type { AddressInfo } from "@/features/auth";
+import type { AddressInfo, WayIn } from "@/features/auth";
 import { ApiError } from "@/shared/api";
 import { provideSession } from "@/shared/session";
 import { NewAccessNotice } from "@/widgets/new-access";
@@ -33,7 +33,25 @@ const address = (name: string, fields: Partial<AddressInfo> = {}): AddressInfo =
 const HOME = address("ana@home.test", { main: true });
 const WORK = address("ana@work.test", { proved_at: "2026-12-02T10:00:00Z" });
 
-let me: { sends_mail?: boolean; addresses?: AddressInfo[] };
+const SINCE = "2026-12-03T10:00:00Z";
+/** The way in that `one` is once it signs in, as the API reads it. */
+const opening = (one: AddressInfo, fields: Partial<WayIn> = {}): WayIn => ({
+	kind: "address",
+	id: one.address.toLowerCase(),
+	name: one.address.toLowerCase(),
+	provider_name: null,
+	added_at: one.signs_in_since ?? "",
+	signs_in: true,
+	confirms: true,
+	only: false,
+	goes_now_with: [],
+	goes_at: null,
+	...fields,
+});
+
+let me: { sends_mail?: boolean; addresses?: AddressInfo[]; ways_in?: WayIn[] };
+/** Whether the deployment signs people in by email. */
+let door: boolean;
 
 const signInAs = (account: string) =>
 	provideSession({
@@ -79,6 +97,11 @@ beforeEach(() => {
 	get.mockImplementation(async (path: string) =>
 		path === "/api/account/me" ? { identities: [], ways_in: [], ...me } : [],
 	);
+	door = false;
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => new Response(JSON.stringify({ offered: door }))),
+	);
 	post.mockReset();
 	post.mockImplementation(async (path: string) => {
 		if (path.endsWith("/code")) return { ticket: "t1", resend_in_seconds: 60 };
@@ -94,6 +117,7 @@ afterEach(() => {
 	localStorage.clear();
 	sessionStorage.clear();
 	toastSuccess.mockReset();
+	vi.unstubAllGlobals();
 });
 
 it("adds one with its code, also after a reload, and it is no news here", async () => {
@@ -177,6 +201,68 @@ it("asks before it removes one", async () => {
 			address: "ana@work.test",
 		}),
 	);
+});
+
+it("lets one sign in once its code was typed, and that is no news here", async () => {
+	door = true;
+	me.addresses = [HOME, WORK];
+	localStorage.setItem(
+		"beats:addresses-told:v1:ann",
+		JSON.stringify([HOME.proved_at, WORK.proved_at]),
+	);
+	open();
+	await press("Let it sign me in: ana@work.test");
+	expect(screen.getByRole("dialog")).toHaveTextContent("anyone who can read its mail");
+	expect(post).not.toHaveBeenCalled();
+	await press("Send the code");
+	await screen.findByLabelText("Code");
+	expect(post).toHaveBeenCalledWith("/api/account/addresses/code", {
+		address: "ana@work.test",
+		to_sign_in: true,
+	});
+
+	post.mockImplementation(async () => {
+		const work = { ...WORK, signs_in_since: SINCE };
+		me = { ...me, addresses: [HOME, work], ways_in: [opening(work)] };
+		return work;
+	});
+	// The mail is read, and the page opened anew.
+	open();
+	await screen.findByLabelText("Code");
+	await typeCode();
+	expect(await screen.findByText("Signs you in")).toBeVisible();
+	expect(post).toHaveBeenLastCalledWith("/api/account/addresses/sign-in", {
+		ticket: "t1",
+		code: "1234 5678",
+	});
+	expect(screen.queryByRole("region", { name: /new email address/i })).toBeNull();
+});
+
+it("offers that of none where nobody is signed in by email", async () => {
+	open();
+	expect(await screen.findByText(/None of them signs anybody in/)).toBeVisible();
+	expect(screen.queryByRole("button", { name: /Let it sign me in/ })).toBeNull();
+});
+
+it("has one that signs in stopped before it is removed, also the main one as it was typed", async () => {
+	const home = { ...HOME, address: "Ana@Home.test", signs_in_since: SINCE };
+	const work = { ...WORK, signs_in_since: "2026-12-04T10:00:00Z" };
+	me = { ...me, addresses: [home, work], ways_in: [opening(home), opening(work)] };
+	open();
+	expect(await screen.findAllByText("Signs you in")).toHaveLength(2);
+	expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+	await press("Stop signing in with it: Ana@Home.test");
+	expect(await screen.findByRole("dialog")).toHaveAccessibleName(
+		"Stop signing in with ana@home.test?",
+	);
+});
+
+it("says which is the only way in, and has no button for it", async () => {
+	const home = { ...HOME, signs_in_since: SINCE };
+	me = { ...me, addresses: [home], ways_in: [opening(home, { only: true })] };
+	open();
+	expect(await screen.findByText("Your only way in")).toBeVisible();
+	expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull();
 });
 
 it.each([

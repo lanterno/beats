@@ -479,6 +479,50 @@ describe("an address on the account", () => {
 	});
 });
 
+describe("an address that signs in", () => {
+	const confirmed = daysAgo(3);
+	const opens = (since: string, only = false) => {
+		owned = {
+			sends_mail: true,
+			addresses: [{ ...address("ana@home.test", confirmed, true), signs_in_since: since }],
+			...(only && {
+				ways_in: [{ kind: "address", id: "ana@home.test", added_at: since, only, goes_at: null }],
+			}),
+		} as typeof owned;
+	};
+
+	it("is news to a browser that knew the address", async () => {
+		owned = { sends_mail: true, addresses: [address("ana@home.test", confirmed, true)] };
+		await openApp();
+		itWasMe();
+		opens(daysAgo(1));
+		await openApp();
+		expect(named()).toEqual([
+			expect.stringMatching(/^Email address ana@home\.test was allowed to sign you in on /),
+		]);
+		expect(shown()).toHaveTextContent("stop it signing you in, remove the address, and then");
+		itWasMe();
+		await openApp();
+		expect(shown()).toBeNull();
+	});
+
+	it("is said once where the address is as new, and answered once", async () => {
+		opens(daysAgo(1));
+		await openApp();
+		expect(named()).toEqual([expect.stringContaining("was confirmed and allowed to sign you in")]);
+		itWasMe();
+		await openApp();
+		expect(shown()).toBeNull();
+	});
+
+	it("is not to be signed out of where it is the only way in", async () => {
+		opens(daysAgo(1), true);
+		await openApp();
+		expect(shown()).toHaveTextContent("If the email address wasn't you, don't sign out");
+		expect(shown()).not.toHaveTextContent("remove it");
+	});
+});
+
 describe("the offer to confirm the address", () => {
 	const offer = () => screen.queryByRole("region", { name: "Confirm your email address" });
 	beforeEach(() => {

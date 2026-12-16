@@ -59,7 +59,7 @@ function Off({ onCodes }: { onCodes: Made }) {
 	const [over, setOver] = useState<string | null>(null);
 	const { busy, error, attempt } = useAttempt();
 	const fresh = useFreshSignIn(
-		"From then on, signing in with a linked account asks for a code from this app, so turning it on needs a recent sign-in.",
+		"From then on, signing in without a passkey asks for a code from this app, so turning it on needs a recent sign-in.",
 	);
 
 	const start = () => {
@@ -70,8 +70,8 @@ function Off({ onCodes }: { onCodes: Made }) {
 	return (
 		<>
 			<p className={LEAD}>
-				With an authenticator app on your phone, signing in with a linked account also asks for the
-				code it shows. A passkey asks for none: it is as strong on its own.
+				With an authenticator app on your phone, signing in without a passkey also asks for the code
+				it shows. A passkey asks for none: it is as strong on its own.
 			</p>
 			{setup ? (
 				<AppSetUp
@@ -127,8 +127,7 @@ function On({ app, since, onCodes }: { app: SecondFactorInfo; since: string; onC
 	return (
 		<>
 			<p className={LEAD}>
-				On since {formatDate(since)}. Signing in with a linked account asks for a code from it; a
-				passkey asks for none.
+				On since {formatDate(since)}. Signing in without a passkey asks for a code from it.
 			</p>
 			{app.goes_at && (
 				<p className="flex items-center gap-2 text-[12.5px] font-bold text-destructive-ink">

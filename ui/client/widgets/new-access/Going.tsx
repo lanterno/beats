@@ -33,7 +33,7 @@ export function Going({
 					{going.map((way) => (
 						<li key={`${way.kind} ${way.id}`} className="flex items-center gap-3">
 							<span className="min-w-0 flex-1 break-words">
-								{way.kind === "passkey" ? "Passkey" : `${way.provider_name ?? way.id} sign-in`}{" "}
+								{KIND[way.kind] ?? `${way.provider_name ?? way.id} sign-in`}{" "}
 								<bdi className="inline-block max-w-full truncate align-bottom font-bold">
 									{way.name ?? "with no name"}
 								</bdi>{" "}
@@ -74,7 +74,7 @@ export function Going({
 					If you didn't ask for this, keep it. Then remove whatever you didn't add yourself, and
 					sign out everywhere.
 					{appGoesAt &&
-						" Change the password of the account you sign in with too, or whoever asked can ask again."}
+						" Change the password of the account or mailbox you sign in with too, or whoever asked can ask again."}
 				</p>
 				<div className="flex flex-wrap items-center gap-2">
 					<Button variant="secondary" size="sm" onClick={hide}>
@@ -89,6 +89,11 @@ export function Going({
 		</>
 	);
 }
+
+const KIND: Partial<Record<GoingWay["kind"], string>> = {
+	passkey: "Passkey",
+	address: "Email address",
+};
 
 function titleOf(ways: number, app: boolean): string {
 	if (ways === 0) return "Your authenticator app is to be turned off";

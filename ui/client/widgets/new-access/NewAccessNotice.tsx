@@ -81,12 +81,13 @@ function Notice({ account }: { account: string }) {
 						{onlyWayIn ? (
 							<>
 								{has("assistant") && "If an assistant wasn't you, revoke it. "}
-								{has("address") && "If an email address wasn't you, remove it. "}
+								{added.some((a) => a.kind === "address" && a !== onlyWayIn) &&
+									"If an email address wasn't you, remove it. "}
 								{has("app") && "If the authenticator app wasn't you, turn it off. "}
 								<OnlyWayIn what={WORDS[onlyWayIn.kind].one} />
 							</>
 						) : (
-							whatToDo(has, several)
+							whatToDo(added)
 						)}
 					</p>
 					<div className="flex flex-wrap items-center gap-2">
@@ -111,7 +112,9 @@ function Notice({ account }: { account: string }) {
 }
 
 /** "If it wasn't you, …": a way in outlives signing out, so it is removed first. */
-function whatToDo(has: (kind: Access["kind"]) => boolean, several: boolean): string {
+function whatToDo(added: Access[]): string {
+	const several = added.length > 1;
+	const has = (kind: Access["kind"]) => added.some((a) => a.kind === kind);
 	// Signed out, they would be asked for the code of an app that is not theirs. Beside
 	// something else it is named, or somebody would turn their own off for a stranger's passkey.
 	if (has("app")) {
@@ -119,13 +122,19 @@ function whatToDo(has: (kind: Access["kind"]) => boolean, several: boolean): str
 			? "If the authenticator app wasn't you, turn it off first, or signing in would ask for its code. Remove or revoke whatever else wasn't you, then sign out everywhere."
 			: "If it wasn't you, turn it off first, or signing in would ask for its code. Then sign out everywhere: whoever turned it on may still be signed in.";
 	}
-	return `If ${several ? "one of them" : "it"} wasn't you, ${removeIt(has)}`;
+	return `If ${several ? "one of them" : "it"} wasn't you, ${removeIt(added, has)}`;
 }
 
-function removeIt(has: (kind: Access["kind"]) => boolean): string {
+function removeIt(added: Access[], has: (kind: Access["kind"]) => boolean): string {
 	const remove = has("assistant") ? "remove or revoke" : "remove";
-	if (has("passkey") || has("link")) {
-		return `${remove} it first and then sign out everywhere, or whoever added it can sign straight back in.`;
+	if (added.some((a) => a.way)) {
+		const opens = added.some((a) => a.kind === "address" && a.way);
+		// It can't be removed before, and once it is stopped it could be forgotten there.
+		if (opens && added.length === 1) {
+			return "stop it signing you in, remove the address, and then sign out everywhere, or whoever added it can sign straight back in.";
+		}
+		const first = opens ? " An email address has to stop signing you in before it is removed." : "";
+		return `${remove} it first and then sign out everywhere, or whoever added it can sign straight back in.${first}`;
 	}
 	if (has("address")) {
 		return `${remove} it and sign out everywhere: whoever added it may still be signed in.`;
@@ -142,8 +151,8 @@ function AppOff({ dismiss }: { dismiss: () => void }) {
 				Your authenticator app was turned off
 			</p>
 			<p className="text-[12.5px] text-muted-foreground">
-				Signing in with a linked account no longer asks for a code. If it wasn't you, remove what
-				you didn't add yourself, sign out everywhere, and set the app up again.
+				Signing in without a passkey no longer asks for a code. If it wasn't you, remove what you
+				didn't add yourself, sign out everywhere, and set the app up again.
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				<Button variant="secondary" size="sm" onClick={dismiss}>

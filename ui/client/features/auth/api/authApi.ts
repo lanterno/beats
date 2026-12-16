@@ -36,7 +36,7 @@ export interface UserInfo {
 	email: string;
 	display_name: string | null;
 	identities: LinkedIdentity[];
-	/** Every passkey and linked identity, the oldest first. */
+	/** Every passkey, linked identity and address that signs in, the oldest first. */
 	ways_in: WayIn[];
 	/** True when a sign-in through a provider created this account. */
 	sso_provisioned: boolean;
@@ -70,18 +70,19 @@ export interface AddressInfo {
 }
 
 /**
- * A passkey or a linked identity, and what may be done about it: the API's
+ * A passkey, a linked identity or an address, and what may be done about it: the API's
  * reading, which nothing here works out again (docs/account-controls.md § The
  * ways into an account).
  */
 export interface WayIn {
-	kind: "passkey" | "provider";
-	/** The passkey's id, or the provider's. */
+	kind: "passkey" | "provider" | "address";
+	/** The passkey's id, the provider's, or the address. */
 	id: string;
-	/** What the passkey is called, or the address or name at the provider. */
+	/** What the passkey is called, the address or name at the provider, or the address. */
 	name: string | null;
 	/** A linked identity's: what its provider is called. */
 	provider_name: string | null;
+	/** For an address, since when it signs in (`AddressInfo.signs_in_since`). */
 	added_at: string;
 	signs_in: boolean;
 	/** Whether the person can show it's them with it. */
@@ -339,6 +340,18 @@ export async function claimSignIn(ticket: string): Promise<void> {
 	await post("/api/account/sso/claim", { ticket });
 }
 
+// Signing in by a code sent to an address (docs/account-controls.md § Signing in by email)
+
+/** Whether this instance signs people in by email. An API from before it could has no answer. */
+export async function getEmailDoor(): Promise<boolean> {
+	try {
+		return (await authGet<{ offered: boolean }>("/email")).offered;
+	} catch (error) {
+		if (error instanceof ApiError && error.statusCode === 404) return false;
+		throw error;
+	}
+}
+
 // The second step of a sign-in: no session yet, so the ticket is what it goes by.
 
 /** A code from the app, or a recovery code, for the session. */
@@ -396,6 +409,30 @@ export async function reauthenticate(): Promise<void> {
 /** The same with a code from the authenticator app, or a recovery code. */
 export async function reauthenticateWithCode(code: string): Promise<void> {
 	await renewWith("/api/account/reauth/code", { code });
+}
+
+/** Mail a code to an address that opens the account, to show with it that it's the person. */
+export async function sendConfirmCode(address: string): Promise<CodeSent> {
+	const { post } = await import("@/shared/api");
+	return post<CodeSent>("/api/account/reauth/email", { address });
+}
+
+/**
+ * That code: for `act`, which the API does and this answers with, or else to renew the
+ * sign-in. A right one is spent, also where the act is then refused.
+ */
+export async function confirmWithMailedCode(
+	ticket: string,
+	code: string,
+	act?: WayInAct,
+): Promise<WayInActed | null> {
+	const path = "/api/account/reauth/email/verify";
+	if (!act) {
+		await renewWith(path, { ticket, code });
+		return null;
+	}
+	const { post } = await import("@/shared/api");
+	return (await post<{ done: WayInActed }>(path, { ticket, code, act })).done;
 }
 
 /** The API ends the token in hand, and the one it answers with takes its place. */
@@ -531,10 +568,16 @@ export async function getCurrentUser(token?: string): Promise<UserInfo> {
 // The addresses on the account (docs/account-controls.md § Addresses). Each but the
 // code itself takes a recent sign-in.
 
-/** Mail a code to an address, to add it or to confirm the main one. */
-export async function sendAddressCode(address: string): Promise<CodeSent> {
+/**
+ * Mail a code to an address, to add it or to confirm the main one. With `toSignIn`, to
+ * one on the account already, which is to open it.
+ */
+export async function sendAddressCode(address: string, toSignIn = false): Promise<CodeSent> {
 	const { post } = await import("@/shared/api");
-	return post<CodeSent>("/api/account/addresses/code", { address });
+	return post<CodeSent>("/api/account/addresses/code", {
+		address,
+		...(toSignIn && { to_sign_in: true }),
+	});
 }
 
 /** The code, which a right answer spends. */
@@ -544,6 +587,15 @@ export async function proveAddress(
 ): Promise<{ address: string; proved_at: string }> {
 	const { post } = await import("@/shared/api");
 	return post("/api/account/addresses/prove", { ticket, code });
+}
+
+/** The code for an address to open the account from now on. */
+export async function letAddressSignIn(
+	ticket: string,
+	code: string,
+): Promise<{ address: string; signs_in_since: string }> {
+	const { post } = await import("@/shared/api");
+	return post("/api/account/addresses/sign-in", { ticket, code });
 }
 
 /** Make a confirmed address the main one, and have the person's passkeys say so. */

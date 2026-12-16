@@ -7,17 +7,23 @@ import {
 	type AddressInfo,
 	addressesQuery,
 	CodeEntry,
+	emailDoorQuery,
 	makeAddressMain,
 	removeAddress,
 	setUser,
 	useAuth,
 	useFreshSignIn,
 	useProveAddress,
+	useWayInActs,
+	type WayIn,
 	waysInChanged,
+	waysInQuery,
 } from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
+import { cn } from "@/shared/lib";
 import { Button, Chip, Panel, useConfirm } from "@/shared/ui";
+import { canBeRemoved, GoesOn } from "./GoesOn";
 import {
 	CHIP_BUTTON,
 	FIELD,
@@ -31,23 +37,27 @@ import {
 } from "./styles";
 
 /**
- * The addresses on the account: confirmed with a code, made the main one, removed.
+ * The addresses on the account: confirmed with a code, made the main one, let sign the
+ * person in and stopped from it, removed.
  * Not there where nothing can be confirmed and nothing ever was: a deployment that
  * sends no mail, and an API from before it could.
  */
 export function EmailAddressesSection() {
 	const { data } = useQuery({ ...addressesQuery(), staleTime: 0 });
+	const { data: ways = [] } = useQuery({ ...waysInQuery(), staleTime: 0 });
+	const { data: door = false } = useQuery(emailDoorQuery());
 	const cache = useQueryClient();
 	const { user } = useAuth();
 	const [adding, setAdding] = useState(false);
 	const [acting, setActing] = useState(false);
 	const { confirm, confirmDialog } = useConfirm();
+	const { acting: waying, remove: stop, keep, actsDialog } = useWayInActs();
 	const fresh = useFreshSignIn(
 		`${APP_NAME} writes to these addresses about your account, so changing them needs a recent sign-in.`,
 	);
-	const prove = useProveAddress(fresh.freshly, (address) => {
+	const prove = useProveAddress(fresh.freshly, (address, toSignIn) => {
 		setAdding(false);
-		toast.success(`${address} is confirmed`);
+		toast.success(toSignIn ? `${address} signs you in now` : `${address} is confirmed`);
 		readInvitations();
 	});
 	/** Those sent to an address come and go with it. */
@@ -56,7 +66,11 @@ export function EmailAddressesSection() {
 
 	const addresses = data?.addresses;
 	if (!addresses || !(data.sendsMail || addresses.some((a) => a.proved_at))) return null;
-	const busy = acting || prove.busy;
+	const busy = acting || prove.busy || waying !== null;
+	/** The way in that an address is, where it opens the account. */
+	const wayOf = (one: AddressInfo) =>
+		ways.find((way) => way.kind === "address" && way.added_at === one.signs_in_since);
+	const signsIn = addresses.some(wayOf);
 
 	/** One change, and the list read again whatever came of it. */
 	const change = async (what: () => Promise<string | null>) => {
@@ -94,6 +108,26 @@ export function EmailAddressesSection() {
 			return email && `${email} is your main address now`;
 		});
 
+	const handleLetIn = async ({ address }: AddressInfo) => {
+		if (busy) return;
+		const sure = await confirm({
+			title: `Let ${address} sign you in?`,
+			detail: `A code sent to it will open your account, so anyone who can read its mail could get in too. That includes an employer or a school that gave you the address. We send one now, to see that it is still yours.`,
+			confirmLabel: "Send the code",
+		});
+		if (sure) await prove.ask(address, true);
+	};
+
+	const handleStop = (way: WayIn) => {
+		if (!busy) {
+			void stop(
+				way,
+				ways,
+				"A code sent to it opens your account no more. The address itself stays on it.",
+			);
+		}
+	};
+
 	const handleRemove = ({ address }: AddressInfo) =>
 		change(async () => {
 			const sure = await confirm({
@@ -119,8 +153,11 @@ export function EmailAddressesSection() {
 				<p className={LEAD}>
 					{data.sendsMail &&
 						`${APP_NAME} writes to your confirmed addresses when what opens your account changes. `}
-					An invitation sent to any of them reaches you. None of them signs anybody in. To remove
-					the main one, make another the main one first.
+					An invitation sent to any of them reaches you.{" "}
+					{door || signsIn
+						? "Those you let can also sign you in, with a code sent to them."
+						: "None of them signs anybody in."}{" "}
+					To remove the main one, make another the main one first.
 				</p>
 				{addresses.length > 0 && (
 					<ul className={LIST}>
@@ -141,6 +178,15 @@ export function EmailAddressesSection() {
 										Confirm
 									</button>
 								)}
+								<SigningIn
+									one={one}
+									way={wayOf(one)}
+									offered={door && !prove.waiting}
+									busy={busy}
+									onLetIn={() => void handleLetIn(one)}
+									onStop={handleStop}
+									onKeep={(way) => !busy && void keep(way)}
+								/>
 								{!one.main && (
 									<>
 										<button
@@ -152,16 +198,19 @@ export function EmailAddressesSection() {
 										>
 											Make it the main one
 										</button>
-										<button
-											type="button"
-											onClick={() => void handleRemove(one)}
-											aria-disabled={busy}
-											aria-label={`Remove ${one.address}`}
-											title="Remove address"
-											className={REMOVE}
-										>
-											<Trash2 className="w-3 h-3" />
-										</button>
+										{/* One that signs in is stopped first, which goes by the rule for a way in. */}
+										{!wayOf(one) && (
+											<button
+												type="button"
+												onClick={() => void handleRemove(one)}
+												aria-disabled={busy}
+												aria-label={`Remove ${one.address}`}
+												title="Remove address"
+												className={REMOVE}
+											>
+												<Trash2 className="w-3 h-3" />
+											</button>
+										)}
 									</>
 								)}
 							</li>
@@ -183,7 +232,7 @@ export function EmailAddressesSection() {
 							resendAt={prove.waiting.resendAt}
 							busy={prove.busy}
 							onCode={(code) => void prove.confirm(code)}
-							onResend={() => void prove.ask(prove.waiting?.email ?? "")}
+							onResend={() => void prove.another()}
 							onLeave={prove.stop}
 							leaveLabel="Cancel"
 						/>
@@ -202,7 +251,64 @@ export function EmailAddressesSection() {
 			</Panel>
 			{confirmDialog}
 			{fresh.confirmDialog}
+			{actsDialog}
 		</section>
+	);
+}
+
+/** What a confirmed address has to do with signing in, and what may be done about that. */
+function SigningIn({
+	one,
+	way,
+	offered,
+	busy,
+	onLetIn,
+	onStop,
+	onKeep,
+}: {
+	one: AddressInfo;
+	way: WayIn | undefined;
+	offered: boolean;
+	busy: boolean;
+	onLetIn: () => void;
+	onStop: (way: WayIn) => void;
+	onKeep: (way: WayIn) => void;
+}) {
+	if (!way) {
+		if (!offered || !one.proved_at) return null;
+		return (
+			<button
+				type="button"
+				onClick={onLetIn}
+				aria-disabled={busy}
+				aria-label={`Let it sign me in: ${one.address}`}
+				className={LINKISH}
+			>
+				Let it sign me in
+			</button>
+		);
+	}
+	return (
+		<>
+			{way.goes_at ? (
+				<GoesOn way={way} onKeep={() => onKeep(way)} busy={busy} what="Stops signing you in on" />
+			) : (
+				way.signs_in && <Chip>Signs you in</Chip>
+			)}
+			{canBeRemoved(way) ? (
+				<button
+					type="button"
+					onClick={() => onStop(way)}
+					aria-disabled={busy}
+					aria-label={`Stop signing in with it: ${one.address}`}
+					className={cn(LINKISH, "text-muted-foreground hover:text-destructive-ink")}
+				>
+					Stop
+				</button>
+			) : (
+				way.only && <span className="text-[11.5px] text-muted-foreground">Your only way in</span>
+			)}
+		</>
 	);
 }
 

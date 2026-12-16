@@ -343,7 +343,7 @@ describe("PasskeysSection", () => {
 
 		queryClient.clear();
 		ways = [MAC, GOOGLE];
-		expect(await openRemoval("Mac")).toHaveTextContent("sign in through single sign-on alone");
+		expect(await openRemoval("Mac")).toHaveTextContent("sign in with what else is on your account");
 		fireEvent.click(screen.getByRole("button", { name: "Remove with my passkey" }));
 		expect(await screen.findByText(/No passkeys on this account/)).toBeTruthy();
 	});
