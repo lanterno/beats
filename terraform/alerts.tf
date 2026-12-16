@@ -313,3 +313,86 @@ resource "google_monitoring_alert_policy" "api_rejections" {
     EOT
   }
 }
+
+# Mail the server did not take. One dead mailbox is among them: Cloudflare refuses
+# its mail once it has read it, with a code that is in none of its pages, and a
+# refused recipient (SMTPRecipientsRefused) is the account that may write to nobody.
+# So none is left out until a trial has shown that code, and there is no traffic to
+# set a threshold against yet: it is the first one.
+resource "google_monitoring_alert_policy" "mail_failures" {
+  display_name          = "${var.api_service_name}: mail is failing"
+  project               = var.project_id
+  combiner              = "OR"
+  severity              = "ERROR"
+  notification_channels = local.alert_channels
+
+  conditions {
+    display_name = "A mail not taken in 15 minutes"
+
+    condition_threshold {
+      filter = join(" AND ", [
+        "resource.type=\"cloud_run_revision\"",
+        "metric.type=\"logging.googleapis.com/user/${google_logging_metric.mail_failures.name}\"",
+      ])
+
+      aggregations {
+        alignment_period     = "900s"
+        per_series_aligner   = "ALIGN_DELTA"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.reason"]
+      }
+
+      comparison              = "COMPARISON_GT"
+      threshold_value         = 0
+      duration                = "60s"
+      evaluation_missing_data = "EVALUATION_MISSING_DATA_INACTIVE"
+    }
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = <<-EOT
+      The mail server did not take a mail from ${var.api_service_name}; the incident names how. The MAIL_FAILED lines in the API's log say what each was for. SMTPAuthenticationError is the token in beats-mail-smtp-url, and SMTPRecipientsRefused an account that may write to nobody. One SMTPDataError among mails that went is one dead mailbox. While all of it fails nobody can sign up, confirm an address, or begin a removal that waits. To do without mail, set mail_from to empty in the tfvars and deploy.
+    EOT
+  }
+}
+
+# Half of the day's codes, once; then each code or notice refused over its
+# ceiling. The half is early enough to look before anybody is refused.
+resource "google_monitoring_alert_policy" "mail_ceiling" {
+  display_name          = "${var.api_service_name}: the day's mail is running out"
+  project               = var.project_id
+  combiner              = "OR"
+  severity              = "WARNING"
+  notification_channels = local.alert_channels
+
+  conditions {
+    display_name = "Half or all of a day's mail is spent"
+
+    condition_threshold {
+      filter = join(" AND ", [
+        "resource.type=\"cloud_run_revision\"",
+        "metric.type=\"logging.googleapis.com/user/${google_logging_metric.mail_ceiling.name}\"",
+      ])
+
+      aggregations {
+        alignment_period     = "900s"
+        per_series_aligner   = "ALIGN_DELTA"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.reached"]
+      }
+
+      comparison              = "COMPARISON_GT"
+      threshold_value         = 0
+      duration                = "60s"
+      evaluation_missing_data = "EVALUATION_MISSING_DATA_INACTIVE"
+    }
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = <<-EOT
+      The incident names which: MAIL_HALF_SPENT is half of the day's codes, MAIL_SPENT all of them, so that nobody can sign up, and NOTICES_SPENT all of the day's notices of account changes. It starts again at midnight UTC. Codes go to people signing up and to those confirming an address; a flood of the first is stopped by pausing sign-ups. The runbook "The day's mail is running out" has the rest.
+    EOT
+  }
+}
