@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/api/account/addresses/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim Address
+         * @description Put the address somebody signed in with, which no account had, on the account they
+         *     have signed in to since, and have it open that one, once they said so there. Asked
+         *     again it changes nothing, and says the same.
+         */
+        post: operations["claim_address_api_account_addresses_claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/addresses/code": {
         parameters: {
             query?: never;
@@ -896,6 +918,90 @@ export interface paths {
          * @description Say no. Nothing is written, and the assistant is told when it asks again.
          */
         post: operations["decline_assistant_request_api_assistant_requests__request_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Email Door
+         * @description Whether this deployment signs people in by email.
+         */
+        get: operations["email_door_api_auth_email_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/email/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Account
+         * @description Make the account, which the address opens, and sign in to it. Never to one that is
+         *     there: of two requests with one ticket the other is told that it is over.
+         */
+        post: operations["create_account_api_auth_email_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/email/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Mail a code. Nobody is looked up, and no sign-up is counted or refused: whether it
+         *     is one is known only once the code is right.
+         */
+        post: operations["start_api_auth_email_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify
+         * @description The code, in the browser that asked for it. It signs in once. One that found
+         *     nobody is kept for the answer to the question, and signs in to nothing any more,
+         *     whoever has the address by then.
+         */
+        post: operations["verify_api_auth_email_verify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5590,6 +5696,11 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ClaimRequest */
+        ClaimRequest: {
+            /** Ticket */
+            ticket: string;
+        };
         /**
          * ClientBillingResponse
          * @description One client's figures for the month, in its one currency. The hours and
@@ -6191,6 +6302,43 @@ export interface components {
             /** Duration */
             duration: string;
         };
+        /** EmailAccountResponse */
+        EmailAccountResponse: {
+            /** Token */
+            token: string;
+        };
+        /** EmailDoorResponse */
+        EmailDoorResponse: {
+            /** Offered */
+            offered: boolean;
+        };
+        /** EmailStartRequest */
+        EmailStartRequest: {
+            /** Address */
+            address: string;
+        };
+        /** EmailTicket */
+        EmailTicket: {
+            /** Ticket */
+            ticket: string;
+        };
+        /** EmailVerifyRequest */
+        EmailVerifyRequest: {
+            /** Code */
+            code: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /**
+         * EmailVerifyResponse
+         * @description What came of it: one of the three.
+         */
+        EmailVerifyResponse: {
+            first_time?: components["schemas"]["FirstTimeByEmail"] | null;
+            second_factor?: components["schemas"]["SecondStep"] | null;
+            /** Token */
+            token?: string | null;
+        };
         /** EnterTimeRequest */
         EnterTimeRequest: {
             /**
@@ -6251,6 +6399,17 @@ export interface components {
             provider_name: string;
             /** Ticket */
             ticket: string;
+        };
+        /**
+         * FirstTimeByEmail
+         * @description What making them an account would take. The ticket they have goes with the
+         *     answer.
+         */
+        FirstTimeByEmail: {
+            /** Closed */
+            closed: ("paused" | "provider") | null;
+            /** Unconfirmed */
+            unconfirmed: boolean;
         };
         /** FlowWindowResponse */
         FlowWindowResponse: {
@@ -8942,6 +9101,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    claim_address_api_account_addresses_claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningAddress"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     send_address_code_api_account_addresses_code_post: {
         parameters: {
             query?: never;
@@ -10133,6 +10325,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantRequestInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    email_door_api_auth_email_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDoorResponse"];
+                };
+            };
+        };
+    };
+    create_account_api_auth_email_create_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTicket"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAccountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_auth_email_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_api_auth_email_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailVerifyResponse"];
                 };
             };
             /** @description Validation Error */

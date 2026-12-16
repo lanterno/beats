@@ -2292,6 +2292,20 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "ClaimRequest": {
+        "properties": {
+          "ticket": {
+            "maxLength": 100,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "title": "ClaimRequest",
+        "type": "object"
+      },
       "ClientBillingResponse": {
         "description": "One client's figures for the month, in its one currency. The hours and\nthe amount are sums of the lines; `unpriced_hours` is the part of\n`billable_hours` with no rate. `running`: a billable timer is running,\nand counts once it stops.",
         "properties": {
@@ -3701,6 +3715,118 @@
         "title": "DurationResponse",
         "type": "object"
       },
+      "EmailAccountResponse": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EmailAccountResponse",
+        "type": "object"
+      },
+      "EmailDoorResponse": {
+        "properties": {
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "offered"
+        ],
+        "title": "EmailDoorResponse",
+        "type": "object"
+      },
+      "EmailStartRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 1000,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "EmailStartRequest",
+        "type": "object"
+      },
+      "EmailTicket": {
+        "properties": {
+          "ticket": {
+            "maxLength": 100,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "title": "EmailTicket",
+        "type": "object"
+      },
+      "EmailVerifyRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "title": "Code",
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 100,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "code"
+        ],
+        "title": "EmailVerifyRequest",
+        "type": "object"
+      },
+      "EmailVerifyResponse": {
+        "description": "What came of it: one of the three.",
+        "properties": {
+          "first_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstTimeByEmail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "second_factor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecondStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "title": "EmailVerifyResponse",
+        "type": "object"
+      },
       "EnterTimeRequest": {
         "properties": {
           "end": {
@@ -3842,6 +3968,36 @@
           "closed"
         ],
         "title": "FirstSignIn",
+        "type": "object"
+      },
+      "FirstTimeByEmail": {
+        "description": "What making them an account would take. The ticket they have goes with the\nanswer.",
+        "properties": {
+          "closed": {
+            "anyOf": [
+              {
+                "enum": [
+                  "paused",
+                  "provider"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed"
+          },
+          "unconfirmed": {
+            "title": "Unconfirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "closed",
+          "unconfirmed"
+        ],
+        "title": "FirstTimeByEmail",
         "type": "object"
       },
       "FlowWindowResponse": {
@@ -10310,6 +10466,48 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/addresses/claim": {
+      "post": {
+        "description": "Put the address somebody signed in with, which no account had, on the account they\nhave signed in to since, and have it open that one, once they said so there. Asked\nagain it changes nothing, and says the same.",
+        "operationId": "claim_address_api_account_addresses_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningAddress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim Address",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/addresses/code": {
       "post": {
         "description": "Mail a code to an address the person wants on their account, or to the main one\nto confirm it. Whether another account has it is said only once the code is\nright, to somebody who reads its mail. With `to_sign_in`, to one on the account\nthat is to open it.",
@@ -12004,6 +12202,154 @@
         "summary": "Decline Assistant Request",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/auth/email": {
+      "get": {
+        "description": "Whether this deployment signs people in by email.",
+        "operationId": "email_door_api_auth_email_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailDoorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Email Door",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/email/create": {
+      "post": {
+        "description": "Make the account, which the address opens, and sign in to it. Never to one that is\nthere: of two requests with one ticket the other is told that it is over.",
+        "operationId": "create_account_api_auth_email_create_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTicket"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/email/start": {
+      "post": {
+        "description": "Mail a code. Nobody is looked up, and no sign-up is counted or refused: whether it\nis one is known only once the code is right.",
+        "operationId": "start_api_auth_email_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/email/verify": {
+      "post": {
+        "description": "The code, in the browser that asked for it. It signs in once. One that found\nnobody is kept for the answer to the question, and signs in to nothing any more,\nwhoever has the address by then.",
+        "operationId": "verify_api_auth_email_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailVerifyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify",
+        "tags": [
+          "auth"
         ]
       }
     },
