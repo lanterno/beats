@@ -69,7 +69,8 @@ def pytest_configure(config):
     # does, and `_no_anthropic` below refuses the client in any case.
     os.environ["ANTHROPIC_API_KEY"] = ""
     # Nor does it send mail, whatever a developer's .env says.
-    os.environ["MAIL_SMTP_URL"] = os.environ["MAIL_FROM"] = ""
+    for mail in ("MAIL_SMTP_URL", "MAIL_FROM", "MAIL_REPLY_TO"):
+        os.environ[mail] = ""
     os.environ["EMAIL_SIGN_IN"] = "false"
     # And has the key of an authenticator app only where a test sets one.
     os.environ["SECOND_FACTOR_KEY"] = ""

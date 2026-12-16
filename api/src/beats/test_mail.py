@@ -80,9 +80,9 @@ def _serving(answers: dict[str, str | None] | None = None, tls: ssl.SSLContext |
             server.shutdown()
 
 
-def _sender(server: _Server, scheme: str = "smtp+insecure") -> SMTPMail:
+def _sender(server: _Server, scheme: str = "smtp+insecure", reply_to: str = "") -> SMTPMail:
     url = f"{scheme}://127.0.0.1:{server.server_address[1]}"
-    return SMTPMail(SMTPServer.from_url(url), "hello@mail.example.test", APP_NAME)
+    return SMTPMail(SMTPServer.from_url(url), "hello@mail.example.test", APP_NAME, reply_to)
 
 
 def _self_signed(tmp_path) -> ssl.SSLContext:
@@ -125,7 +125,18 @@ class TestSending:
         assert message["To"] == "ana@example.test"
         assert message["From"] == f"{APP_NAME} <hello@mail.example.test>"
         assert message.get_content().replace("\r\n", "\n") == CODE.text
+        assert message["Reply-To"] is None
         assert server.mail.isascii()
+
+    async def test_an_answer_goes_to_the_address_somebody_reads(self):
+        with _serving() as server:
+            await _sender(server, reply_to="people@example.test").send(CODE)
+        message = message_from_bytes(server.mail, policy=policy.default)
+        assert message["Reply-To"] == "people@example.test"
+        # And the mail itself still to one person, from the address it comes from.
+        (to,) = [line for line in server.heard if line.startswith("rcpt")]
+        assert "<ana@example.test>" in to
+        assert message["From"] == f"{APP_NAME} <hello@mail.example.test>"
 
     @pytest.mark.parametrize(
         "to",

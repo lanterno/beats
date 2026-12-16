@@ -80,13 +80,17 @@ def _address(text: str, name: str = "") -> Address:
 
 
 class SMTPMail:
-    """Sends from one address, under the product's name."""
+    """Sends from one address, under the product's name. Answers go to `reply_to`, where
+    nobody reads the one it sends from."""
 
-    def __init__(self, server: SMTPServer, sender: str, sender_name: str) -> None:
+    def __init__(
+        self, server: SMTPServer, sender: str, sender_name: str, reply_to: str = ""
+    ) -> None:
         try:
             self._from = _address(sender, sender_name)
+            self._reply_to = _address(reply_to) if reply_to else None
         except ValueError:
-            raise ValueError("MAIL_FROM must be one plain address") from None
+            raise ValueError("MAIL_FROM and MAIL_REPLY_TO are one plain address each") from None
         self._server = server
 
     async def send(self, mail: Mail, within: float = 20) -> None:
@@ -116,6 +120,8 @@ class SMTPMail:
         message = EmailMessage(policy=_POLICY)
         message["From"] = self._from
         message["To"] = _address(mail.to)
+        if self._reply_to:
+            message["Reply-To"] = self._reply_to
         message["Subject"] = mail.subject
         message["Date"] = localtime()
         # Its domain is named, here and in `_deliver`: left out, the library asks

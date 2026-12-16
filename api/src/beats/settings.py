@@ -278,10 +278,12 @@ class Settings(BaseSettings):
     # deployment that sends none. `smtps://user:password@host:465`, or `smtp://`
     # for STARTTLS, the password percent-encoded; `smtp+insecure://` is for a
     # catcher on this machine. The address is a plain one, on a domain whose SPF,
-    # DKIM and DMARC name that server, and replies go to it. Checked as they are
-    # read (`beats/infrastructure/mail.py`), at startup.
+    # DKIM and DMARC name that server. Replies go to it, or to `mail_reply_to` where
+    # it has no mailbox. Checked as they are read (`beats/infrastructure/mail.py`), at
+    # startup.
     mail_smtp_url: str = Field(default="", validation_alias="MAIL_SMTP_URL")
     mail_from: str = Field(default="", validation_alias="MAIL_FROM")
+    mail_reply_to: str = Field(default="", validation_alias="MAIL_REPLY_TO")
 
     @model_validator(mode="after")
     def _validate_mail(self) -> Settings:

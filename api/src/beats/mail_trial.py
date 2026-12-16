@@ -4,7 +4,8 @@
 
 For a new sender, or a new place to send from: whether the port is open to it,
 whether the server takes the mail, and, by looking, whether it lands in the
-inbox. It reads the two variables itself and needs nothing else the API does.
+inbox. It reads the two variables itself, and MAIL_REPLY_TO if it is set, and needs
+nothing else the API does.
 """
 
 import asyncio
@@ -25,7 +26,7 @@ There is nothing to do. If you did not expect it, you can ignore it.
 
 async def run(addresses: list[str]) -> int:
     server = SMTPServer.from_url(os.environ["MAIL_SMTP_URL"])
-    mail = SMTPMail(server, os.environ["MAIL_FROM"], APP_NAME)
+    mail = SMTPMail(server, os.environ["MAIL_FROM"], APP_NAME, os.environ.get("MAIL_REPLY_TO", ""))
     failed = 0
     # By number: a job's output is kept in a log, where no address belongs.
     for number, address in enumerate(addresses, 1):

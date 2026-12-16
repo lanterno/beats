@@ -17,7 +17,8 @@ from beats.settings import settings
 def _configured() -> MailSender | None:
     if not settings.mail_smtp_url:
         return None
-    return SMTPMail(SMTPServer.from_url(settings.mail_smtp_url), settings.mail_from, APP_NAME)
+    server = SMTPServer.from_url(settings.mail_smtp_url)
+    return SMTPMail(server, settings.mail_from, APP_NAME, settings.mail_reply_to)
 
 
 # Built as the module is imported, so a URL or an address nobody could send
