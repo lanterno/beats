@@ -9795,7 +9795,7 @@
     },
     "/api/account/reauth/verify": {
       "post": {
-        "description": "Check the assertion and answer a session token for the same account\nand the same sign-in, signed in now; the token presented is revoked, as a\nrefresh revokes it.",
+        "description": "Check the assertion and answer a session token for the same account\nand the same sign-in, signed in now; the token presented is revoked, as a\nrefresh revokes it. Never for a session ended meanwhile, which would come back\nto life with it.",
         "operationId": "reauth_verify_api_account_reauth_verify_post",
         "requestBody": {
           "content": {
@@ -13138,7 +13138,7 @@
     },
     "/api/device/pair/code": {
       "post": {
-        "description": "Generate a short-lived pairing code for daemon authentication.",
+        "description": "Generate a short-lived pairing code. Takes a fresh sign-in: the device stays\npaired when the session that paired it is long over.",
         "operationId": "generate_pair_code_api_device_pair_code_post",
         "responses": {
           "200": {

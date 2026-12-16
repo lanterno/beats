@@ -262,7 +262,8 @@ export interface paths {
          * Reauth Verify
          * @description Check the assertion and answer a session token for the same account
          *     and the same sign-in, signed in now; the token presented is revoked, as a
-         *     refresh revokes it.
+         *     refresh revokes it. Never for a session ended meanwhile, which would come back
+         *     to life with it.
          */
         post: operations["reauth_verify_api_account_reauth_verify_post"];
         delete?: never;
@@ -1642,7 +1643,8 @@ export interface paths {
         put?: never;
         /**
          * Generate Pair Code
-         * @description Generate a short-lived pairing code for daemon authentication.
+         * @description Generate a short-lived pairing code. Takes a fresh sign-in: the device stays
+         *     paired when the session that paired it is long over.
          */
         post: operations["generate_pair_code_api_device_pair_code_post"];
         delete?: never;
