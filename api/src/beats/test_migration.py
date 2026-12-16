@@ -20,7 +20,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 
 from beats.domain.contracts import term_on
-from beats.domain.models import PairingCode, ProjectKind
+from beats.domain.models import PairingCode, ProjectKind, User
 from beats.infrastructure.migrations import (
     clear_personal_goal_on_day_jobs,
     date_pairing_codes,
@@ -28,6 +28,7 @@ from beats.infrastructure.migrations import (
     migrate_project_kinds,
 )
 from beats.infrastructure.project_repositories import MongoProjectRepository
+from beats.infrastructure.repositories import MongoUserRepository
 
 USER = "user-1"
 
@@ -739,3 +740,29 @@ class TestDateMcpTokens:
         assert stamped == (made + timedelta(days=90)).replace(tzinfo=None)
         assert mongo.mcp_tokens.find_one({"_id": new})["expires_at"] == chosen.replace(tzinfo=None)
         assert await date_mcp_tokens(db) == 0
+
+
+class TestUserIndexes:
+    async def test_a_linked_identity_is_looked_up_by_its_index(self, db, mongo):
+        """Measured by what is read: the planner passes over a partial index
+        whose condition it cannot find in the question."""
+        identity = {"issuer": "https://idp.test", "subject": "ana"}
+        made = mongo.users.insert_many(
+            [{"email": f"{n}@looked.test"} for n in range(5)]
+            + [{"email": "ana@looked.test", "identities": [{"provider": "idp", **identity}]}]
+        ).inserted_ids
+        asked: list[dict[str, Any]] = []
+
+        class Asked(MongoUserRepository):
+            async def _find_one(self, query: dict[str, Any]) -> User | None:
+                asked.append(query)
+                return await super()._find_one(query)
+
+        try:
+            found = await Asked(db.users).get_by_identity("https://idp.test", "ana")
+            assert found is not None
+            assert found.email == "ana@looked.test"
+            stats = mongo.users.find(asked[0]).explain()["executionStats"]
+            assert stats["totalDocsExamined"] == 1
+        finally:
+            mongo.users.delete_many({"_id": {"$in": made}})

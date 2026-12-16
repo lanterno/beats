@@ -228,10 +228,15 @@ class MongoUserRepository(UserRepository):
         """Find the user holding a linked identity.
 
         Matched on the (issuer, subject) pair within one array element: a
-        `sub` is only unique within its issuer.
+        `sub` is only unique within its issuer. The subject is named once more
+        beside it, which changes no answer: without it the planner does not see
+        that the index, partial by that field, covers the question.
         """
         return await self._find_one(
-            {"identities": {"$elemMatch": {"issuer": issuer, "subject": subject}}}
+            {
+                "identities.subject": subject,
+                "identities": {"$elemMatch": {"issuer": issuer, "subject": subject}},
+            }
         )
 
     async def create(self, user: User) -> User:

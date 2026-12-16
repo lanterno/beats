@@ -12,8 +12,9 @@ own.
 import logging
 
 from pymongo import AsyncMongoClient
+from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, OperationFailure
 
 from beats.domain.models import (
     ASSISTANT_CHANGE_DAYS,
@@ -22,6 +23,8 @@ from beats.domain.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+_INDEX_NOT_FOUND = 27
 
 
 async def ensure_indexes(db: AsyncDatabase) -> None:
@@ -41,11 +44,14 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # One identity at a provider maps to exactly one beats account. Partial,
     # because a multikey index gives every user without identities the same
     # missing key, and a plain unique index would allow only one of them.
+    # By `$exists`, as above; the one it takes the place of was by `$type`.
     await db.users.create_index(
         [("identities.issuer", 1), ("identities.subject", 1)],
+        name="identity_holder",
         unique=True,
-        partialFilterExpression={"identities.subject": {"$type": "string"}},
+        partialFilterExpression={"identities.subject": {"$exists": True}},
     )
+    await _drop_index(db.users, "identities.issuer_1_identities.subject_1")
     # Sign-ins in progress: single-use, gone ten minutes after they start.
     await db.sso_flows.create_index("expires_at", expireAfterSeconds=0)
     # Passkey ceremonies in progress, the same: gone after five.
@@ -194,6 +200,19 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # (infrastructure/database_sizes.py): SIZE_KEEP_DAYS, by the TTL on
     # `expires_at`. Keyed on the day as its _id, so it needs no other index.
     await db.database_sizes.create_index("expires_at", expireAfterSeconds=0)
+
+
+async def _drop_index(collection: AsyncCollection, name: str) -> None:
+    """Drop an index that another has taken the place of, if it is still there.
+    The other has a name of its own and is built first, so there is no moment
+    without either, and an older release that starts again can still build its.
+    While one is building it the drop is refused. That is no reason not to start:
+    the next start drops it."""
+    try:
+        await collection.drop_index(name)
+    except OperationFailure as e:
+        if e.code != _INDEX_NOT_FOUND:
+            logger.warning("index %s is still there: %s", name, e)
 
 
 async def _one_running_timer(db: AsyncDatabase) -> None:
