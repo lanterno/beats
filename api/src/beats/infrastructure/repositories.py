@@ -190,10 +190,9 @@ class UserRepository(Protocol):
     """User persistence. Not user-scoped — it is what defines a user."""
 
     async def get_by_id(self, user_id: str) -> User | None: ...
-    async def get_by_email(self, email: str) -> User | None: ...
+    async def carrying(self, email: str) -> list[User]: ...
     async def get_by_identity(self, issuer: str, subject: str) -> User | None: ...
     async def create(self, user: User) -> User: ...
-    async def delete_unused(self, user_id: str) -> None: ...
     async def update(self, user: User, *fields: str) -> User: ...
     async def add_identity(self, user_id: str, identity: LinkedIdentity) -> bool: ...
     async def refresh_identity(self, user_id: str, identity: LinkedIdentity) -> None: ...
@@ -217,8 +216,13 @@ class MongoUserRepository(UserRepository):
     async def get_by_id(self, user_id: str) -> User | None:
         return await self._find_one({"_id": ObjectId(user_id)})
 
-    async def get_by_email(self, email: str) -> User | None:
-        return await self._find_one({"email": email})
+    async def carrying(self, email: str) -> list[User]:
+        """Every account made with this address, spelled like this. One proved or
+        not, and whose it is, is another question (`domain/addresses.py`)."""
+        return [
+            User(**serialize_from_document(doc))
+            async for doc in self.collection.find({"email": email})
+        ]
 
     async def get_by_proved_address(self, address: str) -> User | None:
         """Who has proved it, given in its normal form (`domain/addresses.py`)."""
@@ -243,19 +247,6 @@ class MongoUserRepository(UserRepository):
         data = serialize_to_document(user.model_dump(mode="json", exclude_none=True))
         result = await self.collection.insert_one(data)
         return User(**serialize_from_document({**data, "_id": result.inserted_id}))
-
-    async def delete_unused(self, user_id: str) -> None:
-        """Delete a row nobody was ever signed in to, if that is still so: a
-        sign-up left undone, giving way to another with its address."""
-        await self.collection.delete_one(
-            {
-                "_id": ObjectId(user_id),
-                "last_seen_on": None,
-                "suspended_at": None,
-                "sso_provisioned": {"$ne": True},
-                "identities.0": {"$exists": False},
-            }
-        )
 
     async def update(self, user: User, *fields: str) -> User:
         """Persist these fields of a mutated user. Requires `user.id`.

@@ -160,10 +160,19 @@ class LoginVerifyResponse(BaseModel):
     token: str
 
 
+async def _is_taken(address: str, user_repo: UserRepository, webauthn: WebAuthnManager) -> bool:
+    """Whether a passkey sign-up with this address is refused: somebody's account
+    was made with it."""
+    for user in await user_repo.carrying(address):
+        if not await _was_abandoned(user, webauthn):
+            return True
+    return False
+
+
 async def _was_abandoned(user: User, webauthn: WebAuthnManager) -> bool:
-    """Whether the row is a sign-up nobody finished, which gives way to the next
-    person with the address. A start used to leave such a row, and those are
-    still there.
+    """Whether the row is a sign-up nobody finished, which keeps its address from
+    nobody. A start used to leave such a row, and those are still there. It is
+    left alone: an account is made beside it, never out of it.
 
     An account with no passkey is not enough: one that a provider made has none,
     nor has one that removed its last while a provider was linked. A linked
@@ -195,9 +204,8 @@ async def register_start(
 
     No account is made yet. Its address and name wait with the challenge for
     `/register/verify`, so a sign-up nobody finishes leaves nothing that a later
-    one could be mistaken for. Its id is new each time, also where a row with
-    the address is giving way: an id two sign-ups share is an account that one
-    of them can be signed in to when the other gets it.
+    one could be mistaken for. Its id is new each time: an id two sign-ups share
+    is an account that one of them can be signed in to when the other gets it.
     """
     # The operator's pause on sign-ups (docs/backoffice.md § Controls). Never a
     # sign-in or an added passkey.
@@ -210,8 +218,7 @@ async def register_start(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "EMAIL_INVALID", "message": "That doesn't look like an email address."},
         )
-    user = await user_repo.get_by_email(body.email)
-    if user is not None and not await _was_abandoned(user, webauthn):
+    if await _is_taken(body.email, user_repo, webauthn):
         raise _email_taken()
     # The network signal (docs/backoffice.md § Trust and safety): a counter per
     # hour per hashed network, never the address. Somebody who cancelled the
@@ -244,10 +251,11 @@ async def verify_registration(
 
     In that order. Nothing is written for a passkey that doesn't check out. And
     an account is never there without its passkey, which would look like a
-    sign-up nobody finished and give way to another; a passkey without its
-    account signs nobody in. Who holds the address is read again here, since the
-    five minutes since the start are long enough for somebody else to have
-    finished, and the index on it settles the rest.
+    sign-up nobody finished; a passkey without its account signs nobody in.
+    Whether the address is taken is read again here, since the five minutes since
+    the start are long enough for somebody else to have finished. Two that finish
+    at the same moment each get an account of their own, which share a label and
+    nothing else.
     """
     visitor = request.client.host if request.client else None
     # The pause, and the slow-down for everyone once more: it counts accounts,
@@ -259,19 +267,17 @@ async def verify_registration(
         # A sign-up's challenge always carries both.
         assert started.user_id is not None
         assert started.email is not None
-        user = await user_repo.get_by_email(started.email)
-        if user is not None and not await _was_abandoned(user, webauthn):
+        if await _is_taken(started.email, user_repo, webauthn):
             raise _email_taken()
         passkey = await webauthn.check_new_passkey(body.credential, started)
         credential_id = await webauthn.save_passkey(started.user_id, passkey, body.device_name)
-        if user is not None:
-            await user_repo.delete_unused(user.id or "")
         try:
             await user_repo.create(
                 User(id=started.user_id, email=started.email, display_name=started.display_name)
             )
         except DuplicateKeyError as e:
-            # Only then: where the answer was lost the account may be there.
+            # An API from before 2026-12-16 that starts beside this one builds its
+            # unique index on the address again, until the next start here.
             await webauthn.take_back(credential_id, started.user_id)
             raise _email_taken() from e
     except ValueError as e:

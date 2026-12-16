@@ -105,17 +105,30 @@ class TestSigningUp:
         _account(mongo, last_seen_on="2026-12-14")
         assert _start(client).status_code == 409
 
-    def test_a_sign_up_left_undone_gives_way_and_its_id_goes(self, client, mongo):
-        """Until 2026-12-15 a start left a row, and those are still there. A
-        session somebody got for one must not open the account that follows."""
+    def test_a_sign_up_left_undone_keeps_its_address_from_nobody(self, client, mongo):
+        """Until 2026-12-15 a start left a row, and those are still there. The
+        account is made beside it, and is another: a session somebody got for
+        the row must not open it."""
         old = _account(mongo)
-        passkey = SoftPasskey()
-        done = _finish(client, passkey.create(_start(client).json()["options"]))
+        done = _finish(client, SoftPasskey().create(_start(client).json()["options"]))
         assert done.status_code == 200, done.text
         assert _subject(client, done.json()["token"]) == "ana@passkeys.test"
-        (user,) = mongo.users.find({"email": "ana@passkeys.test"})
-        assert str(user["_id"]) != old
-        assert client.get("/api/account/me", headers=signed_in(old)).status_code == 401
+        made = {str(user["_id"]) for user in mongo.users.find({"email": "ana@passkeys.test"})}
+        assert made - {old} == {kept["user_id"] for kept in mongo.credentials.find()}
+        assert old in made
+        # The address is somebody's now, whichever of the two is read first.
+        assert _start(client).status_code == 409
+
+    def test_an_older_apis_index_costs_the_sign_up_and_leaves_nothing(self, client, mongo):
+        """One that starts beside this API builds its unique index again."""
+        _account(mongo)
+        options = _start(client).json()["options"]
+        mongo.users.create_index("email", name="email_1", unique=True)
+        try:
+            assert _finish(client, SoftPasskey().create(options)).status_code == 409
+        finally:
+            mongo.users.drop_index("email_1")
+        assert mongo.credentials.count_documents({}) == 0
 
     def test_nor_one_with_an_id_no_route_could_name(self, client, mongo):
         """The longest the standard allows is let in, and no longer one: it
@@ -139,13 +152,11 @@ class TestSigningUp:
         assert late.status_code == 409, late.text
         assert [c["credential_id"] for c in mongo.credentials.find()] == [winner.id]
 
-    def test_nor_do_two_that_finish_together(self, client, mongo, monkeypatch):
-        """Each finds an abandoned row and keeps its passkey. The one that
-        loses can be signed in to nothing, in between or later: its passkey is
-        for an id that no account ever has."""
-        _account(mongo)
+    def test_two_that_finish_together_share_the_address_alone(self, client, mongo, monkeypatch):
+        """Each gets an account of its own, and neither passkey ever opens the
+        other's: not in between, when one is kept and its account isn't there."""
         ours, theirs = (_start(client).json()["options"] for _ in range(2))
-        winner, loser = SoftPasskey(), SoftPasskey()
+        first, second = SoftPasskey(), SoftPasskey()
         sign_in = client.get("/api/auth/login/options").json()["options"]
         between = []
         keep = MongoCredentialStorage.save_credential
@@ -153,23 +164,25 @@ class TestSigningUp:
         async def keep_and_let_the_other_finish(self, *args, **kwargs):
             kept = await keep(self, *args, **kwargs)
             monkeypatch.setattr(MongoCredentialStorage, "save_credential", keep)
-            answer = {"credential": loser.sign(sign_in)}
+            answer = {"credential": second.sign(sign_in)}
             async with AsyncClient(
                 transport=ASGITransport(app=client.app), base_url="http://testserver"
             ) as other:
                 between.append(await other.post("/api/auth/login/verify", json=answer))
-                answer = {"credential": winner.create(ours)}
+                answer = {"credential": first.create(ours)}
                 between.append(await other.post("/api/auth/register/verify", json=answer))
             return kept
 
         monkeypatch.setattr(
             MongoCredentialStorage, "save_credential", keep_and_let_the_other_finish
         )
-        assert _finish(client, loser.create(theirs)).status_code == 409
+        assert _finish(client, second.create(theirs)).status_code == 200
         assert [response.status_code for response in between] == [401, 200]
-        (user,) = mongo.users.find({"email": "ana@passkeys.test"})
-        (kept,) = mongo.credentials.find()
-        assert (kept["credential_id"], kept["user_id"]) == (winner.id, str(user["_id"]))
+        accounts = {str(user["_id"]) for user in mongo.users.find({"email": "ana@passkeys.test"})}
+        owners = {kept["credential_id"]: kept["user_id"] for kept in mongo.credentials.find()}
+        assert set(owners) == {first.id, second.id}
+        assert len(accounts) == 2
+        assert set(owners.values()) == accounts
 
     def test_two_people_at_once_do_not_break_each_other(self, client, mongo):
         ana = _start(client).json()["options"]

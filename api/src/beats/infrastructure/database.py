@@ -34,7 +34,11 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     singleton so the test suite can build the same index set once per
     run without standing up a second connection manager.
     """
-    await db.users.create_index("email", unique=True)
+    # The address an account was made with: a label, which several may carry
+    # (docs/account-controls.md § Addresses). The index was unique until
+    # 2026-12-16, and an API from before then can't start once two do.
+    await db.users.create_index("email", name="email_label")
+    await _drop_index(db.users, "email_1")
     # A proved address is one account's alone; one only typed (`email`) is not in
     # here. Partial for the reason below, and by `$exists`, since the planner
     # does not use an index partial by `$type` to look a value up.

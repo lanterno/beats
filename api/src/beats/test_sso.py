@@ -275,8 +275,8 @@ class FakeUserRepo:
     async def get_by_id(self, user_id: str) -> User | None:
         return self._users.get(user_id)
 
-    async def get_by_email(self, email: str) -> User | None:
-        return next((u for u in self._users.values() if u.email == email), None)
+    async def carrying(self, email: str) -> list[User]:
+        return [u for u in self._users.values() if u.email == email]
 
     async def get_by_identity(self, issuer: str, subject: str) -> User | None:
         return next(
@@ -289,15 +289,10 @@ class FakeUserRepo:
         )
 
     async def create(self, user: User) -> User:
-        if await self.get_by_email(user.email):
-            raise DuplicateKeyError("email")
         for i in user.identities:
             if await self.get_by_identity(i.issuer, i.subject):
                 raise DuplicateKeyError("identity")
         return self._insert(user)
-
-    async def delete_unused(self, user_id: str) -> None:
-        raise NotImplementedError
 
     async def update(self, user: User, *fields: str) -> User:
         kept = self._users[user.id or ""]

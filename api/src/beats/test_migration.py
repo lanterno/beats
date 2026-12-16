@@ -21,6 +21,7 @@ from pymongo import AsyncMongoClient
 
 from beats.domain.contracts import term_on
 from beats.domain.models import PairingCode, ProjectKind, User
+from beats.infrastructure.database import ensure_indexes
 from beats.infrastructure.migrations import (
     clear_personal_goal_on_day_jobs,
     date_pairing_codes,
@@ -743,6 +744,23 @@ class TestDateMcpTokens:
 
 
 class TestUserIndexes:
+    """Two indexes on `users` took the place of two that an older API built."""
+
+    async def test_the_older_ones_go_and_two_may_share_an_address(self, db, mongo):
+        mongo.users.create_index("email", unique=True)
+        mongo.users.create_index(
+            [("identities.issuer", 1), ("identities.subject", 1)],
+            unique=True,
+            partialFilterExpression={"identities.subject": {"$type": "string"}},
+        )
+        await ensure_indexes(db)
+        await ensure_indexes(db)
+        names = set(mongo.users.index_information())
+        assert {"email_label", "identity_holder"} <= names
+        assert not {"email_1", "identities.issuer_1_identities.subject_1"} & names
+        two = mongo.users.insert_many([{"email": "ana@two.test"}, {"email": "ana@two.test"}])
+        mongo.users.delete_many({"_id": {"$in": two.inserted_ids}})
+
     async def test_a_linked_identity_is_looked_up_by_its_index(self, db, mongo):
         """Measured by what is read: the planner passes over a partial index
         whose condition it cannot find in the question."""

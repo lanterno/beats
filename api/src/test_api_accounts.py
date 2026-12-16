@@ -371,31 +371,6 @@ class TestAccountAPI:
             assert resp.status_code == 401, f"{method} {path} should require auth"
 
 
-class TestDuplicateEmailPrevention:
-    """Test that the unique index on users.email prevents duplicates."""
-
-    def test_duplicate_email_rejected(self):
-        """Inserting a user with a duplicate email raises an error."""
-        import os
-
-        from bson import ObjectId
-        from pymongo import MongoClient
-        from pymongo.errors import DuplicateKeyError
-
-        dsn = os.environ.get("DB_DSN", "mongodb://localhost:27017")
-        db_name = os.environ.get("DB_NAME", "beats_test")
-        sync_client = MongoClient(dsn)
-        db = sync_client[db_name]
-
-        email = "unique-test@example.com"
-        db.users.insert_one({"_id": ObjectId(), "email": email})
-
-        with pytest.raises(DuplicateKeyError):
-            db.users.insert_one({"_id": ObjectId(), "email": email})
-
-        sync_client.close()
-
-
 class TestAuthRouterErrorPaths:
     """Error-path coverage for the unauthenticated /api/auth/*
     endpoints that plain HTTP reaches; whole ceremonies are in
