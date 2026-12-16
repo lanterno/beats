@@ -60,12 +60,12 @@ export function GitHubSection() {
 		<section ref={sectionRef} id="github" className="mb-8 scroll-mt-6">
 			<h2 className={HEADING}>
 				<GitBranch className={HEADING_ICON} />
-				GitHub
+				GitHub commits
 			</h2>
 			<Panel padding="p-5" className="space-y-3">
 				<p className={LEAD}>
 					Connect GitHub to see commit activity alongside your tracked sessions. Link a repo to a
-					project in its settings to enable correlation.
+					project in its settings to enable correlation. It reads commits and signs nobody in.
 				</p>
 				{status?.connected ? (
 					<div className="flex flex-wrap items-center gap-3">
