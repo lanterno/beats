@@ -256,15 +256,42 @@ is, and each prefers the proof:
 - Each is one write that asks for what it rests on (`infrastructure/addresses.py`),
   so of two at once neither undoes the other.
 
-**Each change is mailed to every proved address** (`beats/api/notices.py`), and a
-removal to the address removed. One just added isn't told, since its holder typed
-the code, and one only typed never is: it may be a stranger's. The mail doesn't say
-which address it was, because a mailbox at work is not to learn the one at home. It
-goes after the change and can't fail it. An account is told of 20 changes a day, the
-last saying that it is the last, and 500 such mails go out a day in all, counted
-apart from the codes; the log says `NOTICES_SPENT` at the first one refused. Three or
-four accounts changing back and forth all day could use that up and keep the others
-from being told that day.
+### What is mailed
+
+Where the deployment sends mail, every proved address is told
+(`beats/api/notices.py`, 2026-12-16) when
+
+- an address is added, removed or made the main one;
+- a passkey is added, or a sign-in linked;
+- a way in is removed, is to be removed in seven days, or was to be and is kept;
+- an assistant is connected: as its token is made, or, for one that signs in, once it
+  has its first and not as it is approved;
+- a device is paired.
+
+**A removal that waits begins its week only once that mail was taken by the mail
+server** (409 `MAIL_FAILED`). The week is for the owner to hear of it, so one that
+nobody was told of would be worth nothing to them. It is the address **proved longest
+ago** that has to take it, and the others are written to after it: whoever asks may
+have proved one of their own. If that one is dead, it can be taken off the account. With no mail server, or no proved
+address, it begins as before, and the app says it on every page. **Nothing else waits
+for mail**: it goes after the act and can't fail it, least of all a removal at once,
+which is how an owner throws somebody out.
+
+An address just added isn't told of itself, since its holder typed the code, and one
+only typed never is: it may be a stranger's. An address taken off is told too, however
+much was told that day: it is the last it hears, and it may be the owner's. **No mail
+holds a name that somebody typed**, of a passkey, an assistant or a device, since
+whoever added it chose it and could have LifePete send their words. Nor does it say
+which address was changed: a mailbox at work is not to learn the one at home. After a
+removal it says not to sign out yet where the person still is, since what went may
+have been their last way in, and to write in where nothing left is theirs. The day a
+way in goes is said to the minute in UTC, since by some clocks it goes the day before.
+
+An account is told of 20 changes a day, the last saying that it is the last, and 400
+such mails go out a day in all, counted apart from the codes; the log says
+`NOTICES_SPENT` at the first one refused. Past either, no removal that waits can begin
+until the next day. Three or four accounts changing back and forth all day could use up
+the 400 and keep the others from being told that day.
 
 ### Codes sent by mail
 
@@ -336,8 +363,9 @@ session has to say which door it was signed in by. Then:
 
 - one that was added **before** the one going removes it at once;
 - any other has it go **in seven days**, in which it works as before, every page of
-  the app says so, and *Keep it* calls it off, signed for by the one that is going,
-  one older than it, or the one that asked first;
+  the app says so, a mail does where one can be sent (*What is mailed*,
+  above), and *Keep it* calls it off, signed for by the one that is going, one older
+  than it, or the one that asked first;
 - two that are **both older than 90 days** count as equally old, and either removes
   the other at once.
 
@@ -388,9 +416,9 @@ could have signed in to the row they shared.
 
 The web app says when an assistant was connected, a passkey added, a sign-in
 linked or an address confirmed, until the person answers that it was them or takes
-it away (2026-12-15, addresses since 2026-12-16). Mail tells them of an address
-only, where it is sent and another was proved before (*Changing them*, above), so
-this is where they hear of the rest. It is one notice for all four
+it away (2026-12-15, addresses since 2026-12-16). Mail tells them too, but only where
+it is sent and an address was proved before (*What is mailed*, above), so this is
+where everybody else hears of it. It is one notice for all four
 (`ui/client/widgets/new-access`), on every signed-in page but the two where the
 person is answering an assistant. The assistants' part was decided first, in
 [mcp.md](mcp.md), 105 to 108, and the others follow it:
@@ -435,9 +463,10 @@ What it does not catch:
 - One added and removed again before the app was next opened, and, in a browser
   with no memory yet, one older than 14 days.
 - A passkey or a linked sign-in **removed at once**, which takes an older one, or
-  one as good as it after 90 days.
+  one as good as it after 90 days. A proved address is told by mail.
 - A paired device. Pairing takes a recent sign-in, and a device stays paired
-  when everything is signed out. They are listed in Settings.
+  when everything is signed out. They are listed in Settings, and a proved address is
+  told by mail.
 
 ## Logout, and sid
 

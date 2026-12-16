@@ -453,8 +453,9 @@ Decided while letting an assistant read billing, 2026-12-15:
 
 Decided while telling the person of a new assistant, 2026-12-15:
 
-105. **A new assistant is said in the web app until the person answers.** The
-     API sends no email ([organisations.md](organisations.md), decision 11). The
+105. **A new assistant is said in the web app until the person answers.** Mail
+     says it too where it is sent and an address was proved
+     ([account-controls.md](account-controls.md), § *What is mailed*). The
      fresh sign-in (10) stops an old session from connecting one, but not a
      session taken within ten minutes of its sign-in, and what that one connects
      can read for a year. It could also have added a passkey or linked a

@@ -18,7 +18,7 @@ src/beats/
 │   │                  re-exported from here
 │   ├── mail.py       Whether this deployment sends mail, and the sender if it does (`MailDep`)
 │   ├── email_codes.py The codes it sends, for the routes (`EmailCodesDep`, None where no mail is sent), and what each refusal says
-│   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, after the change and never failing it (`NoticesDep`)
+│   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, after the change and never failing it, but for a removal that waits, which begins only once it is told (`NoticesDep`)
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
 │   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return
 │   ├── timer_actions.py The timer started, stopped or switched and its webhooks sent: the one path, for the routes, an assistant and a departure
@@ -132,7 +132,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Eighty-eight test files cover different layers; the full run takes about 30
+Eighty-nine test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -172,6 +172,7 @@ suite.
 - **`src/beats/test_webauthn.py`** — `WebAuthnManager`'s options and refusals, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
 - **`src/test_api_addresses.py`** — whose an address is (docs/account-controls.md § Addresses): an invitation to one that somebody has proved, and the operator's lookup and typed confirmation where two accounts carry one. `src/beats/test_addresses.py` is the normal form on its interesting inputs, and what a mail can be sent to.
 - **`src/test_api_own_addresses.py`** — the addresses on an account: one added by its code, made the main one, removed, each refusal, who is told by mail, and two changes at once.
+- **`src/test_api_account_notices.py`** — what is told by mail as a passkey, linked sign-in, assistant or device is added and as a way in goes or stays, to whom, with no name anybody chose in it; and that a removal that waits begins only once told.
 - **`src/test_email_codes.py`** — codes sent by mail against real Mongo: the tries, whose a code is, the day's ceilings, each with many requests at once, and that nothing kept says a code or an address.
 - **`src/test_api_sign_up_codes.py`** — a passkey sign-up where mail is sent, over HTTP: no account before the code, the same answer whoever has the address, one account of two tries, an older web app, and what is refused without mail.
 - **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
