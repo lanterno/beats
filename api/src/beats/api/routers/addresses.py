@@ -30,6 +30,7 @@ from beats.api.notices import NoticesDep
 from beats.api.rate_limits import session_key
 from beats.api.routers.auth import CodeSentResponse, limiter
 from beats.api.sso_sign_ups import sign_up_over
+from beats.api.ways_in import WaysInDep
 from beats.auth.email_codes import CodeExpired, CodeFor
 from beats.domain.addresses import may_be_mailed, normal_form
 from beats.domain.models import ProvedAddress
@@ -201,6 +202,7 @@ async def let_address_sign_in(
     addresses: AddressesDep,
     codes: EmailCodesDep,
     email_door: EmailDoorDep,
+    ways: WaysInDep,
     notices: NoticesDep,
 ) -> SigningAddress:
     """Have an address open the account from now on, with the code sent to it for that:
@@ -212,6 +214,8 @@ async def let_address_sign_in(
         code = await codes.check_proof(
             body.ticket, body.code, user_id, request.state.session_id, "let_in"
         )
+    # One whose seven days are over goes first, or what it is told now ends as it is read.
+    await ways.of(user_id)
     now = datetime.now(UTC)
     address = await addresses.let_in(user_id, code.address, now)
     if address is None or address.signs_in_since is None:
@@ -230,6 +234,7 @@ async def claim_address(
     addresses: AddressesDep,
     codes: EmailCodesDep,
     email_door: EmailDoorDep,
+    ways: WaysInDep,
     notices: NoticesDep,
 ) -> SigningAddress:
     """Put the address somebody signed in with, which no account had, on the account they
@@ -242,6 +247,7 @@ async def claim_address(
         code = await codes.proved_sign_in(body.ticket)
     except CodeExpired as e:
         raise sign_up_over() from e
+    await ways.of(user_id)  # As above.
     # One moment for both, so that the web app tells of one thing and not of two.
     now = datetime.now(UTC)
     address = ProvedAddress(address=code.address, proved_at=now, signs_in_since=now)

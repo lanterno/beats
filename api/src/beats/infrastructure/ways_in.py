@@ -147,15 +147,16 @@ class MongoWaysIn:
             change = {"$unset": {f"{listed}.$.{field}": "" for field in ended}}
         return (await self._users.update_one(theirs, change)).modified_count > 0
 
-    async def call_off(self, address: str) -> str | None:
+    async def call_off(self, address: str) -> tuple[str, Going] | None:
         """Have this address go on opening the account it was to stop opening, and answer
-        whose that is. One write for every address, so that how long it takes says nothing
-        of who has one."""
+        whose that is and what was called off. One write for every address, so that how
+        long it takes says nothing of who has one."""
         waits = {"address": address, "going.at": {"$gt": datetime.now(UTC).isoformat()}}
         user = await self._users.find_one_and_update(
-            {"emails": {"$elemMatch": waits}}, {"$unset": {"emails.$.going": ""}}, {"_id": 1}
+            {"emails": {"$elemMatch": waits}}, {"$unset": {"emails.$.going": ""}}, {"emails.$": 1}
         )
-        return str(user["_id"]) if user else None
+        going = read_going(user["emails"][0]) if user else None
+        return (str(user["_id"]), going) if user and going else None
 
     async def stay_new(self, address: str) -> None:
         """Start the first week of the authenticator app again on the account this address
@@ -212,9 +213,13 @@ def _listed(way: WayIn) -> tuple[str, dict[str, Any]]:
 async def call_off_while_closed(db: AsyncDatabase) -> None:
     """Where no address signs in, none is to stop: its person can't sign in to keep it,
     and the days would be over by the time that they can. Run at every such start, and a
-    removal that would wait is refused meanwhile (`domain/ways_in.py`)."""
+    removal that would wait is refused meanwhile (`domain/ways_in.py`). Not one whose
+    days are over, which goes as the account is next read."""
+    waits = {"$gt": datetime.now(UTC).isoformat()}
     await db.users.update_many(
-        {"emails.going.at": {"$exists": True}}, {"$unset": {"emails.$[].going": ""}}
+        {"emails.going.at": waits},
+        {"$unset": {"emails.$[one].going": ""}},
+        array_filters=[{"one.going.at": waits}],
     )
 
 

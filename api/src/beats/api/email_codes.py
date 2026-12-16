@@ -18,6 +18,7 @@ from beats.api.notices import Notices
 from beats.auth.email_codes import CodeExpired, CodesSpent, CodeWrong, EmailCodes
 from beats.domain.addresses import normal_form
 from beats.domain.ports import MailFailed
+from beats.domain.ways_in import Going
 from beats.infrastructure.database import Database
 from beats.infrastructure.email_codes import MongoEmailCodes
 from beats.infrastructure.ways_in import MongoWaysIn
@@ -70,13 +71,20 @@ async def kept_where_codes_are_spent(address: str, notices: Notices | None) -> A
         yield
     except CodesSpent:
         ways, address = MongoWaysIn(Database.get_db(), ()), normal_form(address)
-        whose = await ways.call_off(address)
+        called_off = await ways.call_off(address)
         await ways.stay_new(address)
-        if whose and notices:
-            task = asyncio.create_task(notices.tell(whose, "way_in_kept_spent"))
+        if called_off and notices:
+            task = asyncio.create_task(_tell_it_stays(ways, notices, *called_off))
             _telling.add(task)
             task.add_done_callback(_telling.discard)
         raise
+
+
+async def _tell_it_stays(ways: MongoWaysIn, notices: Notices, user_id: str, going: Going) -> None:
+    """Unless it was to stay already, as it is once nothing that asked is still there."""
+    there = {way.added_at for way in await ways.read(user_id, named=False)}
+    if not there.isdisjoint(going.asked_by):
+        await notices.tell(user_id, "way_in_kept_spent")
 
 
 @contextmanager

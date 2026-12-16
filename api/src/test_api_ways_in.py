@@ -9,7 +9,7 @@ import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 
-from api_helpers import signed_in
+from api_helpers import arriving_from, signed_in
 from beats.auth import account_access
 from beats.domain.accounts import AccountService
 from beats.infrastructure.repositories import MongoUserRepository
@@ -372,6 +372,16 @@ class TestByEmail:
         assert me.status_code == 200, me.text
         return {way["id"]: way for way in me.json()["ways_in"]}
 
+    def _start_closed(self) -> None:
+        """What the API does as it starts with the door closed."""
+
+        async def start():
+            db = AsyncMongoClient(settings.db_dsn)
+            await call_off_while_closed(db[settings.db_name])
+            await db.close()
+
+        asyncio.run(start())
+
     def _a_week_later(self) -> None:
         past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
         self.mongo.users.update_many(
@@ -457,14 +467,19 @@ class TestByEmail:
         kept = self._confirm({"act": "keep", "kind": "address", "id": MAILBOX})
         assert kept.status_code == 200, kept.text
 
-    def test_and_where_no_code_can_be_sent_the_address_stays(self, monkeypatch):
+    @pytest.mark.parametrize("spent", ["IN_A_SIGN_IN", "FROM_A_NETWORK", "ON_AN_ACCOUNT", "A_DAY"])
+    def test_and_where_no_code_can_be_sent_the_address_stays(self, monkeypatch, spent):
         """Else whoever uses up the codes every day for a week has the account."""
-        monkeypatch.setattr("beats.auth.email_codes.CONFIRMS_ON_AN_ACCOUNT", 1)
+        monkeypatch.setattr(f"beats.auth.email_codes.CONFIRMS_{spent}", 1)
         self._address(30)
-        assert self._post("reauth/email", signed_in(self.id), address=MAILBOX).status_code == 200
+        before = self.headers if spent == "IN_A_SIGN_IN" else signed_in(self.id)
+        with arriving_from(self.client, "203.0.113.7"):
+            first = self._post("reauth/email", before, address=MAILBOX)
+        assert first.status_code == 200
         self._by_passkey("remove", "address", MAILBOX, self._passkey(1))
         self.outbox.sent.clear()
-        refused = self._post("reauth/email", address=MAILBOX)
+        with arriving_from(self.client, "203.0.113.7"):
+            refused = self._post("reauth/email", address=MAILBOX)
         assert (refused.status_code, refused.json()["code"]) == (409, "CODES_SPENT")
         assert self.outbox.kinds(1) == ["way_in_kept_spent"]
         self._a_week_later()
@@ -478,19 +493,20 @@ class TestByEmail:
         newer = self._passkey(1)
         self._by_passkey("remove", "address", MAILBOX, newer)
         monkeypatch.setattr(settings, "email_sign_in", False)
-
-        async def start():
-            db = AsyncMongoClient(settings.db_dsn)
-            await call_off_while_closed(db[settings.db_name])
-            await db.close()
-
-        asyncio.run(start())
+        self._start_closed()
         way = self._ways()[MAILBOX]
         assert (way["goes_at"], way["signs_in"], way["confirms"]) == (None, False, True)
         refused = self._by_passkey("remove", "address", MAILBOX, newer)
         assert (refused.status_code, refused.json()["code"]) == (409, "EMAIL_SIGN_IN_OFF")
         older = self._passkey(60)
         assert self._by_passkey("remove", "address", MAILBOX, older).json()["goes_at"] is None
+
+    def test_but_one_whose_days_were_over_before_is_gone(self):
+        self._address(30)
+        self._by_passkey("remove", "address", MAILBOX, self._passkey(1))
+        self._a_week_later()
+        self._start_closed()
+        assert MAILBOX not in self._ways()
 
     def test_and_who_is_still_in_can_add_another_way(self, monkeypatch):
         self._address(30)

@@ -4,6 +4,7 @@ address let in from Settings, and what one confirms, are `test_api_own_addresses
 and `test_api_ways_in.py`'s; the codes themselves `test_email_codes.py`'s.
 """
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
@@ -138,6 +139,21 @@ class TestAsking:
         assert len(email_door.sent) == 1
         assert "going" not in _accounts(mongo)[0]["emails"][0]
         assert email_door.kinds(2) == ["sign_in", "way_in_kept_spent"]
+
+    def test_nobody_is_told_where_it_was_to_stay_already(
+        self, client, mongo, email_door, monkeypatch
+    ):
+        """What asked for it to stop is off the account, so it wasn't to stop any more."""
+        user_id = _account(mongo, opens=True)
+        at = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+        going = {"at": at, "asked_by": [_days_ago(2)]}
+        mongo.users.update_one({"_id": ObjectId(user_id)}, {"$set": {"emails.0.going": going}})
+        monkeypatch.setattr("beats.auth.email_codes.A_DAY_TO_A_MAILBOX", 1)
+        _asked(client, email_door)
+        assert _refused(_post(client, "auth/email/start", address=ANA)) == (409, "CODES_SPENT")
+        assert "going" not in _accounts(mongo)[0]["emails"][0]
+        time.sleep(0.2)  # It would go out after the answer.
+        assert email_door.kinds(1) == ["sign_in"]
 
     @pytest.mark.parametrize(("days", "at_once"), [(6, True), (8, False)])
     def test_an_apps_first_week_begins_again_where_the_codes_are_spent(

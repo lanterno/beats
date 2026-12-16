@@ -191,6 +191,35 @@ class TestLettingOneIn:
         assert self._let_in(client, ana, email_door, HOME).json() == first
         assert email_door.sent == []
 
+    def test_one_whose_seven_days_are_over_opens_it_from_now(self, client, mongo, email_door):
+        """Nobody has read the account since, so it is still there to look at."""
+        user_id = _account(mongo, HOME)
+        then, over = "2026-12-01T10:00:00+00:00", "2026-12-10T10:00:00+00:00"
+        mongo.credentials.insert_one(
+            {"user_id": user_id, "credential_id": "p", "created_at": "2026-12-03T10:00:00"}
+        )
+        going = {"at": over, "asked_by": ["2026-12-03T10:00:00+00:00"]}
+        mongo.users.update_one(
+            {"_id": ObjectId(user_id)},
+            {"$set": {"emails.0.signs_in_since": then, "emails.0.going": going}},
+        )
+        ana = signed_in(user_id)
+        done = self._let_in(client, ana, email_door, HOME)
+        ways = {way["id"]: way for way in _me(client, ana)["ways_in"]}
+        mongo.credentials.delete_many({"user_id": user_id})
+        assert ways[HOME]["added_at"] == done.json()["signs_in_since"] > over
+        assert ways[HOME]["goes_at"] is None
+
+    def test_not_in_a_sign_in_ended_elsewhere(self, client, mongo, email_door):
+        """This instance may have the account in its cache for half a minute."""
+        user_id = _account(mongo, HOME)
+        ana = signed_in(user_id)
+        asked = _ask(client, ana, "code", address=HOME, to_sign_in=True).json()
+        cut = {"sessions_valid_after": datetime.now(UTC) + timedelta(seconds=2)}
+        mongo.users.update_one({"_id": ObjectId(user_id)}, {"$set": cut})
+        answer = _ask(client, ana, "sign-in", ticket=asked["ticket"], code=email_door.code)
+        assert _refused(answer) == (401, "INVALID_TOKEN")
+
     def test_it_comes_off_the_account_only_once_it_stopped(self, client, mongo, email_door):
         user_id = _account(mongo, HOME, WORK)
         ana = signed_in(user_id)
