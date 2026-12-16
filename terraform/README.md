@@ -484,7 +484,8 @@ secret with no version cannot start, and every deploy after it would fail:
 2. Set `mail_from` in the `beats-terraform-tfvars` secret, to an address on the
    sender's domain that somebody reads, and run the last build again.
 
-Turning it off is `mail_from` back to empty. Between the two steps, a job says
+Turning it off is `mail_from` back to empty, which shuts out everybody whose only way in
+is a code by email, once those are on (below). Between the two steps, a job says
 whether the server takes mail sent from Cloud Run, before anybody relies on it.
 It sends one plain mail to each address (`beats/mail_trial.py`), and needs `uv`
 and `PYTHONPATH` for the reason `beats-operator-jobs` does (`operator.tf`):
@@ -525,6 +526,25 @@ recovery code or a passkey. To change the key, the next version is the new one, 
 comma, and the old. The API never encrypts again what is there, so the old one
 stays for as long as anybody has an app from before. For the same reason no
 release from before there was an app may be served again.
+
+### Signing in by email
+
+Off until `email_sign_in_enabled` is true
+([docs/account-controls.md](../docs/account-controls.md) § *Signing in by email*). What
+goes before it, in this order:
+
+1. Mail, tried, and then authenticator apps (both above): whoever can read a mailbox gets
+   into the account its address opens, unless an app guards it.
+2. PRIVACY.md's words, which [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 6, has.
+3. The web app's release that knows of it, live on lifepete.com.
+
+Then set `email_sign_in_enabled = true` in the `beats-terraform-tfvars` secret, and run the
+last build again. `https://api.lifepete.com/api/auth/email` answers `{"offered": true}`.
+
+**Before it goes back to false, count.** It shuts out everybody whose only way in is an
+address, and *People* in the back office says how many. For the same reason no release from
+before addresses signed anybody in may be served again once somebody has such an account:
+to it they are sign-ups that were never finished.
 
 ### Sign-in providers
 

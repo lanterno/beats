@@ -352,7 +352,7 @@ resource "google_monitoring_alert_policy" "mail_failures" {
   documentation {
     mime_type = "text/markdown"
     content   = <<-EOT
-      The mail server did not take a mail from ${var.api_service_name}; the incident names how. The MAIL_FAILED lines in the API's log say what each was for. SMTPAuthenticationError is the token in beats-mail-smtp-url, and SMTPRecipientsRefused an account that may write to nobody. One SMTPDataError among mails that went is one dead mailbox. While all of it fails nobody can sign up, confirm an address, or begin a removal that waits. To do without mail, set mail_from to empty in the tfvars and deploy.
+      The mail server did not take a mail from ${var.api_service_name}; the incident names how. The MAIL_FAILED lines in the API's log say what each was for. SMTPAuthenticationError is the token in beats-mail-smtp-url, and SMTPRecipientsRefused an account that may write to nobody. One SMTPDataError among mails that went is one dead mailbox. While all of it fails nobody can sign up, sign in by email, confirm an address, or begin a removal that waits. To do without mail, set mail_from to empty in the tfvars and deploy. Where signing in by email is on, that shuts out everybody whose only way in it is: the back office's People page says how many.
     EOT
   }
 }
@@ -431,7 +431,7 @@ resource "google_monitoring_alert_policy" "mail_ceiling" {
   documentation {
     mime_type = "text/markdown"
     content   = <<-EOT
-      The incident names which: MAIL_HALF_SPENT is half of the day's codes, MAIL_SPENT all of them, so that nobody can sign up, and NOTICES_SPENT all of the day's notices of account changes. It starts again at midnight UTC. Codes go to people signing up and to those confirming an address; a flood of the first is stopped by pausing sign-ups. The runbook "The day's mail is running out" has the rest.
+      The incident names which: MAIL_HALF_SPENT is half of the day's codes, MAIL_SPENT all of them, so that nobody can sign up or sign in by email, CONFIRMS_SPENT all of those by which signed-in people confirm that it is them, and NOTICES_SPENT all of the day's notices of account changes. It starts again at midnight UTC. Codes go to people signing up, to those signing in by email and to those confirming an address. Pausing sign-ups stops a flood of the first alone. The runbook "The day's mail is running out" has the rest.
     EOT
   }
 }

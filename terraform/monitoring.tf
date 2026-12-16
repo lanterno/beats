@@ -296,20 +296,22 @@ resource "google_logging_metric" "mail_failures" {
 
 # The day's codes at half their ceiling (`MAIL_HALF_SPENT`, once a day) and
 # over it (`MAIL_SPENT`, each one refused): api/src/beats/auth/email_codes.py.
-# Over it, nobody can sign up until midnight UTC. And the day's notices of account
-# changes over theirs (`NOTICES_SPENT`): api/src/beats/api/notices.py.
+# Over it, nobody can sign up, or sign in by email, until midnight UTC. The codes by
+# which signed-in people confirm that it's them are counted apart (`CONFIRMS_SPENT`,
+# the same file), and so are the day's notices of account changes (`NOTICES_SPENT`):
+# api/src/beats/api/notices.py.
 resource "google_logging_metric" "mail_ceiling" {
   name        = "${var.api_service_name}/mail_ceiling"
   project     = var.project_id
   description = "The day's mailed codes at half their ceiling, and codes and notices refused over theirs."
   filter = chomp(<<-EOT
     ${local.api_app_log}
-    AND textPayload=~"${local.api_own_line}(MAIL_HALF|MAIL|NOTICES)_SPENT"
+    AND textPayload=~"${local.api_own_line}(MAIL_HALF|MAIL|CONFIRMS|NOTICES)_SPENT"
   EOT
   )
 
   label_extractors = {
-    reached = "REGEXP_EXTRACT(textPayload, \"(MAIL_HALF_SPENT|MAIL_SPENT|NOTICES_SPENT)\")"
+    reached = "REGEXP_EXTRACT(textPayload, \"(MAIL_HALF_SPENT|MAIL_SPENT|CONFIRMS_SPENT|NOTICES_SPENT)\")"
   }
 
   metric_descriptor {
@@ -321,7 +323,7 @@ resource "google_logging_metric" "mail_ceiling" {
     labels {
       key        = "reached"
       value_type = "STRING"
-      # NOTICES_SPENT too. Left as it is: a label's description can't change without
+      # CONFIRMS_SPENT and NOTICES_SPENT too. Left as it is: a label's description can't change without
       # the metric being made again, and an alert on it can't be applied until
       # Monitoring has seen the new one.
       description = "MAIL_HALF_SPENT or MAIL_SPENT."

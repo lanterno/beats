@@ -185,6 +185,13 @@ variable "second_factor_enabled" {
   default     = false
 }
 
+# Signing in by email (cloudrun.tf)
+variable "email_sign_in_enabled" {
+  description = "Whether people can sign in, and make an account, by a code sent to their email address. Set it only with mail and authenticator apps on. Setting it back shuts out everybody whose only way in it is: the back office's People page counts them (README, Signing in by email)."
+  type        = bool
+  default     = false
+}
+
 # Sign-in providers (cloudrun.tf)
 variable "oidc_redirect_uri" {
   description = "The web app's address that a sign-in provider sends the browser back to, such as https://lifepete.com/auth/callback. Empty, the default, offers no provider. Set it only after beats-oidc-providers has a version (README, Sign-in providers)."

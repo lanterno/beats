@@ -135,6 +135,16 @@ resource "google_cloud_run_service" "beats_api" {
           }
         }
 
+        # Signing in by a code sent to an address (settings.py), which counts for nothing
+        # without mail. Off until the README's Signing in by email section says when.
+        dynamic "env" {
+          for_each = var.email_sign_in_enabled ? ["true"] : []
+          content {
+            name  = "EMAIL_SIGN_IN"
+            value = env.value
+          }
+        }
+
         # What the secrets of authenticator apps are encrypted under (settings.py).
         # Off until the README's Authenticator apps section says when.
         dynamic "env" {
