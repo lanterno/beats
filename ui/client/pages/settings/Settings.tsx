@@ -30,6 +30,7 @@ import {
 } from "@/shared/lib";
 import { sessionToken } from "@/shared/session";
 import { Button, buttonVariants, Panel, type TabItem, TabPanel, Tabs } from "@/shared/ui";
+import { AccountIdSection } from "./AccountIdSection";
 import { AssistantsSection } from "./AssistantsSection";
 import { CalendarSection } from "./CalendarSection";
 import { CoachUsage } from "./CoachUsage";
@@ -273,6 +274,7 @@ export default function Settings() {
 				{/* Identities at sign-in providers */}
 				<SingleSignOnSection />
 				<SignOutEverywhereSection />
+				<AccountIdSection />
 			</TabPanel>
 
 			<TabPanel value="data" current={tab}>
