@@ -599,6 +599,28 @@ For GitHub, beside it or alone:
    Without a secret or its own callback the API doesn't start, and the old revision goes on
    serving.
 
+For Microsoft, beside them or alone:
+
+1. In the Entra admin center, under *App registrations*, register an app for *Any Entra ID
+   Tenant + Personal Microsoft accounts*. Its one redirect URI, on the *Web* platform, is
+   `https://lifepete.com/auth/callback/microsoft`. It needs no permission but the sign-in
+   ones it is made with. **Keep it**: its ids for people are its own, so another app in its
+   place would know nobody.
+2. Make a client secret. It lasts 24 months at most, and Microsoft advises under 12.
+   **Write down the day it ends**: from then on nobody gets in this way. A new one goes into
+   `beats-oidc-providers` while the old still works, with a new revision.
+3. Try another app on your own machine, with `http://localhost:8080/auth/callback/microsoft`
+   (`api/.env.example`): once with a personal account and once with a company's, which is
+   said to be one. Some companies let nobody in until their administrator agrees to the app.
+4. Add it to the list in `beats-oidc-providers`, and make a new revision:
+
+   ```json
+   {"id": "microsoft", "name": "Microsoft",
+    "issuer": "https://login.microsoftonline.com/common/v2.0",
+    "client_id": "…", "client_secret": "…", "allow_signup": true,
+    "redirect_uri": "https://lifepete.com/auth/callback/microsoft"}
+   ```
+
 **An `id` is for good**: it is in the address the provider sends people back to. To stop
 new accounts and keep the sign-ins, set `allow_signup` to false. Going back is `[]` and a
 new revision, and shuts out everybody who has no other way in, so count them first.

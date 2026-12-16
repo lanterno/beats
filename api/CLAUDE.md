@@ -122,7 +122,7 @@ src/beats/
 │   └── database_sizes.py The database's size, kept once a UTC day by the operator's job runner
 ├── settings.py   pydantic-settings (reads .env / env vars)
 ├── mail_trial.py `python -m beats.mail_trial ADDRESS …`: one plain mail each, to try a mail server from where it will be used
-├── auth/         WebAuthn + JWT sessions; codes sent by mail, with their tries and ceilings (email_codes.py); an authenticator app's (second_factor.py), its secret encrypted (sealed.py); OpenID Connect sign-in (oidc.py, sso_accounts.py), and GitHub's, which has no ID token (github.py);
+├── auth/         WebAuthn + JWT sessions; codes sent by mail, with their tries and ceilings (email_codes.py); an authenticator app's (second_factor.py), its secret encrypted (sealed.py); OpenID Connect sign-in (oidc.py, sso_accounts.py), Microsoft's, whose issuer is a template (microsoft.py), and GitHub's, which has no ID token (github.py);
 │                 an outside assistant's way in: its tokens (mcp_tokens.py), and signing in —
 │                 the request's checks and the documents (oauth.py), the client's own document
 │                 fetched (client_metadata.py), the code, the pair and the refresh (oauth_grants.py)
@@ -138,7 +138,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Ninety-three test files cover different layers; the full run takes about 40
+Ninety-four test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -187,6 +187,7 @@ suite.
 - **`src/test_api_second_factor.py`** — the authenticator app over HTTP, with real codes: no session from a provider without one, who makes a session at all, a code and a ticket used twice at once, the day's tries, what confirms it's you, turning it on, and who turns it off and when.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.
 - **`src/beats/test_sso.py`** — OpenID Connect sign-in against `src/fake_idp.py` (a scripted provider, real RS256 tokens) and the account rules.
+- **`src/beats/test_microsoft_sign_in.py`** — signing in with Microsoft against `fake_idp.py`: which issuer a directory's token may name, which keys sign for it, whose account is a company's, and which class each configured provider gets.
 - **`src/beats/test_github_sign_in.py`** — signing in with GitHub against `src/fake_github.py`, which refuses with a 200 as the real one does: the account's number and never its username, and what each refusal is taken for.
 - **`src/test_api_sso_sign_ups.py`** — a first sign-in through a provider, over HTTP: the question and what it says of nobody, an account made once with an address shown to be theirs, the same identity linked to an account they had, how long the question waits, and the operator's pause and slow-down at that door.
 - **`src/beats/test_client_metadata.py`** — the fetch of a client's document: which addresses are public, which a client may have, that the address checked is the one called, and the answers it does not take.

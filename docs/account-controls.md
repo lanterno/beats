@@ -588,6 +588,32 @@ time, so that an answer that got lost can be asked for again.
   whoever registered the app, and anybody can make a link to the callback with words of
   their own in it.
 
+### Microsoft, whose issuer is a template
+
+Everybody signs in at one address, configured as
+`https://login.microsoftonline.com/common/v2.0`, and the ID token names the directory they
+are in as its issuer: a company's, or the one that all personal accounts share.
+`MicrosoftSignIn` (`beats/auth/microsoft.py`) is an OpenID Connect provider but for that.
+
+- **The issuer a token may name is made from its own `tid`**, which has to be a GUID, and
+  the key that signed it has to be one published for that issuer. Microsoft publishes the
+  keys of personal accounts apart, so none of them signs for a company.
+- **The person is kept under that filled-in issuer and their `sub`**, which Microsoft gives
+  nobody else and each app differently. So another app registered in place of this one
+  knows nobody.
+- **Its address is confirmed by a code.** Whoever runs a directory writes any address into
+  it, and Microsoft says never to go by one. It doesn't say whether it checked it, and the
+  page says that.
+- **An account in any directory but the personal one is a company's or a school's**, and is
+  said to be.
+- A deployment for one company configures `https://login.microsoftonline.com/<its id>/v2.0`
+  instead, and lets nobody else in.
+- **It isn't asked for the person again when they confirm it's them**, though it offers to
+  (`prompt=login`; decided 2026-12-16). Whoever sits at the browser can take that out of
+  the address, and the claim that would show it (`auth_time`) is not to be had by an app
+  that personal accounts may use. Nor would it guard anything: they could sign out, and in
+  again with one click, for the same fresh sign-in.
+
 ### GitHub, which gives no ID token
 
 It speaks OAuth alone, so `GitHubSignIn` (`beats/auth/github.py`) stands in for the
@@ -611,7 +637,7 @@ provider that everyone else is (`beats/auth/oidc.py`), known by its issuer,
 - **Its app is not the one that reads commits** (Settings, *GitHub commits*), whose access to
   repositories would come along. This one reads addresses and nothing else. Connecting
   commits signs nobody in, and signing in connects nothing.
-- It refuses with a 200, and somebody who has no confirmed address there is told to confirm
+- GitHub refuses a code with a 200, and somebody who has no confirmed address there is told to confirm
   it first.
 
 ## The ways into an account

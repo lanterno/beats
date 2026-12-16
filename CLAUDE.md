@@ -104,7 +104,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2737 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2756 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -139,7 +139,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2737 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2756 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -496,6 +496,8 @@ link this to the one they have ([docs/account-controls.md](docs/account-controls
 
 - `src/beats/auth/oidc.py` — discovery, the code exchange, and every ID-token check
   (asymmetric signature, `iss`, `aud`/`azp`, `exp`, `iat`, nonce).
+- `src/beats/auth/microsoft.py` — Microsoft, whose issuer is a template filled in with the
+  directory each token names.
 - `src/beats/auth/github.py` — GitHub, which gives no ID token and is asked who it is
   instead. Not the commit integration (`domain/github.py`), which has an app of its own.
 - `src/beats/auth/sso_accounts.py` — whose an identity is, an account made for it, linking it. Identities are keyed on
@@ -505,7 +507,8 @@ link this to the one they have ([docs/account-controls.md](docs/account-controls
   `account.py`, behind a session. A link must finish in the session that started it.
 - `src/beats/api/routers/sso_sign_ups.py` — the answers to that question.
 - `src/beats/test_sso.py`, `TestSSOAPI` and `src/test_api_sso_sign_ups.py` — against `src/fake_idp.py`, a scripted
-  provider with real RS256 keys; `src/beats/test_github_sign_in.py` against `src/fake_github.py`.
+  provider with real RS256 keys; so is `src/beats/test_microsoft_sign_in.py`, and
+  `src/beats/test_github_sign_in.py` is against `src/fake_github.py`.
 
 ### Google Cloud — lifepete.com
 
