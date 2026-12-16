@@ -78,9 +78,11 @@ from beats.infrastructure.migrations import (
     date_mcp_tokens,
     date_pairing_codes,
     drop_erased_invitees_invites,
+    forget_erased_invitees,
     mark_connected_assignments,
     mark_entered_adjustments,
     migrate_project_kinds,
+    respell_invited_addresses,
     unname_invented_addresses,
 )
 from beats.infrastructure.plan_migration import move_sunday_plans_to_monday
@@ -224,6 +226,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # Erasure kept an accepted invitation's address; it now deletes the
     # invitation, and this deletes the ones it kept before.
     await drop_erased_invitees_invites(Database.get_db())
+    # And what nobody took, with the audit log's lines on inviting them, still named
+    # the address, and those on their asking to join the account. Found by the address
+    # in its normal form, which an invitation did not always keep.
+    await respell_invited_addresses(Database.get_db())
+    await forget_erased_invitees(Database.get_db())
     # A balance adjustment now says who entered it, and the employer's write
     # never replaces the member's own; read the employer's out of the audit
     # log and write the rest down as the member's.

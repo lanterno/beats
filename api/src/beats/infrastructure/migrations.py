@@ -16,8 +16,11 @@ dates, so their TTL index can remove them. `mark_entered_adjustments` gives
 every balance adjustment written before `entered_by` existed one, read out of
 the audit log. `date_mcp_tokens` gives every assistant token made before
 lifetimes existed the default one. `unname_invented_addresses` takes the
-provider's name out of the addresses invented for the accounts one made. The
-reasoning for each is on its function, at the end of the module.
+provider's name out of the addresses invented for the accounts one made.
+`respell_invited_addresses` writes the addresses invitations name in their normal
+form. `forget_erased_invitees` takes accounts erased before erasure did so out of
+the invitations nobody took and the audit log. The reasoning for each is on its
+function, at the end of the module.
 
 The first pass, `migrate_project_kinds`:
 
@@ -110,7 +113,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from beats.domain.addresses import INVENTED_DOMAIN, invented_address
+from beats.domain.addresses import INVENTED_DOMAIN, invented_address, normal_form
 from beats.domain.models import (
     MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     Contract,
@@ -121,6 +124,7 @@ from beats.domain.models import (
     ScheduleType,
 )
 from beats.domain.utils import normalize_tz
+from beats.infrastructure.erased_names import forget_invited, unname_in_audit
 
 logger = logging.getLogger(__name__)
 
@@ -613,6 +617,78 @@ async def drop_erased_invitees_invites(db: AsyncDatabase) -> int:
     if result.deleted_count:
         logger.info("invitations: %d accepted by an erased account deleted", result.deleted_count)
     return result.deleted_count
+
+
+async def respell_invited_addresses(db: AsyncDatabase) -> int:
+    """Write the addresses invitations name in the normal form, where they are compared.
+
+    Until 2026-12-16 an invitation kept the address in lower case and no more, so one
+    with a domain in other letters than ASCII is neither offered to whose it is nor
+    found when they are erased. Idempotent: what is in its normal form is left alone.
+    """
+    changed = 0
+    for collection, key in ((db.org_invites, "email"), (db.org_audit, "details.email")):
+        for address in await collection.distinct(key, {key: re.compile(r"[^\x00-\x7F]")}):
+            plain = normal_form(address)
+            if plain != address:
+                result = await collection.update_many({key: address}, {"$set": {key: plain}})
+                changed += result.modified_count
+    if changed:
+        logger.info("invitations: %d addresses written in their normal form", changed)
+    return changed
+
+
+async def _carried_addresses(db: AsyncDatabase) -> set[str]:
+    """Every address an account has, or had taken off it lately."""
+    carried = set(await db.former_addresses.distinct("address"))
+    async for account in db.users.find({}, {"email": 1, "emails.address": 1}):
+        carried.add(normal_form(account.get("email") or ""))
+        carried.update(proved["address"] for proved in account.get("emails") or [])
+    return carried
+
+
+async def forget_erased_invitees(db: AsyncDatabase) -> int:
+    """Take accounts erased before erasure did so out of the invitations and the log.
+
+    An invitation they never took and the log's line on any named the address, and
+    outlived the account. Which address it was is on the membership the erasure left,
+    under its tombstone. Only what is from before the erasure: who is invited at that
+    address after it may be them with a new account. And only where no account has the
+    address now, as erasure asks. Idempotent, as the pass above.
+
+    The line that one asked to join kept the account's id where they never did.
+    """
+    changed = 0
+    erasures = await db.org_audit.find({"event": "account.erased"}).to_list(length=None)
+    carried = await _carried_addresses(db) if erasures else set()
+    for erased in erasures:
+        membership = (erased.get("subject_user_id") or "").removeprefix("erased:")
+        if not ObjectId.is_valid(membership):
+            continue
+        left = await db.org_members.find_one({"_id": ObjectId(membership)}, {"email": 1})
+        if left is None or not left.get("email"):
+            continue
+        address = normal_form(left["email"])
+        if address not in carried:
+            changed += sum(
+                await forget_invited(
+                    db,
+                    [address],
+                    organisation_id=erased["organisation_id"],
+                    before=erased["at"],
+                )
+            )
+    for asked in await db.org_audit.distinct("subject_user_id", {"event": "member.requested"}):
+        if (
+            ObjectId.is_valid(asked)
+            and await db.users.find_one({"_id": ObjectId(asked)}, {"_id": 1}) is None
+        ):
+            changed += await unname_in_audit(db, asked)
+    if changed:
+        logger.info(
+            "erased accounts: an address or id taken out of %d invitations and log lines", changed
+        )
+    return changed
 
 
 @dataclass

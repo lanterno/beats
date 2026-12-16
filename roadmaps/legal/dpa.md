@@ -187,8 +187,11 @@ and it narrows the controller's risk.
   entries naming them survive under a tombstone id that no account has,
   with the roster's name, email and role. Nothing else of the member's
   account does: the notes on those absences and adjustments, their absence
-  and join requests, the invitation they accepted, with the address it
-  named, and their place in teams go with it. What survives
+  and join requests, the invitations to an address of theirs, accepted or
+  not, and their place in teams go with it, and the audit log's line on
+  such an invitation no longer names the address. Where another account has
+  the same address and it may be that one's, an invitation never accepted
+  stays, and so does the address in the log. What survives
   goes row by row as each passes the retention period above, when the
   operator runs the retention purge — the name, email and contract with
   the last row — or all at once when the organisation is deleted (below)

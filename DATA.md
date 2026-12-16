@@ -212,7 +212,9 @@ None of these is scoped by `user_id` (docs/organisations.md):
   read), `email` or null for a link, `role`, `requires_approval`, `created_by`,
   `created_at`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at`. The API sends
   no email for them: the inviter passes the token on, and the invitee finds it at sign-in by
-  the address on their account, which where mail is sent they must have proved.
+  the address on their account, which where mail is sent they must have proved. Deleted with
+  the account that accepted it; one nobody took, with the account whose address it names,
+  unless another account has that address too and it may be theirs.
 - **Join requests** (`org_join_requests`): who used a link with an approval step —
   `organisation_id`, `user_id`, `invite_id`, `name`, `email`, `email_proved`,
   `requested_at`, `decided_at`, `decision`, `decided_by`.
@@ -239,7 +241,9 @@ None of these is scoped by `user_id` (docs/organisations.md):
   `subject_user_id`, `project_id`, `details` — every membership, role, invite, request,
   project, assignment and connection event, every managed contract, absence request,
   timesheet step, entered time, team, merge, closing and retention purge, and an
-  erasure. Read by the organisation's owners and admins.
+  erasure. The `details` of an invitation hold the address it names, which goes when the
+  account with that address is erased, on the same condition as an invitation nobody took.
+  Read by the organisation's owners and admins.
 
 ### Intelligence and coach
 

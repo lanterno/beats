@@ -26,7 +26,9 @@ from beats.infrastructure.migrations import (
     clear_personal_goal_on_day_jobs,
     date_pairing_codes,
     drop_erased_invitees_invites,
+    forget_erased_invitees,
     migrate_project_kinds,
+    respell_invited_addresses,
     unname_invented_addresses,
 )
 from beats.infrastructure.project_repositories import MongoProjectRepository
@@ -642,6 +644,99 @@ class TestDropErasedInviteesInvites:
         for oid in (kept, waiting, link):
             assert mongo.org_invites.find_one({"_id": oid}) is not None
         assert await drop_erased_invitees_invites(db) == 0
+
+
+class TestForgetErasedInvitees:
+    """The audit log's line on an invitation named the address after its account was
+    erased. Erasure clears it now; this clears the ones from before."""
+
+    @pytest.fixture(autouse=True)
+    def _fresh(self, mongo):
+        for name in ("org_members", "org_audit", "org_invites", "users"):
+            mongo[name].delete_many({})
+
+    @staticmethod
+    def _invited(mongo, at: str, email: str, org: str = "org") -> ObjectId:
+        details = {"email": email, "role": "member", "link": False}
+        doc = {"organisation_id": org, "event": "member.invited", "at": at, "details": details}
+        return mongo.org_audit.insert_one(doc).inserted_id
+
+    async def test_only_the_lines_from_before_the_erasure_lose_the_address(self, db, mongo):
+        member = mongo.org_members.insert_one(
+            {"organisation_id": "org", "email": "Ana@example.com"}
+        ).inserted_id
+        before, after = "2026-11-01T09:00:00+00:00", "2026-12-01T09:00:00+00:00"
+        invited = self._invited(mongo, before, "ana@example.com")
+        elsewhere = self._invited(mongo, before, "ana@example.com", org="another")
+        mongo.org_audit.insert_one(
+            {
+                "organisation_id": "org",
+                "event": "account.erased",
+                "at": "2026-11-20T09:00:00+00:00",
+                "subject_user_id": f"erased:{member}",
+            }
+        )
+        # Them with a new account, or somebody who has the address now.
+        again = self._invited(mongo, after, "ana@example.com")
+        other = self._invited(mongo, before, "bob@example.com")
+
+        for token, at in (("old", before), ("new", after)):
+            mongo.org_invites.insert_one(
+                {
+                    "organisation_id": "org",
+                    "token": token,
+                    "email": "ana@example.com",
+                    "created_at": at,
+                    "accepted_at": None,
+                }
+            )
+
+        assert await forget_erased_invitees(db) == 2
+        assert mongo.org_invites.distinct("token") == ["new"]
+        kept = {doc["_id"]: doc.get("details") for doc in mongo.org_audit.find()}
+        assert kept[invited] == {"role": "member", "link": False}
+        for oid in (elsewhere, again, other):
+            assert "email" in kept[oid]
+        assert await forget_erased_invitees(db) == 0
+
+    async def test_an_address_an_account_has_now_is_left(self, db, mongo):
+        mongo.users.insert_one({"email": "ANA@example.com"})
+        member = mongo.org_members.insert_one(
+            {"organisation_id": "org", "email": "ana@example.com"}
+        ).inserted_id
+        self._invited(mongo, "2026-11-01T09:00:00+00:00", "ana@example.com")
+        mongo.org_audit.insert_one(
+            {
+                "organisation_id": "org",
+                "event": "account.erased",
+                "at": "2026-11-20T09:00:00+00:00",
+                "subject_user_id": f"erased:{member}",
+            }
+        )
+        assert await forget_erased_invitees(db) == 0
+
+    async def test_who_asked_to_join_and_has_no_account_is_not_named(self, db, mongo):
+        gone, here = str(ObjectId()), str(mongo.users.insert_one({}).inserted_id)
+        for person in (gone, here):
+            mongo.org_audit.insert_one(
+                {"event": "member.requested", "actor_user_id": person, "subject_user_id": person}
+            )
+        mongo.org_audit.insert_one({"event": "request.rejected", "subject_user_id": gone})
+
+        assert await forget_erased_invitees(db) == 3
+        assert mongo.org_audit.distinct("subject_user_id") == sorted(["erased", here])
+        assert mongo.org_audit.distinct("actor_user_id") == sorted(["erased", here])
+        assert await forget_erased_invitees(db) == 0
+
+    async def test_an_invitation_from_before_the_normal_form_gets_it(self, db, mongo):
+        old, new = "ana@m\u00fcnchen.example", "ana@xn--mnchen-3ya.example"
+        invite = mongo.org_invites.insert_one({"token": "t", "email": old}).inserted_id
+        line = self._invited(mongo, "2026-11-01T09:00:00+00:00", old)
+
+        assert await respell_invited_addresses(db) == 2
+        assert mongo.org_invites.find_one({"_id": invite})["email"] == new
+        assert mongo.org_audit.find_one({"_id": line})["details"]["email"] == new
+        assert await respell_invited_addresses(db) == 0
 
 
 class TestMarkEnteredAdjustments:

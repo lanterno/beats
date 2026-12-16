@@ -96,7 +96,8 @@ src/beats/
 │   │                    gets BSON dates, or goes if expired; a balance adjustment gets
 │   │                    `entered_by`, the employer's read off the audit log; an assistant
 │   │                    token made before lifetimes gets the default one; the address
-│   │                    invented for an account a provider made stops naming the provider
+│   │                    invented for an account a provider made stops naming the provider;
+│   │                    an organisation's audit log stops naming who was erased
 │   ├── plan_migration.py Startup pass: weekly plans stored under a Sunday move to their Monday
 │   ├── organisations.py MongoOrganisationStore — the organisation's own collections, scoped by organisation, never by user_id
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
@@ -110,6 +111,7 @@ src/beats/
 │   ├── sso_sign_ups.py  MongoProviderSignUps — those questions, each under its ticket's hash
 │   ├── addresses.py     MongoAddresses — the addresses an account has proved: added, made the main one or removed, each one write
 │   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
+│   ├── erased_names.py  Somebody erased taken out of the invitations nobody took and the audit log, for the erasure and the startup pass, which must not import it
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
 │   ├── repositories.py  MongoStore, the serializers and the one-model repositories
 │   ├── project_repositories.py Beats, projects and the approved month's lock; MongoProjectRepository merges a member's assignments in
@@ -138,7 +140,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Ninety-four test files cover different layers; the full run takes about 40
+Ninety-five test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -159,7 +161,8 @@ suite.
 - **`src/test_status_page.py`** — the public status file: a failed write leaving the old file, the generation conflict and a post made between the review and the act, a file that cannot be read refused and a bucket that does not answer said, the commands.
 - **`src/beats/test_platform_controls.py`**, **`test_signup_networks.py`**, **`test_operator_health.py`**, **`test_operator_releases.py`** — the pure halves: what control documents mean and the cache's safety, address truncation and the day's key, Monitoring's answers read side by side, the instances counted per revision, and the health cache; release sources merged, read side by side and failing alone, one live build, and the held build to re-run.
 - **`src/test_organisations.py`** — the organisations contract (docs/organisations.md), same harness: the lifecycle, an organisation's project on a member's own routes, the record and the member's view of it, and the wall (`TestOrganisationWall`).
-- **`src/test_organisations_projects.py`** — an organisation's projects over their life: connecting from a day, merging, leaving and removal with the archive, erasure, and what a backup carries.
+- **`src/test_organisations_projects.py`** — an organisation's projects over their life: connecting from a day, merging, leaving and removal with the archive, and what a backup carries.
+- **`src/test_organisations_erasure.py`** — an account erased: what an organisation's record keeps under a tombstone, what goes, and whose an address in an invitation or the audit log is.
 - **`src/test_organisations_closing.py`** — closing and deleting an organisation (#347), the retention purge, and the project index's plan.
 - **`src/test_employment.py`** — employment (stages 3–4): managed contracts and the member's refused writes, absence requests end to end, timesheets (submit, approve-and-freeze, the lock on every write path, changes requested, reopen, the running-timer refusal), teams with manager scope, the viewer, the compliance CSV's breaks, the audit read and admin-entered time.
 - **`src/test_employment_audit.py`** — the member's own audit read (`/audit/me`): only entries about the caller, no ids, details through `MEMBER_AUDIT_DETAILS`, former members included.

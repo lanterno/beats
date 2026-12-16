@@ -7,7 +7,9 @@ Same harness as test_api.py (conftest.py), and every person in a test is minted 
 
 import asyncio
 import os
+from datetime import UTC, datetime, timedelta
 
+import pytest
 from bson import ObjectId
 
 from organisation_helpers import (
@@ -165,6 +167,152 @@ class TestErasure:
 
         assert db.org_invites.count_documents({"email": email}) == 0
         assert db.org_invites.find_one({"_id": ObjectId(waiting["id"])}) is not None
+
+    def test_an_address_of_theirs_is_in_no_invitation_and_no_log(self, client, auth_headers):
+        """An invitation never taken named the address for good, from an organisation
+        they may never have joined, and so did the audit log's line on each one."""
+        joined = _create_org(client, auth_headers)
+        never = _create_org(client, auth_headers, name="Never joined")
+        member = _new_user()
+        email = _me(client, member)["email"]
+        member_id = _member_of(client, auth_headers, joined["id"], member)
+        gone = f"old-{member_id}@example.com"
+        proved = f"work-{member_id}@example.com"
+        db = _db()
+        db.users.update_one(
+            {"_id": ObjectId(member_id)},
+            {"$set": {"emails": [{"address": proved, "proved_at": "2026-12-01T00:00:00Z"}]}},
+        )
+        day = datetime.now(UTC) - timedelta(days=2)
+        db.former_addresses.insert_one(
+            {"user_id": member_id, "address": gone, "proved_at": day, "removed_at": day}
+        )
+        for address in (email, proved, gone, "someone-else@example.com"):
+            _invite(client, auth_headers, never["id"], email=address)
+        link = _invite(client, auth_headers, never["id"])
+
+        report = _erase(member_id)
+
+        assert report.deleted["org_invites"] == 4
+        for address in (email, proved, gone):
+            assert db.org_invites.count_documents({"email": address}) == 0
+            assert db.org_audit.count_documents({"details.email": address}) == 0
+        left = {i.get("email") for i in db.org_invites.find({"organisation_id": never["id"]})}
+        assert left == {"someone-else@example.com", None}
+        assert db.org_invites.find_one({"_id": ObjectId(link["id"])}) is not None
+        # That somebody was invited stays in the log, and as what.
+        lines = list(db.org_audit.find({"organisation_id": never["id"], "event": "member.invited"}))
+        assert len(lines) == 5
+        assert all(line["details"]["role"] == "member" for line in lines)
+        named = [line["details"]["email"] for line in lines if line["details"].get("email")]
+        assert named == ["someone-else@example.com"]
+
+    def test_an_invitation_that_may_be_anothers_stays(self, client, auth_headers):
+        """An address two accounts typed says of neither that it is theirs, and one
+        that another has proved is not this one's, however it got there."""
+        org = _create_org(client, auth_headers)
+        member, other, holder = _new_user(), _new_user(), _new_user()
+        member_id = _seeded_id(member)
+        db = _db()
+        typed = _me(client, member)["email"]
+        db.users.update_one(
+            {"_id": ObjectId(_seeded_id(other))}, {"$set": {"email": typed.upper()}}
+        )
+        moved = f"moved-{member_id}@example.com"
+        day = datetime.now(UTC) - timedelta(days=2)
+        db.former_addresses.insert_one(
+            {"user_id": member_id, "address": moved, "proved_at": day, "removed_at": day}
+        )
+        db.users.update_one(
+            {"_id": ObjectId(_seeded_id(holder))},
+            {"$set": {"emails": [{"address": moved, "proved_at": "2026-12-01T00:00:00Z"}]}},
+        )
+        for address in (typed, moved):
+            _invite(client, auth_headers, org["id"], email=address)
+
+        _erase(member_id)
+
+        for address in (typed, moved):
+            assert db.org_invites.count_documents({"email": address}) == 1
+            assert db.org_audit.count_documents({"details.email": address}) == 1
+
+    def test_nor_does_it_go_where_the_erased_one_was_a_member(self, client, auth_headers):
+        org = _create_org(client, auth_headers)
+        member, holder = _new_user(), _new_user()
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        email = _me(client, member)["email"]
+        db = _db()
+        db.org_invites.delete_many({"accepted_by": member_id})
+        db.users.update_one(
+            {"_id": ObjectId(_seeded_id(holder))},
+            {"$set": {"emails": [{"address": email, "proved_at": "2026-12-01T00:00:00Z"}]}},
+        )
+        _invite(client, auth_headers, org["id"], email=email)
+        named = db.org_audit.count_documents({"details.email": email})
+
+        _erase(member_id)
+
+        assert db.org_invites.count_documents({"email": email}) == 1
+        assert db.org_audit.count_documents({"details.email": email}) == named > 0
+
+    def test_an_address_only_the_organisation_still_had_goes_after_a_crash(
+        self, client, auth_headers, monkeypatch
+    ):
+        """It knew them by the address they joined with, which has left the account. The
+        run that finishes the job finds no membership under the account's id."""
+        from beats.infrastructure import erasure
+
+        org = _create_org(client, auth_headers)
+        member = _new_user()
+        email = _me(client, member)["email"]
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        db = _db()
+        db.users.update_one(
+            {"_id": ObjectId(member_id)}, {"$set": {"email": f"new-{member_id}@example.com"}}
+        )
+        db.org_audit.insert_one(
+            {
+                "organisation_id": org["id"],
+                "event": "member.invited",
+                "at": "2026-12-01T00:00:00+00:00",
+                "details": {"email": email},
+            }
+        )
+
+        # Asked twice, and nobody took the second.
+        _invite(client, auth_headers, org["id"], email=email)
+
+        async def dies(*args, **kwargs):
+            raise RuntimeError("the job died")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(erasure, "record_org_audit", dies)
+            with pytest.raises(RuntimeError, match="the job died"):
+                _erase(member_id)
+        _erase(member_id)
+
+        assert db.org_members.count_documents({"email": email, "left_reason": "erased"}) == 1
+        assert db.org_invites.count_documents({"email": email}) == 0
+        assert db.org_audit.count_documents({"details.email": email}) == 0
+
+    def test_who_asked_to_join_and_never_did_is_not_in_the_log(self, client, auth_headers):
+        org = _create_org(client, auth_headers)
+        person = _new_user()
+        person_id = _seeded_id(person)
+        link = _invite(client, auth_headers, org["id"], requires_approval=True)
+        asked = client.post(
+            "/api/organisations/join", headers={**person, "X-Invite-Token": link["token"]}
+        )
+        assert asked.json()["status"] == "pending", asked.text
+        db = _db()
+        line = db.org_audit.find_one({"event": "member.requested", "subject_user_id": person_id})
+        assert line is not None
+
+        _erase(person_id)
+
+        line = db.org_audit.find_one({"_id": line["_id"]})
+        assert (line["actor_user_id"], line["subject_user_id"]) == ("erased", "erased")
+        assert db.org_join_requests.count_documents({"organisation_id": org["id"]}) == 0
 
     def test_a_deciders_erasure_leaves_no_raw_id_anywhere(self, client, auth_headers):
         """The module promises every column in the organisation naming the

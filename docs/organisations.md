@@ -83,7 +83,13 @@ first, then the model was built on them.
    `erased:<membership id>`, one per organisation, so the record still groups
    one former member's rows and nothing in the system can be scoped to them.
    Tags, absence notes, what the person's assistants noted or asked for, the
-   personal goal and local repo paths go with the account
+   personal goal and local repo paths go with the account. So do the invitation
+   they took, and any that nobody took to an address of theirs, from any
+   organisation; the audit log's line on each stays, without the address. Where
+   another account has that address too and it may be that one's, the invitation
+   nobody took stays, and the address stays in the log. An organisation they
+   asked to join and never did has no membership to name a tombstone after: its
+   log says `erased` where it said who
    (`infrastructure/erasure.py`, `scripts/erase_account.py`). This is why
    "this row is an organisation's record" is a **property of the row**
    (`organisation_id` on the beat and the absence) and not a join through a

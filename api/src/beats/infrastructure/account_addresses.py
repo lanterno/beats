@@ -4,13 +4,16 @@ Two can carry one address: as a label that each of them typed, or spelled with
 other capitals. So a mail from an address finds all of them, and says which one
 has proved it, if any. An account it was taken off in the last 30 days is found too:
 a stranger may have done that, and its owner writes in from it. The one place this is
-asked, for the lookup, the typed confirmation (`operator/commands.py`) and the two
-scripts in `api/scripts/`.
+asked, for the lookup, the typed confirmation (`operator/commands.py`), the two
+scripts in `api/scripts/`, and an erasure, which clears what is said of an address
+only where it is nobody else's.
 """
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
+from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.domain.addresses import KEPT_AFTER, normal_form
@@ -57,6 +60,26 @@ async def addresses_of(db: AsyncDatabase, account: dict[str, Any]) -> list[Accou
         (one for one in gone.values() if one.address not in on_it),
         key=lambda one: str(one.removed_at),
     )
+
+
+async def theirs_alone(
+    db: AsyncDatabase, user_id: str, also: Iterable[str] = ()
+) -> tuple[set[str], set[str]]:
+    """The account's addresses that no other account carries, those it proved and lately
+    took off included, and the same of `also`, which somebody else knew it by. One it has
+    proved is its own, whoever else typed it."""
+    account = (
+        await db.users.find_one({"_id": ObjectId(user_id)}) if ObjectId.is_valid(user_id) else None
+    )
+    on_it = await addresses_of(db, account) if account else []
+    proved = {one.address for one in on_it if one.proved_at and not one.removed_at}
+    asked = {one.address for one in on_it if one.proved_at or not one.removed_at}
+    known_by = {normal_form(address) for address in also} - {""}
+    alone = set(proved)
+    for address in (asked | known_by) - proved:
+        if all(match.id == user_id for match in await find_accounts(db, address)):
+            alone.add(address)
+    return asked & alone, known_by & alone
 
 
 async def find_accounts(db: AsyncDatabase, address: str) -> list[AccountMatch]:

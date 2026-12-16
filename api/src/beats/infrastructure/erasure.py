@@ -31,6 +31,10 @@ What survives, and in what shape:
 - **The membership**: the name and address the organisation knew the person
   by stay, as the employer's record; the membership ends with reason
   `erased`.
+- **An invitation** they took goes, and one nobody took to an address of theirs,
+  whichever organisation made it. The audit log's line on each stays and no longer
+  says the address. Where another account has that address too, the invitation
+  nobody took stays, and so does the address in the log.
 - **The audit log**, and every other column in the organisation that names
   the person — who created it, who made an invite, who assigned, who decided
   a request, who entered a session or a balance adjustment for a member
@@ -41,7 +45,9 @@ What survives, and in what shape:
 A session this person entered for a member who has since moved it to a
 personal project is the exception the tombstone cannot cover: it carries no
 stamp, so no organisation's stone fits it. Its `entered_by` becomes the
-literal `erased`, which is all there is left to say about who typed it.
+literal `erased`, which is all there is left to say about who typed it. So
+does their id in the audit log of an organisation they asked to join and never
+did, which has no membership to name a stone after.
 
 Everything else keyed to the user — personal projects and their beats, flow
 windows, biometrics, the coach and its memory, clients and billing, devices,
@@ -68,6 +74,8 @@ from beats.domain.models_organisations import Organisation, OrgAssignment
 from beats.domain.organisation_record import organisation_zone
 from beats.domain.retention import effective_retention_years, retention_cutoff
 from beats.domain.utils import normalize_tz
+from beats.infrastructure.account_addresses import theirs_alone
+from beats.infrastructure.erased_names import forget_invited, unname_in_audit
 from beats.infrastructure.operator_store import MongoErasureRequests
 from beats.infrastructure.organisation_records import MongoOrganisationRecords
 from beats.infrastructure.organisations import record_org_audit
@@ -156,14 +164,46 @@ async def _stop_running(
         )
 
 
+async def _forget_invitations(
+    db: AsyncDatabase, user_id: str, memberships: list[dict[str, Any]]
+) -> int:
+    """Delete the invitations to this person and take their addresses out of the audit
+    log's line on each. The line itself stays.
+
+    An accepted invitation holds the address it was sent to, and so does one they never
+    took, from an organisation they may never have joined. No purge reaches either.
+    Clearing the address instead would make it an invite link anyone could use.
+
+    An address another account has too is left in the log, and in an invitation nobody
+    took, for it may be that one's. In
+    an organisation they were in, the address it knew them by counts as well, though it
+    has since left the account.
+    """
+    deleted = 0
+    for membership in memberships:
+        organisation_id = membership["organisation_id"]
+        taken = await db.org_invites.distinct(
+            "email", {"organisation_id": organisation_id, "accepted_by": user_id}
+        )
+        _, known_by = await theirs_alone(
+            db, user_id, also=[membership.get("email") or "", *filter(None, taken)]
+        )
+        invitations, _ = await forget_invited(db, known_by, organisation_id=organisation_id)
+        deleted += invitations
+    addresses, _ = await theirs_alone(db, user_id)
+    invitations, _ = await forget_invited(db, addresses)
+    accepted = await db.org_invites.delete_many({"accepted_by": user_id})
+    return deleted + invitations + accepted.deleted_count
+
+
 async def erase_account(
     db: AsyncDatabase, user_id: str, *, actor_kind: ActorKind = "system"
 ) -> ErasureReport:
     """Erase one account, keeping each organisation's working-time record.
 
-    Not reversible. The organisation rows are rewritten first, so a crash
-    midway leaves the record kept and the rest still to delete, never the
-    reverse.
+    Not reversible. The organisation rows are rewritten before the account's are
+    deleted, so a crash midway leaves the record kept and the rest still to
+    delete, never the reverse.
     """
     now = datetime.now(UTC).isoformat()
     retained: dict[str, int] = {}
@@ -174,6 +214,10 @@ async def erase_account(
             retained[collection] = retained.get(collection, 0) + count
 
     memberships = await db.org_members.find({"user_id": user_id}).to_list(length=None)
+    # Before anything is rewritten: what says which addresses were theirs is the account,
+    # what it took off lately, and these memberships, and a run after a crash finds only
+    # what is still under its id.
+    invitations = await _forget_invitations(db, user_id, memberships)
     for membership in memberships:
         org_id: str = membership["organisation_id"]
         stone = tombstone(str(membership["_id"]))
@@ -321,19 +365,15 @@ async def erase_account(
 
     # Now everything else keyed to the user, in every collection there is.
     deleted: dict[str, int] = {}
+    if invitations:
+        deleted["org_invites"] = invitations
     for name in await db.list_collection_names():
         result = await db[name].delete_many({"user_id": user_id})
         if result.deleted_count:
             deleted[name] = result.deleted_count
-    # Join requests and invites name the person under other keys.
     requests = await db.org_join_requests.delete_many({"user_id": user_id})
     if requests.deleted_count:
         deleted["org_join_requests"] = deleted.get("org_join_requests", 0) + requests.deleted_count
-    # An accepted invitation still holds the address it was sent to, which no
-    # purge reaches. It goes: the membership already keeps the name and address
-    # the organisation knew the person by, until its purge. Clearing the
-    # address instead would make it an invite link anyone could use.
-    await db.org_invites.delete_many({"accepted_by": user_id})
     # A beat this person entered for a member who has since moved it to a
     # personal project carries no stamp, so no organisation's tombstone
     # fits it. It is nobody's record now, and the only thing left to say
@@ -342,6 +382,8 @@ async def erase_account(
     await db.balance_adjustments.update_many(
         {"entered_by": user_id}, {"$set": {"entered_by": "erased"}}
     )
+    # Nor does one fit the log of an organisation they asked to join and never did.
+    await unname_in_audit(db, user_id)
     user: dict[str, Any] | None = None
     if ObjectId.is_valid(user_id):
         user = await db.users.find_one_and_delete({"_id": ObjectId(user_id)})
