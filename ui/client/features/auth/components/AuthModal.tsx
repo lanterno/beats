@@ -4,34 +4,49 @@ import {
 	startRegistration,
 } from "@simplewebauthn/browser";
 import { KeyRound, X } from "lucide-react";
-import { type SyntheticEvent, useEffect, useState } from "react";
+import { type SyntheticEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, describeError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import { BrandMark, Button } from "@/shared/ui";
 import {
+	confirmSignUp,
 	getCurrentUser,
 	getLoginOptions,
 	getSsoProviders,
+	type RegisterStartResponse,
 	registerStart,
 	type SSOProvider,
+	signUpOptions,
 	startSsoSignIn,
 	verifyLogin,
 	verifyRegistration,
 } from "../api/authApi";
 import { deviceName } from "../lib/deviceName";
+import { forgetSignUp, keepSignUp, type SignUpWaiting, signUpWaiting } from "../lib/signUpWaiting";
 import { rememberOwnPasskey } from "../lib/told";
 import { setSessionToken, setUser } from "../stores/authStore";
+import { CodeEntry } from "./CodeEntry";
 
-type AuthMode = "register-email" | "register-passkey" | "login";
+type AuthMode = "register-email" | "register-code" | "register-passkey" | "login";
 
 const HEADLINE: Record<AuthMode, string> = {
 	"register-email": "Create your account",
+	"register-code": "Confirm your email",
 	"register-passkey": "Set up your passkey",
 	login: "Sign in with your passkey",
 };
 
 const NO_PASSKEYS_HERE =
 	"This browser can't use passkeys. To sign in with one, use a current Chrome, Firefox, Safari or Edge.";
+
+/** The address is somebody's account already, so what is left is to sign in to it. */
+const TO_SIGN_IN = ["ADDRESS_ON_ACCOUNT", "SIGN_UP_DONE"];
+
+/** The API said no, as against an answer that never came or a fault of its own. */
+const wasRefused = (err: unknown) => err instanceof ApiError && err.statusCode < 500;
+
+const hasCode = (err: unknown, codes: string[]) =>
+	err instanceof ApiError && err.code !== undefined && codes.includes(err.code);
 
 interface AuthModalProps {
 	open: boolean;
@@ -47,9 +62,12 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 
 	const [email, setEmail] = useState("");
 	const [displayName, setDisplayName] = useState("");
-	const [registrationOptions, setRegistrationOptions] = useState<Awaited<
-		ReturnType<typeof registerStart>
-	> | null>(null);
+	const [registrationOptions, setRegistrationOptions] = useState<RegisterStartResponse | null>(
+		null,
+	);
+	// A sign-up whose address is confirmed by a code, and then its options are asked
+	// for as the passkey is made; none where no mail is sent.
+	const [waiting, setWaiting] = useState<SignUpWaiting | null>(null);
 
 	const [providers, setProviders] = useState<SSOProvider[]>([]);
 
@@ -84,15 +102,20 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 		};
 	}, [open]);
 
+	/** Open at `at`; a sign-up goes on where this tab left one. */
+	const openAt = useCallback((at: "login" | "register-email") => {
+		const kept = at === "register-email" ? signUpWaiting() : null;
+		setWaiting(kept);
+		setMode(kept ? (kept.confirmed ? "register-passkey" : "register-code") : at);
+		setError(null);
+		setEmail(kept?.email ?? "");
+		setDisplayName(kept?.displayName ?? "");
+		setRegistrationOptions(null);
+	}, []);
+
 	useEffect(() => {
-		if (open) {
-			setMode(initialMode);
-			setError(null);
-			setEmail("");
-			setDisplayName("");
-			setRegistrationOptions(null);
-		}
-	}, [open, initialMode]);
+		if (open) openAt(initialMode);
+	}, [open, initialMode, openAt]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -109,38 +132,93 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 	// the session begin: it knows what the visitor came for, an invitation say,
 	// and a second navigation from here would take them away from it.
 	const signIn = (token: string) => {
+		forgetSignUp();
 		setSessionToken(token);
 		getCurrentUser()
 			.then((u) => setUser({ email: u.email, displayName: u.display_name }))
 			.catch(() => {});
 	};
 
-	const handleEmailSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
-		e.preventDefault();
+	const keepWaiting = (next: SignUpWaiting | null) => {
+		setWaiting(next);
+		if (next) keepSignUp(next);
+		else forgetSignUp();
+	};
+
+	/** Leave the sign-up begun for `to`, whose code and options go with it. */
+	const leaveSignUp = (to: "login" | "register-email") => {
+		setError(null);
+		keepWaiting(null);
+		setRegistrationOptions(null);
+		setMode(to);
+	};
+
+	/** Begin with the address typed, or begin again for another code to it. */
+	const startSignUp = async () => {
 		setError(null);
 		setIsProcessing(true);
 
 		try {
 			const result = await registerStart(email, displayName || undefined);
-			setRegistrationOptions(result);
+			if ("ticket" in result) {
+				const askedAt = Date.now();
+				keepWaiting({
+					ticket: result.ticket,
+					email,
+					displayName,
+					askedAt,
+					resendAt: askedAt + result.resend_in_seconds * 1000,
+					confirmed: false,
+				});
+				setMode("register-code");
+			} else {
+				keepWaiting(null);
+				setRegistrationOptions(result);
+				setMode("register-passkey");
+			}
+		} catch (err) {
+			setError(
+				waiting && !wasRefused(err)
+					? "The answer got lost. If another code comes, it won't work here: send one more."
+					: describeError(err, "Failed to start registration. Please try again."),
+			);
+		} finally {
+			setIsProcessing(false);
+		}
+	};
+
+	const handleEmailSubmit = (e: SyntheticEvent<HTMLFormElement>) => {
+		e.preventDefault();
+		void startSignUp();
+	};
+
+	const handleCode = async (code: string) => {
+		if (!waiting) return;
+		setError(null);
+		setIsProcessing(true);
+
+		try {
+			await confirmSignUp(waiting.ticket, code);
+			keepWaiting({ ...waiting, confirmed: true });
 			setMode("register-passkey");
 		} catch (err) {
-			setError(describeError(err, "Failed to start registration. Please try again."));
+			if (hasCode(err, TO_SIGN_IN)) leaveSignUp("login");
+			setError(describeError(err, "Couldn't check the code. Try again."));
 		} finally {
 			setIsProcessing(false);
 		}
 	};
 
 	const handleRegisterPasskey = async () => {
-		if (!registrationOptions) return;
+		if (!registrationOptions && !waiting) return;
 		setError(null);
 		setIsProcessing(true);
 		let sent = false;
 
 		try {
-			const credential = await startRegistration({
-				optionsJSON: registrationOptions.options,
-			});
+			const started = waiting ? await signUpOptions(waiting.ticket) : registrationOptions;
+			if (!started) return;
+			const credential = await startRegistration({ optionsJSON: started.options });
 
 			sent = true;
 			const result = await verifyRegistration(credential, deviceName());
@@ -159,18 +237,24 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 			// is empty here anyway).
 			if (err instanceof Error && err.name === "NotAllowedError") {
 				setError("Registration was cancelled or timed out.");
+			} else if (hasCode(err, TO_SIGN_IN)) {
+				leaveSignUp("login");
+				setError(describeError(err, "Registration failed. Please try again."));
+			} else if (hasCode(err, ["CODE_EXPIRED"])) {
+				leaveSignUp("register-email");
+				setError(describeError(err, "Registration failed. Please try again."));
 			} else if (sent) {
 				// Never these options twice. A device keeps one passkey for an
 				// account here, so a second would replace the first, which the API
-				// may have kept although its answer was lost.
-				setRegistrationOptions(null);
-				const refused = err instanceof ApiError && err.statusCode < 500;
-				setMode(refused ? "register-email" : "login");
-				setError(
-					refused
-						? describeError(err, "Registration failed. Please try again.")
-						: "The answer got lost, so your account may be there already. Try signing in with the passkey you just made.",
-				);
+				// may have kept although its answer was lost. With the address
+				// confirmed, the next try asks for options first, and hears if the
+				// account is there.
+				const refused = wasRefused(err);
+				if (!waiting) leaveSignUp(refused ? "register-email" : "login");
+				const lost = waiting
+					? "The answer got lost. Try again."
+					: "The answer got lost, so your account may be there already. Try signing in with the passkey you just made.";
+				setError(refused ? describeError(err, "Registration failed. Please try again.") : lost);
 			} else {
 				setError(describeError(err, "Registration failed. Please try again."));
 			}
@@ -212,10 +296,13 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 			<button
 				type="button"
 				aria-label="Close"
+				// "Close dialog" is the one to find.
+				aria-hidden="true"
 				tabIndex={-1}
 				disabled={isProcessing}
 				className="absolute inset-0 w-full bg-veil backdrop-blur-sm"
-				onClick={onClose}
+				// A stray click, on the way back from the mail say, leaves the code's box open.
+				onClick={mode === "register-code" ? undefined : onClose}
 			/>
 			<div className="relative w-full max-w-md mx-6 rounded-[1.75rem] bg-card p-8 shadow-card animate-in fade-in zoom-in-95 duration-200">
 				{/* Close button */}
@@ -251,7 +338,10 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 
 						{/* Error message */}
 						{error && (
-							<div className="mb-6 px-4 py-3 rounded-[1.125rem] bg-destructive/10 text-destructive-ink text-sm font-medium">
+							<div
+								role="alert"
+								className="mb-6 px-4 py-3 rounded-[1.125rem] bg-destructive/10 text-destructive-ink text-sm font-medium"
+							>
 								{error}
 							</div>
 						)}
@@ -295,6 +385,7 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 										value={displayName}
 										onChange={(e) => setDisplayName(e.target.value)}
 										placeholder="Your name"
+										maxLength={100}
 										className="w-full rounded-xl bg-secondary py-2.5 px-3 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-accent"
 									/>
 								</div>
@@ -307,6 +398,20 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 									{isProcessing ? "One moment..." : "Continue"}
 								</Button>
 							</form>
+						)}
+
+						{/* Register: the code sent to the address */}
+						{webAuthnSupported && mode === "register-code" && waiting && (
+							<CodeEntry
+								// Empty for each new code.
+								key={waiting.ticket}
+								sentTo={waiting.email}
+								resendAt={waiting.resendAt}
+								busy={isProcessing}
+								onCode={(code) => void handleCode(code)}
+								onResend={() => void startSignUp()}
+								onOtherAddress={() => leaveSignUp("register-email")}
+							/>
 						)}
 
 						{/* Register: passkey step */}
@@ -382,20 +487,17 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 									<button
 										type="button"
 										className="text-[12.5px] font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-										onClick={() => setMode("register-email")}
+										onClick={() => openAt("register-email")}
 										disabled={isProcessing}
 									>
 										Create an account
 									</button>
 								)}
-								{(mode === "register-email" || mode === "register-passkey") && (
+								{mode !== "login" && (
 									<button
 										type="button"
 										className="text-[12.5px] font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-										onClick={() => {
-											setMode("login");
-											setRegistrationOptions(null);
-										}}
+										onClick={() => leaveSignUp("login")}
 										disabled={isProcessing}
 									>
 										Already have a passkey? Sign in

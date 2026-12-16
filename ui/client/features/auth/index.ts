@@ -35,6 +35,7 @@ export { default as AuthModal } from "./components/AuthModal";
 export { useFreshSignIn } from "./components/useFreshSignIn";
 export { saidOf, useWayInActs } from "./components/useWayInActs";
 export { comeBackHere } from "./lib/comeBackHere";
+export { forgetSignUp, signUpWaiting } from "./lib/signUpWaiting";
 // What this browser has told the person of (`widgets/new-access`)
 export {
 	type AccessKind,

@@ -10,7 +10,7 @@ import {
 	Star,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { AuthModal } from "@/features/auth";
+import { AuthModal, signUpWaiting } from "@/features/auth";
 import { BrandMark, Button, Pete, SkyBackdrop } from "@/shared/ui";
 import "./HomePage.css";
 import { APP_NAME, ASSISTANT_NAME } from "@/shared/config";
@@ -1005,7 +1005,8 @@ function FooterCol({ title, links }: { title: string; links: { label: string; hr
 // ───────────────────── homepage root ─────────────────────
 
 export default function HomePage() {
-	const [authOpen, setAuthOpen] = useState(false);
+	// Open at once on a sign-up that waits for its code, or for its passkey.
+	const [authOpen, setAuthOpen] = useState(() => signUpWaiting() !== null);
 	const [authMode, setAuthMode] = useState<"login" | "register-email">("register-email");
 	useEffect(() => {
 		loadLandingAnalytics();

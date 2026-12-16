@@ -16,6 +16,13 @@ export interface RegisterStartResponse {
 	user_id: string;
 }
 
+/** A code went to the address, and nothing more is done until it is typed in. */
+export interface CodeSent {
+	/** What the code is checked against, and the sign-up goes on with. */
+	ticket: string;
+	resend_in_seconds: number;
+}
+
 export interface LoginOptions {
 	options: PublicKeyCredentialRequestOptionsJSON;
 }
@@ -128,8 +135,30 @@ async function authGet<T>(path: string): Promise<T> {
 	return response.json();
 }
 
-export function registerStart(email: string, displayName?: string): Promise<RegisterStartResponse> {
-	return authPost("/register/start", { email, display_name: displayName });
+/**
+ * Begin a sign-up: the passkey's options at once where no mail is sent, else a
+ * code to the address first. `can_confirm` says this app asks for that code.
+ */
+export function registerStart(
+	email: string,
+	displayName?: string,
+): Promise<RegisterStartResponse | CodeSent> {
+	return authPost("/register/start", { email, display_name: displayName, can_confirm: true });
+}
+
+/** The code, which the passkey's options come after. A wrong one costs one of five tries. */
+export function confirmSignUp(ticket: string, code: string): Promise<{ confirmed: boolean }> {
+	return authPost("/register/code", { ticket, code });
+}
+
+/**
+ * The passkey's options once the code was right, for right before the device is
+ * asked and for one passkey alone. They are all for one account, so the device
+ * puts a new passkey in the place of the last, and once the account is there the
+ * API refuses, which keeps the one it has on the device.
+ */
+export function signUpOptions(ticket: string): Promise<RegisterStartResponse> {
+	return authPost("/register/options", { ticket });
 }
 
 export function verifyRegistration(

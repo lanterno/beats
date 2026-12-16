@@ -74,11 +74,14 @@ describe("SsoCallback", () => {
 			token: "session",
 			created: false,
 		});
+		// A sign-up left at its code is over once they are in.
+		sessionStorage.setItem("beats.sign-up", "{}");
 		arriveWith("code=c1&state=s1");
 
 		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app", { replace: true }));
 		expect(completeSso).toHaveBeenCalledWith("c1", "s1");
 		expect(setSessionToken).toHaveBeenCalledWith("session");
+		expect(sessionStorage.getItem("beats.sign-up")).toBeNull();
 		// The code doesn't stay in the address bar or the history.
 		expect(window.location.search).toBe("");
 	});

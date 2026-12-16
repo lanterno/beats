@@ -21,6 +21,8 @@ vi.mock("@simplewebauthn/browser", () => ({
 
 vi.mock("../api/authApi", () => ({
 	registerStart: vi.fn(),
+	confirmSignUp: vi.fn(),
+	signUpOptions: vi.fn(),
 	verifyRegistration: vi.fn(),
 	getLoginOptions: vi.fn(),
 	verifyLogin: vi.fn(),
@@ -45,10 +47,12 @@ import {
 import { ApiError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import {
+	confirmSignUp,
 	getLoginOptions,
 	getSsoProviders,
 	listCredentials,
 	registerStart,
+	signUpOptions,
 	startSsoSignIn,
 	verifyLogin,
 	verifyRegistration,
@@ -68,6 +72,7 @@ function renderModal(props: Partial<React.ComponentProps<typeof AuthModal>> = {}
 
 afterEach(() => {
 	cleanup();
+	sessionStorage.clear();
 	vi.clearAllMocks();
 	(browserSupportsWebAuthn as ReturnType<typeof vi.fn>).mockReturnValue(true);
 });
@@ -378,6 +383,169 @@ describe("AuthModal", () => {
 					displayName: "Test",
 				});
 			});
+		});
+	});
+
+	describe("a sign-up whose address is confirmed by a code", () => {
+		const sent = (ticket: string) => ({ ticket, resend_in_seconds: 60 });
+		const options = { options: {} as never, user_id: "u1" };
+
+		async function untilCode() {
+			vi.mocked(registerStart).mockResolvedValueOnce(sent("t1"));
+			const utils = renderModal({ initialMode: "register-email" });
+			await userEvent.type(screen.getByLabelText("Email"), "new@example.com");
+			await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+			await screen.findByLabelText("Code");
+			return utils;
+		}
+
+		async function confirm(code = "4821 9035") {
+			await userEvent.type(screen.getByLabelText("Code"), code);
+			await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+		}
+
+		async function untilPasskey() {
+			vi.mocked(confirmSignUp).mockResolvedValueOnce({ confirmed: true });
+			const utils = await untilCode();
+			await confirm();
+			await screen.findByRole("button", { name: "Set Up Passkey" });
+			return utils;
+		}
+
+		it("asks for the code before the passkey", async () => {
+			await untilPasskey();
+			expect(confirmSignUp).toHaveBeenCalledWith("t1", "4821 9035");
+		});
+
+		it("says a code is wrong, and takes another", async () => {
+			await untilCode();
+			vi.mocked(confirmSignUp).mockRejectedValueOnce(
+				new ApiError(400, "That code is wrong.", "CODE_WRONG"),
+			);
+			await confirm("1111 1111");
+			expect(await screen.findByRole("alert")).toHaveTextContent("That code is wrong.");
+			expect(screen.getByLabelText("Code")).toBeInTheDocument();
+			// It says nothing of signing in.
+			await userEvent.click(screen.getByRole("button", { name: /Already have a passkey/ }));
+			expect(screen.queryByRole("alert")).toBeNull();
+		});
+
+		it("goes to signing in when the address is somebody's already", async () => {
+			await untilCode();
+			vi.mocked(confirmSignUp).mockRejectedValueOnce(
+				new ApiError(409, "There is an account with this address.", "ADDRESS_ON_ACCOUNT"),
+			);
+			await confirm();
+			expect(await screen.findByRole("button", { name: /Sign In with Passkey/ })).toBeVisible();
+			expect(screen.getByRole("alert")).toHaveTextContent("There is an account with this address.");
+		});
+
+		it("uses the newest code's ticket once another was sent", async () => {
+			await untilCode();
+			expect(screen.getByRole("button", { name: /Send another in/ })).toBeDisabled();
+			// The minute is over for a page that was reloaded after it.
+			const kept = JSON.parse(sessionStorage.getItem("beats.sign-up") ?? "");
+			sessionStorage.setItem("beats.sign-up", JSON.stringify({ ...kept, resendAt: 0 }));
+			cleanup();
+			renderModal({ initialMode: "register-email" });
+
+			vi.mocked(registerStart).mockResolvedValueOnce(sent("t2"));
+			await userEvent.type(screen.getByLabelText("Code"), "1111 1111");
+			await userEvent.click(screen.getByRole("button", { name: "Send another" }));
+			expect(registerStart).toHaveBeenLastCalledWith("new@example.com", undefined);
+			await screen.findByRole("button", { name: /Send another in/ });
+			vi.mocked(confirmSignUp).mockResolvedValueOnce({ confirmed: true });
+			await confirm();
+			expect(confirmSignUp).toHaveBeenCalledWith("t2", "4821 9035");
+		});
+
+		it("goes on after a reload, at the code and at the passkey", async () => {
+			await untilCode();
+			cleanup();
+			renderModal({ initialMode: "register-email" });
+			expect(screen.getByText("new@example.com")).toBeInTheDocument();
+
+			vi.mocked(confirmSignUp).mockResolvedValueOnce({ confirmed: true });
+			await confirm();
+			await screen.findByRole("button", { name: "Set Up Passkey" });
+			cleanup();
+			renderModal({ initialMode: "register-email" });
+			vi.mocked(signUpOptions).mockResolvedValueOnce(options);
+			vi.mocked(startRegistration).mockResolvedValueOnce({ id: "cred-2" } as never);
+			vi.mocked(verifyRegistration).mockResolvedValueOnce({ verified: true, token: "jwt-new" });
+			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
+			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith("jwt-new"));
+			expect(signUpOptions).toHaveBeenCalledWith("t1");
+			expect(sessionStorage.getItem("beats.sign-up")).toBeNull();
+		});
+
+		it.each([
+			["is refused", new ApiError(400, "Too late"), /Too late/],
+			["gets no answer", new TypeError("Failed to fetch"), /got lost. Try again/],
+		])("stays for another passkey when one %s, with new options", async (_, reason, said) => {
+			const [first, second] = [{ challenge: "1" }, { challenge: "2" }] as never[];
+			await untilPasskey();
+			vi.mocked(signUpOptions)
+				.mockResolvedValueOnce({ options: first as never, user_id: "u1" })
+				.mockResolvedValueOnce({ options: second as never, user_id: "u1" });
+			vi.mocked(startRegistration).mockResolvedValue({ id: "cred-2" } as never);
+			vi.mocked(verifyRegistration)
+				.mockRejectedValueOnce(reason)
+				.mockResolvedValueOnce({ verified: true, token: "jwt-new" });
+			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
+			expect(await screen.findByText(said)).toBeInTheDocument();
+			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
+			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith("jwt-new"));
+			expect(startRegistration).toHaveBeenLastCalledWith({ optionsJSON: second });
+		});
+
+		it("says that a code whose ticket was lost won't work", async () => {
+			await untilCode();
+			const kept = JSON.parse(sessionStorage.getItem("beats.sign-up") ?? "");
+			sessionStorage.setItem("beats.sign-up", JSON.stringify({ ...kept, resendAt: 0 }));
+			cleanup();
+			renderModal({ initialMode: "register-email" });
+			vi.mocked(registerStart).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+			await userEvent.click(screen.getByRole("button", { name: "Send another" }));
+			expect(await screen.findByRole("alert")).toHaveTextContent("it won't work here");
+		});
+
+		it("goes on when they come back to it through signing in", async () => {
+			await untilCode();
+			cleanup();
+			renderModal({ initialMode: "login" });
+			await userEvent.click(screen.getByRole("button", { name: "Create an account" }));
+			expect(screen.getByLabelText("Code")).toBeInTheDocument();
+			expect(screen.getByText("new@example.com")).toBeInTheDocument();
+		});
+
+		it("makes no passkey once another tab finished, which would replace that one's", async () => {
+			await untilPasskey();
+			vi.mocked(signUpOptions).mockRejectedValueOnce(
+				new ApiError(409, "Your account is there already.", "SIGN_UP_DONE"),
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Set Up Passkey" }));
+			expect(await screen.findByRole("button", { name: /Sign In with Passkey/ })).toBeVisible();
+			expect(screen.getByRole("alert")).toHaveTextContent("Your account is there already.");
+			expect(startRegistration).not.toHaveBeenCalled();
+		});
+
+		it("is over once they sign in to another account", async () => {
+			await untilCode();
+			cleanup();
+			vi.mocked(getLoginOptions).mockResolvedValue({ options: {} as never });
+			vi.mocked(startAuthentication).mockResolvedValue({ id: "cred-1" } as never);
+			vi.mocked(verifyLogin).mockResolvedValue({ verified: true, token: "jwt-abc" });
+			renderModal();
+			await userEvent.click(screen.getByRole("button", { name: /Sign In with Passkey/i }));
+			await vi.waitFor(() => expect(setSessionToken).toHaveBeenCalledWith("jwt-abc"));
+			expect(sessionStorage.getItem("beats.sign-up")).toBeNull();
+		});
+
+		it("is not closed by a click beside it", async () => {
+			const { onClose, container } = await untilCode();
+			await userEvent.click(container.querySelector('[aria-label="Close"]') as Element);
+			expect(onClose).not.toHaveBeenCalled();
 		});
 	});
 

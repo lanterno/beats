@@ -11,6 +11,7 @@ import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
 	completeSso,
+	forgetSignUp,
 	getCurrentUser,
 	rememberOwn,
 	saidOf,
@@ -97,6 +98,7 @@ export default function SsoCallback() {
 					return;
 				}
 				if (!result.token) throw new Error("The sign-in returned no session.");
+				forgetSignUp();
 				setSessionToken(result.token);
 				if (result.created) await rememberLink(result.provider);
 				getCurrentUser()
