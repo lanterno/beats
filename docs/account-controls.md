@@ -535,10 +535,10 @@ table goes by.
 ## The notice of a new way in
 
 The web app says when an assistant was connected, a passkey added, a sign-in
-linked or an address confirmed, until the person answers that it was them or takes
-it away (2026-12-15, addresses since 2026-12-16). Mail tells them too, but only where
+linked, an address confirmed or an authenticator app turned on, until the person answers
+that it was them or takes it away (2026-12-15, addresses and the app since 2026-12-16). Mail tells them too, but only where
 it is sent and an address was proved before (*What is mailed*, above), so this is
-where everybody else hears of it. It is one notice for all four
+where everybody else hears of it. It is one notice for all five
 (`ui/client/widgets/new-access`), on every signed-in page but the two where the
 person is answering an assistant. The assistants' part was decided first, in
 [mcp.md](mcp.md), 105 to 108, and the others follow it:
@@ -569,6 +569,10 @@ person is answering an assistant. The assistants' part was decided first, in
   removal may have used this one.
 - **An address signs nobody in**, so where one is all that is new the notice says
   to remove it and sign out everywhere, in either order.
+- **An authenticator app is to be turned off before anything else**, or signing in
+  again would ask for a code that is not theirs. Beside something else that is new it is
+  named, so that nobody turns their own off for a stranger's passkey. That one was turned
+  off is said too, in a browser that knew it and didn't do it.
 - **The offer to confirm the main address** takes the notice's place when it has
   nothing to say: once for an account in a browser, where mail is sent and the
   address was only ever typed. It is an offer, and the account works without it.
