@@ -324,11 +324,12 @@ controls*, each through its own review and the runner like every mutation.
   ceiling that counts accounts; a network's slow-down counted this visitor at
   start, where trying the same address again counts only once the earlier start
   has lapsed or been refused, and checked again would refuse them against their
-  own start) and, for an account through a provider, wherever `closed_by`
+  own start) and, for an account through a provider or by email, wherever `closed_by`
   (`api/sso_sign_ups.py`) is asked: as the person is asked what they want, before
-  a code is mailed, and in full as the account is made — never a sign-in, a link
-  or an added passkey. An account a provider creates counts as both a start and a
-  finish for its network once it is made, so a network's slow-down holds it as it
+  a provider's sign-up is mailed a code, and in full as the account is made — never a
+  sign-in, a link or an added passkey, nor the code somebody signs in with, since only
+  the right one shows whether it is a sign-up. An account made so counts as both a start
+  and a finish for its network once it is made, so a network's slow-down holds it as it
   holds a passkey's. The three limits sit in `_ceiling`
   (`api/rate_limits.py`): the account's override, then the control, then the
   setting, which stays for self-hosted.
@@ -664,8 +665,12 @@ cannot keep.
   7 and in 30), sorted by the column the reader picks, each row opening the
   account's page; the API answers at most the `limit` asked for (500 by
   default, 2000 at most) beside the whole count, and the page says when it
-  shows fewer. An organisation's project, which has no `user_id`, is in
-  nobody's count. *Hours logged* (`GET /api/operator/hours?unit=&periods=`)
+  shows fewer. Under them it says how many accounts have **only one way in**, per
+  door (2026-12-16): passkeys, the addresses that sign in, and each provider. That is
+  whom switching the door off would shut out, so it is read before anybody does. A
+  total alone: no row says it, and an account's page says only how many passkeys,
+  identities and addresses that sign in it has. An organisation's project, which has no
+  `user_id`, is in nobody's count. *Hours logged* (`GET /api/operator/hours?unit=&periods=`)
   is what the product has tracked across everyone: hours all told, this UTC
   month, sessions all told, accounts that ever logged any and in the last
   30 days, and hours in buckets of a day, an ISO week (Monday) or a month
@@ -711,7 +716,8 @@ cannot keep.
   can sign a session runs the signal (`auth/signup_networks.py`). Only a
   counter is stored (`signup_network_counts`: hour, key, `started`,
   `completed`, 48-hour TTL), written best-effort from the two passkey doors
-  and `/api/auth/sso/create` once it made an account (as both a start and a finish).
+  and, once either made an account, `/api/auth/sso/create` and `/api/auth/email/create`
+  (as both a start and a finish).
   Below the minimum nothing is said, not even how many networks there were:
   beside the hour's count, a count of networks would tell small groups apart.
   The page says "Network A", never the key, and says in words that offices,

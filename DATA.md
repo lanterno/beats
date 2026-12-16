@@ -87,13 +87,14 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   (refreshed on each sign-in, shown and never matched on) and `linked_at`;
   and `sso_provisioned` on the user when a provider created the account,
   whose display name then follows the `name` that provider asserts
-- On a credential or an identity whose removal waits its seven days (`going`): when
-  it goes, and when each one it was confirmed with was added. Cleared if you keep it;
+- On a credential, an identity or an address whose removal waits its seven days (`going`):
+  when it goes, or stops signing in, and when each one it was confirmed with was added. Cleared if you keep it;
   left there, and counting for nothing, if what it was confirmed with goes first
 - **An authenticator app** (`second_factors`), where you have turned one on: your account id,
   when you did, its secret (encrypted, see *Encryption*), the 30 seconds that the last code
   you used belongs to, the SHA-256 of each recovery code you haven't used, and, where it is to
-  be turned off in seven days, the same two dates as above. Deleted as it is turned off.
+  be turned off in seven days, the same two dates as above. If codes by mail ran out in its
+  first week, also until when that week lasts (`new_until`). Deleted as it is turned off.
   Where somebody signing in turned it off at once, for want of a code, your account keeps the
   moment, a day later, from which another can be turned on
 - Refresh-token records for JWT rotation
@@ -361,18 +362,22 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   otherwise five minutes.
 - **Codes sent by mail** (`email_codes`), where mail is sent, which it is not yet: the
   SHA-256 of the ticket your browser holds, a keyed hash of the code, what it is for, the
-  address it went to, the tries left and, if you were signed in, your account id and that
+  address it went to, when you asked, the tries left and, if you were signed in, your account id and that
   sign-in; when you are signing up, with a passkey or through a provider, the id your account
-  will have and the address and name you typed. Ten minutes; a passkey
-  sign-up's, once the code was right, until 15 minutes after that.
+  will have and the address and name you typed; when you are signing in by email, the address
+  as you typed it and an id that is nobody's unless you make an account. Ten minutes; a passkey sign-up's, once the code was right, until 15 minutes after that.
+  One you sign in with is deleted as it is used or, where no account has the address, 15
+  minutes after it was right, while you say what you want.
 - **Sign-ins that wait for a code** (`second_factor_tickets`), where an authenticator app is
   on: the SHA-256 of the ticket your browser holds, your account id, when the sign-in began,
   when the way in you used was added to your account, and the tries left. Deleted once the
   code is right; otherwise ten minutes.
 - **How many mails were sent** (`email_code_counts`): a number per UTC day, of codes for each
   mailbox, each network and for all of them, and of changes an account was told of for each
-  account, for each Google address told that it signs in to one, and for all of them; and how many codes from an authenticator app were tried, for
-  each account and each sign-in, under a keyed hash (HMAC-SHA256 under a key made from
+  account, for each address told that it, or its Google account, signs in to one, and for all
+  of them; of codes that confirm it's you, for each network, sign-in and account and for all
+  of them; and how many codes from an authenticator app were tried, for each account and each
+  sign-in, under a keyed hash (HMAC-SHA256 under a key made from
   `JWT_SECRET`) that is new each day. No address and no account id; whoever holds the secret
   can test a guess, as for the sign-up network counts below. 48 hours.
 - **Sign-up network counts** (`signup_network_counts`): per hour, per network — the

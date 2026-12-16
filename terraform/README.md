@@ -535,7 +535,9 @@ goes before it, in this order:
 
 1. Mail, tried, and then authenticator apps (both above): whoever can read a mailbox gets
    into the account its address opens, unless an app guards it.
-2. PRIVACY.md's words, which [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 6, has.
+2. PRIVACY.md's words, drafted in
+   [roadmaps/legal/email-words.md](../roadmaps/legal/email-words.md), and what else
+   [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 6, has the owner decide.
 3. The web app's release that knows of it, live on lifepete.com.
 
 Then set `email_sign_in_enabled = true` in the `beats-terraform-tfvars` secret, and run the

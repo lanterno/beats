@@ -49,7 +49,7 @@ Where it is refused:
   daemon still writes flow windows has not been suspended.
 - **The doors the middleware never sees**, each refusing only *after* its
   ceremony or exchange succeeds, so only someone who can actually sign in
-  learns of the suspension: passkey login, `POST /api/auth/sso/complete`, and the pairing exchange (a code
+  learns of the suspension: passkey login, `POST /api/auth/sso/complete`, `POST /api/auth/email/verify`, and the pairing exchange (a code
   made before the suspension must not mint a device token that starts working
   the moment the suspension lifts).
 - **An outside assistant**, at the MCP server by the middleware, and at
@@ -120,14 +120,16 @@ that took it.
 
 ## Fresh sign-in
 
-Six routes hand out a credential that outlives the session asking for it,
+Eight routes hand out a credential that outlives the session asking for it,
 and each takes a **sign-in from the last ten minutes**, not only a live
 session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token,
 letting an assistant in that signs in (`/api/oauth/authorization/approve`),
 adding a passkey (`/credentials/start`), linking a single sign-on identity
 (`/sso/{provider}/link`) and, since 2026-12-16, making the code that pairs a
-device (`/api/device/pair/code`) and linking the identity somebody first came with
-(`/sso/claim`, *A first sign-in through a provider*, below). A session borrowed for a few minutes — a script
+device (`/api/device/pair/code`), linking the identity somebody first came with
+(`/sso/claim`, *A first sign-in through a provider*, below), and letting an address sign
+in, one of theirs (`/addresses/code` with `to_sign_in`) or the one they first came with
+(`/addresses/claim`, *Signing in by email*, below). A session borrowed for a few minutes — a script
 injected into the page, a laptop left open — must not leave with a way in.
 They take the same proof because they would otherwise unlock each other: a
 stale session that could add its own passkey would use it for the fresh
@@ -159,7 +161,8 @@ A session taken within those ten minutes still gets by, so the web app says what
 was added (*The notice of a new way in*, below).
 
 The proof without signing out is a passkey, a code from the authenticator app where one
-is on, or where none is the provider of a linked identity:
+is on, or where none is the provider of a linked identity or a code sent to an address that
+signs in:
 
 - **A passkey** signs behind the session (`POST /api/account/reauth/options` and
   `/verify`). Only the account's own are offered and pass. A failed check is 400
@@ -176,6 +179,12 @@ is on, or where none is the provider of a linked identity:
   (below). Until then such an account had to sign out and in again.
   With the authenticator app on it renews nothing (409 `SECOND_FACTOR_REQUIRED`), or a
   borrowed session with the provider open beside it would go round the app.
+- **A code sent to an address that signs in** (since 2026-12-16):
+  `POST /api/account/reauth/email` mails it and `/reauth/email/verify` takes it, in the
+  sign-in that asked, once. It counts for what a provider counts for: with the app on it
+  renews nothing, and signs for removing or keeping a way in all the same, or somebody with
+  an address alone could not keep their own. It works as long as mail is sent, also where
+  signing in by email was switched off since: who is still signed in can then add a passkey.
 - **A code from the authenticator app**, or a recovery code, at
   `POST /api/account/reauth/code`. Being inside is the first step, so nothing more is
   asked (*The authenticator app*, below).
@@ -187,7 +196,7 @@ passkey first. It asks and sends the refused call once more (`useFreshSignIn` in
 `features/auth`, for Settings, pairing a device among it, and the page that connects an assistant); after a
 provider the person is back on the page they left, and does it again.
 
-Each of the six also reads the account again past the cached lookup below:
+Each of the eight also reads the account again past the cached lookup below:
 a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is
@@ -202,8 +211,8 @@ index keeps a proved address to one account. Where the deployment sends mail, a
 sign-up proves its address, with a passkey (*Signing up with a code*, below) or
 through a provider (*A first sign-in through a provider*, below), and a person
 proves others from inside (*Changing them*, below). An account from before that has
-none until then. No address signs anybody in yet
-([sign-in.md](../roadmaps/sign-in.md)).
+none until then. One signs its person in only where they let it
+(*Signing in by email*, below).
 
 They are stored and compared in one form (`normal_form` in
 `beats/domain/addresses.py`): trimmed, in lower case, the domain in ASCII, as a
@@ -256,15 +265,20 @@ is, and each prefers the proof:
 `addresses` in `/api/account/me` lists them.
 
 - **Adding one**, or confirming the main one: `POST /code` mails a code and
-  `POST /prove` takes it, in the sign-in that asked. **It opens nothing.** Whoever
-  runs a work mailbox could otherwise read the person's whole timeline. That
+  `POST /prove` takes it, in the sign-in that asked. **It opens nothing** until they
+  let it. Whoever runs a work mailbox could otherwise read the person's whole timeline. That
   another account has it is said only once the code was right (409
   `ADDRESS_ON_ACCOUNT`). An account has ten at most.
 - **Another main one**: `POST /main`, for a proved one. The old one stays if it was
   proved, and is gone if it was only typed. An organisation keeps the address it
   knew somebody by as they joined.
+- **Letting one sign in**: `POST /code` with `to_sign_in` mails another code and
+  `POST /sign-in` takes it. Another, since one proved long ago may be somebody else's by
+  now. An address of the account's alone, and only where signing in by email is on.
 - **Removing one**: `POST /remove`, for any but the main one, so the main address,
-  once proved, always is. It opened nothing, so no older way in has to sign for it.
+  once proved, always is. One that signs in is refused (409 `ADDRESS_OPENS_ACCOUNT`) until
+  it is stopped, which goes by the rule for the ways in. What is left opens nothing, so no
+  older way in has to sign for it.
 - Each is one write that asks for what it rests on (`infrastructure/addresses.py`),
   so of two at once neither undoes the other.
 
@@ -274,7 +288,7 @@ Where the deployment sends mail, every proved address is told
 (`beats/api/notices.py`, 2026-12-16) when
 
 - an address is added, removed or made the main one;
-- a passkey is added, or a sign-in linked;
+- a passkey is added, a sign-in linked, or an address let sign in;
 - a way in is removed, is to be removed in seven days, or was to be and is kept;
 - an assistant is connected: as its token is made, or, for one that signs in, once it
   has its first and not as it is approved;
@@ -292,12 +306,16 @@ address, it begins whether or not anybody took a mail, and the app says it on ev
 for mail**: it goes after the act and can't fail it, least of all a removal at once,
 which is how an owner throws somebody out.
 
+**An address that opens an account is told that itself**, as the account is made with it or
+it is let open one somebody already had: one code talked out of its holder is enough for
+that, and they would share the account with whoever did it from then on.
+
 **One address that isn't proved on the account is told one thing**: a Google account's
 own, where Google keeps it, that the Google account now signs in to an account here. It
 is told as the identity is linked, or an account made with another address. Whoever sits
 at a browser that is signed in to somebody's Google account could otherwise link it to an
-account of their own, and the owner would later sign in to that one and share it. These
-are counted 20 a day by that address, since a count by account would be the stranger's to
+account of their own, and the owner would later sign in to that one and share it. Both of
+these are counted 20 a day by the address, since a count by account would be the stranger's to
 use up, and under the same 400.
 
 An address just added isn't told of itself, since its holder typed the code, and one
@@ -323,8 +341,8 @@ the 400 and keep the others from being told that day.
 
 Eight digits sent to an address show that whoever types them reads its mail
 (`beats/auth/email_codes.py`, 2026-12-16). A passkey sign-up asks for one, where a
-mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`), and so do adding an address and
-signing up through a provider that doesn't keep the address it gives.
+mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`), and so do adding an address, signing
+up through a provider that doesn't keep the address it gives, and signing in by email.
 
 - A code works for ten minutes, five tries, and only with the ticket its browser
   was given; one asked for in Settings, only in that sign-in. A try is taken off
@@ -334,6 +352,15 @@ signing up through a provider that doesn't keep the address it gives.
   sender's limit for mails that warn people. The network is counted first, so
   that somebody at its limit can't use up anybody's mailbox. The log says
   `MAIL_HALF_SPENT` at 150 and `MAIL_SPENT` when one is refused at 300.
+- **Codes that confirm it's you are counted apart**: 30 a day from one network, 10 in a
+  sign-in, 100 on an account and 200 in all, with `CONFIRMS_SPENT` in the log at the last.
+  Only somebody signed in can ask for one. Anybody can use up a mailbox's ten, and its
+  person may need one that day to keep a way in.
+- **Why eight.** With the day's 300 all spent on guessing for a year, somebody would get
+  into some account with a chance of 42% at six digits and 0.5% at eight. Against one
+  mailbox it is 1 in 55 and 1 in 5,500.
+- **The day's 300 are the same for everybody.** A share kept for addresses that have an
+  account would tell a stranger which those are.
 - A count that can't be written sends nothing. A mail that fails is counted.
 - `email_codes` keeps the ticket's SHA-256 and the code's HMAC, since eight digits
   under a plain hash are read back in a second. `email_code_counts` is keyed by
@@ -355,7 +382,7 @@ theirs before there is an account (2026-12-16):
    the new account is made beside that one and reaches nothing of it.
 3. `POST /register/options` takes the ticket for the passkey's options, and
    `POST /register/verify` makes the account with its address proved. Reading the
-   mailbox doesn't open it: the passkey does.
+   mailbox doesn't open it: the passkey does, and the address only once they let it.
 
 Options are for one passkey, asked for right before the device is, and can be asked
 for again: after a reload, or a passkey that was refused. The account's id is the
@@ -369,11 +396,115 @@ A web app from before this would go on to the passkey and find no options, so on
 that can ask for a code says so (`can_confirm`), and another is told to reload (409
 `EMAIL_CODE_REQUIRED`) and sent nothing. With no mail, nothing here happens and the
 options come at once. While mail fails, or the day's is spent, nobody new can join but
-through Google with an address that it keeps; everybody with an account signs in as
-always.
+through Google with an address that it keeps; everybody with a passkey or a linked
+identity signs in as always.
 
 The web app keeps the ticket in the tab (`features/auth/lib/signUpWaiting.ts`),
 since reading the mail may reload the page.
+
+## Signing in by email
+
+A code sent to an address signs its person in, where the deployment sends mail and
+`EMAIL_SIGN_IN` is on (2026-12-16; `routers/email_sign_in.py`). `GET /api/auth/email` says
+whether it is, with a 200 either way, since a 404 on a public route is in an alert. An
+API from before this has none, which the web app takes for a no.
+
+`POST /start` mails a code and answers a ticket, **the same for every address**. Nobody is
+looked up, and the mail says neither that there is an account nor that there is none.
+`POST /verify` takes the ticket and the code, and only then says which it is, to somebody
+who reads the mail:
+
+| The address | Then |
+|---|---|
+| signs in to an account | a session, or with an authenticator app on, a ticket for its code |
+| is on an account it doesn't sign in to | 409 `ADDRESS_NO_SIGN_IN`, which says how to let it, and to write in if that account isn't theirs |
+| is on none | `first_time`: make an account, or let it open the one they have |
+
+- **An address signs in only where its person said so**: by making the account with it,
+  by claiming it, or in Settings. Proving one is not saying so (*Changing them*, above).
+- **A code signs in once.** One that found nobody is kept 15 minutes for the answer to the
+  question, and from then on signs in to nothing, whoever has the address by then.
+- **A sign-out everywhere ends the codes asked for before it**, and a suspension is said
+  only here, once the code was right.
+- **With the app on, its code is asked for after this one**, as after a provider
+  (`signed_in`, *The authenticator app*, below).
+
+**Making an account** is `POST /create`, with the ticket. The id is chosen as the code is
+sent and the insert decides, so one ticket makes one account, and whoever comes second is
+told that it is over and never signed in to it. The address goes in proved and signing
+in, with one moment for both. The operator's pause and slow-downs hold here, as the
+question is put and as the account is made; asking for a code is never refused by them,
+since it isn't known yet whether it is a sign-up. Then comes the offer of a passkey and an
+app, as after a provider: whoever can read the mailbox can open the account, and that is
+said before it is made.
+
+**Letting it open the account they have** is `POST /api/account/addresses/claim`, once they
+have signed in there the way they always do and said so with both named. **It is never put
+on an account for having signed in**, for the reason a provider's identity isn't
+(*Linking it to the account they have*, below). Asked twice it changes nothing.
+
+**Where an account was made with the address and nobody confirmed it there**
+(`unconfirmed`), that is asked about first: most likely it is theirs, and they signed up
+before addresses were confirmed. They can sign in to it, or make a new one, which then has
+the address. The mailbox's holder is never let into the one that is there: its passkeys
+would still be whoever's made it.
+
+### Stopping it
+
+An address that signs in is a way into the account like any other, and is stopped by the
+rule for those (*The ways into an account*, below). What goes is that it signs in: the
+address stays, proved, and can be taken off after that. Three things are an address's own:
+
+- **It never stops itself at once**, not after 90 days either. A passkey asks for a
+  finger or a PIN. A mailbox left open asks for nothing, and whoever sits there could shut
+  its person out for good.
+- **Codes that run out call its removal off.** Anybody can use up a mailbox's ten a day,
+  and whoever needs one to say *Keep it* would be shut out when the week is over. So once
+  no code can be sent to it, it goes on signing in, its person is told, and who wants it
+  gone asks again. The mail goes after the answer, which would otherwise take longer for an
+  address that was to stop, and say so to anybody.
+- **Where signing in by email is off, none waits to stop.** Nobody could sign in with it to
+  keep it. A removal that would wait is refused (409 `EMAIL_SIGN_IN_OFF`), and those that
+  wait are called off as the API starts. One signed for by an older way in is done at once
+  as ever.
+
+### Switching it off
+
+It shuts out everybody who has no other way in. *People* in the back office counts them,
+per door ([backoffice.md](backoffice.md)). Whoever is still signed in can confirm by mail
+that it's them and add a passkey. No release from before this may be served again once
+somebody has made an account by email: that one takes it for a sign-up left undone.
+
+### Known, and left
+
+- **Somebody with email alone depends on the sender, and on nobody using up their codes.**
+  Ten requests a day from anybody who knows the address keep them out for as long as that
+  goes on. The offer of a passkey is the answer to it.
+- **That the ten are spent shows that a mailbox was asked for today**, by somebody, to
+  whoever asks for one more. It says nothing of an account.
+- **While codes are spent the owner can't get in with one to throw a stranger out.** Signed
+  in, confirming has a count of its own, which a stranger who is in as well can use up
+  from several sign-ins.
+- **A dead mailbox that signs in** and was proved longest ago can keep any week from
+  beginning, since it has to take the mail (*What is mailed*, above). It can be stopped once
+  what they confirm with is 90 days old, or by writing to us.
+- **A stranger with one phished code** can make an account with somebody's address, or put
+  it on theirs, and wait for its person to use it. The mail to the address says so, and the
+  notice and Settings list every way in.
+
+### What an attacker meets
+
+| They try | What stops it | What is left |
+|---|---|---|
+| Registering somebody's address first | An address nobody proved opens nothing | The label is still wrong on the stranger's own account. Where no mail is sent, it also stops a passkey sign-up with that address |
+| Guessing a code | Eight digits, five tries, ten codes a day, all counted in Mongo | 1 in 5,500 a year against one address, at the limit every day |
+| A page that asks for the code and passes it on | The authenticator app, where it is on and the page didn't ask for that code too; the mail's words; a mail after any lasting change, and a notice in the app of any new way in; the older way in wins | **A real risk, and the main cost of this door.** The stranger is in, and reads everything, until the owner notices; after 90 days unnoticed they can't be told from the owner. A page can ask for the app's code as well and pass on both. Only a passkey can't be passed on, and NIST does not accept email as a way to authenticate at all |
+| Flooding a mailbox | The day's counts by mailbox, by network and in all | Ten unwanted mails a day |
+| Using the counts to shut somebody out | Passkeys and providers stay open, confirming it's you is counted apart, and a removal is called off | Whoever has email alone (*Known, and left*, above). 300 a day from many networks do it to everybody, and nobody new can join that day. `MAIL_HALF_SPENT` says it has begun |
+| Learning who has an account | One answer and one mail for every address | Where no mail is sent, a passkey sign-up still says that an address is taken |
+| A borrowed laptop, signed in | Ten minutes, then it asks who you are | One click, if the mailbox or a provider is open on it too. A passkey is what protects it |
+| Taking over the mailbox | The authenticator app. Without it nothing, for an address that signs in: the mailbox is the key | With it, seven days in which nobody looks |
+| Turning on an app of their own, to shut the owner out | Any older way in turns it off for seven days, and the mail about it says so | An owner who looks at neither mail nor app for a week |
 
 ## A first sign-in through a provider
 
@@ -456,8 +587,8 @@ time, so that an answer that got lost can be asked for again.
 
 ## The ways into an account
 
-A passkey and an identity linked through a configured provider each sign a person
-in. `beats/domain/ways_in.py` is the one place that knows them (2026-12-16): the
+A passkey, an identity linked through a configured provider and an address that was let
+(*Signing in by email*, above) each sign a person in. `beats/domain/ways_in.py` is the one place that knows them (2026-12-16): the
 sign-ins, confirming it's you, removing one, and `ways_in` in `/api/account/me`,
 which the web app goes by and works nothing out from. Until then three files
 counted passkeys.
@@ -465,7 +596,7 @@ counted passkeys.
 **Removing one is signed for by another, and the older way in wins.**
 `POST /api/account/ways-in` takes the act and a passkey's answer together;
 through a provider, the act goes with the `confirm` flow and is done as the
-browser comes back. How recent the sign-in is makes no difference, and no
+browser comes back; with a code by mail it goes beside the code. How recent the sign-in is makes no difference, and no
 session has to say which door it was signed in by. Then:
 
 - one that was added **before** the one going removes it at once;
@@ -485,7 +616,7 @@ noticed for 90 days is as good as the owner's.
 
 - **What would leave nothing is refused**, with 409 `ONLY_WAY_IN`. One that is
   waiting to go doesn't count as one that is left, nor does an identity whose
-  provider is no longer configured.
+  provider is no longer configured, nor an address where signing in by email is off.
 - **A removal is void once the one that asked for it is gone.** Else a stranger's
   passkey, thrown out, would take the owner's with it a week later. It is also why
   the owner can throw out a stranger who has asked for the owner's only passkey to
@@ -521,8 +652,8 @@ could have signed in to the row they shared.
 
 ## The authenticator app
 
-A code from an authenticator app (TOTP, RFC 6238), asked for after a provider's sign-in
-and never after a passkey, which is two things in one already: the device, and what
+A code from an authenticator app (TOTP, RFC 6238), asked for after a provider's sign-in or
+a code by mail and never after a passkey, which is two things in one already: the device, and what
 unlocks it. Whoever wants one turns it on. [PyOTP](https://github.com/pyauth/pyotp)
 makes the secret and checks a code; `beats/auth/second_factor.py` is what that leaves to
 us.
@@ -532,7 +663,7 @@ us.
 
 ### Signing in with it
 
-`POST /api/auth/sso/complete` gives no session but a ticket, and
+`POST /api/auth/sso/complete` and `/api/auth/email/verify` give no session but a ticket, and
 `POST /api/auth/second-factor` takes it back with a code or a recovery code.
 
 - **Every door but a passkey's ends in `signed_in`** (`beats/api/second_factor.py`), so
@@ -582,14 +713,19 @@ recovery codes.
 |---|---|---|
 | a code from it, or a recovery code | at once | at once |
 | a passkey older than it, or where both are older than 90 days | at once | at once |
-| a provider older than it | **at once** | in seven days |
+| a provider or an address older than it | **at once** | in seven days |
 | anything newer than it | in seven days | in seven days |
 
 - **The first week is for the owner.** Somebody who got in once could turn on an app of
   their own and shut the owner out with it. So for a week it protects less than it will, and
   moving to another phone, which is off and on again, starts the week anew.
-- **After it a provider waits**, since whoever has the provider's account is who the app is
-  there to stop. Somebody who lost the phone and the recovery codes, and has no older
+- **Codes by mail that run out start it anew too** (`new_until`), where the address is older
+  than the app and the week isn't over. Whoever turned on the app could otherwise use up the
+  mailbox's ten a day until it was. So anybody who knows the address can keep somebody's app
+  in its first week, and one that is past it stays past it. A suspension or a closed door
+  doesn't hold this week up.
+- **After it a provider or an address waits**, since whoever has the provider's account or
+  the mailbox is who the app is there to stop. Somebody who lost the phone and the recovery codes, and has no older
   passkey, gets past it that way: the other answer is an account closed for good. The
   cost is that whoever has the provider's account does too, if nobody looks for a week.
 - **The screen that asks for the code offers it too** (`/api/auth/second-factor/turn-off`,
@@ -626,7 +762,7 @@ table goes by.
 ## The notice of a new way in
 
 The web app says when an assistant was connected, a passkey added, a sign-in
-linked, an address confirmed or an authenticator app turned on, until the person answers
+linked, an address confirmed or let sign in, or an authenticator app turned on, until the person answers
 that it was them or takes it away (2026-12-15, addresses and the app since 2026-12-16). Mail tells them too, but only where
 it is sent and an address was proved before (*What is mailed*, above), so this is
 where everybody else hears of it. It is one notice for all five
@@ -643,14 +779,15 @@ person is answering an assistant. The assistants' part was decided first, in
   Whoever adds a passkey chooses that id, so a stranger could remove one the
   person's browsers know and add their own under the same id. A linked sign-in
   goes by `linked_at`, which no later sign-in changes, and an address by when it
-  was proved.
+  was proved and, for news of its own, by when it was let sign in. Where both were one
+  moment it is said once.
 - **What was made in this browser is not said in it**, the way in an account was
   made with included: the browser that signs up knows it. Another browser used
   within 14 days says that one once. It is not guessed to be the oldest there
   is, since a stranger may have removed the older ones. An assistant that signed
   in is said even where it was let in ([mcp.md](mcp.md), 108).
-- **It says to remove a passkey or a linked sign-in before signing out
-  everywhere**, which neither of them ends. Where the new one is the only way in
+- **It says to remove a passkey, a linked sign-in or an address that signs in before
+  signing out everywhere**, which none of them ends with. Where the new one is the only way in
   left, which can't be removed, it says instead not to sign out and gives the
   address to write to (`CONTACT_EMAIL`). Adding a passkey of their own would not
   help: it is the newer one, which the stranger's removes at once.
@@ -658,8 +795,9 @@ person is answering an assistant. The assistants' part was decided first, in
   since the two don't fit a phone together. It can be put away only until the app
   is opened again, and no browser remembers that it was: whoever asked for the
   removal may have used this one.
-- **An address signs nobody in**, so where one is all that is new the notice says
-  to remove it and sign out everywhere, in either order.
+- **An address that was only confirmed signs nobody in**, so where one is all that is new
+  the notice says to remove it and sign out everywhere, in either order. One that was
+  stopped is still on the account, and the notice says to remove it too if it isn't theirs.
 - **An authenticator app is to be turned off before anything else**, or signing in
   again would ask for a code that is not theirs. Beside something else that is new it is
   named, so that nobody turns their own off for a stranger's passkey. That one was turned
@@ -677,8 +815,8 @@ What it does not catch:
   says it. A script injected into the page could write the browser's memory too.
 - One added and removed again before the app was next opened, and, in a browser
   with no memory yet, one older than 14 days.
-- A passkey or a linked sign-in **removed at once**, which takes an older one, or
-  one as good as it after 90 days. A proved address is told by mail.
+- A passkey or a linked sign-in **removed at once**, or an address stopped so, which takes an
+  older way in, or one as good as it after 90 days. A proved address is told by mail.
 - A paired device. Pairing takes a recent sign-in, and a device stays paired
   when everything is signed out. They are listed in Settings, and a proved address is
   told by mail.

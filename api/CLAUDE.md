@@ -16,8 +16,8 @@ src/beats/
 │   │                  vocabulary; the billing and organisation sections live in
 │   │                  schemas_billing.py and schemas_organisations.py and are
 │   │                  re-exported from here
-│   ├── mail.py       Whether this deployment sends mail, and the sender if it does (`MailDep`)
-│   ├── email_codes.py The codes it sends, for the routes (`EmailCodesDep`, None where no mail is sent), and what each refusal says
+│   ├── mail.py       Whether this deployment sends mail, and the sender if it does (`MailDep`); whether an address signs anybody in (`EmailDoorDep`)
+│   ├── email_codes.py The codes it sends, for the routes (`EmailCodesDep`, None where no mail is sent), what each refusal says, and what is put off where none can be sent to an address today
 │   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, and to a Google account's own when it is linked to an account that hasn't proved it, after the change and never failing it, but for a removal that waits, which begins only once it is told (`NoticesDep`)
 │   ├── sso_sign_ups.py   The question put to somebody a provider vouched for and no account knows, and whether an account can be made for them (`ask`, `closed_by`, `SignUpsDep`)
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
@@ -34,8 +34,8 @@ src/beats/
 │   │                    models_assistants.py, and are
 │   │                    re-exported from here
 │   ├── addresses.py     What may be an account's email address, when two are one, and whose an invitation to one is
-│   ├── ways_in.py       The ways into an account, its passkeys and linked identities: what is left without one, and what it takes to remove one (the older wins, else seven days)
-│   ├── second_factor.py The authenticator app on an account, and when it is off if a way in asks for that: the same rule, but a provider's is at once only in its first week
+│   ├── ways_in.py       The ways into an account, its passkeys, linked identities and the addresses let sign in: what is left without one, and what it takes to remove one (the older wins, else seven days)
+│   ├── second_factor.py The authenticator app on an account, and when it is off if a way in asks for that: the same rule, but a provider's or an address's is at once only in its first week
 │   ├── sso_sign_ups.py  Who came through a provider with no account, and how long they are asked what they want
 │   ├── mails.py         What is written to people by mail
 │   ├── exceptions.py    DomainException hierarchy → unified envelope
@@ -103,7 +103,7 @@ src/beats/
 │   ├── own_approvals.py MongoOwnApprovals — one person's own timesheets and absence requests over that store, the user bound where it is built, for the coach's tools
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
 │   ├── account_addresses.py Every account an address may mean, for the operator's lookup, typed confirmation and scripts
-│   ├── ways_in.py       MongoWaysIn — an account's passkeys and linked identities read as its ways in, from their two collections, and the removal that waits
+│   ├── ways_in.py       MongoWaysIn — an account's passkeys, linked identities and addresses that sign in read as its ways in, from their two collections, and the removal that waits
 │   ├── second_factors.py MongoSecondFactors — the authenticator app of an account and the sign-ins that wait for its code, each step one write
 │   ├── mail.py          The sender: SMTP over TLS with the standard library, and no settings read
 │   ├── email_codes.py   The codes sent by mail and how many were, each step one write; the rules are `auth/email_codes.py`'s
@@ -138,7 +138,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Ninety-one test files cover different layers; the full run takes about 30
+Ninety-two test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -180,6 +180,7 @@ suite.
 - **`src/test_api_own_addresses.py`** — the addresses on an account: one added by its code, made the main one, removed, each refusal, who is told by mail, and two changes at once.
 - **`src/test_api_account_notices.py`** — what is told by mail as a passkey, linked sign-in, assistant or device is added and as a way in goes or stays, to whom, with no name anybody chose in it; and that a removal that waits begins only once told.
 - **`src/test_email_codes.py`** — codes sent by mail against real Mongo: the tries, whose a code is, the day's ceilings, each with many requests at once, and that nothing kept says a code or an address.
+- **`src/test_api_email_sign_in.py`** — signing in by a code sent by email, over HTTP: the same answer whoever has the address, one session of one code, the app's code after it, an address on no account (an account made once, or it is let open one they have), and what is put off once the day's codes are spent.
 - **`src/test_api_sign_up_codes.py`** — a passkey sign-up where mail is sent, over HTTP: no account before the code, the same answer whoever has the address, one account of two tries, an older web app, and what is refused without mail.
 - **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
 - **`src/beats/test_ways_in.py`** — what it takes to remove a way into an account: who removes whom, the 90 days, what is left, two removals at once, and the store's marks against Mongo. **`src/test_api_ways_in.py`** is the same over HTTP, with passkeys that sign and a provider that answers: at once, in a week, kept, and each way to confirm it's you with what it refuses.
@@ -231,7 +232,7 @@ whatever a mock was told to return are not worth pinning.
   and `/verify` instead: the same ceremony behind a session, so the account is the
   token's, and no second token is issued. A ceremony is finished by whom it was started
   for (`auth/challenges.py`), and a sign-up makes no account until its passkey checks
-  out. Removing one, or a linked identity, is signed for by
+  out. Removing one, a linked identity or an address's say is signed for by
   another and goes through `domain/ways_in.py` alone, which every sign-in asks too
   (docs/account-controls.md § The ways into an account).
 - `auth_info` fixture in conftest.py creates a test user + JWT for integration tests
