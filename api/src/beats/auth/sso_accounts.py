@@ -127,7 +127,8 @@ class SSOAccountService:
             raise SSOAccountError("User not found")
 
         current = user.identity_for(identity.provider)
-        if current is not None and current.subject != identity.subject:
+        theirs = (identity.issuer, identity.subject)
+        if current is not None and (current.issuer, current.subject) != theirs:
             raise SSOProviderLinked(
                 "This account is already linked to a different identity at that provider. "
                 "Unlink it first."

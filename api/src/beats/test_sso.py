@@ -481,6 +481,13 @@ class TestLink:
         with pytest.raises(SSOProviderLinked):
             await accounts(repo).link("u1", identity("second"))
 
+    async def test_nor_one_that_shares_its_subject_under_another_issuer(self):
+        """Microsoft's provider is an issuer for each company."""
+        elsewhere = linked().model_copy(update={"issuer": "https://other.test"})
+        repo = FakeUserRepo([User(email="a@x.com", identities=[elsewhere])])
+        with pytest.raises(SSOProviderLinked):
+            await accounts(repo).link("u1", identity())
+
     async def test_identities_at_two_providers_sit_side_by_side(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked(provider="google")])])
         user, _ = await accounts(repo).link("u1", identity("sub-2", provider="work"))
