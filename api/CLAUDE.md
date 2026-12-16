@@ -28,7 +28,7 @@ src/beats/
 │   │                    tokens (pasted or signed in for), changes, requests and notes in
 │   │                    models_assistants.py, and are
 │   │                    re-exported from here
-│   ├── addresses.py     What may be an account's email address
+│   ├── addresses.py     What may be an account's email address, when two are one, and whose an invitation to one is
 │   ├── ways_in.py       The ways into an account, its passkeys and linked identities: what is left without one, and what it takes to remove one (the older wins, else seven days)
 │   ├── exceptions.py    DomainException hierarchy → unified envelope
 │   ├── services.py      TimerService, ProjectService, BeatService, and the project
@@ -93,6 +93,7 @@ src/beats/
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
 │   ├── own_approvals.py MongoOwnApprovals — one person's own timesheets and absence requests over that store, the user bound where it is built, for the coach's tools
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
+│   ├── account_addresses.py Every account an address may mean, for the operator's lookup, typed confirmation and scripts
 │   ├── ways_in.py       MongoWaysIn — an account's passkeys and linked identities read as its ways in, from their two collections, and the removal that waits
 │   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
@@ -122,7 +123,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Eighty-two test files cover different layers; the full run takes about 30
+Eighty-four test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -160,6 +161,7 @@ suite.
 - **`src/beats/test_coach*.py`** — the coach against scripted Anthropic responses, by surface: usage and cost (`test_coach.py`), the gateway in the round, briefs, memory, the chat loop, the tool dispatch (`test_coach_tools.py`) and the tools over weeks, days off, focus and approvals (`test_coach_reads.py`), the context builders and the day context — over `coach_fakes.py`; and `test_coach_nudges.py`, the nudges' rules at their boundaries (Wednesday, the last day, each threshold, DST, the timezone deciding today, 21:59 against 22:00) and the gather step over in-memory reads.
 - **`src/beats/test_auth.py`** — the session manager (`auth_time` included), and token revocation.
 - **`src/beats/test_webauthn.py`** — `WebAuthnManager`'s options and refusals, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
+- **`src/test_api_addresses.py`** — whose an address is (docs/account-controls.md § Addresses): an invitation to one that somebody has proved, and the operator's lookup and typed confirmation where two accounts carry one. `src/beats/test_addresses.py` is the normal form on its interesting inputs.
 - **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
 - **`src/beats/test_ways_in.py`** — what it takes to remove a way into an account: who removes whom, the 90 days, what is left, two removals at once, and the store's marks against Mongo. **`src/test_api_ways_in.py`** is the same over HTTP, with passkeys that sign and a provider that answers: at once, in a week, kept, and each way to confirm it's you with what it refuses.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.

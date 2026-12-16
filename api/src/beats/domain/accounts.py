@@ -54,8 +54,16 @@ class AccountNotFound(DomainException):
     code = "ACCOUNT_NOT_FOUND"
 
 
-def suspension_detail(kind: SuspensionKind | str | None, suspended_at: datetime | None) -> str:
+def suspension_detail(
+    kind: SuspensionKind | str | None,
+    suspended_at: datetime | None,
+    account_id: str | None = None,
+) -> str:
     """The one sentence a suspended account is refused with, everywhere.
+
+    It ends with the account's id, which the person may need to say which of two
+    accounts with one address is theirs, and who can no longer read it in
+    Settings. Left out where an assistant reads it.
 
     The operator's own reason is never in it — that lives in the audit. An
     erasure's wording differs so that an account holder whose address was
@@ -64,11 +72,11 @@ def suspension_detail(kind: SuspensionKind | str | None, suspended_at: datetime 
     """
     if kind == SuspensionKind.ERASURE and suspended_at is not None:
         ends = (suspended_at + timedelta(days=ERASURE_WINDOW_DAYS)).date().isoformat()
-        return (
-            f"This account is being deleted on {ends}. "
-            f"To keep it, write to {CONTACT_EMAIL} from this account's address."
-        )
-    return f"This account is suspended. Write to {CONTACT_EMAIL} from this account's address."
+        says = f"is being deleted on {ends}. To keep it, write"
+    else:
+        says = "is suspended. Write"
+    ask = f"This account {says} to {CONTACT_EMAIL} from this account's address"
+    return f"{ask}, with its id: {account_id}" if account_id else f"{ask}."
 
 
 _SUSPENSION_FIELDS = ("suspended_at", "suspended_by", "suspended_kind", "suspended_reason")

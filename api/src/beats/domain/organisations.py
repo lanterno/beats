@@ -18,6 +18,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from beats.domain.addresses import invited_at, normal_form
 from beats.domain.billing import utc_midnight
 from beats.domain.exceptions import (
     AlreadyAMember,
@@ -305,8 +306,8 @@ class OrganisationService:
     # methods cannot be called as they stand: `_member` refuses any caller
     # who isn't one, and in the case these exist for there is no owner at
     # all. The rule is one rule: **the operator acts only for an organisation
-    # with no owner, and only when asked** (the request comes by mail to the
-    # PRIVACY.md address, from the address on the requester's account). A
+    # with no owner, and only when asked** (by a mail to the PRIVACY.md
+    # address that counts for the requester's account). A
     # suspended owner counts as an owner — otherwise suspending an owner
     # would hand the operator their organisation.
 
@@ -618,13 +619,15 @@ class OrganisationService:
         if role is OrgRole.OWNER:
             raise OwnerRoleReserved()
         now = self._now()
+        # A blank one is none: it names nobody, and the link keeps its approval.
+        address = normal_form(email or "") or None
         invite = await self.store.create_invite(
             OrgInvite(
                 organisation_id=organisation_id,
                 token=secrets.token_urlsafe(32),
-                email=email.strip().lower() if email else None,
+                email=address,
                 role=role,
-                requires_approval=requires_approval and email is None,
+                requires_approval=requires_approval and address is None,
                 created_by=actor,
                 created_at=now,
                 expires_at=now + timedelta(days=min(max(expires_in_days, 1), INVITE_DAYS_MAX)),
@@ -652,14 +655,14 @@ class OrganisationService:
         await self._audit(organisation_id, actor, "invite.revoked", invite_id=invite_id)
 
     async def my_invitations(self, user_id: str) -> list[tuple[OrgInvite, Organisation]]:
-        """The open invitations addressed to the account's own address — to
+        """The open invitations addressed to the account (`invited_at`) — to
         say who has invited them and as what. The route strips the token:
         an address is not verified at sign-up, so whoever registered it
         first must not be handed the way in. Joining takes the token the
         inviter passed on *and* the address (`_open_invite`)."""
-        _, email = await self._identity(user_id)
+        addresses = await invited_at(user_id, self.users)
         now = self._now()
-        invites = [i for i in await self.store.invites_for_email(email.lower()) if i.open_at(now)]
+        invites = [i for i in await self.store.invites_for(addresses) if i.open_at(now)]
         organisations = await self.store.get_organisations(i.organisation_id for i in invites)
         return [
             (i, organisations[i.organisation_id])
@@ -673,10 +676,9 @@ class OrganisationService:
         invite = await self.store.invite_by_token(token)
         if invite is None:
             raise InviteNotFound()
-        if invite.email is not None:
-            _, email = await self._identity(user_id)
-            if invite.email != email.lower():
-                raise InviteNotFound()
+        addressed = invite.email is not None
+        if addressed and normal_form(invite.email) not in await invited_at(user_id, self.users):
+            raise InviteNotFound()
         if not invite.open_at(self._now()):
             raise InviteExpired()
         organisation = await self.store.get_organisation(invite.organisation_id)

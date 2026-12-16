@@ -56,8 +56,8 @@ class JobAlreadyQueued(DomainException):
 
 class ConfirmationMismatch(DomainException):
     """The typed confirmation is the operator proving they are acting on the
-    thing they think they are — the account's email, the organisation's name
-    — never a defence against cross-site requests, which the Origin check
+    thing they think they are — the account's email or id, the organisation's
+    name — never a defence against cross-site requests, which the Origin check
     holds (a forging page sends it as easily as the operator types it)."""
 
     status_code = 409
@@ -110,6 +110,9 @@ class CommandPreview:
     # itself is deliberately not here: the point of typing it is that the
     # operator knows it, and a preview that supplied it could be autofilled.
     confirmation_required: bool
+    # Whether what is typed is the subject's own id. For an account that is so
+    # only where another one answers to its address.
+    confirm_with_id: bool
     # None for a command that runs inline; otherwise the window it waits.
     window_days: float | None
     # When it would run if queued now, so the review can say the day.
@@ -129,9 +132,9 @@ async def preview_command(ctx: CommandContext, name: str, args: dict[str, Any]) 
     command, parsed = _resolve(ctx, name, args, check_role=True)
     subject_id = command.subject_id(parsed)
 
-    # The expected string is fetched only to learn whether there is one, and
-    # is never returned or logged.
-    confirmation_required = await command.confirmation(ctx, parsed) is not None
+    # The expected string is fetched only to learn whether there is one and
+    # whether it is the id, and is never returned or logged.
+    expected = await command.confirmation(ctx, parsed)
     before = await command.describe(ctx, parsed)
 
     window = command.window
@@ -144,7 +147,8 @@ async def preview_command(ctx: CommandContext, name: str, args: dict[str, Any]) 
         subject_kind=command.subject_kind,
         subject_id=subject_id,
         before=before,
-        confirmation_required=confirmation_required,
+        confirmation_required=expected is not None,
+        confirm_with_id=expected == subject_id,
         window_days=window.total_seconds() / 86_400 if window is not None else None,
         runs_after=datetime.now(UTC) + window if window is not None else None,
         already_queued=already_queued,

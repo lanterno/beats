@@ -369,6 +369,7 @@ class TestMcpTokenWall:
             resp = _rpc(client, _bearer(made["token"]), "tools/list")
             assert resp.status_code == 403
             assert resp.json()["code"] == "ACCOUNT_SUSPENDED"
+            assert auth_info["user_id"] not in resp.json()["detail"]
         finally:
             mongo.users.update_one(user, {"$set": {"suspended_at": None}})
             account_access.clear()

@@ -24,6 +24,8 @@ dependencies = [
     "python-multipart>=0.0.32",
     "slowapi>=0.1.10",
     "holidays>=0.107",
+    # The ASCII form of a domain (`domain/addresses.py`).
+    "idna>=3.21",
     "mcp>=2.3.0",
 ]
 

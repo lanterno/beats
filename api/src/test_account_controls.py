@@ -90,6 +90,7 @@ class TestAccountSuspensionAPI:
             assert resp.status_code == 403, resp.text
             assert resp.json()["code"] == "ACCOUNT_SUSPENDED"
             assert CONTACT_EMAIL in resp.json()["detail"]
+            assert auth_info["user_id"] in resp.json()["detail"]
         # Refresh is behind the middleware too: a suspended session cannot
         # keep itself alive, and is not silently signed out either.
         refresh = client.post("/api/account/refresh", headers=auth_headers)

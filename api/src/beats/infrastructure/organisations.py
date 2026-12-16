@@ -270,10 +270,11 @@ class MongoOrganisationStore:
         doc = await self.invites.find_one({"token": token})
         return _load(OrgInvite, doc) if doc else None
 
-    async def invites_for_email(self, email: str) -> list[OrgInvite]:
-        """Invitations addressed to one address, open or not; the service
+    async def invites_for(self, addresses: Collection[str]) -> list[OrgInvite]:
+        """Invitations addressed to any of these, open or not; the service
         filters to the open ones with its own clock."""
-        docs = await self.invites.find({"email": email}).sort("created_at", -1).to_list(length=None)
+        found = self.invites.find({"email": {"$in": list(addresses)}}).sort("created_at", -1)
+        docs = await found.to_list(length=None)
         return [_load(OrgInvite, doc) for doc in docs]
 
     async def get_invite(self, organisation_id: str, invite_id: str) -> OrgInvite | None:

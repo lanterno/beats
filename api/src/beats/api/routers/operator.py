@@ -19,6 +19,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
+from beats.domain.addresses import normal_form
 from beats.operator.dependencies import CommandContextDep, CurrentOperator, OperatorReadsDep
 from beats.operator.deploy_freeze import FreezeUnreachable
 from beats.operator.deploy_state import DeployStateReport
@@ -89,8 +90,8 @@ async def lookup_accounts(
 ) -> list[AccountMatch]:
     """Every account an address matches, case-insensitively — `Ana@` and
     `ana@` can be two accounts, and a mail from either spelling must find
-    both. A read, despite the POST: the body keeps the address out of the
-    request log."""
+    both — with the one that has proved it first. A read, despite the POST: the
+    body keeps the address out of the request log."""
     if bool(body.email) == bool(body.id):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -104,6 +105,7 @@ async def lookup_accounts(
             AccountMatch(
                 id=detail.id,
                 email=detail.email,
+                proved=normal_form(detail.email) in detail.proved_addresses,
                 created_at=detail.created_at,
                 last_seen_on=detail.last_seen_on,
                 suspended=detail.suspended_at is not None,
@@ -389,7 +391,8 @@ async def audit_log(
 
 class CommandRequest(BaseModel):
     args: dict = Field(default_factory=dict)
-    # What the operator typed back — the account's email, the organisation's
+    # What the operator typed back — the account's email (or its id,
+    # where another answers to that email), the organisation's
     # name — compared by the runner against the subject, never stored.
     confirmation: str | None = None
 

@@ -32,6 +32,12 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     run without standing up a second connection manager.
     """
     await db.users.create_index("email", unique=True)
+    # A proved address is one account's alone; one only typed (`email`) is not in
+    # here. Partial for the reason below, and by `$exists`, since the planner
+    # does not use an index partial by `$type` to look a value up.
+    await db.users.create_index(
+        "emails.address", unique=True, partialFilterExpression={"emails.address": {"$exists": True}}
+    )
     # One identity at a provider maps to exactly one beats account. Partial,
     # because a multikey index gives every user without identities the same
     # missing key, and a plain unique index would allow only one of them.

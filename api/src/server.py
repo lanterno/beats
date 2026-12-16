@@ -402,7 +402,9 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 if access.suspended:
                     return error_envelope(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail=suspension_detail(access.suspended_kind, access.suspended_at),
+                        detail=suspension_detail(
+                            access.suspended_kind, access.suspended_at, user_id
+                        ),
                         code="ACCOUNT_SUSPENDED",
                     )
                 # Sign-out everywhere: a session whose sign-in is older than
@@ -480,7 +482,9 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 if access.suspended:
                     return error_envelope(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail=suspension_detail(access.suspended_kind, access.suspended_at),
+                        detail=suspension_detail(
+                            access.suspended_kind, access.suspended_at, account_id
+                        ),
                         code="ACCOUNT_SUSPENDED",
                     )
 

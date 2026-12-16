@@ -26,6 +26,7 @@ from beats.domain.accounts import ERASURE_WINDOW_DAYS, AccountNotFound, AccountS
 from beats.domain.exceptions import DomainException
 from beats.domain.models import AccountLimits, SuspensionKind
 from beats.domain.organisations import OrganisationService
+from beats.infrastructure.account_addresses import find_accounts
 from beats.infrastructure.operator_store import MongoPlatformControlsStore
 from beats.infrastructure.repositories import (
     MCP_TOKEN_DATE_FIELDS,
@@ -133,9 +134,11 @@ class SuspendArgs(AccountArgs):
     reason: str = Field(min_length=1, max_length=2000)
 
 
-async def _account_email(ctx: CommandContext, user_id: str) -> str:
-    """The typed confirmation for an account command. Compared, never
-    stored: operator_audit holds ids, and the audit outlives the account.
+async def _account_named(ctx: CommandContext, user_id: str) -> str:
+    """The typed confirmation for an account command: its address, or its id
+    where another account answers to that address too and typing it would say
+    nothing of which is meant. Compared, never stored: operator_audit holds
+    ids, and the audit outlives the account.
     A subject that doesn't resolve is a refusal here, at queue time — never
     a waived confirmation: the check's whole purpose is proving the operator
     is acting on the thing they think they are, and a mistyped id is the
@@ -143,7 +146,8 @@ async def _account_email(ctx: CommandContext, user_id: str) -> str:
     user = await ctx.accounts.find(user_id)
     if user is None:
         raise AccountNotFound()
-    return user.email
+    matches = await find_accounts(ctx.db, user.email)
+    return user.email if len(matches) < 2 else user_id
 
 
 async def _suspension_state(ctx: CommandContext, user_id: str) -> dict[str, Any]:
@@ -185,7 +189,7 @@ class SuspendAccount(_AccountCommand):
     args_model = SuspendArgs
 
     async def confirmation(self, ctx: CommandContext, args: SuspendArgs) -> str | None:
-        return await _account_email(ctx, args.user_id)
+        return await _account_named(ctx, args.user_id)
 
     async def execute(self, ctx: CommandContext, args: SuspendArgs) -> dict[str, Any]:
         await ctx.accounts.suspend(
@@ -661,7 +665,7 @@ class EraseAccount(_AccountCommand):
     window: timedelta | None = timedelta(days=ERASURE_WINDOW_DAYS)
 
     async def confirmation(self, ctx: CommandContext, args: Any) -> str | None:
-        return await _account_email(ctx, args.user_id)
+        return await _account_named(ctx, args.user_id)
 
     async def on_queued(self, ctx: CommandContext, args: Any) -> None:
         # Only an account not already suspended: an abuse suspension must

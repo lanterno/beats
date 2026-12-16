@@ -220,6 +220,10 @@ class MongoUserRepository(UserRepository):
     async def get_by_email(self, email: str) -> User | None:
         return await self._find_one({"email": email})
 
+    async def get_by_proved_address(self, address: str) -> User | None:
+        """Who has proved it, given in its normal form (`domain/addresses.py`)."""
+        return await self._find_one({"emails.address": address})
+
     async def get_by_identity(self, issuer: str, subject: str) -> User | None:
         """Find the user holding a linked identity.
 

@@ -2,9 +2,10 @@
 """Suspend or unsuspend an account, or sign it out everywhere.
 
 Usage:
-  uv run python scripts/suspend_account.py <email> suspend --kind abuse --reason "..." --yes
-  uv run python scripts/suspend_account.py <email> unsuspend --yes
-  uv run python scripts/suspend_account.py <email> sign-out --yes
+  uv run python scripts/suspend_account.py <account id> suspend --kind abuse --reason "..." --yes
+  uv run python scripts/suspend_account.py <account id> unsuspend --yes
+  uv run python scripts/suspend_account.py <account id> sign-out --yes
+  uv run python scripts/erase_account.py <email>            # list the ids an address matches
 
 The break-glass path beside the control plane's account commands
 (docs/backoffice.md § Commands): both drive
@@ -20,9 +21,11 @@ import asyncio
 import sys
 from pathlib import Path
 
+from bson.errors import InvalidId
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from beats.domain.accounts import AccountService
+from beats.domain.accounts import AccountNotFound, AccountService
 from beats.domain.models import SuspensionKind
 from beats.infrastructure.database import Database
 from beats.infrastructure.repositories import MongoUserRepository
@@ -30,16 +33,11 @@ from beats.infrastructure.ways_in import MongoWaysIn
 from beats.settings import settings
 
 
-async def run(email: str, args: argparse.Namespace) -> int:
+async def run(user_id: str, args: argparse.Namespace) -> int:
     await Database.connect(settings.db_dsn, settings.db_name)
     try:
         db = Database.get_db()
-        doc = await db.users.find_one({"email": email})
-        if doc is None:
-            print(f"no account with the address {email}", file=sys.stderr)
-            return 1
         service = AccountService(MongoUserRepository(db.users), removals=MongoWaysIn(db, ()))
-        user_id = str(doc["_id"])
         if args.action == "suspend":
             await service.suspend(
                 user_id,
@@ -47,13 +45,16 @@ async def run(email: str, args: argparse.Namespace) -> int:
                 reason=args.reason,
                 by="script",
             )
-            print(f"suspended {email} ({args.kind})")
+            print(f"suspended {user_id} ({args.kind})")
         elif args.action == "unsuspend":
             await service.unsuspend(user_id)
-            print(f"unsuspended {email}")
+            print(f"unsuspended {user_id}")
         else:
             await service.sign_out_everywhere(user_id)
-            print(f"signed {email} out everywhere, assistants included (devices stay paired)")
+            print(f"signed {user_id} out everywhere, assistants included (devices stay paired)")
+    except AccountNotFound, InvalidId:
+        print(f"no account has the id {user_id}", file=sys.stderr)
+        return 1
     finally:
         await Database.disconnect()
     return 0
@@ -63,7 +64,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Suspend or unsuspend an account, or sign it out everywhere."
     )
-    parser.add_argument("email", help="the exact address on the account")
+    parser.add_argument("user_id", help="the account's id, not its address")
     sub = parser.add_subparsers(dest="action", required=True)
 
     suspend = sub.add_parser("suspend")
@@ -84,7 +85,7 @@ def main(argv: list[str]) -> int:
     if not args.yes:
         print("refusing without --yes", file=sys.stderr)
         return 2
-    return asyncio.run(run(args.email, args))
+    return asyncio.run(run(args.user_id, args))
 
 
 if __name__ == "__main__":

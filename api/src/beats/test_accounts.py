@@ -156,6 +156,7 @@ class TestSuspensionDetail:
         detail = suspension_detail(SuspensionKind.ABUSE, datetime.now(UTC))
         assert CONTACT_EMAIL in detail
         assert "suspended" in detail
+        assert suspension_detail(SuspensionKind.ABUSE, None, "a1b2").endswith("id: a1b2")
 
     def test_an_erasure_names_the_day_the_window_ends(self):
         queued = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)

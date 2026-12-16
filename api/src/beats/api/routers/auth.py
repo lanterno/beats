@@ -115,16 +115,14 @@ def refuse_suspended(user: User | None) -> None:
     The middleware never sees these doors — they are public paths. At login,
     SSO complete and the pairing exchange it is called only after the
     ceremony or code exchange has succeeded, so only someone who can
-    actually sign in learns that the account is suspended; registration
-    verify is the exception, where the check comes first — its ceremony
-    proves nothing about the account (see the call site).
+    actually sign in learns that the account is suspended, and its id.
     """
     if user is not None and user.suspended:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "code": "ACCOUNT_SUSPENDED",
-                "message": suspension_detail(user.suspended_kind, user.suspended_at),
+                "message": suspension_detail(user.suspended_kind, user.suspended_at, user.id),
             },
         )
 
@@ -262,12 +260,8 @@ async def verify_registration(
         assert started.user_id is not None
         assert started.email is not None
         user = await user_repo.get_by_email(started.email)
-        if user is not None:
-            # Before the ceremony, unlike the other doors: it proves that the
-            # caller has a passkey, not that the account is theirs.
-            refuse_suspended(user)
-            if not await _was_abandoned(user, webauthn):
-                raise _email_taken()
+        if user is not None and not await _was_abandoned(user, webauthn):
+            raise _email_taken()
         passkey = await webauthn.check_new_passkey(body.credential, started)
         credential_id = await webauthn.save_passkey(started.user_id, passkey, body.device_name)
         if user is not None:

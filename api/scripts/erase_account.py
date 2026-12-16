@@ -6,11 +6,9 @@ Usage:
   uv run python scripts/erase_account.py <email>            # list matches, stop
 
 The break-glass path beside the control plane's erasure job. It takes an
-account **id**: sign-up stores an address as typed under a unique index with
-no collation, so `Ana@` and `ana@` can be two accounts, and the old exact
-`find_one` could miss the account a mail came from. Given an address instead,
-it lists every case-insensitive match and stops, so the operator picks the id
-with their eyes open. What is deleted and what is kept is
+account **id**, since an address can mean two accounts. Given an address
+instead, it lists every account that one matches, which of them has proved it,
+and stops, so the operator picks the id with their eyes open. What is deleted and what is kept is
 `beats.infrastructure.erasure`, and the promise it keeps is PRIVACY.md's.
 Talks to the database the API's settings name (`DB_DSN`, `DB_NAME`).
 """
@@ -21,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from beats.infrastructure.account_addresses import find_accounts
 from beats.infrastructure.database import Database
 from beats.infrastructure.erasure import erase_account
 from beats.settings import settings
@@ -29,16 +28,14 @@ from beats.settings import settings
 async def list_matches(email: str) -> int:
     await Database.connect(settings.db_dsn, settings.db_name)
     try:
-        db = Database.get_db()
-        cursor = db.users.find({"email": email}, collation={"locale": "en", "strength": 2})
-        matches = [doc async for doc in cursor]
+        matches = await find_accounts(Database.get_db(), email)
     finally:
         await Database.disconnect()
     if not matches:
         print(f"no account matches the address {email}", file=sys.stderr)
         return 1
-    for doc in matches:
-        print(f"{doc['_id']}  {doc.get('email', '')}")
+    for match in matches:
+        print(f"{match.id}  {match.email}  {'proved' if match.proved else 'not proved'}")
     print("rerun with: erase_account.py --id <account id> --yes", file=sys.stderr)
     return 0
 

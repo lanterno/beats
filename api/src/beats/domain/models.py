@@ -166,6 +166,18 @@ class SuspensionKind(StrEnum):
     OTHER = "other"
 
 
+class ProvedAddress(TzNormalizedModel):
+    """An address whose holder showed that they read mail sent to it. In its
+    normal form (`domain/addresses.py`), and one account's alone, by the index
+    on it."""
+
+    address: str
+    proved_at: datetime
+    # Whether a code sent to it opens the account. Proving one is not that:
+    # whoever runs a work mailbox could otherwise read the person's hours.
+    signs_in: bool = False
+
+
 class User(TzNormalizedModel):
     """A registered user of the Beats system.
 
@@ -178,10 +190,12 @@ class User(TzNormalizedModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str | None = None
+    # The main address, as it was typed. Proved only if it is in `emails` too.
     email: str
     display_name: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
+    emails: list[ProvedAddress] = Field(default_factory=list)
     identities: list[LinkedIdentity] = Field(default_factory=list)
 
     # True when the account was created BY a sign-in through a provider

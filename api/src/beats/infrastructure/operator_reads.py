@@ -26,7 +26,7 @@ from pymongo.errors import PyMongoError
 
 from beats.coach.pricing import cache_saving_usd
 from beats.domain.ways_in import standing, still_there
-from beats.infrastructure import operator_usage
+from beats.infrastructure import account_addresses, operator_usage
 from beats.infrastructure.database_sizes import (
     MongoDatabaseSizes,
     collection_stats,
@@ -547,26 +547,7 @@ class MongoOperatorReads:
     # ── accounts ────────────────────────────────────────────────────
 
     async def find_accounts(self, email: str) -> list[AccountMatch]:
-        """Exact, but not case-sensitive: sign-up stores an address as typed
-        under a unique index with no collation, so `Ana@` and `ana@` can be
-        two accounts and a mail from either spelling must find both. The
-        unique index can't serve this query, so it reads `users` whole —
-        acceptable for the page it serves, never for a list."""
-        cursor = self._db.users.find(
-            {"email": email},
-            projection=["email", "created_at", "last_seen_on", "suspended_at"],
-            collation={"locale": "en", "strength": 2},
-        )
-        return [
-            AccountMatch(
-                id=str(doc["_id"]),
-                email=doc.get("email", ""),
-                created_at=_as_datetime(doc.get("created_at")),
-                last_seen_on=_as_date(doc.get("last_seen_on")),
-                suspended=doc.get("suspended_at") is not None,
-            )
-            async for doc in cursor
-        ]
+        return await account_addresses.find_accounts(self._db, email)
 
     async def account_coach_spend(
         self, user_id: str, days: int = ACCOUNT_COACH_SPEND_DAYS
@@ -604,6 +585,7 @@ class MongoOperatorReads:
             {"_id": oid},
             projection=[
                 "email",
+                "emails.address",
                 "created_at",
                 "last_seen_on",
                 "suspended_at",
@@ -702,6 +684,7 @@ class MongoOperatorReads:
         return AccountDetail(
             id=user_id,
             email=doc.get("email", ""),
+            proved_addresses=[one["address"] for one in doc.get("emails", [])],
             created_at=_as_datetime(doc.get("created_at")),
             last_seen_on=_as_date(doc.get("last_seen_on")),
             suspended_at=_as_datetime(doc.get("suspended_at")),

@@ -193,11 +193,14 @@ class ErasureRequestState:
 
 @dataclass(frozen=True)
 class AccountMatch:
-    """One row of the exact-email lookup. Case-insensitive, so one mail can
-    match two accounts spelled apart."""
+    """One row of the exact-email lookup. One mail can match several accounts:
+    an address is spelled with other capitals, or two of them typed it."""
 
     id: str
+    # The account's main address, which need not be the one asked for.
     email: str
+    # Whether it has proved the address asked for. One account at most has.
+    proved: bool
     created_at: datetime | None
     last_seen_on: date | None
     suspended: bool
@@ -235,6 +238,7 @@ class MembershipSummary:
 class AccountDetail:
     id: str
     email: str
+    proved_addresses: list[str]
     created_at: datetime | None
     last_seen_on: date | None
     suspended_at: datetime | None
