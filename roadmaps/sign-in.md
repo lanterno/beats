@@ -11,9 +11,12 @@ recommends, and is never asked for a second step.
 before Google as well as before the email door. Cloudflare is to send it and
 `mail.lifepete.com` is set up there (2026-12-16); nothing has been sent yet.
 
-**Status:** a plan. What the owner has decided is listed first below. Everything
-under *For the owner to decide* is a recommendation, and the rest follows from
-it. The faults found while writing this were fixed on 2026-12-15, before any of it.
+**Status:** step 1 shipped on 2026-12-16: one place that knows the ways in, the
+rule for removing one, and confirming it's you through a provider
+([docs/account-controls.md](../docs/account-controls.md) § *The ways into an
+account*). The rest is a plan. What the owner has decided is listed first below.
+Everything under *For the owner to decide* is a recommendation, and the rest
+follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
 ---
 
@@ -47,6 +50,7 @@ Three rules hold the design together:
   library. Never a code by email, and never one by phone, which costs money and
   can be taken over with the number.
 - **A passkey signs in by itself.** It asks for no second step, on any account.
+- **The older way in wins when one is removed** (2026-12-16; built).
 
 ## For the owner to decide
 
@@ -58,7 +62,7 @@ Three rules hold the design together:
 | 4 | May an email code do everything a passkey can: add a passkey, connect an assistant? | **Yes**, with 5 and 7. Somebody who lost their only passkey gets back in no other way. **The cost, where no authenticator app is on: one code typed into a phishing page lets a stranger in,** and without 7 they could add a passkey of their own, remove everything of the owner's, and keep the account for good |
 | 5 | May LifePete also send security mail? | **Yes**, to the person's proved addresses: a passkey, sign-in or address added or removed, an address allowed to sign in or no longer, the main address changed, the authenticator app turned on or off or asked to be, five wrong codes from it, an assistant connected, a device paired. A removal is also told to the address removed. Nothing else: no reminders, no news, no invitations. One thing to settle: the draft terms promise a mail 30 days before they change (`roadmaps/legal/terms.md` § 11). Either that and the notice that a door is closing join this list, or the terms say *in the app* only |
 | 6 | Does an address a person proves open their account? | **Only if they say so**, for every address but the one an account was made with by email. Whoever runs a work mailbox could otherwise read their whole timeline |
-| 7 | What does removing a way in take? | **A recent sign-in**, as adding one does (asked on 2026-12-15, not answered yet), **and the older way in wins**: one can remove at once only what was added after it, and removing an older one waits seven days, in which the older one can cancel. So a stranger who got in can't throw out an owner who looks within the week, and the owner can throw them out at once. The cost: somebody whose oldest way in is the lost one waits a week, and a work address that began an account is hard to take from an employer (*Removing a way in*, below) |
+| 7 | What does removing a way in take? | Decided on 2026-12-16 and built. An address is one more way in under the same rule, and so is turning off *Let this address sign me in*. A work address that began an account is hard to take from an employer: it takes 90 days, or a week they don't look in |
 | 8 | Is anybody's signed processing agreement in force? | If so, its sub-processor clause owes them notice, and time to object, before step 3 sends anything (`roadmaps/legal/dpa.md`) |
 | 9 | Is the authenticator app optional? | **Yes, and offered** to whoever signs up by email or through a provider, beside the passkey. Required, it would send away people who only want to track an hour, and a lost phone would close more accounts than it saved. An organisation that asks it of its members is a later question |
 | 10 | What when the phone and the recovery codes are both lost? | **A passkey older than the app turns it off at once. Without one, it goes off after seven days**, told to every proved address and in the app, and the app's code cancels it. The cost: whoever reads the mail of somebody who doesn't look for a week gets past it. The other answer is that the account is closed for good, as a lost only passkey's is |
@@ -154,13 +158,9 @@ the count (step 6).
                   (a session does not say which door)
 ```
 
-`domain/ways_in.py` is new and pure. It takes the account, its passkeys, the
-providers still configured and whether the email door is open, and answers two
-questions: what signs the person in now, and what can confirm it's them.
-`delete_passkey`, `unlink`, removing an address and `/reauth/options` ask it, in
-place of the three counts in `webauthn.py`, `sso_accounts.py` and `account.py`.
-The web app reads the answer from `/me` and does not work it out again, as it
-began to with `signs_in` on an identity.
+`domain/ways_in.py` is there since step 1, for passkeys and identities. It answers
+what signs the person in now, and what can confirm it's them. Steps 3, 4 and 6 add
+to it: the proved addresses, whether the email door is open, the authenticator app.
 
 The two differ between steps 3 and 6, when an address allowed to sign in can
 already confirm it's you and can't yet sign anybody in. Counted as a way in that
@@ -168,25 +168,13 @@ early, it would let a person delete their only passkey and be locked out.
 
 ### Removing a way in
 
-The rule is decision 7's: **the older way in wins.**
+Built, for passkeys and linked identities. Two things are still to come with the
+mail:
 
-- A removal is signed for there and then by one of the account's ways in: the
-  passkey, a fresh code, the provider. If that one was added **before** the one
-  going, it goes at once. Otherwise it goes in seven days.
-- In those seven days it works as before, every page of the app says it is going,
-  and *Keep it* cancels, signed for by the one that is going or by an older one.
-- Two that are both older than 90 days count as equally old, and either can remove
-  the other at once. This is what lets somebody who left a job take their account
-  from the work address it began with, if they added a passkey in time. It also
-  means a stranger's passkey nobody noticed for 90 days is as good as the owner's.
-- Turning off *Let this address sign me in* is a removal.
-- One that is waiting to go doesn't count as one that is left, and the question is
-  asked again on the day: if nothing else would be left, it stays.
-- The seven days start when the mail about them has been accepted, or with the
-  app's notice where no mail is sent.
-
-Only the dates the ways in were added are compared, and the waiting removal keeps
-the date of the one that asked, so no session has to say which door it used.
+- **An address is removed by the same rule**, and turning off *Let this address
+  sign me in* is a removal.
+- **The seven days start when the mail about them has been accepted**, or with the
+  app's notice, as today, where no mail is sent.
 
 ### The second factor
 
@@ -429,23 +417,20 @@ callback on the web app, the code redeemed by the API. What changes:
 
 ### Confirming it's you
 
-Adding a passkey, linking a sign-in, connecting an assistant and now pairing a
-device, changing an address and removing any way in take a sign-in from the last
-ten minutes
-([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*). An
-account with no passkey can do that today only by signing out and in again.
+Adding a passkey, linking a sign-in and connecting an assistant take a sign-in from
+the last ten minutes, and from step 3 pairing a device and changing an address do
+too
+([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*).
 
-- `/reauth/options` answers with the ways this account has: a passkey, a code from
-  the authenticator app, and only where that is off, a code to an address that may
-  sign in or its provider. The web app offers the passkey first.
+- A passkey and a linked identity's provider can confirm today, and `/me` says
+  which (`confirms`). To come: a code from the authenticator app, and only where
+  that is off, a code to an address that may sign in or the provider. The web app
+  offers the passkey first.
 - A code for this is bound to the session that asked as well as to the tab, and
   answers with a token for the same sign-in, as the passkey's does.
-- Through a provider it is a third kind of flow, `reauth`, finished by the same
-  session and only by an identity already linked. **Microsoft can be made to ask
-  for the person again. Google and GitHub can't**, so for an account with only
-  those, confirming shows that this browser is signed in to the provider and no
-  more.
-- It answers 409 `NO_PASSKEY` to an older web app, as it does now.
+- **Microsoft can be made to ask for the person again. Google and GitHub can't**,
+  so for an account with only those, confirming shows that this browser is signed
+  in to the provider and no more. Asking Microsoft to is step 8's.
 
 ### The mail
 
@@ -518,18 +503,6 @@ Microsoft can go in either order after step 5.
   minutes were over, say) leaves that passkey on the device, where it is offered
   beside the working one and signs nobody in: each start makes a new account id.
   Confirming the address first (step 3) gives a place to keep one id for the retry.
-
-### Step 1: one place for the ways in (M)
-
-- `domain/ways_in.py`, with everything that counts passkeys today asking it, and
-  `/me` answering it.
-- Confirming it's you through a provider, and removing a way in by the rule above
-  (7). They ship together, and before any new door: from here on one click on an
-  open Google session can make an old sign-in fresh, and that must not be enough
-  to throw the owner out. Passkeys and linked sign-ins both have the date they
-  were added.
-- The session token loses its `email` claim, which nothing reads, and the
-  browser's per-account storage keys move from the address to the account's id.
 
 ### Step 2: addresses (M)
 
@@ -628,7 +601,8 @@ stranger types, and every cap ships here.
 
 ### Step 7: GitHub (S) · Step 8: Microsoft (S)
 
-An adapter and a button; a template for the issuer and a button. Each with its
+An adapter and a button; a template for the issuer, asking for the person again when
+they confirm it's them, and a button. Each with its
 registration by hand, and each a setting to switch on. The button for GitHub sits
 apart from the commit integration of the same name, and says which it is.
 

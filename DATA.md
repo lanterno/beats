@@ -71,13 +71,17 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   one network is a document of its own holding that network's hash (the one
   under *Sign-up network counts* below) and is deleted by a TTL index when
   it ends, at midnight UTC that day at the latest
-- WebAuthn credentials: public key, credential id, sign counter, device label
+- WebAuthn credentials: public key, credential id, sign counter, device label, when it
+  was added
 - **Single sign-on identities** (`identities[]` on the user): per linked
   OpenID Connect provider, its configured id, the `issuer` and `subject`
   the account is keyed on, the `name` and `email` the provider asserts
   (refreshed on each sign-in, shown and never matched on) and `linked_at`;
   and `sso_provisioned` on the user when a provider created the account,
   whose display name then follows the `name` that provider asserts
+- On a credential or an identity whose removal waits its seven days (`going`): when
+  it goes, and when each one it was confirmed with was added. Cleared if you keep it;
+  left there, and counting for nothing, if what it was confirmed with goes first
 - Refresh-token records for JWT rotation
 
 No passwords are stored — Beats does not have a password login path.
@@ -320,8 +324,9 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   name you typed, since the account itself is made only once the passkey is. Taken when the
   browser answers; otherwise five minutes.
 - **Single sign-on flows** (`sso_flows`): for each sign-in through a provider, a hash of its
-  `state`, the provider, the nonce, the PKCE verifier and, when linking, the account and the
-  sign-in that asked. Taken when the browser comes back; otherwise ten minutes.
+  `state`, the provider, the nonce, the PKCE verifier and, when linking or confirming it's
+  you, the account and the sign-in that asked, and what is to be removed or kept if that is
+  what it's for. Taken when the browser comes back; otherwise ten minutes.
 - **An assistant's sign-in codes** (`oauth_codes`): when you say yes to an assistant that signs
   in, the SHA-256 of the code it is sent, your account id, the assistant's name and the address
   where it describes itself, the address the code was sent to, its PKCE challenge, what you

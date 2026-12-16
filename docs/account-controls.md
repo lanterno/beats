@@ -1,8 +1,9 @@
 # Account controls
 
 What the API enforces about an account itself: suspension, sign-out
-everywhere, the day last seen, and per-account limits; and how the web app
-tells the person of a new way into it. The controls shipped 2026-11-04 as
+everywhere, the day last seen, and per-account limits; what it takes to add or
+remove a way into it; and how the web app tells the person of one that is new,
+or is to go. The controls shipped 2026-11-04 as
 step 1 of the control plane ([backoffice.md](backoffice.md)), whose premise
 they serve: a control plane can only control what the API enforces. The
 control plane's commands delegate to the same rules
@@ -146,23 +147,98 @@ finished after it (`require_live_session` in `api/fresh_sign_in.py`).
 A session taken within those ten minutes still gets by, so the web app says what
 was added (*The notice of a new way in*, below).
 
-The proof without signing out is a passkey assertion behind the session
-(`POST /api/account/reauth/options` and `/verify`): only the account's own
-passkeys are offered and pass, and the answer is a token for the same sign-in
-(`sid`) with `auth_time` now, revoking the one presented, as a refresh does.
-A failed check is 400 `REAUTH_FAILED`, never a 401, since the session is
-still good. The challenge is used once, whatever the outcome, and only by the sign-in that
-asked for it, as the one for adding a passkey is. An account with no passkey
-gets 409 `NO_PASSKEY` and signs in again through its provider, which is a fresh
-sign-in like any other. The SPA
-asks for the passkey and sends the refused call once more (`useFreshSignIn` in
-`features/auth`, for Settings and the page that connects an assistant).
+The proof without signing out is a passkey, or the provider of a linked identity:
+
+- **A passkey** signs behind the session (`POST /api/account/reauth/options` and
+  `/verify`). Only the account's own are offered and pass. A failed check is 400
+  `REAUTH_FAILED`, never a 401, since the session is still good. The challenge is
+  used once, whatever the outcome, and only by the sign-in that asked for it, as
+  the one for adding a passkey is. An account with none gets 409 `NO_PASSKEY`.
+- **A provider** (since 2026-12-16) is a third kind of single sign-on flow,
+  `confirm`: `POST /api/account/reauth/provider/{id}` starts it, and the browser
+  comes back to `/auth/callback` as from a sign-in. Only the sign-in that started
+  it can finish it (403 `SSO_SESSION_MISMATCH`), and only an identity already on
+  the account passes (403 `SSO_NOT_YOURS`), since the browser may be signed in to
+  somebody else's. It shows that this browser is signed in to the provider and no
+  more, which is why removing a way in asks for more than a recent sign-in
+  (below). Until then such an account had to sign out and in again.
+
+Either answers with a token for the same sign-in (`sid`) with `auth_time` now,
+revoking the one presented, as a refresh does. Which can confirm is in
+`/api/account/me` (`confirms` on each of `ways_in`), and the web app offers the
+passkey first. It asks and sends the refused call once more (`useFreshSignIn` in
+`features/auth`, for Settings and the page that connects an assistant); after a
+provider the person is back on the page they left, and does it again.
 
 Each of the four also reads the account again past the cached lookup below:
 a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is
 401 `INVALID_TOKEN` there and then.
+
+## The ways into an account
+
+A passkey and an identity linked through a configured provider each sign a person
+in. `beats/domain/ways_in.py` is the one place that knows them (2026-12-16): the
+sign-ins, confirming it's you, removing one, and `ways_in` in `/api/account/me`,
+which the web app goes by and works nothing out from. Until then three files
+counted passkeys.
+
+**Removing one is signed for by another, and the older way in wins.**
+`POST /api/account/ways-in` takes the act and a passkey's answer together;
+through a provider, the act goes with the `confirm` flow and is done as the
+browser comes back. How recent the sign-in is makes no difference, and no
+session has to say which door it was signed in by. Then:
+
+- one that was added **before** the one going removes it at once;
+- any other has it go **in seven days**, in which it works as before, every page of
+  the app says so, and *Keep it* calls it off, signed for by the one that is going,
+  one older than it, or the one that asked first;
+- two that are **both older than 90 days** count as equally old, and either removes
+  the other at once.
+
+So somebody who got in for a minute can't throw out an owner who looks within the
+week, and the owner can throw them out at once. The wait is the price: somebody
+whose oldest passkey is the lost one has to wait a week to be rid of it. The 90
+days are for an account that began with an address or an identity somebody else
+runs, a past employer's say; they also mean that a stranger's passkey nobody
+noticed for 90 days is as good as the owner's.
+
+- **What would leave nothing is refused**, with 409 `ONLY_WAY_IN`. One that is
+  waiting to go doesn't count as one that is left, nor does an identity whose
+  provider is no longer configured.
+- **A removal is void once the one that asked for it is gone.** Else a stranger's
+  passkey, thrown out, would take the owner's with it a week later. It is also why
+  the owner can throw out a stranger who has asked for the owner's only passkey to
+  go. The removal keeps when each that asked for it was added (`going.asked_by`),
+  which is enough to know them again and says nothing of who signed in how. Asking
+  for one that is to go already puts nothing off, and keeps it going should the
+  first to ask go.
+- **Nothing runs on the day.** One whose seven days are over is deleted as the
+  account's ways in are next read, which every sign-in and `/me` do first, so it
+  opens nothing after its time. The question is asked again then: if the others
+  went meanwhile, it stays. Several that are due go in the order of their days, the
+  account read again after each, so that what is left doesn't depend on when
+  somebody looks.
+- **A suspension holds the days up**, since a suspended person can keep nothing. None
+  goes while it lasts, and lifting it gives each its seven days anew, in the order
+  they were in.
+- **The attempts are counted by sign-in**, not by account (`session_key` in
+  `api/rate_limits.py`). A stranger's session could otherwise use up the owner's, and
+  the owner has only the week.
+- **Two removals at once leave one.** Each first marks what it is after and counts
+  what is not marked (`infrastructure/leaving.py`). Two sent together, each
+  counting what the other was about to take, used to empty an account. Nothing is
+  deleted and put back, since anybody may register a credential id the moment it
+  is free.
+- **The old routes** (`DELETE /credentials/{id}` and `/sso/{provider}`), which took
+  a session and nothing else, answer 403 `REAUTH_REQUIRED` and ask an older web app
+  still open in a tab to be reloaded.
+
+An account that is empty all the same is still somebody's, and only a row nobody
+was ever signed in to gives way to a sign-up with its address. It is deleted then
+and never handed over, since two sign-ups can finish at once, and whoever lost
+could have signed in to the row they shared.
 
 ## The notice of a new way in
 
@@ -189,22 +265,16 @@ person is answering an assistant. The assistants' part was decided first, in
   is, since a stranger may have removed the older ones. An assistant that signed
   in is said even where it was let in ([mcp.md](mcp.md), 108).
 - **It says to remove a passkey or a linked sign-in before signing out
-  everywhere**, which neither of them ends. For that to be possible, an
-  account's only passkey can be removed while an identity is linked through a
-  provider that is still configured (`signs_in` in `/api/account/me`), as an
-  identity can be unlinked while there is a passkey or another such identity.
-  Otherwise an account that signs in through a provider could not
-  be rid of a passkey somebody else added. Without such an identity the only
-  passkey is refused with a 400. Two removals sent together, each counting what
-  the other was about to take, used to empty an account, so each first marks
-  what it is after and counts what is not marked (`infrastructure/leaving.py`).
-  Nothing is deleted and put back, since anybody may register a credential id
-  the moment it is free. An account that is empty all the same is still somebody's,
-  and only a row nobody was ever signed in to gives way to a sign-up with its
-  address. It is deleted then and never handed over, since two sign-ups can
-  finish at once, and whoever lost could have signed in to the row they shared.
-  A passkey's name is at most 100 characters, so
-  that none can make the list too long to read.
+  everywhere**, which neither of them ends. Where the new one is the only way in
+  left, which can't be removed, it says instead not to sign out and gives the
+  address to write to (`CONTACT_EMAIL`). Adding a passkey of their own would not
+  help: it is the newer one, which the stranger's removes at once.
+- **One that is to go is said first**, with *Keep it*, and in place of what is new,
+  since the two don't fit a phone together. It can be put away only until the app
+  is opened again, and no browser remembers that it was: whoever asked for the
+  removal may have used this one.
+- A passkey's name is at most 100 characters, so that none can make the list too
+  long to read.
 
 What it does not catch:
 
@@ -213,14 +283,8 @@ What it does not catch:
   says it. A script injected into the page could write the browser's memory too.
 - One added and removed again before the app was next opened, and, in a browser
   with no memory yet, one older than 14 days.
-- A passkey or a linked sign-in that was **removed**. Removing one takes no
-  fresh sign-in, so a session that can add a passkey can also take the person's
-  only one away. The new one is then the account's only way in: it can't be
-  removed, and signing out would lock the person out. The notice, which only a
-  session still open sees, then says not to sign out but to add a passkey of
-  their own and remove the new one. That takes a sign-in from the last ten
-  minutes, so it also gives the operator's address (`CONTACT_EMAIL`) to write
-  to.
+- A passkey or a linked sign-in **removed at once**, which takes an older one, or
+  one as good as it after 90 days.
 - A paired device. Pairing takes any live session, and a device stays paired
   when everything is signed out. They are listed in Settings.
 
