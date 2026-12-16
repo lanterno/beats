@@ -4,7 +4,8 @@
  * visitor here, with the page they came for kept (`shared/lib/returnTo.ts`).
  *
  * Somebody a provider vouched for and no account knows is asked here what they want,
- * and is asked again before it is linked to the account they then signed in to. This
+ * and is asked again before it is linked to the account they then signed in to. An
+ * account made that way is offered a way in of its own. This
  * page alone says where to next, once, and not before the last of that is answered.
  *
  * `/sign-in?new` opens on making an account.
@@ -20,7 +21,11 @@ import {
 	type FirstSignInWaiting,
 	firstSignInWaiting,
 	forgetFirstSignIn,
+	forgetNewAccount,
 	keepFirstSignIn,
+	keepNewAccount,
+	NewAccountOffer,
+	newAccountThrough,
 	rememberSignUp,
 	SignInForm,
 	signUpWaiting,
@@ -47,7 +52,10 @@ export default function SignIn() {
 		else forgetFirstSignIn();
 	};
 
-	const leaving = !isLoading && isAuthenticated && !asked?.claiming;
+	const [offerDone, setOfferDone] = useState(false);
+	// Read as the page is drawn: the session begins before any state set with it.
+	const madeThrough = isAuthenticated && !offerDone ? newAccountThrough() : null;
+	const leaving = !isLoading && isAuthenticated && !asked?.claiming && !madeThrough;
 
 	// Once only: the page they came for is taken as it is read, and a second pass
 	// would land on /app instead.
@@ -61,6 +69,7 @@ export default function SignIn() {
 	const made = async (token: string) => {
 		// First, and waited for: signing in leaves the page.
 		await rememberSignUp(token);
+		if (asked) keepNewAccount(token, asked.provider_name);
 		ask(null);
 		begin(token);
 	};
@@ -68,6 +77,17 @@ export default function SignIn() {
 	const view = () => {
 		if (isLoading || leaving)
 			return <p className="text-center text-muted-foreground">Loading...</p>;
+		if (madeThrough) {
+			return (
+				<NewAccountOffer
+					provider={madeThrough}
+					onDone={() => {
+						forgetNewAccount();
+						setOfferDone(true);
+					}}
+				/>
+			);
+		}
 		if (asked && isAuthenticated) {
 			return (
 				<ClaimSignIn

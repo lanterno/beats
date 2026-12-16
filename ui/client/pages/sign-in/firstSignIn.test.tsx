@@ -17,6 +17,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@simplewebauthn/browser", () => ({
 	browserSupportsWebAuthn: () => true,
 	startAuthentication: vi.fn(async () => ({ id: "p1" })),
+	startRegistration: vi.fn(async () => ({ id: "p2" })),
 }));
 
 import {
@@ -25,6 +26,7 @@ import {
 	firstSignInWaiting,
 	getSessionToken,
 	keepFirstSignIn,
+	setSessionToken,
 } from "@/features/auth";
 import { rememberReturnTo } from "@/shared/lib";
 import { provideSession } from "@/shared/session";
@@ -109,7 +111,9 @@ beforeEach(() => {
 	answers = {
 		"/api/auth/sso/providers": [{ body: { providers: [{ id: "google", name: "Google" }] } }],
 		"/api/account/me": [{ body: ME }],
-		"/api/account/credentials": [{ body: [] }],
+		"/api/account/credentials": [{ body: [{ id: "p2", device_name: "Mac", created_at: AT }] }],
+		"/api/account/credentials/start": [{ body: { options: {} } }],
+		"/api/account/credentials/verify": [{ body: {} }],
 		"/api/auth/login/options": [{ body: { options: {} } }],
 		"/api/auth/login/verify": [{ body: { verified: true, token: TOKEN } }],
 		"/api/auth/sso/create": [{ body: { token: TOKEN } }],
@@ -141,7 +145,9 @@ describe("making an account", () => {
 		expect(sent).toEqual([]);
 
 		await press("Create an account");
-		await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+		expect(await screen.findByRole("heading")).toHaveTextContent("Your account is ready");
+		expect(navigate).not.toHaveBeenCalled();
+		await press("Not now");
 		expect(posted("/api/auth/sso/create")).toEqual([{ ticket: "t1" }]);
 		expect(navigate.mock.calls).toEqual([["/organisations/join/t1", { replace: true }]]);
 		expect(getSessionToken()).toBe(TOKEN);
@@ -172,7 +178,7 @@ describe("making an account", () => {
 		expect(await screen.findByRole("alert")).toHaveTextContent("That isn't the code.");
 		type("Code", "123456");
 		await press("Confirm");
-		await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+		await screen.findByText("Your account is ready");
 		expect(posted("/api/auth/sso/create")[1]).toEqual({
 			ticket: "t1",
 			code_ticket: "c1",
@@ -228,6 +234,66 @@ describe("making an account", () => {
 		await press("I already have one");
 		await press("Continue with a passkey");
 		expect(await screen.findByText(/Whoever runs it can get into it/)).toBeVisible();
+	});
+});
+
+describe("what a new account is offered", () => {
+	const makeOne = async () => {
+		open();
+		await press("Create an account");
+		await screen.findByText("Your account is ready");
+	};
+
+	it("is a passkey, which is no news to this browser, and then the app opens", async () => {
+		await makeOne();
+		expect(screen.getByText(/Your Google account is the only way into it/)).toBeVisible();
+		expect(button("Set up an authenticator app")).toBeNull();
+		await press("Add a passkey");
+		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app", { replace: true }));
+		expect(posted("/api/account/credentials/verify")).toHaveLength(1);
+		expect(localStorage.getItem("beats:passkeys-told:v1:ann:own")).toBe(JSON.stringify([AT]));
+	});
+
+	it("is an authenticator app where there is one, and its codes before anything", async () => {
+		const app = { offered: true, on_since: null, goes_at: null, recovery_codes_left: 0 };
+		answers["/api/account/me"] = [{ body: { ...ME, second_factor: app } }];
+		answers["/api/account/second-factor/start"] = [
+			{ body: { secret: "ABCDEFGH", uri: "otpauth://totp/x", setup: "sealed" } },
+		];
+		answers["/api/account/second-factor/turn-on"] = [
+			{ body: { recovery_codes: ["AAAA-BBBB"], token: TOKEN } },
+		];
+		await makeOne();
+		await press("Set up an authenticator app");
+		await screen.findByLabelText("Code the app shows");
+		const on = { ...app, on_since: AT, recovery_codes_left: 10 };
+		answers["/api/account/me"] = [{ body: { ...ME, second_factor: on } }];
+		type("Code the app shows", "123456");
+		await press("Turn it on");
+		expect(await screen.findByText("AAAA-BBBB")).toBeVisible();
+		await press("I've saved them");
+		expect(button("Add a passkey")).not.toBeNull();
+		expect(button("Set up an authenticator app")).toBeNull();
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it("is still there after a reload, and not for another account", async () => {
+		await makeOne();
+		cleanup();
+		reopen();
+		expect(screen.getByText("Your account is ready")).toBeVisible();
+		cleanup();
+		setSessionToken(`h.${btoa(JSON.stringify({ sub: "bo", exp }))}.s`);
+		reopen();
+		expect(navigate).toHaveBeenCalledWith("/app", { replace: true });
+	});
+
+	it("points to Settings once the sign-in is too old for it", async () => {
+		answers["/api/account/credentials/start"] = [refusal(403, "REAUTH_REQUIRED")];
+		await makeOne();
+		await press("Add a passkey");
+		expect(await screen.findByRole("alert")).toHaveTextContent("You can do it in Settings");
+		expect(button("Not now")).toBeEnabled();
 	});
 });
 

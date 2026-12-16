@@ -53,6 +53,7 @@ export { CodeEntry } from "./components/CodeEntry";
 export { AppCodeField, CodeField } from "./components/CodeField";
 export { Failure } from "./components/Failure";
 export { FirstSignIn } from "./components/FirstSignIn";
+export { NewAccountOffer } from "./components/NewAccountOffer";
 export { RecoveryCodes } from "./components/RecoveryCodes";
 export { SecondStep } from "./components/SecondStep";
 export { SignInForm } from "./components/SignInForm";
@@ -68,6 +69,8 @@ export {
 	forgetFirstSignIn,
 	keepFirstSignIn,
 } from "./lib/firstSignIn";
+export { forgetNewAccount, keepNewAccount, newAccountThrough } from "./lib/newAccount";
+export { passkeyNotAdded } from "./lib/passkeyNotAdded";
 export {
 	forgetSecondStep,
 	keepSecondStep,

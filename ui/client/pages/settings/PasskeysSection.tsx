@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useCountReportLinks } from "@/entities/billing";
 import { useClients } from "@/entities/client";
 import {
+	passkeyNotAdded,
 	rememberOwnPasskey,
 	useFreshSignIn,
 	useWayInActs,
@@ -12,7 +13,6 @@ import {
 	waysInChanged,
 	waysInQuery,
 } from "@/features/auth";
-import { describeError } from "@/shared/api";
 import { formatDate } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { canBeRemoved, GoesOn } from "./GoesOn";
@@ -80,9 +80,7 @@ export function PasskeysSection() {
 	/**
 	 * Enrol this device. The one thing that makes an account recoverable:
 	 * with a second passkey, losing a device is not losing the account
-	 * (#376). The browser refuses an authenticator the account already
-	 * holds, which is InvalidStateError and not an error worth alarming
-	 * anyone with. It takes a recent sign-in (`useFreshSignIn`).
+	 * (#376). It takes a recent sign-in (`useFreshSignIn`).
 	 */
 	const handleAdd = async () => {
 		setAdding(true);
@@ -95,13 +93,7 @@ export function PasskeysSection() {
 			await waysInChanged(cache);
 			toast.success("Passkey added");
 		} catch (err) {
-			if (err instanceof Error && err.name === "NotAllowedError") {
-				toast.error("Adding the passkey was cancelled or timed out.");
-			} else if (err instanceof Error && err.name === "InvalidStateError") {
-				toast.error("This device already has a passkey for your account.");
-			} else {
-				toast.error(describeError(err, "Failed to add a passkey"));
-			}
+			toast.error(passkeyNotAdded(err));
 		} finally {
 			setAdding(false);
 		}

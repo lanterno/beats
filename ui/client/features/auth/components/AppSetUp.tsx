@@ -54,46 +54,55 @@ export function AppSetUp({
 	};
 
 	return (
-		<div className="flex flex-col gap-5 sm:flex-row">
-			{/* Dark on white in both hours: not every app reads an inverted code. */}
-			<div className="shrink-0 self-start rounded-2xl bg-white p-1">
-				<QRCodeSVG
-					value={setup.uri}
-					size={168}
-					level="M"
-					marginSize={4}
-					bgColor="#ffffff"
-					fgColor="#000000"
-					title="QR code for your authenticator app"
-				/>
-			</div>
-			<div className="min-w-0 flex-1 space-y-3">
-				<p className={LEAD}>
-					Scan this with the app, or{" "}
-					<a href={setup.uri} className={LINKISH}>
-						open it in the app
-					</a>{" "}
-					if it is on this device.
-				</p>
-				<CodeBlock
-					label="Or give the app this key"
-					code={setup.secret.replace(/(.{4})(?=.)/g, "$1 ")}
-				/>
-				<form onSubmit={submit} className="space-y-3">
-					<CodeField label="Code the app shows" value={code} onChange={setCode} />
-					<Failure why={error} />
+		// Beside each other where the panel has room for both, whatever the window has.
+		<div className="@container">
+			<div className="flex flex-col gap-5 @md:flex-row">
+				{/* Dark on white in both hours: not every app reads an inverted code. */}
+				<div className="shrink-0 self-start rounded-2xl bg-white p-1">
+					<QRCodeSVG
+						value={setup.uri}
+						size={168}
+						level="M"
+						marginSize={4}
+						bgColor="#ffffff"
+						fgColor="#000000"
+						title="QR code for your authenticator app"
+					/>
+				</div>
+				<div className="min-w-0 flex-1 space-y-3">
 					<p className={LEAD}>
-						Turning it on signs you out everywhere else. Your assistants stay connected.
+						Scan this with the app, or{" "}
+						<a href={setup.uri} className={LINKISH}>
+							open it in the app
+						</a>{" "}
+						if it is on this device.
 					</p>
-					<div className="flex gap-2">
-						<Button type="submit" size="sm" disabled={busy || !code.trim()}>
-							{busy ? "One moment..." : "Turn it on"}
-						</Button>
-						<Button type="button" variant="secondary" size="sm" onClick={onCancel} disabled={busy}>
-							Cancel
-						</Button>
-					</div>
-				</form>
+					<CodeBlock
+						label="Or give the app this key"
+						code={setup.secret.replace(/(.{4})(?=.)/g, "$1 ")}
+					/>
+					<form onSubmit={submit} className="space-y-3">
+						<CodeField label="Code the app shows" value={code} onChange={setCode} />
+						<Failure why={error} />
+						<p className={LEAD}>
+							Turning it on signs you out everywhere else. Your assistants stay connected.
+						</p>
+						<div className="flex gap-2">
+							<Button type="submit" size="sm" disabled={busy || !code.trim()}>
+								{busy ? "One moment..." : "Turn it on"}
+							</Button>
+							<Button
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onCancel}
+								disabled={busy}
+							>
+								Cancel
+							</Button>
+						</div>
+					</form>
+				</div>
 			</div>
 		</div>
 	);
