@@ -1,13 +1,14 @@
 /**
- * Where every single sign-on provider sends the browser back
- * (`OIDC_REDIRECT_URI`). Hands the code to the API and moves on: a sign-in
- * to the app, by way of its second step where the account has one, a link to Settings, and a person who confirmed it's them to the page
- * they were on. On failure it says why and offers the way
- * back to that page, rather than dropping someone on a blank page with a code in the URL.
+ * Where each single sign-on provider sends the browser back: to an address of its own
+ * (`/auth/callback/google`), or to the one they share where the deployment names no
+ * other. Hands the code to the API and moves on: a sign-in to the app, by way of its
+ * second step where the account has one, a link to Settings, and a person who confirmed
+ * it's them to the page they were on. On failure it says why and offers the way back to
+ * that page, rather than dropping someone on a blank page with a code in the URL.
  */
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import {
 	completeSso,
@@ -32,8 +33,7 @@ import { sessionAccountId } from "@/shared/session";
 import { Button, Panel, SkyBackdrop } from "@/shared/ui";
 
 /**
- * The person linked it here, or signed up with it, so it is no news to this
- * browser. The API answers which provider and not which row, so that is read; if
+ * The person linked it here, so it is no news to this browser. The API answers which provider and not which row, so that is read; if
  * it can't be, they are told of it.
  */
 async function rememberLink(provider: string): Promise<void> {
@@ -64,6 +64,7 @@ function Shell({ children }: { children: ReactNode }) {
 
 export default function SsoCallback() {
 	const navigate = useNavigate();
+	const { provider = null } = useParams();
 	const { isAuthenticated } = useAuth();
 	const [failure, setFailure] = useState<{ why: string; back: string | null } | null>(null);
 	const [step, setStep] = useState(stepLeft);
@@ -71,12 +72,11 @@ export default function SsoCallback() {
 	// (StrictMode's double effect, a re-render) would only report it spent.
 	const handled = useRef(false);
 
-	/** Signed in, and on to the page they came for. `linked` is the provider an account was just made with. */
-	const enter = async (token: string, linked?: string) => {
+	/** Signed in, and on to the page they came for. */
+	const enter = (token: string) => {
 		forgetSignUp();
 		forgetSecondStep();
 		setSessionToken(token);
-		if (linked) await rememberLink(linked);
 		getCurrentUser()
 			.then((u) => setUser({ email: u.email, displayName: u.display_name }))
 			.catch(() => {});
@@ -118,7 +118,7 @@ export default function SsoCallback() {
 			return;
 		}
 
-		completeSso(code, state)
+		completeSso(code, state, { provider, iss: params.get("iss") })
 			.then(async (result) => {
 				if (result.intent === "link") {
 					await rememberLink(result.provider);
@@ -142,7 +142,7 @@ export default function SsoCallback() {
 					return;
 				}
 				if (!result.token) throw new Error("The sign-in returned no session.");
-				await enter(result.token, result.created ? result.provider : undefined);
+				enter(result.token);
 			})
 			.catch((err) => fail(describeError(err, "Sign-in failed. Start again.")));
 	}, []);
@@ -153,7 +153,7 @@ export default function SsoCallback() {
 				<Panel className="w-full max-w-md" padding="p-6 sm:p-8">
 					<SecondStep
 						waiting={step}
-						onSession={(token) => void enter(token)}
+						onSession={enter}
 						onOver={forgetSecondStep}
 						// What they came for is kept, for the sign-in that follows.
 						onLeave={() => {

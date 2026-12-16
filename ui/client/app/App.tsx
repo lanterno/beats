@@ -189,10 +189,10 @@ export function App() {
 										</Public>
 									}
 								/>
-								{/* Where sign-in providers send the browser back: public,
-								    since a sign-in arrives before there is a session. */}
+								{/* Where sign-in providers send the browser back, each to its
+								    own: public, since a sign-in arrives before there is a session. */}
 								<Route
-									path="/auth/callback"
+									path="/auth/callback/:provider?"
 									element={
 										<Public>
 											<SsoCallback />

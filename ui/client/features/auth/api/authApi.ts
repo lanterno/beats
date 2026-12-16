@@ -140,7 +140,6 @@ export interface SSOComplete {
 	done?: WayInActed | null;
 	/** For a sign-in to an account with an authenticator app, in place of the token. */
 	second_factor?: SecondStepNeeded | null;
-	created: boolean;
 }
 
 /** What a sign-in still needs: a code from the authenticator app. */
@@ -233,16 +232,19 @@ function goToProvider(started: SSOStart): void {
 	window.location.assign(started.authorize_url);
 }
 
+/** This app has a callback named for each provider (`/auth/callback/google`). */
+const OWN_CALLBACK = { own_callback: true };
+
 /** Leave for the provider's sign-in page. */
 export async function startSsoSignIn(providerId: string): Promise<void> {
-	const { post } = await import("@/shared/api");
-	goToProvider(await post<SSOStart>(`/api/auth/sso/${encodeURIComponent(providerId)}/start`));
+	goToProvider(await authPost(`/sso/${encodeURIComponent(providerId)}/start`, OWN_CALLBACK));
 }
 
 /** Leave for the provider to link an identity to the signed-in account. */
 export async function startSsoLink(providerId: string): Promise<void> {
 	const { post } = await import("@/shared/api");
-	goToProvider(await post<SSOStart>(`/api/account/sso/${encodeURIComponent(providerId)}/link`));
+	const path = `/api/account/sso/${encodeURIComponent(providerId)}/link`;
+	goToProvider(await post<SSOStart>(path, OWN_CALLBACK));
 }
 
 /**
@@ -253,6 +255,7 @@ export async function startSsoConfirm(providerId: string, act?: WayInAct): Promi
 	const { post } = await import("@/shared/api");
 	goToProvider(
 		await post<SSOStart>(`/api/account/reauth/provider/${encodeURIComponent(providerId)}`, {
+			...OWN_CALLBACK,
 			act: act ?? null,
 		}),
 	);
@@ -268,13 +271,29 @@ export function takeSsoState(state: string): boolean {
 	return expected !== null && expected === state;
 }
 
+/** Who sent the browser back, as the address says, for the API to hold against whom it sent it to. */
+export interface CameBack {
+	/** The provider the callback is named for. Null on the one they share. */
+	provider: string | null;
+	iss: string | null;
+}
+
 /**
  * Hand the provider's code to the API; sent with the session, if there is one.
  * `can_second_factor` says this app asks for the code of an authenticator app.
  */
-export async function completeSso(code: string, state: string): Promise<SSOComplete> {
+export async function completeSso(
+	code: string,
+	state: string,
+	cameBack: CameBack,
+): Promise<SSOComplete> {
 	const { post } = await import("@/shared/api");
-	return post<SSOComplete>("/api/auth/sso/complete", { code, state, can_second_factor: true });
+	return post<SSOComplete>("/api/auth/sso/complete", {
+		code,
+		state,
+		came_back: cameBack,
+		can_second_factor: true,
+	});
 }
 
 // The second step of a sign-in: no session yet, so the ticket is what it goes by.

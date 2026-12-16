@@ -5,7 +5,8 @@
  * - WebAuthn/Passkey — Beats' own registration and login.
  * - Single sign-on through OpenID Connect providers — one button per provider
  *   the API offers, none when it offers none. Linking an identity to an
- *   existing account is done from Settings; both come back to `/auth/callback`.
+ *   existing account is done from Settings; both come back to
+ *   `/auth/callback/<provider>`.
  * Either confirms it's the person, and signs for removing one (`useWayInActs`).
  * Where the account has an authenticator app, every way but a passkey ends in
  * `SecondStep`.

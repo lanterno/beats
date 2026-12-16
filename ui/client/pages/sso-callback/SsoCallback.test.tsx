@@ -5,7 +5,7 @@
  * `takeSsoState` is the real one, over jsdom's sessionStorage.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.fn();
@@ -48,11 +48,13 @@ import SsoCallback from "./SsoCallback";
 
 const STATE_KEY = "beats.sso.state";
 
-function arriveWith(query: string) {
-	window.history.replaceState({}, "", `/auth/callback?${query}`);
+function arriveWith(query: string, at = "/auth/callback/google") {
+	window.history.replaceState({}, "", `${at}?${query}`);
 	render(
-		<MemoryRouter>
-			<SsoCallback />
+		<MemoryRouter initialEntries={[at]}>
+			<Routes>
+				<Route path="/auth/callback/:provider?" element={<SsoCallback />} />
+			</Routes>
 		</MemoryRouter>,
 	);
 }
@@ -84,14 +86,14 @@ describe("SsoCallback", () => {
 			intent: "sign_in",
 			provider: "google",
 			token: "session",
-			created: false,
 		});
 		// A sign-up left at its code is over once they are in.
 		sessionStorage.setItem("beats.sign-up", "{}");
-		arriveWith("code=c1&state=s1");
+		arriveWith("code=c1&state=s1&iss=https%3A%2F%2Faccounts.google.com");
 
 		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/app", { replace: true }));
-		expect(completeSso).toHaveBeenCalledWith("c1", "s1");
+		const cameBack = { provider: "google", iss: "https://accounts.google.com" };
+		expect(completeSso).toHaveBeenCalledWith("c1", "s1", cameBack);
 		expect(setSessionToken).toHaveBeenCalledWith("session");
 		expect(sessionStorage.getItem("beats.sign-up")).toBeNull();
 		// The code doesn't stay in the address bar or the history.
@@ -104,7 +106,6 @@ describe("SsoCallback", () => {
 			intent: "link",
 			provider: "google",
 			token: null,
-			created: false,
 		});
 		arriveWith("code=c1&state=s1");
 
@@ -131,7 +132,6 @@ describe("SsoCallback", () => {
 		vi.mocked(completeSso).mockResolvedValue({
 			intent: "confirm",
 			provider: "google",
-			created: false,
 			...answer,
 		});
 		arriveWith("code=c1&state=s1");
@@ -144,10 +144,15 @@ describe("SsoCallback", () => {
 		expect(vi.mocked(setSessionToken).mock.calls).toEqual(answer.token ? [["renewed"]] : []);
 	});
 
-	it.each([
-		["a link it finished", { intent: "link", token: null, created: false }],
-		["the one an account was made with", { intent: "sign_in", token: "s", created: true }],
-	] as const)("remembers %s as the person's own", async (_, answer) => {
+	it("says nothing of who sent the browser back where the address doesn't", async () => {
+		sessionStorage.setItem(STATE_KEY, "s1");
+		vi.mocked(completeSso).mockRejectedValue(new Error("no"));
+		arriveWith("code=c1&state=s1", "/auth/callback");
+		await screen.findByText("no");
+		expect(completeSso).toHaveBeenCalledWith("c1", "s1", { provider: null, iss: null });
+	});
+
+	it("remembers a link it finished as the person's own", async () => {
 		signIn();
 		const told = "beats:linked-sign-ins-told:v1:ann";
 		localStorage.setItem(told, "[]");
@@ -164,7 +169,7 @@ describe("SsoCallback", () => {
 			],
 		});
 		sessionStorage.setItem(STATE_KEY, "s1");
-		vi.mocked(completeSso).mockResolvedValue({ ...answer, provider: "google" });
+		vi.mocked(completeSso).mockResolvedValue({ intent: "link", token: null, provider: "google" });
 		arriveWith("code=c1&state=s1");
 
 		await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
@@ -222,7 +227,6 @@ describe("SsoCallback, for an account with an authenticator app", () => {
 			provider: "google",
 			token: null,
 			second_factor: { ticket: "t1", goes_now },
-			created: false,
 		});
 		arriveWith("code=c1&state=s1");
 		await screen.findByLabelText("Code from your app");
