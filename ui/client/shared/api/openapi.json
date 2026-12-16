@@ -329,6 +329,25 @@
         "title": "AddCredentialVerifyResponse",
         "type": "object"
       },
+      "AddressCodeRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 1000,
+            "title": "Address",
+            "type": "string"
+          },
+          "to_sign_in": {
+            "default": false,
+            "title": "To Sign In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "AddressCodeRequest",
+        "type": "object"
+      },
       "AddressInfo": {
         "description": "An address of the account's. One that nobody has proved is there only as the\nmain one, and never one that was invented, which is nobody's.",
         "properties": {
@@ -7556,6 +7575,82 @@
         "title": "RateTerm",
         "type": "object"
       },
+      "ReauthByEmailRequest": {
+        "properties": {
+          "address": {
+            "maxLength": 1000,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "ReauthByEmailRequest",
+        "type": "object"
+      },
+      "ReauthCodeRequest": {
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WayInAct"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "maxLength": 100,
+            "title": "Code",
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 100,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "code"
+        ],
+        "title": "ReauthCodeRequest",
+        "type": "object"
+      },
+      "ReauthCodeResponse": {
+        "description": "What it was for: a token for a sign-in renewed, or what was done.",
+        "properties": {
+          "done": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WayInActResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "token",
+          "done"
+        ],
+        "title": "ReauthCodeResponse",
+        "type": "object"
+      },
       "ReauthOptionsResponse": {
         "properties": {
           "options": {
@@ -8762,6 +8857,31 @@
         "title": "SignalSummaryResponse",
         "type": "object"
       },
+      "SigningAddress": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "proved_at": {
+            "format": "date-time",
+            "title": "Proved At",
+            "type": "string"
+          },
+          "signs_in_since": {
+            "format": "date-time",
+            "title": "Signs In Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "proved_at",
+          "signs_in_since"
+        ],
+        "title": "SigningAddress",
+        "type": "object"
+      },
       "StopTimerRequest": {
         "description": "Request body for stopping the timer. `expected` names the running\nsession the stop was made against; when another one is running, the stop\nis refused (409 TIMER_CHANGED) rather than stopping it. A client replaying\na stop it queued offline sends it; one that leaves it out stops whatever\nruns, as ever.",
         "properties": {
@@ -9745,7 +9865,8 @@
               {
                 "enum": [
                   "passkey",
-                  "provider"
+                  "provider",
+                  "address"
                 ],
                 "type": "string"
               },
@@ -9791,7 +9912,8 @@
               {
                 "enum": [
                   "passkey",
-                  "provider"
+                  "provider",
+                  "address"
                 ],
                 "type": "string"
               },
@@ -9839,7 +9961,7 @@
         "type": "object"
       },
       "WayInInfo": {
-        "description": "A passkey or a linked identity, and what may be done about it. The web\napp goes by this and works none of it out (`beats/domain/ways_in.py`).",
+        "description": "A passkey, a linked identity or an address that signs in, and what may be done\nabout it. The web app goes by this and works none of it out\n(`beats/domain/ways_in.py`).",
         "properties": {
           "added_at": {
             "format": "date-time",
@@ -9876,7 +9998,8 @@
           "kind": {
             "enum": [
               "passkey",
-              "provider"
+              "provider",
+              "address"
             ],
             "title": "Kind",
             "type": "string"
@@ -9936,7 +10059,8 @@
           "kind": {
             "enum": [
               "passkey",
-              "provider"
+              "provider",
+              "address"
             ],
             "title": "Kind",
             "type": "string"
@@ -10188,13 +10312,13 @@
   "paths": {
     "/api/account/addresses/code": {
       "post": {
-        "description": "Mail a code to an address the person wants on their account, or to the main one\nto confirm it. Whether another account has it is said only once the code is\nright, to somebody who reads its mail.",
+        "description": "Mail a code to an address the person wants on their account, or to the main one\nto confirm it. Whether another account has it is said only once the code is\nright, to somebody who reads its mail. With `to_sign_in`, to one on the account\nthat is to open it.",
         "operationId": "send_address_code_api_account_addresses_code_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddressRequest"
+                "$ref": "#/components/schemas/AddressCodeRequest"
               }
             }
           },
@@ -10342,6 +10466,48 @@
           }
         },
         "summary": "Remove Address",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/addresses/sign-in": {
+      "post": {
+        "description": "Have an address open the account from now on, with the code sent to it for that:\ngood only in the sign-in that asked for it, and once.",
+        "operationId": "let_address_sign_in_api_account_addresses_sign_in_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProveAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningAddress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Let Address Sign In",
         "tags": [
           "account"
         ]
@@ -10660,9 +10826,93 @@
         ]
       }
     },
+    "/api/account/reauth/email": {
+      "post": {
+        "description": "Mail a code to an address that opens the account, to confirm it's the person. Also\nwhere addresses sign nobody in any more, as long as mail is sent: who is still signed\nin with one alone can then add another way in.",
+        "operationId": "reauth_by_email_api_account_reauth_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthByEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reauth By Email",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/reauth/email/verify": {
+      "post": {
+        "description": "The code, good only in the sign-in that asked for it, and once. It does what a\nprovider does: renew the sign-in, where no authenticator app is on, or sign for an\n`act`, which goes by how long the address has opened the account. With the app on it\nmust still sign for that, or somebody with an address alone could not keep it.",
+        "operationId": "verify_reauth_by_email_api_account_reauth_email_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthCodeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Reauth By Email",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/reauth/options": {
       "post": {
-        "description": "Options for an assertion by one of the account's own passkeys. 409\nNO_PASSKEY for an account that has none, which confirms through its provider.",
+        "description": "Options for an assertion by one of the account's own passkeys. 409\nNO_PASSKEY for an account that has none, which confirms another way.",
         "operationId": "reauth_options_api_account_reauth_options_post",
         "responses": {
           "200": {

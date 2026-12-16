@@ -17,7 +17,8 @@ export interface paths {
          * Send Address Code
          * @description Mail a code to an address the person wants on their account, or to the main one
          *     to confirm it. Whether another account has it is said only once the code is
-         *     right, to somebody who reads its mail.
+         *     right, to somebody who reads its mail. With `to_sign_in`, to one on the account
+         *     that is to open it.
          */
         post: operations["send_address_code_api_account_addresses_code_post"];
         delete?: never;
@@ -83,6 +84,27 @@ export interface paths {
          *     recent sign-in, and the address itself is told.
          */
         post: operations["remove_address_api_account_addresses_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/addresses/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let Address Sign In
+         * @description Have an address open the account from now on, with the code sent to it for that:
+         *     good only in the sign-in that asked for it, and once.
+         */
+        post: operations["let_address_sign_in_api_account_addresses_sign_in_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -311,6 +333,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/reauth/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reauth By Email
+         * @description Mail a code to an address that opens the account, to confirm it's the person. Also
+         *     where addresses sign nobody in any more, as long as mail is sent: who is still signed
+         *     in with one alone can then add another way in.
+         */
+        post: operations["reauth_by_email_api_account_reauth_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/reauth/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Reauth By Email
+         * @description The code, good only in the sign-in that asked for it, and once. It does what a
+         *     provider does: renew the sign-in, where no authenticator app is on, or sign for an
+         *     `act`, which goes by how long the address has opened the account. With the app on it
+         *     must still sign for that, or somebody with an address alone could not keep it.
+         */
+        post: operations["verify_reauth_by_email_api_account_reauth_email_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/reauth/options": {
         parameters: {
             query?: never;
@@ -323,7 +390,7 @@ export interface paths {
         /**
          * Reauth Options
          * @description Options for an assertion by one of the account's own passkeys. 409
-         *     NO_PASSKEY for an account that has none, which confirms through its provider.
+         *     NO_PASSKEY for an account that has none, which confirms another way.
          */
         post: operations["reauth_options_api_account_reauth_options_post"];
         delete?: never;
@@ -4838,6 +4905,16 @@ export interface components {
             /** Verified */
             verified: boolean;
         };
+        /** AddressCodeRequest */
+        AddressCodeRequest: {
+            /** Address */
+            address: string;
+            /**
+             * To Sign In
+             * @default false
+             */
+            to_sign_in: boolean;
+        };
         /**
          * AddressInfo
          * @description An address of the account's. One that nobody has proved is there only as the
@@ -7684,6 +7761,28 @@ export interface components {
             /** Rate Minor */
             rate_minor: number;
         };
+        /** ReauthByEmailRequest */
+        ReauthByEmailRequest: {
+            /** Address */
+            address: string;
+        };
+        /** ReauthCodeRequest */
+        ReauthCodeRequest: {
+            act?: components["schemas"]["WayInAct"] | null;
+            /** Code */
+            code: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /**
+         * ReauthCodeResponse
+         * @description What it was for: a token for a sign-in renewed, or what was done.
+         */
+        ReauthCodeResponse: {
+            done: components["schemas"]["WayInActResponse"] | null;
+            /** Token */
+            token: string | null;
+        };
         /** ReauthOptionsResponse */
         ReauthOptionsResponse: {
             /** Options */
@@ -8242,6 +8341,21 @@ export interface components {
             /** Total Samples */
             total_samples: number;
         };
+        /** SigningAddress */
+        SigningAddress: {
+            /** Address */
+            address: string;
+            /**
+             * Proved At
+             * Format: date-time
+             */
+            proved_at: string;
+            /**
+             * Signs In Since
+             * Format: date-time
+             */
+            signs_in_since: string;
+        };
         /**
          * StopTimerRequest
          * @description Request body for stopping the timer. `expected` names the running
@@ -8646,7 +8760,7 @@ export interface components {
             /** Id */
             id: string;
             /** Kind */
-            kind: ("passkey" | "provider") | "second_factor";
+            kind: ("passkey" | "provider" | "address") | "second_factor";
         };
         /** WayInActRequest */
         WayInActRequest: {
@@ -8662,7 +8776,7 @@ export interface components {
             /** Id */
             id: string;
             /** Kind */
-            kind: ("passkey" | "provider") | "second_factor";
+            kind: ("passkey" | "provider" | "address") | "second_factor";
         };
         /**
          * WayInActResponse
@@ -8675,8 +8789,9 @@ export interface components {
         };
         /**
          * WayInInfo
-         * @description A passkey or a linked identity, and what may be done about it. The web
-         *     app goes by this and works none of it out (`beats/domain/ways_in.py`).
+         * @description A passkey, a linked identity or an address that signs in, and what may be done
+         *     about it. The web app goes by this and works none of it out
+         *     (`beats/domain/ways_in.py`).
          */
         WayInInfo: {
             /**
@@ -8696,7 +8811,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "passkey" | "provider";
+            kind: "passkey" | "provider" | "address";
             /** Name */
             name: string | null;
             /** Only */
@@ -8714,7 +8829,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "passkey" | "provider";
+            kind: "passkey" | "provider" | "address";
         };
         /** WebhookResponse */
         WebhookResponse: {
@@ -8836,7 +8951,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AddressRequest"];
+                "application/json": components["schemas"]["AddressCodeRequest"];
             };
         };
         responses: {
@@ -8945,6 +9060,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    let_address_sign_in_api_account_addresses_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProveAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningAddress"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -9210,6 +9358,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reauth_by_email_api_account_reauth_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReauthByEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_reauth_by_email_api_account_reauth_email_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReauthCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthCodeResponse"];
                 };
             };
             /** @description Validation Error */
