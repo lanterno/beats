@@ -50,5 +50,5 @@ test("an address is added with its code, made the main one and removed", async (
 	await page.getByRole("button", { name: `Remove ${address}` }).click();
 	await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
 	await expect(row).toBeHidden();
-	expect(await newest(request, address, 4)).toContain("no longer writes to it");
+	expect(await newest(request, address, 4)).toContain("of nothing else");
 });
