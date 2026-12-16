@@ -1,0 +1,34 @@
+# The words to change before Microsoft is on
+
+**A draft for the owner, in force nowhere.** PRIVACY.md on `main` is the page
+lifepete.com links to, so pushing a change to it publishes it. These words go in **before**
+Microsoft is added to `beats-oidc-providers` (terraform/README.md, *Sign-in providers*), on
+top of [google-words.md](google-words.md) and [github-words.md](github-words.md), whose
+sentences they widen. DATA.md describes the code already.
+
+## PRIVACY.md
+
+**Who can see your data**, a new entry after GitHub's:
+
+> - **Microsoft, if you sign in with it.** The same holds: Microsoft learns that you use
+>   LifePete and when you signed in, and whoever gets into your Microsoft account gets into
+>   LifePete too, unless you have an authenticator app on. If an employer or a school gave
+>   you the account, they can do the same, and may see in their own records that you signed
+>   in here. LifePete asks Microsoft who you are, your name and address, and nothing else.
+
+**Authentication**: *"**with Google or GitHub**"* becomes *"**with Google, GitHub or
+Microsoft**"*, and *", as is every address that GitHub gives"* becomes *", as is every
+address that GitHub or Microsoft gives"*.
+
+**Who can see your data**, in Google's entry and GitHub's: an employer's records of sign-ins
+are true of a Workspace account and of one an employer runs at GitHub too, so the same half
+sentence can go there.
+
+## The other documents
+
+- **dpa.md** and **dpia-template.md**: *"the person's own Google or GitHub account"* becomes
+  *"the person's own Google, GitHub or Microsoft account"*.
+- **README.md**: *"with a passkey, Google or GitHub"* becomes *"with a passkey, Google,
+  GitHub or Microsoft"*.
+- **The Play Console's answer** (`companion/store/README.md`, *Account creation*): *"or with a
+  Google or GitHub account"* becomes *"or with a Google, GitHub or Microsoft account"*.

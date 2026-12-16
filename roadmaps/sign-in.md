@@ -1,8 +1,7 @@
 # More ways to sign in: by email, and through Google, GitHub and Microsoft
 
 Asked for by the owner on 2026-12-15. Today a person gets into LifePete with a
-passkey, or through an OpenID Connect provider where one is configured, and
-lifepete.com configures none. This adds two doors beside the passkey: **a code
+passkey, or another way where one is switched on, and lifepete.com has none on. This adds two doors beside the passkey: **a code
 sent by email**, and **social sign-in**. Behind those two stands **a code from an
 authenticator app** for whoever wants it, which is built. The passkey stays, stays the
 one the app recommends, and is never asked for a second step.
@@ -27,7 +26,8 @@ is off on lifepete.com until its key is made. So was step 5 but for Google's own
 page at `/sign-in`, and what somebody is asked who comes through a provider for the first
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
 (§ *Signing in by email*, there), which is off on lifepete.com until mail is on and the owner
-says so. The rest is a plan. What the owner has decided is listed first below.
+says so. Steps 7 and 8, GitHub and Microsoft, are built too, with no app registered at either.
+What is left of every step is the owner's. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -37,8 +37,8 @@ follows from it. The faults found while writing this were fixed on 2026-12-15, b
 
 | | Email code | Google | GitHub | Microsoft | Apple |
 |---|---|---|---|---|---|
-| Built today | all of it; mail is the owner's to turn on | all of it; the client is the owner's to make | no | one company's accounts only | no |
-| Needs | a mail provider, DNS, new code | a client ID | a small adapter | a change to one check | the most code |
+| Built today | all of it; mail is the owner's to turn on | all of it; the client is the owner's to make | all of it; the app is the owner's to register | all of it; the app is the owner's to register | no |
+| Needs | a mail provider, DNS, new code | a client ID | a GitHub App | an Entra app and its secret | the most code |
 | Cost | cents a month at today's size | none | none | none | 99 USD a year |
 | Step | 2, 3 and 6 | 5 | 7 | 8 | later, if ever |
 
@@ -189,33 +189,24 @@ Neither is worth its screens until somebody needs it.
 The flow in `routers/sso.py` stays: state, nonce and PKCE kept in Mongo, the
 callback on the web app, the code redeemed by the API. What changes:
 
-- **Microsoft's address proves nothing.** It says never to use it for authorization. So
-  it is filled in and confirmed by a code, as every address is but the two kinds Google
-  keeps (11).
-- **Microsoft's issuer is a template.** Accounts of every company and personal
-  ones arrive under `https://login.microsoftonline.com/{tenant}/v2.0`. For that
-  one provider, the tenant in the token has to be a GUID, the issuer has to be
-  the template filled in with it, and the filled-in one is stored. Every other
-  provider keeps the exact match.
 - **Each has a callback of its own**, which Google has already, so that one provider can't
   pass for another (RFC 9700, § 4.4.2). Before there is a second, the shared
   `/auth/callback` is taken off Google's client.
-- **A work account is its company's.** Whoever administers an Entra tenant can sign in as
-  anyone in it, and the question has to say so as it does of a Workspace's (`managed`).
 
 | | By hand, once | Watch for |
 |---|---|---|
 | Google | A client in a Google Cloud project of its own, so that its consent page and review stay apart from the calendar's and the back office's; brand check, to show the name and logo | A client unused for six months is deleted, with notice |
 | GitHub | A GitHub App for sign-in, with read access to email addresses alone. Not the commit integration's app, whose repository access would come along | – |
-| Microsoft | An Entra app, *any organisation and personal accounts*, unverified addresses removed from its claims | The secret lasts 24 months at most, and Microsoft advises under 12. When it expires, Microsoft sign-in stops for everybody. A certificate, which Microsoft prefers, needs code this plan leaves out |
+| Microsoft | An Entra app for any organisation and personal accounts | The secret lasts 24 months at most, and Microsoft advises under 12. When it expires, Microsoft sign-in stops for everybody. A certificate, which Microsoft prefers, needs code this plan leaves out |
 | Apple | Programme membership, a Services ID, a key, the sending domain registered for its relay | It posts to the callback, which a static page can't read; the secret is a signed token of six months |
 
 ### Confirming it's you
 
-Built ([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*). Left:
-**Microsoft can be made to ask for the person again. Google and GitHub can't**,
-so for an account with only those, confirming shows that this browser is signed
-in to the provider and no more. Asking Microsoft to is step 8's.
+Built ([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*). For an
+account with nothing but a provider, confirming shows that this browser is signed in to it
+and no more. Microsoft was to be made to ask for the person again. It isn't: that can't be
+checked, and signing out and in again would go round it (the same page, § *Microsoft, whose
+issuer is a template*).
 
 ### The mail
 
@@ -366,10 +357,16 @@ gives no ID token*), with no app registered. What is left is the owner's:
   providers*). As it is tried, see in the address it comes back to whether `iss` is there.
   If it always is, `metadata()` in `auth/github.py` can say so, and one left out is refused.
 
-### Step 8: Microsoft (S)
+### Step 8: Microsoft (what is left)
 
-A template for the issuer, and asking for the person again when they confirm it's them.
-Its registration is by hand, and it is a setting to switch on.
+The code is built ([docs/account-controls.md](../docs/account-controls.md) § *Microsoft,
+whose issuer is a template*), with no app registered. What is left is the owner's:
+
+- The words, for the owner to read ([legal/microsoft-words.md](legal/microsoft-words.md)).
+  They go on top of Google's and GitHub's.
+- The Entra app and its secret, tried on this machine and then switched on
+  (terraform/README.md, *Sign-in providers*).
+- A day before that secret runs out, kept where somebody will see it.
 
 ### Step 9: what proved addresses make possible (S)
 
