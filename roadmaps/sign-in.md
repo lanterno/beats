@@ -514,10 +514,6 @@ Microsoft can go in either order after step 5.
 
 ### Left over from before (S)
 
-- A sign-up checks that the address looks like one, and refuses `.invalid`.
-- Two first sign-ins at once through a provider, and a provider unlinked and used
-  again, answer properly and not with a 500.
-- A browser without passkeys is shown the providers.
 - A sign-up that the API refuses after the device made its passkey (the five
   minutes were over, say) leaves that passkey on the device, where it is offered
   beside the working one and signs nobody in: each start makes a new account id.

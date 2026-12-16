@@ -27,6 +27,7 @@ src/beats/
 │   │                    tokens (pasted or signed in for), changes, requests and notes in
 │   │                    models_assistants.py, and are
 │   │                    re-exported from here
+│   ├── addresses.py     What may be an account's email address
 │   ├── exceptions.py    DomainException hierarchy → unified envelope
 │   ├── services.py      TimerService, ProjectService, BeatService, and the project
 │   │                    guards the rest share
