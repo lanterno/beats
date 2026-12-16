@@ -2615,10 +2615,10 @@ export interface paths {
         };
         /**
          * List Invitations
-         * @description The open invitations addressed to the caller's own email address —
-         *     who has invited them, and as what. Without the token: an address is
-         *     not verified at sign-up, so the way in stays the link the inviter passed
-         *     on, and `POST /join` checks it against the address as well.
+         * @description The open invitations addressed to the caller's own email addresses —
+         *     who has invited them, and as what. Where mail is sent, only to an address the
+         *     caller has proved. Without the token: the way in stays the link the inviter
+         *     passed on, and `POST /join` checks it against the address as well.
          */
         get: operations["list_invitations_api_organisations_invitations_get"];
         put?: never;
@@ -6294,6 +6294,8 @@ export interface components {
         JoinRequestResponse: {
             /** Email */
             email: string;
+            /** Email Confirmed */
+            email_confirmed: boolean | null;
             /** Id */
             id: string;
             /** Name */
@@ -6646,6 +6648,8 @@ export interface components {
         MemberResponse: {
             /** Email */
             email: string;
+            /** Email Confirmed */
+            email_confirmed: boolean | null;
             /**
              * Joined At
              * Format: date-time
