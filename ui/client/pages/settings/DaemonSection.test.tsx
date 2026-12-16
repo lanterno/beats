@@ -12,7 +12,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { get, post, del, toastSuccess, toastError, appConfig } = vi.hoisted(() => ({
+const { get, post, del, toastSuccess, toastError, appConfig, reauthenticate } = vi.hoisted(() => ({
+	reauthenticate: vi.fn(),
 	get: vi.fn(),
 	post: vi.fn(),
 	del: vi.fn(),
@@ -25,12 +26,19 @@ vi.mock("@/shared/api", async () => {
 	const actual = await vi.importActual<typeof import("@/shared/api")>("@/shared/api");
 	return { ...actual, get, post, del };
 });
+vi.mock("@/features/auth/api/authApi", async () => {
+	const actual = await vi.importActual<typeof import("@/features/auth/api/authApi")>(
+		"@/features/auth/api/authApi",
+	);
+	return { ...actual, reauthenticate };
+});
 vi.mock("@/shared/config", async () => {
 	const actual = await vi.importActual<typeof import("@/shared/config")>("@/shared/config");
 	return { ...actual, config: appConfig };
 });
 vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
 
+import { ApiError } from "@/shared/api";
 import { DaemonSection } from "./DaemonSection";
 
 /** Let the mocked request resolve and React commit what it set. */
@@ -83,6 +91,43 @@ describe("DaemonSection pairing code", () => {
 		});
 
 		expect(screen.queryByText("ABC234")).not.toBeInTheDocument();
+	});
+});
+
+describe("DaemonSection pairing code from an older sign-in", () => {
+	beforeEach(() => {
+		post.mockRejectedValueOnce(
+			new ApiError(403, "Sign in again to pair a device.", "REAUTH_REQUIRED"),
+		);
+	});
+
+	async function askedToConfirm() {
+		render(<DaemonSection />);
+		await flush();
+		fireEvent.click(screen.getByRole("button", { name: "Pair new device" }));
+		await flush();
+		expect(screen.getByRole("dialog")).toHaveAccessibleName("Confirm it's you");
+	}
+
+	it("keeps the code for its whole life, however long confirming took", async () => {
+		await askedToConfirm();
+		await act(() => vi.advanceTimersByTimeAsync(120_000));
+		fireEvent.click(screen.getByRole("button", { name: "Use my passkey" }));
+		await flush();
+
+		expect(reauthenticate).toHaveBeenCalledTimes(1);
+		await act(() => vi.advanceTimersByTimeAsync(299_000));
+		expect(screen.getByText("ABC234")).toBeInTheDocument();
+	});
+
+	it("leaves the button as it was when they decline", async () => {
+		await askedToConfirm();
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		await flush();
+
+		expect(screen.getByRole("button", { name: "Pair new device" })).toBeEnabled();
+		expect(post).toHaveBeenCalledTimes(1);
+		expect(toastError).not.toHaveBeenCalled();
 	});
 });
 

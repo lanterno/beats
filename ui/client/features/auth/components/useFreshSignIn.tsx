@@ -4,8 +4,8 @@ import { passkeyGaveUp, withFreshSignIn } from "../lib/freshSignIn";
 import { useConfirmYou } from "./useConfirmYou";
 
 /**
- * Letting an assistant in, by a token or by signing in, adding a passkey and
- * linking a single sign-on account each leave a way in that outlasts the session,
+ * Letting an assistant in, by a token or by signing in, adding a passkey, linking a
+ * single sign-on account and pairing a device each leave a way in that outlasts the session,
  * so the API asks for a sign-in from the last ten minutes before any of them (403
  * REAUTH_REQUIRED, docs/account-controls.md § Fresh sign-in). This has the person
  * confirm it's them, which renews the session, and the call is sent once more.

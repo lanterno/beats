@@ -2,7 +2,8 @@ import { Cpu } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { del, get, post } from "@/shared/api";
+import { useFreshSignIn } from "@/features/auth";
+import { del, describeError, get, post } from "@/shared/api";
 import { APP_NAME, config, isLoopbackUrl, publicApiBase } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
@@ -35,6 +36,9 @@ export function DaemonSection() {
 	const [loading, setLoading] = useState(false);
 	const [devices, setDevices] = useState<DeviceRegistrationInfo[]>([]);
 	const [revoking, setRevoking] = useState<string | null>(null);
+	const { freshly, confirmDialog } = useFreshSignIn(
+		"A paired device stays paired when you sign out everywhere, so pairing one needs a recent sign-in.",
+	);
 
 	const fetchDevices = useCallback(async () => {
 		try {
@@ -71,21 +75,26 @@ export function DaemonSection() {
 
 	const handleGenerateCode = async () => {
 		setLoading(true);
-		// Taken before the request, so the deadline falls on or before the
-		// server's own expiry and the page never shows a code it has dropped.
-		const requestedAt = Date.now();
 		try {
-			const data = await post<{ code: string; expires_in_seconds: number }>(
-				"/api/device/pair/code",
-			);
+			const made = await freshly(async () => {
+				// Taken before the request, so the deadline falls on or before the
+				// server's own expiry and the page never shows a code it has dropped.
+				// And before this one: confirming it's you can take a while.
+				const requestedAt = Date.now();
+				const data = await post<{ code: string; expires_in_seconds: number }>(
+					"/api/device/pair/code",
+				);
+				return { data, requestedAt };
+			});
+			if (!made) return;
 			setPairing({
-				code: data.code,
-				expiresInSeconds: data.expires_in_seconds,
-				deadline: requestedAt + data.expires_in_seconds * 1000,
+				code: made.data.code,
+				expiresInSeconds: made.data.expires_in_seconds,
+				deadline: made.requestedAt + made.data.expires_in_seconds * 1000,
 			});
 			toast.success("Pairing code generated");
-		} catch {
-			toast.error("Failed to generate pairing code");
+		} catch (error) {
+			toast.error(describeError(error, "Failed to generate pairing code"));
 		} finally {
 			setLoading(false);
 		}
@@ -199,6 +208,7 @@ export function DaemonSection() {
 					</div>
 				)}
 			</Panel>
+			{confirmDialog}
 		</section>
 	);
 }
