@@ -208,7 +208,7 @@ session. Without it the section shows the token alone. The list has both kinds.
 ## Telling the person what was let into the account
 
 `NewAccessNotice` (`widgets/new-access`) says that an assistant was connected, a passkey
-added, a sign-in linked, an email address confirmed or an authenticator app turned on which
+added, a sign-in linked, an email address confirmed or let sign in, or an authenticator app turned on which
 this browser has not told the account of, until *It was me* or until it is revoked, removed or unlinked. `Layout` shows it on every page but the
 two where the person is answering an assistant; it floats, and `<main>` leaves room under
 the page for it. The five kinds are one shape (`access.ts`), and it shares its reads with
@@ -220,7 +220,7 @@ What was told is kept in localStorage per account and per kind (`told.ts` in
 dismiss it. A browser that remembers none of a kind says those of the last 14 days; one
 that does says any it does not know. The id is always the server's: a passkey's is its
 `created_at`, since whoever adds one chooses its credential id, and a linked sign-in, which
-has none, goes by its `linked_at`, as an address does by its `proved_at`. What the person makes in this browser is remembered as
+has none, goes by its `linked_at`, as an address does by its `proved_at` and, for having been let sign in, by its `signs_in_since` (`saidOnce` makes one line of the two). What the person makes in this browser is remembered as
 the API says yes, and kept apart while the browser remembers none of the kind: `rememberOwn`
 in the token form, `SsoCallback` and `useProveAddress`, `rememberOwnPasskey` in
 `PasskeysSection`, and `rememberSignUp` at a sign-up. Never skip "the oldest" as the one the account was made with: a stranger
@@ -236,6 +236,20 @@ Settings → Security, where it leads. `EmailAddressesSection` there holds the c
 the same `CodeEntry` as a sign-up's, and the code asked for outlives a reload in
 sessionStorage (`keptInThisTab` in `features/auth`), since reading the mail on a phone may
 unload the page. The section is hidden where no mail is sent and nothing was proved.
+
+## Signing in by email
+
+`EmailField` on `/sign-in` is there only where `GET /api/auth/email` says so; a 404, from an
+older API, reads as no (docs/account-controls.md § *Signing in by email*). The code's screen
+is `EmailSignIn`, and what a right code comes to goes on there: the app, `SecondStep`, or
+for an address on no account `FirstByEmail`, which is a question of its own and not a branch
+of the provider's. Each step is kept in this tab (`emailSignIn.ts`, `firstSignIn.ts`), since
+reading the mail may reload the page. Before the question is put, a session that another tab
+began is taken up and said.
+
+Confirming it's you with a mailed code is `useMailedConfirm`. One that waits opens by itself
+after a reload only where nothing is to be removed with it. The API's "done" is passed on,
+since a removal signed for so may wait a week.
 
 ## A first sign-in through a provider
 
