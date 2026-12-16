@@ -31,6 +31,11 @@ locals {
     AND (log_id("run.googleapis.com/stderr") OR log_id("run.googleapis.com/stdout"))
   EOT
   )
+
+  # How a line of the API's own begins (`logging.basicConfig` there). The access
+  # log is in the same stream and has each URL as it was asked for, so a metric
+  # that looked for its word anywhere would count whoever puts it in one.
+  api_own_line = "^[A-Z]+ beats[.][a-z_.]+: "
 }
 
 # Uptime checks run from every region Google probes from (six locations), once
@@ -224,7 +229,7 @@ resource "google_logging_metric" "write_limit_refusals" {
   description = "Writes refused by a per-account rate limit, by route."
   filter = chomp(<<-EOT
     ${local.api_app_log}
-    AND textPayload=~"WRITE_LIMIT_REFUSED"
+    AND textPayload=~"${local.api_own_line}WRITE_LIMIT_REFUSED"
   EOT
   )
 
@@ -260,7 +265,7 @@ resource "google_logging_metric" "import_bytes" {
   description = "The size of each backup posted to /api/export/import, in bytes."
   filter = chomp(<<-EOT
     ${local.api_app_log}
-    AND textPayload=~"IMPORT_RECEIVED"
+    AND textPayload=~"${local.api_own_line}IMPORT_RECEIVED"
   EOT
   )
 
