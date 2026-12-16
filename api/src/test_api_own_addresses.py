@@ -15,6 +15,7 @@ from api_helpers import signed_in
 from beats.api import notices
 from beats.domain.models import ProvedAddress
 from beats.infrastructure.addresses import MongoAddresses
+from beats.settings import settings
 
 MAIN = "Ana@home.test"
 HOME, WORK = "ana@home.test", "ana@work.test"
@@ -157,6 +158,63 @@ class TestAdding:
     def test_an_invented_address_is_not_shown_as_theirs(self, client, mongo):
         ana = signed_in(_account(mongo, WORK, email="0a1b2c3d@sso.invalid"))
         assert [(a["address"], a["main"]) for a in _me(client, ana)["addresses"]] == [(WORK, False)]
+
+
+class TestLettingOneIn:
+    """An address opens the account only once the person said so, with a code."""
+
+    def _let_in(self, client, headers, outbox, address: str):
+        asked = _ask(client, headers, "code", address=address, to_sign_in=True)
+        assert asked.status_code == 200, asked.text
+        code = outbox.code
+        outbox.sent.clear()
+        return _ask(client, headers, "sign-in", ticket=asked.json()["ticket"], code=code)
+
+    def test_it_is_a_way_in_from_then_on_and_every_address_hears_of_it(
+        self, client, mongo, email_door
+    ):
+        ana = signed_in(_account(mongo, HOME, WORK))
+        done = self._let_in(client, ana, email_door, WORK)
+        assert done.status_code == 200, done.text
+        assert _told(email_door) == {HOME: "address_signs_in", WORK: "address_signs_in"}
+        assert WORK not in email_door.sent[0].text
+        me = _me(client, ana)
+        [way] = me["ways_in"]
+        assert (way["kind"], way["id"], way["signs_in"]) == ("address", WORK, True)
+        # How the web app knows that they are one.
+        [at_work] = [a for a in me["addresses"] if a["address"] == WORK]
+        assert at_work["signs_in_since"] == way["added_at"] == done.json()["signs_in_since"]
+
+    def test_again_moves_no_day_and_tells_nobody(self, client, mongo, email_door):
+        ana = signed_in(_account(mongo, HOME))
+        first = self._let_in(client, ana, email_door, HOME).json()
+        assert self._let_in(client, ana, email_door, HOME).json() == first
+        assert email_door.sent == []
+
+    def test_it_comes_off_the_account_only_once_it_stopped(self, client, mongo, email_door):
+        user_id = _account(mongo, HOME, WORK)
+        ana = signed_in(user_id)
+        self._let_in(client, ana, email_door, WORK)
+        assert _refused(_ask(client, ana, "remove", address=WORK)) == (409, "ADDRESS_OPENS_ACCOUNT")
+        assert _proved(mongo, user_id) == [HOME, WORK]
+
+    def test_what_is_refused_sends_nothing(self, client, mongo, email_door, monkeypatch):
+        user_id = _account(mongo, HOME)
+        ana, stale = signed_in(user_id), signed_in(user_id, timedelta(minutes=11))
+        wanted = {"address": HOME, "to_sign_in": True}
+        assert _refused(_ask(client, stale, "code", **wanted)) == (403, "REAUTH_REQUIRED")
+        not_theirs = _ask(client, ana, "code", address=WORK, to_sign_in=True)
+        assert _refused(not_theirs) == (404, "ADDRESS_NOT_FOUND")
+        monkeypatch.setattr(settings, "email_sign_in", False)
+        assert _refused(_ask(client, ana, "code", **wanted)) == (409, "EMAIL_SIGN_IN_OFF")
+        assert email_door.sent == []
+
+    def test_a_code_that_adds_one_does_not_let_it_in(self, client, mongo, email_door):
+        ana = signed_in(_account(mongo, HOME))
+        ticket = _ask(client, ana, "code", address=WORK).json()["ticket"]
+        answer = _ask(client, ana, "sign-in", ticket=ticket, code=email_door.code)
+        assert _refused(answer) == (400, "CODE_EXPIRED")
+        assert _me(client, ana)["ways_in"] == []
 
 
 class TestTheMainOne:

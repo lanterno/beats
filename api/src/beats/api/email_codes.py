@@ -6,17 +6,20 @@ ended, and on a public route a rise in any of them mails the operator
 (terraform/alerts.tf); a mistyped code is neither.
 """
 
-from collections.abc import Generator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager, contextmanager
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 
 from beats.api.mail import MailDep
+from beats.api.notices import Notices
 from beats.auth.email_codes import CodeExpired, CodesSpent, CodeWrong, EmailCodes
+from beats.domain.addresses import normal_form
 from beats.domain.ports import MailFailed
 from beats.infrastructure.database import Database
 from beats.infrastructure.email_codes import MongoEmailCodes
+from beats.infrastructure.ways_in import MongoWaysIn
 from beats.settings import settings
 
 # When the page offers to send another. A wish, not a rule: the day's ceilings are
@@ -40,6 +43,27 @@ def code_expired() -> HTTPException:
         "CODE_EXPIRED",
         "This code is no longer good. Ask for another.",
     )
+
+
+def door_closed() -> HTTPException:
+    return _refusal(
+        status.HTTP_409_CONFLICT, "EMAIL_SIGN_IN_OFF", "Signing in by email is not available here."
+    )
+
+
+@asynccontextmanager
+async def kept_where_codes_are_spent(address: str, notices: Notices | None) -> AsyncGenerator[None]:
+    """An address that is to stop signing in goes on doing so where no code can be sent to
+    it today. Anybody can use up a mailbox's codes, and its person, who has the week to
+    say no and needs a code for that, would be shut out for good. Who wants it gone is
+    told, and asks again."""
+    try:
+        yield
+    except CodesSpent:
+        whose = await MongoWaysIn(Database.get_db(), ()).call_off(normal_form(address))
+        if whose and notices:
+            await notices.tell(whose, "way_in_kept_spent")
+        raise
 
 
 @contextmanager

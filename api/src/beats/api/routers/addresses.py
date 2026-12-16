@@ -1,7 +1,9 @@
 """The email addresses on an account (docs/account-controls.md § Addresses).
 
 One is added by typing a code sent to it, which shows that the person reads its mail
-and no more: it opens nothing. Each change takes a recent sign-in, and is told to the
+and no more: it opens nothing until they let it, with another code, since one proved
+long ago may be somebody else's by now. It stops as any way into the account does
+(`routers/ways_in.py`). Each change takes a recent sign-in, and is told to the
 addresses that were there.
 
 An address is in the body and never in the path, which is logged.
@@ -15,8 +17,15 @@ from pydantic import BaseModel, Field
 from webauthn.helpers import bytes_to_base64url
 
 from beats.api.dependencies import CurrentUserId
-from beats.api.email_codes import RESEND_IN_SECONDS, EmailCodesDep, code_expired, code_refusals
+from beats.api.email_codes import (
+    RESEND_IN_SECONDS,
+    EmailCodesDep,
+    code_expired,
+    code_refusals,
+    door_closed,
+)
 from beats.api.fresh_sign_in import require_fresh_sign_in, require_live_session
+from beats.api.mail import EmailDoorDep
 from beats.api.notices import NoticesDep
 from beats.api.rate_limits import session_key
 from beats.api.routers.auth import CodeSentResponse, limiter
@@ -42,6 +51,11 @@ class AddressRequest(BaseModel):
     address: str = Field(max_length=1000)
 
 
+class AddressCodeRequest(AddressRequest):
+    # Whether the code is to let an address of theirs sign them in, and not to add one.
+    to_sign_in: bool = False
+
+
 class ProveAddressRequest(BaseModel):
     ticket: str = Field(max_length=100)
     code: str = Field(max_length=100)
@@ -50,6 +64,10 @@ class ProveAddressRequest(BaseModel):
 class ProvedAddressResponse(BaseModel):
     address: str
     proved_at: datetime
+
+
+class SigningAddress(ProvedAddressResponse):
+    signs_in_since: datetime
 
 
 class MainAddressResponse(BaseModel):
@@ -86,15 +104,18 @@ def _too_many() -> HTTPException:
 @limiter.limit("5/minute", key_func=session_key)
 async def send_address_code(
     request: Request,
-    body: AddressRequest,
+    body: AddressCodeRequest,
     user_id: CurrentUserId,
     addresses: AddressesDep,
     codes: EmailCodesDep,
+    email_door: EmailDoorDep,
 ) -> CodeSentResponse:
     """Mail a code to an address the person wants on their account, or to the main one
     to confirm it. Whether another account has it is said only once the code is
-    right, to somebody who reads its mail."""
-    await require_fresh_sign_in(request, user_id, "add an email address")
+    right, to somebody who reads its mail. With `to_sign_in`, to one on the account
+    that is to open it."""
+    wants = "let an address sign you in" if body.to_sign_in else "add an email address"
+    await require_fresh_sign_in(request, user_id, wants)
     if codes is None:
         raise _refusal(
             status.HTTP_409_CONFLICT, "MAIL_OFF", "No mail is sent here, so none can be confirmed."
@@ -107,14 +128,21 @@ async def send_address_code(
         )
     user = await addresses.of(user_id)
     proved = [one.address for one in user.emails] if user else []
-    if normal_form(body.address) in proved:
+    is_theirs = normal_form(body.address) in proved
+    if body.to_sign_in:
+        if not email_door:
+            raise door_closed()
+        if not is_theirs:
+            raise _not_there()
+    elif is_theirs:
         raise _refusal(
             status.HTTP_409_CONFLICT, "ADDRESS_YOURS", "That address is on your account already."
         )
-    if len(proved) >= MOST:
+    elif len(proved) >= MOST:
         raise _too_many()
     visitor = request.client.host if request.client else None
-    asked = CodeFor("prove", body.address, user_id, session_id=request.state.session_id)
+    purpose = "let_in" if body.to_sign_in else "prove"
+    asked = CodeFor(purpose, body.address, user_id, session_id=request.state.session_id)
     with code_refusals():
         ticket = await codes.send(asked, visitor)
     return CodeSentResponse(ticket=ticket, resend_in_seconds=RESEND_IN_SECONDS)
@@ -152,6 +180,35 @@ async def prove_address(
     if came_of_it == "added" and notices:
         await notices.tell(user_id, "address_added", added=proved.address)
     return ProvedAddressResponse(address=proved.address, proved_at=proved.proved_at)
+
+
+@router.post("/sign-in", response_model=SigningAddress)
+@limiter.limit("10/minute", key_func=session_key)
+async def let_address_sign_in(
+    request: Request,
+    body: ProveAddressRequest,
+    user_id: CurrentUserId,
+    addresses: AddressesDep,
+    codes: EmailCodesDep,
+    email_door: EmailDoorDep,
+    notices: NoticesDep,
+) -> SigningAddress:
+    """Have an address open the account from now on, with the code sent to it for that:
+    good only in the sign-in that asked for it, and once."""
+    await require_live_session(request, user_id)
+    if codes is None or not email_door:
+        raise door_closed()
+    with code_refusals():
+        code = await codes.check_proof(
+            body.ticket, body.code, user_id, request.state.session_id, "let_in"
+        )
+    now = datetime.now(UTC)
+    address = await addresses.let_in(user_id, code.address, now)
+    if address is None or address.signs_in_since is None:
+        raise _not_there()
+    if address.signs_in_since == now and notices:
+        await notices.tell(user_id, "address_signs_in")
+    return SigningAddress(**address.model_dump())
 
 
 @router.post("/main", response_model=MainAddressResponse)

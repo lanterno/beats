@@ -46,6 +46,29 @@ def prove_code(to: str, digits: str) -> Mail:
     )
 
 
+def let_in_code(to: str, digits: str) -> Mail:
+    return _code_mail(
+        "let_in",
+        to,
+        digits,
+        before=f"Somebody signed in to a {APP_NAME} account, hopefully you, wants a code sent to "
+        "this address to open it from now on. To let it, type this code where it is asked for:",
+        otherwise="If it wasn't you, ignore this. Without the code nothing changes.",
+    )
+
+
+def confirm_code(to: str, digits: str) -> Mail:
+    return _code_mail(
+        "confirm",
+        to,
+        digits,
+        before=f"Somebody signed in to your {APP_NAME} account, hopefully you, was asked to "
+        "confirm that it's them. To do that, type this code where it is asked for:",
+        otherwise="If it wasn't you, somebody else is signed in to your account. Give this code "
+        "to nobody, look at the ways into your account in Settings, and sign out everywhere.",
+    )
+
+
 def _code_mail(kind: str, to: str, digits: str, before: str, otherwise: str) -> Mail:
     """The code is in the text and not in the subject, which a locked phone shows
     and a sender may keep."""
@@ -67,8 +90,10 @@ AccountNews = Literal[
     "main_address",
     "passkey_added",
     "sign_in_linked",
+    "address_signs_in",
     "way_in_removed",
     "way_in_kept",
+    "way_in_kept_spent",
     "assistant_connected",
     "device_paired",
     "second_factor_on",
@@ -91,9 +116,9 @@ left. If none is, or {APP_NAME} won't remove the other, stay signed in and write
 {CONTACT_EMAIL} with your account's id, which Settings shows under Security."""
 
 # Somebody past the first step, who the app stops for as long as it is on.
-_FIRST_STEP = f"""If it wasn't you, somebody else can use an account you sign in to {APP_NAME} with.
-The app is what keeps them out. Change that account's password where you have it, and
-in {APP_NAME}'s Settings look at the ways into your account."""
+_FIRST_STEP = f"""If it wasn't you, somebody else can use an account or a mailbox you sign in to
+{APP_NAME} with. The app is what keeps them out. Change its password where you have it,
+and in {APP_NAME}'s Settings look at the ways into your account."""
 
 # What happened, never with a name that somebody typed.
 _NEWS: dict[AccountNews, tuple[str, str, str]] = {
@@ -122,16 +147,30 @@ _NEWS: dict[AccountNews, tuple[str, str, str]] = {
         f"An account at another service was linked to your {APP_NAME} account, and signs in to it.",
         _LOOK,
     ),
+    "address_signs_in": (
+        "An email address signs in now",
+        f"An email address on your {APP_NAME} account was let sign in to it: a code sent to it\n"
+        "opens the account.",
+        _LOOK,
+    ),
     "way_in_removed": (
         "A way to sign in was removed",
-        f"A passkey or a linked sign-in was removed from your {APP_NAME} account.",
+        f"A passkey, a linked sign-in or an email address no longer signs in to your {APP_NAME}\n"
+        "account.",
         _STAY,
     ),
     "way_in_kept": (
         "A way to sign in stays",
-        f"A passkey or a linked sign-in that was to be removed from your {APP_NAME} account\n"
-        "stays on it, because somebody called that off.",
+        f"A passkey, a linked sign-in or an email address that was to stop signing in to your\n"
+        f"{APP_NAME} account still does, because somebody called that off.",
         _LOOK,
+    ),
+    "way_in_kept_spent": (
+        "A way to sign in stays",
+        f"An email address that was to stop signing in to your {APP_NAME} account still does: as\n"
+        "many codes as a day allows were asked for, so none could be sent to say that it stays.\n"
+        "If you want it to stop, ask for that again.",
+        _STAY,
     ),
     "assistant_connected": (
         "An assistant was connected",
@@ -208,8 +247,8 @@ def way_in_going(to: str, at: datetime, last_today: bool) -> Mail:
         "way_in_going",
         to,
         "A way to sign in is to be removed",
-        f"A passkey or a linked sign-in is to be removed from your {APP_NAME} account on\n"
-        f"{when}. Until then it works as before.",
+        f"A passkey, a linked sign-in or an email address is to stop signing in to your\n"
+        f"{APP_NAME} account on {when}. Until then it works as before.",
         f"""If it wasn't you, somebody else is signed in to your account. Open {APP_NAME}
 before then and choose to keep it. Then look at the ways into your account in
 Settings, remove what isn't yours, and sign out everywhere.""",
@@ -225,11 +264,12 @@ def second_factor_going(to: str, at: datetime, last_today: bool) -> Mail:
         "Your authenticator app is to be turned off",
         f"The authenticator app of your {APP_NAME} account is to be turned off on\n"
         f"{_to_the_minute(at)}. Until then signing in asks for its code as before.",
-        f"""If it wasn't you, somebody else can use an account you sign in to {APP_NAME} with, or
-is signed in to yours. Sign in before then with a code from the app: that keeps it on.
-With a recovery code or a passkey, choose to keep it in Settings. Change the password
-of the account you sign in with, or they can ask again. Then look at the ways into
-your account in Settings, and remove what isn't yours.""",
+        f"""If it wasn't you, somebody else can use an account or a mailbox you sign in to
+{APP_NAME} with, or is signed in to yours. Sign in before then with a code from the
+app: that keeps it on. With a recovery code or a passkey, choose to keep it in
+Settings. Change the password of the account or mailbox you sign in with, or they can
+ask again. Then look at the ways into your account in Settings, and remove what isn't
+yours.""",
         last_today,
     )
 

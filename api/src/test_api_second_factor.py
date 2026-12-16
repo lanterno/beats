@@ -288,6 +288,7 @@ class TestSigningIn:
             "auth.renewed_session",
             "sso.complete",
             "second_factor.reauth_with_code",
+            "ways_in.verify_reauth_by_email",
             "second_factor.turn_on",
             # The app's gate, and the step behind it.
             "second_factor.signed_in",

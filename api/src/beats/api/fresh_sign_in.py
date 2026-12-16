@@ -10,7 +10,8 @@ a stale session would add its own and use it for the fresh sign-in the others as
 
 A person gets a fresh sign-in without signing out through
 `POST /api/account/reauth/*`: with a passkey, with a code where the authenticator app
-is on, or where it is off with a linked identity's provider.
+is on, or where it is off with a linked identity's provider or a code sent to an
+address that opens the account.
 """
 
 import time

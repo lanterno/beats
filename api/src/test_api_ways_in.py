@@ -13,7 +13,7 @@ from api_helpers import signed_in
 from beats.auth import account_access
 from beats.domain.accounts import AccountService
 from beats.infrastructure.repositories import MongoUserRepository
-from beats.infrastructure.ways_in import MongoWaysIn
+from beats.infrastructure.ways_in import MongoWaysIn, call_off_while_closed
 from beats.settings import settings
 from beats.soft_passkey import SoftPasskey
 from fake_idp import ISSUER, REDIRECT_URI, FakeIdP
@@ -315,3 +315,184 @@ class TestWaysIn:
         assert (ways["dropped"]["signs_in"], ways["dropped"]["confirms"]) == (False, False)
         assert ways[mine.id]["only"] is True
         assert ways[mine.id]["goes_now_with"] == []
+
+
+MAILBOX = "ana@mail.test"
+
+
+class TestByEmail:
+    """The same by a code sent to an address that opens the account."""
+
+    @pytest.fixture(autouse=True)
+    def _account(self, client, mongo, email_door):
+        self.client, self.mongo, self.outbox = client, mongo, email_door
+        self.id = str(mongo.users.insert_one({"email": MAILBOX}).inserted_id)
+        self.headers = signed_in(self.id)
+        yield
+        mongo.users.delete_many({"email": MAILBOX})
+        for collection in ("credentials", "email_codes", "email_code_counts", "second_factors"):
+            mongo[collection].delete_many({})
+
+    def _address(self, days: float, address: str = MAILBOX) -> None:
+        since = _days_ago(days) + "Z"
+        self.mongo.users.update_one(
+            {"_id": ObjectId(self.id)},
+            {
+                "$push": {
+                    "emails": {"address": address, "proved_at": since, "signs_in_since": since}
+                }
+            },
+        )
+
+    def _passkey(self, days: float) -> SoftPasskey:
+        passkey = SoftPasskey()
+        self.mongo.credentials.insert_one(passkey.stored_for(self.id, _days_ago(days)))
+        return passkey
+
+    def _post(self, path: str, headers=None, **body):
+        return self.client.post(f"/api/account/{path}", json=body, headers=headers or self.headers)
+
+    def _confirm(self, act=None, *, headers=None, finish_as=None):
+        asked = self._post("reauth/email", headers, address=MAILBOX)
+        assert asked.status_code == 200, asked.text
+        return self._post(
+            "reauth/email/verify",
+            finish_as or headers,
+            ticket=asked.json()["ticket"],
+            code=self.outbox.code,
+            act=act,
+        )
+
+    def _by_passkey(self, act: str, kind: str, id: str, by: SoftPasskey):
+        options = self._post("reauth/options").json()["options"]
+        return self._post("ways-in", act=act, kind=kind, id=id, credential=by.sign(options))
+
+    def _ways(self) -> dict[str, dict]:
+        me = self.client.get("/api/account/me", headers=self.headers)
+        assert me.status_code == 200, me.text
+        return {way["id"]: way for way in me.json()["ways_in"]}
+
+    def _a_week_later(self) -> None:
+        past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
+        self.mongo.users.update_many(
+            {"emails.going.at": {"$exists": True}}, {"$set": {"emails.$[].going.at": past}}
+        )
+
+    def test_it_renews_the_sign_in(self):
+        self._address(30)
+        self.headers = stale = signed_in(self.id, timedelta(hours=1))
+        assert self._post("credentials/start").status_code == 403
+        done = self._confirm()
+        assert done.status_code == 200, done.text
+        self.headers = {"Authorization": f"Bearer {done.json()['token']}"}
+        assert self._post("credentials/start").status_code == 200
+        assert self.client.get("/api/account/me", headers=stale).status_code == 401
+
+    def test_it_goes_by_its_age_like_any_other(self):
+        self._address(30)
+        newer, older = self._passkey(1), self._passkey(60)
+        remove = {"act": "remove", "kind": "passkey"}
+        at_once = self._confirm(remove | {"id": newer.id}).json()
+        assert (at_once["done"]["goes_at"], at_once["token"]) == (None, None)
+        assert self._confirm(remove | {"id": older.id}).json()["done"]["goes_at"] is not None
+        assert list(self._ways()) == [older.id, MAILBOX]
+
+    def test_a_mailbox_left_open_does_not_remove_itself_at_once(self):
+        """Whoever sits at it would have added a passkey of their own a minute ago."""
+        self._address(400)
+        self._passkey(0)
+        assert self._ways()[MAILBOX]["goes_now_with"] == []
+        done = self._confirm({"act": "remove", "kind": "address", "id": MAILBOX})
+        assert done.json()["done"]["goes_at"] is not None
+
+    def test_stopped_it_stays_on_the_account_and_opens_nothing(self):
+        self._address(1)
+        mine = self._passkey(30)
+        done = self._by_passkey("remove", "address", MAILBOX, mine)
+        assert done.json()["goes_at"] is None, done.text
+        assert list(self._ways()) == [mine.id]
+        assert self._post("reauth/email", address=MAILBOX).json()["code"] == "WAY_IN_NOT_FOUND"
+        [address] = self.mongo.users.find_one({"_id": ObjectId(self.id)})["emails"]
+        assert set(address) == {"address", "proved_at"}
+
+    def test_only_in_the_sign_in_that_asked_and_only_one_that_opens_it(self):
+        self._address(30)
+        done = self._confirm(finish_as=signed_in(self.id))
+        assert (done.status_code, done.json()["code"]) == (400, "CODE_EXPIRED")
+        self.mongo.users.update_one(
+            {"_id": ObjectId(self.id)}, {"$unset": {"emails.0.signs_in_since": ""}}
+        )
+        asked = self._post("reauth/email", address=MAILBOX)
+        assert (asked.status_code, asked.json()["code"]) == (404, "WAY_IN_NOT_FOUND")
+
+    def test_with_the_app_on_it_renews_nothing_and_still_keeps_itself(self):
+        """Nothing else could, for somebody with an address alone."""
+        self._address(30)
+        strangers = self._passkey(1)
+        self._by_passkey("remove", "address", MAILBOX, strangers)
+        self.mongo.second_factors.insert_one(
+            {
+                "user_id": self.id,
+                "secret": "sealed",
+                "added_at": datetime.now(UTC).isoformat(),
+                "last_step": 0,
+                "recovery": [],
+            }
+        )
+        refused = self._confirm()
+        assert (refused.status_code, refused.json()["code"]) == (409, "SECOND_FACTOR_REQUIRED")
+        kept = self._confirm({"act": "keep", "kind": "address", "id": MAILBOX})
+        assert kept.status_code == 200, kept.text
+        assert self._ways()[MAILBOX]["goes_at"] is None
+
+    # -------- a stranger with a passkey of their own, against an address alone --------
+
+    def test_the_person_can_say_no_after_the_mailboxs_codes_are_spent(self, monkeypatch):
+        """Anybody can ask for those, at the public door."""
+        monkeypatch.setattr("beats.auth.email_codes.A_DAY_TO_A_MAILBOX", 1)
+        self._address(30)
+        spend = [self._post("addresses/code", address=MAILBOX, to_sign_in=True) for _ in "12"]
+        assert [answer.status_code for answer in spend] == [200, 409]
+        self._by_passkey("remove", "address", MAILBOX, self._passkey(1))
+        kept = self._confirm({"act": "keep", "kind": "address", "id": MAILBOX})
+        assert kept.status_code == 200, kept.text
+
+    def test_and_where_no_code_can_be_sent_the_address_stays(self, monkeypatch):
+        """Else whoever uses up the codes every day for a week has the account."""
+        monkeypatch.setattr("beats.auth.email_codes.CONFIRMS_ON_AN_ACCOUNT", 1)
+        self._address(30)
+        assert self._post("reauth/email", signed_in(self.id), address=MAILBOX).status_code == 200
+        self._by_passkey("remove", "address", MAILBOX, self._passkey(1))
+        self.outbox.sent.clear()
+        refused = self._post("reauth/email", address=MAILBOX)
+        assert (refused.status_code, refused.json()["code"]) == (409, "CODES_SPENT")
+        assert [mail.kind for mail in self.outbox.sent] == ["way_in_kept_spent"]
+        self._a_week_later()
+        assert self._ways()[MAILBOX]["goes_at"] is None
+
+    # -------- where addresses sign nobody in --------
+
+    def test_while_the_door_is_closed_none_is_to_stop(self, monkeypatch):
+        """Its person could not sign in to keep it."""
+        self._address(30)
+        newer = self._passkey(1)
+        self._by_passkey("remove", "address", MAILBOX, newer)
+        monkeypatch.setattr(settings, "email_sign_in", False)
+
+        async def start():
+            db = AsyncMongoClient(settings.db_dsn)
+            await call_off_while_closed(db[settings.db_name])
+            await db.close()
+
+        asyncio.run(start())
+        way = self._ways()[MAILBOX]
+        assert (way["goes_at"], way["signs_in"], way["confirms"]) == (None, False, True)
+        refused = self._by_passkey("remove", "address", MAILBOX, newer)
+        assert (refused.status_code, refused.json()["code"]) == (409, "EMAIL_SIGN_IN_OFF")
+        older = self._passkey(60)
+        assert self._by_passkey("remove", "address", MAILBOX, older).json()["goes_at"] is None
+
+    def test_and_who_is_still_in_can_add_another_way(self, monkeypatch):
+        self._address(30)
+        monkeypatch.setattr(settings, "email_sign_in", False)
+        assert self._confirm().json()["token"]

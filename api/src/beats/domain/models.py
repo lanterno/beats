@@ -183,10 +183,10 @@ class ProvedAddress(TzNormalizedModel):
 class User(TzNormalizedModel):
     """A registered user of the Beats system.
 
-    A user may hold two independent ways in: passkeys registered against
-    beats itself (`credentials` collection), and identities at OpenID
-    Connect providers (`identities`, at most one per provider). Neither
-    implies the other, and either alone is enough to sign in.
+    A user may hold three independent ways in: passkeys registered against
+    beats itself (`credentials` collection), identities at OpenID Connect
+    providers (`identities`, at most one per provider), and proved addresses
+    that were let sign them in (`emails`). Any one alone is enough.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -608,7 +608,7 @@ class EmailCode(TzNormalizedModel):
     hash are read back in a second."""
 
     ticket_hash: str
-    purpose: Literal["sign_up", "provider_sign_up", "prove"]
+    purpose: Literal["sign_up", "provider_sign_up", "prove", "let_in", "confirm"]
     code: str
     # In its normal form: where the mail went, and what is proved by it.
     address: str

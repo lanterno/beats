@@ -9,6 +9,9 @@
   sends nothing. The network is first: somebody at their network's limit can use up
   no mailbox's. A mail that then fails gives nothing back, or a sender in trouble
   would be asked without end.
+- **Counted apart where it confirms that it's the person**, by network, sign-in and
+  account. Anybody can use up a mailbox's codes, and somebody who has to say no to a
+  removal still needs one.
 - **Nothing to read back.** The ticket is kept under its SHA-256 and the code as an
   HMAC under a key made from `JWT_SECRET`. The counts' keys are HMACs too, new each
   day, and name neither an address nor a network.
@@ -25,7 +28,7 @@ from typing import Literal
 
 from beats.auth.signup_networks import network_of
 from beats.domain.addresses import may_be_mailed, normal_form, one_mailbox
-from beats.domain.mails import prove_code, sign_up_code
+from beats.domain.mails import confirm_code, let_in_code, prove_code, sign_up_code
 from beats.domain.models import EmailCode
 from beats.domain.ports import MailFailed, MailSender
 from beats.infrastructure.email_codes import MongoEmailCodes
@@ -43,9 +46,23 @@ A_DAY_FROM_A_NETWORK = 30
 A_DAY_TO_A_MAILBOX = 10
 A_DAY = 300
 
+# And those that confirm it's the person, which only who is signed in can ask for. Many
+# more on an account than in a sign-in: a stranger has as many of those as they like.
+CONFIRMS_FROM_A_NETWORK = 30
+CONFIRMS_IN_A_SIGN_IN = 10
+CONFIRMS_ON_AN_ACCOUNT = 100
+CONFIRMS_A_DAY = 200
+
 _COUNTS_LAST = timedelta(hours=48)
 
-_TEXTS = {"sign_up": sign_up_code, "provider_sign_up": sign_up_code, "prove": prove_code}
+_TEXTS = {
+    "sign_up": sign_up_code,
+    "provider_sign_up": sign_up_code,
+    "prove": prove_code,
+    "let_in": let_in_code,
+    "confirm": confirm_code,
+}
+_SIGNS_UP = ("sign_up", "provider_sign_up")
 
 
 class CodesSpent(Exception):
@@ -66,10 +83,11 @@ class CodeWrong(Exception):
 @dataclass(frozen=True)
 class CodeFor:
     """What a code is asked for. A sign-up has no session, and brings what the person
-    typed, with a passkey to follow or a provider that vouched for them; proving an
-    address has the sign-in it was asked for in."""
+    typed, with a passkey to follow or a provider that vouched for them. Proving an
+    address, letting it sign in and confirming with it have the sign-in they were asked
+    for in."""
 
-    purpose: Literal["sign_up", "provider_sign_up", "prove"]
+    purpose: Literal["sign_up", "provider_sign_up", "prove", "let_in", "confirm"]
     address: str = field(repr=False)
     user_id: str
     session_id: str | None = None
@@ -111,7 +129,10 @@ class EmailCodes:
             raise ValueError("not an address mail can be sent to")
         address = normal_form(asked.address)
         now = datetime.now(UTC)
-        await self._count(address, visitor, now)
+        if asked.purpose == "confirm":
+            await self._count_confirming(asked, visitor, now)
+        else:
+            await self._count(address, visitor, now)
         ticket, digits = secrets.token_urlsafe(32), f"{secrets.randbelow(10**8):08d}"
         ticket_hash = _hashed(ticket)
         await self._codes.add(
@@ -122,7 +143,7 @@ class EmailCodes:
                 address=address,
                 user_id=asked.user_id,
                 session_id=asked.session_id,
-                typed=None if asked.purpose == "prove" else asked.address,
+                typed=asked.address if asked.purpose in _SIGNS_UP else None,
                 display_name=asked.display_name,
                 tries_left=TRIES,
                 expires_at=now + CODE_LASTS,
@@ -165,12 +186,17 @@ class EmailCodes:
         return await self._right(ticket, typed, asked_by, datetime.now(UTC))
 
     async def check_proof(
-        self, ticket: str, typed: str, user_id: str, session_id: str
+        self,
+        ticket: str,
+        typed: str,
+        user_id: str,
+        session_id: str,
+        purpose: Literal["prove", "let_in", "confirm"] = "prove",
     ) -> EmailCode:
         """The address this shows to be theirs, if this is the code; it is used up.
         Both names are asked for: a session from before `sid` has one that another
         account's may share."""
-        asked_by = {"purpose": "prove", "user_id": user_id, "session_id": session_id}
+        asked_by = {"purpose": purpose, "user_id": user_id, "session_id": session_id}
         code = await self._right(ticket, typed, asked_by, datetime.now(UTC))
         if not await self._codes.remove(code.ticket_hash):
             raise CodeExpired
@@ -205,6 +231,19 @@ class EmailCodes:
             raise
         if sent == A_DAY // 2:
             logger.warning("MAIL_HALF_SPENT")
+
+    async def _count_confirming(self, asked: CodeFor, visitor: str | None, now: datetime) -> None:
+        network = network_of(visitor) if visitor else None
+        if network is not None:
+            await self._one_more("confirm_network", network, CONFIRMS_FROM_A_NETWORK, now)
+        sign_in = f"{asked.user_id}:{asked.session_id}"
+        await self._one_more("confirm_sign_in", sign_in, CONFIRMS_IN_A_SIGN_IN, now)
+        await self._one_more("confirm_account", asked.user_id, CONFIRMS_ON_AN_ACCOUNT, now)
+        try:
+            await self._one_more("confirm_all", "", CONFIRMS_A_DAY, now)
+        except CodesSpent:
+            logger.error("CONFIRMS_SPENT")
+            raise
 
     async def _one_more(self, kind: str, of: str, most: int, now: datetime) -> int:
         count = await self._day.one_more(kind, of, most, now)
