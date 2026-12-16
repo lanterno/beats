@@ -1,4 +1,4 @@
-import { Bot, DoorOpen, Fingerprint, KeyRound, Mail } from "lucide-react";
+import { Bot, DoorOpen, Fingerprint, KeyRound, Mail, Smartphone } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { CONTACT_EMAIL } from "@/shared/config";
 import { formatDate } from "@/shared/lib";
@@ -14,14 +14,14 @@ import { useNewAccess } from "./useNewAccess";
 
 /**
  * Says that an assistant was connected to the account, a passkey added, a sign-in
- * linked or an address confirmed, until the person says it was them or takes it
+ * linked, an address confirmed or an authenticator app turned on, until the person says it was them or takes it
  * away. Somebody who got hold of a session soon after its sign-in could leave any of
  * them behind (docs/account-controls.md § Fresh sign-in), and not every account has
  * an address to be written to at, so the app is where they hear of it.
  *
- * Before any of it, that a way in is to go: it can be kept only until it does, and
- * the two would not fit a phone together. After it, and only when there is nothing
- * to warn of, the offer to confirm the address the account was made with.
+ * Before any of it, that a way in or the app is to go: it can be kept only until it does, and
+ * the two would not fit a phone together. After it, that the
+ * app was turned off, and only when there is nothing to warn of, the offer to confirm the address the account was made with.
  *
  * A passkey, a linked sign-in or a token made in this browser is not said in it.
  * An assistant that signed in is, though let in from here: it appears only once
@@ -38,6 +38,7 @@ const WORDS = {
 	passkey: { Icon: Fingerprint, one: "passkey", many: "passkeys" },
 	link: { Icon: KeyRound, one: "linked sign-in", many: "linked sign-ins" },
 	address: { Icon: Mail, one: "email address", many: "email addresses" },
+	app: { Icon: Smartphone, one: "authenticator app", many: "authenticator apps" },
 };
 
 /**
@@ -46,15 +47,17 @@ const WORDS = {
  * over panels of its own colour, so it is opaque and has a hairline round it.
  */
 function Notice({ account }: { account: string }) {
-	const { added, read, onlyWayIn, dismiss } = useNewAccess(account);
-	const { going, hide } = useGoing();
+	const { added, appOff, read, onlyWayIn, dismiss } = useNewAccess(account);
+	const { going, appGoesAt, hide } = useGoing();
+	const leaving = going.length > 0 || appGoesAt !== null;
+	const warning = leaving || added.length > 0 || appOff;
 	const offer = useConfirmOffer(account);
 	const { pathname, search } = useLocation();
 	// Where it would send them, over the list it would send them to.
 	const there = pathname === "/settings" && new URLSearchParams(search).get("tab") === "security";
 	// Not before everything was read: a warning would take its place under the pointer.
-	const offered = read && going.length === 0 && added.length === 0 && !there ? offer.address : null;
-	const open = going.length > 0 || added.length > 0 || offered !== null;
+	const offered = read && !warning && !there ? offer.address : null;
+	const open = warning || offered !== null;
 	const several = added.length > 1;
 	const has = (kind: Access["kind"]) => added.some((a) => a.kind === kind);
 	return (
@@ -63,8 +66,8 @@ function Notice({ account }: { account: string }) {
 			data-open={open || undefined}
 			className="peer/notice fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md lg:left-[19rem] lg:right-auto lg:mx-0"
 		>
-			{going.length > 0 && <Going going={going} hide={hide} />}
-			{going.length === 0 && added.length > 0 && (
+			{leaving && <Going going={going} appGoesAt={appGoesAt} hide={hide} />}
+			{!leaving && added.length > 0 && (
 				<Panel role="region" aria-labelledby="new-access" padding="px-5 py-4" className={FLOATING}>
 					<Title added={added} />
 					<ul className="max-h-32 space-y-1 overflow-y-auto">
@@ -79,12 +82,11 @@ function Notice({ account }: { account: string }) {
 							<>
 								{has("assistant") && "If an assistant wasn't you, revoke it. "}
 								{has("address") && "If an email address wasn't you, remove it. "}
+								{has("app") && "If the authenticator app wasn't you, turn it off. "}
 								<OnlyWayIn what={WORDS[onlyWayIn.kind].one} />
 							</>
 						) : (
-							<>
-								If {several ? "one of them" : "it"} wasn't you, {whatToDo(has)}
-							</>
+							whatToDo(has, several)
 						)}
 					</p>
 					<div className="flex flex-wrap items-center gap-2">
@@ -102,13 +104,25 @@ function Notice({ account }: { account: string }) {
 					</div>
 				</Panel>
 			)}
+			{!leaving && added.length === 0 && appOff && <AppOff dismiss={dismiss} />}
 			{offered !== null && <ConfirmOffer address={offered} answer={offer.answer} />}
 		</div>
 	);
 }
 
 /** "If it wasn't you, …": a way in outlives signing out, so it is removed first. */
-function whatToDo(has: (kind: Access["kind"]) => boolean): string {
+function whatToDo(has: (kind: Access["kind"]) => boolean, several: boolean): string {
+	// Signed out, they would be asked for the code of an app that is not theirs. Beside
+	// something else it is named, or somebody would turn their own off for a stranger's passkey.
+	if (has("app")) {
+		return several
+			? "If the authenticator app wasn't you, turn it off first, or signing in would ask for its code. Remove or revoke whatever else wasn't you, then sign out everywhere."
+			: "If it wasn't you, turn it off first, or signing in would ask for its code. Then sign out everywhere: whoever turned it on may still be signed in.";
+	}
+	return `If ${several ? "one of them" : "it"} wasn't you, ${removeIt(has)}`;
+}
+
+function removeIt(has: (kind: Access["kind"]) => boolean): string {
 	const remove = has("assistant") ? "remove or revoke" : "remove";
 	if (has("passkey") || has("link")) {
 		return `${remove} it first and then sign out everywhere, or whoever added it can sign straight back in.`;
@@ -117,6 +131,30 @@ function whatToDo(has: (kind: Access["kind"]) => boolean): string {
 		return `${remove} it and sign out everywhere: whoever added it may still be signed in.`;
 	}
 	return "revoke it and sign out everywhere: whoever connected it may still be signed in.";
+}
+
+/** Nothing here can tell who did it, so it is said to whoever this browser is. */
+function AppOff({ dismiss }: { dismiss: () => void }) {
+	return (
+		<Panel role="region" aria-labelledby="app-off" padding="px-5 py-4" className={FLOATING}>
+			<p id="app-off" className="flex items-center gap-2 font-heading font-extrabold">
+				<Smartphone className="w-4 h-4 text-muted-foreground" aria-hidden />
+				Your authenticator app was turned off
+			</p>
+			<p className="text-[12.5px] text-muted-foreground">
+				Signing in with a linked account no longer asks for a code. If it wasn't you, remove what
+				you didn't add yourself, sign out everywhere, and set the app up again.
+			</p>
+			<div className="flex flex-wrap items-center gap-2">
+				<Button variant="secondary" size="sm" onClick={dismiss}>
+					It was me
+				</Button>
+				<Button variant="link" size="sm" asChild>
+					<Link to="/settings?tab=security">Security settings</Link>
+				</Button>
+			</div>
+		</Panel>
+	);
 }
 
 /**
@@ -150,7 +188,7 @@ function Title({ added }: { added: Access[] }) {
 		<p id="new-access" className="flex items-center gap-2 font-heading font-extrabold">
 			<Mark className="w-4 h-4 text-muted-foreground" aria-hidden />
 			{mixed
-				? added.some((a) => a.kind === "address")
+				? added.some((a) => a.kind === "address" || a.kind === "app")
 					? `${added.length} new things on your account`
 					: `${added.length} new ways into your account`
 				: `${added.length > 1 ? `${added.length} new ${many}` : `New ${one}`} on your account`}

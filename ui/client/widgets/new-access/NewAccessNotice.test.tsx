@@ -17,7 +17,7 @@ vi.mock("@/shared/api", async () => {
 });
 
 import { assistantsQuery } from "@/features/assistant-access";
-import { rememberOwn } from "@/features/auth";
+import { rememberActed, rememberOwn } from "@/features/auth";
 import * as authApi from "@/features/auth/api/authApi";
 import { ApiError } from "@/shared/api";
 import { provideSession } from "@/shared/session";
@@ -75,7 +75,7 @@ function waysIn() {
 /** Paths that can't be read. */
 let down: string[];
 /** What `/me` says of addresses: nothing, from an API older than they are. */
-let owned: { sends_mail?: boolean; addresses?: object[] };
+let owned: { sends_mail?: boolean; addresses?: object[]; second_factor?: object };
 const address = (name: string, proved_at: string | null, main = false) => ({
 	address: name,
 	main,
@@ -584,5 +584,93 @@ describe("a browser that has never been told of passkeys or linked sign-ins", ()
 			expect.stringContaining("Script"),
 			expect.stringContaining("New one"),
 		]);
+	});
+});
+
+describe("the authenticator app", () => {
+	const app = (on_since: string | null, goes_at: string | null = null) => ({
+		second_factor: {
+			offered: true,
+			on_since,
+			goes_at,
+			goes_now_with: [],
+			recovery_codes_left: 10,
+		},
+	});
+	const off = () => screen.queryByRole("region", { name: "Your authenticator app was turned off" });
+	beforeEach(async () => {
+		owned = app(null);
+		await openApp();
+		expect(shown()).toBeNull();
+	});
+
+	it("is said as it is turned on, with to turn it off before signing out", async () => {
+		owned = app(daysAgo(1));
+		await openApp();
+		expect(shown()).toHaveAccessibleName("New authenticator app on your account");
+		expect(shown()).toHaveTextContent("turn it off first");
+		itWasMe();
+		await openApp();
+		expect(shown()).toBeNull();
+	});
+
+	it("is said as it is turned off, where this browser knew it, until answered", async () => {
+		rememberOwn("app", daysAgo(30));
+		// An older API says nothing of it, which is not that it is off.
+		owned = {};
+		await openApp();
+		expect(off()).toBeNull();
+
+		owned = app(null);
+		await openApp();
+		expect(off()).not.toBeNull();
+		itWasMe();
+		await openApp();
+		expect(off()).toBeNull();
+	});
+
+	it("is the only thing to turn off beside something else that is new", async () => {
+		owned = app(daysAgo(1));
+		passkeys = [passkey("p1", 1), passkey("p2", 2)];
+		await openApp();
+		expect(shown()).toHaveTextContent("If the authenticator app wasn't you, turn it off first");
+		expect(shown()).toHaveTextContent("then sign out everywhere");
+	});
+
+	// Another tab's answer about the account can be a day old.
+	it("is no news in another tab as the person turns it on or off in this one", async () => {
+		const since = new Date(Date.now() + 1000).toISOString();
+		rememberOwn("app", since);
+		await openApp();
+		expect(off()).toBeNull();
+
+		owned = app(since);
+		await openApp();
+		act(() =>
+			rememberActed({ act: { act: "remove", kind: "second_factor", id: "app" }, goes_at: null }),
+		);
+		expect(shown()).toBeNull();
+		owned = app(null);
+		await openApp();
+		expect(off()).toBeNull();
+	});
+
+	it("is not passed over by the answer to something else that is new", async () => {
+		rememberOwn("app", daysAgo(30));
+		links = [link(1)];
+		await openApp();
+		expect(off()).toBeNull();
+		itWasMe();
+		expect(off()).not.toBeNull();
+	});
+
+	it("is said to go off before anything else, and can be kept", async () => {
+		owned = app(daysAgo(1), new Date(Date.now() + 5 * 86_400_000).toISOString());
+		await openApp();
+		const region = screen.getByRole("region", { name: /is to be turned off/ });
+		expect(shown()).toBeNull();
+		fireEvent.click(within(region).getByRole("button", { name: "Keep it" }));
+		const dialog = await screen.findByRole("dialog");
+		expect(within(dialog).getByLabelText("Code from your app")).toBeTruthy();
 	});
 });

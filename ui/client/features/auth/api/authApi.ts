@@ -44,6 +44,20 @@ export interface UserInfo {
 	sends_mail?: boolean;
 	/** The main one first. Nor does that API list them. */
 	addresses?: AddressInfo[];
+	/** The authenticator app. An API from before there was one doesn't say. */
+	second_factor?: SecondFactorInfo;
+}
+
+/** The authenticator app (docs/account-controls.md § The authenticator app). */
+export interface SecondFactorInfo {
+	/** Whether it can be turned on here, by this account. */
+	offered: boolean;
+	on_since: string | null;
+	/** When it goes off, if that has been asked for. */
+	goes_at: string | null;
+	/** The ids of the ways in that turn it off at once: with the others it takes seven days. */
+	goes_now_with: string[];
+	recovery_codes_left: number;
 }
 
 /** An address on the account. One never confirmed is there as the main one alone. */
@@ -82,7 +96,8 @@ export interface WayIn {
 
 export interface WayInAct {
 	act: "remove" | "keep";
-	kind: WayIn["kind"];
+	/** The authenticator app is no way in, and is turned off and kept as one. */
+	kind: WayIn["kind"] | "second_factor";
 	id: string;
 }
 
@@ -123,7 +138,17 @@ export interface SSOComplete {
 	token: string | null;
 	/** What was done, where the confirmation was for something. */
 	done?: WayInActed | null;
+	/** For a sign-in to an account with an authenticator app, in place of the token. */
+	second_factor?: SecondStepNeeded | null;
 	created: boolean;
+}
+
+/** What a sign-in still needs: a code from the authenticator app. */
+export interface SecondStepNeeded {
+	/** Goes back with the code. */
+	ticket: string;
+	/** Whether the way in they came by turns the app off at once. */
+	goes_now: boolean;
 }
 
 const AUTH_BASE = `${config.apiBaseUrl}/api/auth`;
@@ -249,10 +274,26 @@ export function takeSsoState(state: string): boolean {
 	return expected !== null && expected === state;
 }
 
-/** Hand the provider's code to the API; sent with the session, if there is one. */
+/**
+ * Hand the provider's code to the API; sent with the session, if there is one.
+ * `can_second_factor` says this app asks for the code of an authenticator app.
+ */
 export async function completeSso(code: string, state: string): Promise<SSOComplete> {
 	const { post } = await import("@/shared/api");
-	return post<SSOComplete>("/api/auth/sso/complete", { code, state });
+	return post<SSOComplete>("/api/auth/sso/complete", { code, state, can_second_factor: true });
+}
+
+// The second step of a sign-in: no session yet, so the ticket is what it goes by.
+
+/** A code from the app, or a recovery code, for the session. */
+export async function finishSignIn(ticket: string, code: string): Promise<string> {
+	return (await authPost<{ token: string }>("/second-factor", { ticket, code })).token;
+}
+
+/** Turn the app off for want of a code. Null where that was at once, else the day. */
+export async function turnOffSigningIn(ticket: string): Promise<string | null> {
+	const path = "/second-factor/turn-off";
+	return (await authPost<{ goes_at: string | null }>(path, { ticket })).goes_at;
 }
 
 export async function logout(): Promise<void> {
@@ -293,12 +334,24 @@ async function askPasskey(): Promise<unknown> {
  */
 export async function reauthenticate(): Promise<void> {
 	const credential = await askPasskey();
-	const { post } = await import("@/shared/api");
-	const { token } = await post<VerifyResponse>("/api/account/reauth/verify", { credential });
-	setSessionToken(token);
+	await renewWith("/api/account/reauth/verify", { credential });
 }
 
-/** Remove a way in, or keep one that is to go, signed for with a passkey. */
+/** The same with a code from the authenticator app, or a recovery code. */
+export async function reauthenticateWithCode(code: string): Promise<void> {
+	await renewWith("/api/account/reauth/code", { code });
+}
+
+/** The API ends the token in hand, and the one it answers with takes its place. */
+async function renewWith<T extends { token: string }>(path: string, body: unknown): Promise<T> {
+	const { postForToken } = await import("@/shared/api");
+	return postForToken<T>(path, body, ({ token }) => setSessionToken(token));
+}
+
+/**
+ * Remove a way in or keep one that is to go, or the authenticator app, signed for
+ * with a passkey.
+ */
 export async function actOnWayIn(act: WayInAct): Promise<WayInActed> {
 	const credential = await askPasskey();
 	const { post } = await import("@/shared/api");
@@ -320,6 +373,48 @@ export async function signOutEverywhere(keepAssistants: boolean): Promise<number
 	);
 	clearSessionToken();
 	return assistant_tokens_revoked;
+}
+
+// The authenticator app (docs/account-controls.md § The authenticator app)
+
+export interface AppSetup {
+	/** For the app: as text, and as the address behind the QR code. */
+	secret: string;
+	uri: string;
+	/** Goes back with the app's first code. */
+	setup: string;
+}
+
+/** A new secret for an app, which takes a recent sign-in. Nothing is on yet. */
+export async function startAppSetup(): Promise<AppSetup> {
+	const { post } = await import("@/shared/api");
+	return post<AppSetup>("/api/account/second-factor/start");
+}
+
+/**
+ * Turn it on with the app's first code, and answer the recovery codes, which are
+ * never shown again. The API ends every other sign-in, and the token in hand too:
+ * the one it answers with takes its place.
+ */
+export async function turnOnApp(setup: string, code: string): Promise<string[]> {
+	const { recovery_codes } = await renewWith<{ recovery_codes: string[]; token: string }>(
+		"/api/account/second-factor/turn-on",
+		{ setup, code },
+	);
+	return recovery_codes;
+}
+
+/** New recovery codes in place of the old ones, for a code. */
+export async function newRecoveryCodes(code: string): Promise<string[]> {
+	const { post } = await import("@/shared/api");
+	const path = "/api/account/second-factor/recovery-codes";
+	return (await post<{ recovery_codes: string[] }>(path, { code })).recovery_codes;
+}
+
+/** Turn it off at once, or call its removal off, for a code. */
+export async function actOnAppWithCode(act: WayInAct["act"], code: string): Promise<void> {
+	const { post } = await import("@/shared/api");
+	await post(`/api/account/second-factor/${act === "remove" ? "turn-off" : "keep"}`, { code });
 }
 
 // Credential Management (authed endpoints — use centralized client)

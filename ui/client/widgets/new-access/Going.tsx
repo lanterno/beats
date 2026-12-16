@@ -7,20 +7,27 @@ import { FLOATING } from "./styles";
 import type { GoingWay } from "./useGoing";
 
 /**
- * Says that a way into the account is to be removed, and until when it can be
- * kept (docs/account-controls.md § The ways into an account). Somebody who added
- * one of their own may have asked for it.
+ * Says that a way into the account is to be removed, or its authenticator app turned
+ * off, and until when it can be kept (docs/account-controls.md § The ways into an
+ * account). Somebody who added one of their own may have asked for it, or for the app,
+ * somebody with the provider's account alone.
  */
-export function Going({ going, hide }: { going: GoingWay[]; hide: () => void }) {
-	const { keep, acting, actsDialog } = useWayInActs();
+export function Going({
+	going,
+	appGoesAt,
+	hide,
+}: {
+	going: GoingWay[];
+	appGoesAt: string | null;
+	hide: () => void;
+}) {
+	const { keep, keepApp, acting, actsDialog } = useWayInActs();
 	return (
 		<>
 			<Panel role="region" aria-labelledby="going" padding="px-5 py-4" className={FLOATING}>
 				<p id="going" className="flex items-center gap-2 font-heading font-extrabold">
 					<DoorClosed className="w-4 h-4 text-muted-foreground" aria-hidden />
-					{going.length > 1
-						? `${going.length} ways into your account are to be removed`
-						: "A way into your account is to be removed"}
+					{titleOf(going.length, appGoesAt !== null)}
 				</p>
 				<ul className="max-h-32 space-y-1.5 overflow-y-auto">
 					{going.map((way) => (
@@ -43,10 +50,31 @@ export function Going({ going, hide }: { going: GoingWay[]; hide: () => void }) 
 							</Button>
 						</li>
 					))}
+					{appGoesAt && (
+						<li className="flex items-center gap-3">
+							<span className="min-w-0 flex-1 break-words">
+								{going.length > 0
+									? "The authenticator app is on until"
+									: "Signing in asks for its code until"}{" "}
+								{formatDate(appGoesAt)}.
+							</span>
+							<Button
+								variant="secondary"
+								size="sm"
+								onClick={() => keepApp()}
+								aria-disabled={acting !== null}
+								className="aria-disabled:opacity-50"
+							>
+								Keep it
+							</Button>
+						</li>
+					)}
 				</ul>
 				<p className="text-[12.5px] text-muted-foreground">
 					If you didn't ask for this, keep it. Then remove whatever you didn't add yourself, and
 					sign out everywhere.
+					{appGoesAt &&
+						" Change the password of the account you sign in with too, or whoever asked can ask again."}
 				</p>
 				<div className="flex flex-wrap items-center gap-2">
 					<Button variant="secondary" size="sm" onClick={hide}>
@@ -60,4 +88,12 @@ export function Going({ going, hide }: { going: GoingWay[]; hide: () => void }) 
 			{actsDialog}
 		</>
 	);
+}
+
+function titleOf(ways: number, app: boolean): string {
+	if (ways === 0) return "Your authenticator app is to be turned off";
+	if (app) return `${ways + 1} things on your account are to go`;
+	return ways > 1
+		? `${ways} ways into your account are to be removed`
+		: "A way into your account is to be removed";
 }

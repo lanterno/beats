@@ -46,7 +46,18 @@ export const addressesQuery = () =>
 		select: addressesOf,
 	});
 
-/** After one was added, removed or kept, or an address was changed. Done once what is on show has been read again. */
+const appOf = (user: UserInfo) => user.second_factor ?? null;
+
+/** And read for the authenticator app: null where the API is from before there was one. */
+export const secondFactorQuery = () =>
+	queryOptions({
+		queryKey: accountKey(),
+		queryFn: () => getCurrentUser(),
+		select: appOf,
+	});
+
+/** After one was added, removed or kept, or an address or the
+ * authenticator app was changed. Done once what is on show has been read again. */
 export async function waysInChanged(cache: QueryClient): Promise<void> {
 	await Promise.all([
 		cache.invalidateQueries({ queryKey: passkeysQuery().queryKey }),

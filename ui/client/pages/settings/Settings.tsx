@@ -32,6 +32,7 @@ import { sessionToken } from "@/shared/session";
 import { Button, buttonVariants, Panel, type TabItem, TabPanel, Tabs } from "@/shared/ui";
 import { AccountIdSection } from "./AccountIdSection";
 import { AssistantsSection } from "./AssistantsSection";
+import { AuthenticatorSection } from "./AuthenticatorSection";
 import { CalendarSection } from "./CalendarSection";
 import { CoachUsage } from "./CoachUsage";
 import { CodeBlock } from "./CodeBlock";
@@ -274,6 +275,7 @@ export default function Settings() {
 				<PasskeysSection />
 				{/* Identities at sign-in providers */}
 				<SingleSignOnSection />
+				<AuthenticatorSection />
 				<EmailAddressesSection />
 				<SignOutEverywhereSection />
 				<AccountIdSection />

@@ -208,10 +208,10 @@ session. Without it the section shows the token alone. The list has both kinds.
 ## Telling the person what was let into the account
 
 `NewAccessNotice` (`widgets/new-access`) says that an assistant was connected, a passkey
-added, a sign-in linked or an email address confirmed which this browser has not told the
-account of, until *It was me* or until it is revoked, removed or unlinked. `Layout` shows it on every page but the
+added, a sign-in linked, an email address confirmed or an authenticator app turned on which
+this browser has not told the account of, until *It was me* or until it is revoked, removed or unlinked. `Layout` shows it on every page but the
 two where the person is answering an assistant; it floats, and `<main>` leaves room under
-the page for it. The four kinds are one shape (`access.ts`), and it shares its reads with
+the page for it. The five kinds are one shape (`access.ts`), and it shares its reads with
 the lists in Settings (`assistantsQuery`, `passkeysQuery`, `linkedSignInsQuery`,
 `addressesQuery`, kept apart by account), which take what is removed out of the cache, so it leaves the notice too.
 
@@ -236,6 +236,29 @@ Settings → Security, where it leads. `EmailAddressesSection` there holds the c
 the same `CodeEntry` as a sign-up's, and the code asked for outlives a reload in
 sessionStorage (`keptInThisTab` in `features/auth`), since reading the mail on a phone may
 unload the page. The section is hidden where no mail is sent and nothing was proved.
+
+## The authenticator app
+
+`AuthenticatorSection` (`pages/settings`) turns it on and off, and is there only where the
+API offers it (docs/account-controls.md § *The authenticator app*). The secret and the
+recovery codes live in component state and nowhere else. `AppCodeField` (`features/auth`) is
+the one field for its codes, a recovery code in its place included.
+
+A sign-in through a provider that the API answers with a ticket goes on in `SecondStep`, on
+the callback's page. The ticket is kept in this tab (`secondStepWaiting.ts`), since fetching
+a code on a phone may unload the page. Confirming it's you (`useConfirmYou`) offers a code
+where the app is on, and then no provider for a renewal, which the API would refuse. It
+answers "confirmed" when the code did what was asked, so the caller asks for no passkey.
+
+Turning it on and confirming it's you end the token in hand and answer with the next. Such
+a call goes through `postForToken` (`shared/api`): the API refuses the old token before it
+answers, and every other call refused meanwhile waits for the new one and goes again,
+instead of signing the person out. Another open tab takes the new token up from storage as
+its own is refused (`replacedToken`).
+
+An app the person turned off stays in `told.ts` with a mark, not off the list, and the
+notice that one was turned off goes by an answer from after it was turned on: another
+tab's answer about the account can be a day old.
 
 ## Clients and billing
 

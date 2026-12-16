@@ -88,7 +88,8 @@ describe("authStore through an API outage", () => {
 			getToken: store.getSessionToken,
 			getUserKey: store.getAuthUserKey,
 			subscribe: store.subscribeToAuth,
-			clear: store.clearSessionToken,
+			replaced: store.replacedToken,
+			clear: store.dropSessionToken,
 			signOut: async () => {},
 		});
 	});
@@ -153,6 +154,108 @@ describe("authStore through an API outage", () => {
 		refresh = 401;
 		await vi.advanceTimersByTimeAsync(30_000);
 		await vi.waitFor(() => expect(store.isAuthenticated()).toBe(false));
+	});
+});
+
+// A call that brings a new token has ended the old one before it answers, here and in
+// every other tab. Nobody is signed out by what was still under way with the old one:
+// turning the authenticator app on would lose its recovery codes with the page.
+describe("a token with another in its place", () => {
+	const exp = Math.floor(Date.now() / 1000) + 3600;
+	const [old, next] = [fakeJwt(exp), fakeJwt(exp + 1)];
+	const json = (status: number, body: unknown) =>
+		new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+	const replace = vi.fn();
+	let turnOn: (answer: Response) => void;
+	const sent = vi.fn();
+
+	async function aTab() {
+		vi.resetModules();
+		const store = await import("./authStore");
+		const { provideSession } = await import("@/shared/session");
+		provideSession({
+			getToken: store.getSessionToken,
+			getUserKey: store.getAuthUserKey,
+			subscribe: store.subscribeToAuth,
+			replaced: store.replacedToken,
+			clear: store.dropSessionToken,
+			signOut: async () => {},
+		});
+		const { get } = await import("@/shared/api");
+		const { turnOnApp } = await import("../api/authApi");
+		return { store, get, turnOnApp };
+	}
+
+	beforeEach(() => {
+		localStorage.clear();
+		replace.mockClear();
+		sent.mockClear();
+		Object.defineProperty(window, "location", {
+			configurable: true,
+			value: { ...window.location, replace },
+		});
+		const answered = new Promise<Response>((resolve) => {
+			turnOn = resolve;
+		});
+		vi.stubGlobal("fetch", (url: string, { headers }: { headers: Record<string, string> }) => {
+			if (url.endsWith("/turn-on")) {
+				sent();
+				return answered;
+			}
+			return Promise.resolve(
+				headers.Authorization === `Bearer ${next}`
+					? json(200, { fine: true })
+					: json(401, { detail: "Revoked", code: "UNAUTHORIZED" }),
+			);
+		});
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		localStorage.clear();
+	});
+
+	it("waits for the new one while it is on its way, and asks again with it", async () => {
+		const { store, get, turnOnApp } = await aTab();
+		store.setSessionToken(old);
+		const codes = turnOnApp("sealed", "123456");
+		await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+		const poll = get("/api/timer/status");
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(store.getSessionToken()).toBe(old);
+
+		turnOn(json(200, { recovery_codes: ["A"], token: next }));
+		expect(await codes).toEqual(["A"]);
+		expect(await poll).toEqual({ fine: true });
+		expect(replace).not.toHaveBeenCalled();
+	});
+
+	it("ends the session where the new one never came", async () => {
+		const { store, get, turnOnApp } = await aTab();
+		store.setSessionToken(old);
+		const codes = turnOnApp("sealed", "123456");
+		await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+		const poll = get("/api/timer/status");
+		turnOn(json(401, { detail: "Revoked", code: "UNAUTHORIZED" }));
+		await expect(codes).rejects.toThrow("Revoked");
+		await expect(poll).rejects.toThrow("Revoked");
+		expect(store.isAuthenticated()).toBe(false);
+		expect(replace).toHaveBeenCalledWith("/");
+	});
+
+	it("is taken up from the tab that stored it, and only for the same account", async () => {
+		const { store, get } = await aTab();
+		store.setSessionToken(old);
+		localStorage.setItem("beats_session_token", next);
+		expect(await get("/api/timer/status")).toEqual({ fine: true });
+		expect(store.getSessionToken()).toBe(next);
+
+		const other = next.replace(/\..*\./, `.${btoa(JSON.stringify({ sub: "user-2", exp }))}.`);
+		store.setSessionToken(old);
+		localStorage.setItem("beats_session_token", other);
+		await expect(get("/api/timer/status")).rejects.toThrow("Revoked");
+		expect(store.isAuthenticated()).toBe(false);
+		// Theirs, who signed in over there.
+		expect(localStorage.getItem("beats_session_token")).toBe(other);
 	});
 });
 

@@ -14,7 +14,7 @@ export interface CodeWaiting {
 /** Longer than the API keeps any of them: past it there is nothing to go on with. */
 const FORGOTTEN_AFTER = 30 * 60_000;
 
-export function keptInThisTab<T extends CodeWaiting>(key: string) {
+export function keptInThisTab<T extends { askedAt: number }>(key: string) {
 	return {
 		keep(waiting: T): void {
 			try {

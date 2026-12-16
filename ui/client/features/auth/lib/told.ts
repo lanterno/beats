@@ -1,6 +1,6 @@
 /**
- * Which assistants, passkeys, linked sign-ins and addresses this browser has told
- * the account about (`widgets/new-access`), by id and each kind apart. It is kept
+ * Which assistants, passkeys, linked sign-ins, addresses and authenticator apps this
+ * browser has told the account about (`widgets/new-access`), by id and each kind apart. It is kept
  * here and never on the server, so that somebody signed in to the account
  * elsewhere cannot dismiss the notice of what they added.
  *
@@ -11,13 +11,14 @@
 import { accountIdOf, sessionAccountId } from "@/shared/session";
 import { getCurrentUser, listCredentials } from "../api/authApi";
 
-export type AccessKind = "assistant" | "passkey" | "link" | "address";
+export type AccessKind = "assistant" | "passkey" | "link" | "address" | "app";
 
 const PREFIX: Record<AccessKind, string> = {
 	assistant: "beats:assistants-told:v1",
 	passkey: "beats:passkeys-told:v1",
 	link: "beats:linked-sign-ins-told:v1",
 	address: "beats:addresses-told:v1",
+	app: "beats:authenticator-apps-told:v1",
 };
 /** Same-tab broadcast: `storage` only fires in the other tabs. */
 const CHANGED = "beats:access-told-changed";
@@ -71,6 +72,29 @@ export function rememberOwn(kind: AccessKind, id: string, account = sessionAccou
 	else write(ownKeyFor(kind, account), [...readOwn(kind, account), id]);
 }
 
+const OFF = "off:";
+
+/**
+ * The authenticator apps among these that nobody here knows to be off: one of them
+ * gone is news (`widgets/new-access`). They stay on the list with a mark rather than
+ * leave it, or a tab that still has an old answer would take the app for a new one.
+ */
+export function appsThoughtOn(told: readonly string[]): string[] {
+	return told.filter((id) => !id.startsWith(OFF) && !told.includes(OFF + id));
+}
+
+/** The same list with all of them known to be off. */
+export const withAppsOff = (told: readonly string[]): string[] => [
+	...told,
+	...appsThoughtOn(told).map((id) => OFF + id),
+];
+
+/** The person turned the app off in this browser. */
+export function rememberAppOff(account = sessionAccountId()): void {
+	const told = account ? readTold("app", account) : null;
+	if (account && told) writeTold("app", account, withAppsOff(told));
+}
+
 /** How long signing in waits for a list. */
 const LIST_PATIENCE_MS = 3000;
 
@@ -90,6 +114,12 @@ export async function rememberOwnPasskey(credentialId: string, token?: string): 
 	const own = passkeys.find((p) => p.id === credentialId);
 	if (!own) return;
 	rememberOwn("passkey", own.created_at, token ? accountIdOf(token) : sessionAccountId());
+}
+
+/** The authenticator app just turned on here, which the API answers for without saying when. */
+export async function rememberOwnApp(): Promise<void> {
+	const app = getCurrentUser().then((user) => user.second_factor?.on_since ?? null);
+	for (const since of await orNone(app.then((at) => (at ? [at] : [])))) rememberOwn("app", since);
 }
 
 /** What an account just made here began with: its passkey, and the address confirmed. */

@@ -4,7 +4,7 @@
  * finishing it would sign this browser into someone else's account.
  * `takeSsoState` is the real one, over jsdom's sessionStorage.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,7 +29,19 @@ vi.mock("@/features/auth", async () => {
 	};
 });
 
+const { finishSignIn, turnOffSigningIn } = vi.hoisted(() => ({
+	finishSignIn: vi.fn(),
+	turnOffSigningIn: vi.fn(),
+}));
+vi.mock("@/features/auth/api/authApi", async () => {
+	const actual = await vi.importActual<typeof import("@/features/auth/api/authApi")>(
+		"@/features/auth/api/authApi",
+	);
+	return { ...actual, finishSignIn, turnOffSigningIn };
+});
+
 import { completeSso, getCurrentUser, setSessionToken } from "@/features/auth";
+import { ApiError } from "@/shared/api";
 import { rememberReturnTo } from "@/shared/lib";
 import { provideSession } from "@/shared/session";
 import SsoCallback from "./SsoCallback";
@@ -196,5 +208,84 @@ describe("SsoCallback", () => {
 		arriveWith("code=c1&state=s1");
 		expect(await screen.findByText(/No account is linked/i)).toBeTruthy();
 		expect(screen.getByRole("link", { name: /Back to sign in/i })).toBeTruthy();
+	});
+});
+
+describe("SsoCallback, for an account with an authenticator app", () => {
+	const type = (label: string, code: string) =>
+		fireEvent.change(screen.getByLabelText(label), { target: { value: code } });
+	const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+	const arriveAtTheStep = async (goes_now = false) => {
+		sessionStorage.setItem(STATE_KEY, "s1");
+		vi.mocked(completeSso).mockResolvedValue({
+			intent: "sign_in",
+			provider: "google",
+			token: null,
+			second_factor: { ticket: "t1", goes_now },
+			created: false,
+		});
+		arriveWith("code=c1&state=s1");
+		await screen.findByLabelText("Code from your app");
+	};
+
+	it("asks for a code first, and then opens the page they came for", async () => {
+		rememberReturnTo("/projects/p1");
+		await arriveAtTheStep();
+		expect(setSessionToken).not.toHaveBeenCalled();
+		expect(navigate).not.toHaveBeenCalled();
+
+		finishSignIn.mockRejectedValueOnce(new ApiError(400, "That isn't the code.", "CODE_WRONG"));
+		type("Code from your app", "000000");
+		press("Sign in");
+		expect(await screen.findByRole("alert")).toHaveTextContent("That isn't the code.");
+
+		finishSignIn.mockResolvedValueOnce("session");
+		type("Code from your app", "123456");
+		press("Sign in");
+		await vi.waitFor(() =>
+			expect(navigate).toHaveBeenCalledWith("/projects/p1", { replace: true }),
+		);
+		expect(finishSignIn).toHaveBeenLastCalledWith("t1", "123456");
+		expect(setSessionToken).toHaveBeenCalledWith("session");
+		expect(sessionStorage.getItem("beats.second-step")).toBeNull();
+	});
+
+	it("goes on after a reload, which finds no answer in the address", async () => {
+		await arriveAtTheStep();
+		cleanup();
+		arriveWith("");
+		finishSignIn.mockResolvedValueOnce("session");
+		press("Use a recovery code");
+		type("Recovery code", "AAAA-BBBB");
+		press("Sign in");
+		await vi.waitFor(() => expect(finishSignIn).toHaveBeenCalledWith("t1", "AAAA-BBBB"));
+		expect(completeSso).toHaveBeenCalledTimes(1);
+	});
+
+	it("starts over once the sign-in is no longer good, and keeps nothing of it", async () => {
+		await arriveAtTheStep();
+		finishSignIn.mockRejectedValueOnce(
+			new ApiError(400, "This sign-in is no longer good. Start again.", "SECOND_FACTOR_EXPIRED"),
+		);
+		type("Code from your app", "000000");
+		press("Sign in");
+		expect(await screen.findByText(/no longer good/)).toBeTruthy();
+		expect(sessionStorage.getItem("beats.second-step")).toBeNull();
+		press("Back to sign in");
+		expect(navigate).toHaveBeenCalledWith("/", { replace: true });
+	});
+
+	it.each([
+		[true, null, "Turn the app off", "The authenticator app is off."],
+		[false, "2026-12-23T12:00:00Z", "Turn the app off in seven days", "goes off on Dec 23, 2026"],
+	])("lets somebody with no code turn it off (at once: %s)", async (now, at, button, said) => {
+		await arriveAtTheStep(now);
+		turnOffSigningIn.mockResolvedValueOnce(at);
+		press(/^I have no code/);
+		expect(turnOffSigningIn).not.toHaveBeenCalled();
+		press(button);
+		expect(await screen.findByRole("status")).toHaveTextContent(said);
+		expect(turnOffSigningIn).toHaveBeenCalledWith("t1");
+		expect(setSessionToken).not.toHaveBeenCalled();
 	});
 });

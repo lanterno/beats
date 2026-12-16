@@ -22,6 +22,7 @@ import {
 	verifyRegistration,
 } from "../api/authApi";
 import { deviceName } from "../lib/deviceName";
+import { forgetSecondStep } from "../lib/secondStepWaiting";
 import { forgetSignUp, keepSignUp, type SignUpWaiting, signUpWaiting } from "../lib/signUpWaiting";
 import { rememberSignUp } from "../lib/told";
 import { setSessionToken, setUser } from "../stores/authStore";
@@ -133,6 +134,7 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 	// and a second navigation from here would take them away from it.
 	const signIn = (token: string) => {
 		forgetSignUp();
+		forgetSecondStep();
 		setSessionToken(token);
 		getCurrentUser()
 			.then((u) => setUser({ email: u.email, displayName: u.display_name }))

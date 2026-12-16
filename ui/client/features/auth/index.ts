@@ -7,6 +7,8 @@
  *   the API offers, none when it offers none. Linking an identity to an
  *   existing account is done from Settings; both come back to `/auth/callback`.
  * Either confirms it's the person, and signs for removing one (`useWayInActs`).
+ * Where the account has an authenticator app, every way but a passkey ends in
+ * `SecondStep`.
  */
 
 // API
@@ -14,6 +16,7 @@ export type {
 	AddressInfo,
 	CredentialInfo,
 	LinkedIdentity,
+	SecondFactorInfo,
 	SSOComplete,
 	SSOProvider,
 	UserInfo,
@@ -27,34 +30,49 @@ export {
 	listCredentials,
 	logout,
 	makeAddressMain,
+	newRecoveryCodes,
 	removeAddress,
 	signOutEverywhere,
+	startAppSetup,
 	startSsoLink,
 	takeSsoState,
+	turnOnApp,
 } from "./api/authApi";
 export {
 	addressesQuery,
 	linkedSignInsQuery,
 	passkeysQuery,
+	secondFactorQuery,
 	waysInChanged,
 	waysInQuery,
 } from "./api/queries";
 // Components
 export { default as AuthModal } from "./components/AuthModal";
 export { CodeEntry } from "./components/CodeEntry";
+export { AppCodeField, CodeField } from "./components/CodeField";
+export { SecondStep } from "./components/SecondStep";
 export { useFreshSignIn } from "./components/useFreshSignIn";
 export { useProveAddress } from "./components/useProveAddress";
-export { saidOf, useWayInActs } from "./components/useWayInActs";
+export { rememberActed, saidOf, useWayInActs } from "./components/useWayInActs";
 export { comeBackHere } from "./lib/comeBackHere";
+export {
+	forgetSecondStep,
+	keepSecondStep,
+	type SecondStepWaiting,
+	secondStepWaiting,
+} from "./lib/secondStepWaiting";
 export { forgetSignUp, signUpWaiting } from "./lib/signUpWaiting";
 // What this browser has told the person of (`widgets/new-access`)
 export {
 	type AccessKind,
+	appsThoughtOn,
 	onToldChange,
 	readOwn,
 	readTold,
 	rememberOwn,
+	rememberOwnApp,
 	rememberOwnPasskey,
+	withAppsOff,
 	writeTold,
 } from "./lib/told";
 export type { UserInfo as UserState } from "./stores/authStore";

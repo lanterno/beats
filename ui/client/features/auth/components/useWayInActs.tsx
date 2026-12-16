@@ -3,10 +3,20 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiError, describeError } from "@/shared/api";
 import { formatDate } from "@/shared/lib";
-import { actOnWayIn, type WayIn, type WayInAct, type WayInActed } from "../api/authApi";
+import {
+	actOnWayIn,
+	type SecondFactorInfo,
+	type WayIn,
+	type WayInAct,
+	type WayInActed,
+} from "../api/authApi";
 import { waysInChanged } from "../api/queries";
 import { passkeyGaveUp } from "../lib/freshSignIn";
+import { rememberAppOff } from "../lib/told";
 import { type Confirmation, useConfirmYou } from "./useConfirmYou";
+
+/** There is one at most, so the id says nothing. */
+const THE_APP = { kind: "second_factor", id: "app" } as const;
 
 /** "the Mac passkey", "your Google sign-in". */
 export function nameOf(way: WayIn): string {
@@ -16,6 +26,11 @@ export function nameOf(way: WayIn): string {
 
 /** What the person is told once it is done, here or on the way back from a provider. */
 export function saidOf({ act, goes_at }: WayInActed): string {
+	if (act.kind === "second_factor") {
+		if (act.act === "keep") return "Your authenticator app stays on.";
+		if (goes_at) return `It goes off on ${formatDate(goes_at)}. You can keep it until then.`;
+		return "Your authenticator app is off.";
+	}
 	if (act.act === "keep") return "It stays, and signs you in as before.";
 	if (goes_at) return `It goes on ${formatDate(goes_at)}. You can keep it until then.`;
 	return "Removed. A sign-in made with it lasts until you sign out everywhere.";
@@ -44,9 +59,28 @@ export function whenItGoes(way: WayIn, all: readonly WayIn[]): string {
 	return `Confirm with ${names} and it goes at once. With any other ${otherwise}.`;
 }
 
+/** The same for the authenticator app, which its own code always turns off at once. */
+export function whenTheAppGoes(app: SecondFactorInfo, all: readonly WayIn[]): string {
+	const confirming = all.filter((w) => w.confirms);
+	const atOnce = confirming.filter((w) => app.goes_now_with.includes(w.id));
+	if (atOnce.length === confirming.length) {
+		return "It goes off at once, whichever you confirm with.";
+	}
+	const otherwise = app.goes_at
+		? `it still goes off on ${formatDate(app.goes_at)}`
+		: "it goes off in seven days, and you can keep it until then";
+	const names = ["a code", ...atOnce.map(nameOf)].join(" or ");
+	return `Confirm with ${names} and it goes off at once. With anything else ${otherwise}.`;
+}
+
+/** What was done is no news to this browser, or the notice would say it back. */
+export function rememberActed({ act, goes_at }: WayInActed): void {
+	if (act.kind === "second_factor" && act.act === "remove" && !goes_at) rememberAppOff();
+}
+
 /**
- * Removing a way in and keeping one that is to go, each signed for there and then
- * however recent the sign-in is. `acting` is the one being asked about; a button
+ * Removing a way in and keeping one that is to go, and the same of the authenticator
+ * app, each signed for there and then however recent the sign-in is. `acting` is the one being asked about; a button
  * says so with `aria-disabled`, since one that is disabled loses the focus that
  * the dialog gives back. Nothing is asked twice all the same.
  */
@@ -56,14 +90,22 @@ export function useWayInActs() {
 	const [acting, setActing] = useState<string | null>(null);
 	const busy = useRef(false);
 
-	const act = async (way: WayIn, what: WayInAct["act"], confirmation: Confirmation) => {
+	const act = async (
+		way: Pick<WayInAct, "kind" | "id">,
+		what: WayInAct["act"],
+		confirmation: Confirmation,
+	) => {
 		if (busy.current) return;
 		busy.current = true;
 		const wanted = { act: what, kind: way.kind, id: way.id };
 		setActing(way.id);
 		try {
-			if (!(await confirmYou({ ...confirmation, act: wanted }))) return;
-			toast.success(saidOf(await actOnWayIn(wanted)));
+			const how = await confirmYou({ ...confirmation, act: wanted });
+			if (!how) return;
+			// With a code it is done by now, and at once.
+			const done = how === "passkey" ? await actOnWayIn(wanted) : { act: wanted, goes_at: null };
+			rememberActed(done);
+			toast.success(saidOf(done));
 			await waysInChanged(cache);
 		} catch (error) {
 			toast.error(
@@ -95,6 +137,22 @@ export function useWayInActs() {
 				title: `Keep ${nameOf(way)}?`,
 				detail:
 					"Confirm with it, or with one you have had for longer, and it stays as it was before somebody asked to remove it.",
+				verb: "Keep it with",
+			}),
+		turnOffApp: (app: SecondFactorInfo, all: readonly WayIn[]) =>
+			act(THE_APP, "remove", {
+				title: "Turn off your authenticator app?",
+				detail:
+					"Signing in with a linked account asks for no code from then on, and your recovery codes stop working.",
+				when: whenTheAppGoes(app, all),
+				verb: "Turn off with",
+				tone: "danger",
+			}),
+		keepApp: () =>
+			act(THE_APP, "keep", {
+				title: "Keep your authenticator app?",
+				detail:
+					"Confirm with a code from it, or with something you have signed in with for longer, and it stays on.",
 				verb: "Keep it with",
 			}),
 		actsDialog: confirmYouDialog,

@@ -6,6 +6,7 @@ import type {
 	AddressInfo,
 	CredentialInfo,
 	LinkedIdentity,
+	SecondFactorInfo,
 	WayIn,
 } from "@/features/auth";
 import type { ApiMcpToken } from "@/shared/api";
@@ -20,7 +21,7 @@ export interface Access {
 	/** Chosen by whoever added it, or by the provider: text to show, and nothing to rely on. */
 	name: string | null;
 	how: string;
-	/** Which way into the account it is. An assistant is none, nor is an address. */
+	/** Which way into the account it is. An assistant is none, nor is an address or the app. */
 	way?: Pick<WayIn, "kind" | "id">;
 }
 
@@ -89,6 +90,21 @@ export function fromAddress(a: AddressInfo): Access[] {
 			what: "Email address",
 			name: a.address,
 			how: "was confirmed",
+		},
+	];
+}
+
+/** The authenticator app, known by when it was turned on: turned on anew, it is another. */
+export function fromApp({ on_since }: SecondFactorInfo): Access[] {
+	if (!on_since) return [];
+	return [
+		{
+			kind: "app",
+			id: on_since,
+			at: on_since,
+			what: "An authenticator app",
+			name: null,
+			how: "was turned on",
 		},
 	];
 }

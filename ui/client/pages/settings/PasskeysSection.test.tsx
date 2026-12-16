@@ -16,15 +16,23 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listCredentials, actOnWayIn, startSsoConfirm, addPasskey, reauthenticate, get } =
-	vi.hoisted(() => ({
-		listCredentials: vi.fn(),
-		actOnWayIn: vi.fn(),
-		startSsoConfirm: vi.fn(),
-		addPasskey: vi.fn(),
-		reauthenticate: vi.fn(),
-		get: vi.fn(),
-	}));
+const {
+	listCredentials,
+	actOnWayIn,
+	startSsoConfirm,
+	addPasskey,
+	reauthenticate,
+	reauthenticateWithCode,
+	get,
+} = vi.hoisted(() => ({
+	listCredentials: vi.fn(),
+	actOnWayIn: vi.fn(),
+	startSsoConfirm: vi.fn(),
+	addPasskey: vi.fn(),
+	reauthenticate: vi.fn(),
+	reauthenticateWithCode: vi.fn(),
+	get: vi.fn(),
+}));
 
 vi.mock("@/features/auth/api/authApi", async () => {
 	const actual = await vi.importActual<typeof import("@/features/auth/api/authApi")>(
@@ -37,6 +45,7 @@ vi.mock("@/features/auth/api/authApi", async () => {
 		startSsoConfirm,
 		addPasskey,
 		reauthenticate,
+		reauthenticateWithCode,
 	};
 });
 const { toastError, toastSuccess } = vi.hoisted(() => ({
@@ -70,6 +79,7 @@ const reauthRequired = () =>
 let queryClient: QueryClient;
 /** The account's passkeys and its linked identities, as `/me` answers them. */
 let ways: WayIn[];
+let appOnSince: string | null;
 
 function wrapper({ children }: { children: ReactNode }) {
 	return (
@@ -106,7 +116,19 @@ const credential = (way: WayIn) => ({
 });
 /** Answers `/me`, with no client to have report links. */
 const me = async (path: string) =>
-	path === "/api/account/me" ? { identities: [], ways_in: ways } : [];
+	path === "/api/account/me"
+		? {
+				identities: [],
+				ways_in: ways,
+				second_factor: {
+					offered: true,
+					on_since: appOnSince,
+					goes_at: null,
+					goes_now_with: [],
+					recovery_codes_left: 10,
+				},
+			}
+		: [];
 
 function apiClient(id: string, archived: boolean) {
 	return {
@@ -167,6 +189,7 @@ beforeEach(() => {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 	ways = [];
+	appOnSince = null;
 	get.mockImplementation(me);
 	listCredentials.mockImplementation(async () =>
 		ways.filter((way) => way.kind === "passkey").map(credential),
@@ -414,6 +437,40 @@ describe("PasskeysSection", () => {
 		await waitFor(() => expect(startSsoConfirm).toHaveBeenCalledWith("google", undefined));
 		expect(reauthenticate).not.toHaveBeenCalled();
 		expect(toastError).not.toHaveBeenCalled();
+	});
+
+	it("has it confirmed with a code where the authenticator app is on, not the provider", async () => {
+		ways = [GOOGLE];
+		appOnSince = "2026-05-01T12:00:00Z";
+		addPasskey.mockRejectedValueOnce(reauthRequired()).mockResolvedValueOnce("c9");
+		reauthenticateWithCode
+			.mockRejectedValueOnce(new ApiError(400, "That isn't the code.", "CODE_WRONG"))
+			.mockResolvedValueOnce(undefined);
+
+		render(<PasskeysSection />, { wrapper });
+		fireEvent.click(await screen.findByRole("button", { name: /Add a passkey/ }));
+		await screen.findByRole("dialog");
+		expect(screen.queryByRole("button", { name: "Use Google" })).toBeNull();
+		const typeCode = (code: string) => {
+			fireEvent.change(screen.getByLabelText("Code from your app"), { target: { value: code } });
+			fireEvent.click(screen.getByRole("button", { name: "Use the code" }));
+		};
+		typeCode("000000");
+		expect(await screen.findByRole("alert")).toHaveTextContent("That isn't the code.");
+		expect(addPasskey).toHaveBeenCalledTimes(1);
+		typeCode("123456");
+
+		await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Passkey added"));
+		expect(reauthenticateWithCode).toHaveBeenLastCalledWith("123456");
+		expect(addPasskey).toHaveBeenCalledTimes(2);
+	});
+
+	it("takes no code for removing one: the app signs for itself alone", async () => {
+		ways = [GOOGLE, IPHONE];
+		appOnSince = "2026-05-01T12:00:00Z";
+		await openRemoval("iPhone");
+		expect(screen.getByRole("button", { name: "Remove with Google" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /code/ })).toBeNull();
 	});
 
 	it("urges a second one while there is only one", async () => {

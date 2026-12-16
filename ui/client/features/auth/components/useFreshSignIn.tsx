@@ -17,11 +17,10 @@ import { useConfirmYou } from "./useConfirmYou";
 export function useFreshSignIn(why: string, beforeLeaving?: () => void) {
 	const { confirmYou, confirmYouDialog } = useConfirmYou();
 
-	/** True once a passkey has signed the person in again. */
+	/** True once a passkey or a code has renewed the sign-in. */
 	const stepUp = async (): Promise<boolean> => {
-		if (!(await confirmYou({ title: "Confirm it's you", detail: why, beforeLeaving }))) {
-			return false;
-		}
+		const how = await confirmYou({ title: "Confirm it's you", detail: why, beforeLeaving });
+		if (how !== "passkey") return how === "confirmed";
 		try {
 			await reauthenticate();
 			return true;
