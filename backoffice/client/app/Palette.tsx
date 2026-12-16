@@ -16,7 +16,7 @@ import { post } from "@/shared/api/client";
 import type { AccountMatch } from "@/shared/api/schema";
 import { WHOSE_MAIL } from "@/shared/lib/addresses";
 import { intentOf, pagesFor, reviewsFor } from "@/shared/lib/palette";
-import { buttonClass, Chip, Failed, Id } from "@/shared/ui";
+import { buttonClass, Failed, Id, Standing } from "@/shared/ui";
 
 export function Palette() {
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -164,7 +164,7 @@ function AddressResult({
 						<span className="min-w-0 flex-1 break-all">
 							{m.email} <Id>{m.id}</Id>
 						</span>
-						<Chip tone={m.proved ? "good" : "quiet"}>{m.proved ? "Proved" : "Only typed"}</Chip>
+						<Standing of={m} />
 						<button type="button" onClick={() => onOpen(m.id)} className={buttonClass("secondary")}>
 							Open
 						</button>

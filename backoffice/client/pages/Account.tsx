@@ -228,6 +228,22 @@ export function Account() {
 						/>
 					</Panel>
 					<Panel
+						title="Addresses"
+						note="Whose a mail is. One proved in the last seven days, or taken off, is not enough by itself: somebody with a stolen session can prove one of theirs and take the owner's off. Then write to the others first, the one proved longest ago first. One taken off stays here for 30 days."
+					>
+						<Table
+							head={["Address", day("Proved"), day("Taken off")]}
+							rows={data.addresses.map((one) => [
+								<span key="address" className="break-all">
+									{one.address}
+								</span>,
+								one.proved_at ? dayOf(one.proved_at) : "Only typed",
+								dayOf(one.removed_at),
+							])}
+							empty={<Empty title="No address." />}
+						/>
+					</Panel>
+					<Panel
 						title="Assistants"
 						note="What lets an outside assistant into this account: a token made in Settings, or the assistant signing in. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never which of the two it is, which assistant, what it may do, or what it changed, asked to change or wrote down."
 					>
@@ -250,7 +266,6 @@ export function Account() {
 						<Panel title="Connected" note="Which services, never what they hold.">
 							<Facts
 								items={[
-									["Proved addresses", data.proved_addresses.join(", ") || "None"],
 									["Integrations", data.integrations?.join(", ") || "None"],
 									["Passkeys", whole(data.passkeys)],
 									["Assistants", whole((data.assistant_tokens ?? []).length)],

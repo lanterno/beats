@@ -622,6 +622,20 @@ export interface components {
             /** Role */
             role: string;
         };
+        /**
+         * AccountAddress
+         * @description An address on the account, or one taken off it in the last 30 days. Dated, since
+         *     one proved in the last seven days is not enough by itself for a request by mail
+         *     (docs/account-controls.md § Addresses).
+         */
+        AccountAddress: {
+            /** Address */
+            address: string;
+            /** Proved At */
+            proved_at: string | null;
+            /** Removed At */
+            removed_at: string | null;
+        };
         /** AccountArgs */
         AccountArgs: {
             /** User Id */
@@ -629,6 +643,8 @@ export interface components {
         };
         /** AccountDetail */
         AccountDetail: {
+            /** Addresses */
+            addresses: components["schemas"]["AccountAddress"][];
             /** Assistant Tokens */
             assistant_tokens?: components["schemas"]["AssistantTokenSummary"][];
             /**
@@ -669,8 +685,6 @@ export interface components {
              * @default 0
              */
             projects: number;
-            /** Proved Addresses */
-            proved_addresses: string[];
             /**
              * Sessions
              * @default 0
@@ -736,6 +750,10 @@ export interface components {
             last_seen_on: string | null;
             /** Proved */
             proved: boolean;
+            /** Proved At */
+            proved_at: string | null;
+            /** Removed At */
+            removed_at: string | null;
             /** Suspended */
             suspended: boolean;
         };

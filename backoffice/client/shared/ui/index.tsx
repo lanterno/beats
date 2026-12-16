@@ -8,6 +8,7 @@
 import { type InputHTMLAttributes, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { plainMessage } from "@/shared/lib/errors";
+import { dayOf } from "@/shared/lib/format";
 import { ArrowLeftIcon } from "./icons";
 
 export function Page({
@@ -215,6 +216,13 @@ export function Chip({
 			{children}
 		</span>
 	);
+}
+
+/** How an address stands with an account, and since when. */
+export function Standing({ of }: { of: { proved_at: string | null; removed_at: string | null } }) {
+	if (of.removed_at) return <Chip tone="owed">Taken off {dayOf(of.removed_at)}</Chip>;
+	if (of.proved_at) return <Chip tone="good">Proved {dayOf(of.proved_at)}</Chip>;
+	return <Chip>Only typed</Chip>;
 }
 
 const BUTTON = {

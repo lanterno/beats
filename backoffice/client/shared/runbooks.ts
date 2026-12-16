@@ -53,7 +53,7 @@ export const RUNBOOKS: Runbook[] = [
 			"Nobody can manage its members, its projects or its closing. The back office can act for it, but only while it has no owner and only when someone there asks.",
 		steps: [
 			"Do nothing on your own initiative. You step in only when someone from the organisation asks, by a mail that counts for their account, which you can point back to.",
-			"Find the requester's account by the mail's address: the one that proved it, else the only one that carries it, else the one whose id they give. Then open the organisation. Its page counts who is active by role; it never says who they are.",
+			"Find the requester's account by the mail's address: the one that proved it, else the only one that carries it, else the one whose id they give. An address proved in the last seven days, or taken off the account, is not enough by itself: write to the account's other addresses first, the one proved longest ago first, those taken off too. Then open the organisation. Its page counts who is active by role; it never says who they are.",
 			"Make the requester owner from the organisation's page. The review shows their role and the highest role any active member holds, and the act is refused unless they hold it. If someone outranks them, ask that person to write in instead: choosing among members is taking a side.",
 			"If nobody will take it on, start closing it. Members get at least 30 days to take their projects with them; from the closing day it can be deleted, which hands each member their projects back first.",
 		],
@@ -125,7 +125,7 @@ export const RUNBOOKS: Runbook[] = [
 			"A request arrives by mail at the address in PRIVACY.md. The law gives one month from that day; the promise is deletion seven days after queueing.",
 		steps: [
 			"Log it on Privacy and compliance the day it arrives, with a reference — a ticket number or the mail's date — and the account's id. Never a name or the address: the row outlives the account.",
-			"Find the account by the mail's exact address. It counts for the account that proved that address. If none has and one account carries it, it counts for that one. If several carry it, ask for the account's id, which Settings and the suspension message show. Never require them to be inside the account. A request logged before you knew the id is not tied to the account: the queue keeps saying that nothing is queued for it, and the erasure does not close it. Close it by hand, as erased, once the job has run.",
+			"Find the account by the mail's exact address. It counts for the account that proved that address. If none has and one account carries it, it counts for that one. If several carry it, ask for the account's id, which Settings and the suspension message show. An address proved in the last seven days, or taken off the account, is not enough by itself: write to the account's other addresses first, the one proved longest ago first, those taken off too. It may still be the owner's, taken off by somebody else, so a no from an address proved since does not settle it. Never require them to be inside the account. A request logged before you knew the id is not tied to the account: the queue keeps saying that nothing is queued for it, and the erasure does not close it. Close it by hand, as erased, once the job has run.",
 			"Queue the erasure from the account's page. Queueing suspends the account with wording that names the day the window ends, so an impersonated request can still be stopped by them.",
 			"When the job runs, it closes the request naming the account as erased, which starts the year the request is kept. If there was no account, close it as no_account; if they changed their mind inside the window, cancel the job and close it as withdrawn.",
 		],
@@ -201,6 +201,33 @@ export const RUNBOOKS: Runbook[] = [
 		steps: [
 			"The dashboard splits them by status.",
 			"The request log, grouped by httpRequest.remoteIp and httpRequest.userAgent, shows whether it is one client retrying or many addresses.",
+		],
+	},
+	{
+		id: "mail-failing",
+		title: "Mail is failing",
+		reviewed_on: "2026-12-16",
+		about:
+			"The mail server did not take a mail from the API, which tried once. Codes for signing up and for confirming an address go by mail, and a removal that waits seven days begins only once its mail is taken.",
+		steps: [
+			"The MAIL_FAILED lines in the API's log say what each was for, how it failed and the server's code; never to whom. Those are in Cloudflare's Email Sending page.",
+			"SMTPAuthenticationError is the token: add a new version of beats-mail-smtp-url, then force a new revision as terraform/README.md says (The API's Secrets). Running the last build again makes none. A timeout, or a code starting with 4, is the server's, and passes by itself or is on its status page.",
+			"SMTPRecipientsRefused is the Cloudflare account, when it may write only to addresses it has verified: look at its plan. One SMTPDataError with a code starting with 5, among mails that went, is one dead mailbox on Cloudflare's suppression list. Its page can clear it, and nothing else is wrong.",
+			"If it will not be back today, set mail_from to empty in the tfvars and deploy: people sign up without a code again, and addresses already proved stay proved.",
+		],
+	},
+	{
+		id: "mail-ceiling",
+		title: "The day's mail is running out",
+		reviewed_on: "2026-12-16",
+		about:
+			"Half of the day's codes were sent, or all of them, or all of the day's notices of account changes. It starts again at midnight UTC. With the codes spent nobody can sign up by then; with the notices spent nobody is told of a change, and no removal that waits can begin.",
+		steps: [
+			"The line in the API's log says which: MAIL_HALF_SPENT, MAIL_SPENT or NOTICES_SPENT.",
+			"For the codes, see in the request log whether they were asked for at /api/auth/register/start, by people signing up, or at /api/account/addresses/code, by accounts confirming an address.",
+			"Many sign-ups started and few finished, which are the ones Trust and safety counts, is a flood, and from several networks, since one gets 30 codes a day: pause sign-ups from Access and controls until it stops. That stops no code of an account's own.",
+			"Anything else is growth: raise the ceiling in api/src/beats/auth/email_codes.py, under what Cloudflare takes in a day.",
+			"NOTICES_SPENT has nothing to do with sign-ups: it is a few accounts changing what opens them back and forth, each told of 20 changes a day. The ceiling is in api/src/beats/api/notices.py.",
 		],
 	},
 ];

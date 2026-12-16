@@ -29,6 +29,7 @@ import {
 	Pair,
 	Panel,
 	Prose,
+	Standing,
 	Table,
 	TextField,
 } from "@/shared/ui";
@@ -112,9 +113,7 @@ export function Accounts() {
 								<span key="who" className="break-all">
 									{m.email}
 								</span>,
-								<Chip key="proved" tone={m.proved ? "good" : "quiet"}>
-									{m.proved ? "Proved" : "Only typed"}
-								</Chip>,
+								<Standing key="proved" of={m} />,
 								dayOf(m.created_at),
 								dayOf(m.last_seen_on),
 								<Chip key="state" tone={m.suspended ? "owed" : "good"}>

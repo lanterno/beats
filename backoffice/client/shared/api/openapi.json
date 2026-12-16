@@ -93,6 +93,46 @@
         "title": "AccessEntry",
         "type": "object"
       },
+      "AccountAddress": {
+        "description": "An address on the account, or one taken off it in the last 30 days. Dated, since\none proved in the last seven days is not enough by itself for a request by mail\n(docs/account-controls.md \u00a7 Addresses).",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "proved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proved At"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          }
+        },
+        "required": [
+          "address",
+          "proved_at",
+          "removed_at"
+        ],
+        "title": "AccountAddress",
+        "type": "object"
+      },
       "AccountArgs": {
         "properties": {
           "user_id": {
@@ -108,6 +148,13 @@
       },
       "AccountDetail": {
         "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/AccountAddress"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
           "assistant_tokens": {
             "items": {
               "$ref": "#/components/schemas/AssistantTokenSummary"
@@ -203,13 +250,6 @@
             "title": "Projects",
             "type": "integer"
           },
-          "proved_addresses": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Proved Addresses",
-            "type": "array"
-          },
           "sessions": {
             "default": 0,
             "title": "Sessions",
@@ -277,7 +317,7 @@
         "required": [
           "id",
           "email",
-          "proved_addresses",
+          "addresses",
           "created_at",
           "last_seen_on",
           "suspended_at",
@@ -366,6 +406,30 @@
             "title": "Proved",
             "type": "boolean"
           },
+          "proved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proved At"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
           "suspended": {
             "title": "Suspended",
             "type": "boolean"
@@ -375,6 +439,8 @@
           "id",
           "email",
           "proved",
+          "proved_at",
+          "removed_at",
           "created_at",
           "last_seen_on",
           "suspended"
