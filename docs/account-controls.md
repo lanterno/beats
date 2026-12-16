@@ -157,7 +157,8 @@ device.
 A session taken within those ten minutes still gets by, so the web app says what
 was added (*The notice of a new way in*, below).
 
-The proof without signing out is a passkey, or the provider of a linked identity:
+The proof without signing out is a passkey, a code from the authenticator app where one
+is on, or where none is the provider of a linked identity:
 
 - **A passkey** signs behind the session (`POST /api/account/reauth/options` and
   `/verify`). Only the account's own are offered and pass. A failed check is 400
@@ -172,6 +173,11 @@ The proof without signing out is a passkey, or the provider of a linked identity
   somebody else's. It shows that this browser is signed in to the provider and no
   more, which is why removing a way in asks for more than a recent sign-in
   (below). Until then such an account had to sign out and in again.
+  With the authenticator app on it renews nothing (409 `SECOND_FACTOR_REQUIRED`), or a
+  borrowed session with the provider open beside it would go round the app.
+- **A code from the authenticator app**, or a recovery code, at
+  `POST /api/account/reauth/code`. Being inside is the first step, so nothing more is
+  asked (*The authenticator app*, below).
 
 Either answers with a token for the same sign-in (`sid`) with `auth_time` now,
 revoking the one presented, as a refresh does. Which can confirm is in
@@ -270,7 +276,10 @@ Where the deployment sends mail, every proved address is told
 - a way in is removed, is to be removed in seven days, or was to be and is kept;
 - an assistant is connected: as its token is made, or, for one that signs in, once it
   has its first and not as it is approved;
-- a device is paired.
+- a device is paired;
+- the authenticator app is turned on or off, is to go off in seven days, or was to and
+  stays on; or five wrong codes were typed that day, told apart by whether whoever typed
+  them was signing in or signed in.
 
 **A removal that waits begins its week only once that mail was taken by the mail
 server** (409 `MAIL_FAILED`). The week is for the owner to hear of it, so one that
@@ -418,6 +427,110 @@ An account that is empty all the same is still somebody's, and only a row nobody
 was ever signed in to gives way to a sign-up with its address. It is deleted then
 and never handed over, since two sign-ups can finish at once, and whoever lost
 could have signed in to the row they shared.
+
+## The authenticator app
+
+A code from an authenticator app (TOTP, RFC 6238), asked for after a provider's sign-in
+and never after a passkey, which is two things in one already: the device, and what
+unlocks it. Whoever wants one turns it on. [PyOTP](https://github.com/pyauth/pyotp)
+makes the secret and checks a code; `beats/auth/second_factor.py` is what that leaves to
+us.
+
+**It is offered where something would ask for it**: where the deployment has a key
+(`SECOND_FACTOR_KEY`) and the account something other than a passkey to sign in with.
+
+### Signing in with it
+
+`POST /api/auth/sso/complete` gives no session but a ticket, and
+`POST /api/auth/second-factor` takes it back with a code or a recovery code.
+
+- **Every door but a passkey's ends in `signed_in`** (`beats/api/second_factor.py`), so
+  none goes round the app. A test lists whoever makes a session.
+- **It asks by the row, not by the key.** An account with a row in `second_factors` has
+  the app on, and a row is written only once a first code was typed. A deployment that
+  lost its key opens nobody's account by it: codes answer 409 `SECOND_FACTOR_UNREADABLE`,
+  with a line of that name in the log, and the recovery codes still work.
+- **A code works once**, and so does every earlier one: its step is raised in the write
+  that uses it. One step either side is right too, for a clock that is off.
+- **A sign-in has five tries and an account 20 a day**, counted in Mongo. Only somebody
+  past the first step can spend them. From inside they are counted apart, 20 a day in a
+  sign-in and 100 in all, so that a borrowed session can't use up what its person signs
+  in with.
+- **A recovery code** is 80 random bits, one of ten, kept as a hash and deleted as it is
+  used. Nobody guesses one, so they aren't counted and work where the day's tries are
+  spent.
+- **The ticket** is good for ten minutes, and ends with a sign-out everywhere, with the
+  way in the sign-in began with, and with a suspension. The session is as old as the first
+  step, so a sign-out everywhere that lands between the two ends it as well.
+- A wrong code is never a 401, 403, 404 or 429, for the reason in *Codes sent by mail*. An older
+  web app, which can't ask for the code, doesn't say `can_second_factor` and is told to
+  reload (409 `SECOND_FACTOR_REQUIRED`).
+
+### Turning it on
+
+`POST /api/account/second-factor/start`, after a recent sign-in, answers a secret and the
+same sealed for this sign-in. `/turn-on` takes the sealed one with the app's first code.
+Nothing is stored between, so there is no half-finished app. It answers ten recovery
+codes, shown once, and **ends every other sign-in**: one that somebody has already made is
+never asked for a code. They end right before it is on and once more right after, so that
+it is never on beside one, whatever fails. Assistants stay connected.
+
+New recovery codes (`/recovery-codes`) take a code and not a recent sign-in. A recovery code
+turns the app off, so a passkey newer than the app would otherwise have it off at once.
+
+The secret is encrypted with AES-GCM and bound to its account (`beats/auth/sealed.py`),
+under a key that isn't made from `JWT_SECRET`: changing that one signs everybody out, and
+must not lock them out. `SECOND_FACTOR_KEY` takes several, separated by commas: the first
+encrypts and all of them decrypt, so a new one goes in front. **Keep it with the backups
+and not in them**: a database restored beside another key leaves everybody with their
+recovery codes.
+
+### Turning it off
+
+| Signed for with | In its first seven days | After |
+|---|---|---|
+| a code from it, or a recovery code | at once | at once |
+| a passkey older than it, or where both are older than 90 days | at once | at once |
+| a provider older than it | **at once** | in seven days |
+| anything newer than it | in seven days | in seven days |
+
+- **The first week is for the owner.** Somebody who got in once could turn on an app of
+  their own and shut the owner out with it. So for a week it protects less than it will, and
+  moving to another phone, which is off and on again, starts the week anew.
+- **After it a provider waits**, since whoever has the provider's account is who the app is
+  there to stop. Somebody who lost the phone and the recovery codes, and has no older
+  passkey, gets past it that way: the other answer is an account closed for good. The
+  cost is that whoever has the provider's account does too, if nobody looks for a week.
+- **The screen that asks for the code offers it too** (`/api/auth/second-factor/turn-off`,
+  with the ticket), since whoever needs it can't get past that screen. It signs nobody in.
+- **Turned off at once there, none can be turned on for a day** (409 `SECOND_FACTOR_LATER`).
+  A stranger who is signed in could otherwise put theirs straight back, which ends the
+  owner's sign-ins too, until the week that the owner's own way in had left was over. Off by
+  any other door it can be turned on again at once, for a new phone.
+- **A code from the app calls the wait off**, wherever it is typed, and stops it from
+  beginning if it is typed while the mail that tells of it is still going out (409
+  `SECOND_FACTOR_KEPT`). A recovery code does only
+  at `/api/account/second-factor/keep`: whoever lost the phone may be signing in with one
+  while they wait. So does a passkey or a provider older than the app, or the one that
+  asked first, through the same act as for a way in.
+- **So does a code typed when the day's tries are spent**, right or wrong. Whoever asked
+  for the app to go could otherwise use them up each day, and the owner's right code would
+  be refused until the week was over.
+- **The ways in are settled before it.** Where a way in that asked for the app to go is
+  itself due by the time somebody looks, it goes first and what it asked for with it: the
+  app stays on, even if it was due the earlier of the two.
+- The rest is as for the ways in: the week begins once the person was told, is void once
+  nothing that asked for it is left on the account, and starts anew after a suspension.
+  Nothing runs on the day. The app goes as it is next asked after, which a sign-in does
+  first, and that is mailed.
+
+The app is no way in: where the last one is kept (409 `ONLY_WAY_IN`) it doesn't count.
+**Never roll the API back to a release without it once somebody has turned it on**: that
+one doesn't know the row, and a provider alone signs in again.
+
+Nothing records that a code was used, beyond the step of the last one and the day's
+counts. For its ten minutes the ticket also holds the date the way in was added, which the
+table goes by.
 
 ## The notice of a new way in
 

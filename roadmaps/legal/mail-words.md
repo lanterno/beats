@@ -47,7 +47,8 @@ created and last seen"* becomes:
 > you make an account, and when you add or confirm an address. And **a notice**, to the
 > addresses you have confirmed, when something that opens your account changes: a passkey,
 > a linked sign-in or an address is added or removed, your main address changes, a removal
-> is waiting or was called off, an assistant is connected, or a device is paired. An address
+> is waiting or was called off, an assistant is connected, a device is paired, your
+> authenticator app is turned on or off, or somebody types five wrong codes from it. An address
 > you remove is told of that, and for 30 days may be told if a way to sign in is to be
 > removed. A removal that waits is mailed when it is asked for, with the day it happens, and
 > not again on that day. Nothing else is mailed: no news, no reminders, no invitations, and nothing to

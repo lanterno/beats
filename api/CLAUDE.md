@@ -20,6 +20,7 @@ src/beats/
 │   ├── email_codes.py The codes it sends, for the routes (`EmailCodesDep`, None where no mail is sent), and what each refusal says
 │   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, after the change and never failing it, but for a removal that waits, which begins only once it is told (`NoticesDep`)
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
+│   ├── second_factor.py  The authenticator app for the routes: `signed_in`, where every sign-in but a passkey's ends, what each refusal says, and the app turned off or kept by a way in (`SecondFactorDep`)
 │   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return
 │   ├── timer_actions.py The timer started, stopped or switched and its webhooks sent: the one path, for the routes, an assistant and a departure
 │   └── dependencies.py
@@ -33,6 +34,7 @@ src/beats/
 │   │                    re-exported from here
 │   ├── addresses.py     What may be an account's email address, when two are one, and whose an invitation to one is
 │   ├── ways_in.py       The ways into an account, its passkeys and linked identities: what is left without one, and what it takes to remove one (the older wins, else seven days)
+│   ├── second_factor.py The authenticator app on an account, and when it is off if a way in asks for that: the same rule, but a provider's is at once only in its first week
 │   ├── mails.py         What is written to people by mail
 │   ├── exceptions.py    DomainException hierarchy → unified envelope
 │   ├── services.py      TimerService, ProjectService, BeatService, and the project
@@ -100,6 +102,7 @@ src/beats/
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
 │   ├── account_addresses.py Every account an address may mean, for the operator's lookup, typed confirmation and scripts
 │   ├── ways_in.py       MongoWaysIn — an account's passkeys and linked identities read as its ways in, from their two collections, and the removal that waits
+│   ├── second_factors.py MongoSecondFactors — the authenticator app of an account and the sign-ins that wait for its code, each step one write
 │   ├── mail.py          The sender: SMTP over TLS with the standard library, and no settings read
 │   ├── email_codes.py   The codes sent by mail and how many were, each step one write; the rules are `auth/email_codes.py`'s
 │   ├── addresses.py     MongoAddresses — the addresses an account has proved: added, made the main one or removed, each one write
@@ -116,7 +119,7 @@ src/beats/
 │   └── database_sizes.py The database's size, kept once a UTC day by the operator's job runner
 ├── settings.py   pydantic-settings (reads .env / env vars)
 ├── mail_trial.py `python -m beats.mail_trial ADDRESS …`: one plain mail each, to try a mail server from where it will be used
-├── auth/         WebAuthn + JWT sessions; codes sent by mail, with their tries and ceilings (email_codes.py); OpenID Connect sign-in (oidc.py, sso_accounts.py);
+├── auth/         WebAuthn + JWT sessions; codes sent by mail, with their tries and ceilings (email_codes.py); an authenticator app's (second_factor.py), its secret encrypted (sealed.py); OpenID Connect sign-in (oidc.py, sso_accounts.py);
 │                 an outside assistant's way in: its tokens (mcp_tokens.py), and signing in —
 │                 the request's checks and the documents (oauth.py), the client's own document
 │                 fetched (client_metadata.py), the code, the pair and the refresh (oauth_grants.py)
@@ -132,7 +135,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Eighty-nine test files cover different layers; the full run takes about 30
+Ninety test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -177,6 +180,7 @@ suite.
 - **`src/test_api_sign_up_codes.py`** — a passkey sign-up where mail is sent, over HTTP: no account before the code, the same answer whoever has the address, one account of two tries, an older web app, and what is refused without mail.
 - **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
 - **`src/beats/test_ways_in.py`** — what it takes to remove a way into an account: who removes whom, the 90 days, what is left, two removals at once, and the store's marks against Mongo. **`src/test_api_ways_in.py`** is the same over HTTP, with passkeys that sign and a provider that answers: at once, in a week, kept, and each way to confirm it's you with what it refuses.
+- **`src/test_api_second_factor.py`** — the authenticator app over HTTP, with real codes: no session from a provider without one, who makes a session at all, a code and a ticket used twice at once, the day's tries, what confirms it's you, turning it on, and who turns it off and when.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.
 - **`src/beats/test_sso.py`** — OpenID Connect sign-in against `src/fake_idp.py` (a scripted provider, real RS256 tokens) and the account rules.
 - **`src/beats/test_client_metadata.py`** — the fetch of a client's document: which addresses are public, which a client may have, that the address checked is the one called, and the answers it does not take.

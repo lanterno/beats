@@ -90,6 +90,12 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 - On a credential or an identity whose removal waits its seven days (`going`): when
   it goes, and when each one it was confirmed with was added. Cleared if you keep it;
   left there, and counting for nothing, if what it was confirmed with goes first
+- **An authenticator app** (`second_factors`), where you have turned one on: your account id,
+  when you did, its secret (encrypted, see *Encryption*), the 30 seconds that the last code
+  you used belongs to, the SHA-256 of each recovery code you haven't used, and, where it is to
+  be turned off in seven days, the same two dates as above. Deleted as it is turned off.
+  Where somebody signing in turned it off at once, for want of a code, your account keeps the
+  moment, a day later, from which another can be turned on
 - Refresh-token records for JWT rotation
 
 No passwords are stored — Beats does not have a password login path.
@@ -352,9 +358,14 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   address it went to, the tries left and, if you were signed in, your account id and that
   sign-in; when you are signing up, the id your account will have and the address and name
   you typed. Ten minutes; a sign-up's, once the code was right, until 15 minutes after that.
+- **Sign-ins that wait for a code** (`second_factor_tickets`), where an authenticator app is
+  on: the SHA-256 of the ticket your browser holds, your account id, when the sign-in began,
+  when the way in you used was added to your account, and the tries left. Deleted once the
+  code is right; otherwise ten minutes.
 - **How many mails were sent** (`email_code_counts`): a number per UTC day, of codes for each
   mailbox, each network and for all of them, and of changes an account was told of for each
-  account and for all of them, under a keyed hash (HMAC-SHA256 under a key made from
+  account and for all of them; and how many codes from an authenticator app were tried, for
+  each account and each sign-in, under a keyed hash (HMAC-SHA256 under a key made from
   `JWT_SECRET`) that is new each day. No address and no account id; whoever holds the secret
   can test a guess, as for the sign-up network counts below. 48 hours.
 - **Sign-up network counts** (`signup_network_counts`): per hour, per network — the
@@ -371,7 +382,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 
 - **In transit**: on lifepete.com, HTTPS to the API and TLS to the MongoDB cluster. Self-hosted, the API reaches MongoDB over the stack's internal Docker network without TLS; the database is not published outside the stack.
 - **At rest**: on lifepete.com, the MongoDB cluster's encryption at rest and GCP's for Secret Manager. Self-hosted, only what the host's disk provides: LifePete does not encrypt the Mongo volume or `api/.env`.
-- **Application-level encryption**: Beats does not currently apply a second encryption layer to integration tokens beyond what MongoDB provides. If you need that, do not connect integrations.
+- **Application-level encryption**: the secret of an authenticator app is encrypted a second time (AES-GCM) under a key that is not in the database (`SECOND_FACTOR_KEY`). Nothing else is: Beats does not currently apply a second encryption layer to integration tokens beyond what MongoDB provides. If you need that, do not connect integrations.
 
 ## Retention
 
@@ -413,7 +424,8 @@ An outside assistant you connected can read the same sheet through `/api/mcp`, w
 `day off` in place of the absence type.
 
 Plans, webhooks, signals, biometrics and coach history are in neither export; they stay in the
-database until deleted. Nor are connected assistants, what assistants asked you to approve and
+database until deleted. Nor are an authenticator app and its recovery codes, which would be
+somebody's way past it in a file, connected assistants, what assistants asked you to approve and
 what they changed, which expire as above.
 
 `POST /api/export/import` takes a `/full` file back, a `1.3` one from before assistants'
