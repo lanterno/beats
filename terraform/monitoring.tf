@@ -253,6 +253,79 @@ resource "google_logging_metric" "write_limit_refusals" {
   depends_on = [google_project_service.logging]
 }
 
+# Mail that was not taken (`MAIL_FAILED` in
+# api/src/beats/infrastructure/mail.py): by what it was for and how it failed,
+# never whose it was. Nothing sends mail until `mail_from` is set.
+resource "google_logging_metric" "mail_failures" {
+  name        = "${var.api_service_name}/mail_failures"
+  project     = var.project_id
+  description = "Mails the mail server did not take, by kind and reason."
+  filter = chomp(<<-EOT
+    ${local.api_app_log}
+    AND textPayload=~"${local.api_own_line}MAIL_FAILED"
+  EOT
+  )
+
+  label_extractors = {
+    kind   = "REGEXP_EXTRACT(textPayload, \"kind=([^ ]+)\")"
+    reason = "REGEXP_EXTRACT(textPayload, \"reason=([^ ]+)\")"
+  }
+
+  metric_descriptor {
+    display_name = "${var.api_service_name} mail failures"
+    metric_kind  = "DELTA"
+    value_type   = "INT64"
+    unit         = "1"
+
+    labels {
+      key         = "kind"
+      value_type  = "STRING"
+      description = "What the mail was for, such as sign_up."
+    }
+
+    labels {
+      key         = "reason"
+      value_type  = "STRING"
+      description = "The exception's name, such as SMTPAuthenticationError."
+    }
+  }
+
+  depends_on = [google_project_service.logging]
+}
+
+# The day's codes at half their ceiling (`MAIL_HALF_SPENT`, once a day) and
+# over it (`MAIL_SPENT`, each one refused): api/src/beats/auth/email_codes.py.
+# Over it, nobody can sign up until midnight UTC.
+resource "google_logging_metric" "mail_ceiling" {
+  name        = "${var.api_service_name}/mail_ceiling"
+  project     = var.project_id
+  description = "The day's mailed codes at half their ceiling, and those refused over it."
+  filter = chomp(<<-EOT
+    ${local.api_app_log}
+    AND textPayload=~"${local.api_own_line}MAIL_(HALF_)?SPENT"
+  EOT
+  )
+
+  label_extractors = {
+    reached = "REGEXP_EXTRACT(textPayload, \"(MAIL_HALF_SPENT|MAIL_SPENT)\")"
+  }
+
+  metric_descriptor {
+    display_name = "${var.api_service_name} mail ceiling"
+    metric_kind  = "DELTA"
+    value_type   = "INT64"
+    unit         = "1"
+
+    labels {
+      key         = "reached"
+      value_type  = "STRING"
+      description = "MAIL_HALF_SPENT or MAIL_SPENT."
+    }
+  }
+
+  depends_on = [google_project_service.logging]
+}
+
 # How big the backups people restore are (`IMPORT_RECEIVED` in
 # api/src/beats/api/routers/export.py) — the Abuse page's import sizes. A
 # distribution rather than a count: one 400 MB restore is the thing to see,
