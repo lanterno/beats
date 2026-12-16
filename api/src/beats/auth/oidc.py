@@ -77,7 +77,8 @@ class OIDCIdentity:
     # Together, the identity. `sub` is only unique within one issuer.
     issuer: str
     subject: str
-    # Display only: neither is used to find or match an account.
+    # Neither is used to find or match an account. The address becomes a new one's
+    # where `keeps_address`.
     name: str | None
     email: str | None
     # Whether the provider says that it checked that address.
@@ -87,6 +88,13 @@ class OIDCIdentity:
     keeps_address: bool = False
     # Whether somebody else runs the account there: an employer, a school.
     managed: bool = False
+
+
+def _text(claims: dict[str, Any], name: str) -> str | None:
+    """A claim that is to be text. Some providers can be set to send a list, which an
+    account that kept it could not be read with."""
+    claim = claims.get(name)
+    return claim if isinstance(claim, str) else None
 
 
 def _keeps_address(issuer: str, claims: dict[str, Any]) -> bool:
@@ -244,8 +252,8 @@ class OIDCProvider:
             provider=self.id,
             issuer=self.config.issuer,
             subject=claims["sub"],
-            name=claims.get("name") or claims.get("preferred_username"),
-            email=claims.get("email"),
+            name=_text(claims, "name") or _text(claims, "preferred_username"),
+            email=_text(claims, "email"),
             email_verified=claims.get("email_verified") is True,
             keeps_address=_keeps_address(self.config.issuer, claims),
             managed=self.config.issuer == GOOGLE and bool(claims.get("hd")),
@@ -293,10 +301,7 @@ class OIDCProvider:
             raise OIDCRejected(f"{self.id} refused the sign-in code ({error})")
         if response.status_code != 200:
             raise OIDCUnavailable(f"{self.id}: token endpoint returned {response.status_code}")
-        try:
-            id_token = response.json().get("id_token")
-        except ValueError as e:
-            raise OIDCUnavailable(f"{self.id}: token endpoint returned non-JSON") from e
+        id_token = _fields_of(response).get("id_token")
         if not isinstance(id_token, str) or not id_token:
             raise OIDCUnavailable(f"{self.id}: token response has no id_token (is openid a scope?)")
         return id_token
@@ -364,12 +369,17 @@ def _key_for(jwk: dict[str, Any], alg: str, provider: str) -> Any:
         raise OIDCUnavailable(f"{provider}: a published key cannot be used: {e}") from e
 
 
-def _error_of(response: httpx.Response) -> str:
+def _fields_of(response: httpx.Response) -> dict[str, Any]:
+    """What a JSON answer says. Nothing, where it is something else."""
     try:
         body = response.json()
     except ValueError:
-        return f"HTTP {response.status_code}"
-    return str(body.get("error") or f"HTTP {response.status_code}")
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def _error_of(response: httpx.Response) -> str:
+    return str(_fields_of(response).get("error") or f"HTTP {response.status_code}")
 
 
 class OIDCRegistry:

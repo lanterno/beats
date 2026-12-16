@@ -97,6 +97,12 @@ class TestRoundTrip:
         with pytest.raises(OIDCRejected):
             await provider.redeem(**args)
 
+    async def test_a_claim_that_is_no_text_is_none(self, idp):
+        """As a provider set up to send a list of them does: an account that kept it
+        could not be read again."""
+        came = await sign_in(idp, email=["ana@home.test"], name=7, preferred_username="ana")
+        assert (came.email, came.name) == (None, "ana")
+
     async def test_google_asks_which_account(self, idp):
         idp.discovery_issuer = GOOGLE
         asked = {"redirect_uri": REDIRECT_URI, "state": "s", "nonce": "n", "code_challenge": "c"}
@@ -260,6 +266,14 @@ class TestProviderTrouble:
         idp.token_status = 502
         with pytest.raises(OIDCUnavailable):
             await sign_in(idp)
+
+    @pytest.mark.parametrize("status", [200, 502])
+    async def test_nor_is_an_answer_that_is_no_object(self, idp, status):
+        provider = idp.provider()
+        await provider.metadata()
+        provider._transport = httpx.MockTransport(lambda _: httpx.Response(status, json=["x"]))
+        with pytest.raises(OIDCUnavailable):
+            await provider.redeem(code="c", code_verifier="v", redirect_uri=REDIRECT_URI, nonce="n")
 
     async def test_nor_is_a_client_secret_that_ran_out(self, idp):
         with pytest.raises(OIDCUnavailable):
