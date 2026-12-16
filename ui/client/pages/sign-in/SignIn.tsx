@@ -61,13 +61,16 @@ export default function SignIn() {
 	const [asked, setAsked] = useState(firstSignInWaiting);
 	const [code, setCode] = useState(emailSignInWaiting);
 	const [step, setStep] = useState(secondStepWaiting);
-	const [beganElsewhere] = useState(asked !== null || code !== null || step !== null);
+	/** Whether the form was not what was here last: coming to it is then a change of view,
+	 * and what the address of the page asks for was answered. */
+	const [movedOn, setMovedOn] = useState(asked !== null || code !== null || step !== null);
 	/** Why they are back at the form, where that was not their doing. */
 	const [why, setWhy] = useState<string | null>(null);
 
 	const ask = (next: FirstSignInWaiting | null) => {
 		setWhy(null);
 		setAsked(next);
+		if (next) setMovedOn(true);
 		if (next) keepFirstSignIn(next);
 		else forgetFirstSignIn();
 	};
@@ -75,6 +78,7 @@ export default function SignIn() {
 	const wait = (next: CodeWaiting | null) => {
 		setWhy(null);
 		setCode(next);
+		if (next) setMovedOn(true);
 		if (next) keepEmailSignIn(next);
 		else forgetEmailSignIn();
 	};
@@ -209,13 +213,13 @@ export default function SignIn() {
 				/>
 			);
 		}
-		const signingUp = params.has("new") || signUpWaiting() !== null;
+		const signingUp = (params.has("new") && !movedOn) || signUpWaiting() !== null;
 		return (
 			<SignInForm
 				why={why}
 				initialMode={signingUp ? "register-email" : "login"}
 				onCode={wait}
-				takesPlace={beganElsewhere || why !== null}
+				takesPlace={movedOn}
 			/>
 		);
 	};

@@ -167,6 +167,23 @@ describe("a right code", () => {
 	});
 });
 
+it("gives the form's heading the focus on the way back, for whoever hears the page", async () => {
+	reopen();
+	await askForCode();
+	await press("Sign in another way");
+	expect(screen.getByRole("heading")).toHaveFocus();
+});
+
+it("leads back to signing in, though they came to make an account", async () => {
+	answers[VERIFY] = [refusal(409, "ADDRESS_NO_SIGN_IN", "Sign in the way you usually do.")];
+	reopen("/sign-in?new");
+	await press("Sign in");
+	await askForCode();
+	await typeCode();
+	expect(await screen.findByText("Sign in the way you usually do.")).toBeVisible();
+	expect(button("Continue with a passkey")).not.toBeNull();
+});
+
 describe("the account they have", () => {
 	it("is opened by the address from then on, once they signed in and said so", async () => {
 		answers[VERIFY] = [answer(NEW)];

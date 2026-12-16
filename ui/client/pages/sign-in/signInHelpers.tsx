@@ -31,11 +31,11 @@ function answer(path: string): Response {
 	return new Response(status === 204 ? null : JSON.stringify(body), { status });
 }
 
-export function reopen() {
+export function reopen(at = "/sign-in") {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return render(
 		<QueryClientProvider client={client}>
-			<MemoryRouter initialEntries={["/sign-in"]}>
+			<MemoryRouter initialEntries={[at]}>
 				<SignIn />
 			</MemoryRouter>
 		</QueryClientProvider>,
