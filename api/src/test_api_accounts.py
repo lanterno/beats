@@ -249,7 +249,15 @@ class TestAccountAPI:
         assert body["display_name"] == "Test User"
         assert body["identities"] == []
         assert body["sso_provisioned"] is False
-        assert set(body) == {"email", "display_name", "identities", "sso_provisioned", "ways_in"}
+        assert set(body) == {
+            "email",
+            "display_name",
+            "sends_mail",
+            "addresses",
+            "identities",
+            "sso_provisioned",
+            "ways_in",
+        }
 
     def test_me_401_when_user_deleted_under_token(self, client, auth_info):
         """Token still validates JWT-wise but the user row is gone — the

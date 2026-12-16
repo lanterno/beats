@@ -75,12 +75,32 @@ class CodeFor:
     display_name: str | None = field(default=None, repr=False)
 
 
+def _key_of(jwt_secret: str) -> bytes:
+    """A key of its own: what signs sessions signs nothing else."""
+    return hmac.digest(jwt_secret.encode(), b"email-code", "sha256")
+
+
+class MailsOfTheDay:
+    """How many mails went out on a UTC day, of a kind and for somebody, kept under a
+    key that names neither them nor their address."""
+
+    def __init__(self, codes: MongoEmailCodes, jwt_secret: str) -> None:
+        self._counts = codes
+        self._key = _key_of(jwt_secret)
+
+    async def one_more(self, kind: str, of: str, most: int, now: datetime) -> int | None:
+        """How many that makes, or None at `most` already."""
+        day = now.date().isoformat()
+        opaque = hmac.new(self._key, f"{day}:{kind}:{of}".encode(), hashlib.sha256).hexdigest()
+        return await self._counts.count(f"{day}:{kind}:{opaque[:32]}", most, now + _COUNTS_LAST)
+
+
 class EmailCodes:
     def __init__(self, codes: MongoEmailCodes, mail: MailSender, jwt_secret: str) -> None:
         self._codes = codes
         self._mail = mail
-        # A key of its own: what signs sessions signs nothing else.
-        self._key = hmac.digest(jwt_secret.encode(), b"email-code", "sha256")
+        self._day = MailsOfTheDay(codes, jwt_secret)
+        self._key = _key_of(jwt_secret)
 
     async def send(self, asked: CodeFor, visitor: str | None) -> str:
         """Mail a code and answer with its ticket. `CodesSpent` at a limit, and
@@ -179,9 +199,7 @@ class EmailCodes:
             logger.warning("MAIL_HALF_SPENT")
 
     async def _one_more(self, kind: str, of: str, most: int, now: datetime) -> int:
-        day = now.date().isoformat()
-        opaque = hmac.new(self._key, f"{day}:{kind}:{of}".encode(), hashlib.sha256).hexdigest()
-        count = await self._codes.count(f"{day}:{kind}:{opaque[:32]}", most, now + _COUNTS_LAST)
+        count = await self._day.one_more(kind, of, most, now)
         if count is None:
             raise CodesSpent
         return count

@@ -94,6 +94,10 @@ def invented_address() -> str:
     return f"{secrets.token_hex(12)}@{INVENTED_DOMAIN}"
 
 
+def is_invented(address: str) -> bool:
+    return normal_form(address).endswith(f"@{INVENTED_DOMAIN}")
+
+
 async def invited_at(user_id: str, users: UserDirectory) -> set[str]:
     """The addresses, in their normal form, whose invitations are this
     account's: every one it has proved, and the one it was made with unless

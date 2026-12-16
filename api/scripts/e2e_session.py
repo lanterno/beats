@@ -254,7 +254,16 @@ def main() -> int:
     client = MongoClient(dsn)
     try:
         users = client[db_name].users
-        existing = users.find_one({"email": EMAIL})
+        # Confirmed, or the app offers to over every page, and long enough ago to be no
+        # news in a browser that has never seen the account. Put back on every run: one
+        # that failed may have left an address of its own.
+        proved = [
+            {"address": EMAIL, "proved_at": (datetime.now(UTC) - timedelta(days=60)).isoformat()}
+        ]
+        existing = users.find_one_and_update(
+            {"$or": [{"email": EMAIL}, {"emails.address": EMAIL}]},
+            {"$set": {"email": EMAIL, "emails": proved}},
+        )
         if existing:
             user_id = str(existing["_id"])
         else:
@@ -264,6 +273,7 @@ def main() -> int:
                     "_id": ObjectId(user_id),
                     "email": EMAIL,
                     "display_name": "E2E",
+                    "emails": proved,
                     "created_at": datetime.now(UTC),
                 }
             )

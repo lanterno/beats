@@ -173,9 +173,11 @@ class ProvedAddress(TzNormalizedModel):
 
     address: str
     proved_at: datetime
-    # Whether a code sent to it opens the account. Proving one is not that:
-    # whoever runs a work mailbox could otherwise read the person's hours.
-    signs_in: bool = False
+    # Since when a code sent to it opens the account, where the person let it.
+    # Proving one is not that: whoever runs a work mailbox could otherwise read the
+    # person's hours. A date of its own, since the older way in wins
+    # (`domain/ways_in.py`) and one proved long ago may be let in today.
+    signs_in_since: datetime | None = None
 
 
 class User(TzNormalizedModel):

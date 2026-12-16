@@ -103,7 +103,7 @@ class TestASignUp:
         assert user["display_name"] == "Ana"
         assert [one["address"] for one in user["emails"]] == ["ana@codes.test"]
         # Reading the mailbox opens nothing.
-        assert not user["emails"][0]["signs_in"]
+        assert "signs_in_since" not in user["emails"][0]
         me = client.get(
             "/api/account/me", headers={"Authorization": f"Bearer {done.json()['token']}"}
         )

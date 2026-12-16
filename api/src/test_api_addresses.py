@@ -13,7 +13,7 @@ from organisation_helpers import _create_org, _invite, _join, _me, _new_user, _s
 
 
 def _prove(mongo, user_id: str, address: str) -> None:
-    proof = {"address": address, "proved_at": datetime.now(UTC).isoformat(), "signs_in": False}
+    proof = {"address": address, "proved_at": datetime.now(UTC).isoformat()}
     mongo.users.update_one({"_id": ObjectId(user_id)}, {"$push": {"emails": proof}})
 
 

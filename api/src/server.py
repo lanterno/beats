@@ -29,6 +29,7 @@ from beats.api.mcp_server import router as mcp_router
 from beats.api.middleware import IdempotencyMiddleware, ensure_mutation_log_indexes
 from beats.api.routers.absences import router as absences_router
 from beats.api.routers.account import router as account_router
+from beats.api.routers.addresses import router as addresses_router
 from beats.api.routers.adjustments import router as adjustments_router
 from beats.api.routers.analytics import router as analytics_router
 from beats.api.routers.assistant_changes import router as assistant_changes_router
@@ -565,6 +566,7 @@ app.include_router(auth_router)
 app.include_router(sso_router)
 app.include_router(account_router)
 app.include_router(ways_in_router)
+app.include_router(addresses_router)
 app.include_router(mcp_tokens_router)
 app.include_router(oauth_router)
 app.include_router(assistant_changes_router)

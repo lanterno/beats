@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from beats.api.dependencies import CurrentUserId, McpTokenRepoDep
 from beats.api.fresh_sign_in import require_fresh_sign_in, require_live_session
+from beats.api.mail import MailDep
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import UserRepoDep, WebAuthnDep, _session_manager, limiter
 from beats.api.routers.sso import (
@@ -22,6 +23,7 @@ from beats.auth import account_access
 from beats.auth.oidc import OIDCRegistry
 from beats.auth.session import session_id_of
 from beats.domain.accounts import AccountService
+from beats.domain.addresses import is_invented, normal_form
 from beats.domain.models import User
 from beats.domain.ways_in import WayIn, WayKind, goes_at, left_without
 from beats.infrastructure.database import Database
@@ -72,9 +74,23 @@ class WayInInfo(WayInRef):
     goes_at: datetime | None
 
 
+class AddressInfo(BaseModel):
+    """An address of the account's. One that nobody has proved is there only as the
+    main one, and never one that was invented, which is nobody's."""
+
+    address: str
+    main: bool
+    proved_at: datetime | None
+    signs_in_since: datetime | None
+
+
 class UserResponse(BaseModel):
     email: str
     display_name: str | None
+    # Whether an address can be proved here, which takes a mail.
+    sends_mail: bool
+    # The main one first, then in the order they were proved.
+    addresses: list[AddressInfo]
     identities: list[LinkedIdentityInfo]
     ways_in: list[WayInInfo]
     # True when a provider created this account.
@@ -85,12 +101,35 @@ class RefreshResponse(BaseModel):
     token: str
 
 
-def _user_response(user: User, ways: list[WayIn], registry: OIDCRegistry) -> UserResponse:
+def _addresses(user: User) -> list[AddressInfo]:
+    main = normal_form(user.email)
+    proved = [
+        AddressInfo(
+            # As the person wrote it, where that is what they know it by.
+            address=user.email if one.address == main else one.address,
+            main=one.address == main,
+            proved_at=one.proved_at,
+            signs_in_since=one.signs_in_since,
+        )
+        for one in user.emails
+    ]
+    if not any(one.main for one in proved) and not is_invented(user.email):
+        proved.append(
+            AddressInfo(address=user.email, main=True, proved_at=None, signs_in_since=None)
+        )
+    return sorted(proved, key=lambda one: not one.main)
+
+
+def _user_response(
+    user: User, ways: list[WayIn], registry: OIDCRegistry, sends_mail: bool
+) -> UserResponse:
     """Render a user for the API, with the ways into the account."""
     now = datetime.now(UTC)
     return UserResponse(
         email=user.email,
         display_name=user.display_name,
+        sends_mail=sends_mail,
+        addresses=_addresses(user),
         identities=[
             LinkedIdentityInfo(
                 provider=i.provider,
@@ -218,6 +257,7 @@ async def get_current_user(
     user_repo: UserRepoDep,
     ways: WaysInDep,
     registry: RegistryDep,
+    mail: MailDep,
 ) -> UserResponse:
     """Get the currently authenticated user's info."""
     # First: one whose removal is due goes as they are read.
@@ -228,7 +268,7 @@ async def get_current_user(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
-    return _user_response(user, ways_in, registry)
+    return _user_response(user, ways_in, registry, sends_mail=mail is not None)
 
 
 # Linking identities
