@@ -443,7 +443,7 @@ address does too
 | The text of a mail | kept about 7 days for a preview, which is on at first and has been turned off | deleted once delivered, up to 3 days if held, 7 days in backups | not kept, by AWS's forum answers; its documentation doesn't say | kept 30 and 45 days |
 | Open and click tracking | its documentation doesn't mention any | does not exist | off | off |
 | Cost | 5 USD a month with 3,000 mails, then 0.35 per 1,000 | about €0.25 per 1,000 (from search results; its price page could not be read) | 0.16 USD per 1,000 | free, 15 USD a month |
-| Against it | **in public beta since April 2026**: no promise of support or of being up; raises its daily limit by rules it doesn't publish; doesn't say how long it keeps who was written to | no independent word on how well it reaches inboxes; keeps who was written to and when while the domain is active | a US parent; a review before it sends to strangers | a sign-in code kept for weeks |
+| Against it | **in public beta since April 2026**: no promise of support or of being up; raises its daily limit by rules it doesn't publish; keeps each mail's address and subject for 31 days | no independent word on how well it reaches inboxes; keeps who was written to and when while the domain is active | a US parent; a review before it sends to strangers | a sign-in code kept for weeks |
 
 A sender in beta is bearable because the plan needs little of it. All of them take
 SMTP, so leaving one is two settings and the domain's records. While mail is down,
@@ -510,10 +510,10 @@ stranger types, and every cap ships here.
 - A code as a way to confirm it's you. The security mails (5) are built but for those of what isn't built yet: an
   address allowed to sign in, and the authenticator app's. The question whether an address may sign in (6) comes with
   step 6: until then the offer to confirm one says that it won't.
-- **Before the first mail is sent:** PRIVACY.md (*"sends no email"*, the provider
-  and what it keeps; and that an organisation sees the address it invited, or the
-  main one of somebody who joins by a link, and whether it is confirmed), DATA.md,
-  the sub-processors in `roadmaps/legal/dpa.md` and the notice that may be owed (8).
+- **Before the first mail is sent:** PRIVACY.md, DATA.md and the drafts beside them
+  change. The words are written, for the owner to read
+  ([legal/mail-words.md](legal/mail-words.md)). Whoever has signed an agreement is
+  owed notice of it first (8).
 
 ### Step 4: the authenticator app (M)
 
@@ -616,8 +616,7 @@ apart from the commit integration of the same name, and says which it is.
 - How many accounts share an address but for capitals, and how many rows are
   abandoned sign-ups. Production was not read for this.
 - Whether a mail scanner ever presses a button, which matters only to the link.
-- Whether GitHub's `iss` really arrives, and how long Cloudflare keeps who
-  was written to.
+- Whether GitHub's `iss` really arrives.
 
 The facts on providers were read on 2026-12-15 from their own pages. The ones
 this plan leans on:

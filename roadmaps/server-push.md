@@ -191,10 +191,9 @@ job, not a task the request leaves behind.
   is written. PRIVACY.md has already made this promise in this exact shape
   for HealthKit — *"it will be opt-in, and this page will say so before the
   release that adds it"* — and the same words should hold here.
-- **The API still sends no email** (decision 11 in
-  [docs/organisations.md](../docs/organisations.md)). Push is not email,
-  and this is not the thing that revisits that rule; signing in by email is
-  ([sign-in.md](sign-in.md)), for codes and security notices alone.
+- **The API mails codes and security notices alone**, where it sends mail at all
+  ([sign-in.md](sign-in.md)). Push is not email, and this is not the thing that
+  widens that.
 - **Off must be a real default for anyone who wants it**, including off
   entirely. A product whose pitch is that it is not surveillance does not
   get to be the app that cannot stop buzzing.

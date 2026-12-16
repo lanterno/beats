@@ -275,8 +275,8 @@ or section it names; reopening one is a new decision for the owner, not a
 fix.
 
 - No live presence, ever: the record carries no `running` flag (decision 2).
-- The API sends no email, and the invitations list carries no token
-  (decision 11). The one revisit is [sign-in.md](sign-in.md)'s, asked for by
+- The API mails no invitation, and the invitations list carries no token
+  (decision 11). What it does mail is [sign-in.md](sign-in.md)'s, asked for by
   the owner on 2026-12-15: sign-in codes, address checks and security
   notices, and never an invitation or a reminder.
 - An approved month refuses edits until a recorded reopen (decision 23).
