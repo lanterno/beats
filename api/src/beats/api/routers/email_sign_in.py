@@ -46,7 +46,7 @@ from beats.api.ways_in import WaysInDep
 from beats.auth import signup_networks
 from beats.auth.email_codes import CodeExpired, CodeFor
 from beats.brand import CONTACT_EMAIL
-from beats.domain.addresses import may_be_mailed
+from beats.domain.addresses import may_be_an_address, may_be_mailed
 from beats.domain.models import EmailCode, ProvedAddress, User
 from beats.domain.ways_in import WayIn
 from beats.infrastructure.database import Database
@@ -129,14 +129,16 @@ async def start(
     is one is known only once the code is right."""
     if codes is None or not door:
         raise door_closed()
-    if not may_be_mailed(body.address):
+    # Both, as at a sign-up: it is kept as typed if an account is made with it.
+    address = body.address.strip()
+    if not (may_be_an_address(address) and may_be_mailed(address)):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "EMAIL_INVALID", "message": "That doesn't look like an email address."},
         )
-    asked = CodeFor("sign_in", body.address, str(ObjectId()))
+    asked = CodeFor("sign_in", address, str(ObjectId()))
     with code_refusals():
-        async with kept_where_codes_are_spent(body.address, notices):
+        async with kept_where_codes_are_spent(address, notices):
             ticket = await codes.send(asked, _visitor(request))
     return CodeSentResponse(ticket=ticket, resend_in_seconds=RESEND_IN_SECONDS)
 

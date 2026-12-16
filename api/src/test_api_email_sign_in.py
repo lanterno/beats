@@ -101,6 +101,14 @@ class TestAsking:
         # It may be a sign-up, and isn't counted as one before it is.
         assert mongo.signup_network_counts.count_documents({}) == 0
 
+    def test_an_address_is_kept_as_one(self, client, mongo, email_door):
+        """As a phone fills it in, with a space after it."""
+        _post(client, "auth/email/create", **_question(client, email_door, " Ana@mail.test "))
+        assert _accounts(mongo)[0]["email"] == "Ana@mail.test"
+        too_long = f"{'a' * 60}@{'b' * 60}.{'c' * 60}.{'d' * 60}.{'e' * 60}.test"
+        refused = _post(client, "auth/email/start", address=too_long)
+        assert _refused(refused) == (422, "EMAIL_INVALID")
+
     def test_where_the_door_is_closed_it_says_so(self, client, mongo, email_door, monkeypatch):
         _account(mongo, opens=True)
         asked = _asked(client, email_door)
@@ -116,8 +124,9 @@ class TestAsking:
     ):
         """Its person would have to sign in to keep it, and anybody can spend them."""
         user_id = _account(mongo, opens=True)
+        asker = _accounts(mongo)[0]["emails"][0]["signs_in_since"]
         at = (datetime.now(UTC) + timedelta(days=3)).isoformat()
-        going = {"at": at, "asked_by": [_days_ago(30)]}
+        going = {"at": at, "asked_by": [asker]}
         mongo.users.update_one({"_id": ObjectId(user_id)}, {"$set": {"emails.0.going": going}})
         monkeypatch.setattr("beats.auth.email_codes.A_DAY_TO_A_MAILBOX", 1)
         _asked(client, email_door)
@@ -197,6 +206,12 @@ class TestAnAddressThatOpensAnAccount:
 
     def test_one_only_confirmed_opens_nothing(self, client, mongo, email_door):
         _account(mongo, opens=False)
+        assert _refused(_verify(client, email_door)) == (409, "ADDRESS_NO_SIGN_IN")
+
+    def test_whatever_else_opens_that_account(self, client, mongo, email_door):
+        user_id = _account(mongo, opens=True, email="opens@mail.test")
+        proved = {"address": ANA, "proved_at": _days_ago(30)}
+        mongo.users.update_one({"_id": ObjectId(user_id)}, {"$push": {"emails": proved}})
         assert _refused(_verify(client, email_door)) == (409, "ADDRESS_NO_SIGN_IN")
 
     def test_a_suspended_account_stays_shut(self, client, mongo, email_door):
