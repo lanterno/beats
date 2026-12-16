@@ -140,6 +140,25 @@ export interface SSOComplete {
 	done?: WayInActed | null;
 	/** For a sign-in to an account with an authenticator app, in place of the token. */
 	second_factor?: SecondStepNeeded | null;
+	/** For a sign-in by somebody no account knows. An API from before it was asked doesn't say. */
+	first_time?: FirstSignIn | null;
+}
+
+/** Who came through a provider, and what making them an account would take. */
+export interface FirstSignIn {
+	/** Goes back with the answer. */
+	ticket: string;
+	provider_name: string;
+	/** As the provider gives them: anybody may have typed either, unless `email_verified`. */
+	name: string | null;
+	email: string | null;
+	email_verified: boolean;
+	/** Whether an employer or a school runs their account there. */
+	managed: boolean;
+	/** The new account's: none is asked for, the provider's is kept, or a code confirms one. */
+	address: "none" | "kept" | "code";
+	/** Why no account can be made now. Linking to one they have works all the same. */
+	closed: "paused" | "provider" | null;
 }
 
 /** What a sign-in still needs: a code from the authenticator app. */
@@ -280,7 +299,8 @@ export interface CameBack {
 
 /**
  * Hand the provider's code to the API; sent with the session, if there is one.
- * `can_second_factor` says this app asks for the code of an authenticator app.
+ * `can_second_factor` says this app asks for the code of an authenticator app, and
+ * `can_ask` that it asks somebody new what they want (`FirstSignIn`).
  */
 export async function completeSso(
 	code: string,
@@ -293,7 +313,30 @@ export async function completeSso(
 		state,
 		came_back: cameBack,
 		can_second_factor: true,
+		can_ask: true,
 	});
+}
+
+// Somebody a provider vouched for and no account knows: the ticket is what it goes by.
+
+/** Mail a code to the address a new account is to have. */
+export function sendFirstSignInCode(ticket: string, address: string): Promise<CodeSent> {
+	return authPost("/sso/create/code", { ticket, address });
+}
+
+/** Make the account, with the code where its address takes one, and answer its session. */
+export async function createAccount(answer: {
+	ticket: string;
+	code_ticket?: string;
+	code?: string;
+}): Promise<string> {
+	return (await authPost<{ token: string }>("/sso/create", answer)).token;
+}
+
+/** Link it to the account signed in to since. Asked again, it links nothing twice. */
+export async function claimSignIn(ticket: string): Promise<void> {
+	const { post } = await import("@/shared/api");
+	await post("/api/account/sso/claim", { ticket });
 }
 
 // The second step of a sign-in: no session yet, so the ticket is what it goes by.

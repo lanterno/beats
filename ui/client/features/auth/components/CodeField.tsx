@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { LINKISH_QUIET } from "./styles";
+import { LABEL, LINKISH_QUIET } from "./styles";
 
 interface CodeFieldProps {
 	label: string;
@@ -14,10 +14,7 @@ export function CodeField({ label, value, onChange, letters = false }: CodeField
 	const id = useId();
 	return (
 		<div>
-			<label
-				htmlFor={id}
-				className="block font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground mb-[5px]"
-			>
+			<label htmlFor={id} className={LABEL}>
 				{label}
 			</label>
 			<input

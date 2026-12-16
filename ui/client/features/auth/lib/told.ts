@@ -122,14 +122,27 @@ export async function rememberOwnApp(): Promise<void> {
 	for (const since of await orNone(app.then((at) => (at ? [at] : [])))) rememberOwn("app", since);
 }
 
-/** What an account just made here began with: its passkey, and the address confirmed. */
-export async function rememberSignUp(credentialId: string, token: string): Promise<void> {
+/** The sign-in just linked here, which the API answers for without saying when. */
+export async function rememberOwnLink(provider: string): Promise<void> {
+	const identities = await orNone(getCurrentUser().then((user) => user.identities));
+	const linked = identities.find((identity) => identity.provider === provider);
+	if (linked) rememberOwn("link", linked.linked_at);
+}
+
+/**
+ * What an account just made here began with: its passkey or the sign-in it was made
+ * with, and the address confirmed.
+ */
+export async function rememberSignUp(token: string, credentialId?: string): Promise<void> {
 	const account = accountIdOf(token);
-	const addresses = getCurrentUser(token).then((user) => user.addresses ?? []);
+	const began = getCurrentUser(token).then(({ identities, addresses = [] }) => [
+		...identities.map(({ linked_at }) => ["link", linked_at] as const),
+		...addresses.flatMap((a) => (a.proved_at ? [["address", a.proved_at] as const] : [])),
+	]);
 	await Promise.all([
-		rememberOwnPasskey(credentialId, token),
-		orNone(addresses).then((list) => {
-			for (const { proved_at } of list) if (proved_at) rememberOwn("address", proved_at, account);
+		credentialId && rememberOwnPasskey(credentialId, token),
+		orNone(began).then((own) => {
+			for (const [kind, at] of own) rememberOwn(kind, at, account);
 		}),
 	]);
 }

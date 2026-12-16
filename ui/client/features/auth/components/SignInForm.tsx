@@ -5,13 +5,12 @@ import {
 } from "@simplewebauthn/browser";
 import { KeyRound } from "lucide-react";
 import { type SyntheticEvent, useCallback, useEffect, useState } from "react";
-import { ApiError, describeError } from "@/shared/api";
+import { describeError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import { takeFocus } from "@/shared/lib";
 import { Button } from "@/shared/ui";
 import {
 	confirmSignUp,
-	getCurrentUser,
 	getLoginOptions,
 	getSsoProviders,
 	type RegisterStartResponse,
@@ -22,18 +21,15 @@ import {
 	verifyLogin,
 	verifyRegistration,
 } from "../api/authApi";
+import { begin } from "../lib/begin";
 import { deviceName } from "../lib/deviceName";
-import { forgetSecondStep } from "../lib/secondStepWaiting";
+import { type FirstSignInWaiting, whoCame } from "../lib/firstSignIn";
+import { hasCode, wasRefused } from "../lib/refused";
 import { forgetSignUp, keepSignUp, type SignUpWaiting, signUpWaiting } from "../lib/signUpWaiting";
 import { rememberSignUp } from "../lib/told";
-import { setSessionToken, setUser } from "../stores/authStore";
+import { Alert } from "./Alert";
 import { CodeEntry } from "./CodeEntry";
-import { LINKISH_QUIET } from "./styles";
-
-const LABEL =
-	"block font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground mb-[5px]";
-const FIELD =
-	"w-full rounded-xl bg-secondary py-2.5 px-3 text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-accent";
+import { FIELD, LABEL, LINKISH_QUIET, TITLE } from "./styles";
 
 type AuthMode = "register-email" | "register-code" | "register-passkey" | "login";
 
@@ -47,16 +43,10 @@ const HEADLINE: Record<AuthMode, string> = {
 const NO_PASSKEYS_HERE =
 	"This browser can't use passkeys. To sign in with one, use a current Chrome, Firefox, Safari or Edge.";
 
-const NO_PASSKEY_USED = "No passkey was used. If you have no account yet, create one below.";
+const NO_PASSKEY_USED = "No passkey was used.";
 
 /** The address is somebody's account already, so what is left is to sign in to it. */
 const TO_SIGN_IN = ["ADDRESS_ON_ACCOUNT", "SIGN_UP_DONE"];
-
-/** The API said no, as against an answer that never came or a fault of its own. */
-const wasRefused = (err: unknown) => err instanceof ApiError && err.statusCode < 500;
-
-const hasCode = (err: unknown, codes: string[]) =>
-	err instanceof ApiError && err.code !== undefined && codes.includes(err.code);
 
 /** Where the form opens: a sign-up that waits for its code goes on where it was. */
 function start(at: "login" | "register-email") {
@@ -69,15 +59,29 @@ function start(at: "login" | "register-email") {
  * Signing in, and signing up with a passkey, as the page at `/sign-in` shows them.
  * The page sees the session begin and says where to next; a provider's way back
  * is `/auth/callback` (SsoCallback).
+ *
+ * With `claiming` it is for somebody who has an account and came with a sign-in that is
+ * not linked to it yet: they sign in to it first, and make no other.
  */
 export function SignInForm({
 	initialMode = "login",
+	why = null,
+	claiming,
+	onBack,
+	takesPlace = false,
 }: {
 	initialMode?: "login" | "register-email";
+	/** What ended the last try, if something did. */
+	why?: string | null;
+	claiming?: FirstSignInWaiting;
+	/** Back to what they were asked, where they are claiming. */
+	onBack?: () => void;
+	/** Whether something else was here before it, so that its heading takes the focus. */
+	takesPlace?: boolean;
 }) {
 	const [opened] = useState(() => start(initialMode));
 	const [mode, setMode] = useState<AuthMode>(opened.mode);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<string | null>(why);
 	const [isProcessing, setIsProcessing] = useState(false);
 	const [hasPasskeys] = useState(browserSupportsWebAuthn);
 
@@ -132,18 +136,6 @@ export function SignInForm({
 		setEmail(kept?.email ?? "");
 		setDisplayName(kept?.displayName ?? "");
 		setRegistrationOptions(null);
-	};
-
-	// Where to next is the page's to say, which sees the session begin: it knows
-	// what the visitor came for, an invitation say, and a second navigation from
-	// here would take them away from it.
-	const signIn = (token: string) => {
-		forgetSignUp();
-		forgetSecondStep();
-		setSessionToken(token);
-		getCurrentUser()
-			.then((u) => setUser({ email: u.email, displayName: u.display_name }))
-			.catch(() => {});
 	};
 
 	const keepWaiting = (next: SignUpWaiting | null) => {
@@ -232,8 +224,8 @@ export function SignInForm({
 
 			if (result.verified) {
 				// First, and waited for: signing in leaves the page.
-				await rememberSignUp(credential.id, result.token);
-				signIn(result.token);
+				await rememberSignUp(result.token, credential.id);
+				begin(result.token);
 			} else {
 				setError("Registration failed. Please try again.");
 			}
@@ -280,7 +272,7 @@ export function SignInForm({
 			const result = await verifyLogin(credential);
 
 			if (result.verified) {
-				signIn(result.token);
+				begin(result.token);
 			} else {
 				setError("Authentication failed. Please try again.");
 			}
@@ -289,7 +281,11 @@ export function SignInForm({
 			// kept inline rather than extracted because the friendly
 			// copy differs: somebody new may have pressed this first.
 			if (err instanceof Error && err.name === "NotAllowedError") {
-				setError(NO_PASSKEY_USED);
+				setError(
+					claiming
+						? NO_PASSKEY_USED
+						: `${NO_PASSKEY_USED} If you have no account yet, create one below.`,
+				);
 			} else {
 				setError(describeError(err, "Authentication failed. Please try again."));
 			}
@@ -306,21 +302,22 @@ export function SignInForm({
 			<h1
 				// Another for each step, so that a screen reader says where they are.
 				key={mode}
-				ref={mode === opened.mode ? undefined : takeFocus}
+				ref={mode === opened.mode && !takesPlace ? undefined : takeFocus}
 				tabIndex={-1}
-				className="outline-hidden text-center font-heading text-2xl font-extrabold text-foreground tracking-[-0.01em] text-balance"
+				className={TITLE}
 			>
-				{HEADLINE[signingUp ? mode : "login"]}
+				{claiming ? "Sign in to the account you have" : HEADLINE[signingUp ? mode : "login"]}
 			</h1>
 
 			<div className="mt-7 space-y-6">
-				{error && (
-					<div
-						role="alert"
-						className="px-4 py-3 rounded-[1.125rem] bg-destructive/10 text-destructive-ink text-sm font-medium"
-					>
-						{error}
-					</div>
+				<Alert why={error} />
+
+				{claiming && (
+					<p className="text-sm text-muted-foreground text-center">
+						Then we ask before linking the {claiming.provider_name} account{" "}
+						<span className="text-foreground font-medium break-words">{whoCame(claiming)}</span> to
+						it.
+					</p>
 				)}
 
 				{!hasPasskeys && (
@@ -439,7 +436,9 @@ export function SignInForm({
 									onClick={() => void handleSsoClick(provider)}
 									disabled={isProcessing}
 								>
-									Continue with {provider.name}
+									{provider.id === claiming?.provider
+										? `Use another ${provider.name} account`
+										: `Continue with ${provider.name}`}
 								</Button>
 							))}
 						</div>
@@ -454,7 +453,19 @@ export function SignInForm({
 					</p>
 				)}
 
-				{hasPasskeys && (
+				{claiming && (
+					<p className="pt-5 border-t border-border text-center">
+						<button
+							type="button"
+							className={LINKISH_QUIET}
+							onClick={onBack}
+							disabled={isProcessing}
+						>
+							Back
+						</button>
+					</p>
+				)}
+				{hasPasskeys && !claiming && (
 					<p className="pt-5 border-t border-border text-center text-[12.5px] text-muted-foreground">
 						{signingUp ? "Have an account already? " : "No account yet? "}
 						<button

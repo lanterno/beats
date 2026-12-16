@@ -2,7 +2,8 @@
  * Where each single sign-on provider sends the browser back: to an address of its own
  * (`/auth/callback/google`), or to the one they share where the deployment names no
  * other. Hands the code to the API and moves on: a sign-in to the app, by way of its
- * second step where the account has one, a link to Settings, and a person who confirmed
+ * second step where the account has one, somebody no account knows to the question on
+ * `/sign-in`, a link to Settings, and a person who confirmed
  * it's them to the page they were on. On failure it says why and offers the way back to
  * that page, rather than dropping someone on a blank page with a code in the URL.
  */
@@ -11,40 +12,29 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import {
+	begin,
 	completeSso,
+	firstSignInWaiting,
+	forgetFirstSignIn,
 	forgetSecondStep,
-	forgetSignUp,
-	getCurrentUser,
+	keepFirstSignIn,
 	keepSecondStep,
 	rememberActed,
-	rememberOwn,
+	rememberOwnLink,
 	SecondStep,
 	type SecondStepWaiting,
 	saidOf,
 	secondStepWaiting,
 	setSessionToken,
-	setUser,
 	takeSsoState,
 	useAuth,
+	whereNext,
 } from "@/features/auth";
 import { describeError } from "@/shared/api";
+import { APP_NAME } from "@/shared/config";
 import { takeReturnTo } from "@/shared/lib";
 import { sessionAccountId } from "@/shared/session";
 import { Button, Panel, SkyBackdrop } from "@/shared/ui";
-
-/**
- * The person linked it here, so it is no news to this browser. The API answers which provider and not which row, so that is read; if
- * it can't be, they are told of it.
- */
-async function rememberLink(provider: string): Promise<void> {
-	try {
-		const { identities } = await getCurrentUser();
-		const linked = identities.find((i) => i.provider === provider);
-		if (linked) rememberOwn("link", linked.linked_at);
-	} catch {
-		// Told, then.
-	}
-}
 
 /** The step a reload of this page goes on with: there is no new answer to read then. */
 function stepLeft(): SecondStepWaiting | null {
@@ -74,13 +64,8 @@ export default function SsoCallback() {
 
 	/** Signed in, and on to the page they came for. */
 	const enter = (token: string) => {
-		forgetSignUp();
-		forgetSecondStep();
-		setSessionToken(token);
-		getCurrentUser()
-			.then((u) => setUser({ email: u.email, displayName: u.display_name }))
-			.catch(() => {});
-		navigate(takeReturnTo() ?? "/app", { replace: true });
+		begin(token);
+		navigate(whereNext(), { replace: true });
 	};
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once, for the address the page was opened at
@@ -121,7 +106,7 @@ export default function SsoCallback() {
 		completeSso(code, state, { provider, iss: params.get("iss") })
 			.then(async (result) => {
 				if (result.intent === "link") {
-					await rememberLink(result.provider);
+					await rememberOwnLink(result.provider);
 					toast.success("Identity linked");
 					navigate(takeReturnTo() ?? "/settings", { replace: true });
 					return;
@@ -135,6 +120,28 @@ export default function SsoCallback() {
 					navigate(takeReturnTo() ?? "/app", { replace: true });
 					return;
 				}
+				if (result.first_time) {
+					if (sessionAccountId()) {
+						// Signed in here since, in another tab: they would take that account
+						// for the one their sign-in opened.
+						const name = result.first_time.provider_name;
+						fail(
+							`No ${APP_NAME} account is linked to this ${name} account, and this browser is signed in to another one. Link it in Settings, or sign out first to make an account.`,
+						);
+						return;
+					}
+					keepFirstSignIn({
+						...result.first_time,
+						provider: result.provider,
+						claiming: false,
+						askedAt: Date.now(),
+					});
+					navigate("/sign-in", { replace: true });
+					return;
+				}
+				// They came to link another account at this provider, and found the one that
+				// is linked: an account has one at each.
+				if (firstSignInWaiting()?.provider === result.provider) forgetFirstSignIn();
 				if (result.second_factor) {
 					const waiting = { ...result.second_factor, askedAt: Date.now() };
 					keepSecondStep(waiting);

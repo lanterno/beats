@@ -17,17 +17,14 @@ vi.mock("react-router", async () => {
 const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: toastSuccess } }));
 
-vi.mock("@/features/auth", async () => {
-	const actual = await vi.importActual<typeof import("@/features/auth")>("@/features/auth");
-	return {
-		...actual,
-		completeSso: vi.fn(),
-		getCurrentUser: vi.fn(() => Promise.resolve({ email: "a@x.com", display_name: "A" })),
-		setSessionToken: vi.fn(),
-		setUser: vi.fn(),
-		useAuth: () => ({ isAuthenticated: false, isLoading: false }),
-	};
-});
+vi.mock("@/features/auth/stores/authStore", async () => ({
+	...(await vi.importActual<typeof import("@/features/auth/stores/authStore")>(
+		"@/features/auth/stores/authStore",
+	)),
+	setSessionToken: vi.fn(),
+	setUser: vi.fn(),
+	useAuth: () => ({ isAuthenticated: false, isLoading: false }),
+}));
 
 const { finishSignIn, turnOffSigningIn } = vi.hoisted(() => ({
 	finishSignIn: vi.fn(),
@@ -37,12 +34,18 @@ vi.mock("@/features/auth/api/authApi", async () => {
 	const actual = await vi.importActual<typeof import("@/features/auth/api/authApi")>(
 		"@/features/auth/api/authApi",
 	);
-	return { ...actual, finishSignIn, turnOffSigningIn };
+	return {
+		...actual,
+		completeSso: vi.fn(),
+		getCurrentUser: vi.fn(async () => ({ email: "a@x.com", display_name: "A", identities: [] })),
+		finishSignIn,
+		turnOffSigningIn,
+	};
 });
 
-import { completeSso, getCurrentUser, setSessionToken } from "@/features/auth";
+import { completeSso, firstSignInWaiting, getCurrentUser, setSessionToken } from "@/features/auth";
 import { ApiError } from "@/shared/api";
-import { rememberReturnTo } from "@/shared/lib";
+import { rememberReturnTo, takeReturnTo } from "@/shared/lib";
 import { provideSession } from "@/shared/session";
 import SsoCallback from "./SsoCallback";
 
@@ -79,6 +82,22 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
+const FIRST_TIME = {
+	intent: "sign_in" as const,
+	provider: "google",
+	token: null,
+	first_time: {
+		ticket: "t1",
+		provider_name: "Google",
+		name: null,
+		email: "ana@gmail.com",
+		email_verified: true,
+		managed: false,
+		address: "kept" as const,
+		closed: null,
+	},
+};
+
 describe("SsoCallback", () => {
 	it("finishes a sign-in this tab started, and opens the app", async () => {
 		sessionStorage.setItem(STATE_KEY, "s1");
@@ -98,6 +117,61 @@ describe("SsoCallback", () => {
 		expect(sessionStorage.getItem("beats.sign-up")).toBeNull();
 		// The code doesn't stay in the address bar or the history.
 		expect(window.location.search).toBe("");
+	});
+
+	it("takes somebody no account knows to the question", async () => {
+		rememberReturnTo("/projects/p1");
+		sessionStorage.setItem(STATE_KEY, "s1");
+		vi.mocked(completeSso).mockResolvedValue(FIRST_TIME);
+		arriveWith("code=c1&state=s1");
+
+		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/sign-in", { replace: true }));
+		expect(setSessionToken).not.toHaveBeenCalled();
+		expect(firstSignInWaiting()).toMatchObject({
+			ticket: "t1",
+			provider: "google",
+			claiming: false,
+		});
+	});
+
+	it("doesn't let somebody no account knows into the account signed in here", async () => {
+		signIn();
+		sessionStorage.setItem(STATE_KEY, "s1");
+		vi.mocked(completeSso).mockResolvedValue(FIRST_TIME);
+		arriveWith("code=c1&state=s1");
+
+		expect(await screen.findByText(/this browser is signed in to another one/)).toBeTruthy();
+		expect(navigate).not.toHaveBeenCalled();
+		expect(firstSignInWaiting()).toBeNull();
+	});
+
+	it.each([
+		["a session", { token: "s" }],
+		["a second step", { token: null, second_factor: { ticket: "t2", goes_now: false } }],
+	])("asks no more about the wrong account once the right one there gave %s", async (_, answer) => {
+		const claiming = { ticket: "t1", provider: "google", claiming: true, askedAt: Date.now() };
+		sessionStorage.setItem("beats.first-sign-in", JSON.stringify(claiming));
+		sessionStorage.setItem(STATE_KEY, "s1");
+		vi.mocked(completeSso).mockResolvedValue({
+			intent: "sign_in",
+			provider: "google",
+			...answer,
+		});
+		arriveWith("code=c1&state=s1");
+		await vi.waitFor(() => expect(firstSignInWaiting()).toBeNull());
+	});
+
+	it("takes who signed in to claim another back there, with their page kept", async () => {
+		rememberReturnTo("/projects/p1");
+		const claiming = { ticket: "t1", provider: "google", claiming: true, askedAt: Date.now() };
+		sessionStorage.setItem("beats.first-sign-in", JSON.stringify(claiming));
+		sessionStorage.setItem(STATE_KEY, "s1");
+		vi.mocked(completeSso).mockResolvedValue({ intent: "sign_in", provider: "x", token: "s" });
+		arriveWith("code=c1&state=s1", "/auth/callback/x");
+
+		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/sign-in", { replace: true }));
+		expect(firstSignInWaiting()).toMatchObject({ ticket: "t1" });
+		expect(takeReturnTo()).toBe("/projects/p1");
 	});
 
 	it("returns a link to Settings", async () => {

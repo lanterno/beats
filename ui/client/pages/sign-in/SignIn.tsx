@@ -3,12 +3,29 @@
  * don't know which they are. Everything that needs a session sends a signed-out
  * visitor here, with the page they came for kept (`shared/lib/returnTo.ts`).
  *
+ * Somebody a provider vouched for and no account knows is asked here what they want,
+ * and is asked again before it is linked to the account they then signed in to. This
+ * page alone says where to next, once, and not before the last of that is answered.
+ *
  * `/sign-in?new` opens on making an account.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { SignInForm, signUpWaiting, useAuth } from "@/features/auth";
+import { toast } from "sonner";
+import {
+	begin,
+	ClaimSignIn,
+	FirstSignIn,
+	type FirstSignInWaiting,
+	firstSignInWaiting,
+	forgetFirstSignIn,
+	keepFirstSignIn,
+	rememberSignUp,
+	SignInForm,
+	signUpWaiting,
+	useAuth,
+} from "@/features/auth";
 import { APP_NAME } from "@/shared/config";
 import { takeReturnTo } from "@/shared/lib";
 import { BrandMark, Panel, SkyBackdrop } from "@/shared/ui";
@@ -18,16 +35,82 @@ export default function SignIn() {
 	const navigate = useNavigate();
 	const [params] = useSearchParams();
 	const left = useRef(false);
+	const [asked, setAsked] = useState(firstSignInWaiting);
+	const [beganWithQuestion] = useState(asked !== null);
+	/** Why the question went away, where nobody answered it. */
+	const [why, setWhy] = useState<string | null>(null);
+
+	const ask = (next: FirstSignInWaiting | null) => {
+		setWhy(null);
+		setAsked(next);
+		if (next) keepFirstSignIn(next);
+		else forgetFirstSignIn();
+	};
+
+	const leaving = !isLoading && isAuthenticated && !asked?.claiming;
 
 	// Once only: the page they came for is taken as it is read, and a second pass
 	// would land on /app instead.
 	useEffect(() => {
-		if (isLoading || !isAuthenticated || left.current) return;
+		if (!leaving || left.current) return;
 		left.current = true;
+		forgetFirstSignIn();
 		navigate(takeReturnTo() ?? "/app", { replace: true });
-	}, [isLoading, isAuthenticated, navigate]);
+	}, [leaving, navigate]);
 
-	const signingUp = params.has("new") || signUpWaiting() !== null;
+	const made = async (token: string) => {
+		// First, and waited for: signing in leaves the page.
+		await rememberSignUp(token);
+		ask(null);
+		begin(token);
+	};
+
+	const view = () => {
+		if (isLoading || leaving)
+			return <p className="text-center text-muted-foreground">Loading...</p>;
+		if (asked && isAuthenticated) {
+			return (
+				<ClaimSignIn
+					asked={asked}
+					onDone={(linked) => {
+						if (linked) toast.success(`${asked.provider_name} account linked`);
+						ask(null);
+					}}
+				/>
+			);
+		}
+		if (asked?.claiming) {
+			return (
+				<SignInForm
+					key="claiming"
+					takesPlace
+					claiming={asked}
+					onBack={() => ask({ ...asked, claiming: false })}
+				/>
+			);
+		}
+		if (asked) {
+			return (
+				<FirstSignIn
+					asked={asked}
+					onChange={ask}
+					onMade={made}
+					onLeave={(why) => {
+						ask(null);
+						setWhy(why ?? null);
+					}}
+				/>
+			);
+		}
+		const signingUp = params.has("new") || signUpWaiting() !== null;
+		return (
+			<SignInForm
+				why={why}
+				initialMode={signingUp ? "register-email" : "login"}
+				takesPlace={beganWithQuestion}
+			/>
+		);
+	};
 
 	return (
 		<>
@@ -41,11 +124,7 @@ export default function SignIn() {
 					<BrandMark className="w-14 h-14" />
 				</Link>
 				<Panel className="w-full max-w-md" padding="p-6 sm:p-8">
-					{isLoading || isAuthenticated ? (
-						<p className="text-center text-muted-foreground">Loading...</p>
-					) : (
-						<SignInForm initialMode={signingUp ? "register-email" : "login"} />
-					)}
+					{view()}
 				</Panel>
 			</main>
 		</>

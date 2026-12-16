@@ -46,6 +46,17 @@ export const addressesQuery = () =>
 		select: addressesOf,
 	});
 
+/** What the person knows the account by: a provider's may have an invented address. */
+const nameOf = ({ email, display_name }: UserInfo) =>
+	email.endsWith(".invalid") ? (display_name ?? email) : email;
+
+export const accountNameQuery = () =>
+	queryOptions({
+		queryKey: accountKey(),
+		queryFn: () => getCurrentUser(),
+		select: nameOf,
+	});
+
 const appOf = (user: UserInfo) => user.second_factor ?? null;
 
 /** And read for the authenticator app: null where the API is from before there was one. */

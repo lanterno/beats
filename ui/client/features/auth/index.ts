@@ -48,9 +48,11 @@ export {
 } from "./api/queries";
 // Components
 export { AppSetUp } from "./components/AppSetUp";
+export { ClaimSignIn } from "./components/ClaimSignIn";
 export { CodeEntry } from "./components/CodeEntry";
 export { AppCodeField, CodeField } from "./components/CodeField";
 export { Failure } from "./components/Failure";
+export { FirstSignIn } from "./components/FirstSignIn";
 export { RecoveryCodes } from "./components/RecoveryCodes";
 export { SecondStep } from "./components/SecondStep";
 export { SignInForm } from "./components/SignInForm";
@@ -58,14 +60,21 @@ export { useAttempt } from "./components/useAttempt";
 export { useFreshSignIn } from "./components/useFreshSignIn";
 export { useProveAddress } from "./components/useProveAddress";
 export { rememberActed, saidOf, useWayInActs } from "./components/useWayInActs";
+export { begin, whereNext } from "./lib/begin";
 export { comeBackHere } from "./lib/comeBackHere";
+export {
+	type FirstSignInWaiting,
+	firstSignInWaiting,
+	forgetFirstSignIn,
+	keepFirstSignIn,
+} from "./lib/firstSignIn";
 export {
 	forgetSecondStep,
 	keepSecondStep,
 	type SecondStepWaiting,
 	secondStepWaiting,
 } from "./lib/secondStepWaiting";
-export { forgetSignUp, signUpWaiting } from "./lib/signUpWaiting";
+export { signUpWaiting } from "./lib/signUpWaiting";
 // What this browser has told the person of (`widgets/new-access`)
 export {
 	type AccessKind,
@@ -74,7 +83,9 @@ export {
 	readOwn,
 	readTold,
 	rememberOwn,
+	rememberOwnLink,
 	rememberOwnPasskey,
+	rememberSignUp,
 	withAppsOff,
 	writeTold,
 } from "./lib/told";
