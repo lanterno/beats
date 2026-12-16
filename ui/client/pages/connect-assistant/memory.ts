@@ -2,8 +2,8 @@
  * What this tab remembers of one request, told apart by its query string, which
  * is never the same twice (docs/mcp.md): how the person answered it, so that a
  * reload or the back button does not offer to answer it again, which the
- * assistant would refuse; and the choices they had made, when they have to sign
- * in again before one counts.
+ * assistant would refuse; and the choices they had made, when they leave for
+ * a provider to confirm it's them.
  */
 import type { AccessChoice } from "@/features/assistant-access";
 import { sessionAccountId } from "@/shared/session";

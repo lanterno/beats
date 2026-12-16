@@ -18,7 +18,7 @@ import {
 	WHAT_IT_READS,
 	WHERE_IT_GOES,
 } from "@/features/assistant-access";
-import { SignInAgainNote, useAuth, useFreshSignIn } from "@/features/auth";
+import { useAuth, useFreshSignIn } from "@/features/auth";
 import { ApiError, describeError, isUnreachable, waitingFor } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import { Button, Panel } from "@/shared/ui";
@@ -100,8 +100,9 @@ function Consent({
 	const { user } = useAuth();
 	const [kept] = useState(() => takeChoice(query));
 	const choices = useAccessChoices(kept);
-	const { freshly, providerOnly, confirmDialog } = useFreshSignIn(
-		"A connected assistant can read your hours, so connecting one needs a recent sign-in. Use your passkey, and it's connected straight after.",
+	const { freshly, confirmDialog } = useFreshSignIn(
+		"A connected assistant can read your hours, so connecting one needs a recent sign-in.",
+		() => keepChoice(query, choices.choice),
 	);
 	const inView = useInView();
 	const sent = useRef(false);
@@ -181,13 +182,6 @@ function Consent({
 				<AccessChoices choices={choices} asked={request.scopes} />
 			</div>
 
-			{providerOnly && (
-				<SignInAgainNote
-					needs="Connecting an assistant"
-					act="connect the assistant"
-					beforeLeaving={() => keepChoice(query, choices.choice)}
-				/>
-			)}
 			{failure !== null && (
 				<div role="alert" className="space-y-1">
 					<p className="text-[13px] font-bold text-destructive-ink">

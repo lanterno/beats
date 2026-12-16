@@ -104,13 +104,12 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete Credential
-         * @description Delete a registered credential for the current user.
-         *
-         *     The only one is refused, unless an identity is linked through a provider
-         *     that is still configured: one that isn't signs nobody in.
+         * Removing Moved
+         * @description Where a way in was removed until 2026-12-16, with nothing but a session.
+         *     It takes the person confirming it's them now (`POST /api/account/ways-in`),
+         *     which a web app from before then, still open in a tab, can't ask for.
          */
-        delete: operations["delete_credential_api_account_credentials__credential_id__delete"];
+        delete: operations["removing_moved_api_account_credentials__credential_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -219,9 +218,31 @@ export interface paths {
         /**
          * Reauth Options
          * @description Options for an assertion by one of the account's own passkeys. 409
-         *     NO_PASSKEY for an account that has none.
+         *     NO_PASSKEY for an account that has none, which confirms through its provider.
          */
         post: operations["reauth_options_api_account_reauth_options_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/reauth/provider/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reauth Through Provider
+         * @description Begin confirming through a provider. Finished with the same session, by
+         *     an identity the account has already. How hard the provider looks is its own
+         *     matter: one the browser is signed in to may ask for nothing.
+         */
+        post: operations["reauth_through_provider_api_account_reauth_provider__provider_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -241,8 +262,7 @@ export interface paths {
          * Reauth Verify
          * @description Check the assertion and answer a session token for the same account
          *     and the same sign-in, signed in now; the token presented is revoked, as a
-         *     refresh revokes it. A failed check is 400 REAUTH_FAILED, never 401: the
-         *     session it was made in is still good.
+         *     refresh revokes it.
          */
         post: operations["reauth_verify_api_account_reauth_verify_post"];
         delete?: never;
@@ -312,14 +332,12 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Unlink Identity
-         * @description Detach the identity linked through a provider.
-         *
-         *     Works for a provider that is no longer configured, too. Refused when it
-         *     would leave no passkey and no other identity at a configured provider —
-         *     no way back in.
+         * Removing Moved
+         * @description Where a way in was removed until 2026-12-16, with nothing but a session.
+         *     It takes the person confirming it's them now (`POST /api/account/ways-in`),
+         *     which a web app from before then, still open in a tab, can't ask for.
          */
-        delete: operations["unlink_identity_api_account_sso__provider_id__delete"];
+        delete: operations["removing_moved_api_account_sso__provider_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -343,6 +361,30 @@ export interface paths {
          *     last ten minutes: a linked identity signs in long after the session ends.
          */
         post: operations["start_link_api_account_sso__provider_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/ways-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act On Way In
+         * @description Remove a way in, or keep one that is to go, signed for with a passkey.
+         *
+         *     A removal signed for by one that was added before it is done at once. With
+         *     any other it is done in seven days, and `goes_at` says when. 409 ONLY_WAY_IN
+         *     where nothing else would be left.
+         */
+        post: operations["act_on_way_in_api_account_ways_in_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -663,7 +705,7 @@ export interface paths {
         put?: never;
         /**
          * Complete
-         * @description Finish a sign-in or a link with the code the provider sent back.
+         * @description Finish what was started, with the code the provider sent back.
          */
         post: operations["complete_api_auth_sso_complete_post"];
         delete?: never;
@@ -7157,6 +7199,10 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ReauthThroughProviderRequest */
+        ReauthThroughProviderRequest: {
+            act?: components["schemas"]["WayInAct"] | null;
+        };
         /** ReauthVerifyRequest */
         ReauthVerifyRequest: {
             /** Credential */
@@ -7509,11 +7555,12 @@ export interface components {
              * @default false
              */
             created: boolean;
+            done?: components["schemas"]["WayInActResponse"] | null;
             /**
              * Intent
              * @enum {string}
              */
-            intent: "sign_in" | "link";
+            intent: "sign_in" | "link" | "confirm";
             /** Provider */
             provider: string;
             /** Token */
@@ -7896,6 +7943,8 @@ export interface components {
             identities: components["schemas"]["LinkedIdentityInfo"][];
             /** Sso Provisioned */
             sso_provisioned: boolean;
+            /** Ways In */
+            ways_in: components["schemas"]["WayInInfo"][];
         };
         /**
          * VacationEntitlement
@@ -7965,6 +8014,95 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WayInAct
+         * @description What a person asks of one of the ways into their account.
+         */
+        WayInAct: {
+            /**
+             * Act
+             * @enum {string}
+             */
+            act: "remove" | "keep";
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "passkey" | "provider";
+        };
+        /** WayInActRequest */
+        WayInActRequest: {
+            /**
+             * Act
+             * @enum {string}
+             */
+            act: "remove" | "keep";
+            /** Credential */
+            credential: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "passkey" | "provider";
+        };
+        /**
+         * WayInActResponse
+         * @description What came of it.
+         */
+        WayInActResponse: {
+            act: components["schemas"]["WayInAct"];
+            /** Goes At */
+            goes_at: string | null;
+        };
+        /**
+         * WayInInfo
+         * @description A passkey or a linked identity, and what may be done about it. The web
+         *     app goes by this and works none of it out (`beats/domain/ways_in.py`).
+         */
+        WayInInfo: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Confirms */
+            confirms: boolean;
+            /** Goes At */
+            goes_at: string | null;
+            /** Goes Now With */
+            goes_now_with: components["schemas"]["WayInRef"][];
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "passkey" | "provider";
+            /** Name */
+            name: string | null;
+            /** Only */
+            only: boolean;
+            /** Provider Name */
+            provider_name: string | null;
+            /** Signs In */
+            signs_in: boolean;
+        };
+        /** WayInRef */
+        WayInRef: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "passkey" | "provider";
         };
         /** WebhookResponse */
         WebhookResponse: {
@@ -8158,13 +8296,11 @@ export interface operations {
             };
         };
     };
-    delete_credential_api_account_credentials__credential_id__delete: {
+    removing_moved_api_account_credentials__credential_id__delete: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                credential_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -8175,15 +8311,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
             };
         };
     };
@@ -8327,6 +8454,41 @@ export interface operations {
             };
         };
     };
+    reauth_through_provider_api_account_reauth_provider__provider_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReauthThroughProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SSOStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reauth_verify_api_account_reauth_verify_post: {
         parameters: {
             query?: never;
@@ -8413,34 +8575,21 @@ export interface operations {
             };
         };
     };
-    unlink_identity_api_account_sso__provider_id__delete: {
+    removing_moved_api_account_sso__provider_id__delete: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                provider_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -8462,6 +8611,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SSOStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_on_way_in_api_account_ways_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WayInActRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WayInActResponse"];
                 };
             };
             /** @description Validation Error */

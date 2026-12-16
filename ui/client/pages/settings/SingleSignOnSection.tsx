@@ -1,42 +1,49 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+	comeBackHere,
 	getSsoProviders,
-	type LinkedIdentity,
-	linkedSignInsQuery,
-	SignInAgainNote,
 	type SSOProvider,
 	useFreshSignIn,
+	useWayInActs,
+	type WayIn,
+	waysInQuery,
 } from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { cn } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
+import { canBeRemoved, GoesOn } from "./GoesOn";
 import { HEADING, HEADING_ICON, LEAD, LINKISH } from "./styles";
 
 interface Row {
 	id: string;
 	name: string;
-	linked: LinkedIdentity | null;
+	linked: WayIn | null;
 	/** False for an identity whose provider this instance no longer offers. */
 	offered: boolean;
 }
 
 /**
  * One row per provider this instance offers, plus any identity linked through
- * a provider it has since dropped — still listed, so it can be unlinked.
+ * a provider it has since dropped — still listed, so it can be removed.
  */
-function rows(providers: SSOProvider[], identities: LinkedIdentity[]): Row[] {
+function rows(providers: SSOProvider[], linked: WayIn[]): Row[] {
 	const offered: Row[] = providers.map((p) => ({
 		id: p.id,
 		name: p.name,
-		linked: identities.find((i) => i.provider === p.id) ?? null,
+		linked: linked.find((way) => way.id === p.id) ?? null,
 		offered: true,
 	}));
-	const dropped: Row[] = identities
-		.filter((i) => !providers.some((p) => p.id === i.provider))
-		.map((i) => ({ id: i.provider, name: i.provider_name, linked: i, offered: false }));
+	const dropped: Row[] = linked
+		.filter((way) => !providers.some((p) => p.id === way.id))
+		.map((way) => ({
+			id: way.id,
+			name: way.provider_name ?? way.id,
+			linked: way,
+			offered: false,
+		}));
 	return [...offered, ...dropped];
 }
 
@@ -44,11 +51,11 @@ export function SingleSignOnSection() {
 	const [providers, setProviders] = useState<SSOProvider[]>([]);
 	const [busy, setBusy] = useState<string | null>(null);
 	const fresh = useFreshSignIn(
-		"A linked account signs in to this one, so linking needs a recent sign-in. Use your passkey, then you go on to link it.",
+		"A linked account signs in to this one, so linking needs a recent sign-in. Confirm with what you already have, then link it.",
 	);
 
-	const cache = useQueryClient();
-	const { data: identities = [] } = useQuery({ ...linkedSignInsQuery(), staleTime: 0 });
+	const { data: ways = [] } = useQuery({ ...waysInQuery(), staleTime: 0 });
+	const { acting, remove, keep, actsDialog } = useWayInActs();
 
 	useEffect(() => {
 		getSsoProviders().then(setProviders);
@@ -61,7 +68,7 @@ export function SingleSignOnSection() {
 			// Leaves for the provider; `/auth/callback` brings the browser back
 			// here. Linking takes a recent sign-in (`useFreshSignIn`).
 			const left = await fresh.freshly(async () => {
-				await startSsoLink(row.id);
+				await comeBackHere(() => startSsoLink(row.id));
 				return true;
 			});
 			if (!left) setBusy(null);
@@ -71,21 +78,19 @@ export function SingleSignOnSection() {
 		}
 	};
 
-	const handleUnlink = async (row: Row) => {
-		setBusy(row.id);
-		try {
-			const { unlinkSsoIdentity } = await import("@/features/auth");
-			const { identities: left } = await unlinkSsoIdentity(row.id);
-			cache.setQueryData(linkedSignInsQuery().queryKey, left);
-			toast.success(`${row.name} unlinked`);
-		} catch (err) {
-			toast.error(describeError(err, "Failed to unlink"));
-		} finally {
-			setBusy(null);
-		}
+	// While one is being linked, the page is about to be left.
+	const handleUnlink = (row: Row, linked: WayIn) => {
+		if (busy === null)
+			remove(linked, ways, `${linked.name || row.name} will sign in here no more.`);
+	};
+	const handleKeep = (linked: WayIn) => {
+		if (busy === null) keep(linked);
 	};
 
-	const list = rows(providers, identities);
+	const list = rows(
+		providers,
+		ways.filter((way) => way.kind === "provider"),
+	);
 	if (list.length === 0) return null;
 
 	return (
@@ -106,25 +111,23 @@ export function SingleSignOnSection() {
 								<p className="text-[13px] font-bold text-foreground truncate">{row.name}</p>
 								{row.linked && (
 									<p className="text-[11.5px] text-muted-foreground truncate">
-										{row.linked.email || row.linked.name || "Linked"}
+										{row.linked.name || "Linked"}
 										{!row.offered && " · no longer offered here"}
 									</p>
 								)}
 							</div>
 							{row.linked ? (
-								<button
-									type="button"
-									onClick={() => handleUnlink(row)}
-									disabled={busy !== null}
-									className={cn(LINKISH, "text-muted-foreground hover:text-destructive-ink")}
-								>
-									{busy === row.id ? "Working..." : "Unlink"}
-								</button>
+								<LinkedActs
+									way={row.linked}
+									busy={busy !== null || acting !== null}
+									onKeep={handleKeep}
+									onUnlink={(linked) => handleUnlink(row, linked)}
+								/>
 							) : (
 								<button
 									type="button"
 									onClick={() => handleLink(row)}
-									disabled={busy !== null}
+									disabled={busy !== null || acting !== null}
 									className={LINKISH}
 								>
 									{busy === row.id ? "Opening..." : "Link"}
@@ -133,9 +136,39 @@ export function SingleSignOnSection() {
 						</li>
 					))}
 				</ul>
-				{fresh.providerOnly && <SignInAgainNote needs="Linking an account" act="link it" />}
 			</Panel>
 			{fresh.confirmDialog}
+			{actsDialog}
 		</section>
+	);
+}
+
+function LinkedActs({
+	way,
+	busy,
+	onKeep,
+	onUnlink,
+}: {
+	way: WayIn;
+	busy: boolean;
+	onKeep: (way: WayIn) => void;
+	onUnlink: (way: WayIn) => void;
+}) {
+	return (
+		<>
+			<GoesOn way={way} onKeep={() => onKeep(way)} busy={busy} />
+			{canBeRemoved(way) ? (
+				<button
+					type="button"
+					onClick={() => onUnlink(way)}
+					aria-disabled={busy}
+					className={cn(LINKISH, "text-muted-foreground hover:text-destructive-ink")}
+				>
+					Unlink
+				</button>
+			) : (
+				way.only && <span className="text-[11.5px] text-muted-foreground">Your only way in</span>
+			)}
+		</>
 	);
 }

@@ -7224,6 +7224,22 @@
         "title": "ReauthOptionsResponse",
         "type": "object"
       },
+      "ReauthThroughProviderRequest": {
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WayInAct"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ReauthThroughProviderRequest",
+        "type": "object"
+      },
       "ReauthVerifyRequest": {
         "properties": {
           "credential": {
@@ -7913,10 +7929,21 @@
             "title": "Created",
             "type": "boolean"
           },
+          "done": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WayInActResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "intent": {
             "enum": [
               "sign_in",
-              "link"
+              "link",
+              "confirm"
             ],
             "title": "Intent",
             "type": "string"
@@ -8859,12 +8886,20 @@
           "sso_provisioned": {
             "title": "Sso Provisioned",
             "type": "boolean"
+          },
+          "ways_in": {
+            "items": {
+              "$ref": "#/components/schemas/WayInInfo"
+            },
+            "title": "Ways In",
+            "type": "array"
           }
         },
         "required": [
           "email",
           "display_name",
           "identities",
+          "ways_in",
           "sso_provisioned"
         ],
         "title": "UserResponse",
@@ -9003,6 +9038,216 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WayInAct": {
+        "description": "What a person asks of one of the ways into their account.",
+        "properties": {
+          "act": {
+            "enum": [
+              "remove",
+              "keep"
+            ],
+            "title": "Act",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "passkey",
+              "provider"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "act",
+          "kind",
+          "id"
+        ],
+        "title": "WayInAct",
+        "type": "object"
+      },
+      "WayInActRequest": {
+        "properties": {
+          "act": {
+            "enum": [
+              "remove",
+              "keep"
+            ],
+            "title": "Act",
+            "type": "string"
+          },
+          "credential": {
+            "additionalProperties": true,
+            "title": "Credential",
+            "type": "object"
+          },
+          "id": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "passkey",
+              "provider"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "act",
+          "kind",
+          "id",
+          "credential"
+        ],
+        "title": "WayInActRequest",
+        "type": "object"
+      },
+      "WayInActResponse": {
+        "description": "What came of it.",
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/WayInAct"
+          },
+          "goes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goes At"
+          }
+        },
+        "required": [
+          "act",
+          "goes_at"
+        ],
+        "title": "WayInActResponse",
+        "type": "object"
+      },
+      "WayInInfo": {
+        "description": "A passkey or a linked identity, and what may be done about it. The web\napp goes by this and works none of it out (`beats/domain/ways_in.py`).",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "confirms": {
+            "title": "Confirms",
+            "type": "boolean"
+          },
+          "goes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goes At"
+          },
+          "goes_now_with": {
+            "items": {
+              "$ref": "#/components/schemas/WayInRef"
+            },
+            "title": "Goes Now With",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "passkey",
+              "provider"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "only": {
+            "title": "Only",
+            "type": "boolean"
+          },
+          "provider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Name"
+          },
+          "signs_in": {
+            "title": "Signs In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "provider_name",
+          "added_at",
+          "signs_in",
+          "confirms",
+          "only",
+          "goes_now_with",
+          "goes_at"
+        ],
+        "title": "WayInInfo",
+        "type": "object"
+      },
+      "WayInRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "passkey",
+              "provider"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "WayInRef",
         "type": "object"
       },
       "WebhookResponse": {
@@ -9321,35 +9566,14 @@
     },
     "/api/account/credentials/{credential_id}": {
       "delete": {
-        "description": "Delete a registered credential for the current user.\n\nThe only one is refused, unless an identity is linked through a provider\nthat is still configured: one that isn't signs nobody in.",
-        "operationId": "delete_credential_api_account_credentials__credential_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "credential_id",
-            "required": true,
-            "schema": {
-              "title": "Credential Id",
-              "type": "string"
-            }
-          }
-        ],
+        "description": "Where a way in was removed until 2026-12-16, with nothing but a session.\nIt takes the person confirming it's them now (`POST /api/account/ways-in`),\nwhich a web app from before then, still open in a tab, can't ask for.",
+        "operationId": "removing_moved_api_account_credentials__credential_id__delete",
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
-        "summary": "Delete Credential",
+        "summary": "Removing Moved",
         "tags": [
           "account"
         ]
@@ -9496,7 +9720,7 @@
     },
     "/api/account/reauth/options": {
       "post": {
-        "description": "Options for an assertion by one of the account's own passkeys. 409\nNO_PASSKEY for an account that has none.",
+        "description": "Options for an assertion by one of the account's own passkeys. 409\nNO_PASSKEY for an account that has none, which confirms through its provider.",
         "operationId": "reauth_options_api_account_reauth_options_post",
         "responses": {
           "200": {
@@ -9516,9 +9740,62 @@
         ]
       }
     },
+    "/api/account/reauth/provider/{provider_id}": {
+      "post": {
+        "description": "Begin confirming through a provider. Finished with the same session, by\nan identity the account has already. How hard the provider looks is its own\nmatter: one the browser is signed in to may ask for nothing.",
+        "operationId": "reauth_through_provider_api_account_reauth_provider__provider_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider_id",
+            "required": true,
+            "schema": {
+              "title": "Provider Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthThroughProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SSOStartResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reauth Through Provider",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/reauth/verify": {
       "post": {
-        "description": "Check the assertion and answer a session token for the same account\nand the same sign-in, signed in now; the token presented is revoked, as a\nrefresh revokes it. A failed check is 400 REAUTH_FAILED, never 401: the\nsession it was made in is still good.",
+        "description": "Check the assertion and answer a session token for the same account\nand the same sign-in, signed in now; the token presented is revoked, as a\nrefresh revokes it.",
         "operationId": "reauth_verify_api_account_reauth_verify_post",
         "requestBody": {
           "content": {
@@ -9624,42 +9901,14 @@
     },
     "/api/account/sso/{provider_id}": {
       "delete": {
-        "description": "Detach the identity linked through a provider.\n\nWorks for a provider that is no longer configured, too. Refused when it\nwould leave no passkey and no other identity at a configured provider \u2014\nno way back in.",
-        "operationId": "unlink_identity_api_account_sso__provider_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "provider_id",
-            "required": true,
-            "schema": {
-              "title": "Provider Id",
-              "type": "string"
-            }
-          }
-        ],
+        "description": "Where a way in was removed until 2026-12-16, with nothing but a session.\nIt takes the person confirming it's them now (`POST /api/account/ways-in`),\nwhich a web app from before then, still open in a tab, can't ask for.",
+        "operationId": "removing_moved_api_account_sso__provider_id__delete",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
-        "summary": "Unlink Identity",
+        "summary": "Removing Moved",
         "tags": [
           "account"
         ]
@@ -9703,6 +9952,48 @@
           }
         },
         "summary": "Start Link",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/ways-in": {
+      "post": {
+        "description": "Remove a way in, or keep one that is to go, signed for with a passkey.\n\nA removal signed for by one that was added before it is done at once. With\nany other it is done in seven days, and `goes_at` says when. 409 ONLY_WAY_IN\nwhere nothing else would be left.",
+        "operationId": "act_on_way_in_api_account_ways_in_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WayInActRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WayInActResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Act On Way In",
         "tags": [
           "account"
         ]
@@ -10446,7 +10737,7 @@
     },
     "/api/auth/sso/complete": {
       "post": {
-        "description": "Finish a sign-in or a link with the code the provider sent back.",
+        "description": "Finish what was started, with the code the provider sent back.",
         "operationId": "complete_api_auth_sso_complete_post",
         "requestBody": {
           "content": {

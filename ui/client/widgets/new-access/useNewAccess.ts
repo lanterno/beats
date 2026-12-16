@@ -8,6 +8,7 @@ import {
 	passkeysQuery,
 	readOwn,
 	readTold,
+	waysInQuery,
 	writeTold,
 } from "@/features/auth";
 import { type Access, addedAt, fromAssistant, fromLink, fromPasskey } from "./access";
@@ -16,7 +17,7 @@ const DAY = 24 * 60 * 60_000;
 /** How far back a browser with no memory of the account looks. */
 const RECENT = 14 * DAY;
 /** Once as the app opens; a tab left open for days reads again on coming back to it. */
-const SELDOM = { staleTime: DAY, refetchOnWindowFocus: true };
+export const SELDOM = { staleTime: DAY, refetchOnWindowFocus: true };
 
 const KINDS: AccessKind[] = ["assistant", "passkey", "link"];
 const byKind = <T>(of: (kind: AccessKind) => T): Record<AccessKind, T> => ({
@@ -34,13 +35,14 @@ type Connected = Record<AccessKind, Access[] | undefined>;
  */
 export function useNewAccess(account: string): {
 	added: Access[];
-	/** The passkey or linked sign-in that is the account's last, which the API won't remove. */
+	/** One of them that is the account's last way in, which the API won't remove. */
 	onlyWayIn: Access | null;
 	dismiss: () => void;
 } {
 	const { data: assistants } = useQuery({ ...assistantsQuery(), ...SELDOM });
 	const { data: passkeys } = useQuery({ ...passkeysQuery(), ...SELDOM });
 	const { data: links } = useQuery({ ...linkedSignInsQuery(), ...SELDOM });
+	const { data: ways } = useQuery({ ...waysInQuery(), ...SELDOM });
 	const connected = useMemo<Connected>(
 		() => ({
 			assistant: assistants?.map(fromAssistant),
@@ -79,11 +81,11 @@ export function useNewAccess(account: string): {
 		const known = told[kind];
 		return known ? (connected[kind] ?? []).filter((a) => !known.includes(a.id)) : [];
 	}).sort((a, b) => addedAt(b) - addedAt(a));
-	const { passkey, link } = connected;
-	const waysIn = passkey && link ? [...passkey, ...link].filter((a) => a.signsIn) : [];
+	const only = ways?.find((way) => way.only);
 	return {
 		added,
-		onlyWayIn: waysIn.length === 1 ? waysIn[0] : null,
+		onlyWayIn:
+			(only && added.find((a) => a.way?.kind === only.kind && a.way.id === only.id)) ?? null,
 		// Added to what is stored by now: another tab may have remembered one that
 		// this tab's list, up to a day old, does not have.
 		dismiss: () => {

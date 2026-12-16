@@ -5,6 +5,9 @@ import { formatDate } from "@/shared/lib";
 import { sessionAccountId } from "@/shared/session";
 import { Button, Panel } from "@/shared/ui";
 import type { Access } from "./access";
+import { Going } from "./Going";
+import { FLOATING } from "./styles";
+import { useGoing } from "./useGoing";
 import { useNewAccess } from "./useNewAccess";
 
 /**
@@ -13,6 +16,9 @@ import { useNewAccess } from "./useNewAccess";
  * who got hold of a session soon after its sign-in could leave any of the three
  * behind (docs/account-controls.md § Fresh sign-in), and the API sends no email
  * (docs/organisations.md, decision 11), so the app is where they hear of it.
+ *
+ * Before any of it, that a way in is to go: it can be kept only until it does, and
+ * the two would not fit a phone together.
  *
  * A passkey, a linked sign-in or a token made in this browser is not said in it.
  * An assistant that signed in is, though let in from here: it appears only once
@@ -37,7 +43,8 @@ const WORDS = {
  */
 function Notice({ account }: { account: string }) {
 	const { added, onlyWayIn, dismiss } = useNewAccess(account);
-	const open = added.length > 0;
+	const { going, hide } = useGoing();
+	const open = going.length > 0 || added.length > 0;
 	const several = added.length > 1;
 	const has = (kind: Access["kind"]) => added.some((a) => a.kind === kind);
 	return (
@@ -46,13 +53,9 @@ function Notice({ account }: { account: string }) {
 			data-open={open || undefined}
 			className="peer/notice fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md lg:left-[19rem] lg:right-auto lg:mx-0"
 		>
-			{open && (
-				<Panel
-					role="region"
-					aria-labelledby="new-access"
-					padding="px-5 py-4"
-					className="space-y-2.5 bg-[hsl(var(--popover))] font-body text-[13px] leading-normal text-foreground shadow-card ring-1 ring-border"
-				>
+			{going.length > 0 && <Going going={going} hide={hide} />}
+			{going.length === 0 && added.length > 0 && (
+				<Panel role="region" aria-labelledby="new-access" padding="px-5 py-4" className={FLOATING}>
 					<Title added={added} />
 					<ul className="max-h-32 space-y-1 overflow-y-auto">
 						{added.map((a) => (
@@ -62,7 +65,7 @@ function Notice({ account }: { account: string }) {
 						))}
 					</ul>
 					<p className="text-[12.5px] text-muted-foreground">
-						{onlyWayIn && added.includes(onlyWayIn) ? (
+						{onlyWayIn ? (
 							<>
 								{has("assistant") && "If an assistant wasn't you, revoke it. "}
 								<OnlyWayIn what={WORDS[onlyWayIn.kind].one} />
@@ -97,14 +100,14 @@ function Notice({ account }: { account: string }) {
 
 /**
  * Where what is new is the account's one way in, the usual advice would lock
- * the person out: whoever added it took theirs away. Only a sign-in from the last
- * ten minutes can still add another, so the rest is for a person to undo.
+ * the person out: whoever added it took theirs away. Nor would adding another
+ * help, which is newer and so can be removed with this one. It is for a person to
+ * undo.
  */
 function OnlyWayIn({ what }: { what: string }) {
 	return (
 		<>
-			If the {what} wasn't you, don't sign out: it is the only way into your account now. Add a
-			passkey of your own and then remove it. If you can't, write to{" "}
+			If the {what} wasn't you, don't sign out: it is the only way into your account now. Write to{" "}
 			<a
 				href={`mailto:${CONTACT_EMAIL}`}
 				className="whitespace-nowrap font-bold text-accent-ink hover:underline"

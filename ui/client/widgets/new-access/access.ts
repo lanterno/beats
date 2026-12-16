@@ -2,12 +2,7 @@
  * The three things that can be let into an account, in the one shape the notice
  * reads: each says "{what} {name} {how} on {date}."
  */
-import {
-	type AccessKind,
-	type CredentialInfo,
-	type LinkedIdentity,
-	signsIn,
-} from "@/features/auth";
+import type { AccessKind, CredentialInfo, LinkedIdentity, WayIn } from "@/features/auth";
 import type { ApiMcpToken } from "@/shared/api";
 import { parseUtcIso } from "@/shared/lib";
 
@@ -20,8 +15,8 @@ export interface Access {
 	/** Chosen by whoever added it, or by the provider: text to show, and nothing to rely on. */
 	name: string | null;
 	how: string;
-	/** Whether the person could get in by it, were it the last: an assistant is no such way. */
-	signsIn: boolean;
+	/** Which way into the account it is. An assistant is none. */
+	way?: Pick<WayIn, "kind" | "id">;
 }
 
 export const addedAt = (access: Access) => parseUtcIso(access.at).getTime();
@@ -41,7 +36,6 @@ export function fromAssistant(a: ApiMcpToken): Access {
 		what: "Assistant",
 		name: a.name,
 		how,
-		signsIn: false,
 	};
 }
 
@@ -58,7 +52,7 @@ export function fromPasskey(p: CredentialInfo): Access {
 		what,
 		name: p.device_name,
 		how: "was added",
-		signsIn: true,
+		way: { kind: "passkey", id: p.id },
 	};
 }
 
@@ -75,6 +69,6 @@ export function fromLink(i: LinkedIdentity): Access {
 		what: `${i.provider_name} sign-in`,
 		name: i.email || i.name,
 		how: "was linked",
-		signsIn: signsIn(i),
+		way: { kind: "provider", id: i.provider },
 	};
 }

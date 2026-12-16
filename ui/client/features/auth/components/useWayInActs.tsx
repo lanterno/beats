@@ -1,0 +1,102 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { ApiError, describeError } from "@/shared/api";
+import { formatDate } from "@/shared/lib";
+import { actOnWayIn, type WayIn, type WayInAct, type WayInActed } from "../api/authApi";
+import { waysInChanged } from "../api/queries";
+import { passkeyGaveUp } from "../lib/freshSignIn";
+import { type Confirmation, useConfirmYou } from "./useConfirmYou";
+
+/** "the Mac passkey", "your Google sign-in". */
+export function nameOf(way: WayIn): string {
+	if (way.kind === "provider") return `your ${way.provider_name ?? way.id} sign-in`;
+	return way.name ? `the ${way.name} passkey` : "the passkey with no name";
+}
+
+/** What the person is told once it is done, here or on the way back from a provider. */
+export function saidOf({ act, goes_at }: WayInActed): string {
+	if (act.act === "keep") return "It stays, and signs you in as before.";
+	if (goes_at) return `It goes on ${formatDate(goes_at)}. You can keep it until then.`;
+	return "Removed. A sign-in made with it lasts until you sign out everywhere.";
+}
+
+/**
+ * When it would go, said before it is asked for: what they confirm with decides,
+ * by the API's reading of it (docs/account-controls.md § The ways into an account).
+ */
+export function whenItGoes(way: WayIn, all: readonly WayIn[]): string {
+	const confirming = all.filter((w) => w.confirms);
+	const atOnce = confirming.filter((w) =>
+		way.goes_now_with.some((other) => other.kind === w.kind && other.id === w.id),
+	);
+	if (atOnce.length === 0) {
+		const until = way.signs_in ? "It signs you in until then, and you" : "You";
+		return `Nothing on your account has been there longer, so it goes in seven days. ${until} can still keep it.`;
+	}
+	if (atOnce.length === confirming.length) {
+		return "It goes at once, whichever you confirm with, and can't be brought back.";
+	}
+	const names = atOnce.map((w) => (w.id === way.id ? "this one itself" : nameOf(w))).join(" or ");
+	const otherwise = way.goes_at
+		? `it still goes on ${formatDate(way.goes_at)}`
+		: "it goes in seven days, and you can keep it until then";
+	return `Confirm with ${names} and it goes at once. With any other ${otherwise}.`;
+}
+
+/**
+ * Removing a way in and keeping one that is to go, each signed for there and then
+ * however recent the sign-in is. `acting` is the one being asked about; a button
+ * says so with `aria-disabled`, since one that is disabled loses the focus that
+ * the dialog gives back. Nothing is asked twice all the same.
+ */
+export function useWayInActs() {
+	const cache = useQueryClient();
+	const { confirmYou, confirmYouDialog } = useConfirmYou();
+	const [acting, setActing] = useState<string | null>(null);
+	const busy = useRef(false);
+
+	const act = async (way: WayIn, what: WayInAct["act"], confirmation: Confirmation) => {
+		if (busy.current) return;
+		busy.current = true;
+		const wanted = { act: what, kind: way.kind, id: way.id };
+		setActing(way.id);
+		try {
+			if (!(await confirmYou({ ...confirmation, act: wanted }))) return;
+			toast.success(saidOf(await actOnWayIn(wanted)));
+			await waysInChanged(cache);
+		} catch (error) {
+			toast.error(
+				passkeyGaveUp(error)
+					? "Confirming with your passkey was cancelled or timed out."
+					: describeError(error, "That did not work. Try again."),
+			);
+			// Refused, what is on screen is likely out of date.
+			if (error instanceof ApiError) await waysInChanged(cache);
+		} finally {
+			busy.current = false;
+			setActing(null);
+		}
+	};
+
+	return {
+		acting,
+		/** `detail` is what removing it means, beside when it goes. */
+		remove: (way: WayIn, all: readonly WayIn[], detail: string) =>
+			act(way, "remove", {
+				title: `Remove ${nameOf(way)}?`,
+				detail,
+				when: whenItGoes(way, all),
+				verb: "Remove with",
+				tone: "danger",
+			}),
+		keep: (way: WayIn) =>
+			act(way, "keep", {
+				title: `Keep ${nameOf(way)}?`,
+				detail:
+					"Confirm with it, or with one you have had for longer, and it stays as it was before somebody asked to remove it.",
+				verb: "Keep it with",
+			}),
+		actsDialog: confirmYouDialog,
+	};
+}

@@ -9,10 +9,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { get, post, listCredentials, reauthenticate } = vi.hoisted(() => ({
+const { get, post, startSsoConfirm, reauthenticate } = vi.hoisted(() => ({
 	get: vi.fn(),
 	post: vi.fn(),
-	listCredentials: vi.fn(),
+	startSsoConfirm: vi.fn(),
 	reauthenticate: vi.fn(),
 }));
 vi.mock("@/shared/api", async () => {
@@ -23,7 +23,7 @@ vi.mock("@/features/auth/api/authApi", async () => {
 	const actual = await vi.importActual<typeof import("@/features/auth/api/authApi")>(
 		"@/features/auth/api/authApi",
 	);
-	return { ...actual, listCredentials, reauthenticate };
+	return { ...actual, startSsoConfirm, reauthenticate };
 });
 
 import { ApiError } from "@/shared/api";
@@ -52,6 +52,7 @@ const replace = vi.fn();
 let inFront: boolean;
 let check: () => object;
 let approve: () => object;
+let confirmsWith: "passkey" | "provider";
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -64,11 +65,15 @@ beforeEach(() => {
 	vi.spyOn(document, "hasFocus").mockImplementation(() => inFront);
 	check = () => checked();
 	approve = () => ({ redirect_to: BACK });
-	listCredentials.mockResolvedValue([{ id: "c1", device_name: "Mac", created_at: "" }]);
-	get.mockResolvedValue([
-		{ id: "a", name: "Acme", archived: false },
-		{ id: "b", name: "Beta", archived: false },
-	]);
+	confirmsWith = "passkey";
+	get.mockImplementation(async (path: string) =>
+		path === "/api/account/me"
+			? { ways_in: [{ kind: confirmsWith, id: "w1", provider_name: "Google", confirms: true }] }
+			: [
+					{ id: "a", name: "Acme", archived: false },
+					{ id: "b", name: "Beta", archived: false },
+				],
+	);
 	post.mockImplementation(async (path: string) => {
 		if (path === CHECK) return check();
 		if (path === APPROVE) return approve();
@@ -149,6 +154,31 @@ describe("connecting", () => {
 		expect(pill("Leave notes")).toHaveAttribute("aria-pressed", "false");
 		expect(screen.queryByRole("button", { name: "Start and stop my timer" })).toBeNull();
 		expect(screen.queryByRole("button", { name: "Ask to change my hours" })).toBeNull();
+	});
+
+	it("has them still when the person is back from confirming at their provider", async () => {
+		confirmsWith = "provider";
+		approve = () => {
+			throw new ApiError(403, "Sign in again.", "REAUTH_REQUIRED");
+		};
+		const page = open();
+		await connect();
+		fireEvent.click(pill("Leave notes"));
+		fireEvent.click(pill("30 days"));
+		fireEvent.click(pill("Connect"));
+		const dialog = within(await screen.findByRole("dialog"));
+		fireEvent.click(dialog.getByRole("button", { name: "Use Google" }));
+		await waitFor(() => expect(startSsoConfirm).toHaveBeenCalledWith("w1", undefined));
+
+		page.unmount();
+		approve = () => ({ redirect_to: BACK });
+		open();
+		fireEvent.click(await connect());
+		await waitFor(() => expect(replace).toHaveBeenCalledWith(BACK));
+		expect(sentTo(APPROVE)[1]).toMatchObject({
+			scopes: ["read", "write:notes"],
+			lifetime_days: 30,
+		});
 	});
 
 	it("keeps the choices through a fresh sign-in", async () => {

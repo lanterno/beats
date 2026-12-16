@@ -14,6 +14,9 @@ vi.mock("react-router", async () => {
 	return { ...actual, useNavigate: () => navigate };
 });
 
+const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: toastSuccess } }));
+
 vi.mock("@/features/auth", async () => {
 	const actual = await vi.importActual<typeof import("@/features/auth")>("@/features/auth");
 	return {
@@ -27,6 +30,7 @@ vi.mock("@/features/auth", async () => {
 });
 
 import { completeSso, getCurrentUser, setSessionToken } from "@/features/auth";
+import { rememberReturnTo } from "@/shared/lib";
 import { provideSession } from "@/shared/session";
 import SsoCallback from "./SsoCallback";
 
@@ -41,7 +45,21 @@ function arriveWith(query: string) {
 	);
 }
 
-beforeEach(() => sessionStorage.clear());
+function provideToken(token: string | null) {
+	provideSession({
+		getToken: () => token,
+		getUserKey: () => null,
+		subscribe: () => () => {},
+		clear: () => {},
+		signOut: async () => {},
+	});
+}
+const signIn = () => provideToken(`h.${btoa(JSON.stringify({ sub: "ann" }))}.s`);
+
+beforeEach(() => {
+	sessionStorage.clear();
+	provideToken(null);
+});
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
@@ -80,16 +98,42 @@ describe("SsoCallback", () => {
 	});
 
 	it.each([
+		["with the sign-in renewed", { token: "renewed" }, "Carry on where you were"],
+		[
+			"with what they confirmed done",
+			{
+				token: null,
+				done: {
+					act: { act: "remove", kind: "passkey", id: "p1" },
+					goes_at: "2026-12-23T12:00:00Z",
+				},
+			},
+			"It goes on Dec 23, 2026",
+		],
+	] as const)("takes who confirmed it's them back to their page, %s", async (_, answer, said) => {
+		sessionStorage.setItem(STATE_KEY, "s1");
+		rememberReturnTo("/settings?tab=security");
+		vi.mocked(completeSso).mockResolvedValue({
+			intent: "confirm",
+			provider: "google",
+			created: false,
+			...answer,
+		});
+		arriveWith("code=c1&state=s1");
+
+		await vi.waitFor(() =>
+			expect(navigate).toHaveBeenCalledWith("/settings?tab=security", { replace: true }),
+		);
+		expect(toastSuccess).toHaveBeenCalledWith(expect.stringContaining(said));
+		// Only a token the API gave replaces the one in hand.
+		expect(vi.mocked(setSessionToken).mock.calls).toEqual(answer.token ? [["renewed"]] : []);
+	});
+
+	it.each([
 		["a link it finished", { intent: "link", token: null, created: false }],
 		["the one an account was made with", { intent: "sign_in", token: "s", created: true }],
 	] as const)("remembers %s as the person's own", async (_, answer) => {
-		provideSession({
-			getToken: () => `h.${btoa(JSON.stringify({ sub: "ann" }))}.s`,
-			getUserKey: () => null,
-			subscribe: () => () => {},
-			clear: () => {},
-			signOut: async () => {},
-		});
+		signIn();
 		const told = "beats:linked-sign-ins-told:v1:ann";
 		localStorage.setItem(told, "[]");
 		const at = "2026-12-15T15:56:21.410903+00:00";
@@ -98,6 +142,7 @@ describe("SsoCallback", () => {
 			email: "a@x.com",
 			display_name: "A",
 			sso_provisioned: false,
+			ways_in: [],
 			identities: [
 				{ ...identity, provider: "microsoft", linked_at: "2026-01-01T00:00:00+00:00" },
 				{ ...identity, provider: "google", linked_at: at },
@@ -130,6 +175,16 @@ describe("SsoCallback", () => {
 		arriveWith("error=access_denied&state=s1");
 		expect(await screen.findByText(/cancelled/i)).toBeTruthy();
 		expect(completeSso).not.toHaveBeenCalled();
+	});
+
+	it("leads somebody signed in back to the page they left, when it fails", async () => {
+		// An assistant's request is in that page's address, and nothing else leads to it.
+		signIn();
+		rememberReturnTo("/connect-assistant?client_id=x");
+		sessionStorage.setItem(STATE_KEY, "s1");
+		arriveWith("error=access_denied&state=s1");
+		const back = await screen.findByRole("link", { name: "Back to where you were" });
+		expect(back).toHaveAttribute("href", "/connect-assistant?client_id=x");
 	});
 
 	it("shows the API's reason when it refuses", async () => {

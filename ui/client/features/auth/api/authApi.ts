@@ -29,8 +29,47 @@ export interface UserInfo {
 	email: string;
 	display_name: string | null;
 	identities: LinkedIdentity[];
+	/** Every passkey and linked identity, the oldest first. */
+	ways_in: WayIn[];
 	/** True when a sign-in through a provider created this account. */
 	sso_provisioned: boolean;
+}
+
+/**
+ * A passkey or a linked identity, and what may be done about it: the API's
+ * reading, which nothing here works out again (docs/account-controls.md § The
+ * ways into an account).
+ */
+export interface WayIn {
+	kind: "passkey" | "provider";
+	/** The passkey's id, or the provider's. */
+	id: string;
+	/** What the passkey is called, or the address or name at the provider. */
+	name: string | null;
+	/** A linked identity's: what its provider is called. */
+	provider_name: string | null;
+	added_at: string;
+	signs_in: boolean;
+	/** Whether the person can show it's them with it. */
+	confirms: boolean;
+	/** Nothing else would be left without it, so it stays. */
+	only: boolean;
+	/** What the account has to remove it with at once: the others take seven days. */
+	goes_now_with: Pick<WayIn, "kind" | "id">[];
+	/** When it goes, if that has been asked for. */
+	goes_at: string | null;
+}
+
+export interface WayInAct {
+	act: "remove" | "keep";
+	kind: WayIn["kind"];
+	id: string;
+}
+
+/** What came of one: `goes_at` is for a removal that waits. */
+export interface WayInActed {
+	act: WayInAct;
+	goes_at: string | null;
 }
 
 // Single sign-on (OpenID Connect)
@@ -48,12 +87,7 @@ export interface LinkedIdentity {
 	name: string | null;
 	email: string | null;
 	linked_at: string;
-	/** False once its provider is no longer offered; an older API leaves it out. */
-	signs_in?: boolean;
 }
-
-/** Whether it is a way into the account, which is what the API lets a last passkey go by. */
-export const signsIn = (identity: LinkedIdentity) => identity.signs_in !== false;
 
 export interface SSOStart {
 	/** Where to send the browser. */
@@ -63,10 +97,12 @@ export interface SSOStart {
 }
 
 export interface SSOComplete {
-	intent: "sign_in" | "link";
+	intent: "sign_in" | "link" | "confirm";
 	provider: string;
-	/** A session token, for a sign-in; null for a link. */
+	/** A session token, for a sign-in and for one a confirmation renewed. */
 	token: string | null;
+	/** What was done, where the confirmation was for something. */
+	done?: WayInActed | null;
 	created: boolean;
 }
 
@@ -149,6 +185,19 @@ export async function startSsoLink(providerId: string): Promise<void> {
 }
 
 /**
+ * Leave for the provider to show it's the person: for `act`, which the API does
+ * as they come back, or else to renew the sign-in.
+ */
+export async function startSsoConfirm(providerId: string, act?: WayInAct): Promise<void> {
+	const { post } = await import("@/shared/api");
+	goToProvider(
+		await post<SSOStart>(`/api/account/reauth/provider/${encodeURIComponent(providerId)}`, {
+			act: act ?? null,
+		}),
+	);
+}
+
+/**
  * Whether `state` is the one this tab sent. Read once: the stored value is
  * removed either way, so a callback can't be replayed into this check.
  */
@@ -162,12 +211,6 @@ export function takeSsoState(state: string): boolean {
 export async function completeSso(code: string, state: string): Promise<SSOComplete> {
 	const { post } = await import("@/shared/api");
 	return post<SSOComplete>("/api/auth/sso/complete", { code, state });
-}
-
-/** Detach the identity linked through a provider. */
-export async function unlinkSsoIdentity(providerId: string): Promise<UserInfo> {
-	const { del } = await import("@/shared/api");
-	return del<UserInfo>(`/api/account/sso/${encodeURIComponent(providerId)}`);
 }
 
 export async function logout(): Promise<void> {
@@ -188,27 +231,36 @@ export async function refreshToken(): Promise<string | null> {
 	return data.token;
 }
 
-/**
- * Show again, with one of the account's own passkeys, that the person at the
- * keyboard holds the account: what a route answering 403 REAUTH_REQUIRED asks
- * for (docs/account-controls.md § Fresh sign-in). The API answers a token for the
- * same sign-in, signed in now, and revokes the one presented, so the new one
- * replaces it here as a refresh's does.
- *
- * An account that signs in only through single sign-on has no passkey to ask:
- * the options answer 409 NO_PASSKEY, and that person signs in again through
- * their provider instead. A passkey that fails is 400 REAUTH_FAILED, never a
- * 401, so the session in hand survives it.
- */
-export async function reauthenticate(): Promise<void> {
+/** One of the account's own passkeys, asked to sign. */
+async function askPasskey(): Promise<unknown> {
 	const [{ startAuthentication }, { post }] = await Promise.all([
 		import("@simplewebauthn/browser"),
 		import("@/shared/api"),
 	]);
 	const { options } = await post<LoginOptions>("/api/account/reauth/options");
-	const credential = await startAuthentication({ optionsJSON: options });
+	return startAuthentication({ optionsJSON: options });
+}
+
+/**
+ * Show again, with a passkey, that the person at the keyboard holds the
+ * account: what a route answering 403 REAUTH_REQUIRED asks for
+ * (docs/account-controls.md § Fresh sign-in). The API answers a token for the
+ * same sign-in, signed in now, and revokes the one presented, so the new one
+ * replaces it here as a refresh's does. A passkey that fails is 400
+ * REAUTH_FAILED, never a 401, so the session in hand survives it.
+ */
+export async function reauthenticate(): Promise<void> {
+	const credential = await askPasskey();
+	const { post } = await import("@/shared/api");
 	const { token } = await post<VerifyResponse>("/api/account/reauth/verify", { credential });
 	setSessionToken(token);
+}
+
+/** Remove a way in, or keep one that is to go, signed for with a passkey. */
+export async function actOnWayIn(act: WayInAct): Promise<WayInActed> {
+	const credential = await askPasskey();
+	const { post } = await import("@/shared/api");
+	return post<WayInActed>("/api/account/ways-in", { ...act, credential });
 }
 
 /**
@@ -275,11 +327,6 @@ export async function addPasskey(): Promise<string> {
 		device_name: deviceName(),
 	});
 	return credential.id;
-}
-
-export async function deleteCredential(credentialId: string): Promise<void> {
-	const { del } = await import("@/shared/api");
-	await del(`/api/account/credentials/${encodeURIComponent(credentialId)}`);
 }
 
 export async function getCurrentUser(): Promise<UserInfo> {

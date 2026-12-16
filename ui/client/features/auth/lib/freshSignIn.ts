@@ -12,6 +12,11 @@ export function needsFreshSignIn(error: unknown): boolean {
 	return error instanceof ApiError && error.statusCode === 403 && error.code === "REAUTH_REQUIRED";
 }
 
+/** Whether the person closed the browser's passkey question, or let it time out. */
+export function passkeyGaveUp(error: unknown): boolean {
+	return error instanceof Error && error.name === "NotAllowedError";
+}
+
 /**
  * Run `call`; when the API asks for a recent sign-in, run `stepUp` and, if it
  * renewed the session, `call` once more. Once: a second refusal is thrown, not

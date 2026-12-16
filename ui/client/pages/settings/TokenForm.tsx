@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AccessChoices, useAccessChoices } from "@/features/assistant-access";
-import { rememberOwn, SignInAgainNote, useFreshSignIn } from "@/features/auth";
+import { rememberOwn, useFreshSignIn } from "@/features/auth";
 import { ApiError, type ApiMcpTokenCreated, describeError } from "@/shared/api";
 import { config, isLoopbackUrl, publicApiBase } from "@/shared/config";
 import { browserTimeZone, cn, formatDateOnly } from "@/shared/lib";
@@ -19,9 +19,8 @@ import { FIELD, LABEL, LEAD } from "./styles";
  * making, beside the two ways to use it; `made` is the one on show.
  *
  * Making one needs a sign-in from the last ten minutes. An older session is
- * asked to confirm it's the person, with a passkey, and the token is made
- * straight after; an account with no passkey signs in again through its
- * provider, which is all this form can tell it.
+ * asked to confirm it's the person, and with a passkey the token is made straight
+ * after. Through a provider the browser leaves, and the form starts over.
  */
 export function TokenForm({
 	made,
@@ -38,8 +37,8 @@ export function TokenForm({
 	const [name, setName] = useState("");
 	const [creating, setCreating] = useState(false);
 	const choices = useAccessChoices();
-	const { freshly, providerOnly, setProviderOnly, confirmDialog } = useFreshSignIn(
-		"An assistant token can read your hours, so making one needs a recent sign-in. Use your passkey, and the token is made straight after.",
+	const { freshly, confirmDialog } = useFreshSignIn(
+		"An assistant token can read your hours, so making one needs a recent sign-in.",
 	);
 	const ready = name.trim() !== "" && !creating && choices.access !== null;
 
@@ -54,7 +53,6 @@ export function TokenForm({
 			setMade(created);
 			setName("");
 			choices.reset();
-			setProviderOnly(false);
 			await onAnswered();
 		} catch (error) {
 			toast.error(describeError(error, "Failed to make a token"));
@@ -90,7 +88,6 @@ export function TokenForm({
 				</Button>
 			</div>
 			<AccessChoices choices={choices} />
-			{providerOnly && <SignInAgainNote needs="Making a token" act="make the token" />}
 			{confirmDialog}
 		</div>
 	);

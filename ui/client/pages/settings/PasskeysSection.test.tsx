@@ -3,31 +3,41 @@
  * read "no passkeys" as "still loading" and said Loading... forever.
  *
  * Removing a passkey once took one click on the row's button, with no question asked.
- * It cannot be undone, and report links survive it, so it now asks first.
+ * It cannot be undone, and report links survive it, so it asks first, and another way
+ * in signs for it.
  *
  * Adding one was impossible until #376: the only registration call was the sign-up,
  * which 409s for an email that already has a passkey. So the section's Remove button
  * never appeared on an ordinary account, and losing the one passkey locked it out.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listCredentials, deleteCredential, addPasskey, reauthenticate, get } = vi.hoisted(() => ({
-	listCredentials: vi.fn(),
-	deleteCredential: vi.fn(),
-	addPasskey: vi.fn(),
-	reauthenticate: vi.fn(),
-	get: vi.fn(),
-}));
+const { listCredentials, actOnWayIn, startSsoConfirm, addPasskey, reauthenticate, get } =
+	vi.hoisted(() => ({
+		listCredentials: vi.fn(),
+		actOnWayIn: vi.fn(),
+		startSsoConfirm: vi.fn(),
+		addPasskey: vi.fn(),
+		reauthenticate: vi.fn(),
+		get: vi.fn(),
+	}));
 
 vi.mock("@/features/auth/api/authApi", async () => {
 	const actual = await vi.importActual<typeof import("@/features/auth/api/authApi")>(
 		"@/features/auth/api/authApi",
 	);
-	return { ...actual, listCredentials, deleteCredential, addPasskey, reauthenticate };
+	return {
+		...actual,
+		listCredentials,
+		actOnWayIn,
+		startSsoConfirm,
+		addPasskey,
+		reauthenticate,
+	};
 });
 const { toastError, toastSuccess } = vi.hoisted(() => ({
 	toastError: vi.fn(),
@@ -39,7 +49,9 @@ vi.mock("@/shared/api", async () => {
 	return { ...actual, get };
 });
 
+import type { WayIn } from "@/features/auth";
 import { ApiError } from "@/shared/api";
+import { takeReturnTo } from "@/shared/lib";
 import { provideSession } from "@/shared/session";
 import { NewAccessNotice } from "@/widgets/new-access";
 import { PasskeysSection } from "./PasskeysSection";
@@ -56,7 +68,8 @@ const reauthRequired = () =>
 	new ApiError(403, "Sign in again to add a passkey.", "REAUTH_REQUIRED");
 
 let queryClient: QueryClient;
-let links: object[];
+/** The account's passkeys and its linked identities, as `/me` answers them. */
+let ways: WayIn[];
 
 function wrapper({ children }: { children: ReactNode }) {
 	return (
@@ -66,9 +79,34 @@ function wrapper({ children }: { children: ReactNode }) {
 	);
 }
 
-const MAC = { id: "c1", device_name: "Mac", created_at: "2026-01-02T12:00:00Z" };
-const IPHONE = { id: "c2", device_name: "iPhone", created_at: "2026-03-04T12:00:00Z" };
-const KEY = { id: "c3", device_name: null, created_at: "2026-05-06T12:00:00Z" };
+const passkey = (id: string, name: string | null, added_at: string): WayIn => ({
+	kind: "passkey",
+	id,
+	name,
+	provider_name: null,
+	added_at,
+	signs_in: true,
+	confirms: true,
+	only: false,
+	goes_now_with: [],
+	goes_at: null,
+});
+const MAC = passkey("c1", "Mac", "2026-01-02T12:00:00Z");
+const IPHONE = passkey("c2", "iPhone", "2026-03-04T12:00:00Z");
+const KEY = passkey("c3", null, "2026-05-06T12:00:00Z");
+const GOOGLE: WayIn = {
+	...passkey("google", "ann@gmail.com", "2026-02-01T12:00:00Z"),
+	kind: "provider",
+	provider_name: "Google",
+};
+const credential = (way: WayIn) => ({
+	id: way.id,
+	device_name: way.name,
+	created_at: way.added_at,
+});
+/** Answers `/me`, with no client to have report links. */
+const me = async (path: string) =>
+	path === "/api/account/me" ? { identities: [], ways_in: ways } : [];
 
 function apiClient(id: string, archived: boolean) {
 	return {
@@ -109,7 +147,7 @@ function withReportLinks(links: (path: string) => unknown = (path) => LINKS[path
 	get.mockImplementation(async (path: string) => {
 		if (path === "/api/clients/?archived=false") return [apiClient("studio", false)];
 		if (path === "/api/clients/?archived=true") return [apiClient("bakery", true)];
-		return links(path);
+		return path === "/api/account/me" ? me(path) : links(path);
 	});
 }
 
@@ -118,8 +156,8 @@ async function openRemoval(name: string) {
 	await screen.findByText(name);
 	// Remove only once the client lists are in, as they are in the app (the sidebar reads them).
 	await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-	const row = screen.getByText(name).parentElement as HTMLElement;
-	fireEvent.click(row.querySelector('button[title="Remove passkey"]') as HTMLElement);
+	const row = screen.getByText(name).closest("li") as HTMLElement;
+	fireEvent.click(within(row).getByTitle("Remove passkey"));
 	return screen.findByRole("dialog");
 }
 
@@ -128,11 +166,15 @@ beforeEach(() => {
 	queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
-	links = [];
-	get.mockImplementation(async (path: string) =>
-		path === "/api/account/me" ? { identities: links } : [],
+	ways = [];
+	get.mockImplementation(me);
+	listCredentials.mockImplementation(async () =>
+		ways.filter((way) => way.kind === "passkey").map(credential),
 	);
-	deleteCredential.mockResolvedValue(undefined);
+	actOnWayIn.mockImplementation(async (act: { id: string }) => {
+		ways = ways.filter((way) => way.id !== act.id);
+		return { act, goes_at: null };
+	});
 	addPasskey.mockResolvedValue("c9");
 	localStorage.clear();
 	provideSession(signedInAs("ann"));
@@ -142,7 +184,7 @@ afterEach(cleanup);
 
 describe("PasskeysSection", () => {
 	it("says Loading... until the list answers", () => {
-		listCredentials.mockReturnValue(new Promise(() => {}));
+		get.mockReturnValue(new Promise(() => {}));
 
 		render(<PasskeysSection />, { wrapper });
 
@@ -150,7 +192,7 @@ describe("PasskeysSection", () => {
 	});
 
 	it("says an account with no passkeys has none", async () => {
-		listCredentials.mockResolvedValue([]);
+		ways = [];
 
 		render(<PasskeysSection />, { wrapper });
 
@@ -159,7 +201,7 @@ describe("PasskeysSection", () => {
 	});
 
 	it("lists the passkeys an account has", async () => {
-		listCredentials.mockResolvedValue([MAC]);
+		ways = [MAC];
 
 		render(<PasskeysSection />, { wrapper });
 
@@ -167,75 +209,124 @@ describe("PasskeysSection", () => {
 		expect(screen.queryByText("Loading...")).toBeNull();
 	});
 
-	it("asks before removing a passkey, and Keep it removes nothing", async () => {
-		listCredentials.mockResolvedValue([MAC, IPHONE, KEY]);
+	it("asks before removing a passkey, and Cancel removes nothing", async () => {
+		ways = [MAC, IPHONE, KEY];
 
 		const dialog = await openRemoval("Mac");
 
 		expect(dialog).toHaveAccessibleName("Remove the Mac passkey?");
-		expect(dialog).toHaveTextContent("stops signing you in on every device that holds it");
-		expect(deleteCredential).not.toHaveBeenCalled();
+		expect(dialog).toHaveTextContent("it stops signing you in on every device that holds it");
+		expect(actOnWayIn).not.toHaveBeenCalled();
 
-		fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(deleteCredential).not.toHaveBeenCalled();
+		expect(actOnWayIn).not.toHaveBeenCalled();
 	});
 
-	it("removes the passkey once the question is answered", async () => {
-		listCredentials.mockResolvedValue([MAC, IPHONE, KEY]);
+	it("removes the passkey once another has signed for it", async () => {
+		ways = [MAC, IPHONE, KEY];
 
 		await openRemoval("iPhone");
-		fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove with my passkey" }));
 
-		await waitFor(() => expect(deleteCredential).toHaveBeenCalledWith("c2"));
 		await waitFor(() => expect(screen.queryByText("iPhone")).toBeNull());
+		expect(actOnWayIn).toHaveBeenCalledWith({ act: "remove", kind: "passkey", id: "c2" });
 		expect(screen.getByText("Mac")).toBeTruthy();
+	});
+
+	it.each([
+		["nothing", [], "been there longer, so it goes in seven days"],
+		["the older one", [MAC], "Confirm with the Mac passkey and it goes at once. With any other"],
+		// Two that are both long there count as equally old, itself among them.
+		["itself too", [MAC, IPHONE], "the Mac passkey or this one itself and it goes at once"],
+		["anything", [MAC, IPHONE, KEY], "It goes at once, whichever you confirm with"],
+	])("says beforehand when it would go, where %s removes it at once", async (_, by, said) => {
+		ways = [MAC, { ...IPHONE, goes_now_with: by }, KEY];
+		expect(await openRemoval("iPhone")).toHaveTextContent(said);
+	});
+
+	it("gives the focus back to the button when the question is put away", async () => {
+		ways = [MAC, IPHONE];
+		render(<PasskeysSection />, { wrapper });
+		const row = (await screen.findByText("iPhone")).closest("li") as HTMLElement;
+		const button = within(row).getByTitle("Remove passkey");
+		button.focus();
+		fireEvent.click(button);
+		fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+		await waitFor(() => expect(button).toHaveFocus());
+	});
+
+	it("shows one that waits with its day, and keeps it when asked", async () => {
+		const going = { ...MAC, goes_at: "2026-12-23T12:00:00Z" };
+		ways = [going, IPHONE];
+		actOnWayIn.mockImplementation(async (act) => {
+			ways = [MAC, IPHONE];
+			return { act, goes_at: null };
+		});
+		render(<PasskeysSection />, { wrapper });
+		const row = (await screen.findByText("Mac")).closest("li") as HTMLElement;
+		expect(row).toHaveTextContent("Goes on Dec 23, 2026");
+		// It goes no sooner for being asked again.
+		expect(within(row).queryByTitle("Remove passkey")).toBeNull();
+
+		fireEvent.click(within(row).getByRole("button", { name: "Keep it" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Keep it with my passkey" }));
+		await waitFor(() => expect(row).not.toHaveTextContent("Goes on"));
+		expect(actOnWayIn).toHaveBeenCalledWith({ act: "keep", kind: "passkey", id: "c1" });
+	});
+
+	it("leaves for the provider where that is what they confirm with", async () => {
+		window.history.replaceState({}, "", "/settings?tab=security");
+		ways = [GOOGLE, IPHONE];
+		await openRemoval("iPhone");
+		fireEvent.click(screen.getByRole("button", { name: "Remove with Google" }));
+
+		await waitFor(() =>
+			expect(startSsoConfirm).toHaveBeenCalledWith("google", {
+				act: "remove",
+				kind: "passkey",
+				id: "c2",
+			}),
+		);
+		expect(takeReturnTo()).toBe("/settings?tab=security");
+		expect(actOnWayIn).not.toHaveBeenCalled();
 	});
 
 	it("takes it out of the notice of a new one with it", async () => {
 		localStorage.setItem(
 			"beats:passkeys-told:v1:ann",
-			JSON.stringify([MAC.created_at, KEY.created_at]),
+			JSON.stringify([MAC.added_at, KEY.added_at]),
 		);
-		listCredentials.mockResolvedValue([MAC, IPHONE, KEY]);
+		ways = [MAC, IPHONE, KEY];
 		render(<NewAccessNotice />, { wrapper });
 		const notice = () => screen.queryByRole("region", { name: /New passkey/ });
 		await waitFor(() => expect(notice()).not.toBeNull());
 
 		render(<PasskeysSection />, { wrapper });
-		const row = (await screen.findByText("Mar 4, 2026")).parentElement as HTMLElement;
-		fireEvent.click(row.querySelector('button[title="Remove passkey"]') as HTMLElement);
-		fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+		const row = (await screen.findByText("Mar 4, 2026")).closest("li") as HTMLElement;
+		fireEvent.click(within(row).getByTitle("Remove passkey"));
+		fireEvent.click(await screen.findByRole("button", { name: "Remove with my passkey" }));
 
 		await waitFor(() => expect(notice()).toBeNull());
 	});
 
-	it("offers to remove the only one where a linked sign-in is left, and nowhere else", async () => {
-		listCredentials.mockResolvedValue([MAC]);
+	it("offers no removal of the account's only way in, and the only passkey's beside a linked one", async () => {
+		ways = [{ ...MAC, only: true }];
 		render(<PasskeysSection />, { wrapper });
 		await screen.findByText("Mac");
-		await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 		expect(screen.queryByTitle("Remove passkey")).toBeNull();
 		cleanup();
 
-		// One whose provider is gone signs nobody in, so the API keeps the passkey.
-		links = [{ provider: "google", signs_in: false }];
 		queryClient.clear();
-		render(<PasskeysSection />, { wrapper });
-		await screen.findByText("Mac");
-		await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-		expect(screen.queryByTitle("Remove passkey")).toBeNull();
-		cleanup();
-
-		links = [{ provider: "google" }];
+		ways = [MAC, GOOGLE];
 		expect(await openRemoval("Mac")).toHaveTextContent("sign in through single sign-on alone");
-		fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove with my passkey" }));
 		expect(await screen.findByText(/No passkeys on this account/)).toBeTruthy();
 	});
 
 	it("names the passkey that will be the only one left", async () => {
-		listCredentials.mockResolvedValue([MAC, IPHONE]);
+		ways = [MAC, IPHONE];
 
 		const dialog = await openRemoval("Mac");
 
@@ -243,7 +334,7 @@ describe("PasskeysSection", () => {
 	});
 
 	it("says nothing of the last one while more than one will be left", async () => {
-		listCredentials.mockResolvedValue([MAC, IPHONE, KEY]);
+		ways = [MAC, IPHONE, KEY];
 
 		const dialog = await openRemoval("Mac");
 
@@ -251,7 +342,7 @@ describe("PasskeysSection", () => {
 	});
 
 	it("counts the report links still working, archived clients' too", async () => {
-		listCredentials.mockResolvedValue([MAC, IPHONE, KEY]);
+		ways = [MAC, IPHONE, KEY];
 		withReportLinks();
 
 		const dialog = await openRemoval("Mac");
@@ -260,11 +351,11 @@ describe("PasskeysSection", () => {
 	});
 
 	it("offers to add one, and re-reads the list once it is added", async () => {
-		listCredentials.mockResolvedValue([MAC]);
+		ways = [MAC];
 
 		render(<PasskeysSection />, { wrapper });
 		const add = await screen.findByRole("button", { name: /Add a passkey/ });
-		listCredentials.mockResolvedValue([MAC, IPHONE]);
+		ways = [MAC, IPHONE];
 		fireEvent.click(add);
 
 		await waitFor(() => expect(addPasskey).toHaveBeenCalledTimes(1));
@@ -274,28 +365,28 @@ describe("PasskeysSection", () => {
 
 	it("remembers the one it adds as the person's own, and none the API refused", async () => {
 		const told = () => JSON.parse(localStorage.getItem("beats:passkeys-told:v1:ann") ?? "null");
-		localStorage.setItem("beats:passkeys-told:v1:ann", JSON.stringify([MAC.created_at]));
-		listCredentials.mockResolvedValue([MAC]);
+		localStorage.setItem("beats:passkeys-told:v1:ann", JSON.stringify([MAC.added_at]));
+		ways = [MAC];
 		addPasskey.mockRejectedValueOnce(new ApiError(400, "No.", "BAD_REQUEST"));
 		render(<PasskeysSection />, { wrapper });
 		const add = await screen.findByRole("button", { name: /Add a passkey/ });
 
 		fireEvent.click(add);
 		await waitFor(() => expect(toastError).toHaveBeenCalled());
-		expect(told()).toEqual([MAC.created_at]);
+		expect(told()).toEqual([MAC.added_at]);
 
 		await waitFor(() => expect(add).toBeEnabled());
-		const added = { id: "c9", device_name: "Mac", created_at: "2026-12-15T15:56:21.410903" };
-		listCredentials.mockResolvedValue([MAC, added]);
+		const added = passkey("c9", "Mac", "2026-12-15T15:56:21.410903");
+		ways = [MAC, added];
 		fireEvent.click(add);
 		await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Passkey added"));
-		expect(told()).toEqual([MAC.created_at, added.created_at]);
+		expect(told()).toEqual([MAC.added_at, added.added_at]);
 	});
 
 	it("asks an older session to confirm with a passkey, then adds the new one", async () => {
 		// A passkey outlives the session that adds it, so the API wants a recent
 		// sign-in first, as it does to make an assistant token.
-		listCredentials.mockResolvedValue([MAC]);
+		ways = [MAC];
 		addPasskey.mockRejectedValueOnce(reauthRequired()).mockResolvedValueOnce("c9");
 		reauthenticate.mockResolvedValue(undefined);
 
@@ -310,20 +401,23 @@ describe("PasskeysSection", () => {
 		expect(addPasskey).toHaveBeenCalledTimes(2);
 	});
 
-	it("sends an account with no passkey back through its provider", async () => {
-		listCredentials.mockResolvedValue([]);
+	it("has an account with no passkey confirm through its provider", async () => {
+		ways = [GOOGLE];
 		addPasskey.mockRejectedValue(reauthRequired());
 
 		render(<PasskeysSection />, { wrapper });
 		fireEvent.click(await screen.findByRole("button", { name: /Add a passkey/ }));
+		await screen.findByRole("dialog");
+		expect(screen.queryByRole("button", { name: "Use my passkey" })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Use Google" }));
 
-		expect(await screen.findByText(/sign in again through your provider/)).toBeTruthy();
+		await waitFor(() => expect(startSsoConfirm).toHaveBeenCalledWith("google", undefined));
 		expect(reauthenticate).not.toHaveBeenCalled();
 		expect(toastError).not.toHaveBeenCalled();
 	});
 
 	it("urges a second one while there is only one", async () => {
-		listCredentials.mockResolvedValue([MAC]);
+		ways = [{ ...MAC, only: true }];
 
 		render(<PasskeysSection />, { wrapper });
 
@@ -331,7 +425,7 @@ describe("PasskeysSection", () => {
 	});
 
 	it("says nothing of a second one once there are two", async () => {
-		listCredentials.mockResolvedValue([MAC, IPHONE]);
+		ways = [MAC, IPHONE];
 
 		render(<PasskeysSection />, { wrapper });
 
@@ -340,7 +434,7 @@ describe("PasskeysSection", () => {
 	});
 
 	it("says a device that already has one already has one", async () => {
-		listCredentials.mockResolvedValue([MAC]);
+		ways = [MAC];
 		const already = new Error("already registered");
 		already.name = "InvalidStateError";
 		addPasskey.mockRejectedValue(already);
@@ -356,7 +450,7 @@ describe("PasskeysSection", () => {
 	});
 
 	it("still asks when the report links cannot be counted", async () => {
-		listCredentials.mockResolvedValue([MAC, IPHONE, KEY]);
+		ways = [MAC, IPHONE, KEY];
 		withReportLinks(() => Promise.reject(new TypeError("Failed to fetch")));
 
 		const dialog = await openRemoval("Mac");

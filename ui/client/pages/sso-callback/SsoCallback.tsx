@@ -1,8 +1,9 @@
 /**
  * Where every single sign-on provider sends the browser back
  * (`OIDC_REDIRECT_URI`). Hands the code to the API and moves on: a sign-in
- * to the app, a link to Settings. On failure it says why and offers the way
- * back, rather than dropping someone on a blank page with a code in the URL.
+ * to the app, a link to Settings, and a person who confirmed it's them to the page
+ * they were on. On failure it says why and offers the way
+ * back to that page, rather than dropping someone on a blank page with a code in the URL.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import {
 	completeSso,
 	getCurrentUser,
 	rememberOwn,
+	saidOf,
 	setSessionToken,
 	setUser,
 	takeSsoState,
@@ -19,6 +21,7 @@ import {
 } from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { takeReturnTo } from "@/shared/lib";
+import { sessionAccountId } from "@/shared/session";
 import { Button } from "@/shared/ui";
 
 /**
@@ -39,7 +42,7 @@ async function rememberLink(provider: string): Promise<void> {
 export default function SsoCallback() {
 	const navigate = useNavigate();
 	const { isAuthenticated } = useAuth();
-	const [failure, setFailure] = useState<string | null>(null);
+	const [failure, setFailure] = useState<{ why: string; back: string | null } | null>(null);
 	// One attempt: the API spends the state on the first, and a second
 	// (StrictMode's double effect, a re-render) would only report it spent.
 	const handled = useRef(false);
@@ -48,6 +51,10 @@ export default function SsoCallback() {
 		if (handled.current) return;
 		handled.current = true;
 
+		// The page is kept for a sign-in that failed, which is tried again from home.
+		const fail = (why: string) =>
+			setFailure({ why, back: sessionAccountId() ? takeReturnTo() : null });
+
 		const params = new URLSearchParams(window.location.search);
 		// The code is single-use, but it has no business in the history either.
 		window.history.replaceState({}, "", window.location.pathname);
@@ -55,7 +62,7 @@ export default function SsoCallback() {
 		const providerError = params.get("error");
 		if (providerError) {
 			takeSsoState(params.get("state") ?? "");
-			setFailure(
+			fail(
 				providerError === "access_denied"
 					? "Sign-in was cancelled."
 					: params.get("error_description") || `The provider refused (${providerError}).`,
@@ -69,7 +76,7 @@ export default function SsoCallback() {
 		// link someone else made — finishing it would sign this browser into
 		// their account.
 		if (!code || !state || !takeSsoState(state)) {
-			setFailure("This sign-in wasn't started here, or has already finished. Start again.");
+			fail("This sign-in wasn't started here, or has already finished. Start again.");
 			return;
 		}
 
@@ -78,7 +85,15 @@ export default function SsoCallback() {
 				if (result.intent === "link") {
 					await rememberLink(result.provider);
 					toast.success("Identity linked");
-					navigate("/settings", { replace: true });
+					navigate(takeReturnTo() ?? "/settings", { replace: true });
+					return;
+				}
+				if (result.intent === "confirm") {
+					if (result.token) setSessionToken(result.token);
+					toast.success(
+						result.done ? saidOf(result.done) : "Thanks, it's you. Carry on where you were.",
+					);
+					navigate(takeReturnTo() ?? "/app", { replace: true });
 					return;
 				}
 				if (!result.token) throw new Error("The sign-in returned no session.");
@@ -89,7 +104,7 @@ export default function SsoCallback() {
 					.catch(() => {});
 				navigate(takeReturnTo() ?? "/app", { replace: true });
 			})
-			.catch((err) => setFailure(describeError(err, "Sign-in failed. Start again.")));
+			.catch((err) => fail(describeError(err, "Sign-in failed. Start again.")));
 	}, [navigate]);
 
 	return (
@@ -97,11 +112,17 @@ export default function SsoCallback() {
 			<div className="text-center px-6 max-w-sm" aria-live="polite">
 				{failure ? (
 					<>
-						<p className="text-base font-medium text-foreground">{failure}</p>
+						<p className="text-base font-medium text-foreground">{failure.why}</p>
 						<Button asChild className="mt-8">
-							<Link to={isAuthenticated ? "/settings" : "/"} replace>
-								{isAuthenticated ? "Back to Settings" : "Back to sign in"}
-							</Link>
+							{failure.back ? (
+								<Link to={failure.back} replace>
+									Back to where you were
+								</Link>
+							) : (
+								<Link to={isAuthenticated ? "/settings" : "/"} replace>
+									{isAuthenticated ? "Back to Settings" : "Back to sign in"}
+								</Link>
+							)}
 						</Button>
 					</>
 				) : (

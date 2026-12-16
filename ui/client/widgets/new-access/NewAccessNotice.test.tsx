@@ -18,6 +18,8 @@ vi.mock("@/shared/api", async () => {
 
 import { assistantsQuery } from "@/features/assistant-access";
 import { rememberOwn } from "@/features/auth";
+import * as authApi from "@/features/auth/api/authApi";
+import { ApiError } from "@/shared/api";
 import { provideSession } from "@/shared/session";
 import { NewAccessNotice } from "./NewAccessNotice";
 
@@ -48,8 +50,28 @@ const link = (days: number, email = "ann@gmail.com") => ({
 });
 
 let connected: object[];
-let passkeys: object[];
-let links: object[];
+let passkeys: ReturnType<typeof passkey>[];
+let links: (ReturnType<typeof link> & { gone?: boolean })[];
+/** When each is to go, by its id. */
+let going: Record<string, string>;
+
+/** The API's own reading of them, for an account whose links may have lost their provider. */
+function waysIn() {
+	const ways = [
+		...passkeys.map((p) => ({ kind: "passkey", id: p.id, name: p.device_name, works: true })),
+		...links.map((l) => ({ kind: "provider", id: l.provider, name: l.email, works: !l.gone })),
+	];
+	return ways.map(({ works, ...way }) => ({
+		...way,
+		provider_name: way.kind === "provider" ? "Google" : null,
+		added_at: daysAgo(1),
+		signs_in: works,
+		confirms: works,
+		only: !ways.some((other) => other.works && other.id !== way.id),
+		goes_now_with: [],
+		goes_at: going[way.id] ?? null,
+	}));
+}
 /** Paths that can't be read. */
 let down: string[];
 
@@ -102,11 +124,12 @@ beforeEach(() => {
 	connected = [];
 	passkeys = [];
 	links = [];
+	going = {};
 	down = [];
 	get.mockImplementation(async (path: string) => {
 		if (down.includes(path)) throw new Error("down");
 		if (path === "/api/account/credentials") return passkeys;
-		if (path === "/api/account/me") return { identities: links };
+		if (path === "/api/account/me") return { identities: links, ways_in: waysIn() };
 		return connected;
 	});
 	signInAs("ann");
@@ -377,7 +400,8 @@ describe("what to do if it wasn't them", () => {
 
 	it("is both when there are both", async () => {
 		connected = [claude];
-		links = [link(365), link(1)];
+		passkeys = [passkey("p1", 365)];
+		links = [link(1)];
 		await openApp();
 		expect(shown()).toHaveTextContent("one of them wasn't you, remove or revoke it first");
 		expect(hrefs()).toEqual([ASSISTANTS, SECURITY]);
@@ -391,6 +415,8 @@ describe("what to do if it wasn't them", () => {
 		await openApp();
 		expect(shown()).toHaveTextContent("don't sign out");
 		expect(shown()).not.toHaveTextContent("sign out everywhere");
+		// Nor to add one: what came before it could take that away at once.
+		expect(shown()).toHaveTextContent("Write to");
 	});
 
 	it("is the usual thing for an only passkey beside a linked sign-in", async () => {
@@ -402,10 +428,45 @@ describe("what to do if it wasn't them", () => {
 
 	it("is not to sign out where the linked sign-in beside it works no more", async () => {
 		// Its provider is gone, so the API keeps the passkey as the last way in.
-		links = [{ ...link(365), signs_in: false }];
+		links = [{ ...link(365), gone: true }];
 		passkeys = [passkey("p1", 1)];
 		await openApp();
 		expect(shown()).toHaveTextContent("don't sign out");
+	});
+});
+
+describe("a way in that is to go", () => {
+	const said = () => screen.queryByRole("region", { name: /to be removed/ });
+	beforeEach(() => {
+		passkeys = [passkey("p1", 365, "Laptop"), passkey("p2", 1)];
+		going = { p1: "2026-12-23T12:00:00Z" };
+	});
+
+	it("is said with its day, before what is new", async () => {
+		await openApp();
+		expect(said()).toHaveTextContent("Passkey Laptop signs you in until Dec 23, 2026.");
+		expect(shown()).toBeNull();
+	});
+
+	it("is said no more once it turns out to be gone", async () => {
+		const client = await openApp();
+		vi.spyOn(authApi, "actOnWayIn").mockImplementation(async () => {
+			passkeys = [passkey("p2", 1)];
+			throw new ApiError(404, "It isn't on your account any more.", "WAY_IN_NOT_FOUND");
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Keep it with my passkey" }));
+		await waitFor(() => expect(said()).toBeNull());
+		expect(client.isFetching()).toBe(0);
+	});
+
+	it("can be put away, until the app is opened again", async () => {
+		await openApp();
+		fireEvent.click(screen.getByRole("button", { name: "Hide for now" }));
+		expect(said()).toBeNull();
+		expect(named()).toEqual([expect.stringContaining("Mac")]);
+		await openApp();
+		expect(said()).not.toBeNull();
 	});
 });
 

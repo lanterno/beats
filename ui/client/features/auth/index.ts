@@ -6,6 +6,7 @@
  * - Single sign-on through OpenID Connect providers — one button per provider
  *   the API offers, none when it offers none. Linking an identity to an
  *   existing account is done from Settings; both come back to `/auth/callback`.
+ * Either confirms it's the person, and signs for removing one (`useWayInActs`).
  */
 
 // API
@@ -15,25 +16,25 @@ export type {
 	SSOComplete,
 	SSOProvider,
 	UserInfo,
+	WayIn,
 } from "./api/authApi";
 export {
 	addPasskey,
 	completeSso,
-	deleteCredential,
 	getCurrentUser,
 	getSsoProviders,
 	listCredentials,
 	logout,
 	signOutEverywhere,
-	signsIn,
 	startSsoLink,
 	takeSsoState,
-	unlinkSsoIdentity,
 } from "./api/authApi";
-export { linkedSignInsQuery, passkeysQuery } from "./api/queries";
+export { linkedSignInsQuery, passkeysQuery, waysInChanged, waysInQuery } from "./api/queries";
 // Components
 export { default as AuthModal } from "./components/AuthModal";
-export { SignInAgainNote, useFreshSignIn } from "./components/useFreshSignIn";
+export { useFreshSignIn } from "./components/useFreshSignIn";
+export { saidOf, useWayInActs } from "./components/useWayInActs";
+export { comeBackHere } from "./lib/comeBackHere";
 // What this browser has told the person of (`widgets/new-access`)
 export {
 	type AccessKind,
