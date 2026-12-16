@@ -322,7 +322,7 @@ export default function Organisation() {
 
 			{admin && (
 				<TabPanel value="people" current={tab}>
-					<div className="grid gap-4 items-start lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)]">
+					<div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)]">
 						<div>
 							<MembersSection organisationId={id} role={data.role} userId={data.userId} />
 						</div>
@@ -343,7 +343,7 @@ export default function Organisation() {
 
 			{readsRecord(data.role) && (
 				<TabPanel value="approvals" current={tab}>
-					<div className="grid gap-4 items-start xl:grid-cols-2">
+					<div className="grid grid-cols-1 gap-4 items-start xl:grid-cols-2">
 						{decides(data.role) && <AbsenceRequestsSection organisationId={id} />}
 						<TimesheetsSection organisationId={id} role={data.role} userId={data.userId} />
 						{/* A manager's scope is their teams, which only the admin tab
@@ -355,7 +355,7 @@ export default function Organisation() {
 			)}
 
 			<TabPanel value="timesheets" current={tab}>
-				<div className="grid gap-4 items-start lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)]">
+				<div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-[minmax(0,3fr)_minmax(320px,2fr)]">
 					<MyTimesheetsSection organisationId={id} userId={data.userId} timezone={org.timezone} />
 
 					<div>
