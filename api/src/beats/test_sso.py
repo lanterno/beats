@@ -13,7 +13,13 @@ import httpx
 import pytest
 from pymongo.errors import DuplicateKeyError
 
-from beats.auth.oidc import OIDCIdentity, OIDCRejected, OIDCUnavailable, new_pkce_pair
+from beats.auth.oidc import (
+    GOOGLE,
+    OIDCIdentity,
+    OIDCRejected,
+    OIDCUnavailable,
+    new_pkce_pair,
+)
 from beats.auth.sso_accounts import (
     SSOAccountService,
     SSOAlreadyLinked,
@@ -92,6 +98,12 @@ class TestRoundTrip:
         await provider.redeem(**args)
         with pytest.raises(OIDCRejected):
             await provider.redeem(**args)
+
+    async def test_google_asks_which_account(self, idp):
+        idp.discovery_issuer = GOOGLE
+        asked = {"redirect_uri": REDIRECT_URI, "state": "s", "nonce": "n", "code_challenge": "c"}
+        url = await idp.provider(issuer=GOOGLE).authorization_url(**asked)
+        assert httpx.URL(url).params["prompt"] == "select_account"
 
     async def test_the_wrong_verifier_is_refused(self, idp):
         provider = idp.provider()
@@ -188,6 +200,21 @@ class TestIdTokenChecks:
             await redeem_token(idp, idp.id_token(sub="x", nonce="n-1"))
 
 
+class TestWhoSentTheBrowserBack:
+    @pytest.mark.parametrize("advertised", [True, False])
+    async def test_one_that_names_another_is_refused_whatever_it_advertises(self, idp, advertised):
+        idp.advertises_iss = advertised
+        await idp.provider().check_issuer(ISSUER)
+        with pytest.raises(OIDCRejected):
+            await idp.provider().check_issuer("https://elsewhere.test")
+
+    async def test_one_left_out_is_refused_where_it_is_always_sent(self, idp):
+        await idp.provider().check_issuer(None)
+        idp.advertises_iss = True
+        with pytest.raises(OIDCRejected):
+            await idp.provider().check_issuer(None)
+
+
 class TestKeys:
     async def test_a_rotated_key_is_fetched_once_more(self, idp):
         provider = idp.provider()
@@ -242,6 +269,12 @@ class TestProviderTrouble:
 
 
 class TestProviderSettings:
+    def test_an_own_callback_is_the_web_apps_for_that_provider(self):
+        base = {"id": "x", "name": "X", "client_id": "c", "issuer": ISSUER}
+        OIDCProviderSettings(**base, redirect_uri="https://app.test/auth/callback/x")
+        with pytest.raises(ValueError, match="/auth/callback/x"):
+            OIDCProviderSettings(**base, redirect_uri="https://app.test/auth/callback/y")
+
     def test_issuer_must_be_https_except_on_localhost(self):
         base = {"id": "x", "name": "X", "client_id": "c"}
         with pytest.raises(ValueError, match="https"):

@@ -15,6 +15,7 @@ from beats.api.rate_limits import account_key
 from beats.api.routers.auth import UserRepoDep, WebAuthnDep, _session_manager, limiter
 from beats.api.routers.sso import (
     SSOFlowsDep,
+    SSOStartRequest,
     SSOStartResponse,
     provider_or_404,
     start_flow,
@@ -298,6 +299,7 @@ async def start_link(
     user_id: CurrentUserId,
     registry: RegistryDep,
     flows: SSOFlowsDep,
+    body: SSOStartRequest | None = None,
 ) -> SSOStartResponse:
     """Begin linking an identity at a provider to this account.
 
@@ -308,7 +310,12 @@ async def start_link(
     provider = provider_or_404(registry, provider_id)
     await require_fresh_sign_in(request, user_id, "link an account")
     return await start_flow(
-        provider, flows, "link", user_id=user_id, session_id=request.state.session_id
+        provider,
+        flows,
+        "link",
+        user_id=user_id,
+        session_id=request.state.session_id,
+        own_callback=body is not None and body.own_callback,
     )
 
 

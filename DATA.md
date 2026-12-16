@@ -340,9 +340,9 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   account itself is made only once the passkey is. Taken when the
   browser answers; otherwise five minutes.
 - **Single sign-on flows** (`sso_flows`): for each sign-in through a provider, a hash of its
-  `state`, the provider, the nonce, the PKCE verifier and, when linking or confirming it's
-  you, the account and the sign-in that asked, and what is to be removed or kept if that is
-  what it's for. Taken when the browser comes back; otherwise ten minutes.
+  `state`, the provider, which of our addresses it sends you back to, the nonce, the PKCE
+  verifier and, when linking or confirming it's you, the account and the sign-in that asked,
+  and what is to be removed or kept if that is what it's for. Taken when the browser comes back; otherwise ten minutes.
 - **An assistant's sign-in codes** (`oauth_codes`): when you say yes to an assistant that signs
   in, the SHA-256 of the code it is sent, your account id, the assistant's name and the address
   where it describes itself, the address the code was sent to, its PKCE challenge, what you

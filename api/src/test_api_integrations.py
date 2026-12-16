@@ -375,12 +375,8 @@ class TestSSOAPI:
 
         self.open_idp = FakeIdP(provider_id="open", name="Open IdP")
         self.closed_idp = FakeIdP(provider_id="closed", name="Closed IdP")
-        registry = OIDCRegistry(
-            [
-                self.open_idp.provider(allow_signup=True),
-                self.closed_idp.provider(),
-            ]
-        )
+        self.closed = self.closed_idp.provider()
+        registry = OIDCRegistry([self.open_idp.provider(allow_signup=True), self.closed])
         app.dependency_overrides[get_oidc_registry] = lambda: registry
         monkeypatch.setattr(settings, "oidc_redirect_uri", REDIRECT_URI)
 
@@ -503,6 +499,48 @@ class TestSSOAPI:
         )
         resp = client.post("/api/auth/sso/complete", json={"code": code, "state": started["state"]})
         assert resp.json()["code"] == "SSO_FLOW_EXPIRED"
+
+    def test_a_callback_of_its_own_is_used_by_a_web_app_that_has_one(
+        self, client, auth_info, monkeypatch
+    ):
+        from fake_idp import REDIRECT_URI
+
+        own = f"{REDIRECT_URI}/closed"
+        monkeypatch.setattr(self.closed, "config", self.closed_idp.settings(redirect_uri=own))
+        mine = {"own_callback": True}
+        shared, named = {"provider": None}, {"provider": "closed"}
+        ours = {**named, "iss": self.closed.config.issuer}
+
+        def finish(body, came_back):
+            headers = auth_info["headers"]
+            started = client.post("/api/account/sso/closed/link", headers=headers, json=body).json()
+            code = self.closed_idp.issue_code(started["authorize_url"])
+            sent = {"code": code, "state": started["state"], "came_back": came_back}
+            return client.post("/api/auth/sso/complete", json=sent, headers=headers)
+
+        assert finish(None, None).status_code == 200
+        assert finish(mine, named).status_code == 200
+        # And by every other door they leave through.
+        for door in ("/api/auth/sso/closed/start", "/api/account/reauth/provider/closed"):
+            started = client.post(door, headers=auth_info["headers"], json=mine).json()
+            assert parse_qs(urlsplit(started["authorize_url"]).query)["redirect_uri"] == [own]
+
+        traded = len(self.closed_idp.token_requests)
+        for body, came_back, says_iss in (
+            # Another provider's browser, or ours sent to the wrong one.
+            (mine, shared, False),
+            (mine, None, False),
+            (None, named, False),
+            (mine, {**named, "iss": "https://elsewhere.test"}, False),
+            # One that always says who it is, and didn't.
+            (mine, named, True),
+        ):
+            self.closed_idp.advertises_iss = says_iss
+            self.closed._metadata = None
+            assert finish(body, came_back).status_code == 400, came_back
+        # Nor did the provider it was held against hear of a code that may be another's.
+        assert len(self.closed_idp.token_requests) == traded
+        assert finish(mine, ours).status_code == 200
 
     def test_a_code_the_provider_refuses_is_400(self, client):
         started = self._start(client, "open")

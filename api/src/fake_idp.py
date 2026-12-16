@@ -52,6 +52,8 @@ class FakeIdP:
         self.jwks: list[dict[str, Any]] = [_jwk(self.key, self.kid)]
         self.auth_methods = ["client_secret_basic"]
         self.discovery_issuer = ISSUER
+        # Whether it says that it names itself as the browser comes back (RFC 9207).
+        self.advertises_iss = False
         # Set to a status to make the token endpoint fail with it.
         self.token_status: int | None = None
         self.codes: dict[str, dict[str, Any]] = {}
@@ -106,6 +108,7 @@ class FakeIdP:
                     "jwks_uri": f"{ISSUER}/jwks",
                     "token_endpoint_auth_methods_supported": self.auth_methods,
                     "id_token_signing_alg_values_supported": ["RS256"],
+                    "authorization_response_iss_parameter_supported": self.advertises_iss,
                 },
             )
         if path == "/jwks":

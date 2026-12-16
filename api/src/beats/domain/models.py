@@ -656,6 +656,8 @@ class SSOFlow(BaseModel):
     session_id: str | None = None
     # What is done once they have confirmed, if not only their sign-in renewed.
     act: WayInAct | None = None
+    # Sent back to the provider's own callback, not the one they share.
+    own_callback: bool = False
     expires_at: datetime = Field(default_factory=lambda: datetime.now(UTC) + timedelta(minutes=10))
 
 

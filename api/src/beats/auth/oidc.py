@@ -7,7 +7,7 @@ whether or not the client also has a secret:
    nonce and code challenge (the caller keeps the state, nonce and verifier
    server-side, see `routers/sso.py`).
 2. The provider sends the browser back to the web app's `/auth/callback`,
-   which posts the code and state to the API.
+   which posts the code and state to the API, and the `iss` for `check_issuer`.
 3. `redeem` trades the code (with the verifier) for an ID token at the token
    endpoint and checks that token: signature against the provider's published
    keys, `iss`, `aud`, `azp`, `exp`, `iat`, and the nonce.
@@ -48,6 +48,8 @@ SAFE_ALGORITHMS = frozenset(
 
 # Clock skew allowed on `exp` and `iat`, between this server and the provider.
 LEEWAY_SECONDS = 60
+
+GOOGLE = "https://accounts.google.com"
 
 # What a token endpoint says of our client id or secret, rather than of the code
 # (RFC 6749 §5.2).
@@ -182,20 +184,34 @@ class OIDCProvider:
         self, *, redirect_uri: str, state: str, nonce: str, code_challenge: str
     ) -> str:
         meta = await self.metadata()
-        query = urlencode(
-            {
-                "response_type": "code",
-                "client_id": self.config.client_id,
-                "redirect_uri": redirect_uri,
-                "scope": self.config.scopes,
-                "state": state,
-                "nonce": nonce,
-                "code_challenge": code_challenge,
-                "code_challenge_method": "S256",
-            }
-        )
+        asked = {
+            "response_type": "code",
+            "client_id": self.config.client_id,
+            "redirect_uri": redirect_uri,
+            "scope": self.config.scopes,
+            "state": state,
+            "nonce": nonce,
+            "code_challenge": code_challenge,
+            "code_challenge_method": "S256",
+        }
+        if self.config.issuer == GOOGLE:
+            # Else it comes straight back with the account the browser is signed in
+            # to, and somebody with two can't say which.
+            asked["prompt"] = "select_account"
         endpoint = meta["authorization_endpoint"]
-        return f"{endpoint}{'&' if '?' in endpoint else '?'}{query}"
+        return f"{endpoint}{'&' if '?' in endpoint else '?'}{urlencode(asked)}"
+
+    async def check_issuer(self, iss: str | None) -> None:
+        """Whether the browser came back from this provider, by the `iss` beside the
+        code (RFC 9207). Without it, one provider could send the browser on to another
+        and be handed that one's code. One it says it sends has to be there, and one
+        that is there has to be its own, whatever it says."""
+        if iss is None:
+            meta = await self.metadata()
+            if meta.get("authorization_response_iss_parameter_supported") is not True:
+                return
+        if iss != self.config.issuer:
+            raise OIDCRejected(f"{self.id}: the browser came back from {iss!r}")
 
     # 2. Trading the code for an identity
 

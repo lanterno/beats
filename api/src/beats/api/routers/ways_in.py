@@ -25,6 +25,7 @@ from beats.api.rate_limits import session_key
 from beats.api.routers.auth import WebAuthnDep, limiter, renewed_session
 from beats.api.routers.sso import (
     SSOFlowsDep,
+    SSOStartRequest,
     SSOStartResponse,
     provider_or_404,
     provider_renews_nothing,
@@ -51,7 +52,7 @@ class ReauthVerifyResponse(BaseModel):
     token: str
 
 
-class ReauthThroughProviderRequest(BaseModel):
+class ReauthThroughProviderRequest(SSOStartRequest):
     # What to do once they are back, for which the confirmation is.
     act: WayInAct | None = None
 
@@ -137,6 +138,7 @@ async def reauth_through_provider(
         user_id=user_id,
         session_id=request.state.session_id,
         act=body.act,
+        own_callback=body.own_callback,
     )
 
 

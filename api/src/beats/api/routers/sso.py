@@ -6,7 +6,8 @@ Public, like the rest of `/api/auth`. Three steps, the same for every provider:
    server-side and answers with the provider's authorization URL. The web app
    keeps the state too (sessionStorage), then sends the browser there.
 2. The provider sends the browser back to the web app's `/auth/callback`
-   (`OIDC_REDIRECT_URI`), with a code and the state.
+   (`OIDC_REDIRECT_URI`), or to `/auth/callback/<id>` where it has one of its own,
+   with a code and the state.
 3. The web app checks the state is the one it sent — a callback this browser
    didn't start is refused there, which stops anyone signing a victim into
    the attacker's account with a link — and posts both to `POST /complete`.
@@ -96,6 +97,12 @@ class SSOProvidersResponse(BaseModel):
     providers: list[SSOProviderInfo]
 
 
+class SSOStartRequest(BaseModel):
+    # Whether this web app has `/auth/callback/<id>`: one from before doesn't, and
+    # says nothing.
+    own_callback: bool = False
+
+
 class SSOStartResponse(BaseModel):
     # Where to send the browser.
     authorize_url: str
@@ -104,9 +111,19 @@ class SSOStartResponse(BaseModel):
     state: str
 
 
+class SSOCameBack(BaseModel):
+    """How the browser came back, as the web app reads it off the address."""
+
+    # The provider its callback is named for. None on the one they share.
+    provider: str | None = Field(default=None, max_length=32)
+    iss: str | None = Field(default=None, max_length=2048)
+
+
 class SSOCompleteRequest(BaseModel):
     code: str = Field(min_length=1, max_length=4096)
     state: str = Field(min_length=1, max_length=512)
+    # A web app from before this doesn't say.
+    came_back: SSOCameBack | None = None
     # Whether whoever asks knows what to do with `second_factor`: a web app from
     # before there was any would find no session and not say why.
     can_second_factor: bool = False
@@ -164,6 +181,10 @@ def provider_renews_nothing() -> HTTPException:
     )
 
 
+def _callback(provider: OIDCProvider, own: bool) -> str:
+    return provider.config.redirect_uri if own else settings.oidc_redirect_uri
+
+
 async def start_flow(
     provider: OIDCProvider,
     flows: SSOFlowRepository,
@@ -171,14 +192,17 @@ async def start_flow(
     user_id: str | None = None,
     session_id: str | None = None,
     act: WayInAct | None = None,
+    own_callback: bool = False,
 ) -> SSOStartResponse:
-    """Keep a new flow and return where to send the browser."""
+    """Keep a new flow and return where to send the browser. `own_callback` is
+    whether the web app has one for each provider."""
+    own = own_callback and bool(provider.config.redirect_uri)
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     verifier, challenge = new_pkce_pair()
     try:
         url = await provider.authorization_url(
-            redirect_uri=settings.oidc_redirect_uri,
+            redirect_uri=_callback(provider, own),
             state=state,
             nonce=nonce,
             code_challenge=challenge,
@@ -195,6 +219,7 @@ async def start_flow(
             user_id=user_id,
             session_id=session_id,
             act=act,
+            own_callback=own,
         )
     )
     return SSOStartResponse(authorize_url=url, state=state)
@@ -238,10 +263,12 @@ async def start_sign_in(
     provider_id: str,
     registry: RegistryDep,
     flows: SSOFlowsDep,
+    body: SSOStartRequest | None = None,
 ) -> SSOStartResponse:
     """Begin signing in through a provider."""
     provider = provider_or_404(registry, provider_id)
-    return await start_flow(provider, flows, "sign_in")
+    own_callback = body is not None and body.own_callback
+    return await start_flow(provider, flows, "sign_in", own_callback=own_callback)
 
 
 @router.post("/complete", response_model=SSOCompleteResponse)
@@ -279,10 +306,16 @@ async def complete(
 
     provider = provider_or_404(registry, flow.provider)
     try:
+        # Before the code goes anywhere: it may be another provider's.
+        came = body.came_back
+        if (came.provider if came else None) != (provider.id if flow.own_callback else None):
+            raise OIDCRejected(f"{provider.id}: the browser came back to another callback")
+        if came:
+            await provider.check_issuer(came.iss)
         identity = await provider.redeem(
             code=body.code,
             code_verifier=flow.code_verifier,
-            redirect_uri=settings.oidc_redirect_uri,
+            redirect_uri=_callback(provider, flow.own_callback),
             nonce=flow.nonce,
         )
     except OIDCRejected as e:

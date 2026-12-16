@@ -73,6 +73,19 @@ class OIDCProviderSettings(BaseModel):
     # yet, gets one. Off unless named: a provider like Google vouches for
     # everyone with an account there, which is rarely who should get in.
     allow_signup: bool = False
+    # A callback of this provider's own, `…/auth/callback/<id>`, in place of the one
+    # they share (OIDC_REDIRECT_URI): which of two providers sent the browser back
+    # can then be told by the address. Register both with it, since a web app from
+    # before there were any uses the shared one.
+    redirect_uri: str = ""
+
+    @model_validator(mode="after")
+    def _own_callback(self) -> OIDCProviderSettings:
+        if self.redirect_uri:
+            _require_https(self.redirect_uri, "redirect_uri")
+            if not self.redirect_uri.endswith(f"/auth/callback/{self.id}"):
+                raise ValueError(f"redirect_uri must end in /auth/callback/{self.id}")
+        return self
 
     @field_validator("issuer")
     @classmethod
@@ -237,9 +250,9 @@ class Settings(BaseSettings):
         default_factory=list, validation_alias="OIDC_PROVIDERS"
     )
 
-    # Where every provider sends the browser back: the web app's
-    # `/auth/callback`, which hands the code to the API. Register exactly
-    # this URL with each provider. One per deployment — `https://lifepete.com/auth/callback`
+    # Where every provider sends the browser back, unless it has a `redirect_uri` of
+    # its own: the web app's `/auth/callback`, which hands the code to the API.
+    # Register exactly this URL with each provider. One per deployment — `https://lifepete.com/auth/callback`
     # for the split deployment, the same origin as the API for a single-origin
     # one. Required as soon as one provider is configured: guessing it from
     # a request's Host would let that header choose where a code is sent.
