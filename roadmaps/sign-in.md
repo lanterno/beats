@@ -15,7 +15,7 @@ before Google as well as before the email door. Cloudflare is to send it and
 the rule for removing one, and confirming it's you through a provider; then whose
 an address is ([docs/account-controls.md](../docs/account-controls.md) § *The ways
 into an account* and *Addresses*). Step 3 is under way: pairing a device takes a
-recent sign-in (*Fresh sign-in*, there). The rest is a plan. What the owner has decided is listed first below.
+recent sign-in (*Fresh sign-in*, there), and the sender is built and off. The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -500,9 +500,12 @@ stranger types, and every cap ships here.
   settles whether Cloud Run lets SMTP out on 465, the one port Cloudflare takes,
   which Google documents for its network but not for Cloud Run. If it doesn't,
   Cloudflare also takes mail over HTTPS.
-- `MailSender`, the settings, DNS, a mail catcher in `api/compose.yml`, bounced
-  addresses in the back office, and an alert when sending fails or the day's mail
-  passes half its ceiling.
+- Turn it on: a token that only sends as the first version of
+  `beats-mail-smtp-url`, then `mail_from` (terraform/README.md, *Mail*). The sender
+  is built (`MailSender`, `infrastructure/mail.py`), with its settings, a catcher
+  in `api/compose.yml` and a trial (`python -m beats.mail_trial`). No route uses it.
+- Bounced addresses in the back office, and an alert when sending fails or the
+  day's mail passes half its ceiling.
 - The codes' collection with its HMAC, tries, counts and ceilings, and its
   sentinel in `TestOperatorWall`.
 - The passkey sign-up's code, between the address and the passkey, where the
