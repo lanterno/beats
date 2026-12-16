@@ -4,7 +4,7 @@
 lifepete.com links to, so pushing a change to it publishes it. These words go in
 **before** `email_sign_in_enabled` is set (terraform/README.md, *Signing in by email*).
 They are written on top of what PRIVACY.md says of mail and the authenticator app since
-2026-12-16, and what is left in [mail-words.md](mail-words.md) goes first. They are
+2026-12-16. They are
 independent of [google-words.md](google-words.md). DATA.md describes the code already.
 
 ## PRIVACY.md

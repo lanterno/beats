@@ -3,8 +3,7 @@
 **A draft for the owner, in force nowhere.** PRIVACY.md on `main` is the page
 lifepete.com links to, so pushing a change to it publishes it. These words go in
 **before** the real value of `beats-oidc-providers` is added (terraform/README.md,
-*Sign-in providers*). They assume that mail is on, so
-what is left in [mail-words.md](mail-words.md) goes first. DATA.md describes the code already.
+*Sign-in providers*). They assume that mail is on. DATA.md describes the code already.
 
 One sentence can go in today, since `/sign-in` is there without Google. **The website**,
 *"When you sign in from the home page, the page reloads into the app, so the script is gone

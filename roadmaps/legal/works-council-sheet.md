@@ -28,10 +28,10 @@ and the figures frozen when it is approved; a request for a day off, with
 the note addressed to whoever decides it; and, derived from the entries on
 every read, each day's first start, last end, breaks and total on each
 project, and the day's compliance warnings. Of each member: the name and
-email address they joined under, their role and teams, the day they
+email address they joined under and whether the address is confirmed, their role and teams, the day they
 joined, and which of its projects they are on and since when. Of people who
 are not members yet, to admins: the name and address of anyone who asks to
-join, and the addresses it invited. And an audit log of who did what in the
+join and whether the address is confirmed, and the addresses it invited. And an audit log of who did what in the
 organisation, and when. That is the entire list.
 
 Inside the organisation, owners and admins read all of it. A manager reads

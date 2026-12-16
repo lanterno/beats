@@ -52,9 +52,10 @@
   month's frozen figures; per-day breaks, totals and rest and
   maximum-hours warnings, derived on each read and never stored. Across
   the organisation: teams; the audit log of acts inside it; the roster
-  (name, email, role, when each joined and left, and how each left);
-  invitations (the address one names) and join requests (the requester's
-  name and email). **Sick days:** because an absence's type can be
+  (name, email and whether it is confirmed, role, when each joined and
+  left, and how each left); invitations (the address one names) and join
+  requests (the requester's name, email and whether it is confirmed).
+  **Sick days:** because an absence's type can be
   `sick`, the organisation learns which days a member was off sick. No
   diagnosis is held, and the record never shows an absence's note; on a
   contract the organisation manages, though, a day off is asked for with
@@ -119,7 +120,8 @@
   organisation in Germany that means to keep two years sets two. What is
   not a dated record stays until the organisation is deleted
   (docs/organisations.md, decision 29): the roster of current and former
-  members (name, email, role, when each joined and left), invitations
+  members (name, email and whether it is confirmed, role, when each
+  joined and left), invitations
   with the address they name, join requests, teams, and each member's
   assignment with the contract on it. A deleted account's membership and
   assignment go once its last row has expired (section 3), and its join

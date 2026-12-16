@@ -304,9 +304,9 @@ stranger types, and every cap ships here.
 - Bounced addresses in the back office. Until then Cloudflare's own page can clear
   one. A bounced address can stop a sign-up and the start of a removal and, once signing in
   by email is on, keep out whoever has no other way in.
-- **Before the first mail is sent:** the legal drafts change
-  ([legal/mail-words.md](legal/mail-words.md)), and whoever has signed an agreement is
-  owed notice of it (8). PRIVACY.md and DATA.md say it since 2026-12-16.
+- The mail that says the terms change, 30 days before they do, as the draft of them
+  promises ([legal/terms.md](legal/terms.md), § 11; decided 2026-12-16). Nothing sends one:
+  it is built before they first change, and PRIVACY.md's *Mail* names it then.
 
 ### Step 4: the authenticator app (what is left)
 

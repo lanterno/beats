@@ -35,8 +35,8 @@ nothing is charged without your agreement to it.
 - One account is for one person. You keep your passkeys and devices
   secure. What is done through your account is your responsibility,
   unless you tell us it was not you as soon as you know.
-- You give us a working email address. We write to it about your
-  account and about these terms.
+- You give us a working email address. We write to it to confirm it,
+  about the security of your account and about changes to these terms.
 
 ## 3. Your data
 

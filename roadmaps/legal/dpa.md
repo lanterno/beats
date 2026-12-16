@@ -30,9 +30,10 @@ did), absences (date, type, half day), contract terms, balances and the
 adjustments behind them, absence requests (date, type, half day, the
 member's note to the decider, the decision and its comment), and
 timesheets with their frozen figures and approval history; the teams; the
-audit log; the membership roster (name, email, role, when each joined and
-left); and invitations and join requests (the address an invitation names,
-a requester's name and email).
+audit log; the membership roster (name, email and whether it is confirmed,
+role, when each joined and left); and invitations and join requests (the
+address an invitation names, a requester's name, email and whether it is
+confirmed).
 
 **Deliberately outside this agreement** because the processor never
 makes it available to the controller: everything else in a member's
@@ -110,6 +111,12 @@ and it narrows the controller's risk.
   - Proton (the operator's mail, Switzerland): requests about an
     organisation with no owner, and erasure requests, arrive at the
     address PRIVACY.md names
+  - Cloudflare (sends the service's mail, US): a member's email address,
+    the text of a code or a security notice, and for 31 days a record of
+    each mail (address, subject, time and whether it arrived). An address
+    that bounced or complained stays on its suppression list for a day, a
+    week or until removed. The copy of a mail's text is switched off. No
+    entry, absence, contract or note is in a mail
   - Anthropic (the coach, US) — only at the member's own use, and never
     another member's data, but **not only the member's personal data**: a
     brief or a chat carries the member's own sessions, those on the
@@ -228,7 +235,7 @@ and it narrows the controller's risk.
   as giving adequate protection (Decision 2000/518/EC), so a controller
   in the EU makes no restricted transfer by engaging the processor, and
   Swiss law treats the EEA as adequate for a controller in Switzerland.
-- Not bound to the EEA: Anthropic (US); Cloud Logging's `global` buckets
+- Not bound to the EEA: Anthropic (US); Cloudflare (US); Cloud Logging's `global` buckets
   and Firebase Hosting, which may store and process data anywhere Google
   has facilities; and Google Fonts, from which every page of the web app
   takes its typefaces (PRIVACY.md § The website). For each, the processor
