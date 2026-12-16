@@ -656,9 +656,8 @@ export interface paths {
          *
          *     No account is made yet. Its address and name wait with the challenge for
          *     `/register/verify`, so a sign-up nobody finishes leaves nothing that a later
-         *     one could be mistaken for. Its id is new each time, also where a row with
-         *     the address is giving way: an id two sign-ups share is an account that one
-         *     of them can be signed in to when the other gets it.
+         *     one could be mistaken for. Its id is new each time: an id two sign-ups share
+         *     is an account that one of them can be signed in to when the other gets it.
          */
         post: operations["register_start_api_auth_register_start_post"];
         delete?: never;
@@ -682,10 +681,11 @@ export interface paths {
          *
          *     In that order. Nothing is written for a passkey that doesn't check out. And
          *     an account is never there without its passkey, which would look like a
-         *     sign-up nobody finished and give way to another; a passkey without its
-         *     account signs nobody in. Who holds the address is read again here, since the
-         *     five minutes since the start are long enough for somebody else to have
-         *     finished, and the index on it settles the rest.
+         *     sign-up nobody finished; a passkey without its account signs nobody in.
+         *     Whether the address is taken is read again here, since the five minutes since
+         *     the start are long enough for somebody else to have finished. Two that finish
+         *     at the same moment each get an account of their own, which share a label and
+         *     nothing else.
          */
         post: operations["verify_registration_api_auth_register_verify_post"];
         delete?: never;
