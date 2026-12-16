@@ -315,9 +315,6 @@ goes before that step's provider is switched on:
 
 - `second_factor_enabled` (terraform/README.md, *Authenticator apps*). Its key is made. **From the first person who has one on, no
   release from before 2026-12-16 may be served again.**
-- The Atlas role of the control plane needs to write `credentials` and
-  `second_factors` (terraform/README.md, *Operator deployment*). Until it does, lifting a
-  suspension fails for an account with a passkey or an app that waits to go.
 
 ### Step 5: Google (what is left)
 
