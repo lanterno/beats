@@ -5,7 +5,7 @@ resource "google_cloud_run_service" "beats_api" {
 
   template {
     spec {
-      # Its own account, which alone reads the four secrets below
+      # Its own account, which alone reads the secrets below
       # (terraform/secrets.tf). Each is read by reference at `latest`, so a
       # rotation is a new version and a redeploy, never a Terraform change,
       # and no secret is in this spec, its revisions or the state.
@@ -110,6 +110,29 @@ resource "google_cloud_run_service" "beats_api" {
         env {
           name  = "GITHUB_REDIRECT_URI"
           value = var.github_redirect_uri
+        }
+
+        # Mail (settings.py): the two together or neither. Off until
+        # `mail_from` is set, which the README's Mail section says when to do.
+        dynamic "env" {
+          for_each = var.mail_from == "" ? [] : [var.mail_from]
+          content {
+            name  = "MAIL_FROM"
+            value = env.value
+          }
+        }
+
+        dynamic "env" {
+          for_each = var.mail_from == "" ? [] : ["latest"]
+          content {
+            name = "MAIL_SMTP_URL"
+            value_from {
+              secret_key_ref {
+                name = google_secret_manager_secret.api["mail_smtp_url"].secret_id
+                key  = env.value
+              }
+            }
+          }
         }
 
         resources {

@@ -171,6 +171,13 @@ variable "dns_ttl" {
   default     = 1
 }
 
+# Mail (cloudrun.tf)
+variable "mail_from" {
+  description = "The address the API's mail comes from and replies go to, such as hello@mail.lifepete.com. Empty, the default, sends none. Set it only after beats-mail-smtp-url has a version (README, Mail)."
+  type        = string
+  default     = ""
+}
+
 # Alerts (alerts.tf)
 variable "alert_email" {
   description = "Email address the production alerts are sent to (alerts.tf). No default: a deployment names its own."

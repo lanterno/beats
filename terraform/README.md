@@ -25,7 +25,7 @@ The Terraform configuration is organized into logical modules for better maintai
 - **`apis.tf`** - GCP API enablement (Cloud Build, Artifact Registry, Storage, Secret Manager, Monitoring, Logging)
 - **`cloudbuild.tf`** - Cloud Build resources (service account, IAM, artifact registry, build triggers)
 - **`cloudrun.tf`** - Cloud Run service, domain mapping, and IAM policies
-- **`secrets.tf`** - The API's four Secret Manager secrets, its service account and the bindings between them
+- **`secrets.tf`** - The API's five Secret Manager secrets, its service account and the bindings between them
 - **`cloudflare.tf`** - Cloudflare DNS record management (optional)
 - **`monitoring.tf`** - Uptime checks, log-based metrics and the dashboard
 - **`alerts.tf`** - Alert policies and the email channel they are sent to
@@ -412,7 +412,7 @@ The zone id is the `cloudflare_zone_id` output and the record id is
 
 ## The API's Secrets
 
-The API reads four values from Secret Manager, by reference, as its own
+The API reads its values from Secret Manager, by reference, as its own
 service account (`beats-api`):
 
 | Secret | Env | What it opens |
@@ -421,6 +421,7 @@ service account (`beats-api`):
 | `beats-jwt-secret` | `JWT_SECRET` | Every user's session |
 | `beats-anthropic-api-key` | `ANTHROPIC_API_KEY` | The coach's spend |
 | `beats-github-client-secret` | `GITHUB_CLIENT_SECRET` | The GitHub OAuth app |
+| `beats-mail-smtp-url` | `MAIL_SMTP_URL` | Sending mail as the sender's domains. Empty, and read by nothing, until mail is turned on (below) |
 
 Terraform (`secrets.tf`) manages the containers, the account and one
 `secretAccessor` binding per secret, to that account alone. It never manages
@@ -466,6 +467,35 @@ retired the same day (`mongo_user_for_beats` → `beats-api`). No other account
 gets a binding on these secrets, and no one a project-level
 `secretAccessor`: the operator deployment and its job read secrets of their
 own, as Atlas users of their own.
+
+### Mail
+
+Off until `mail_from` is set. In this order, since a revision that names a
+secret with no version cannot start, and every deploy after it would fail:
+
+1. Add the first version of `beats-mail-smtp-url`, as above:
+   `smtps://api_token:TOKEN@smtp.mx.cloudflare.net:465`, with a Cloudflare token
+   that may send mail and do nothing else.
+2. Set `mail_from` in the `beats-terraform-tfvars` secret, to an address on the
+   sender's domain that somebody reads, and run the last build again.
+
+Turning it off is `mail_from` back to empty. Between the two steps, a job says
+whether the server takes mail sent from Cloud Run, before anybody relies on it.
+It sends one plain mail to each address (`beats/mail_trial.py`), and needs `uv`
+and `PYTHONPATH` for the reason `beats-operator-jobs` does (`operator.tf`):
+
+```bash
+gcloud run jobs deploy beats-mail-trial --project=beats-476914 --region=europe-west1 \
+  --image="$(gcloud run services describe beats-api --project=beats-476914 \
+    --region=europe-west1 --format='value(spec.template.spec.containers[0].image)')" \
+  --service-account=beats-api@beats-476914.iam.gserviceaccount.com \
+  --set-env-vars=PYTHONPATH=src,MAIL_FROM=<address> \
+  --set-secrets=MAIL_SMTP_URL=beats-mail-smtp-url:latest --max-retries=0 \
+  --command=uv --args=run,--no-dev,python,-m,beats.mail_trial,<address>,<address>
+gcloud run jobs execute beats-mail-trial --project=beats-476914 --region=europe-west1 --wait
+```
+
+Delete the job afterwards: its arguments are the addresses.
 
 ## Operator Deployment (One-Time Setup)
 

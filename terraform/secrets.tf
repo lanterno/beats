@@ -1,4 +1,4 @@
-# The API's four secrets, each in a Secret Manager secret of its own
+# The API's five secrets, each in a Secret Manager secret of its own
 # (terraform/README.md, "The API's Secrets"). Terraform manages the containers
 # only, never a version: a value is added by hand with `gcloud secrets versions
 # add`, so it is in no plan, no state and no tfvars. A
@@ -11,6 +11,9 @@ locals {
     jwt_secret           = "beats-jwt-secret"
     anthropic_api_key    = "beats-anthropic-api-key"
     github_client_secret = "beats-github-client-secret"
+    # Referenced only once var.mail_from is set (cloudrun.tf), after its first
+    # version is added: a revision naming a secret without one cannot start.
+    mail_smtp_url = "beats-mail-smtp-url"
   }
 }
 
@@ -31,13 +34,13 @@ resource "google_secret_manager_secret" "api" {
 # holds roles/editor: editor does not read secret payloads, and granting the
 # default this would hand the secrets to everything else that runs as it. The
 # API calls no Google API at runtime (the operator code that does runs under
-# beats-operator), so this account reads its four secrets and its image, and
+# beats-operator), so this account reads its five secrets and its image, and
 # nothing else.
 resource "google_service_account" "beats_api" {
   project      = var.project_id
   account_id   = "beats-api"
   display_name = "The API (beats-api)"
-  description  = "Runs the public API. Reads its four secrets and its image; never the Compute Engine default."
+  description  = "Runs the public API. Reads its secrets and its image; never the Compute Engine default."
 }
 
 # Each secret to this account alone: no project-level secretAccessor, and no
