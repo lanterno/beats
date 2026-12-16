@@ -32,6 +32,8 @@ REPOSITORY = "https://github.com/lanterno/beats/blob/main/"
 NAME = json.loads((ROOT / "shared" / "brand.json").read_text())["name"]
 
 # The app's afternoon and dusk panels (ui/client/global.css), by the device's setting.
+# `email_off` keeps Cloudflare, in front of lifepete.com, from hiding the address to write
+# to behind a script of its own.
 TEMPLATE = """<!doctype html>
 <html lang="en">
 <!-- Written by scripts/gen_privacy.py from PRIVACY.md. Edit that. -->
@@ -58,7 +60,9 @@ code {{ background: var(--wash); border-radius: .3rem; padding: .1em .3em; font-
 <body>
 <main>
 <p><a href="/">{name}</a></p>
-{body}</main>
+<!--email_off-->
+{body}<!--/email_off-->
+</main>
 </body>
 </html>
 """
