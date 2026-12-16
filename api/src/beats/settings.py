@@ -250,6 +250,21 @@ class Settings(BaseSettings):
             raise ValueError(f"OIDC_PROVIDERS repeats the id(s): {', '.join(duplicates)}")
         return self
 
+    # The mail server, and the address mail comes from: both, or neither for a
+    # deployment that sends none. `smtps://user:password@host:465`, or `smtp://`
+    # for STARTTLS, the password percent-encoded; `smtp+insecure://` is for a
+    # catcher on this machine. The address is a plain one, on a domain whose SPF,
+    # DKIM and DMARC name that server, and replies go to it. Checked as they are
+    # read (`beats/infrastructure/mail.py`), at startup.
+    mail_smtp_url: str = Field(default="", validation_alias="MAIL_SMTP_URL")
+    mail_from: str = Field(default="", validation_alias="MAIL_FROM")
+
+    @model_validator(mode="after")
+    def _validate_mail(self) -> Settings:
+        if bool(self.mail_smtp_url) != bool(self.mail_from):
+            raise ValueError("MAIL_SMTP_URL and MAIL_FROM are set together or not at all")
+        return self
+
     # Per-account write ceilings (docs/account-controls.md § Per-account limits): the first
     # rate limits on the routes a hostile or broken client can flood, keyed on
     # the account rather than the address. None (the default) means no limit —

@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from beats.domain.billing import BillingPeriod
 from beats.domain.billing_budgets import BillingBudgetStatus
 from beats.domain.holidays import Holiday
+from beats.domain.mails import Mail
 from beats.domain.models import (
     Absence,
     AssistantChange,
@@ -861,3 +862,13 @@ class ApprovalMarks(Protocol):
     this and cannot read another member."""
 
     async def mark_terms_changed(self, project_id: str, from_day: date, at: datetime) -> int: ...
+
+
+class MailFailed(Exception):
+    """A mail that was not taken, with the kind of failure and never whose it was."""
+
+
+class MailSender(Protocol):
+    """Sends a mail. `MailFailed` unless it was taken `within` that many seconds."""
+
+    async def send(self, mail: Mail, within: float = 20) -> None: ...

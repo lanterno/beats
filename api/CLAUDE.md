@@ -16,6 +16,7 @@ src/beats/
 │   │                  vocabulary; the billing and organisation sections live in
 │   │                  schemas_billing.py and schemas_organisations.py and are
 │   │                  re-exported from here
+│   ├── mail.py       Whether this deployment sends mail, and the sender if it does (`MailDep`)
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
 │   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return
 │   ├── timer_actions.py The timer started, stopped or switched and its webhooks sent: the one path, for the routes, an assistant and a departure
@@ -30,6 +31,7 @@ src/beats/
 │   │                    re-exported from here
 │   ├── addresses.py     What may be an account's email address, when two are one, and whose an invitation to one is
 │   ├── ways_in.py       The ways into an account, its passkeys and linked identities: what is left without one, and what it takes to remove one (the older wins, else seven days)
+│   ├── mails.py         What is written to people by mail
 │   ├── exceptions.py    DomainException hierarchy → unified envelope
 │   ├── services.py      TimerService, ProjectService, BeatService, and the project
 │   │                    guards the rest share
@@ -96,6 +98,7 @@ src/beats/
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
 │   ├── account_addresses.py Every account an address may mean, for the operator's lookup, typed confirmation and scripts
 │   ├── ways_in.py       MongoWaysIn — an account's passkeys and linked identities read as its ways in, from their two collections, and the removal that waits
+│   ├── mail.py          The sender: SMTP over TLS with the standard library, and no settings read. No route sends mail yet (roadmaps/sign-in.md)
 │   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
 │   ├── repositories.py  MongoStore, the serializers and the one-model repositories
@@ -108,6 +111,7 @@ src/beats/
 │   ├── signal_repositories.py Flow windows, signal summaries, pending suggestions, biometrics
 │   └── database_sizes.py The database's size, kept once a UTC day by the operator's job runner
 ├── settings.py   pydantic-settings (reads .env / env vars)
+├── mail_trial.py `python -m beats.mail_trial ADDRESS …`: one plain mail each, to try a mail server from where it will be used
 ├── auth/         WebAuthn + JWT sessions; OpenID Connect sign-in (oidc.py, sso_accounts.py);
 │                 an outside assistant's way in: its tokens (mcp_tokens.py), and signing in —
 │                 the request's checks and the documents (oauth.py), the client's own document
@@ -124,7 +128,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Eighty-four test files cover different layers; the full run takes about 30
+Eighty-five test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -168,6 +172,7 @@ suite.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.
 - **`src/beats/test_sso.py`** — OpenID Connect sign-in against `src/fake_idp.py` (a scripted provider, real RS256 tokens) and the account rules.
 - **`src/beats/test_client_metadata.py`** — the fetch of a client's document: which addresses are public, which a client may have, that the address checked is the one called, and the answers it does not take.
+- **`src/beats/test_mail.py`** — the mail sender against a scripted server on this machine: one recipient, no certificate nobody vouches for, and neither address nor text in a log. `conftest.py` blanks the two mail settings and refuses any other server.
 - **`src/beats/test_middleware.py`** — idempotency middleware, no DB.
 - **`src/beats/test_device_access.py`** — the device-verdict cache.
 

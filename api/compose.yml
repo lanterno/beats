@@ -43,6 +43,22 @@ services:
       timeout: 5s
       retries: 5
 
+  # A mail catcher for development: it takes every mail and delivers none, and
+  # shows what it took at http://localhost:8026. Point MAIL_SMTP_URL at it
+  # (.env.example). Not on Mailpit's own 1025, which is also Proton Mail
+  # Bridge's: with the catcher down, mail meant for it would go to a real one.
+  mail:
+    image: axllent/mailpit:v1.35
+    container_name: beats-mail
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:2525:1025"
+      - "127.0.0.1:8026:8025"
+    networks:
+      - beats-network
+    profiles:
+      - dev
+
   # API service for development
   api:
     image: beats-api:latest

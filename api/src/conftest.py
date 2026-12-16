@@ -68,6 +68,8 @@ def pytest_configure(config):
     # COACH_NOT_CONFIGURED, which is what a deployment without the coach
     # does, and `_no_anthropic` below refuses the client in any case.
     os.environ["ANTHROPIC_API_KEY"] = ""
+    # Nor does it send mail, whatever a developer's .env says.
+    os.environ["MAIL_SMTP_URL"] = os.environ["MAIL_FROM"] = ""
 
     if os.getenv("BEATS_TEST_ENV") == "1":
         os.environ.setdefault("OPERATOR_DB_DSN", os.environ.get("DB_DSN", ""))
@@ -154,6 +156,22 @@ def _no_anthropic(monkeypatch):
 
     monkeypatch.setattr(anthropic, "AsyncAnthropic", refuse)
     monkeypatch.setattr(anthropic, "Anthropic", refuse)
+
+
+@pytest.fixture(autouse=True)
+def _no_mail(monkeypatch):
+    """No test reaches a mail server but the scripted one of `test_mail.py`, on
+    this machine."""
+    import smtplib
+
+    connect = smtplib.SMTP.connect
+
+    def only_here(self, host="localhost", port=0, source_address=None):
+        if host != "127.0.0.1":
+            raise AssertionError("the test suite must not send mail")
+        return connect(self, host, port, source_address)
+
+    monkeypatch.setattr(smtplib.SMTP, "connect", only_here)
 
 
 @pytest.fixture(autouse=True)

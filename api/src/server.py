@@ -23,6 +23,7 @@ from beats.api.errors import (
     rate_limit_exceeded_handler,
     validation_exception_handler,
 )
+from beats.api.mail import get_mail
 from beats.api.mcp_server import mcp_sessions
 from beats.api.mcp_server import router as mcp_router
 from beats.api.middleware import IdempotencyMiddleware, ensure_mutation_log_indexes
@@ -193,6 +194,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     logger.info("Connecting to database...")
     await Database.connect(settings.db_dsn, settings.db_name)
     logger.info("Database connected.")
+    # Read here, so that a mail setting nobody could send with stops the start.
+    logger.info("Mail is %s.", "on" if get_mail() else "off")
     # The public API is the one deployment that builds indexes — it holds
     # the grant; the operator deployment and the scripts never need one.
     await ensure_indexes(Database.get_db())
