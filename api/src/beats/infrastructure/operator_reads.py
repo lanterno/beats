@@ -447,8 +447,8 @@ class MongoOperatorReads:
 
     async def _completed_between(self, start: datetime, end: datetime) -> list[str]:
         """Ids of accounts created in the window that finished signing up —
-        a credential or a provider identity — so abandoned starts do not
-        inflate the figure. `created_at` is the model's JSON form."""
+        a credential, a provider identity or a proved address — so abandoned
+        starts do not inflate the figure. `created_at` is the model's JSON form."""
         bound = TypeAdapter(datetime)
         cursor = self._db.users.find(
             {
@@ -457,15 +457,17 @@ class MongoOperatorReads:
                     "$lt": bound.dump_python(end, mode="json"),
                 }
             },
-            projection=["identities"],
+            projection=["identities.provider", "emails.proved_at"],
         )
-        created = {str(d["_id"]): bool(d.get("identities")) async for d in cursor}
+        created = {
+            str(d["_id"]): bool(d.get("identities") or d.get("emails")) async for d in cursor
+        }
         if not created:
             return []
         with_credential = set(
             await self._db.credentials.distinct("user_id", {"user_id": {"$in": list(created)}})
         )
-        return [uid for uid, sso in created.items() if sso or uid in with_credential]
+        return [uid for uid, done in created.items() if done or uid in with_credential]
 
     async def _signup_wave(self, now: datetime) -> SignupWave:
         """This hour against the median of the same hour of the week over
@@ -692,6 +694,7 @@ class MongoOperatorReads:
             suspended_by=doc.get("suspended_by"),
             sessions_valid_after=_as_datetime(doc.get("sessions_valid_after")),
             passkeys=sum(way.kind == "passkey" for way in ways_in),
+            email_sign_ins=sum(way.kind == "address" for way in ways_in),
             sso_providers=[way.id for way in ways_in if way.kind == "provider"],
             devices=devices,
             assistant_tokens=assistant_tokens,

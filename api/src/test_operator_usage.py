@@ -181,6 +181,55 @@ class TestPeopleRead:
         assert oldest["last_seen_on"] == (now - timedelta(days=2)).date().isoformat()
         assert body["rows"][2]["last_seen_on"] is None
 
+    def test_whom_switching_a_door_off_would_shut_out(self, operator_client, mongo):
+        added = "2026-12-01T10:00:00+00:00"
+
+        def opened_by(*providers: str, passkeys: int = 0, emails: tuple[bool, ...] = ()) -> str:
+            def address(opens: bool) -> dict:
+                proved = {"address": f"{ObjectId()}@example.test", "proved_at": added}
+                return proved | ({"signs_in_since": added} if opens else {})
+
+            user = {
+                "email": "typed@example.test",
+                "identities": [{"provider": one} for one in providers],
+                "emails": [address(opens) for opens in emails],
+            }
+            id = str(mongo.users.insert_one(user).inserted_id)
+            for n in range(passkeys):
+                passkey = {"user_id": id, "credential_id": f"{id}{n}", "created_at": added}
+                mongo.credentials.insert_one(passkey)
+            return id
+
+        opened_by(passkeys=2, emails=(False,))
+        opened_by("google")
+        opened_by("google", emails=(False,))
+        opened_by("work")
+        opened_by(emails=(True, True, False))
+        # One more way in each, and one that was never finished.
+        opened_by("google", "work")
+        opened_by("google", passkeys=1)
+        both = opened_by(passkeys=1, emails=(True,))
+        opened_by()
+        body = operator_client.get("/api/operator/accounts").json()
+        one = operator_client.get(f"/api/operator/accounts/{both}").json()
+        mongo.credentials.delete_many({})
+        doors = {(door["kind"], door["provider"]): door["accounts"] for door in body["only_door"]}
+        assert doors == {
+            ("passkey", None): 1,
+            ("provider", "google"): 2,
+            ("provider", "work"): 1,
+            ("address", None): 1,
+        }
+        assert (one["passkeys"], one["email_sign_ins"]) == (1, 1)
+
+    def test_an_account_made_by_email_is_a_finished_sign_up(self, operator_client, mongo):
+        now = datetime.now(UTC)
+        made = {"email": "a@example.test", "created_at": now.strftime("%Y-%m-%dT%H:%M:%S.%fZ")}
+        proved = {"address": "a@example.test", "proved_at": now.isoformat()}
+        mongo.users.insert_many([made | {"emails": [proved]}, made])
+        wave = operator_client.get("/api/operator/abuse").json()["signup_wave"]
+        assert wave["completed"] == 1
+
     def test_the_limit_cuts_the_rows_and_not_the_total(self, operator_client, mongo):
         mongo.users.insert_many([{"email": f"p{i}@example.test"} for i in range(3)])
         body = operator_client.get("/api/operator/accounts?limit=2").json()

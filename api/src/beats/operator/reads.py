@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Literal, Protocol
 
+from beats.domain.ways_in import WayKind
+
 # The landing page's thresholds. They decide only what the operator is shown,
 # never what a user is allowed, so constants are enough; changing one is a
 # deploy, and no user notices it.
@@ -262,6 +264,8 @@ class AccountDetail:
     suspended_by: str | None
     sessions_valid_after: datetime | None
     passkeys: int
+    # How many of its addresses sign in by a code sent to them.
+    email_sign_ins: int = 0
     sso_providers: list[str] = field(default_factory=list)
     devices: list[DeviceSummary] = field(default_factory=list)
     assistant_tokens: list[AssistantTokenSummary] = field(default_factory=list)
@@ -507,16 +511,29 @@ class AccountRow:
 
 
 @dataclass(frozen=True)
+class OnlyDoor:
+    """How many accounts open through this and nothing else: whom switching it off would
+    shut out. Two passkeys are one door, and two providers are two."""
+
+    kind: WayKind
+    # Which one, where it is a provider.
+    provider: str | None
+    accounts: int
+
+
+@dataclass(frozen=True)
 class AccountsReport:
     """Every account, newest first, under the counts the page opens on.
     `total` is every account there is; `rows` is at most the limit asked
-    for, so the page can say when it shows fewer."""
+    for, so the page can say when it shows fewer. Which account has which
+    only door is in no row."""
 
     total: int
     created_last_30d: int
     seen_last_7d: int
     seen_last_30d: int
     suspended: int
+    only_door: list[OnlyDoor]
     rows: list[AccountRow]
 
 

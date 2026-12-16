@@ -12,10 +12,12 @@ A pipeline per request, as everywhere in the control plane: `users` and
 on `start`.
 """
 
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
 from pymongo.asynchronous.database import AsyncDatabase
 
+from beats.domain.ways_in import WayKind
 from beats.operator.reads import (
     HOURS_MAX_PERIODS,
     AccountRow,
@@ -23,6 +25,7 @@ from beats.operator.reads import (
     HoursBucket,
     HoursReport,
     HoursUnit,
+    OnlyDoor,
 )
 
 # How `$dateTrunc` names a bucket: the first day of it. A week starts on
@@ -81,6 +84,19 @@ async def _counts_by_user(db: AsyncDatabase, collection: str) -> dict[str, int]:
     return {d["_id"]: int(d["n"]) async for d in cursor}
 
 
+def _doors(user: dict, has_passkey: bool) -> set[tuple[WayKind, str | None]]:
+    """What opens this account. A way in whose seven days are over counts until the app
+    next reads the account."""
+    doors: set[tuple[WayKind, str | None]] = {
+        ("provider", one["provider"]) for one in user.get("identities") or []
+    }
+    if has_passkey:
+        doors.add(("passkey", None))
+    if any(one.get("signs_in_since") for one in user.get("emails") or []):
+        doors.add(("address", None))
+    return doors
+
+
 async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
     """Every account, newest first, with its project and session counts.
 
@@ -91,10 +107,16 @@ async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
     today = now.date()
     projects = await _counts_by_user(db, "projects")
     sessions = await _counts_by_user(db, "timeLogs")
+    with_passkey = set(await db.credentials.distinct("user_id"))
+    only: Counter[tuple[WayKind, str | None]] = Counter()
     rows: list[AccountRow] = []
-    cursor = db.users.find({}, projection=["email", "created_at", "last_seen_on", "suspended_at"])
+    shown = ["email", "created_at", "last_seen_on", "suspended_at"]
+    cursor = db.users.find({}, projection=[*shown, "identities.provider", "emails.signs_in_since"])
     async for doc in cursor:
         uid = str(doc["_id"])
+        doors = _doors(doc, uid in with_passkey)
+        if len(doors) == 1:
+            only.update(doors)
         rows.append(
             AccountRow(
                 id=uid,
@@ -118,6 +140,10 @@ async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
             1 for r in rows if r.last_seen_on and r.last_seen_on >= today - timedelta(days=30)
         ),
         suspended=sum(1 for r in rows if r.suspended),
+        only_door=[
+            OnlyDoor(kind=kind, provider=provider, accounts=n)
+            for (kind, provider), n in only.most_common()
+        ],
         rows=rows[:limit],
     )
 
