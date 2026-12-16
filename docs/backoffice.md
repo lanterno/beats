@@ -324,12 +324,12 @@ controls*, each through its own review and the runner like every mutation.
   ceiling that counts accounts; a network's slow-down counted this visitor at
   start, where trying the same address again counts only once the earlier start
   has lapsed or been refused, and checked again would refuse them against their
-  own start) and on the branch of
-  `SSOAccountService.sign_in` that would create an account, in full, since a
-  provider's sign-up starts and finishes in one step — never a sign-in or an
-  added passkey. An account a provider creates counts as both a start and a
-  finish for its network, so a network's slow-down holds it as it holds a
-  passkey's. The three limits sit in `_ceiling`
+  own start) and, for an account through a provider, wherever `closed_by`
+  (`api/sso_sign_ups.py`) is asked: as the person is asked what they want, before
+  a code is mailed, and in full as the account is made — never a sign-in, a link
+  or an added passkey. An account a provider creates counts as both a start and a
+  finish for its network once it is made, so a network's slow-down holds it as it
+  holds a passkey's. The three limits sit in `_ceiling`
   (`api/rate_limits.py`): the account's override, then the control, then the
   setting, which stays for self-hosted.
 - **Refusals are 409** with `COACH_PAUSED`, `IMPORTS_PAUSED` or
@@ -711,7 +711,7 @@ cannot keep.
   can sign a session runs the signal (`auth/signup_networks.py`). Only a
   counter is stored (`signup_network_counts`: hour, key, `started`,
   `completed`, 48-hour TTL), written best-effort from the two passkey doors
-  and the SSO branch that creates an account (as both a start and a finish).
+  and `/api/auth/sso/create` once it made an account (as both a start and a finish).
   Below the minimum nothing is said, not even how many networks there were:
   beside the hour's count, a count of networks would tell small groups apart.
   The page says "Network A", never the key, and says in words that offices,

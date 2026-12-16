@@ -120,13 +120,14 @@ that took it.
 
 ## Fresh sign-in
 
-Five routes hand out a credential that outlives the session asking for it,
+Six routes hand out a credential that outlives the session asking for it,
 and each takes a **sign-in from the last ten minutes**, not only a live
 session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token,
 letting an assistant in that signs in (`/api/oauth/authorization/approve`),
 adding a passkey (`/credentials/start`), linking a single sign-on identity
 (`/sso/{provider}/link`) and, since 2026-12-16, making the code that pairs a
-device (`/api/device/pair/code`). A session borrowed for a few minutes — a script
+device (`/api/device/pair/code`) and linking the identity somebody first came with
+(`/sso/claim`, *A first sign-in through a provider*, below). A session borrowed for a few minutes — a script
 injected into the page, a laptop left open — must not leave with a way in.
 They take the same proof because they would otherwise unlock each other: a
 stale session that could add its own passkey would use it for the fresh
@@ -167,7 +168,7 @@ is on, or where none is the provider of a linked identity:
   the one for adding a passkey is. An account with none gets 409 `NO_PASSKEY`.
 - **A provider** (since 2026-12-16) is a third kind of single sign-on flow,
   `confirm`: `POST /api/account/reauth/provider/{id}` starts it, and the browser
-  comes back to `/auth/callback` as from a sign-in. Only the sign-in that started
+  comes back to the provider's callback as from a sign-in. Only the sign-in that started
   it can finish it (403 `SSO_SESSION_MISMATCH`), and only an identity already on
   the account passes (403 `SSO_NOT_YOURS`), since the browser may be signed in to
   somebody else's. It shows that this browser is signed in to the provider and no
@@ -186,7 +187,7 @@ passkey first. It asks and sends the refused call once more (`useFreshSignIn` in
 `features/auth`, for Settings, pairing a device among it, and the page that connects an assistant); after a
 provider the person is back on the page they left, and does it again.
 
-Each of the five also reads the account again past the cached lookup below:
+Each of the six also reads the account again past the cached lookup below:
 a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is
@@ -198,9 +199,10 @@ An address is a label until its holder has proved it. `User.email` is the main
 one, as it was typed, checked or not. `User.emails` holds the proved ones, each
 with when it was proved and, for one that may sign in, since when, and a unique
 index keeps a proved address to one account. Where the deployment sends mail, a
-passkey sign-up proves its address (*Signing up with a code*, below), and a person
-proves others from inside (*Changing them*, below). An account from before that,
-and one a provider made, has none until then. No address signs anybody in yet
+sign-up proves its address, with a passkey (*Signing up with a code*, below) or
+through a provider (*A first sign-in through a provider*, below), and a person
+proves others from inside (*Changing them*, below). An account from before that has
+none until then. No address signs anybody in yet
 ([sign-in.md](../roadmaps/sign-in.md)).
 
 They are stored and compared in one form (`normal_form` in
@@ -216,8 +218,8 @@ one account with an address. Where no mail is sent, a passkey sign-up is refused
 all the same when somebody's account was made with the address as it is spelled,
 or somebody has proved it (409). A row that
 a sign-up from before 2026-12-15 left undone keeps its address from nobody: the
-new account is made beside it. An account a provider made has an invented
-address, `<random>@sso.invalid`, which names neither the provider nor the
+new account is made beside it. An account a provider made before 2026-12-16, or
+where no mail is sent, has an invented address, `<random>@sso.invalid`, which names neither the provider nor the
 identity, since an organisation the account joins is shown it. Three things ask whose it
 is, and each prefers the proof:
 
@@ -290,6 +292,14 @@ address, it begins whether or not anybody took a mail, and the app says it on ev
 for mail**: it goes after the act and can't fail it, least of all a removal at once,
 which is how an owner throws somebody out.
 
+**One address that isn't proved on the account is told one thing**: a Google account's
+own, where Google keeps it, that the Google account now signs in to an account here. It
+is told as the identity is linked, or an account made with another address. Whoever sits
+at a browser that is signed in to somebody's Google account could otherwise link it to an
+account of their own, and the owner would later sign in to that one and share it. These
+are counted 20 a day by that address, since a count by account would be the stranger's to
+use up, and under the same 400.
+
 An address just added isn't told of itself, since its holder typed the code, and one
 only typed never is: it may be a stranger's. An address taken off is told too, however
 much was told that day: it may be the owner's. For the 30 days it is kept it is
@@ -313,7 +323,8 @@ the 400 and keep the others from being told that day.
 
 Eight digits sent to an address show that whoever types them reads its mail
 (`beats/auth/email_codes.py`, 2026-12-16). A passkey sign-up asks for one, where a
-mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`), and so does adding an address.
+mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`), and so do adding an address and
+signing up through a provider that doesn't keep the address it gives.
 
 - A code works for ten minutes, five tries, and only with the ticket its browser
   was given; one asked for in Settings, only in that sign-in. A try is taken off
@@ -357,11 +368,91 @@ answer and its passkey is kept too.
 A web app from before this would go on to the passkey and find no options, so one
 that can ask for a code says so (`can_confirm`), and another is told to reload (409
 `EMAIL_CODE_REQUIRED`) and sent nothing. With no mail, nothing here happens and the
-options come at once. While mail fails, or the day's is spent, nobody new can join;
-everybody with an account signs in as always.
+options come at once. While mail fails, or the day's is spent, nobody new can join but
+through Google with an address that it keeps; everybody with an account signs in as
+always.
 
 The web app keeps the ticket in the tab (`features/auth/lib/signUpWaiting.ts`),
 since reading the mail may reload the page.
+
+## A first sign-in through a provider
+
+Somebody a provider vouches for and no account knows is **asked first** (2026-12-16):
+make an account, or link this to the one they have. Until then an account was made on the
+spot: a person with a passkey who tried the provider's button would have got a second,
+empty account and taken their own for lost.
+
+`POST /api/auth/sso/complete` answers `first_time`: who came, and a ticket. What the
+provider said waits under the ticket's hash (`sso_sign_ups`,
+`beats/domain/sso_sign_ups.py`), and no account is made yet. A web app from before this
+can't ask, doesn't say `can_ask`, and is told to reload (409 `SSO_ASKS_FIRST`).
+
+**Nobody is looked up for them.** That an account has the same address is neither said nor
+used, since a provider's `email` may be whatever its user typed.
+
+### Making an account
+
+`POST /api/auth/sso/create` takes the ticket and makes the account, and nothing else makes
+one of a provider's word. Its address is settled first:
+
+| | The address |
+|---|---|
+| Google, for a `gmail.com` address or one at a domain it hosts (`hd`), which it says it checked | taken as theirs, with no code |
+| any other, also one that Google checked once | shown to be theirs by a code, that one or another: `POST /create/code` |
+| where no mail is sent | none asked for, and one is invented |
+
+- Google names those two as the addresses its word is enough for. Whose another one is
+  today it can't say. It goes by the issuer, since a provider's id is whatever the
+  deployment called it.
+- They may take another address than the one Google keeps, with a code.
+- An address that another account has proved is refused (409 `ADDRESS_ON_ACCOUNT`), and
+  said only to whoever has shown that it's theirs. The question stays open, for another
+  address or to link to that account.
+- **One question makes one account.** The account's id is chosen with the question, and
+  the insert decides. Whoever comes second is told that it is over (400 `SIGN_UP_OVER`)
+  and never signed in to what was there first. They sign in again and are let in as
+  anybody is.
+- The operator's pause and slow-downs hold here (`closed_by`): as the question is put, so
+  the page can say it, before a code is mailed, and as the account is made. `allow_signup`
+  is asked with them. Linking to an account they have works all the same.
+
+Then the account is offered a passkey, and an authenticator app where there is one to be
+had, once and while the sign-in is recent. The provider is its only way in so far, and
+whoever loses that account loses this one.
+
+### Linking it to the account they have
+
+They sign in to that account the way they always do, and only then are asked whether the
+provider's account may open it, with both named. `POST /api/account/sso/claim` takes the
+ticket and a sign-in from the last ten minutes, as linking from Settings does, and is told
+by mail and in the notice as that is. **It is never linked for having signed in**: the
+browser may hold somebody else's Google account, or the question may have been left there
+by somebody else. An account that an employer or a school runs is said to be one, since
+whoever runs it can get in with it. Asked twice it links once and says the same.
+
+### How long it waits
+
+Ten minutes, or while a code sent for it works, and never more than 30: what it stands
+for is that the provider vouched for them just now. A code that would outlive that isn't
+sent. The ticket is in the tab alone (`features/auth/lib/firstSignIn.ts`), so a reload
+goes on where it was. It is deleted once an account is made. Once linked it is left to its
+time, so that an answer that got lost can be asked for again.
+
+### Back from the provider
+
+- **Each provider has a callback of its own**, `/auth/callback/<id>`, where its
+  `redirect_uri` is set; the shared `/auth/callback` is for a deployment with one provider,
+  and for a web app that doesn't know the others (`own_callback`). With several behind one
+  address, a provider that turned bad could pass its visitor on to another and be handed
+  that one's code. The API is told which callback the browser came to and refuses another
+  before the code goes anywhere, and compares the `iss` beside the code (RFC 9207), which
+  has to be there if the provider says that it sends it.
+- Google is asked to let them choose the account (`prompt=select_account`), or a browser
+  signed in to one comes straight back with that one.
+- A sign-in that the provider didn't confirm is 400 `SSO_REJECTED`, never a 401, which the
+  web app takes for the end of a session. Our own client refused by the provider, a wrong
+  secret, is 503 `SSO_UNAVAILABLE` with an error in the log, since the person can do
+  nothing about it.
 
 ## The ways into an account
 
