@@ -34,8 +34,8 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   sign-ins a logout ended in about the last hour (`ended_sessions`: a random
   id per sign-in and when the entry lapses, nothing about the browser)
 - **Addresses taken off your account** (`former_addresses`): your account id, the address,
-  when you had confirmed it if you had, and when it was taken off, or another took its place
-  as the main one. If a stranger did that, I still find your account by the address you write
+  when you had confirmed it if you had, and when it was taken off, or, for a main one you
+  never confirmed, another took its place. If a stranger did that, I still find your account by the address you write
   from and, if you had confirmed it, the API still tells it when a way to sign in is to be
   removed (the three you confirmed first, if there are more). Deleted 30 days after, or with
   the account
@@ -273,7 +273,7 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   An assistant that signed in has a document here too, with the same fields, but for the hash,
   which is no token's: its name is the one it gives itself, and beside it are `client_id`, the
   https address where it describes itself, and `tz`, your timezone when you connected it, if
-  your browser sent one. Which assistants, passkeys and linked sign-ins the web app has told you
+  your browser sent one. Which assistants, passkeys, addresses and linked sign-ins the web app has told you
   of is not in the database: it keeps the assistants' ids, and when each of the others was added,
   in your browser (`localStorage`), for each account apart.
 - **What an assistant that signed in holds** (`oauth_tokens`): one document for each access

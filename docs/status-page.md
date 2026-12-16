@@ -80,9 +80,9 @@ by Cloud Run. Everything else here follows from that.
 - **Nothing about a person in a post**: no account, organisation, id, count of
   those affected or internal hostname. The file is public and its history is
   kept. The review shows the words whole; nothing checks them but the operator.
-- **No email, and no push.** PRIVACY.md says LifePete sends no email, and
-  changing that is [roadmaps/account-emails.md](../roadmaps/account-emails.md)'s
-  argument to have. Push is [roadmaps/server-push.md](../roadmaps/server-push.md)
+- **No email, and no push.** The API mails codes and notices about an account alone,
+  where it sends mail at all, and a list of people to write to about an incident would
+  be a third thing. Push is [roadmaps/server-push.md](../roadmaps/server-push.md)
   (#298), which is not built.
 - **No hosted third-party status page.** It would be a new subprocessor in
   PRIVACY.md, and its subscriber lists a new place holding customers' addresses.
