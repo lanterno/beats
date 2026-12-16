@@ -21,6 +21,7 @@ do, or miss the things it does better than the template expects.
 | [authenticator-words.md](authenticator-words.md) | The owner's, to read | What PRIVACY.md is to say before anybody is offered an authenticator app |
 | [email-words.md](email-words.md) | The owner's, to read | What PRIVACY.md, the README and the first three above are to say before people sign in by email |
 | [google-words.md](google-words.md) | The owner's, to read | What PRIVACY.md, the README, the landing page and the first three above are to say before people sign in with Google |
+| [github-words.md](github-words.md) | The owner's, to read | The same for GitHub, on top of Google's |
 
 ## How much they promise
 

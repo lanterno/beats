@@ -189,15 +189,9 @@ Neither is worth its screens until somebody needs it.
 The flow in `routers/sso.py` stays: state, nonce and PKCE kept in Mongo, the
 callback on the web app, the code redeemed by the API. What changes:
 
-- **A provider becomes a small interface**, with `authorization_url` and
-  `redeem`, the second giving an issuer, a subject, a name and an address.
-  `OIDCProvider` is one implementation. `GitHubSignIn` is the other: GitHub gives
-  no ID token for sign-in, so the code buys a token, the token reads `/user` and
-  is thrown away. The subject is the numeric id, never the username, which can
-  change hands.
-- **Neither's address proves anything.** Microsoft says never to use its own for
-  authorization, and GitHub's was true once. So both are filled in and confirmed by a
-  code, as every address is but the two kinds Google keeps (11).
+- **Microsoft's address proves nothing.** It says never to use it for authorization. So
+  it is filled in and confirmed by a code, as every address is but the two kinds Google
+  keeps (11).
 - **Microsoft's issuer is a template.** Accounts of every company and personal
   ones arrive under `https://login.microsoftonline.com/{tenant}/v2.0`. For that
   one provider, the tenant in the token has to be a GUID, the issuer has to be
@@ -361,12 +355,21 @@ accounts, and the first look (all above); wrong codes in the alert on public rou
 guesser has to ask for codes first and `MAIL_HALF_SPENT` goes off before they get anywhere;
 a link in the mail (*Later*, below).
 
-### Step 7: GitHub (S) · Step 8: Microsoft (S)
+### Step 7: GitHub (what is left)
 
-An adapter and a button; a template for the issuer, asking for the person again when
-they confirm it's them, and a button. Each with its
-registration by hand, and each a setting to switch on. The button for GitHub sits
-apart from the commit integration of the same name, and says which it is.
+The code is built ([docs/account-controls.md](../docs/account-controls.md) § *GitHub, which
+gives no ID token*), with no app registered. What is left is the owner's:
+
+- The words, for the owner to read ([legal/github-words.md](legal/github-words.md)). They
+  go on top of Google's.
+- The GitHub App, tried on this machine and then switched on (terraform/README.md, *Sign-in
+  providers*). As it is tried, see in the address it comes back to whether `iss` is there.
+  If it always is, `metadata()` in `auth/github.py` can say so, and one left out is refused.
+
+### Step 8: Microsoft (S)
+
+A template for the issuer, and asking for the person again when they confirm it's them.
+Its registration is by hand, and it is a setting to switch on.
 
 ### Step 9: what proved addresses make possible (S)
 
@@ -413,7 +416,8 @@ apart from the commit integration of the same name, and says which it is.
 - How many accounts share an address but for capitals, and how many rows are
   abandoned sign-ups. Production was not read for this.
 - Whether a mail scanner ever presses a button, which matters only to the link.
-- Whether GitHub's `iss` really arrives.
+- Whether GitHub's `iss` really arrives. Its documents say so since they were published for
+  MCP clients, as a preview (step 7).
 
 The facts on providers were read on 2026-12-15 from their own pages. The ones
 this plan leans on:
