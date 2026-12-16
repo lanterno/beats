@@ -24,6 +24,15 @@ import { setSessionToken, setUser } from "../stores/authStore";
 
 type AuthMode = "register-email" | "register-passkey" | "login";
 
+const HEADLINE: Record<AuthMode, string> = {
+	"register-email": "Create your account",
+	"register-passkey": "Set up your passkey",
+	login: "Sign in with your passkey",
+};
+
+const NO_PASSKEYS_HERE =
+	"This browser can't use passkeys. To sign in with one, use a current Chrome, Firefox, Safari or Edge.";
+
 interface AuthModalProps {
 	open: boolean;
 	onClose: () => void;
@@ -220,15 +229,12 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 					<X size={18} />
 				</button>
 
-				{!webAuthnSupported ? (
+				{!webAuthnSupported && providers.length === 0 ? (
 					<div className="text-center">
 						<h2 className="text-2xl font-heading font-extrabold text-foreground mb-4">
 							Browser Not Supported
 						</h2>
-						<p className="text-muted-foreground">
-							Your browser does not support Passkeys/WebAuthn. Please use a modern browser like
-							Chrome, Firefox, Safari, or Edge.
-						</p>
+						<p className="text-muted-foreground">{NO_PASSKEYS_HERE}</p>
 					</div>
 				) : (
 					<>
@@ -239,9 +245,7 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 								{APP_NAME}
 							</h2>
 							<p className="mt-2 font-medium text-muted-foreground">
-								{mode === "register-email" && "Create your account"}
-								{mode === "register-passkey" && "Set up your passkey"}
-								{mode === "login" && "Sign in with your passkey"}
+								{webAuthnSupported ? HEADLINE[mode] : "Sign in"}
 							</p>
 						</div>
 
@@ -252,8 +256,12 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 							</div>
 						)}
 
+						{!webAuthnSupported && (
+							<p className="text-sm text-muted-foreground text-center">{NO_PASSKEYS_HERE}</p>
+						)}
+
 						{/* Register: email step */}
-						{mode === "register-email" && (
+						{webAuthnSupported && mode === "register-email" && (
 							<form onSubmit={handleEmailSubmit} className="space-y-4">
 								<div>
 									<label
@@ -324,7 +332,7 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 						)}
 
 						{/* Login */}
-						{mode === "login" && (
+						{webAuthnSupported && mode === "login" && (
 							<div className="space-y-4">
 								<Button className="w-full" size="lg" onClick={handleLogin} disabled={isProcessing}>
 									{isProcessing ? "Authenticating..." : "Sign In with Passkey"}
@@ -339,13 +347,15 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 						    passkey login above. Absent when no provider is set up. */}
 						{providers.length > 0 && (mode === "login" || mode === "register-email") && (
 							<div className="mt-6">
-								<div className="flex items-center gap-3 mb-4">
-									<span className="h-px flex-1 bg-border" />
-									<span className="text-[10.5px] font-bold text-muted-foreground uppercase tracking-[0.14em]">
-										or
-									</span>
-									<span className="h-px flex-1 bg-border" />
-								</div>
+								{webAuthnSupported && (
+									<div className="flex items-center gap-3 mb-4">
+										<span className="h-px flex-1 bg-border" />
+										<span className="text-[10.5px] font-bold text-muted-foreground uppercase tracking-[0.14em]">
+											or
+										</span>
+										<span className="h-px flex-1 bg-border" />
+									</div>
+								)}
 								<div className="space-y-2">
 									{providers.map((provider) => (
 										<Button
@@ -365,32 +375,34 @@ export default function AuthModal({ open, onClose, initialMode = "login" }: Auth
 							</div>
 						)}
 
-						{/* Mode switch */}
-						<div className="mt-8 pt-6 border-t border-border">
-							{mode === "login" && (
-								<button
-									type="button"
-									className="text-[12.5px] font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-									onClick={() => setMode("register-email")}
-									disabled={isProcessing}
-								>
-									Create an account
-								</button>
-							)}
-							{(mode === "register-email" || mode === "register-passkey") && (
-								<button
-									type="button"
-									className="text-[12.5px] font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-									onClick={() => {
-										setMode("login");
-										setRegistrationOptions(null);
-									}}
-									disabled={isProcessing}
-								>
-									Already have a passkey? Sign in
-								</button>
-							)}
-						</div>
+						{/* Mode switch: both are ways to a passkey. */}
+						{webAuthnSupported && (
+							<div className="mt-8 pt-6 border-t border-border">
+								{mode === "login" && (
+									<button
+										type="button"
+										className="text-[12.5px] font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+										onClick={() => setMode("register-email")}
+										disabled={isProcessing}
+									>
+										Create an account
+									</button>
+								)}
+								{(mode === "register-email" || mode === "register-passkey") && (
+									<button
+										type="button"
+										className="text-[12.5px] font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+										onClick={() => {
+											setMode("login");
+											setRegistrationOptions(null);
+										}}
+										disabled={isProcessing}
+									>
+										Already have a passkey? Sign in
+									</button>
+								)}
+							</div>
+						)}
 					</>
 				)}
 			</div>

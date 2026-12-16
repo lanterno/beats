@@ -102,6 +102,19 @@ describe("AuthModal", () => {
 				screen.queryByRole("button", { name: /Sign In with Passkey/i }),
 			).not.toBeInTheDocument();
 		});
+
+		it("offers the providers there are, and no passkey", async () => {
+			(browserSupportsWebAuthn as ReturnType<typeof vi.fn>).mockReturnValue(false);
+			(getSsoProviders as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+				{ id: "work", name: "Work" },
+			]);
+			renderModal({ initialMode: "register-email" });
+			await userEvent.click(await screen.findByRole("button", { name: "Continue with Work" }));
+			expect(startSsoSignIn).toHaveBeenCalledWith("work");
+			expect(screen.getByText(/This browser can't use passkeys/)).toBeInTheDocument();
+			expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+			expect(screen.queryByRole("button", { name: /passkey|an account/i })).not.toBeInTheDocument();
+		});
 	});
 
 	describe("mode switching", () => {
