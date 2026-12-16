@@ -164,12 +164,14 @@ Settings, remove what isn't yours, and sign out everywhere.""",
 
 
 def address_taken_off(to: str) -> Mail:
-    """To the address itself, which hears nothing more after this."""
+    """To the address itself, which hears no more than `way_in_going` after this, and
+    that only as one of the few proved first (`MongoAddresses.former`)."""
     return _news_mail(
         "address_taken_off",
         to,
         "This address was removed from an account",
-        f"This address was removed from a {APP_NAME} account, which no longer writes to it.",
+        f"This address was removed from a {APP_NAME} account. For 30 days it may still be told\n"
+        "that a way to sign in to that account is to be removed, and of nothing else.",
         # Theirs may be the main address by now, which goes only once another is.
         f"""If it was your account and it wasn't you, somebody else is signed in to it. Open
 {APP_NAME}, look at the ways into your account in Settings and remove what isn't

@@ -35,7 +35,13 @@ async def list_matches(email: str) -> int:
         print(f"no account matches the address {email}", file=sys.stderr)
         return 1
     for match in matches:
-        print(f"{match.id}  {match.email}  {'proved' if match.proved else 'not proved'}")
+        if match.removed_at:
+            standing = f"taken off it on {match.removed_at:%Y-%m-%d}"
+        elif match.proved_at:
+            standing = f"proved on {match.proved_at:%Y-%m-%d}"
+        else:
+            standing = "not proved"
+        print(f"{match.id}  {match.email}  {standing}")
     print("rerun with: erase_account.py --id <account id> --yes", file=sys.stderr)
     return 0
 

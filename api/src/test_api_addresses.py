@@ -2,7 +2,7 @@
 account an invitation to one belongs to, and what the operator is told when it
 could mean two. The tests write the proof themselves."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from bson import ObjectId
@@ -209,7 +209,58 @@ class TestTheOperatorsLookup:
         [own] = self._post(operator_client, "accounts/lookup", {"id": holder}).json()
         assert own["proved"] is False
         page = operator_client.get(f"/api/operator/accounts/{holder}").json()
-        assert page["proved_addresses"] == ["ana@example.test"]
+        assert [(a["address"], a["proved_at"] is not None) for a in page["addresses"]] == [
+            ("ana@example.test", True),
+            ("work@example.test", False),
+        ]
+
+    def test_one_taken_off_still_finds_the_account_for_30_days(
+        self, client, operator_client, mongo
+    ):
+        owner = self._account(mongo, "Owner@example.test")
+        _prove(mongo, owner, "owner@example.test")
+        _prove(mongo, owner, "stranger@example.test")
+        for act, address in (("main", "stranger@example.test"), ("remove", "owner@example.test")):
+            done = client.post(
+                f"/api/account/addresses/{act}", json={"address": address}, headers=signed_in(owner)
+            )
+            assert done.is_success, done.text
+
+        def lookup() -> list[dict]:
+            asked = {"email": "Owner@example.test"}
+            return self._post(operator_client, "accounts/lookup", asked).json()
+
+        (found,) = lookup()
+        assert (found["id"], found["proved"]) == (owner, False)
+        assert found["proved_at"]
+        assert found["removed_at"]
+        page = operator_client.get(f"/api/operator/accounts/{owner}").json()
+        assert [(a["address"], a["removed_at"] is not None) for a in page["addresses"]] == [
+            ("stranger@example.test", False),
+            ("owner@example.test", True),
+        ]
+
+        # Its holder may have made an account with it since: that one is first.
+        other = self._account(mongo, "owner@example.test")
+        assert [m["id"] for m in lookup()] == [other, owner]
+
+        long_ago = {"removed_at": datetime.now(UTC) - timedelta(days=31)}
+        mongo.former_addresses.update_many({}, {"$set": long_ago})
+        assert [m["id"] for m in lookup()] == [other]
+
+    def test_a_main_one_only_typed_is_kept_when_another_takes_its_place(
+        self, client, operator_client, mongo
+    ):
+        owner = self._account(mongo, "Typed@example.test")
+        _prove(mongo, owner, "new@example.test")
+        for _ in range(2):  # The second finds nothing to keep.
+            main = {"address": "new@example.test"}
+            client.post("/api/account/addresses/main", json=main, headers=signed_in(owner))
+        (found,) = self._post(
+            operator_client, "accounts/lookup", {"email": "typed@example.test"}
+        ).json()
+        assert (found["id"], found["proved_at"]) == (owner, None)
+        assert found["removed_at"]
 
     def test_a_mail_names_a_domain_in_ascii_where_the_person_did_not(self, operator_client, mongo):
         typed = self._account(mongo, "eva@bücher.example")

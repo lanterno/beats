@@ -201,9 +201,24 @@ class AccountMatch:
     email: str
     # Whether it has proved the address asked for. One account at most has.
     proved: bool
+    # When it did, also where the address was taken off since.
+    proved_at: datetime | None
+    # When the address was taken off the account, kept for 30 days. None while it's there.
+    removed_at: datetime | None
     created_at: datetime | None
     last_seen_on: date | None
     suspended: bool
+
+
+@dataclass(frozen=True)
+class AccountAddress:
+    """An address on the account, or one taken off it in the last 30 days. Dated, since
+    one proved in the last seven days is not enough by itself for a request by mail
+    (docs/account-controls.md § Addresses)."""
+
+    address: str
+    proved_at: datetime | None
+    removed_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -238,7 +253,8 @@ class MembershipSummary:
 class AccountDetail:
     id: str
     email: str
-    proved_addresses: list[str]
+    # The main one among them, the one proved longest ago first, those taken off last.
+    addresses: list[AccountAddress]
     created_at: datetime | None
     last_seen_on: date | None
     suspended_at: datetime | None

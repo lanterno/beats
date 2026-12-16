@@ -10,6 +10,7 @@ import re
 import secrets
 import unicodedata
 from contextlib import suppress
+from datetime import timedelta
 from typing import Any
 
 import idna
@@ -23,6 +24,10 @@ MAX_ADDRESS_LENGTH = 254
 # Where the address of an account a provider made is invented: reserved by RFC
 # 2606, so it can never be anybody's, and no mail can reach it.
 INVENTED_DOMAIN = "sso.invalid"
+
+# How long one taken off an account is kept, to be found by the operator and told
+# when a way in is to go.
+KEPT_AFTER = timedelta(days=30)
 
 _SHAPE = re.compile(r"[^\s@]+@[^\s@.]+(\.[^\s@.]+)+")
 

@@ -67,26 +67,32 @@ class Notices:
             logger.exception("NOTICE_NOT_SENT kind=%s", news)
             mails = []
         if taken_off:
-            # Whatever else was told today: it hears nothing after this, and it may be
-            # the owner's, taken off by somebody who first used up the day's mails.
+            # Whatever else was told today: after this it hears of nothing but a way in
+            # that is to go, and it may be the owner's, taken off by somebody who first
+            # used up the day's mails.
             mails.append(address_taken_off(taken_off))
         await self._send_all(mails)
 
     async def warn_of_removal(self, user_id: str, at: datetime) -> bool:
-        """That a way in is to go at `at`. False where there is somebody to tell and
-        the address proved longest ago didn't take its mail. Any other may be the
-        asker's own, and is written to only after that one."""
+        """That a way in is to go at `at`. False where the address proved longest ago
+        didn't take its mail, or the day's counts have none left for somebody. Any
+        other may be the asker's own, and is written to only after that one. So are
+        those taken off lately, since it may have been a stranger who did; none of them
+        has to take it, since it may be gone and can't be taken off again."""
         try:
-            to = await self._proved(user_id)
+            proved = await self._proved(user_id)
+            to = proved + await self._addresses.former(user_id)
             mails = await self._counted(user_id, to, lambda to, last: way_in_going(to, at, last))
         except PyMongoError:
             logger.exception("NOTICE_NOT_SENT kind=way_in_going")
             return False
         if not to:
             return True
-        if not mails or not await self._send(mails[0], WITHIN_SECONDS_TO_BEGIN):
+        if len(mails) < len(to):
             return False
-        await self._send_all(mails[1:])
+        if proved and not await self._send(mails.pop(0), WITHIN_SECONDS_TO_BEGIN):
+            return False
+        await self._send_all(mails)
         return True
 
     async def _proved(self, user_id: str) -> list[str]:

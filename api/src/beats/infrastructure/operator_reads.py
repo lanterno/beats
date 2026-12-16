@@ -585,7 +585,7 @@ class MongoOperatorReads:
             {"_id": oid},
             projection=[
                 "email",
-                "emails.address",
+                "emails",
                 "created_at",
                 "last_seen_on",
                 "suspended_at",
@@ -684,7 +684,7 @@ class MongoOperatorReads:
         return AccountDetail(
             id=user_id,
             email=doc.get("email", ""),
-            proved_addresses=[one["address"] for one in doc.get("emails", [])],
+            addresses=await account_addresses.addresses_of(self._db, doc),
             created_at=_as_datetime(doc.get("created_at")),
             last_seen_on=_as_date(doc.get("last_seen_on")),
             suspended_at=_as_datetime(doc.get("suspended_at")),

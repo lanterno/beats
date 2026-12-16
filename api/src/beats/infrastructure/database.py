@@ -16,6 +16,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError, OperationFailure
 
+from beats.domain.addresses import KEPT_AFTER
 from beats.domain.models import (
     ASSISTANT_CHANGE_DAYS,
     ASSISTANT_REQUEST_KEPT_DAYS,
@@ -64,6 +65,11 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # found by their `_id` (infrastructure/email_codes.py).
     await db.email_codes.create_index("expires_at", expireAfterSeconds=0)
     await db.email_code_counts.create_index("expires_at", expireAfterSeconds=0)
+    # Addresses taken off an account (infrastructure/addresses.py).
+    await db.former_addresses.create_index(
+        "removed_at", expireAfterSeconds=int(KEPT_AFTER.total_seconds())
+    )
+    await db.former_addresses.create_index([("user_id", 1), ("address", 1)], unique=True)
     await db.credentials.create_index("credential_id", unique=True)
     await db.credentials.create_index("user_id")
     await db.pairing_codes.create_index("expires_at", expireAfterSeconds=0)

@@ -26,6 +26,7 @@ def _clean(mongo):
     for name in ("credentials", "sso_flows", "email_code_counts", "mcp_tokens", "oauth_tokens"):
         mongo[name].delete_many({})
     mongo.oauth_codes.delete_many({})
+    mongo.former_addresses.delete_many({})
     mongo.device_registrations.delete_many({})
 
 
@@ -193,6 +194,54 @@ class TestWhatGoes:
         outbox.refuses = {HOME}
         assert _act(client, headers, "remove", mine, strangers).json()["goes_at"] is not None
         assert _told(outbox) == [(WORK, "way_in_going")]
+
+    def test_an_address_taken_off_lately_is_told_too(self, client, mongo, ana, outbox):
+        mine, strangers = _passkey(mongo, ana, 30), _passkey(mongo, ana, 1)
+        headers = signed_in(ana)
+        off = client.post("/api/account/addresses/remove", json={"address": HOME}, headers=headers)
+        assert off.status_code == 204
+        outbox.sent.clear()
+        assert _act(client, headers, "remove", mine, strangers).json()["goes_at"] is not None
+        assert _told(outbox) == _both("way_in_going")
+
+    @pytest.mark.parametrize("taken", [True, False])
+    def test_the_only_one_proved_is_told_though_it_was_taken_off(
+        self, client, mongo, outbox, taken
+    ):
+        """It may be gone for good, so its mail is not what the week waits for."""
+        user_id = _account(mongo, HOME)
+        mine, strangers = _passkey(mongo, user_id, 30), _passkey(mongo, user_id, 1)
+        headers = signed_in(user_id)
+        client.post("/api/account/addresses/remove", json={"address": HOME}, headers=headers)
+        outbox.sent.clear()
+        outbox.refuses = set() if taken else {HOME}
+        assert _act(client, headers, "remove", mine, strangers).json()["goes_at"] is not None
+        assert _told(outbox) == ([(HOME, "way_in_going")] if taken else [])
+
+    def test_one_proved_again_and_taken_off_again_keeps_its_first_day(
+        self, client, mongo, ana, outbox
+    ):
+        headers = signed_in(ana)
+        for proved_at in ("2026-12-01T00:00:00Z", "2026-12-16T00:00:00Z"):
+            again = {"address": HOME, "proved_at": proved_at}
+            mongo.users.update_one({"_id": ObjectId(ana)}, {"$pull": {"emails": {"address": HOME}}})
+            mongo.users.update_one({"_id": ObjectId(ana)}, {"$push": {"emails": again}})
+            off = {"address": HOME}
+            client.post("/api/account/addresses/remove", json=off, headers=headers)
+        (kept,) = mongo.former_addresses.find({"user_id": ana})
+        assert kept["proved_at"].day == 1
+
+    def test_of_many_taken_off_only_those_proved_first(self, client, mongo, outbox):
+        """Any number of a stranger's would use up everybody's mails of the day."""
+        user_id = _account(mongo)
+        mine, strangers = _passkey(mongo, user_id, 30), _passkey(mongo, user_id, 1)
+        now = datetime.now(UTC)
+        for n in (4, 1, 3, 2):
+            proved = {"proved_at": now - timedelta(days=10 - n), "removed_at": now}
+            address = {"user_id": user_id, "address": f"{n}@home.test"}
+            mongo.former_addresses.insert_one(address | proved)
+        _act(client, signed_in(user_id), "remove", mine, strangers)
+        assert _told(outbox) == [(f"{n}@home.test", "way_in_going") for n in (1, 2, 3)]
 
     def test_its_week_begins_where_nobody_can_be_told(self, client, mongo, outbox):
         user_id = _account(mongo)

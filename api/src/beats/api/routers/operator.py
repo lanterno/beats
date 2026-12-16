@@ -101,11 +101,15 @@ async def lookup_accounts(
         detail = await reads.account(body.id)
         if detail is None:
             return []
+        main = next((a for a in detail.addresses if a.address == normal_form(detail.email)), None)
+        proved_at = main.proved_at if main else None
         return [
             AccountMatch(
                 id=detail.id,
                 email=detail.email,
-                proved=normal_form(detail.email) in detail.proved_addresses,
+                proved=proved_at is not None,
+                proved_at=proved_at,
+                removed_at=None,
                 created_at=detail.created_at,
                 last_seen_on=detail.last_seen_on,
                 suspended=detail.suspended_at is not None,
