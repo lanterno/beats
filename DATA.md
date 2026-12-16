@@ -15,6 +15,7 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 | Web app  | Firebase Hosting                                                           | nginx in the same stack, one origin with the API                         | Static assets only                                   |
 | Secrets  | GCP Secret Manager                                                         | `api/.env` and the environment on the host                               | OAuth client secrets, Anthropic API key, infra creds |
 | Logs     | Google Cloud Logging                                                       | Container logs (`just logs`)                                             | Request logs (no request bodies)                     |
+| Mail     | Cloudflare Email Sending | The server `MAIL_SMTP_URL` names; without one no mail is sent | Each mail's address, subject, time and whether it arrived, for 31 days; the addresses it no longer writes to, for a day, a week or until the operator takes them off |
 | Status   | A public JSON file in Google Cloud Storage (`<project>-status/status.json`) | None: the route and the banner only exist where `VITE_STATUS_URL` is set | The current state, a message, what is affected, the last twenty posts; nothing about a person |
 | Backups  | None configured in this repo                                               | `just backup <dir>`: a gzipped mongodump archive, taken on demand        | The database                                         |
 
@@ -37,7 +38,7 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   when you had confirmed it if you had, and when it was taken off, or, for a main one you
   never confirmed, another took its place. If a stranger did that, I still find your account by the address you write
   from and, if you had confirmed it, the API still tells it when a way to sign in is to be
-  removed (the three you confirmed first, if there are more). Deleted 30 days after, or with
+  removed or an authenticator app turned off (the three you confirmed first, if there are more). Deleted 30 days after, or with
   the account
 - **Account limits** (`account_limits`): one document per account, only when
   the operator has overridden something — a coach budget, write ceilings, an
@@ -206,7 +207,7 @@ None of these is scoped by `user_id` (docs/organisations.md):
   `email` the person joined under (the invited address, where one was), `email_proved`
   (whether they had confirmed that address, or have since), `joined_at`, `left_at`, `left_reason` (`left`,
   `removed`, `erased`). After an account is erased, `user_id` is a tombstone
-  (`erased:<membership id>`) and the name and email stay, as the employer's record.
+  (`erased:<membership id>`) and the name, the email and `email_proved` stay, as the employer's record.
 - **Invites** (`org_invites`): `organisation_id`, `token` (32 random bytes, stored as
   read), `email` or null for a link, `role`, `requires_approval`, `created_by`,
   `created_at`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at`. The API sends
@@ -280,8 +281,8 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   An assistant that signed in has a document here too, with the same fields, but for the hash,
   which is no token's: its name is the one it gives itself, and beside it are `client_id`, the
   https address where it describes itself, and `tz`, your timezone when you connected it, if
-  your browser sent one. Which assistants, passkeys, addresses and linked sign-ins the web app has told you
-  of is not in the database: it keeps the assistants' ids, and when each of the others was added,
+  your browser sent one. Which assistants, passkeys, addresses, linked sign-ins and authenticator apps the web
+  app has told you of is not in the database: it keeps the assistants' ids, and when each of the others was added,
   in your browser (`localStorage`), for each account apart.
 - **What an assistant that signed in holds** (`oauth_tokens`): one document for each access
   token (an hour) and each refresh token (until the access you gave ends), the SHA-256 of the
@@ -360,7 +361,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 - **Pairing codes** (`pairing_codes`): the hash of a code shown once to pair a device, your
   account id and when you had signed in to the browser that asked for it. Taken when used;
   otherwise five minutes.
-- **Codes sent by mail** (`email_codes`), where mail is sent, which it is not yet: the
+- **Codes sent by mail** (`email_codes`), where mail is sent: the
   SHA-256 of the ticket your browser holds, a keyed hash of the code, what it is for, the
   address it went to, when you asked, the tries left and, if you were signed in, your account id and that
   sign-in; when you are signing up, with a passkey or through a provider, the id your account
@@ -494,7 +495,7 @@ Email <ahmed.elghareeb@proton.me> from the address on your account. I will:
    the rows that are an organisation's working-time record (docs/organisations.md,
    decision 3): entries and absences stamped with an organisation, your timesheets on
    its projects, the balance adjustments and contract behind a balance it read, and your
-   membership's name and email, all kept under a tombstone id no account has. It closes the logged request as
+   membership's name and email, with whether you had confirmed it, all kept under a tombstone id no account has. It closes the logged request as
    erased
 4. Reply to confirm
 
