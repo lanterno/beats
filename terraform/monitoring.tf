@@ -330,6 +330,29 @@ resource "google_logging_metric" "mail_ceiling" {
   depends_on = [google_project_service.logging]
 }
 
+# Authenticator apps whose secret no key opens (`SECOND_FACTOR_UNREADABLE` in
+# api/src/beats/auth/second_factor.py), a line for each code typed: the key was
+# lost, or a new one took its place instead of going in front.
+resource "google_logging_metric" "second_factor_unreadable" {
+  name        = "${var.api_service_name}/second_factor_unreadable"
+  project     = var.project_id
+  description = "Codes that could not be checked, because the key doesn't open the app's secret."
+  filter = chomp(<<-EOT
+    ${local.api_app_log}
+    AND textPayload=~"${local.api_own_line}SECOND_FACTOR_UNREADABLE"
+  EOT
+  )
+
+  metric_descriptor {
+    display_name = "${var.api_service_name} unreadable authenticator apps"
+    metric_kind  = "DELTA"
+    value_type   = "INT64"
+    unit         = "1"
+  }
+
+  depends_on = [google_project_service.logging]
+}
+
 # How big the backups people restore are (`IMPORT_RECEIVED` in
 # api/src/beats/api/routers/export.py) — the Abuse page's import sizes. A
 # distribution rather than a count: one 400 MB restore is the thing to see,

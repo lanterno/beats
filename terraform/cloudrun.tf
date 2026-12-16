@@ -135,6 +135,21 @@ resource "google_cloud_run_service" "beats_api" {
           }
         }
 
+        # What the secrets of authenticator apps are encrypted under (settings.py).
+        # Off until the README's Authenticator apps section says when.
+        dynamic "env" {
+          for_each = var.second_factor_enabled ? ["latest"] : []
+          content {
+            name = "SECOND_FACTOR_KEY"
+            value_from {
+              secret_key_ref {
+                name = google_secret_manager_secret.api["second_factor_key"].secret_id
+                key  = env.value
+              }
+            }
+          }
+        }
+
         resources {
           limits = {
             cpu    = var.cpu_limit

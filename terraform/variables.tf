@@ -178,6 +178,13 @@ variable "mail_from" {
   default     = ""
 }
 
+# Authenticator apps (cloudrun.tf)
+variable "second_factor_enabled" {
+  description = "Whether the API has the key for authenticator apps, and so offers them. Set it only after beats-second-factor-key has a version, and never back once somebody has an app on: their codes would stop working (README, Authenticator apps)."
+  type        = bool
+  default     = false
+}
+
 # Alerts (alerts.tf)
 variable "alert_email" {
   description = "Email address the production alerts are sent to (alerts.tf). No default: a deployment names its own."

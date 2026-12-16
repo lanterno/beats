@@ -424,6 +424,7 @@ service account (`beats-api`):
 | `beats-anthropic-api-key` | `ANTHROPIC_API_KEY` | The coach's spend |
 | `beats-github-client-secret` | `GITHUB_CLIENT_SECRET` | The GitHub OAuth app |
 | `beats-mail-smtp-url` | `MAIL_SMTP_URL` | Sending mail as the sender's domains. Empty, and read by nothing, until mail is turned on (below) |
+| `beats-second-factor-key` | `SECOND_FACTOR_KEY` | The secrets of people's authenticator apps, with the database beside it. Empty, and read by nothing, until they are turned on (below) |
 
 Terraform (`secrets.tf`) manages the containers, the account and one
 `secretAccessor` binding per secret, to that account alone. It never manages
@@ -498,6 +499,30 @@ gcloud run jobs execute beats-mail-trial --project=beats-476914 --region=europe-
 ```
 
 Delete the job afterwards: its arguments are the addresses.
+
+### Authenticator apps
+
+Off until `second_factor_enabled` is true, and of use to nobody until people sign
+in with something besides a passkey
+([docs/account-controls.md](../docs/account-controls.md) § *The authenticator
+app*). In this order, for the same reason as mail:
+
+1. Make the key and add it as the first version. Nothing prints it:
+
+   ```bash
+   openssl rand -base64 32 | tr -d '\n' | \
+     gcloud secrets versions add beats-second-factor-key --data-file=- --project=beats-476914
+   ```
+
+2. Set `second_factor_enabled = true` in the `beats-terraform-tfvars` secret, and
+   run the last build again.
+
+**It is never turned off, and no version is thrown away, once somebody has an app
+on**: their codes answer 409 `SECOND_FACTOR_UNREADABLE`, which leaves them a
+recovery code or a passkey. To change the key, the next version is the new one, a
+comma, and the old. The API never encrypts again what is there, so the old one
+stays for as long as anybody has an app from before. For the same reason no
+release from before there was an app may be served again.
 
 ## Operator Deployment (One-Time Setup)
 

@@ -1,4 +1,4 @@
-# The API's five secrets, each in a Secret Manager secret of its own
+# The API's six secrets, each in a Secret Manager secret of its own
 # (terraform/README.md, "The API's Secrets"). Terraform manages the containers
 # only, never a version: a value is added by hand with `gcloud secrets versions
 # add`, so it is in no plan, no state and no tfvars. A
@@ -14,6 +14,9 @@ locals {
     # Referenced only once var.mail_from is set (cloudrun.tf), after its first
     # version is added: a revision naming a secret without one cannot start.
     mail_smtp_url = "beats-mail-smtp-url"
+    # The same, with var.second_factor_enabled. The control plane never has it: it
+    # lifts a suspension without reading anybody's app.
+    second_factor_key = "beats-second-factor-key"
   }
 }
 
@@ -34,7 +37,7 @@ resource "google_secret_manager_secret" "api" {
 # holds roles/editor: editor does not read secret payloads, and granting the
 # default this would hand the secrets to everything else that runs as it. The
 # API calls no Google API at runtime (the operator code that does runs under
-# beats-operator), so this account reads its five secrets and its image, and
+# beats-operator), so this account reads its six secrets and its image, and
 # nothing else.
 resource "google_service_account" "beats_api" {
   project      = var.project_id
