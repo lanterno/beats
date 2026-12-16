@@ -85,7 +85,7 @@ client/
 ├── pages/                      One directory per route
 │   ├── index/                  Today / dashboard
 │   ├── homepage/               Public landing
-│   ├── sign-in/                Signing in and signing up
+│   ├── sign-in/                Signing in and up, and a provider's first sign-in
 │   ├── insights/               Flow trends, contribution heatmap, retrospectives
 │   ├── coach/                  AI coach chat
 │   ├── plan/                   Weekly plan (per-project hour targets)

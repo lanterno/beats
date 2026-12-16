@@ -237,6 +237,17 @@ the same `CodeEntry` as a sign-up's, and the code asked for outlives a reload in
 sessionStorage (`keptInThisTab` in `features/auth`), since reading the mail on a phone may
 unload the page. The section is hidden where no mail is sent and nothing was proved.
 
+## A first sign-in through a provider
+
+Somebody no account knows is asked on `/sign-in` what they want (docs/account-controls.md
+§ *A first sign-in through a provider*). The callback's page keeps who came in this tab
+(`firstSignIn.ts`) and `pages/sign-in` draws what is next from that and the session:
+`FirstSignIn`, the sign-in form with `claiming`, `ClaimSignIn`, and `NewAccountOffer` for an
+account made here (`newAccount.ts`). That page alone says where to next, once, so whatever
+is still to be answered goes before the page they came for. Nothing is made or linked but
+by a press that says so. A question left there is dropped once somebody signs in without
+saying *I already have one*.
+
 ## The authenticator app
 
 `AuthenticatorSection` (`pages/settings`) turns it on and off, and is there only where the
