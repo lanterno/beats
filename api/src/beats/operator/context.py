@@ -16,6 +16,7 @@ from beats.infrastructure.repositories import (
     MongoDeviceRegistrationRepository,
     MongoUserRepository,
 )
+from beats.infrastructure.ways_in import MongoWaysIn
 from beats.operator.commands import CommandContext
 from beats.operator.deploy_freeze import DeployFreeze
 from beats.operator.settings import OperatorIdentity
@@ -44,7 +45,7 @@ def build_command_context(
     return CommandContext(
         operator=operator,
         db=db,
-        accounts=AccountService(users, MongoAccountLimitsStore(db)),
+        accounts=AccountService(users, MongoAccountLimitsStore(db), MongoWaysIn(db, ())),
         organisations=OrganisationService(
             store=MongoOrganisationStore(db),
             records=MongoOrganisationRecords(db),

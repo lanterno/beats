@@ -367,7 +367,7 @@ class TestSSOAPI:
     def _sso_env(self, auth_info, mongo, monkeypatch):
         from bson import ObjectId
 
-        from beats.api.routers.sso import get_oidc_registry
+        from beats.api.ways_in import get_oidc_registry
         from beats.auth.oidc import OIDCRegistry
         from beats.settings import settings
         from fake_idp import REDIRECT_URI, FakeIdP
@@ -542,6 +542,7 @@ class TestSSOAPI:
             "provider": "closed",
             "token": None,
             "created": False,
+            "done": None,
         }
 
         before = client.get("/api/account/me", headers=auth_info["headers"]).json()
@@ -610,63 +611,12 @@ class TestSSOAPI:
         body = {"code": code, "state": started["state"]}
         resp = client.post("/api/auth/sso/complete", json=body, headers=stale)
         assert resp.status_code == 403, resp.text
-        assert resp.json()["code"] == "SSO_LINK_SESSION_MISMATCH"
+        assert resp.json()["code"] == "SSO_SESSION_MISMATCH"
         user = mongo.users.find_one({"_id": ObjectId(auth_info["user_id"])})
         assert not user.get("identities")
 
     def test_linking_needs_a_session(self, client):
         assert client.post("/api/account/sso/open/link").status_code == 401
-
-    # -------- unlinking --------
-
-    def test_unlink_refuses_when_no_way_in_would_remain(self, client, auth_info):
-        self._round_trip(client, self.open_idp, headers=auth_info["headers"])
-        resp = client.delete("/api/account/sso/open", headers=auth_info["headers"])
-        assert resp.status_code == 409
-        assert resp.json()["code"] == "SSO_LAST_CREDENTIAL"
-        me = client.get("/api/account/me", headers=auth_info["headers"]).json()
-        assert [i["provider"] for i in me["identities"]] == ["open"]
-
-    def test_unlink_with_a_passkey_left(self, client, auth_info, mongo):
-        self._round_trip(client, self.open_idp, headers=auth_info["headers"])
-        self._passkey(mongo, auth_info["user_id"])
-        resp = client.delete("/api/account/sso/open", headers=auth_info["headers"])
-        assert resp.status_code == 200
-        assert resp.json()["identities"] == []
-
-    def test_the_only_passkey_goes_while_a_configured_provider_signs_in(
-        self, client, auth_info, mongo
-    ):
-        """An account a provider signs in must be able to remove a passkey
-        somebody else added to it, though it is the only one."""
-        self._round_trip(client, self.open_idp, headers=auth_info["headers"])
-        self._passkey(mongo, auth_info["user_id"])
-
-        def remove_with(provider: str) -> int:
-            mongo.users.update_one(
-                {"identities.provider": {"$exists": True}},
-                {"$set": {"identities.0.provider": provider}},
-            )
-            path = f"/api/account/credentials/cred-{auth_info['user_id']}"
-            return client.delete(path, headers=auth_info["headers"]).status_code
-
-        # A provider that is no longer configured signs nobody in, and the
-        # web app is told so, since it offers the removal by the same rule.
-        assert remove_with("dropped") == 400
-        me = client.get("/api/account/me", headers=auth_info["headers"]).json()
-        assert [i["signs_in"] for i in me["identities"]] == [False]
-        assert remove_with("open") == 204
-        me = client.get("/api/account/me", headers=auth_info["headers"]).json()
-        assert [i["signs_in"] for i in me["identities"]] == [True]
-        listing = client.get("/api/account/credentials", headers=auth_info["headers"])
-        assert listing.json() == []
-
-    def test_unlink_when_not_linked_is_404(self, client, auth_info):
-        resp = client.delete("/api/account/sso/open", headers=auth_info["headers"])
-        assert resp.status_code == 404
-        assert resp.json()["code"] == "SSO_NOT_LINKED"
-
-    # -------- suspension at this door --------
 
     def test_a_suspended_account_cannot_sign_in_through_a_provider(self, client, mongo):
         """The door refuses after the code exchange, so only someone the

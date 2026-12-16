@@ -63,7 +63,7 @@ class TestLogoutAndTokenRevocation:
         from beats.settings import settings
 
         sm = SessionManager(settings.jwt_secret)
-        return sm.create_session_token(user_id, email)
+        return sm.create_session_token(user_id)
 
     def test_logout_revokes_token(self, client, auth_info):
         """POST /api/account/logout revokes the token so it can't be used again."""
@@ -249,7 +249,7 @@ class TestAccountAPI:
         assert body["display_name"] == "Test User"
         assert body["identities"] == []
         assert body["sso_provisioned"] is False
-        assert set(body) == {"email", "display_name", "identities", "sso_provisioned"}
+        assert set(body) == {"email", "display_name", "identities", "sso_provisioned", "ways_in"}
 
     def test_me_401_when_user_deleted_under_token(self, client, auth_info):
         """Token still validates JWT-wise but the user row is gone — the
@@ -312,50 +312,6 @@ class TestAccountAPI:
         assert ids == ["cred-A", "cred-B"]
         names = sorted(c["device_name"] for c in body)
         assert names == ["Mac", "iPhone"]
-
-    def test_delete_credential_removes_non_last(self, client, auth_info):
-        self._seed_credential(auth_info["user_id"], "cred-keep")
-        self._seed_credential(auth_info["user_id"], "cred-doomed")
-
-        resp = client.delete(
-            "/api/account/credentials/cred-doomed",
-            headers=auth_info["headers"],
-        )
-        assert resp.status_code == 204, resp.text
-
-        # Only the survivor remains.
-        listing = client.get("/api/account/credentials", headers=auth_info["headers"]).json()
-        assert [c["id"] for c in listing] == ["cred-keep"]
-
-    def test_delete_last_credential_blocked(self, client, auth_info):
-        """Locks in the "must keep at least one passkey" guard. Without
-        this, a user could nuke their last credential and lock themselves
-        out — the very scenario auth.py's orphan-retry doesn't recover
-        from (orphan happens *before* the user has any credential, this
-        guard prevents them from getting *back* into that state)."""
-        self._seed_credential(auth_info["user_id"], "cred-only")
-
-        resp = client.delete(
-            "/api/account/credentials/cred-only",
-            headers=auth_info["headers"],
-        )
-        assert resp.status_code == 400, resp.text
-        assert "only passkey" in resp.json()["detail"].lower()
-
-    def test_delete_nonexistent_credential_returns_404(self, client, auth_info):
-        # Seed two so the keep-at-least-one guard (count <= 1) doesn't
-        # short-circuit our 404 path. delete_credential checks the count
-        # before checking existence — a single seeded credential plus a
-        # request for a different ID would 400 with "only passkey", which
-        # isn't the branch we're documenting here.
-        self._seed_credential(auth_info["user_id"], "cred-real-1")
-        self._seed_credential(auth_info["user_id"], "cred-real-2")
-
-        resp = client.delete(
-            "/api/account/credentials/cred-does-not-exist",
-            headers=auth_info["headers"],
-        )
-        assert resp.status_code == 404
 
     def test_add_credential_start_offers_options_for_the_session(self, client, auth_info):
         """The add-passkey door (#376). /api/auth/register/start cannot do

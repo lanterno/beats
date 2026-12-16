@@ -9,12 +9,14 @@ both. Not `test_`-prefixed, so pytest does not collect it.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 from webauthn.helpers import bytes_to_base64url
 
 from beats.auth.challenges import PasskeyChallenge
 from beats.auth.storage import StoredCredential
+from beats.domain.ways_in import WayIn
 
 JWT_SECRET = "test-secret-do-not-use-in-prod-this-is-a-fixed-string-32+bytes"
 
@@ -32,7 +34,6 @@ class _FakeCredentialStorage:
 
     def __init__(self):
         self._creds: list[tuple[str, StoredCredential]] = []
-        self._leaving: dict[str, set[str]] = {}
 
     async def is_registered(self, user_id: str | None = None) -> bool:
         if user_id:
@@ -74,22 +75,6 @@ class _FakeCredentialStorage:
                 self._creds.pop(i)
                 return True
         return False
-
-    async def mark_leaving(self, credential_id, user_id, removal) -> bool:
-        if credential_id not in await self.get_credential_ids(user_id):
-            return False
-        self._leaving.setdefault(credential_id, set()).add(removal)
-        return True
-
-    async def unmark_leaving(self, credential_id, user_id, removal) -> None:
-        self._leaving[credential_id].discard(removal)
-
-    async def delete_marked(self, credential_id, user_id, removal) -> bool:
-        assert removal in self._leaving[credential_id]
-        return await self.delete_credential(credential_id, user_id)
-
-    async def count_staying(self, user_id: str) -> int:
-        return sum(1 for c in await self.get_credential_ids(user_id) if not self._leaving.get(c))
 
     async def count_credentials(self, user_id: str) -> int:
         return sum(1 for uid, _ in self._creds if uid == user_id)
@@ -138,9 +123,18 @@ class _FakeUserRepo:
                 return u
         return None
 
-    async def keeps_identity(self, user_id: str, providers) -> bool:
-        user = await self.get_by_id(user_id)
-        return user is not None and any(i.provider in providers for i in user.identities)
+
+class _FakeWaysIn:
+    """Every passkey in the storage, none of them on its way out."""
+
+    def __init__(self, storage):
+        self._storage = storage
+
+    async def of(self, user_id: str) -> list[WayIn]:
+        return [
+            WayIn("passkey", c.credential_id, datetime.fromisoformat(c.created_at))
+            for c in await self._storage.get_credentials(user_id)
+        ]
 
 
 def _wam(
@@ -154,14 +148,16 @@ def _wam(
 ):
     from beats.auth.webauthn import WebAuthnManager
 
+    storage = storage or _FakeCredentialStorage()
     return WebAuthnManager(
         rp_id=rp_id,
         rp_name=rp_name,
         origin=origin,
-        credential_storage=storage or _FakeCredentialStorage(),
+        credential_storage=storage,
         session_manager=session or _sm(),
         user_repo=user_repo or _FakeUserRepo(),
         challenges=_FakeChallengeStore(),
+        ways_in=_FakeWaysIn(storage),
     )
 
 

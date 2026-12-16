@@ -48,7 +48,7 @@ def _new_user() -> dict[str, str]:
     user_id = str(ObjectId())
     email = f"person-{user_id}@example.com"
     _db().users.insert_one({"_id": ObjectId(user_id), "email": email, "display_name": None})
-    token = SessionManager(settings.jwt_secret).create_session_token(user_id, email)
+    token = SessionManager(settings.jwt_secret).create_session_token(user_id)
     return {"Authorization": f"Bearer {token}"}
 
 

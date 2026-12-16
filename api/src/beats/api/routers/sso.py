@@ -10,8 +10,9 @@ Public, like the rest of `/api/auth`. Three steps, the same for every provider:
 3. The web app checks the state is the one it sent — a callback this browser
    didn't start is refused there, which stops anyone signing a victim into
    the attacker's account with a link — and posts both to `POST /complete`.
-   That takes the flow (once), redeems the code, and either signs in or, for
-   a flow started from Settings, links the identity.
+   That takes the flow (once), redeems the code, and signs in. A flow a
+   signed-in person started links the identity instead (`account.py`), or
+   confirms that it's them (`ways_in.py`).
 
 The code is redeemed here rather than at the API's own URL so one setup works
 whether the web app and the API share an origin (the self-hosted stack) or not
@@ -19,7 +20,6 @@ whether the web app and the API share an origin (the self-hosted stack) or not
 app).
 
 From the token on, nothing else in the API knows which door was used.
-Linking starts in `account.py`, because it needs a signed-in account.
 """
 
 import hashlib
@@ -32,7 +32,14 @@ from pydantic import BaseModel, Field
 
 from beats import platform_controls
 from beats.api.fresh_sign_in import require_live_session
-from beats.api.routers.auth import UserRepoDep, _session_manager, limiter, refuse_suspended
+from beats.api.routers.auth import (
+    UserRepoDep,
+    _session_manager,
+    limiter,
+    refuse_suspended,
+    renewed_session,
+)
+from beats.api.ways_in import RegistryDep, WayInActResponse, WaysInDep, carry_out
 from beats.auth import signup_networks
 from beats.auth.oidc import (
     OIDCProvider,
@@ -48,7 +55,7 @@ from beats.auth.sso_accounts import (
     SSOProviderLinked,
     SSOSignupClosed,
 )
-from beats.domain.models import SSOFlow
+from beats.domain.models import SSOFlow, WayInAct
 from beats.infrastructure.database import Database
 from beats.infrastructure.repositories import (
     MongoSSOFlowRepository,
@@ -60,25 +67,15 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth/sso", tags=["sso"])
 
-# Shared process-wide, so each provider's discovery document and keys are
-# fetched once. Makes no network call until a sign-in starts.
-_registry = OIDCRegistry.from_settings(settings.oidc_providers)
-
-
-def get_oidc_registry() -> OIDCRegistry:
-    """The configured providers (tests override this dependency)."""
-    return _registry
-
 
 def get_sso_flows() -> SSOFlowRepository:
     return MongoSSOFlowRepository(Database.get_db().sso_flows)
 
 
-def get_sso_accounts(user_repo: UserRepoDep) -> SSOAccountService:
-    return SSOAccountService(user_repo)
+def get_sso_accounts(user_repo: UserRepoDep, ways_in: WaysInDep) -> SSOAccountService:
+    return SSOAccountService(user_repo, ways_in)
 
 
-RegistryDep = Annotated[OIDCRegistry, Depends(get_oidc_registry)]
 SSOFlowsDep = Annotated[SSOFlowRepository, Depends(get_sso_flows)]
 SSOAccountsDep = Annotated[SSOAccountService, Depends(get_sso_accounts)]
 
@@ -106,11 +103,14 @@ class SSOCompleteRequest(BaseModel):
 
 
 class SSOCompleteResponse(BaseModel):
-    intent: Literal["sign_in", "link"]
+    intent: Literal["sign_in", "link", "confirm"]
     provider: str
-    # A beats session token, for a sign-in. None for a link: the session that
-    # started it is still the one in use.
+    # A beats session token, for a sign-in and for one renewed by a
+    # confirmation. None where the session that started it is still the one in
+    # use: after a link, and after a confirmation that was for something.
     token: str | None = None
+    # What that something came to.
+    done: WayInActResponse | None = None
     # True when this sign-in created the account.
     created: bool = False
 
@@ -146,11 +146,12 @@ def unavailable(provider: OIDCProvider, e: OIDCUnavailable) -> HTTPException:
 async def start_flow(
     provider: OIDCProvider,
     flows: SSOFlowRepository,
-    intent: Literal["sign_in", "link"],
+    intent: Literal["sign_in", "link", "confirm"],
     user_id: str | None = None,
     session_id: str | None = None,
+    act: WayInAct | None = None,
 ) -> SSOStartResponse:
-    """Keep a new flow and return where to send the browser (shared with linking)."""
+    """Keep a new flow and return where to send the browser."""
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     verifier, challenge = new_pkce_pair()
@@ -172,6 +173,7 @@ async def start_flow(
             intent=intent,
             user_id=user_id,
             session_id=session_id,
+            act=act,
         )
     )
     return SSOStartResponse(authorize_url=url, state=state)
@@ -229,8 +231,9 @@ async def complete(
     registry: RegistryDep,
     flows: SSOFlowsDep,
     accounts: SSOAccountsDep,
+    ways: WaysInDep,
 ) -> SSOCompleteResponse:
-    """Finish a sign-in or a link with the code the provider sent back."""
+    """Finish what was started, with the code the provider sent back."""
     flow = await flows.take(_state_hash(body.state))
     if flow is None:
         raise sso_error(
@@ -240,14 +243,15 @@ async def complete(
         )
 
     # A link must finish in the sign-in that started it, which had to be a
-    # recent one: the account alone would let an old session finish it. The
-    # flow is already spent, so a mismatch can't be retried with another token.
+    # recent one: the account alone would let an old session finish it. And a
+    # confirmation is of the person in that session. The flow is already spent,
+    # so a mismatch can't be retried with another token.
     asking = tuple(getattr(request.state, name, None) for name in ("user_id", "session_id"))
-    if flow.intent == "link" and asking != (flow.user_id, flow.session_id):
+    if flow.intent != "sign_in" and asking != (flow.user_id, flow.session_id):
         raise sso_error(
             status.HTTP_403_FORBIDDEN,
-            "SSO_LINK_SESSION_MISMATCH",
-            "Finish linking in the same signed-in session that started it.",
+            "SSO_SESSION_MISMATCH",
+            "Finish this in the same signed-in session that started it.",
         )
 
     provider = provider_or_404(registry, flow.provider)
@@ -260,8 +264,11 @@ async def complete(
         )
     except OIDCRejected as e:
         logger.info("SSO sign-in rejected: %s", e)
+        # Never a 401 to somebody signed in: the app would end a session that is
+        # still good.
+        signing_in = flow.intent == "sign_in"
         raise sso_error(
-            status.HTTP_401_UNAUTHORIZED,
+            status.HTTP_401_UNAUTHORIZED if signing_in else status.HTTP_400_BAD_REQUEST,
             "SSO_REJECTED",
             f"{provider.name} didn't confirm this sign-in. Start again.",
         ) from e
@@ -280,6 +287,23 @@ async def complete(
         except SSOAccountError as e:
             raise sso_error(status.HTTP_400_BAD_REQUEST, "SSO_LINK_FAILED", str(e)) from e
         return SSOCompleteResponse(intent="link", provider=provider.id)
+
+    if flow.intent == "confirm":
+        assert flow.user_id is not None  # checked against the session above
+        await require_live_session(request, flow.user_id)
+        theirs = (identity.issuer, identity.subject)
+        by = next((w for w in await ways.of(flow.user_id) if w.identity == theirs), None)
+        if by is None:
+            raise sso_error(
+                status.HTTP_403_FORBIDDEN,
+                "SSO_NOT_YOURS",
+                f"That {provider.name} account isn't linked to this one. Choose the one that is.",
+            )
+        if flow.act is not None:
+            done = await carry_out(ways, flow.user_id, flow.act, by)
+            return SSOCompleteResponse(intent="confirm", provider=provider.id, done=done)
+        token = renewed_session(request, flow.user_id)
+        return SSOCompleteResponse(intent="confirm", provider=provider.id, token=token)
 
     visitor = request.client.host if request.client else None
     try:
@@ -301,7 +325,7 @@ async def complete(
         await signup_networks.count_started(Database.get_db(), visitor)
         await signup_networks.count_completed(Database.get_db(), visitor)
 
-    token = _session_manager.create_session_token(user.id or "", user.email)
+    token = _session_manager.create_session_token(user.id or "")
     # Neither the provider nor the person. PRIVACY.md promises that nothing
     # downstream records which door was used, and a line naming both on
     # every sign-in was exactly such a record — Cloud Logging keeps 30 days

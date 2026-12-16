@@ -11,6 +11,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 from beats import platform_controls
+from beats.api.ways_in import WaysInDep
 from beats.auth import signup_networks
 from beats.auth.challenges import MongoChallengeStore
 from beats.auth.session import SessionManager
@@ -66,6 +67,13 @@ def get_session_manager() -> SessionManager:
     return _session_manager
 
 
+def renewed_session(request: Request, user_id: str) -> str:
+    """A token for the sign-in (`sid`) the request came in, signed in now. The
+    one it came with is revoked, as a refresh revokes it."""
+    _session_manager.revoke_token(request.headers.get("Authorization", "")[7:])
+    return _session_manager.create_session_token(user_id, session_id=request.state.session_id)
+
+
 def get_credential_storage() -> MongoCredentialStorage:
     db = Database.get_db()
     return MongoCredentialStorage(db.credentials)
@@ -84,6 +92,7 @@ UserRepoDep = Annotated[UserRepository, Depends(get_user_repository)]
 def get_webauthn_manager(
     credential_storage: CredentialStorageDep,
     user_repo: UserRepoDep,
+    ways_in: WaysInDep,
 ) -> WebAuthnManager:
     return WebAuthnManager(
         rp_id=settings.webauthn_rp_id,
@@ -93,6 +102,7 @@ def get_webauthn_manager(
         session_manager=_session_manager,
         user_repo=user_repo,
         challenges=MongoChallengeStore(Database.get_db().webauthn_challenges),
+        ways_in=ways_in,
     )
 
 
@@ -275,7 +285,7 @@ async def verify_registration(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     await signup_networks.count_completed(Database.get_db(), visitor)
     return RegistrationVerifyResponse(
-        verified=True, token=_session_manager.create_session_token(started.user_id, started.email)
+        verified=True, token=_session_manager.create_session_token(started.user_id)
     )
 
 

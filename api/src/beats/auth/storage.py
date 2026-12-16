@@ -1,13 +1,11 @@
 """Credential storage for WebAuthn credentials (MongoDB)."""
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel
 from pymongo.asynchronous.collection import AsyncCollection
-
-from beats.infrastructure import leaving
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +83,8 @@ class MongoCredentialStorage:
             credential_id=credential_id,
             public_key=public_key,
             sign_count=sign_count,
-            created_at=datetime.now().isoformat(),
+            # UTC, though it has no offset: the web app knows a passkey by it.
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
             device_name=device_name,
         )
         await self.collection.insert_one(credential.model_dump())
@@ -114,37 +113,6 @@ class MongoCredentialStorage:
             logger.info("Deleted credential: %s...", credential_id[:20])
             return True
         return False
-
-    # Deleting one that may be the last way in (`infrastructure/leaving.py`).
-
-    async def mark_leaving(self, credential_id: str, user_id: str, removal: str) -> bool:
-        result = await self.collection.update_one(
-            {"credential_id": credential_id, "user_id": user_id},
-            {"$push": {"leaving": leaving.new_mark(removal)}},
-        )
-        return result.matched_count > 0
-
-    async def unmark_leaving(self, credential_id: str, user_id: str, removal: str) -> None:
-        await self.collection.update_one(
-            {"credential_id": credential_id, "user_id": user_id},
-            {"$pull": {"leaving": {"mark": removal}}},
-        )
-
-    async def delete_marked(self, credential_id: str, user_id: str, removal: str) -> bool:
-        result = await self.collection.delete_one(
-            {
-                "credential_id": credential_id,
-                "user_id": user_id,
-                "$expr": leaving.may_still_act("$leaving", removal),
-            }
-        )
-        return result.deleted_count > 0
-
-    async def count_staying(self, user_id: str) -> int:
-        """Count the user's credentials that nobody is deleting."""
-        return await self.collection.count_documents(
-            {"user_id": user_id, "leaving": leaving.staying()}
-        )
 
     async def count_credentials(self, user_id: str) -> int:
         """Count the number of credentials for a user."""

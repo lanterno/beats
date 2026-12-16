@@ -1,6 +1,6 @@
 """Mapping an identity a provider vouched for onto a beats account.
 
-Three operations, and the difference between them is *who initiated*:
+Two operations, and the difference between them is *who initiated*:
 
 - `link`   — the user is already signed into beats and asks to attach an
              identity at a provider. Started with a beats session, finished
@@ -8,9 +8,10 @@ Three operations, and the difference between them is *who initiated*:
 - `sign_in`— a verified identity arrives cold. If it is already linked, sign
              that user in. If not, create an account — only when the provider
              is configured to allow it.
-- `unlink` — detach, refusing if it would leave the account with no way in.
 
-What is deliberately absent is the fourth option: matching an arriving
+Detaching one is removing a way in, as it is for a passkey (`domain/ways_in.py`).
+
+What is deliberately absent is the third option: matching an arriving
 identity against an existing account by its email and linking them
 automatically. That is the standard account-takeover bug in federated login.
 Beats' own sign-up doesn't verify addresses, and a provider's `email` is
@@ -22,13 +23,13 @@ linked from inside it.
 import hashlib
 import logging
 import secrets
-from collections.abc import Awaitable, Callable
 
 from pymongo.errors import DuplicateKeyError
 
 from beats.auth.oidc import OIDCIdentity
 from beats.brand import APP_NAME
 from beats.domain.models import LinkedIdentity, User
+from beats.domain.ways_in import WaysInReader
 from beats.infrastructure.repositories import UserRepository
 from beats.platform_controls import SignupsPaused
 
@@ -60,14 +61,6 @@ class SSOProviderLinked(SSOAccountError):
     """This account already has a different identity at the same provider."""
 
 
-class SSONotLinked(SSOAccountError):
-    """Nothing to unlink."""
-
-
-class SSOLastCredential(SSOAccountError):
-    """Unlinking would leave the account with no way to sign in."""
-
-
 def sso_email_for(identity: OIDCIdentity) -> str:
     """A deterministic, non-registerable address for an account a provider created.
 
@@ -83,8 +76,9 @@ def sso_email_for(identity: OIDCIdentity) -> str:
 class SSOAccountService:
     """Resolves verified identities to beats users."""
 
-    def __init__(self, user_repo: UserRepository):
+    def __init__(self, user_repo: UserRepository, ways_in: WaysInReader):
         self._users = user_repo
+        self._ways_in = ways_in
 
     # Cold arrival: sign in, or create the account
 
@@ -98,7 +92,7 @@ class SSOAccountService:
         `SignupsPaused` when it would create one while the operator has
         paused sign-ups — a known identity signs in either way.
         """
-        existing = await self._users.get_by_identity(identity.issuer, identity.subject)
+        existing = await self._holder(identity)
         if existing is not None:
             return await self._refresh_claims(existing, identity), False
 
@@ -153,7 +147,7 @@ class SSOAccountService:
 
     async def link(self, user_id: str, identity: OIDCIdentity) -> User:
         """Attach a verified identity to an existing, authenticated account."""
-        holder = await self._users.get_by_identity(identity.issuer, identity.subject)
+        holder = await self._holder(identity)
         if holder is not None and holder.id != user_id:
             raise SSOAlreadyLinked(
                 f"That identity is already linked to another {APP_NAME} account."
@@ -186,45 +180,15 @@ class SSOAccountService:
         logger.info("Linked %s identity %s to %s", identity.provider, identity.subject, user_id)
         return user
 
-    async def unlink(
-        self,
-        user_id: str,
-        provider: str,
-        *,
-        count_passkeys: Callable[[str], Awaitable[int]],
-        configured: set[str],
-    ) -> User:
-        """Detach the identity linked through `provider`.
-
-        `count_passkeys` says how many beats passkeys an account holds, and
-        `configured` the ids of the providers that still sign anybody in.
-        Refused when nothing else would be left to sign in with — the same
-        guard `WebAuthnManager.delete_credential` applies to the last passkey,
-        seen from the other side, and kept the same way against two removals
-        at once (`infrastructure/leaving.py`).
-        """
-        user = await self._users.get_by_id(user_id)
-        if user is None:
-            raise SSOAccountError("User not found")
-        identity = user.identity_for(provider)
-        removal = secrets.token_hex(8)
-        if identity is None or not await self._users.mark_identity(user_id, identity, removal):
-            raise SSONotLinked("No identity is linked through that provider.")
-        if await count_passkeys(user_id) < 1 and not await self._users.keeps_identity(
-            user_id, configured
-        ):
-            await self._users.unmark_identity(user_id, identity, removal)
-            raise SSOLastCredential(
-                "Unlinking would leave this account with no way to sign in. "
-                "Register a passkey first."
-            )
-        # `sso_provisioned` stays as it is: it is a fact about how the
-        # account came into being, and stays true after the link is cut.
-        if not await self._users.remove_identity(user_id, identity, removal):
-            raise SSONotLinked("No identity is linked through that provider.")
-        user.identities.remove(identity)
-        logger.info("Unlinked %s identity from %s", provider, user_id)
-        return user
+    async def _holder(self, identity: OIDCIdentity) -> User | None:
+        """The account this identity signs in to, if it still does: one whose
+        removal is due goes as the ways into its account are read."""
+        holder = await self._users.get_by_identity(identity.issuer, identity.subject)
+        if holder is None:
+            return None
+        ways = await self._ways_in.of(holder.id or "")
+        mine = (identity.issuer, identity.subject)
+        return holder if any(way.identity == mine for way in ways) else None
 
     async def _refresh_claims(self, user: User, identity: OIDCIdentity) -> User:
         """Re-sync what the provider owns on each sign-in.

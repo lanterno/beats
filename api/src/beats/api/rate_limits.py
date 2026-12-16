@@ -10,6 +10,9 @@ How the pieces fit slowapi:
 
 - `account_key` is the `key_func`; the middleware set `request.state.user_id`
   before any route runs.
+- `session_key` is the one for confirming it's you and for the ways into the
+  account, by the sign-in: whoever else got in must not be able to use up the
+  attempts of the person throwing them out.
 - Each limit provider takes `key`, so slowapi hands it `account_key(request)`
   and it can read the account's own ceiling — the cached lookup the middleware
   just filled (`auth/account_access.py`), falling back to the global setting.
@@ -39,6 +42,10 @@ def account_key(request: Request) -> str:
     # reached from the operator's composition root.
     request.state.account_limited = True
     return getattr(request.state, "user_id", "")
+
+
+def session_key(request: Request) -> str:
+    return f"{account_key(request)}:{getattr(request.state, 'session_id', '')}"
 
 
 def _ceiling(user_id: str, override: str, default: int | None) -> int | None:

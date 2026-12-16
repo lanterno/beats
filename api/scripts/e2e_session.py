@@ -274,7 +274,7 @@ def main() -> int:
     finally:
         client.close()
 
-    token = SessionManager(secret).create_session_token(user_id, EMAIL)
+    token = SessionManager(secret).create_session_token(user_id)
     print(json.dumps({"token": token, "userId": user_id, "email": EMAIL}))
     return 0
 

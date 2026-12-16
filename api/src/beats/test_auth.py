@@ -23,11 +23,10 @@ class TestSessionManagerSessionTokens:
 
     def test_create_validate_round_trip(self):
         sm = _sm()
-        token = sm.create_session_token("user-1", email="a@b.com")
+        token = sm.create_session_token("user-1")
         payload = sm.validate_session_token(token)
         assert payload is not None
         assert payload["sub"] == "user-1"
-        assert payload["email"] == "a@b.com"
         assert payload["type"] == "session"
         # jti is per-token unique — pin so two issuances differ
         assert "jti" in payload
@@ -173,7 +172,7 @@ class TestSessionManagerRefresh:
 
     def test_refresh_issues_new_token_and_revokes_old(self):
         sm = _sm()
-        old = sm.create_session_token("user-1", email="a@b.com")
+        old = sm.create_session_token("user-1")
         new = sm.refresh_token(old)
         assert new is not None
         assert new != old
@@ -181,7 +180,6 @@ class TestSessionManagerRefresh:
         payload = sm.validate_session_token(new)
         assert payload is not None
         assert payload["sub"] == "user-1"
-        assert payload["email"] == "a@b.com"
         # Old token is now invalid
         assert sm.validate_session_token(old) is None
 

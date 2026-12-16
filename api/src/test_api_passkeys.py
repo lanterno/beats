@@ -117,6 +117,13 @@ class TestSigningUp:
         assert str(user["_id"]) != old
         assert client.get("/api/account/me", headers=signed_in(old)).status_code == 401
 
+    def test_nor_one_with_an_id_no_route_could_name(self, client, mongo):
+        """The longest the standard allows is let in, and no longer one: it
+        could never be removed."""
+        for length, status in ((1024, 400), (1023, 200)):
+            done = _finish(client, SoftPasskey(length).create(_start(client).json()["options"]))
+            assert done.status_code == status, done.text
+
     def test_a_passkey_somebody_has_makes_no_account(self, client, mongo):
         passkey = SoftPasskey()
         _finish(client, passkey.create(_start(client).json()["options"]))

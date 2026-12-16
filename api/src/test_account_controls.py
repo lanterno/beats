@@ -173,10 +173,8 @@ class TestAccountSuspensionAPI:
         device = self._device_headers(client, auth_info)
         sm = SessionManager(settings.jwt_secret)
         now = int(time.time())
-        old = sm.create_session_token(
-            auth_info["user_id"], "test@example.com", auth_time=now - 3600
-        )
-        new = sm.create_session_token(auth_info["user_id"], "test@example.com", auth_time=now + 60)
+        old = sm.create_session_token(auth_info["user_id"], auth_time=now - 3600)
+        new = sm.create_session_token(auth_info["user_id"], auth_time=now + 60)
 
         mongo.users.update_one(
             {"_id": ObjectId(auth_info["user_id"])},

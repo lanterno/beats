@@ -32,6 +32,13 @@ class AccountLimitsStore(Protocol):
     async def clear(self, user_id: str) -> bool: ...
 
 
+class WaitingRemovals(Protocol):
+    """The removals of ways into an account that wait their seven days.
+    `MongoWaysIn` (infrastructure/ways_in.py) satisfies it structurally."""
+
+    async def wait_anew(self, user_id: str) -> None: ...
+
+
 # The window between queueing an erasure and running it (the erasure job,
 # docs/backoffice.md § Jobs). The
 # suspension an erasure places starts when it is queued, so the refusal can
@@ -76,9 +83,15 @@ class AccountService:
     on every instance. Nothing needs invalidating from this side.
     """
 
-    def __init__(self, users: AccountStore, limits: AccountLimitsStore | None = None):
+    def __init__(
+        self,
+        users: AccountStore,
+        limits: AccountLimitsStore | None = None,
+        removals: WaitingRemovals | None = None,
+    ):
         self._users = users
         self._limits = limits
+        self._removals = removals
 
     async def _get(self, user_id: str) -> User:
         user = await self._users.get_by_id(user_id)
@@ -100,7 +113,13 @@ class AccountService:
         return await self._users.update(user, *_SUSPENSION_FIELDS)
 
     async def unsuspend(self, user_id: str) -> User:
+        """A way in that was to be removed gets its seven days anew, since the
+        person could keep nothing meanwhile (docs/account-controls.md § The ways
+        into an account). First, so that none is due as the suspension ends."""
         user = await self._get(user_id)
+        if self._removals is None:
+            raise RuntimeError("AccountService was built without the removals that wait")
+        await self._removals.wait_anew(user_id)
         user.suspended_at = None
         user.suspended_by = None
         user.suspended_kind = None

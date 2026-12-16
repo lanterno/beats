@@ -25,6 +25,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
 from beats.coach.pricing import cache_saving_usd
+from beats.domain.ways_in import standing, still_there
 from beats.infrastructure import operator_usage
 from beats.infrastructure.database_sizes import (
     MongoDatabaseSizes,
@@ -32,6 +33,7 @@ from beats.infrastructure.database_sizes import (
     counted_bytes,
 )
 from beats.infrastructure.repositories import MCP_TOKEN_DATE_FIELDS, mcp_token_works
+from beats.infrastructure.ways_in import MongoWaysIn
 from beats.operator.growth import database_growth, with_growth
 from beats.operator.reads import (
     ABSENCE_REQUEST_ATTENTION_DAYS,
@@ -609,13 +611,17 @@ class MongoOperatorReads:
                 "suspended_by",
                 "sessions_valid_after",
                 "assistants_valid_after",
-                "identities.provider",
             ],
         )
         if doc is None:
             return None
 
-        passkeys = await self._db.credentials.count_documents({"user_id": user_id})
+        # Without one whose seven days are over: the app deletes it only as it next
+        # reads them, and it signs nobody in.
+        now = datetime.now(UTC)
+        stored = await MongoWaysIn(self._db, ()).read(user_id, named=False)
+        suspended = doc.get("suspended_at") is not None
+        ways_in = standing(stored) if suspended else still_there(stored, now)
         devices = [
             DeviceSummary(
                 device_id=d.get("device_id", ""),
@@ -634,7 +640,6 @@ class MongoOperatorReads:
         # idle deadline, or ended by a sign-out everywhere, stays stored until
         # its owner's list or an assistant next meets it, and an operator
         # reading a takeover must not count it as a way in.
-        now = datetime.now(UTC)
         assistants_cut = _as_datetime(doc.get("assistants_valid_after"))
         assistant_tokens = [
             AssistantTokenSummary(
@@ -703,10 +708,8 @@ class MongoOperatorReads:
             suspended_kind=doc.get("suspended_kind"),
             suspended_by=doc.get("suspended_by"),
             sessions_valid_after=_as_datetime(doc.get("sessions_valid_after")),
-            passkeys=passkeys,
-            sso_providers=[
-                i.get("provider", "") for i in doc.get("identities", []) if isinstance(i, dict)
-            ],
+            passkeys=sum(way.kind == "passkey" for way in ways_in),
+            sso_providers=[way.id for way in ways_in if way.kind == "provider"],
             devices=devices,
             assistant_tokens=assistant_tokens,
             organisations=memberships,

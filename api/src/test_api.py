@@ -421,7 +421,7 @@ class TestMultiUserIsolation:
         from beats.settings import settings
 
         sm = SessionManager(settings.jwt_secret)
-        token = sm.create_session_token(user_id, email)
+        token = sm.create_session_token(user_id)
         return {"Authorization": f"Bearer {token}"}
 
     def _seed_users(self, *emails: str) -> list[str]:

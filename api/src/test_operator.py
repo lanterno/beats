@@ -156,7 +156,14 @@ def planted(mongo, operator_client):
             "email": "wall@example.test",
             "display_name": f"Name {SENTINEL}",
             "created_at": now.isoformat(),
-            "identities": [{"provider": "idp", "issuer": "https://idp.test", "subject": "s-1"}],
+            "identities": [
+                {
+                    "provider": "idp",
+                    "issuer": "https://idp.test",
+                    "subject": "s-1",
+                    "linked_at": now.isoformat(),
+                }
+            ],
         }
     )
     mongo.projects.insert_one(
@@ -388,6 +395,24 @@ class TestOperatorWall:
             assert NOTE_STATUS not in body, f"an assistant's note leaked on {path}"
             assert ASSISTANT_ACTION not in body, f"an assistant's change leaked on {path}"
             assert ASKED_KIND not in body, f"an assistant's request leaked on {path}"
+
+    def test_a_passkey_whose_seven_days_are_over_is_no_way_in(
+        self, operator_client, planted, mongo
+    ):
+        """It stays stored until the app next reads them."""
+        added, past = "2026-11-01T10:00:00", "2026-12-01T10:00:00+00:00"
+        mongo.credentials.insert_many(
+            [
+                {"user_id": planted["user_id"], "credential_id": id, "created_at": added} | more
+                for id, more in (
+                    ("stays", {}),
+                    ("went", {"going": {"at": past, "asked_by": [added]}}),
+                )
+            ]
+        )
+        account = operator_client.get(f"/api/operator/accounts/{planted['user_id']}").json()
+        mongo.credentials.delete_many({"user_id": planted["user_id"]})
+        assert (account["passkeys"], account["sso_providers"]) == (1, ["idp"])
 
     def test_what_the_pages_do_show(self, operator_client, planted):
         """The wall has two sides: the left-hand column must actually be

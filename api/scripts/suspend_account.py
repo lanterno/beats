@@ -26,6 +26,7 @@ from beats.domain.accounts import AccountService
 from beats.domain.models import SuspensionKind
 from beats.infrastructure.database import Database
 from beats.infrastructure.repositories import MongoUserRepository
+from beats.infrastructure.ways_in import MongoWaysIn
 from beats.settings import settings
 
 
@@ -37,7 +38,7 @@ async def run(email: str, args: argparse.Namespace) -> int:
         if doc is None:
             print(f"no account with the address {email}", file=sys.stderr)
             return 1
-        service = AccountService(MongoUserRepository(db.users))
+        service = AccountService(MongoUserRepository(db.users), removals=MongoWaysIn(db, ()))
         user_id = str(doc["_id"])
         if args.action == "suspend":
             await service.suspend(

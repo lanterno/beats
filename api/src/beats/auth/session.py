@@ -42,7 +42,7 @@ class SessionManager:
     def create_session_token(
         self,
         user_id: str,
-        email: str = "",
+        *,
         auth_time: int | None = None,
         session_id: str | None = None,
     ) -> str:
@@ -72,9 +72,6 @@ class SessionManager:
             "type": "session",
             "jti": str(uuid.uuid4()),
         }
-        if email:
-            payload["email"] = email
-
         token = jwt.encode(payload, self._jwt_secret, algorithm="HS256")
         # No log line naming the account. On a sign-in it lands beside the
         # door's own line, passkey or single sign-on, and the pair is a record
@@ -156,14 +153,13 @@ class SessionManager:
             return None
 
         user_id = payload["sub"]
-        email = payload.get("email", "")
 
         # Revoke the old token and issue a new one. The sign-in behind the
         # session travels with it: see create_session_token on auth_time and
         # sid.
         self.revoke_token(token)
         return self.create_session_token(
-            user_id, email, auth_time=payload["auth_time"], session_id=session_id_of(payload)
+            user_id, auth_time=payload["auth_time"], session_id=session_id_of(payload)
         )
 
     def revoke_token(self, token: str) -> None:

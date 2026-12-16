@@ -135,6 +135,7 @@ from beats.domain.models_organisations import (
     WeekStart,
 )
 from beats.domain.utils import TzNormalizedModel, normalize_tz
+from beats.domain.ways_in import WayKind
 
 
 class LinkedIdentity(BaseModel):
@@ -579,6 +580,14 @@ class PairingCode(BaseModel):
     expires_at: datetime = Field(default_factory=lambda: datetime.now(UTC) + timedelta(minutes=5))
 
 
+class WayInAct(BaseModel):
+    """What a person asks of one of the ways into their account."""
+
+    act: Literal["remove", "keep"]
+    kind: WayKind
+    id: str = Field(min_length=1, max_length=2048)
+
+
 class SSOFlow(BaseModel):
     """A sign-in through a provider, between leaving for it and coming back.
 
@@ -593,11 +602,15 @@ class SSOFlow(BaseModel):
     provider: str
     nonce: str
     code_verifier: str
-    intent: Literal["sign_in", "link"]
-    # Set for a link: the account that asked and the sign-in (`sid`) it asked
-    # in, which must also finish it.
+    # "confirm" is the person showing it is them, through an identity their
+    # account has already.
+    intent: Literal["sign_in", "link", "confirm"]
+    # Set for the other two: the account that asked and the sign-in (`sid`) it
+    # asked in, which must also finish it.
     user_id: str | None = None
     session_id: str | None = None
+    # What is done once they have confirmed, if not only their sign-in renewed.
+    act: WayInAct | None = None
     expires_at: datetime = Field(default_factory=lambda: datetime.now(UTC) + timedelta(minutes=10))
 
 

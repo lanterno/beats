@@ -26,9 +26,9 @@ _HOLDS_A_NEW_KEY = 0x40
 class SoftPasskey:
     """One key pair. `create` answers creation options, `sign` request options."""
 
-    def __init__(self) -> None:
+    def __init__(self, id_length: int = 32) -> None:
         self._key = ec.generate_private_key(ec.SECP256R1())
-        self.raw_id = secrets.token_bytes(32)
+        self.raw_id = secrets.token_bytes(id_length)
         self.id = bytes_to_base64url(self.raw_id)
 
     def _cose(self) -> bytes:
@@ -37,14 +37,14 @@ class SoftPasskey:
             {1: 2, 3: -7, -1: 1, -2: point.x.to_bytes(32, "big"), -3: point.y.to_bytes(32, "big")}
         )
 
-    def stored_for(self, user_id: str) -> dict[str, Any]:
+    def stored_for(self, user_id: str, added: str = "2026-12-01T00:00:00") -> dict[str, Any]:
         """Its row in `credentials`, for a test that starts after the sign-up."""
         return {
             "user_id": user_id,
             "credential_id": self.id,
             "public_key": bytes_to_base64url(self._cose()),
             "sign_count": 0,
-            "created_at": "2026-12-01T00:00:00",
+            "created_at": added,
         }
 
     def _client_data(self, kind: str, options: dict[str, Any]) -> bytes:

@@ -263,7 +263,7 @@ def auth_info(mongo, clean_db):
     )
 
     sm = SessionManager(settings.jwt_secret)
-    token = sm.create_session_token(user_id, "test@example.com")
+    token = sm.create_session_token(user_id)
 
     return {"user_id": user_id, "headers": {"Authorization": f"Bearer {token}"}}
 
@@ -278,7 +278,7 @@ def other_auth_headers(mongo) -> dict[str, str]:
     user_id = str(ObjectId())
     email = f"other-{user_id}@example.com"
     mongo.users.insert_one({"_id": ObjectId(user_id), "email": email, "display_name": None})
-    token = SessionManager(settings.jwt_secret).create_session_token(user_id, email)
+    token = SessionManager(settings.jwt_secret).create_session_token(user_id)
     return {"Authorization": f"Bearer {token}"}
 
 

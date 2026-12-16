@@ -11,7 +11,7 @@ user_id filter, and the conversion between documents and Pydantic models.
 hold exactly one document per user.
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal, Protocol
 
@@ -38,7 +38,6 @@ from beats.domain.models import (
     WeeklyDigest,
     WeeklyPlan,
 )
-from beats.infrastructure import leaving
 
 
 def serialize_from_document(doc: dict[str, Any]) -> dict[str, Any]:
@@ -198,14 +197,6 @@ class UserRepository(Protocol):
     async def update(self, user: User, *fields: str) -> User: ...
     async def add_identity(self, user_id: str, identity: LinkedIdentity) -> bool: ...
     async def refresh_identity(self, user_id: str, identity: LinkedIdentity) -> None: ...
-    async def mark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool: ...
-    async def unmark_identity(
-        self, user_id: str, identity: LinkedIdentity, removal: str
-    ) -> None: ...
-    async def remove_identity(
-        self, user_id: str, identity: LinkedIdentity, removal: str
-    ) -> bool: ...
-    async def keeps_identity(self, user_id: str, providers: Collection[str]) -> bool: ...
     async def count(self) -> int: ...
 
 
@@ -273,7 +264,8 @@ class MongoUserRepository(UserRepository):
         await self.collection.update_one({"_id": ObjectId(user.id)}, {"$set": data})
         return user
 
-    # One identity at a time, for the same reason.
+    # One identity at a time, for the same reason. Removing one is
+    # `infrastructure/ways_in.py`'s, with the passkeys.
 
     async def add_identity(self, user_id: str, identity: LinkedIdentity) -> bool:
         """Add it, unless the account has one at that provider."""
@@ -291,43 +283,6 @@ class MongoUserRepository(UserRepository):
             {"_id": ObjectId(user_id), "identities": {"$elemMatch": same}},
             {"$set": {f"identities.$.{field}": value for field, value in fresh.items()}},
         )
-
-    # Removing one, as a passkey is removed (`infrastructure/leaving.py`).
-
-    @staticmethod
-    def _one(identity: LinkedIdentity) -> dict[str, Any]:
-        """With the provider: one that was renamed can be there under both names."""
-        return {k: getattr(identity, k) for k in ("issuer", "subject", "provider")}
-
-    async def mark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
-        result = await self.collection.update_one(
-            {"_id": ObjectId(user_id), "identities": {"$elemMatch": self._one(identity)}},
-            {"$push": {"identities.$.leaving": leaving.new_mark(removal)}},
-        )
-        return result.matched_count > 0
-
-    async def unmark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> None:
-        await self.collection.update_one(
-            {"_id": ObjectId(user_id), "identities": {"$elemMatch": self._one(identity)}},
-            {"$pull": {"identities.$.leaving": {"mark": removal}}},
-        )
-
-    async def remove_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
-        may = leaving.may_still_act("$$identity.leaving", removal)
-        result = await self.collection.update_one(
-            {
-                "_id": ObjectId(user_id),
-                "$expr": leaving.any_of("$identities", "identity", may),
-            },
-            {"$pull": {"identities": {**self._one(identity), "leaving.mark": removal}}},
-        )
-        return result.modified_count > 0
-
-    async def keeps_identity(self, user_id: str, providers: Collection[str]) -> bool:
-        """Whether one at these providers is linked that nobody is removing."""
-        kept = {"provider": {"$in": list(providers)}, "leaving": leaving.staying()}
-        query = {"_id": ObjectId(user_id), "identities": {"$elemMatch": kept}}
-        return await self.collection.find_one(query, {"_id": 1}) is not None
 
     async def count(self) -> int:
         return await self.collection.count_documents({})

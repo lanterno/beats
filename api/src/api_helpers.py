@@ -266,6 +266,6 @@ def signed_in(user_id: str, ago: timedelta = timedelta()) -> dict[str, str]:
     from beats.settings import settings
 
     token = SessionManager(settings.jwt_secret).create_session_token(
-        user_id, "test@example.com", auth_time=int(time.time() - ago.total_seconds())
+        user_id, auth_time=int(time.time() - ago.total_seconds())
     )
     return {"Authorization": f"Bearer {token}"}

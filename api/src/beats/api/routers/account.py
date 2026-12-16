@@ -12,20 +12,18 @@ from beats.api.fresh_sign_in import require_fresh_sign_in, require_live_session
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import UserRepoDep, WebAuthnDep, _session_manager, limiter
 from beats.api.routers.sso import (
-    RegistryDep,
-    SSOAccountsDep,
     SSOFlowsDep,
     SSOStartResponse,
     provider_or_404,
-    sso_error,
     start_flow,
 )
+from beats.api.ways_in import RegistryDep, WaysInDep
 from beats.auth import account_access
 from beats.auth.oidc import OIDCRegistry
 from beats.auth.session import session_id_of
-from beats.auth.sso_accounts import SSOAccountError, SSOLastCredential, SSONotLinked
 from beats.domain.accounts import AccountService
 from beats.domain.models import User
+from beats.domain.ways_in import WayIn, WayKind, goes_at, left_without
 from beats.infrastructure.database import Database
 
 logger = logging.getLogger(__name__)
@@ -42,18 +40,44 @@ class LinkedIdentityInfo(BaseModel):
     name: str | None
     email: str | None
     linked_at: str
-    # False once its provider is no longer configured: it signs nobody in, so
-    # it is no way back into an account that has nothing else.
+    # False once its provider is no longer configured. Read by web apps from
+    # before `ways_in`, which says the same.
     signs_in: bool
+
+
+class WayInRef(BaseModel):
+    kind: WayKind
+    # The passkey's id, or the provider's.
+    id: str
+
+
+class WayInInfo(WayInRef):
+    """A passkey or a linked identity, and what may be done about it. The web
+    app goes by this and works none of it out (`beats/domain/ways_in.py`)."""
+
+    # What the passkey is called, or the address or name at the provider.
+    name: str | None
+    # A linked identity's: what its provider is called.
+    provider_name: str | None
+    added_at: datetime
+    # Whether it signs the person in, and whether it can confirm that it's them.
+    signs_in: bool
+    confirms: bool
+    # Nothing else would be left without it, so it can't be removed.
+    only: bool
+    # What the account has to remove it with at once: with the others it goes in
+    # seven days.
+    goes_now_with: list[WayInRef]
+    # When it goes, if that has been asked for.
+    goes_at: datetime | None
 
 
 class UserResponse(BaseModel):
     email: str
     display_name: str | None
     identities: list[LinkedIdentityInfo]
-    # True when a provider created this account. Such an account has no
-    # passkey until its owner registers one, which is what the unlink guard
-    # checks.
+    ways_in: list[WayInInfo]
+    # True when a provider created this account.
     sso_provisioned: bool
 
 
@@ -61,8 +85,9 @@ class RefreshResponse(BaseModel):
     token: str
 
 
-def _user_response(user: User, registry: OIDCRegistry) -> UserResponse:
-    """Render a user for the API, including the identities linked to it."""
+def _user_response(user: User, ways: list[WayIn], registry: OIDCRegistry) -> UserResponse:
+    """Render a user for the API, with the ways into the account."""
+    now = datetime.now(UTC)
     return UserResponse(
         email=user.email,
         display_name=user.display_name,
@@ -76,6 +101,25 @@ def _user_response(user: User, registry: OIDCRegistry) -> UserResponse:
                 signs_in=registry.get(i.provider) is not None,
             )
             for i in user.identities
+        ],
+        ways_in=[
+            WayInInfo(
+                kind=way.kind,
+                id=way.id,
+                name=way.name,
+                provider_name=registry.name_of(way.id) if way.kind == "provider" else None,
+                added_at=way.added_at,
+                signs_in=way.works,
+                confirms=way.works,
+                only=not left_without(ways, way),
+                goes_now_with=[
+                    WayInRef(kind=w.kind, id=w.id)
+                    for w in ways
+                    if w.works and goes_at(way, w, now) <= now
+                ],
+                goes_at=way.going.at if way.going else None,
+            )
+            for way in ways
         ],
         sso_provisioned=user.sso_provisioned,
     )
@@ -147,80 +191,6 @@ async def sign_out_everywhere(
     return SignOutEverywhereResponse(assistant_tokens_revoked=revoked)
 
 
-class ReauthOptionsResponse(BaseModel):
-    options: dict[str, Any]
-
-
-class ReauthVerifyRequest(BaseModel):
-    credential: dict[str, Any]
-
-
-class ReauthVerifyResponse(BaseModel):
-    verified: bool
-    token: str
-
-
-# A fresh sign-in without signing out: a passkey assertion behind the
-# session, asked for before letting an assistant in, adding a passkey or
-# linking an identity (beats/api/fresh_sign_in.py).
-# `/credentials/*` registers a passkey and proves nothing about the person at
-# the keyboard; this asserts one. The account is the session's and only its
-# own passkeys can pass. An account with no passkey signs in again through
-# its provider instead, which already gives a fresh sign-in.
-
-
-@router.post("/reauth/options", response_model=ReauthOptionsResponse)
-@limiter.limit("10/minute", key_func=account_key)
-async def reauth_options(
-    request: Request, user_id: CurrentUserId, webauthn: WebAuthnDep
-) -> ReauthOptionsResponse:
-    """Options for an assertion by one of the account's own passkeys. 409
-    NO_PASSKEY for an account that has none."""
-    try:
-        options = await webauthn.get_reauthentication_options(user_id, request.state.session_id)
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={
-                "code": "NO_PASSKEY",
-                "message": "This account has no passkey. Sign in again through your provider.",
-            },
-        ) from e
-    return ReauthOptionsResponse(options=options)
-
-
-@router.post("/reauth/verify", response_model=ReauthVerifyResponse)
-@limiter.limit("5/minute", key_func=account_key)
-async def reauth_verify(
-    request: Request,
-    body: ReauthVerifyRequest,
-    user_id: CurrentUserId,
-    user_repo: UserRepoDep,
-    webauthn: WebAuthnDep,
-) -> ReauthVerifyResponse:
-    """Check the assertion and answer a session token for the same account
-    and the same sign-in, signed in now; the token presented is revoked, as a
-    refresh revokes it. A failed check is 400 REAUTH_FAILED, never 401: the
-    session it was made in is still good."""
-    user = await user_repo.get_by_id(user_id)
-    if user is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-    try:
-        token = await webauthn.verify_reauthentication(
-            body.credential,
-            user_id=user_id,
-            email=user.email,
-            session_id=request.state.session_id,
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "REAUTH_FAILED", "message": "That passkey could not sign you in."},
-        ) from e
-    _session_manager.revoke_token(request.headers.get("Authorization", "")[7:])
-    return ReauthVerifyResponse(verified=True, token=token)
-
-
 @router.post("/refresh", response_model=RefreshResponse)
 @limiter.limit("10/minute")
 async def refresh_token(request: Request) -> RefreshResponse:
@@ -246,21 +216,24 @@ async def refresh_token(request: Request) -> RefreshResponse:
 async def get_current_user(
     user_id: CurrentUserId,
     user_repo: UserRepoDep,
+    ways: WaysInDep,
     registry: RegistryDep,
 ) -> UserResponse:
     """Get the currently authenticated user's info."""
+    # First: one whose removal is due goes as they are read.
+    ways_in = await ways.of(user_id)
     user = await user_repo.get_by_id(user_id)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
-    return _user_response(user, registry)
+    return _user_response(user, ways_in, registry)
 
 
 # Linking identities
 #
-# Both directions require a signed-in beats session. Linking from a cold
+# Linking requires a signed-in beats session. Doing it from a cold
 # sign-in — "we see identity X, is this your account?" — is the shape that
 # turns a settable attribute into account takeover, and is not offered. See
 # `beats.auth.sso_accounts` for the full reasoning.
@@ -288,44 +261,30 @@ async def start_link(
     )
 
 
-@router.delete("/sso/{provider_id}", response_model=UserResponse)
-@limiter.limit("10/minute")
-async def unlink_identity(
-    request: Request,
-    provider_id: str,
-    user_id: CurrentUserId,
-    accounts: SSOAccountsDep,
-    webauthn: WebAuthnDep,
-    registry: RegistryDep,
-) -> UserResponse:
-    """Detach the identity linked through a provider.
-
-    Works for a provider that is no longer configured, too. Refused when it
-    would leave no passkey and no other identity at a configured provider —
-    no way back in.
-    """
-    try:
-        user = await accounts.unlink(
-            user_id,
-            provider_id,
-            count_passkeys=webauthn.storage.count_staying,
-            configured={p.id for p in registry.all()},
-        )
-    except SSONotLinked as e:
-        raise sso_error(status.HTTP_404_NOT_FOUND, "SSO_NOT_LINKED", str(e)) from e
-    except SSOLastCredential as e:
-        raise sso_error(status.HTTP_409_CONFLICT, "SSO_LAST_CREDENTIAL", str(e)) from e
-    except SSOAccountError as e:
-        raise sso_error(status.HTTP_400_BAD_REQUEST, "SSO_UNLINK_FAILED", str(e)) from e
-    return _user_response(user, registry)
+@router.delete("/sso/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/credentials/{credential_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def removing_moved(user_id: CurrentUserId) -> None:
+    """Where a way in was removed until 2026-12-16, with nothing but a session.
+    It takes the person confirming it's them now (`POST /api/account/ways-in`),
+    which a web app from before then, still open in a tab, can't ask for."""
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "code": "REAUTH_REQUIRED",
+            "message": "Removing this now asks you to confirm it's you. "
+            "Reload the page and try again.",
+        },
+    )
 
 
 @router.get("/credentials")
 async def list_credentials(
     user_id: CurrentUserId,
     webauthn: WebAuthnDep,
+    ways: WaysInDep,
 ) -> list[dict[str, Any]]:
     """List registered credentials for the current user."""
+    await ways.of(user_id)  # One whose removal is due goes as they are read.
     return await webauthn.get_credentials_info(user_id)
 
 
@@ -403,33 +362,3 @@ async def add_credential_verify(
         logger.warning("Adding a passkey failed: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     return AddCredentialVerifyResponse(verified=True)
-
-
-@router.delete("/credentials/{credential_id}", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("10/minute")
-async def delete_credential(
-    request: Request,
-    user_id: CurrentUserId,
-    credential_id: str,
-    webauthn: WebAuthnDep,
-    registry: RegistryDep,
-) -> None:
-    """Delete a registered credential for the current user.
-
-    The only one is refused, unless an identity is linked through a provider
-    that is still configured: one that isn't signs nobody in.
-    """
-    try:
-        deleted = await webauthn.delete_credential(
-            credential_id, user_id, configured={p.id for p in registry.all()}
-        )
-        if not deleted:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Credential not found",
-            )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
-        ) from e

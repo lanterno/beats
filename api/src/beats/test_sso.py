@@ -7,7 +7,6 @@ whole feature, so each one has a test that fails it on purpose.
 """
 
 import time
-from collections.abc import Collection
 
 import httpx
 import pytest
@@ -17,13 +16,12 @@ from beats.auth.oidc import OIDCIdentity, OIDCRejected, OIDCUnavailable, new_pkc
 from beats.auth.sso_accounts import (
     SSOAccountService,
     SSOAlreadyLinked,
-    SSOLastCredential,
-    SSONotLinked,
     SSOProviderLinked,
     SSOSignupClosed,
     sso_email_for,
 )
 from beats.domain.models import LinkedIdentity, User
+from beats.domain.ways_in import WayIn
 from beats.settings import OIDCProviderSettings
 from fake_idp import CLIENT_ID, ISSUER, REDIRECT_URI, FakeIdP
 
@@ -263,7 +261,6 @@ class FakeUserRepo:
 
     def __init__(self, users: list[User] | None = None):
         self._users: dict[str, User] = {}
-        self._leaving: dict[tuple[str, str], set[str]] = {}
         self._next = 1
         for u in users or []:
             self._insert(u)
@@ -320,32 +317,30 @@ class FakeUserRepo:
             user_id, [identity if i.subject == identity.subject else i for i in kept]
         )
 
-    async def mark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
-        if identity not in self._users[user_id].identities:
-            return False
-        self._leaving.setdefault((user_id, identity.subject), set()).add(removal)
-        return True
-
-    async def unmark_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> None:
-        self._leaving[user_id, identity.subject].discard(removal)
-
-    async def remove_identity(self, user_id: str, identity: LinkedIdentity, removal: str) -> bool:
-        assert removal in self._leaving[user_id, identity.subject]
-        kept = self._users[user_id].identities
-        self._set_identities(user_id, [i for i in kept if i != identity])
-        return len(self._users[user_id].identities) < len(kept)
-
-    async def keeps_identity(self, user_id: str, providers: Collection[str]) -> bool:
-        return any(
-            i.provider in providers and not self._leaving.get((user_id, i.subject))
-            for i in self._users[user_id].identities
-        )
-
     def _set_identities(self, user_id: str, identities: list[LinkedIdentity]) -> None:
         self._users[user_id] = self._users[user_id].model_copy(update={"identities": identities})
 
     async def count(self) -> int:
         return len(self._users)
+
+
+class FakeWaysIn:
+    """Every linked identity, none of them on its way out."""
+
+    def __init__(self, repo: FakeUserRepo):
+        self._repo = repo
+
+    async def of(self, user_id: str) -> list[WayIn]:
+        user = await self._repo.get_by_id(user_id)
+        assert user is not None
+        return [
+            WayIn("provider", i.provider, i.linked_at, identity=(i.issuer, i.subject))
+            for i in user.identities
+        ]
+
+
+def accounts(repo: FakeUserRepo) -> SSOAccountService:
+    return SSOAccountService(repo, FakeWaysIn(repo))
 
 
 def identity(
@@ -364,22 +359,22 @@ def linked(subject: str = "sub-1", provider: str = "test") -> LinkedIdentity:
 class TestSignIn:
     async def test_a_linked_identity_signs_into_its_account(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
-        user, created = await SSOAccountService(repo).sign_in(identity(), allow_signup=False)
+        user, created = await accounts(repo).sign_in(identity(), allow_signup=False)
         assert (user.email, created) == ("a@x.com", False)
 
     async def test_an_unknown_identity_is_refused_when_signup_is_off(self):
         with pytest.raises(SSOSignupClosed):
-            await SSOAccountService(FakeUserRepo()).sign_in(identity(), allow_signup=False)
+            await accounts(FakeUserRepo()).sign_in(identity(), allow_signup=False)
 
     async def test_the_same_email_does_not_reach_an_existing_account(self):
         # Matching on the address is the account-takeover bug; it must not happen.
         repo = FakeUserRepo([User(email="ada@example.com")])
         with pytest.raises(SSOSignupClosed):
-            await SSOAccountService(repo).sign_in(identity(), allow_signup=False)
+            await accounts(repo).sign_in(identity(), allow_signup=False)
 
     async def test_signup_creates_an_account_on_an_unregisterable_address(self):
         repo = FakeUserRepo()
-        user, created = await SSOAccountService(repo).sign_in(identity(), allow_signup=True)
+        user, created = await accounts(repo).sign_in(identity(), allow_signup=True)
         assert created
         assert user.sso_provisioned
         assert user.email.endswith("@sso.invalid")
@@ -399,14 +394,12 @@ class TestSignIn:
                 return await super().get_by_identity(issuer, subject)
 
         theirs = User(email=sso_email_for(identity()), identities=[linked()])
-        user, created = await SSOAccountService(Crossed([theirs])).sign_in(
-            identity(), allow_signup=True
-        )
+        user, created = await accounts(Crossed([theirs])).sign_in(identity(), allow_signup=True)
         assert (user.id, created) == ("u1", False)
 
     async def test_one_unlinked_from_the_account_it_made_does_not_open_it_again(self):
         repo = FakeUserRepo([User(email=sso_email_for(identity()), sso_provisioned=True)])
-        user, created = await SSOAccountService(repo).sign_in(identity(), allow_signup=True)
+        user, created = await accounts(repo).sign_in(identity(), allow_signup=True)
         assert (user.id, created) == ("u2", True)
         assert user.email.endswith("@sso.invalid")
 
@@ -419,10 +412,10 @@ class TestSignIn:
 
     async def test_signing_in_refreshes_what_the_provider_owns(self):
         repo = FakeUserRepo()
-        accounts = SSOAccountService(repo)
-        user, _ = await accounts.sign_in(identity(), allow_signup=True)
+        sso = accounts(repo)
+        user, _ = await sso.sign_in(identity(), allow_signup=True)
         renamed = identity(name="Ada L.", email="ada@new.example.com", provider="renamed")
-        user, _ = await accounts.sign_in(renamed, allow_signup=True)
+        user, _ = await sso.sign_in(renamed, allow_signup=True)
         assert user.display_name == "Ada L."
         assert (user.identities[0].provider, user.identities[0].email) == (
             "renamed",
@@ -431,78 +424,27 @@ class TestSignIn:
 
     async def test_the_provider_does_not_rename_an_account_it_did_not_create(self):
         repo = FakeUserRepo([User(email="a@x.com", display_name="Mine", identities=[linked()])])
-        user, _ = await SSOAccountService(repo).sign_in(identity(name="Theirs"), allow_signup=True)
+        user, _ = await accounts(repo).sign_in(identity(name="Theirs"), allow_signup=True)
         assert user.display_name == "Mine"
 
 
 class TestLink:
     async def test_links_a_new_identity(self):
         repo = FakeUserRepo([User(email="a@x.com")])
-        user = await SSOAccountService(repo).link("u1", identity())
+        user = await accounts(repo).link("u1", identity())
         assert [i.subject for i in user.identities] == ["sub-1"]
 
     async def test_an_identity_on_another_account_is_refused(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked()]), User(email="b@x.com")])
         with pytest.raises(SSOAlreadyLinked):
-            await SSOAccountService(repo).link("u2", identity())
+            await accounts(repo).link("u2", identity())
 
     async def test_a_second_identity_at_the_same_provider_is_refused(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked("first")])])
         with pytest.raises(SSOProviderLinked):
-            await SSOAccountService(repo).link("u1", identity("second"))
+            await accounts(repo).link("u1", identity("second"))
 
     async def test_identities_at_two_providers_sit_side_by_side(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked(provider="google")])])
-        user = await SSOAccountService(repo).link("u1", identity("sub-2", provider="work"))
+        user = await accounts(repo).link("u1", identity("sub-2", provider="work"))
         assert sorted(i.provider for i in user.identities) == ["google", "work"]
-
-
-def passkeys(count: int):
-    async def staying(_user_id: str) -> int:
-        return count
-
-    return staying
-
-
-class TestUnlink:
-    async def test_refused_when_nothing_else_would_sign_in(self):
-        repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
-        with pytest.raises(SSOLastCredential):
-            await SSOAccountService(repo).unlink(
-                "u1", "test", count_passkeys=passkeys(0), configured={"test", "work"}
-            )
-        user = await repo.get_by_id("u1")
-        assert user is not None
-        assert [i.provider for i in user.identities] == ["test"]
-
-    async def test_another_identity_is_enough_to_keep_a_way_in(self):
-        repo = FakeUserRepo(
-            [User(email="a@x.com", identities=[linked(), linked("s2", provider="work")])]
-        )
-        user = await SSOAccountService(repo).unlink(
-            "u1", "test", count_passkeys=passkeys(0), configured={"test", "work"}
-        )
-        assert [i.provider for i in user.identities] == ["work"]
-
-    async def test_an_identity_at_a_dropped_provider_is_no_way_in(self):
-        repo = FakeUserRepo(
-            [User(email="a@x.com", identities=[linked(), linked("s2", provider="work")])]
-        )
-        with pytest.raises(SSOLastCredential):
-            await SSOAccountService(repo).unlink(
-                "u1", "test", count_passkeys=passkeys(0), configured={"test"}
-            )
-
-    async def test_a_passkey_is_enough_to_keep_a_way_in(self):
-        repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
-        user = await SSOAccountService(repo).unlink(
-            "u1", "test", count_passkeys=passkeys(1), configured={"test", "work"}
-        )
-        assert user.identities == []
-
-    async def test_nothing_to_unlink(self):
-        repo = FakeUserRepo([User(email="a@x.com")])
-        with pytest.raises(SSONotLinked):
-            await SSOAccountService(repo).unlink(
-                "u1", "test", count_passkeys=passkeys(1), configured={"test", "work"}
-            )

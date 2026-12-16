@@ -25,9 +25,10 @@ def new_mark(removal: str) -> dict[str, Any]:
     return {"mark": removal, "at": datetime.now(UTC)}
 
 
-def staying() -> dict[str, Any]:
-    """Matches a `leaving` list that nobody's removal holds now."""
-    return {"$not": {"$elemMatch": {"at": {"$gt": datetime.now(UTC) - MARK_LASTS}}}}
+def is_held(item: dict[str, Any]) -> bool:
+    """Whether a removal is after this one now."""
+    lapsed = datetime.now(UTC) - MARK_LASTS
+    return any(mark["at"].replace(tzinfo=UTC) > lapsed for mark in item.get("leaving", []))
 
 
 def may_still_act(marks: str, removal: str) -> dict[str, Any]:

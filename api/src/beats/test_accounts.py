@@ -89,10 +89,15 @@ class _FakeStore:
         return user
 
 
+class _NoneWait:
+    async def wait_anew(self, user_id: str) -> None:
+        pass
+
+
 class TestAccountService:
     def _service(self) -> tuple[AccountService, _FakeStore]:
         store = _FakeStore(User(id="u-1", email="a@b.com"))
-        return AccountService(store), store
+        return AccountService(store, removals=_NoneWait()), store
 
     async def test_suspend_sets_the_four_fields(self):
         service, store = self._service()

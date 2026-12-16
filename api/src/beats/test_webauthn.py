@@ -8,8 +8,7 @@ Split from the session half at the size ceiling (CLAUDE.md § Conventions).
 
 from __future__ import annotations
 
-import asyncio
-from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,9 +22,8 @@ from beats.auth_fakes import (
     _user,
     _wam,
 )
-from beats.domain.models import LinkedIdentity, User
+from beats.domain.models import User
 from beats.infrastructure.database import Database
-from beats.infrastructure.repositories import MongoUserRepository
 from beats.settings import settings
 
 
@@ -133,7 +131,7 @@ class TestWebAuthnAuthenticationVerificationGuards:
         with pytest.raises(ValueError, match="Credential not found"):
             await wam.verify_authentication(await _asked(wam, "ghost"))
 
-    async def test_credential_without_user_raises(self):
+    async def test_credential_without_user_raises(self, monkeypatch):
         """A credential that exists but isn't mapped to a user
         (orphaned data) → ValueError "No user found". Pin so a
         partial DB state doesn't auth the wrong user."""
@@ -151,6 +149,10 @@ class TestWebAuthnAuthenticationVerificationGuards:
                 ),
             )
         )
+        monkeypatch.setattr(
+            "beats.auth.webauthn.verify_authentication_response",
+            lambda **_: SimpleNamespace(new_sign_count=1),
+        )
         sm = _sm()
         wam = _wam(storage=storage, session=sm)
         with pytest.raises(ValueError, match="No user"):
@@ -165,7 +167,6 @@ class TestWebAuthnAuthenticationVerificationGuards:
         Pin the sign_count-update side effect — without it, the
         WebAuthn replay-attack prevention is silently broken."""
         from beats.auth import webauthn as webauthn_module
-        from beats.domain.models import User
 
         class _FakeAuth:
             new_sign_count = 42
@@ -213,7 +214,6 @@ class TestWebAuthnAuthenticationVerificationGuards:
         payload = sm.validate_session_token(result["token"])
         assert payload is not None
         assert payload["sub"] == "user-99"
-        assert payload["email"] == "ahmed@example.com"
 
     async def test_a_sign_in_logs_nothing_that_names_the_account(self, monkeypatch, caplog):
         """PRIVACY.md promises that nothing downstream records which door
@@ -224,7 +224,6 @@ class TestWebAuthnAuthenticationVerificationGuards:
         import logging
 
         from beats.auth import webauthn as webauthn_module
-        from beats.domain.models import User
 
         class _FakeAuth:
             new_sign_count = 1
@@ -334,104 +333,6 @@ class TestWebAuthnGetCredentialsInfo:
         assert set(entry.keys()) == {"id", "device_name", "created_at"}
         assert entry["id"] == "cred-1"
         assert entry["device_name"] == "iPhone"
-
-
-class TestWebAuthnDeleteCredential:
-    """delete_credential refuses to delete a user's only credential.
-    Pin so a user who hits "remove" on their last passkey doesn't
-    lock themselves out — the API surface forces them to register
-    a new one first."""
-
-    async def test_cannot_delete_last_credential(self):
-        storage = _FakeCredentialStorage()
-        await storage.save_credential(
-            user_id="user-1",
-            credential_id="only-one",
-            public_key="pk",
-            sign_count=0,
-        )
-        wam = _wam(storage=storage)
-        with pytest.raises(ValueError, match="only passkey"):
-            await wam.delete_credential("only-one", "user-1")
-        # Confirm the credential is still there
-        assert await storage.count_credentials("user-1") == 1
-
-    async def test_two_removals_at_once_never_empty_the_account(self):
-        """Each sees the other's passkey if it looks before both are marked.
-        An account emptied that way was anybody's to sign up for again."""
-        both_marked = asyncio.Barrier(2)
-
-        class AtOnce(_FakeCredentialStorage):
-            async def mark_leaving(self, credential_id, user_id, removal):
-                marked = await super().mark_leaving(credential_id, user_id, removal)
-                await both_marked.wait()
-                return marked
-
-        storage = AtOnce()
-        for credential_id in ("a", "b"):
-            await storage.save_credential("user-1", credential_id, "pk", 0)
-        wam = _wam(storage=storage)
-        done = await asyncio.gather(
-            *(wam.delete_credential(c, "user-1") for c in ("a", "b")), return_exceptions=True
-        )
-        assert [type(d) for d in done].count(ValueError) >= 1
-        assert await storage.count_staying("user-1") >= 1
-
-    async def test_nor_when_the_identity_goes_meanwhile(self):
-        user = _user()
-        user.identities = [LinkedIdentity(provider="idp", issuer="https://i", subject="a")]
-
-        class Unlinking(_FakeCredentialStorage):
-            async def mark_leaving(self, credential_id, user_id, removal):
-                user.identities = []
-                return await super().mark_leaving(credential_id, user_id, removal)
-
-        storage = Unlinking()
-        await storage.save_credential(user.id, "only-one", "pk", 0)
-        wam = _wam(storage=storage, user_repo=_FakeUserRepo([user]))
-        with pytest.raises(ValueError, match="only passkey"):
-            await wam.delete_credential("only-one", user.id or "", configured={"idp"})
-        assert await storage.count_staying("user-1") == 1
-
-    async def test_can_delete_when_multiple_exist(self):
-        storage = _FakeCredentialStorage()
-        await storage.save_credential(
-            user_id="user-1",
-            credential_id="cred-1",
-            public_key="pk-1",
-            sign_count=0,
-        )
-        await storage.save_credential(
-            user_id="user-1",
-            credential_id="cred-2",
-            public_key="pk-2",
-            sign_count=0,
-        )
-        wam = _wam(storage=storage)
-        assert await wam.delete_credential("cred-1", "user-1") is True
-        assert await storage.count_credentials("user-1") == 1
-
-    async def test_delete_scoped_to_owning_user(self):
-        """User A cannot delete User B's credential — pin the
-        scoping so a compromised account can't strip another
-        user's passkeys."""
-        storage = _FakeCredentialStorage()
-        # B has 2, A has 2 (so the last-one guard doesn't fire on A)
-        for uid, cid in [
-            ("user-B", "b1"),
-            ("user-B", "b2"),
-            ("user-A", "a1"),
-            ("user-A", "a2"),
-        ]:
-            await storage.save_credential(
-                user_id=uid, credential_id=cid, public_key="pk", sign_count=0
-            )
-        wam = _wam(storage=storage)
-        # User A tries to delete User B's credential
-        result = await wam.delete_credential("b1", "user-A")
-        assert result is False
-        # B's credentials are intact
-        assert await storage.count_credentials("user-B") == 2
 
 
 # Settings — JWT_SECRET length validator
@@ -601,7 +502,6 @@ class TestMongoCredentialStorage:
 
     @pytest.fixture(autouse=True)
     async def _setup(self):
-        from beats.infrastructure.database import Database
 
         await Database.connect(settings.db_dsn, settings.db_name)
         db = Database.get_db()
@@ -611,7 +511,6 @@ class TestMongoCredentialStorage:
 
     def _store(self):
         from beats.auth.storage import MongoCredentialStorage
-        from beats.infrastructure.database import Database
 
         return MongoCredentialStorage(Database.get_db().credentials)
 
@@ -737,60 +636,6 @@ class TestMongoCredentialStorage:
         result = await store.delete_credential("a1", "user-A")
         assert result is True
         assert await store.get_credential_by_id("a1") is None
-
-    async def test_one_that_is_leaving_is_not_counted_until_everybody_gave_up(self):
-        store = self._store()
-        await store.save_credential("user-A", "a1", "pk", 0)
-        assert await store.mark_leaving("a1", "user-B", "x") is False
-        for mark in ("x", "y"):
-            assert await store.mark_leaving("a1", "user-A", mark) is True
-        await store.unmark_leaving("a1", "user-A", "x")
-        assert await store.count_staying("user-A") == 0
-        assert await store.delete_marked("a1", "user-A", "x") is False
-        await store.unmark_leaving("a1", "user-A", "y")
-        assert await store.count_staying("user-A") == 1
-
-    async def test_a_removal_that_died_halfway_is_forgotten(self):
-        """Else the passkey would stop counting for good, and the one a
-        stranger added beside it could never be removed."""
-        store = self._store()
-        await store.save_credential("user-A", "a1", "pk", 0)
-        await store.mark_leaving("a1", "user-A", "x")
-        await store.collection.update_one(
-            {}, {"$set": {"leaving.0.at": datetime.now(UTC) - timedelta(seconds=61)}}
-        )
-        assert await store.count_staying("user-A") == 1
-        # And the removal, should it wake up after all, deletes nothing.
-        assert await store.delete_marked("a1", "user-A", "x") is False
-        # While one that has not waited does.
-        await store.mark_leaving("a1", "user-A", "y")
-        assert await store.delete_marked("a1", "user-A", "y") is True
-
-    async def test_an_identity_is_marked_and_removed_the_same_way(self):
-        """By provider too: one renamed can be linked under both names."""
-        users = MongoUserRepository(Database.get_db().users)
-        old, new = (LinkedIdentity(provider=p, issuer="https://i", subject="s") for p in "ab")
-        user = await users.create(User(email="leaving@example.test", identities=[old]))
-        assert user.id is not None
-        try:
-            assert await users.add_identity(user.id, old) is False
-            assert await users.add_identity(user.id, new) is True
-            assert await users.mark_identity(user.id, old, "x") is True
-            # Signing in through it meanwhile leaves the mark.
-            await users.refresh_identity(user.id, old.model_copy(update={"name": "Ann"}))
-            assert await users.keeps_identity(user.id, {"a"}) is False
-            assert await users.keeps_identity(user.id, {"a", "b"}) is True
-            assert await users.remove_identity(user.id, old, "y") is False
-            marked = {"identities.0.leaving.0.at": datetime.now(UTC) - timedelta(seconds=31)}
-            await users.collection.update_one({"email": user.email}, {"$set": marked})
-            assert await users.remove_identity(user.id, old, "x") is False
-            await users.mark_identity(user.id, old, "x")
-            assert await users.remove_identity(user.id, old, "x") is True
-            left = await users.get_by_id(user.id)
-            assert left is not None
-            assert [i.provider for i in left.identities] == ["b"]
-        finally:
-            await users.collection.delete_one({"email": "leaving@example.test"})
 
     async def test_count_credentials_per_user(self):
         """count_credentials returns the count for one user only.

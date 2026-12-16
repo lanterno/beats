@@ -1,9 +1,7 @@
 """WebAuthn registration and authentication logic."""
 
 import logging
-import secrets
-from collections.abc import Collection
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from pymongo.errors import DuplicateKeyError
 from webauthn import (
@@ -30,6 +28,7 @@ from beats.auth.challenges import (
 from beats.auth.session import SessionManager
 from beats.auth.storage import StoredCredential
 from beats.domain.models import User
+from beats.domain.ways_in import WayIn, WaysInReader
 
 logger = logging.getLogger(__name__)
 
@@ -62,19 +61,20 @@ class CredentialStore(Protocol):
         self, credential_id: str, user_id: str, new_sign_count: int
     ) -> bool: ...
     async def delete_credential(self, credential_id: str, user_id: str) -> bool: ...
-    async def mark_leaving(self, credential_id: str, user_id: str, removal: str) -> bool: ...
-    async def unmark_leaving(self, credential_id: str, user_id: str, removal: str) -> None: ...
-    async def delete_marked(self, credential_id: str, user_id: str, removal: str) -> bool: ...
-    async def count_staying(self, user_id: str) -> int: ...
     async def count_credentials(self, user_id: str) -> int: ...
 
 
 class UserReader(Protocol):
-    """What WebAuthn asks of users: the account a ceremony belongs to, and
-    whether an identity would still sign in once a passkey is gone."""
+    """What WebAuthn asks of users: the account a ceremony belongs to."""
 
     async def get_by_id(self, user_id: str) -> User | None: ...
-    async def keeps_identity(self, user_id: str, providers: Collection[str]) -> bool: ...
+
+
+class Passkey(NamedTuple):
+    """One that has just signed: whose it is, and which of their ways in."""
+
+    user_id: str
+    way: WayIn
 
 
 class WebAuthnManager:
@@ -89,6 +89,7 @@ class WebAuthnManager:
         session_manager: SessionManager,
         user_repo: UserReader,
         challenges: ChallengeStore,
+        ways_in: WaysInReader,
     ):
         self.rp_id = rp_id
         self.rp_name = rp_name
@@ -97,6 +98,7 @@ class WebAuthnManager:
         self.session = session_manager
         self.user_repo = user_repo
         self.challenges = challenges
+        self.ways_in = ways_in
 
     async def _take(
         self,
@@ -248,6 +250,10 @@ class WebAuthnManager:
         except Exception as e:
             logger.warning("Registration verification failed: %s", e)
             raise ValueError(f"Registration verification failed: {e}") from e
+        # The most WebAuthn allows. A longer one would fit nowhere that names it,
+        # the route that removes it among them.
+        if len(passkey.credential_id) > 1023:
+            raise ValueError("The passkey's id is too long")
         credential_id = bytes_to_base64url(passkey.credential_id)
         if await self.storage.get_credential_by_id(credential_id) is not None:
             raise ValueError(_REGISTERED)
@@ -312,49 +318,54 @@ class WebAuthnManager:
         started = await self._take(credential, "authentication")
         if started is None:
             raise ValueError("No pending authentication challenge found")
+        passkey = await self._check(credential, started)
+        if await self.user_repo.get_by_id(passkey.user_id) is None:
+            raise ValueError("No user found for this credential")
+        # Names nobody, as the single sign-on door's line does
+        # (`routers/sso.py`): PRIVACY.md promises that nothing downstream
+        # records which door a person used.
+        logger.info("Passkey sign-in completed")
+        return {
+            "verified": True,
+            "token": self.session.create_session_token(passkey.user_id),
+            "user_id": passkey.user_id,
+        }
 
+    async def _check(
+        self, credential: dict[str, Any], started: PasskeyChallenge, user_id: str | None = None
+    ) -> Passkey:
+        """The passkey that made this answer to `started`. One of `user_id`'s,
+        where it is given: another account's is refused, however valid its
+        signature."""
         credential_id = credential.get("id")
         if not isinstance(credential_id, str):
             raise ValueError("Credential not found")
-        stored_credential = await self.storage.get_credential_by_id(credential_id)
-
-        if stored_credential is None:
+        stored = await self.storage.get_credential_by_id(credential_id)
+        if stored is None:
             raise ValueError("Credential not found")
-
-        user_id = stored_credential.user_id
-        user = await self.user_repo.get_by_id(user_id)
-        if user is None:
-            raise ValueError("No user found for this credential")
-
+        if user_id is not None and stored.user_id != user_id:
+            raise ValueError("That passkey is not one of this account's")
+        # One whose removal is due is deleted as they are read.
+        ways = await self.ways_in.of(stored.user_id)
+        way = next((w for w in ways if (w.kind, w.id) == ("passkey", credential_id)), None)
+        if way is None:
+            raise ValueError("Credential not found")
         try:
             verification = verify_authentication_response(
                 credential=credential,
                 expected_challenge=started.raw,
                 expected_rp_id=self.rp_id,
                 expected_origin=self.origin,
-                credential_public_key=base64url_to_bytes(stored_credential.public_key),
-                credential_current_sign_count=stored_credential.sign_count,
+                credential_public_key=base64url_to_bytes(stored.public_key),
+                credential_current_sign_count=stored.sign_count,
             )
-
-            await self.storage.update_sign_count(
-                credential_id, user_id, verification.new_sign_count
-            )
-
-            token = self.session.create_session_token(user_id=user_id, email=user.email)
-
-            # Names nobody, as the single sign-on door's line does
-            # (`routers/sso.py`): PRIVACY.md promises that nothing downstream
-            # records which door a person used.
-            logger.info("Passkey sign-in completed")
-            return {
-                "verified": True,
-                "token": token,
-                "user_id": user_id,
-            }
-
         except Exception as e:
-            logger.error("Authentication verification failed: %s", e)
+            logger.warning("A passkey did not check out: %s", e)
             raise ValueError(f"Authentication verification failed: {e}") from e
+        await self.storage.update_sign_count(
+            credential_id, stored.user_id, verification.new_sign_count
+        )
+        return Passkey(user_id=stored.user_id, way=way)
 
     # A signed-in account proving its sign-in afresh, without signing out:
     # what making an assistant token asks for (docs/mcp.md). Finished by the
@@ -397,42 +408,16 @@ class WebAuthnManager:
         }
 
     async def verify_reauthentication(
-        self, credential: dict[str, Any], user_id: str, email: str, session_id: str
-    ) -> str:
-        """Check an assertion by one of `user_id`'s own passkeys and return a
-        session token for the same account and the same sign-in (`sid`),
-        whose `auth_time` is now. A passkey of any other account is refused,
-        however valid its signature."""
+        self, credential: dict[str, Any], user_id: str, session_id: str
+    ) -> WayIn:
+        """Check an assertion by one of `user_id`'s own passkeys, asked for in
+        this sign-in, and return which way in it was."""
         started = await self._take(
             credential, "reauthentication", user_id=user_id, session_id=session_id
         )
         if started is None:
             raise ValueError("No pending sign-in check found")
-
-        credential_id = credential.get("id")
-        if not isinstance(credential_id, str):
-            raise ValueError("Credential not found")
-        stored_credential = await self.storage.get_credential_by_id(credential_id)
-        if stored_credential is None or stored_credential.user_id != user_id:
-            raise ValueError("That passkey is not one of this account's")
-
-        try:
-            verification = verify_authentication_response(
-                credential=credential,
-                expected_challenge=started.raw,
-                expected_rp_id=self.rp_id,
-                expected_origin=self.origin,
-                credential_public_key=base64url_to_bytes(stored_credential.public_key),
-                credential_current_sign_count=stored_credential.sign_count,
-            )
-        except Exception as e:
-            logger.warning("A sign-in check failed: %s", e)
-            raise ValueError(f"Authentication verification failed: {e}") from e
-
-        await self.storage.update_sign_count(credential_id, user_id, verification.new_sign_count)
-        return self.session.create_session_token(
-            user_id=user_id, email=email, session_id=session_id
-        )
+        return (await self._check(credential, started, user_id)).way
 
     async def is_registered(self) -> bool:
         """Check if any passkeys are registered."""
@@ -449,29 +434,6 @@ class WebAuthnManager:
             }
             for cred in credentials
         ]
-
-    async def delete_credential(
-        self, credential_id: str, user_id: str, *, configured: Collection[str] = ()
-    ) -> bool:
-        """Delete a credential, ensuring the user is left a way to sign in.
-
-        The last one goes only when an identity is linked through a provider in
-        `configured`, the ones that still sign anybody in, as
-        `SSOAccountService.unlink` lets the last identity go when there is a
-        passkey. Without that, an account a provider created could not be rid
-        of the one passkey somebody else added to it.
-
-        Kept against two removals at once (`infrastructure/leaving.py`).
-        """
-        removal = secrets.token_hex(8)
-        if not await self.storage.mark_leaving(credential_id, user_id, removal):
-            return False
-        if not await self.storage.count_staying(
-            user_id
-        ) and not await self.user_repo.keeps_identity(user_id, configured):
-            await self.storage.unmark_leaving(credential_id, user_id, removal)
-            raise ValueError("Cannot delete your only passkey. Register another one first.")
-        return await self.storage.delete_marked(credential_id, user_id, removal)
 
     async def take_back(self, credential_id: str, user_id: str) -> None:
         """Remove a passkey whose sign-up made no account."""

@@ -17,6 +17,7 @@ src/beats/
 │   │                  schemas_billing.py and schemas_organisations.py and are
 │   │                  re-exported from here
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
+│   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return
 │   ├── timer_actions.py The timer started, stopped or switched and its webhooks sent: the one path, for the routes, an assistant and a departure
 │   └── dependencies.py
 ├── domain/       Business logic + models (no framework deps)
@@ -28,6 +29,7 @@ src/beats/
 │   │                    models_assistants.py, and are
 │   │                    re-exported from here
 │   ├── addresses.py     What may be an account's email address
+│   ├── ways_in.py       The ways into an account, its passkeys and linked identities: what is left without one, and what it takes to remove one (the older wins, else seven days)
 │   ├── exceptions.py    DomainException hierarchy → unified envelope
 │   ├── services.py      TimerService, ProjectService, BeatService, and the project
 │   │                    guards the rest share
@@ -91,6 +93,7 @@ src/beats/
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
 │   ├── own_approvals.py MongoOwnApprovals — one person's own timesheets and absence requests over that store, the user bound where it is built, for the coach's tools
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
+│   ├── ways_in.py       MongoWaysIn — an account's passkeys and linked identities read as its ways in, from their two collections, and the removal that waits
 │   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
 │   ├── repositories.py  MongoStore, the serializers and the one-model repositories
@@ -119,7 +122,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Eighty test files cover different layers; the full run takes about 30
+Eighty-two test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -158,6 +161,7 @@ suite.
 - **`src/beats/test_auth.py`** — the session manager (`auth_time` included), and token revocation.
 - **`src/beats/test_webauthn.py`** — `WebAuthnManager`'s options and refusals, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
 - **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
+- **`src/beats/test_ways_in.py`** — what it takes to remove a way into an account: who removes whom, the 90 days, what is left, two removals at once, and the store's marks against Mongo. **`src/test_api_ways_in.py`** is the same over HTTP, with passkeys that sign and a provider that answers: at once, in a week, kept, and each way to confirm it's you with what it refuses.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.
 - **`src/beats/test_sso.py`** — OpenID Connect sign-in against `src/fake_idp.py` (a scripted provider, real RS256 tokens) and the account rules.
 - **`src/beats/test_client_metadata.py`** — the fetch of a client's document: which addresses are public, which a client may have, that the address checked is the one called, and the answers it does not take.
@@ -201,8 +205,9 @@ whatever a mock was told to return are not worth pinning.
   and `/verify` instead: the same ceremony behind a session, so the account is the
   token's, and no second token is issued. A ceremony is finished by whom it was started
   for (`auth/challenges.py`), and a sign-up makes no account until its passkey checks
-  out. The only passkey can be removed only while an identity is linked through a provider still in the
-  registry (docs/account-controls.md § The notice of a new way in).
+  out. Removing one, or a linked identity, is signed for by
+  another and goes through `domain/ways_in.py` alone, which every sign-in asks too
+  (docs/account-controls.md § The ways into an account).
 - `auth_info` fixture in conftest.py creates a test user + JWT for integration tests
 - The `date` type from `datetime` is imported as `date_type` to avoid Pydantic field-name clashes
 
