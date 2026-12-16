@@ -218,13 +218,15 @@ async def _was_abandoned(user: User, webauthn: WebAuthnManager) -> bool:
     An account with no passkey is not enough: one that a provider made has none,
     nor has one that removed its last while a provider was linked. A linked
     identity counts whether or not its provider is still configured, so that
-    changing the settings never hands an account over. Nor is one with no way in
+    changing the settings never hands an account over; so does a proved address,
+    which may be all that opens it. Nor is one with no way in
     at all, if anybody was ever signed in to it: then it lost what it had, and
     is still theirs."""
     never_used = user.last_seen_on is None and not user.sso_provisioned and not user.suspended
     return (
         never_used
         and not user.identities
+        and not user.emails
         and not await webauthn.get_credentials_info(user.id or "")
     )
 

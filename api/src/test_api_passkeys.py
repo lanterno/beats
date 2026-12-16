@@ -92,6 +92,12 @@ class TestSigningUp:
         assert _start(client).status_code == 409
         assert mongo.credentials.count_documents({}) == 0
 
+    def test_nor_one_with_a_proved_address(self, client, mongo):
+        """Which may be what opens it."""
+        proved = {"address": "ana@other.test", "proved_at": "2026-12-14T10:00:00Z"}
+        _account(mongo, emails=[proved])
+        assert _start(client).status_code == 409
+
     def test_nor_one_linked_while_the_sign_up_was_open(self, client, mongo):
         user_id = _account(mongo)
         options = _start(client).json()["options"]
