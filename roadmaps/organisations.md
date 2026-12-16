@@ -9,7 +9,7 @@ decision or a wait.
 | # | What | Blocked by | Start when |
 |---|------|-----------|------------|
 | 340 | Money behind the organisation's own roles | No organisation-side money exists to guard | Organisation-side money is designed |
-| 341 | Verified email domains for joining | No verified address: the API sends no email, and an account has one address, not many ([account-emails.md](account-emails.md)) | Accounts carry verified secondary addresses |
+| 341 | Verified email domains for joining | No verified address: lifepete.com sends no mail yet, so nobody there can prove one ([sign-in.md](sign-in.md), step 3) | It sends mail |
 | 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | Now: payment has to work by 2027-06-30, when the beta ends at the latest |
 | 351 | Telling people what is missing or waiting | No channel: server push is #298 ([server-push.md](server-push.md)) | #298 ships |
 | 352 | DPA, works-council sheet, DPIA template | Counsel review | The owner takes it up — **they have said it matters** |
@@ -182,12 +182,12 @@ both routers under `/api/organisations` go through
 
 People with an `@acme.com` address ask to join, or join automatically.
 
-**Blocked on the account model, not on this epic.** The rule the owner set
+**Blocked on the mail, not on this epic.** The rule the owner set
 (2026-10-31) is to match the domain against one of the account's **verified**
-addresses — never a typed string — and an account holds one address today,
-and nothing has verified it. That prerequisite is its own piece of work:
-[account-emails.md](account-emails.md), which also carries the verification
-flow and the narrow revisiting of decision 11's no-email rule that it needs.
+addresses — never a typed string. An account can have several since 2026-12-16
+([docs/account-controls.md](../docs/account-controls.md), *Addresses*), but
+lifepete.com sends no mail yet, so nobody there can prove one
+([sign-in.md](sign-in.md), step 3).
 
 What stays this epic's when that lands is small and worth stating now: a
 domain rule is a property of the organisation, it makes a **join request**

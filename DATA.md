@@ -23,8 +23,8 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 ### Account and auth
 
 - User document: id, email, display name, created-at; the addresses you have
-  proved are yours, each with when and whether it may sign you in (`emails`,
-  empty unless you signed up with a code sent by mail); the day (UTC, never a
+  proved are yours with a code sent by mail, each with when and, if you let it sign
+  you in, since when (`emails`); the day (UTC, never a
   time) a request last carried the account's credential (`last_seen_on`,
   written at most once a day); and, when the operator has acted on the
   account, its suspension (`suspended_at`, `suspended_kind`, who suspended it
@@ -345,8 +345,9 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   address it went to, the tries left and, if you were signed in, your account id and that
   sign-in; when you are signing up, the id your account will have and the address and name
   you typed. Ten minutes; a sign-up's, once the code was right, until 15 minutes after that.
-- **How many codes were sent** (`email_code_counts`): a number per UTC day for each mailbox,
-  each network and for all of them, under a keyed hash (HMAC-SHA256 under a key made from
+- **How many mails were sent** (`email_code_counts`): a number per UTC day, of codes for each
+  mailbox, each network and for all of them, and of changes an account was told of for each
+  account and for all of them, under a keyed hash (HMAC-SHA256 under a key made from
   `JWT_SECRET`) that is new each day. No address and no account id; whoever holds the secret
   can test a guess, as for the sign-up network counts below. 48 hours.
 - **Sign-up network counts** (`signup_network_counts`): per hour, per network — the
@@ -449,11 +450,14 @@ Email <ahmed.elghareeb@proton.me> from the address on your account. I will:
 
 1. Log the request the day it arrives (*Erasure requests*, above), and check that it
    came from an address on the account. Where two accounts have that address and neither
-   has proved it, I ask for the account's id, which Settings → Security shows
+   has proved it, I ask for the account's id, which Settings → Security shows. An address
+   confirmed in the last seven days is not enough by itself: I write to the account's
+   older ones first
 2. Queue the erasure from the control plane (`account.erase`, docs/backoffice.md § Jobs).
    It runs seven days later. For that week the account is suspended, so whoever opens it
    is refused with the day it will be erased and how to stop it; writing to the same
-   address inside the window cancels the erasure and lifts the suspension
+   address inside the window, from yours or from any other with the account's id, cancels
+   the erasure and lifts the suspension
 3. When it runs, the erasure drops every document keyed to your user id across every
    collection above, your credentials, sessions and paired devices among them — except
    the rows that are an organisation's working-time record (docs/organisations.md,

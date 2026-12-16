@@ -208,27 +208,34 @@ session. Without it the section shows the token alone. The list has both kinds.
 ## Telling the person what was let into the account
 
 `NewAccessNotice` (`widgets/new-access`) says that an assistant was connected, a passkey
-added or a sign-in linked which this browser has not told the account of, until *It was
-me* or until it is revoked, removed or unlinked. `Layout` shows it on every page but the
+added, a sign-in linked or an email address confirmed which this browser has not told the
+account of, until *It was me* or until it is revoked, removed or unlinked. `Layout` shows it on every page but the
 two where the person is answering an assistant; it floats, and `<main>` leaves room under
-the page for it. The three kinds are one shape (`access.ts`), and it shares its reads with
-the lists in Settings (`assistantsQuery`, `passkeysQuery`, `linkedSignInsQuery`, kept apart
-by account), which take what is removed out of the cache, so it leaves the notice too.
+the page for it. The four kinds are one shape (`access.ts`), and it shares its reads with
+the lists in Settings (`assistantsQuery`, `passkeysQuery`, `linkedSignInsQuery`,
+`addressesQuery`, kept apart by account), which take what is removed out of the cache, so it leaves the notice too.
 
 What was told is kept in localStorage per account and per kind (`told.ts` in
 `features/auth`), never on the server, where somebody else signed in to the account could
 dismiss it. A browser that remembers none of a kind says those of the last 14 days; one
 that does says any it does not know. The id is always the server's: a passkey's is its
 `created_at`, since whoever adds one chooses its credential id, and a linked sign-in, which
-has none, goes by its `linked_at`. What the person makes in this browser is remembered as
+has none, goes by its `linked_at`, as an address does by its `proved_at`. What the person makes in this browser is remembered as
 the API says yes, and kept apart while the browser remembers none of the kind: `rememberOwn`
-in the token form and `SsoCallback`, `rememberOwnPasskey` in `PasskeysSection`, and both
-doors at a sign-up. Never skip "the oldest" as the one the account was made with: a stranger
+in the token form, `SsoCallback` and `useProveAddress`, `rememberOwnPasskey` in
+`PasskeysSection`, and `rememberSignUp` at a sign-up. Never skip "the oldest" as the one the account was made with: a stranger
 may have removed it. An assistant that signs in gets its row only after the browser has
 left, so it is said too, and is never matched by name. A passkey or linked sign-in survives
 signing out everywhere, so the notice says to remove it first, and not to sign out at all
 where it is the account's only way in. docs/account-controls.md § *The notice of a new way
 in* has the reasons and what the notice cannot catch.
+
+With nothing to say, its place may go to an offer, once for an account in a browser, to
+confirm the address the account was made with (`useConfirmOffer`). It is not made over
+Settings → Security, where it leads. `EmailAddressesSection` there holds the code's screen,
+the same `CodeEntry` as a sign-up's, and the code asked for outlives a reload in
+sessionStorage (`keptInThisTab` in `features/auth`), since reading the mail on a phone may
+unload the page. The section is hidden where no mail is sent and nothing was proved.
 
 ## Clients and billing
 

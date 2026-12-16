@@ -190,10 +190,11 @@ would outlive the sign-out meant to end it. A session that read shows ended is
 
 An address is a label until its holder has proved it. `User.email` is the main
 one, as it was typed, checked or not. `User.emails` holds the proved ones, each
-with when it was proved and whether it may sign in, and a unique index keeps a
-proved address to one account. A passkey sign-up proves its address where the
-deployment sends mail (*Signing up with a code*, below). Nothing else proves one
-yet, so an account from before that, and one a provider made, has none
+with when it was proved and, for one that may sign in, since when, and a unique
+index keeps a proved address to one account. Where the deployment sends mail, a
+passkey sign-up proves its address (*Signing up with a code*, below), and a person
+proves others from inside (*Changing them*, below). An account from before that,
+and one a provider made, has none until then. No address signs anybody in yet
 ([sign-in.md](../roadmaps/sign-in.md)).
 
 They are stored and compared in one form (`normal_form` in
@@ -229,12 +230,47 @@ is, and each prefers the proof:
   it, it counts for that one. Where several do, the person gives the account's id
   as well, which Settings → Security and the suspension message show. None of
   these requires being inside the account, since a suspended person can't be.
+  **An address proved in the last seven days is not enough by itself** (2026-12-16):
+  somebody with a session taken soon after its sign-in can prove one of their own
+  and make it the main one. The account's older addresses are written to first. A
+  deletion is stopped by a mail from any address that gives the account's id, since
+  the person's own may have been taken off. The back office is to show the days
+  before lifepete.com sends mail, and until it does nobody can add an address there
+  ([sign-in.md](../roadmaps/sign-in.md), step 3).
+
+### Changing them
+
+`/api/account/addresses` (2026-12-16). Each change takes a recent sign-in, and
+`addresses` in `/api/account/me` lists them.
+
+- **Adding one**, or confirming the main one: `POST /code` mails a code and
+  `POST /prove` takes it, in the sign-in that asked. **It opens nothing.** Whoever
+  runs a work mailbox could otherwise read the person's whole timeline. That
+  another account has it is said only once the code was right (409
+  `ADDRESS_ON_ACCOUNT`). An account has ten at most.
+- **Another main one**: `POST /main`, for a proved one. The old one stays if it was
+  proved, and is gone if it was only typed. An organisation keeps the address it
+  knew somebody by as they joined.
+- **Removing one**: `POST /remove`, for any but the main one, so the main address,
+  once proved, always is. It opened nothing, so no older way in has to sign for it.
+- Each is one write that asks for what it rests on (`infrastructure/addresses.py`),
+  so of two at once neither undoes the other.
+
+**Each change is mailed to every proved address** (`beats/api/notices.py`), and a
+removal to the address removed. One just added isn't told, since its holder typed
+the code, and one only typed never is: it may be a stranger's. The mail doesn't say
+which address it was, because a mailbox at work is not to learn the one at home. It
+goes after the change and can't fail it. An account is told of 20 changes a day, the
+last saying that it is the last, and 500 such mails go out a day in all, counted
+apart from the codes; the log says `NOTICES_SPENT` at the first one refused. Three or
+four accounts changing back and forth all day could use that up and keep the others
+from being told that day.
 
 ### Codes sent by mail
 
 Eight digits sent to an address show that whoever types them reads its mail
 (`beats/auth/email_codes.py`, 2026-12-16). A passkey sign-up asks for one, where a
-mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`).
+mail server is set (`MAIL_SMTP_URL`, `MAIL_FROM`), and so does adding an address.
 
 - A code works for ten minutes, five tries, and only with the ticket its browser
   was given; one asked for in Settings, only in that sign-in. A try is taken off
@@ -350,13 +386,14 @@ could have signed in to the row they shared.
 
 ## The notice of a new way in
 
-The web app says when an assistant was connected, a passkey added or a sign-in
-linked, until the person answers that it was them or takes it away (2026-12-15).
-No mail tells them ([organisations.md](organisations.md), decision 11), so this is
-where they hear of it. It is one notice for all three
+The web app says when an assistant was connected, a passkey added, a sign-in
+linked or an address confirmed, until the person answers that it was them or takes
+it away (2026-12-15, addresses since 2026-12-16). Mail tells them of an address
+only, where it is sent and another was proved before (*Changing them*, above), so
+this is where they hear of the rest. It is one notice for all four
 (`ui/client/widgets/new-access`), on every signed-in page but the two where the
 person is answering an assistant. The assistants' part was decided first, in
-[mcp.md](mcp.md), 105 to 108, and the other two follow it:
+[mcp.md](mcp.md), 105 to 108, and the others follow it:
 
 - **What was said is kept in the browser, never on the server**, where somebody
   signed in elsewhere could dismiss it. Each kind has a memory of its own, for
@@ -366,7 +403,8 @@ person is answering an assistant. The assistants' part was decided first, in
 - **A passkey is known by when it was added**, not by its credential id.
   Whoever adds a passkey chooses that id, so a stranger could remove one the
   person's browsers know and add their own under the same id. A linked sign-in
-  goes by `linked_at`, which no later sign-in changes.
+  goes by `linked_at`, which no later sign-in changes, and an address by when it
+  was proved.
 - **What was made in this browser is not said in it**, the way in an account was
   made with included: the browser that signs up knows it. Another browser used
   within 14 days says that one once. It is not guessed to be the oldest there
@@ -381,6 +419,11 @@ person is answering an assistant. The assistants' part was decided first, in
   since the two don't fit a phone together. It can be put away only until the app
   is opened again, and no browser remembers that it was: whoever asked for the
   removal may have used this one.
+- **An address signs nobody in**, so where one is all that is new the notice says
+  to remove it and sign out everywhere, in either order.
+- **The offer to confirm the main address** takes the notice's place when it has
+  nothing to say: once for an account in a browser, where mail is sent and the
+  address was only ever typed. It is an offer, and the account works without it.
 - A passkey's name is at most 100 characters, so that none can make the list too
   long to read.
 

@@ -16,8 +16,9 @@ the rule for removing one, and confirming it's you through a provider; then whos
 an address is ([docs/account-controls.md](../docs/account-controls.md) § *The ways
 into an account* and *Addresses*). Step 3 is under way: pairing a device takes a
 recent sign-in (*Fresh sign-in*, there), and where a deployment sends mail a
-passkey sign-up confirms its address (*Signing up with a code*, there). lifepete.com
-sends none yet. The rest is a plan. What the owner has decided is listed first below.
+passkey sign-up confirms its address (*Signing up with a code*, there), and an
+account's addresses are added, changed and removed in Settings (*Changing them*,
+there). lifepete.com sends none yet. The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -150,7 +151,7 @@ the count (step 6).
 ```
    passkeys            identities[]             emails[]
    (credentials)       (users)                  (users, new)
-   public key          issuer + subject         address, proved_at, signs_in
+   public key          issuer + subject         address, proved_at, signs_in_since
         \                   |                        /
          \                  |                       /
           `-----------  ways_in(...)  -------------'
@@ -340,7 +341,8 @@ What happens once the code is right:
 
 From inside an account, proving an address that another account holds moves it the
 same way if it opens nothing there. If it does, the person is told to sign in
-there and remove it.
+there and remove it. Until this step is built it is refused in both cases (409
+`ADDRESS_ON_ACCOUNT`).
 
 Where the person has to choose, `verify` answers with a second ticket, for that
 address alone, ten minutes, used once. The choice is made with it, and never with
@@ -509,9 +511,17 @@ stranger types, and every cap ships here.
 - Bounced addresses in the back office, and an alert on `mail_failures` and
   `mail_ceiling` (`terraform/monitoring.tf`): sending fails, or the day's mail
   passes half its ceiling.
-- *Email addresses* in Settings, the offer to confirm with its question (6), the
-  main address changeable, unproved addresses marked to an organisation, security
-  mails (5), a fourth kind in the notice of a new way in, and a code as a way to confirm it's you.
+- Unproved addresses marked to an organisation, security mails (5), and a code as a
+  way to confirm it's you. The question whether an address may sign in (6) comes with
+  step 6: until then the offer to confirm one says that it won't.
+- **Before the first mail is sent, the operator sees what an address is worth.** A
+  ten-minute session can prove one of its own, make it the main one, and so write in
+  as the account's owner, while the owner's matches nothing. The rule is written
+  (docs/account-controls.md, *Addresses*, *A request by mail*); the back office can't
+  follow it yet. `AccountMatch` and `AccountDetail` show the day each address was
+  proved, an address replaced or removed is kept with its day for 30 days and still
+  finds the account (in DATA.md, and erased with the account), and the two runbooks
+  that read a mail's address say the rule.
 - **Before the first mail is sent:** PRIVACY.md (*"sends no email"*, the provider
   and what it keeps), DATA.md, the sub-processors in `roadmaps/legal/dpa.md` and
   the notice that may be owed (8), and decision 11 in docs/organisations.md.

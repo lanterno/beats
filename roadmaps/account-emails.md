@@ -26,12 +26,12 @@ some of what is written here, each marked below. Its recommendations wait on the
 An invitation is addressed to an address, and only the account holding that
 address can take it (decision 11, `_open_invite` in
 `api/src/beats/domain/organisations.py`). The rule counts every address an
-account has proved, but nobody can prove one yet, so today "holding" means the
-account's single `email` field. So **an invitation to a work address cannot be taken by
+account has proved, but nobody can prove one until lifepete.com sends mail, so there
+"holding" still means the account's single `email` field. So **an invitation to a work address cannot be taken by
 an account that signed up with a personal one** — which is the ordinary case,
 not an edge: people sign up with their own address and are invited at work.
-Nothing gets round it from the invitee's side: no route changes an account's
-address once the account exists. The ways round it are the inviter's —
+Nothing gets round it from the invitee's side: an address is added or changed with a
+code sent to it. The ways round it are the inviter's —
 address the invite to the account's own address instead, or send an invite
 link, which carries no address and so is tied to nobody (decision 11).
 
@@ -54,16 +54,6 @@ Five things in the API use it, and they want different things:
 Only the first is an identity check, and it is a *refusal*, not a match.
 That is the property to keep.
 
-The authenticator's label does not follow a change. `user_name`, and
-`user_display_name` while the account has no display name, are written into
-each passkey when it is made. A passkey is found by its credential id, never
-by the address, so a changed main address breaks no sign-in, but the
-passkeys already made keep showing the old one. The web app can ask the
-passkey provider to update them with
-`PublicKeyCredential.signalCurrentUserDetails`, after the change and at each
-sign-in. Firefox does not have it, and a provider may ignore it, so the old
-address can stay in somebody's passkey list.
-
 The operator finds an account by it too, by the main one and by every proved one,
 compared in their normal form ([docs/account-controls.md](../docs/account-controls.md),
 *Addresses*).
@@ -78,18 +68,8 @@ the set of other addresses, and it lives **on the user's record** (decided
   [docs/account-controls.md](../docs/account-controls.md), *Addresses*).
   Erasure takes it with the user document, so nothing outlives the account to
   keep an address claimed.
-- **Only verified addresses go in it.** A partial filter picks documents,
-  not array elements, so an address somebody has only asked to add would be
-  held by that index — whoever asks first keeps it from its holder. A
-  pending address therefore lives in its own short-lived collection
-  (`email_verifications`: the account's `user_id`, the address, a hashed
-  token, a TTL), and moves into the list in the same request that proves it.
-  Nothing is unique there; a second account asking for the same address
-  simply races to verify it. *(Was: a token of its own. Now a code, in the one
-  collection of codes, kept as an HMAC, since a plain hash of 8 digits is undone
-  in seconds; [sign-in.md](sign-in.md), Signing in with a code.)* `DATA.md` lists the collection in the same
-  change, since its *Deletion* section covers the collections it lists, and
-  erasure deletes it by `user_id` like every other.
+- **Only proved addresses go in it** (2026-12-16). One only asked for is in its code's
+  row and nowhere else, so it keeps nobody from proving it.
 - **The main address is mirrored, not moved:** `users.email` keeps it, and once
   it is proved, and not before, a copy sits in the list, which is what lets one
   index cover the main and the others together. One write to the user keeps the
@@ -128,7 +108,7 @@ A sender is optional, as single sign-on's providers are (`OIDC_PROVIDERS`).
 A deployment without one — the self-hosted stack, as it stands — verifies
 nothing, and #341's domain rule is not offered there.
 
-Until that exists, no address can be proved, and #341 can't be built: a domain
+Until a deployment sends mail no address can be proved there, and #341 needs one: a domain
 rule over unverified addresses hands memberships to whoever registers an
 address, which is the exact hole decision 11 closed, at organisation scale.
 
@@ -151,7 +131,3 @@ address, which is the exact hole decision 11 closed, at organisation scale.
   [sign-in.md](sign-in.md), Removing a way in)* needs the guard `unlink` already
   applies to the last credential (`auth/sso_accounts.py`): an account must
   not be left with no way for anyone to reach its owner.
-- **Changing the main address must not rewrite history.** `org_members.email`
-  is what the organisation *knew the person by* when they joined, kept after
-  erasure as part of its record (decision 3). It is a snapshot, not a
-  reference, and a later address change leaves it alone.
