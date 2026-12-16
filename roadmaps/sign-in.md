@@ -14,7 +14,8 @@ before Google as well as before the email door. Cloudflare is to send it and
 **Status:** steps 1 and 2 shipped on 2026-12-16: one place that knows the ways in,
 the rule for removing one, and confirming it's you through a provider; then whose
 an address is ([docs/account-controls.md](../docs/account-controls.md) § *The ways
-into an account* and *Addresses*). The rest is a plan. What the owner has decided is listed first below.
+into an account* and *Addresses*). Step 3 is under way: pairing a device takes a
+recent sign-in (*Fresh sign-in*, there). The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -397,8 +398,8 @@ callback on the web app, the code redeemed by the API. What changes:
 ### Confirming it's you
 
 Adding a passkey, linking a sign-in and connecting an assistant take a sign-in from
-the last ten minutes, and from step 3 pairing a device and changing an address do
-too
+the last ten minutes, as pairing a device does, and from step 3 changing an
+address does too
 ([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*).
 
 - A passkey and a linked identity's provider can confirm today, and `/me` says
@@ -511,8 +512,6 @@ stranger types, and every cap ships here.
 - *Email addresses* in Settings, the offer to confirm with its question (6), the
   main address changeable, unproved addresses marked to an organisation, security
   mails (5), a fourth kind in the notice of a new way in, and a code as a way to confirm it's you.
-- Pairing a device takes a recent sign-in. A paired device outlives a sign-out
-  everywhere, so it is the quiet way for a stranger to stay.
 - **Before the first mail is sent:** PRIVACY.md (*"sends no email"*, the provider
   and what it keeps), DATA.md, the sub-processors in `roadmaps/legal/dpa.md` and
   the notice that may be owed (8), and decision 11 in docs/organisations.md.

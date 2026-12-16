@@ -57,8 +57,8 @@ Decided while hardening the token, 2026-12-15:
 
 10. **A fresh sign-in guards every lasting credential, not only this one.**
     Making a token asks for a sign-in from the last ten minutes, and so do
-    adding a passkey and linking a single sign-on identity: if those were
-    easier, a stale session would add its own passkey and use it to make a
+    adding a passkey, linking a single sign-on identity and, since
+    2026-12-16, pairing a device: if the first two were easier, a stale session would add its own passkey and use it to make a
     token.
 11. **No token without an end.** 30 days, 90 or a year, and 90 days unused
     ends any of them; "never" is not offered, since a pasted token leaks. A

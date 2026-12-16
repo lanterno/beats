@@ -120,12 +120,13 @@ that took it.
 
 ## Fresh sign-in
 
-Four routes hand out a credential that outlives the session asking for it,
+Five routes hand out a credential that outlives the session asking for it,
 and each takes a **sign-in from the last ten minutes**, not only a live
 session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token,
 letting an assistant in that signs in (`/api/oauth/authorization/approve`),
-adding a passkey (`/credentials/start`) and linking a single sign-on identity
-(`/sso/{provider}/link`). A session borrowed for a few minutes — a script
+adding a passkey (`/credentials/start`), linking a single sign-on identity
+(`/sso/{provider}/link`) and, since 2026-12-16, making the code that pairs a
+device (`/api/device/pair/code`). A session borrowed for a few minutes — a script
 injected into the page, a laptop left open — must not leave with a way in.
 They take the same proof because they would otherwise unlock each other: a
 stale session that could add its own passkey would use it for the fresh
@@ -144,7 +145,14 @@ Linking an identity is held to the same: the flow keeps the sign-in that
 started it, and no other may finish it.
 The request that stores the passkey or the linked identity reads the account
 once more, past the cache, so one started before a sign-out everywhere is not
-finished after it (`require_live_session` in `api/fresh_sign_in.py`).
+finished after it (`require_live_session` in `api/fresh_sign_in.py`). So does
+whatever answers a confirmation with a renewed session, which would otherwise
+bring an ended one back.
+
+A pairing code is spent by whoever holds it, with no session, so its end is
+checked against the account instead: it keeps when the session that made it
+signed in, and a sign-out everywhere that ended the session ended the code. It is read and removed in one step, so two requests with it pair one
+device.
 
 A session taken within those ten minutes still gets by, so the web app says what
 was added (*The notice of a new way in*, below).
@@ -169,10 +177,10 @@ Either answers with a token for the same sign-in (`sid`) with `auth_time` now,
 revoking the one presented, as a refresh does. Which can confirm is in
 `/api/account/me` (`confirms` on each of `ways_in`), and the web app offers the
 passkey first. It asks and sends the refused call once more (`useFreshSignIn` in
-`features/auth`, for Settings and the page that connects an assistant); after a
+`features/auth`, for Settings, pairing a device among it, and the page that connects an assistant); after a
 provider the person is back on the page they left, and does it again.
 
-Each of the four also reads the account again past the cached lookup below:
+Each of the five also reads the account again past the cached lookup below:
 a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is
@@ -329,7 +337,7 @@ What it does not catch:
   with no memory yet, one older than 14 days.
 - A passkey or a linked sign-in **removed at once**, which takes an older one, or
   one as good as it after 90 days.
-- A paired device. Pairing takes any live session, and a device stays paired
+- A paired device. Pairing takes a recent sign-in, and a device stays paired
   when everything is signed out. They are listed in Settings.
 
 ## Logout, and sid

@@ -336,8 +336,8 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   it is used, when, which connected assistant it became and whether it was presented again. The
   code works for 60 seconds; the document goes ten minutes after that. A no, or a page left
   without an answer, writes nothing.
-- **Pairing codes** (`pairing_codes`): the hash of a code shown once to pair a device, and
-  your account id. Taken when used; otherwise five minutes.
+- **Pairing codes** (`pairing_codes`): the hash of a code shown once to pair a device, your
+  account id and when you had signed in to the browser that asked for it. Taken when used; otherwise five minutes.
 - **Sign-up network counts** (`signup_network_counts`): per hour, per network — the
   visitor's address cut to its /24 (IPv4) or /48 (IPv6), and HMAC-SHA256 of the UTC day
   and that network under the API's signing secret (`JWT_SECRET`) — how many sign-ups

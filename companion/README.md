@@ -189,7 +189,8 @@ store and leaves the replay to the window.
 Connects to the Beats API via `ApiClient` (`lib/services/api_client.dart`), with the same
 device-token auth as the Go daemon. Pairing flow:
 
-1. The web's Settings → Daemon generates a 6-char code (`POST /api/device/pair/code`)
+1. The web's Settings → Daemon generates a 6-char code (`POST /api/device/pair/code`),
+   asking the person to confirm it's them if they signed in more than ten minutes ago
 2. The app sends it to `POST /api/device/pair/exchange` (public) and receives a long-lived
    device token. Phones can scan a QR instead of typing; `parseQrPairingPayload` takes a bare
    code, a `beats://pair/CODE` link or `{"code", "api", "web"}` JSON, and the web's Settings → Daemon draws
