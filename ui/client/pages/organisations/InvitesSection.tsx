@@ -1,7 +1,7 @@
 /**
  * InvitesSection — the open invites: to one address, or with no address a
  * link anyone may use until it expires, with or without an approval step.
- * The API sends no email; the token is returned once, here, and the
+ * No invitation is mailed; the token is returned once, here, and the
  * inviter passes the link on — so a new invite ends in its URL with a Copy
  * button, and every row has one.
  */
