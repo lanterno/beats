@@ -1,36 +1,36 @@
 """Mapping an identity a provider vouched for onto a beats account.
 
-Two operations, and the difference between them is *who initiated*:
-
-- `link`   — the user is already signed into beats and asks to attach an
-             identity at a provider. Started with a beats session, finished
-             with that same session (see `routers/sso.py`).
-- `sign_in`— a verified identity arrives cold. If it is already linked, sign
-             that user in. If not, create an account — only when the provider
-             is configured to allow it.
+- `known` — a verified identity arrives cold. If it is linked, its account is who
+            signs in.
+- `make`  — no account has it, and the person asked for one of their own
+            (`api/routers/sso_sign_ups.py`). The only place an account comes of a
+            provider's word.
+- `link`  — the person is signed in to beats already and puts an identity on that
+            account: one they went to the provider for from there, or the one they
+            arrived with before they signed in. Both take a recent sign-in, and the
+            second that they say so once more.
 
 Detaching one is removing a way in, as it is for a passkey (`domain/ways_in.py`).
 
-What is deliberately absent is the third option: matching an arriving
-identity against an existing account by its email and linking them
-automatically. That is the standard account-takeover bug in federated login.
-Beats' own sign-up doesn't verify addresses, and a provider's `email` is
-whatever that provider lets its users set, so "same address" proves nothing
-about "same person". An identity reaches an existing account only by being
-linked from inside it.
+What is deliberately absent is matching an arriving identity against an existing
+account by its email and linking them, or offering to: the standard account-takeover
+bug in federated login. A provider's `email` is whatever that provider lets its users
+set, so "same address" proves nothing about "same person". An identity reaches an
+existing account only from inside it, and whose account that is nobody is told
+outside it.
 """
 
 import logging
+from datetime import datetime
 
 from pymongo.errors import DuplicateKeyError
 
 from beats.auth.oidc import OIDCIdentity
 from beats.brand import APP_NAME
-from beats.domain.addresses import invented_address
-from beats.domain.models import LinkedIdentity, User
+from beats.domain.addresses import invented_address, normal_form
+from beats.domain.models import LinkedIdentity, ProvedAddress, User
 from beats.domain.ways_in import WaysInReader
 from beats.infrastructure.repositories import UserRepository
-from beats.platform_controls import SignupsPaused
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +39,12 @@ class SSOAccountError(Exception):
     """Base for account-mapping failures."""
 
 
-class SSOSignupClosed(SSOAccountError):
-    """The identity is valid, but its provider doesn't create accounts."""
+class SSOAlreadyMade(SSOAccountError):
+    """This sign-up made its account already, or the identity is on another."""
+
+
+class SSOAddressTaken(SSOAccountError):
+    """An account has proved the address already."""
 
 
 class SSOAlreadyLinked(SSOAccountError):
@@ -58,60 +62,56 @@ class SSOAccountService:
         self._users = user_repo
         self._ways_in = ways_in
 
-    # Cold arrival: sign in, or create the account
+    async def known(self, identity: OIDCIdentity) -> User | None:
+        """Whose this identity is, with what the provider says of it brought up to
+        date. None where no account has it."""
+        holder = await self._holder(identity)
+        return await self._refresh_claims(holder, identity) if holder else None
 
-    async def sign_in(
-        self, identity: OIDCIdentity, *, allow_signup: bool, signups_paused: bool = False
-    ) -> tuple[User, bool]:
-        """Resolve a verified identity to a beats user.
+    async def make(
+        self,
+        identity: OIDCIdentity,
+        *,
+        user_id: str,
+        email: str | None = None,
+        proved_at: datetime | None = None,
+    ) -> User:
+        """An account of their own, with an address they have proved, or one invented
+        where none was asked for.
 
-        Returns `(user, created)`. Raises `SSOSignupClosed` when the identity
-        is unknown and its provider does not create accounts, and
-        `SignupsPaused` when it would create one while the operator has
-        paused sign-ups — a known identity signs in either way.
+        The insert decides: by its id one sign-up makes one account, and by the indexes
+        an identity and a proved address are each on one. Whoever loses is refused, and
+        never signed in to the account that was there first.
         """
-        existing = await self._holder(identity)
-        if existing is not None:
-            return await self._refresh_claims(existing, identity), False
-
-        if signups_paused:
-            raise SignupsPaused()
-
-        if not allow_signup:
-            logger.info(
-                "Refusing to create an account for %s %s: sign-up is off for that provider",
-                identity.provider,
-                identity.subject,
-            )
-            raise SSOSignupClosed(
-                f"No {APP_NAME} account is linked to this identity. Sign in with a passkey, "
-                "then link it from Settings."
-            )
-
+        proved = (
+            [ProvedAddress(address=normal_form(email), proved_at=proved_at)]
+            if (email and proved_at)
+            else []
+        )
         try:
             created = await self._users.create(
                 User(
-                    email=invented_address(),
+                    id=user_id,
+                    email=email or invented_address(),
                     display_name=identity.name,
+                    emails=proved,
                     identities=[_linked(identity)],
                     sso_provisioned=True,
                 )
             )
         except DuplicateKeyError as e:
-            # Another first sign-in, sent at the same moment, made the account.
-            made = await self._users.get_by_identity(identity.issuer, identity.subject)
-            if made is None:
-                raise SSOAccountError("No account could be made for this identity.") from e
-            return made, False
+            taken = (e.details or {}).get("keyPattern") or {}
+            # Two sign-ups by one person differ in neither, and which index says so is
+            # the database's choice.
+            theirs = "emails.address" not in taken or await self.known(identity)
+            raise (SSOAlreadyMade() if theirs else SSOAddressTaken()) from e
         logger.info(
             "Created account %s for %s identity %s",
             created.id,
             identity.provider,
             identity.subject,
         )
-        return created, True
-
-    # Warm arrival: link an identity to the account already signed in
+        return created
 
     async def link(self, user_id: str, identity: OIDCIdentity) -> tuple[User, bool]:
         """Attach a verified identity to an existing, authenticated account, and

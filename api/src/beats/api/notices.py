@@ -1,6 +1,7 @@
 """Mail that tells a person something changed on their account.
 
-To the addresses they have proved and no other: one only typed may be a stranger's.
+To the addresses they have proved, since one only typed may be a stranger's. One other
+is told one thing: a Google account's, that the account signs in here now.
 It is sent after the change, and nothing that goes wrong with it undoes the change or
 fails the request, since what a person does to throw somebody out must not wait on a
 mail server. The one exception is a removal that waits a week, which starts only once
@@ -21,13 +22,17 @@ from pymongo.errors import PyMongoError
 
 from beats.api.mail import MailDep
 from beats.auth.email_codes import MailsOfTheDay
+from beats.auth.oidc import OIDCIdentity
+from beats.domain.addresses import normal_form
 from beats.domain.mails import (
     AccountNews,
     Mail,
     account_news,
     address_taken_off,
+    google_account_signs_in,
     way_in_going,
 )
+from beats.domain.models import User
 from beats.domain.ports import MailFailed, MailSender
 from beats.infrastructure.addresses import MongoAddresses
 from beats.infrastructure.database import Database
@@ -40,7 +45,7 @@ logger = logging.getLogger(__name__)
 A_DAY_ON_AN_ACCOUNT = 20
 # Such mails in a UTC day for everybody. With the codes' 300 it leaves room under the
 # 1,000 the sender takes for those to an address taken off, which are always sent: each
-# had to be proved with a code.
+# had to be proved, with a code or by Google.
 A_DAY = 400
 
 # How long the person waits for a mail server that doesn't answer, and how long where
@@ -71,6 +76,26 @@ class Notices:
             # that is to go, and it may be the owner's, taken off by somebody who first
             # used up the day's mails.
             mails.append(address_taken_off(taken_off))
+        await self._send_all(mails)
+
+    async def linked(self, user: User, identity: OIDCIdentity) -> None:
+        """That `identity` was put on this account, also to its own address where that
+        is the provider's to give and not one the account has proved."""
+        user_id = user.id or ""
+        await self.tell(user_id, "sign_in_linked")
+        await self.tell_its_owner(user, identity)
+
+    async def tell_its_owner(self, user: User, identity: OIDCIdentity) -> None:
+        address = normal_form(identity.email or "")
+        if not identity.keeps_address or address in {one.address for one in user.emails}:
+            return
+        try:
+            # By the address: whoever links another's account chooses theirs to link it
+            # to, and could have used up the day's mails on it first.
+            mails = await self._counted(address, [address], google_account_signs_in)
+        except PyMongoError:
+            logger.exception("NOTICE_NOT_SENT kind=google_account_signs_in")
+            return
         await self._send_all(mails)
 
     async def warn_of_removal(
@@ -108,13 +133,14 @@ class Notices:
         return [one.address for one in by_age]
 
     async def _counted(
-        self, user_id: str, to: list[str], mail: Callable[[str, bool], Mail]
+        self, whose: str, to: list[str], mail: Callable[[str, bool], Mail]
     ) -> list[Mail]:
-        """A mail to each, as far as the day's counts go."""
+        """A mail to each, as far as the day's counts go: everybody's, and those of the
+        account or address it is about."""
         if not to:
             return []
         now = datetime.now(UTC)
-        told = await self._counts.one_more("account", user_id, A_DAY_ON_AN_ACCOUNT, now)
+        told = await self._counts.one_more("account", whose, A_DAY_ON_AN_ACCOUNT, now)
         if told is None:
             return []
         for n in range(len(to)):

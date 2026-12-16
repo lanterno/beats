@@ -240,6 +240,22 @@ def _to_the_minute(at: datetime) -> str:
     return f"{at:%B} {at.day}, {at.year} at {at:%H:%M} UTC"
 
 
+def google_account_signs_in(to: str, last_today: bool) -> Mail:
+    """To the address of a Google account that was put on an account which hasn't proved
+    that address: whoever sits at a browser signed in to it can do that, and nothing
+    else would tell its owner, who'd share an account with them from then on."""
+    return _news_mail(
+        "google_account_signs_in",
+        to,
+        "Your Google account signs in here now",
+        f"The Google account with this address now signs in to a {APP_NAME} account.",
+        f"""If it wasn't you, somebody else used your Google account. Change its password, and
+sign out its other devices at Google. Don't go on with the {APP_NAME} account it opens:
+they can open it too. Write to us and we'll take your Google account off it.""",
+        last_today,
+    )
+
+
 def address_taken_off(to: str) -> Mail:
     """To the address itself, which hears no more than `way_in_going` after this, and
     that only as one of the few proved first (`MongoAddresses.former`)."""

@@ -45,7 +45,7 @@ A_DAY = 300
 
 _COUNTS_LAST = timedelta(hours=48)
 
-_TEXTS = {"sign_up": sign_up_code, "prove": prove_code}
+_TEXTS = {"sign_up": sign_up_code, "provider_sign_up": sign_up_code, "prove": prove_code}
 
 
 class CodesSpent(Exception):
@@ -66,9 +66,10 @@ class CodeWrong(Exception):
 @dataclass(frozen=True)
 class CodeFor:
     """What a code is asked for. A sign-up has no session, and brings what the person
-    typed; proving an address has the sign-in it was asked for in."""
+    typed, with a passkey to follow or a provider that vouched for them; proving an
+    address has the sign-in it was asked for in."""
 
-    purpose: Literal["sign_up", "prove"]
+    purpose: Literal["sign_up", "provider_sign_up", "prove"]
     address: str = field(repr=False)
     user_id: str
     session_id: str | None = None
@@ -113,7 +114,6 @@ class EmailCodes:
         await self._count(address, visitor, now)
         ticket, digits = secrets.token_urlsafe(32), f"{secrets.randbelow(10**8):08d}"
         ticket_hash = _hashed(ticket)
-        signing_up = asked.purpose == "sign_up"
         await self._codes.add(
             EmailCode(
                 ticket_hash=ticket_hash,
@@ -122,7 +122,7 @@ class EmailCodes:
                 address=address,
                 user_id=asked.user_id,
                 session_id=asked.session_id,
-                typed=asked.address if signing_up else None,
+                typed=None if asked.purpose == "prove" else asked.address,
                 display_name=asked.display_name,
                 tries_left=TRIES,
                 expires_at=now + CODE_LASTS,
@@ -156,6 +156,13 @@ class EmailCodes:
     async def sign_up_waits(self, address: str) -> bool:
         """Whether a sign-up with this address is under way already."""
         return await self._codes.sign_up_waits(normal_form(address), datetime.now(UTC))
+
+    async def check_provider_sign_up(self, ticket: str, typed: str, user_id: str) -> EmailCode:
+        """The address this shows to be theirs, if this is the code and was sent for the
+        account `user_id` will be. It stays right within its tries, since the account
+        may fail to be made; and works at no other door, a passkey's sign-up included."""
+        asked_by = {"purpose": "provider_sign_up", "user_id": user_id}
+        return await self._right(ticket, typed, asked_by, datetime.now(UTC))
 
     async def check_proof(
         self, ticket: str, typed: str, user_id: str, session_id: str

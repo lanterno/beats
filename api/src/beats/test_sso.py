@@ -6,7 +6,6 @@ in-memory fake. The checks on the ID token are the security boundary of the
 whole feature, so each one has a test that fails it on purpose.
 """
 
-import re
 import time
 
 import httpx
@@ -24,7 +23,6 @@ from beats.auth.sso_accounts import (
     SSOAccountService,
     SSOAlreadyLinked,
     SSOProviderLinked,
-    SSOSignupClosed,
 )
 from beats.domain.models import LinkedIdentity, User
 from beats.domain.ways_in import WayIn
@@ -393,59 +391,23 @@ def linked(subject: str = "sub-1", provider: str = "test") -> LinkedIdentity:
     return LinkedIdentity(provider=provider, issuer=ISSUER, subject=subject)
 
 
-class TestSignIn:
-    async def test_a_linked_identity_signs_into_its_account(self):
+class TestWhoAnIdentityIs:
+    async def test_the_account_it_is_linked_to(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked()])])
-        user, created = await accounts(repo).sign_in(identity(), allow_signup=False)
-        assert (user.email, created) == ("a@x.com", False)
-
-    async def test_an_unknown_identity_is_refused_when_signup_is_off(self):
-        with pytest.raises(SSOSignupClosed):
-            await accounts(FakeUserRepo()).sign_in(identity(), allow_signup=False)
+        user = await accounts(repo).known(identity())
+        assert user
+        assert user.email == "a@x.com"
 
     async def test_the_same_email_does_not_reach_an_existing_account(self):
         # Matching on the address is the account-takeover bug; it must not happen.
         repo = FakeUserRepo([User(email="ada@example.com")])
-        with pytest.raises(SSOSignupClosed):
-            await accounts(repo).sign_in(identity(), allow_signup=False)
-
-    async def test_signup_creates_an_account_on_an_unregisterable_address(self):
-        repo = FakeUserRepo()
-        user, created = await accounts(repo).sign_in(identity(), allow_signup=True)
-        assert created
-        assert user.sso_provisioned
-        # An organisation is shown it, and reads no provider off it.
-        assert re.fullmatch(r"[0-9a-f]{24}@sso\.invalid", user.email)
-        assert user.display_name == "Ada"
-        assert [(i.provider, i.subject) for i in user.identities] == [("test", "sub-1")]
-
-    async def test_two_first_sign_ins_at_once_are_one_account(self):
-        class Crossed(FakeUserRepo):
-            """The other request's account is there by the time this one writes."""
-
-            looked = False
-
-            async def get_by_identity(self, issuer: str, subject: str) -> User | None:
-                if not self.looked:
-                    self.looked = True
-                    return None
-                return await super().get_by_identity(issuer, subject)
-
-        theirs = User(email="a1@sso.invalid", identities=[linked()])
-        user, created = await accounts(Crossed([theirs])).sign_in(identity(), allow_signup=True)
-        assert (user.id, created) == ("u1", False)
-
-    async def test_one_unlinked_from_the_account_it_made_does_not_open_it_again(self):
-        repo = FakeUserRepo([User(email="a1@sso.invalid", sso_provisioned=True)])
-        user, created = await accounts(repo).sign_in(identity(), allow_signup=True)
-        assert (user.id, created) == ("u2", True)
+        assert await accounts(repo).known(identity()) is None
 
     async def test_signing_in_refreshes_what_the_provider_owns(self):
-        repo = FakeUserRepo()
-        sso = accounts(repo)
-        user, _ = await sso.sign_in(identity(), allow_signup=True)
+        made_by_it = User(email="a1@sso.invalid", identities=[linked()], sso_provisioned=True)
         renamed = identity(name="Ada L.", email="ada@new.example.com", provider="renamed")
-        user, _ = await sso.sign_in(renamed, allow_signup=True)
+        user = await accounts(FakeUserRepo([made_by_it])).known(renamed)
+        assert user
         assert user.display_name == "Ada L."
         assert (user.identities[0].provider, user.identities[0].email) == (
             "renamed",
@@ -454,8 +416,39 @@ class TestSignIn:
 
     async def test_the_provider_does_not_rename_an_account_it_did_not_create(self):
         repo = FakeUserRepo([User(email="a@x.com", display_name="Mine", identities=[linked()])])
-        user, _ = await accounts(repo).sign_in(identity(name="Theirs"), allow_signup=True)
+        user = await accounts(repo).known(identity(name="Theirs"))
+        assert user
         assert user.display_name == "Mine"
+
+
+class TestWhatGoogleSaysOfAnAddress:
+    """Whether it is taken as theirs without a code, and whether others run it."""
+
+    @pytest.mark.parametrize(
+        ("claims", "keeps", "managed"),
+        [
+            ({"email": "Ana@Gmail.com", "email_verified": True}, True, False),
+            ({"email": "ana@gmail.com", "email_verified": False}, False, False),
+            ({"email": "ana@gmail.com", "email_verified": "true"}, False, False),
+            ({"email": "ana@work.test", "email_verified": True, "hd": "work.test"}, True, True),
+            # Checked once, and whose it is today Google can't say.
+            ({"email": "ana@home.test", "email_verified": True}, False, False),
+            ({"email": "ana@gmail.com.test", "email_verified": True}, False, False),
+            ({}, False, False),
+        ],
+    )
+    async def test_at_google(self, idp, claims, keeps, managed):
+        idp.discovery_issuer = GOOGLE
+        came = await sign_in(idp, provider=idp.provider(issuer=GOOGLE), iss=GOOGLE, **claims)
+        assert (came.keeps_address, came.managed) == (keeps, managed)
+
+    async def test_no_other_provider_is_believed_like_that(self, idp):
+        """Whatever it is called here."""
+        idp.provider_id = "google"
+        claims = {"email": "ana@gmail.com", "email_verified": True, "hd": "gmail.com"}
+        came = await sign_in(idp, **claims)
+        assert (came.keeps_address, came.managed) == (False, False)
+        assert came.email_verified
 
 
 class TestLink:

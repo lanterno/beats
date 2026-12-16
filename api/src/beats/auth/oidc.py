@@ -80,6 +80,26 @@ class OIDCIdentity:
     # Display only: neither is used to find or match an account.
     name: str | None
     email: str | None
+    # Whether the provider says that it checked that address.
+    email_verified: bool = False
+    # Whether the address is the provider's to give, so that its word makes it theirs
+    # without a code (`_keeps_address`).
+    keeps_address: bool = False
+    # Whether somebody else runs the account there: an employer, a school.
+    managed: bool = False
+
+
+def _keeps_address(issuer: str, claims: dict[str, Any]) -> bool:
+    """Google's own mailboxes, and those at a domain it hosts: it names both as the
+    addresses its word is enough for. Any other it checked once, and whose it is today
+    it can't say. By the issuer, since a provider's id is whatever it was called."""
+    email = claims.get("email")
+    return (
+        issuer == GOOGLE
+        and isinstance(email, str)
+        and claims.get("email_verified") is True
+        and (email.lower().endswith("@gmail.com") or bool(claims.get("hd")))
+    )
 
 
 def new_pkce_pair() -> tuple[str, str]:
@@ -226,6 +246,9 @@ class OIDCProvider:
             subject=claims["sub"],
             name=claims.get("name") or claims.get("preferred_username"),
             email=claims.get("email"),
+            email_verified=claims.get("email_verified") is True,
+            keeps_address=_keeps_address(self.config.issuer, claims),
+            managed=self.config.issuer == GOOGLE and bool(claims.get("hd")),
         )
 
     async def _exchange(self, code: str, code_verifier: str, redirect_uri: str) -> str:

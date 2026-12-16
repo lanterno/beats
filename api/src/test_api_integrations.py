@@ -10,8 +10,9 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from bson import ObjectId
 
-from api_helpers import arriving_from, signed_in
+from api_helpers import signed_in
 from beats.auth import account_access
+from fake_idp import ISSUER, REDIRECT_URI, FakeIdP
 
 
 class TestOAuthIntegrationRouters:
@@ -370,7 +371,6 @@ class TestSSOAPI:
         from beats.api.ways_in import get_oidc_registry
         from beats.auth.oidc import OIDCRegistry
         from beats.settings import settings
-        from fake_idp import REDIRECT_URI, FakeIdP
         from server import app
 
         self.open_idp = FakeIdP(provider_id="open", name="Open IdP")
@@ -413,17 +413,11 @@ class TestSSOAPI:
             headers=headers or {},
         )
 
-    def _passkey(self, mongo, user_id: str) -> None:
-        mongo.credentials.insert_one(
-            {
-                "user_id": user_id,
-                "credential_id": f"cred-{user_id}",
-                "public_key": "k",
-                "sign_count": 0,
-                "created_at": datetime.now(UTC).isoformat(),
-                "device_name": "Laptop",
-            }
-        )
+    def _theirs(self, mongo, **fields) -> None:
+        """Somebody else's account, which the open provider's usual user signs in to."""
+        identity = {"provider": "open", "issuer": ISSUER, "subject": "idp-user-1"}
+        linked = {**identity, "linked_at": "2026-12-01T00:00:00+00:00"}
+        mongo.users.insert_one({"email": "eve@example.com", "identities": [linked], **fields})
 
     # -------- providers --------
 
@@ -450,32 +444,13 @@ class TestSSOAPI:
 
     # -------- sign-in --------
 
-    def test_sign_up_through_an_open_provider_then_sign_in_again(self, client):
-        first = self._round_trip(client, self.open_idp, name="Ada", email="ada@example.com")
-        assert first.status_code == 200, first.text
-        body = first.json()
-        assert (body["intent"], body["provider"], body["created"]) == ("sign_in", "open", True)
-
-        me = client.get(
-            "/api/account/me", headers={"Authorization": f"Bearer {body['token']}"}
-        ).json()
-        assert me["display_name"] == "Ada"
-        assert me["sso_provisioned"] is True
-        assert [(i["provider"], i["provider_name"], i["email"]) for i in me["identities"]] == [
-            ("open", "Open IdP", "ada@example.com")
-        ]
-
-        again = self._round_trip(client, self.open_idp)
-        assert again.status_code == 200
-        assert again.json()["created"] is False
-
-    def test_an_identity_taken_off_the_account_it_made_gets_another(self, client, mongo):
-        assert self._round_trip(client, self.open_idp).json()["created"] is True
-        mongo.users.update_one({"sso_provisioned": True}, {"$set": {"identities": []}})
-        again = self._round_trip(client, self.open_idp)
-        assert again.status_code == 200, again.text
-        assert again.json()["created"] is True
-        assert mongo.users.count_documents({"sso_provisioned": True}) == 2
+    def test_a_web_app_that_cannot_ask_makes_no_account(self, client, mongo):
+        """One from before the question: it says what to do (`test_api_sso_sign_ups.py`
+        has the question)."""
+        before = mongo.users.count_documents({})
+        resp = self._round_trip(client, self.open_idp)
+        assert (resp.status_code, resp.json()["code"]) == (409, "SSO_ASKS_FIRST")
+        assert mongo.users.count_documents({}) == before
 
     def test_a_closed_provider_does_not_create_accounts(self, client):
         resp = self._round_trip(client, self.closed_idp)
@@ -485,7 +460,7 @@ class TestSSOAPI:
     def test_a_state_finishes_one_sign_in_and_no_more(self, client):
         started = self._start(client, "open")
         code = self.open_idp.issue_code(started["authorize_url"])
-        body = {"code": code, "state": started["state"]}
+        body = {"code": code, "state": started["state"], "can_ask": True}
         assert client.post("/api/auth/sso/complete", json=body).status_code == 200
         replay = client.post("/api/auth/sso/complete", json=body)
         assert replay.status_code == 400
@@ -503,8 +478,6 @@ class TestSSOAPI:
     def test_a_callback_of_its_own_is_used_by_a_web_app_that_has_one(
         self, client, auth_info, monkeypatch
     ):
-        from fake_idp import REDIRECT_URI
-
         own = f"{REDIRECT_URI}/closed"
         monkeypatch.setattr(self.closed, "config", self.closed_idp.settings(redirect_uri=own))
         mine = {"own_callback": True}
@@ -579,7 +552,7 @@ class TestSSOAPI:
             "intent": "link",
             "provider": "closed",
             "token": None,
-            "created": False,
+            "first_time": None,
             "done": None,
             "second_factor": None,
         }
@@ -626,8 +599,8 @@ class TestSSOAPI:
             mongo.users.update_one(account, {"$unset": {"sessions_valid_after": ""}})
             account_access.clear()
 
-    def test_an_identity_on_another_account_cannot_be_linked(self, client, auth_info):
-        assert self._round_trip(client, self.open_idp).status_code == 200  # creates an account
+    def test_an_identity_on_another_account_cannot_be_linked(self, client, mongo, auth_info):
+        self._theirs(mongo)
         resp = self._round_trip(client, self.open_idp, headers=auth_info["headers"])
         assert resp.status_code == 409
         assert resp.json()["code"] == "SSO_ALREADY_LINKED"
@@ -663,18 +636,12 @@ class TestSSOAPI:
         refusal carries the address to write to."""
         from beats.brand import CONTACT_EMAIL
 
-        created = self._round_trip(client, self.open_idp).json()
-        assert created["token"]
-        mongo.users.update_one(
-            {"identities.subject": "idp-user-1"},
-            {
-                "$set": {
-                    "suspended_at": datetime.now(UTC).isoformat(),
-                    "suspended_kind": "abuse",
-                    "suspended_by": "test",
-                    "suspended_reason": "testing",
-                }
-            },
+        self._theirs(
+            mongo,
+            suspended_at=datetime.now(UTC).isoformat(),
+            suspended_kind="abuse",
+            suspended_by="test",
+            suspended_reason="testing",
         )
 
         resp = self._round_trip(client, self.open_idp)
@@ -682,68 +649,3 @@ class TestSSOAPI:
         assert resp.status_code == 403, resp.text
         assert resp.json()["code"] == "ACCOUNT_SUSPENDED"
         assert CONTACT_EMAIL in resp.json()["detail"]
-
-    # -------- the operator's sign-up controls at this door --------
-
-    @staticmethod
-    def _signups(mongo, *, value=None, network=None) -> None:
-        """A sign-up control as `control.set` leaves it, ending in half an
-        hour — inside the network key's day, however near midnight."""
-        from beats import platform_controls
-
-        now = datetime.now(UTC)
-        midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-        until = now + min(timedelta(minutes=30), (midnight - now) / 2)
-        mongo.platform_controls.insert_one(
-            {
-                "name": "signups",
-                "until": until.isoformat(),
-                "value": value,
-                "network": network,
-                "reason": "test",
-            }
-        )
-        platform_controls.clear()
-
-    def test_paused_sign_ups_refuse_a_new_identity_and_let_a_known_one_in(self, client, mongo):
-        assert self._round_trip(client, self.open_idp, sub="known").json()["created"] is True
-        self._signups(mongo)
-
-        refused = self._round_trip(client, self.open_idp, sub="newcomer")
-        assert refused.status_code == 409, refused.text
-        assert refused.json()["code"] == "SIGNUPS_PAUSED"
-        assert mongo.users.count_documents({"identities.subject": "newcomer"}) == 0
-
-        known = self._round_trip(client, self.open_idp, sub="known")
-        assert known.status_code == 200, known.text
-        assert known.json()["created"] is False
-
-    def test_a_slowed_network_holds_accounts_a_provider_creates(self, client, mongo):
-        """A provider's sign-up counts against its network's ceiling, which
-        reads sign-ups started: with a ceiling of one, the second new
-        identity from the network waits, and nobody who has an account
-        does. Nothing counted a provider's sign-up as started, so a wave
-        through SSO went past any ceiling."""
-        from beats.auth.signup_networks import key_for
-
-        wave, elsewhere = "203.0.113.7", "198.51.100.4"
-        with arriving_from(client, wave) as visitor:
-            assert self._round_trip(visitor, self.open_idp, sub="before").status_code == 200
-        mongo.signup_network_counts.delete_many({})
-        self._signups(mongo, value=1, network=key_for(wave))
-
-        with arriving_from(client, wave) as visitor:
-            first = self._round_trip(visitor, self.open_idp, sub="first")
-            assert first.status_code == 200, first.text
-            assert first.json()["created"] is True
-            second = self._round_trip(visitor, self.open_idp, sub="second")
-            assert second.status_code == 409, second.text
-            assert second.json()["code"] == "SIGNUPS_PAUSED"
-            # Never a sign-in.
-            known = self._round_trip(visitor, self.open_idp, sub="before")
-            assert known.status_code == 200, known.text
-        with arriving_from(client, elsewhere) as other:
-            assert self._round_trip(other, self.open_idp, sub="other").status_code == 200
-
-        row = mongo.signup_network_counts.find_one({"key": key_for(wave)})
-        assert (row["started"], row["completed"]) == (1, 1)

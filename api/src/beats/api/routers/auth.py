@@ -239,8 +239,9 @@ def _email_taken() -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
 
-def _on_an_account() -> HTTPException:
-    """Said only to somebody whose code showed that they read the address."""
+def address_on_account() -> HTTPException:
+    """Said only to somebody who showed that they read the address: by a code, or by a
+    provider whose own it is."""
     return _conflict(
         "ADDRESS_ON_ACCOUNT", "There is an account with this address already. Sign in to it."
     )
@@ -383,7 +384,7 @@ async def _refuse_if_there(proved: EmailCode, user_repo: UserRepository) -> None
     if await user_repo.get_by_id(proved.user_id):
         raise _sign_up_done()
     if await user_repo.get_by_proved_address(proved.address):
-        raise _on_an_account()
+        raise address_on_account()
 
 
 @router.post("/register/verify", response_model=RegistrationVerifyResponse)
@@ -433,7 +434,7 @@ async def verify_registration(
             # Else an API from before 2026-12-16 that starts beside this one: it
             # builds its unique index on the address again, until the next start here.
             taken = (e.details or {}).get("keyPattern") or {}
-            raise (_on_an_account() if "emails.address" in taken else _email_taken()) from e
+            raise (address_on_account() if "emails.address" in taken else _email_taken()) from e
     except ValueError as e:
         logger.warning("Registration verification failed: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e

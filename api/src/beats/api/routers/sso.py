@@ -11,7 +11,8 @@ Public, like the rest of `/api/auth`. Three steps, the same for every provider:
 3. The web app checks the state is the one it sent — a callback this browser
    didn't start is refused there, which stops anyone signing a victim into
    the attacker's account with a link — and posts both to `POST /complete`.
-   That takes the flow (once), redeems the code, and signs in. A flow a
+   That takes the flow (once), redeems the code, and signs in, or where no account
+   knows them asks what they want first (`sso_sign_ups.py`). A flow a
    signed-in person started links the identity instead (`account.py`), or
    confirms that it's them (`ways_in.py`).
 
@@ -31,9 +32,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from beats import platform_controls
 from beats.api.fresh_sign_in import require_live_session
-from beats.api.notices import NoticesDep
+from beats.api.mail import MailDep
+from beats.api.notices import Notices, NoticesDep
 from beats.api.routers.auth import (
     UserRepoDep,
     limiter,
@@ -47,9 +48,10 @@ from beats.api.second_factor import (
     second_factor_required,
     signed_in,
 )
+from beats.api.sso_sign_ups import FirstSignIn, SignUpsDep, ask, closed_by, refuse_closed
 from beats.api.ways_in import RegistryDep, WayInActResponse, WaysInDep
-from beats.auth import signup_networks
 from beats.auth.oidc import (
+    OIDCIdentity,
     OIDCProvider,
     OIDCRegistry,
     OIDCRejected,
@@ -61,8 +63,8 @@ from beats.auth.sso_accounts import (
     SSOAccountService,
     SSOAlreadyLinked,
     SSOProviderLinked,
-    SSOSignupClosed,
 )
+from beats.brand import APP_NAME
 from beats.domain.models import SSOFlow, WayInAct
 from beats.infrastructure.database import Database
 from beats.infrastructure.repositories import (
@@ -127,6 +129,8 @@ class SSOCompleteRequest(BaseModel):
     # Whether whoever asks knows what to do with `second_factor`: a web app from
     # before there was any would find no session and not say why.
     can_second_factor: bool = False
+    # The same of `first_time`.
+    can_ask: bool = False
 
 
 class SSOCompleteResponse(BaseModel):
@@ -141,8 +145,9 @@ class SSOCompleteResponse(BaseModel):
     second_factor: SecondStep | None = None
     # What that something came to.
     done: WayInActResponse | None = None
-    # True when this sign-in created the account.
-    created: bool = False
+    # For a sign-in by somebody no account knows: what they are asked. An API from
+    # before this made the account there and then, and said `created`.
+    first_time: FirstSignIn | None = None
 
 
 def _state_hash(state: str) -> str:
@@ -225,23 +230,21 @@ async def start_flow(
     return SSOStartResponse(authorize_url=url, state=state)
 
 
-async def _signups_closed(visitor: str | None) -> bool:
-    """Whether the operator has paused or slowed sign-ups (docs/backoffice.md
-    § Controls), for everyone or for this visitor's network. Asked before the
-    exchange's outcome is known, and applied only on the branch that would
-    create an account — never a sign-in.
-
-    The whole check, slow-downs included, because for a provider the
-    sign-up starts and finishes in one step: nothing has counted this
-    visitor yet, so the ceiling cannot refuse them against their own start
-    (the reason `/register/verify` leaves the network's out)."""
+async def link_to(
+    accounts: SSOAccountService, notices: Notices | None, user_id: str, identity: OIDCIdentity
+) -> None:
+    """Put it on the account of somebody who asked for that, and tell them. Nothing
+    comes of one that is there already."""
     try:
-        await platform_controls.refuse_if_signups_closed(
-            Database.get_db(), signup_networks.key_for(visitor)
-        )
-    except platform_controls.SignupsPaused:
-        return True
-    return False
+        user, added = await accounts.link(user_id, identity)
+    except SSOAlreadyLinked as e:
+        raise sso_error(status.HTTP_409_CONFLICT, "SSO_ALREADY_LINKED", str(e)) from e
+    except SSOProviderLinked as e:
+        raise sso_error(status.HTTP_409_CONFLICT, "SSO_PROVIDER_LINKED", str(e)) from e
+    except SSOAccountError as e:
+        raise sso_error(status.HTTP_400_BAD_REQUEST, "SSO_LINK_FAILED", str(e)) from e
+    if added and notices:
+        await notices.linked(user, identity)
 
 
 @router.get("/providers", response_model=SSOProvidersResponse)
@@ -282,6 +285,8 @@ async def complete(
     ways: WaysInDep,
     second_factor: SecondFactorDep,
     notices: NoticesDep,
+    sign_ups: SignUpsDep,
+    mail: MailDep,
 ) -> SSOCompleteResponse:
     """Finish what was started, with the code the provider sent back."""
     flow = await flows.take(_state_hash(body.state))
@@ -333,16 +338,7 @@ async def complete(
     if flow.intent == "link":
         assert flow.user_id is not None  # checked against the session above
         await require_live_session(request, flow.user_id)
-        try:
-            _, added = await accounts.link(flow.user_id, identity)
-        except SSOAlreadyLinked as e:
-            raise sso_error(status.HTTP_409_CONFLICT, "SSO_ALREADY_LINKED", str(e)) from e
-        except SSOProviderLinked as e:
-            raise sso_error(status.HTTP_409_CONFLICT, "SSO_PROVIDER_LINKED", str(e)) from e
-        except SSOAccountError as e:
-            raise sso_error(status.HTTP_400_BAD_REQUEST, "SSO_LINK_FAILED", str(e)) from e
-        if added and notices:
-            await notices.tell(flow.user_id, "sign_in_linked")
+        await link_to(accounts, notices, flow.user_id, identity)
         return SSOCompleteResponse(intent="link", provider=provider.id)
 
     if flow.intent == "confirm":
@@ -365,26 +361,25 @@ async def complete(
         token = renewed_session(request, flow.user_id)
         return SSOCompleteResponse(intent="confirm", provider=provider.id, token=token)
 
-    visitor = request.client.host if request.client else None
-    try:
-        user, created = await accounts.sign_in(
-            identity,
-            allow_signup=provider.allow_signup,
-            signups_paused=await _signups_closed(visitor),
-        )
-    except SSOSignupClosed as e:
-        raise sso_error(status.HTTP_403_FORBIDDEN, "SSO_SIGNUP_CLOSED", str(e)) from e
+    user = await accounts.known(identity)
+    if user is None:
+        closed = await closed_by(provider, request.client.host if request.client else None)
+        if not body.can_ask:
+            refuse_closed(closed)
+            raise sso_error(
+                status.HTTP_409_CONFLICT,
+                "SSO_ASKS_FIRST",
+                f"No {APP_NAME} account is linked to this one yet. Reload the sign-in page and "
+                "continue this way again, to make one or to link it to yours.",
+            )
+        asked = await ask(sign_ups, provider, identity, closed, sends_mail=mail is not None)
+        logger.info("SSO sign-in asks first")
+        return SSOCompleteResponse(intent="sign_in", provider=provider.id, first_time=asked)
 
     # After the exchange, like the passkey doors: only someone the provider
     # vouched for learns that the account is suspended.
     user_id = user.id or ""
     refuse_suspended(user, with_id=not await second_factor.is_on(user_id))
-    if created:
-        # Started and finished at once: counted as both, so an account a
-        # provider creates counts against its network's slow-down — which
-        # reads `started` — as a passkey's start does.
-        await signup_networks.count_started(Database.get_db(), visitor)
-        await signup_networks.count_completed(Database.get_db(), visitor)
 
     theirs = (identity.issuer, identity.subject)
     token, step = await signed_in(
@@ -394,13 +389,12 @@ async def complete(
     # downstream records which door was used, and a line naming both on
     # every sign-in was exactly such a record — Cloud Logging keeps 30 days
     # of it, and #342 gates an organisation behind SSO on this promise
-    # holding. What is left still says the exchange works, and `created`
-    # still catches a provider left with `allow_signup` on by mistake.
+    # holding. What is left still says the exchange works.
     #
     # The link, unlink and account-creation lines in `auth/sso_accounts.py`
     # stay: they fire on account-lifecycle acts rather than sign-ins, and
     # name only what `identities[]` stores on the account permanently.
-    logger.info("SSO sign-in completed (new account: %s)", created)
+    logger.info("SSO sign-in completed")
     return SSOCompleteResponse(
-        intent="sign_in", provider=provider.id, token=token, second_factor=step, created=created
+        intent="sign_in", provider=provider.id, token=token, second_factor=step
     )

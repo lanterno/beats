@@ -255,6 +255,9 @@ def planted(mongo, operator_client):
     # A code sent by mail, and where it went.
     sent = {"user_id": user_id, "address": f"{SENTINEL}@example.test", "typed": SENTINEL}
     mongo.email_codes.insert_one({"_id": f"ticket-{SENTINEL}", **sent})
+    # Who came through a provider and has no account yet.
+    came = {"user_id": user_id, "email": f"{SENTINEL}@example.test", "name": SENTINEL}
+    mongo.sso_sign_ups.insert_one({"_id": f"question-{SENTINEL}", "subject": SENTINEL, **came})
     # The authenticator app, and a sign-in that waits for its code.
     app = {"secret": SENTINEL, "recovery": [SENTINEL], "added_at": SENTINEL}
     mongo.second_factors.insert_one({"user_id": user_id, **app})

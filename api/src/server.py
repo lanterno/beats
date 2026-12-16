@@ -60,6 +60,7 @@ from beats.api.routers.reports import router as reports_router
 from beats.api.routers.second_factor import router as second_factor_router
 from beats.api.routers.signals import router as signals_router
 from beats.api.routers.sso import router as sso_router
+from beats.api.routers.sso_sign_ups import router as sso_sign_ups_router
 from beats.api.routers.timer import router as timer_router
 from beats.api.routers.ways_in import router as ways_in_router
 from beats.api.routers.webhooks import router as webhooks_router
@@ -565,6 +566,7 @@ async def domain_exception_handler(request: Request, exc: DomainException):
 # Include routers
 app.include_router(auth_router)
 app.include_router(sso_router)
+app.include_router(sso_sign_ups_router)
 app.include_router(account_router)
 app.include_router(ways_in_router)
 app.include_router(second_factor_router)

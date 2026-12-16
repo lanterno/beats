@@ -18,7 +18,8 @@ src/beats/
 │   │                  re-exported from here
 │   ├── mail.py       Whether this deployment sends mail, and the sender if it does (`MailDep`)
 │   ├── email_codes.py The codes it sends, for the routes (`EmailCodesDep`, None where no mail is sent), and what each refusal says
-│   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, after the change and never failing it, but for a removal that waits, which begins only once it is told (`NoticesDep`)
+│   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, and to a Google account's own when it is linked to an account that hasn't proved it, after the change and never failing it, but for a removal that waits, which begins only once it is told (`NoticesDep`)
+│   ├── sso_sign_ups.py   The question put to somebody a provider vouched for and no account knows, and whether an account can be made for them (`ask`, `closed_by`, `SignUpsDep`)
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
 │   ├── second_factor.py  The authenticator app for the routes: `signed_in`, where every sign-in but a passkey's ends, what each refusal says, and the app turned off or kept by a way in (`SecondFactorDep`)
 │   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return
@@ -35,6 +36,7 @@ src/beats/
 │   ├── addresses.py     What may be an account's email address, when two are one, and whose an invitation to one is
 │   ├── ways_in.py       The ways into an account, its passkeys and linked identities: what is left without one, and what it takes to remove one (the older wins, else seven days)
 │   ├── second_factor.py The authenticator app on an account, and when it is off if a way in asks for that: the same rule, but a provider's is at once only in its first week
+│   ├── sso_sign_ups.py  Who came through a provider with no account, and how long they are asked what they want
 │   ├── mails.py         What is written to people by mail
 │   ├── exceptions.py    DomainException hierarchy → unified envelope
 │   ├── services.py      TimerService, ProjectService, BeatService, and the project
@@ -105,6 +107,7 @@ src/beats/
 │   ├── second_factors.py MongoSecondFactors — the authenticator app of an account and the sign-ins that wait for its code, each step one write
 │   ├── mail.py          The sender: SMTP over TLS with the standard library, and no settings read
 │   ├── email_codes.py   The codes sent by mail and how many were, each step one write; the rules are `auth/email_codes.py`'s
+│   ├── sso_sign_ups.py  MongoProviderSignUps — those questions, each under its ticket's hash
 │   ├── addresses.py     MongoAddresses — the addresses an account has proved: added, made the main one or removed, each one write
 │   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
@@ -135,7 +138,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Ninety test files cover different layers; the full run takes about 30
+Ninety-one test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -183,6 +186,7 @@ suite.
 - **`src/test_api_second_factor.py`** — the authenticator app over HTTP, with real codes: no session from a provider without one, who makes a session at all, a code and a ticket used twice at once, the day's tries, what confirms it's you, turning it on, and who turns it off and when.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.
 - **`src/beats/test_sso.py`** — OpenID Connect sign-in against `src/fake_idp.py` (a scripted provider, real RS256 tokens) and the account rules.
+- **`src/test_api_sso_sign_ups.py`** — a first sign-in through a provider, over HTTP: the question and what it says of nobody, an account made once with an address shown to be theirs, the same identity linked to an account they had, how long the question waits, and the operator's pause and slow-down at that door.
 - **`src/beats/test_client_metadata.py`** — the fetch of a client's document: which addresses are public, which a client may have, that the address checked is the one called, and the answers it does not take.
 - **`src/beats/test_mail.py`** — the mail sender against a scripted server on this machine: one recipient, no certificate nobody vouches for, and neither address nor text in a log. `conftest.py` blanks the two mail settings and refuses any other server.
 - **`src/beats/test_middleware.py`** — idempotency middleware, no DB.

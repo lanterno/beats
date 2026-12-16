@@ -70,7 +70,7 @@ class OIDCProviderSettings(BaseModel):
     client_secret: str = ""
     scopes: str = "openid email profile"
     # Whether someone the provider vouches for, but who has no account here
-    # yet, gets one. Off unless named: a provider like Google vouches for
+    # yet, can make one. Off unless named: a provider like Google vouches for
     # everyone with an account there, which is rarely who should get in.
     allow_signup: bool = False
     # A callback of this provider's own, `…/auth/callback/<id>`, in place of the one

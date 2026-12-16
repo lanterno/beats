@@ -23,8 +23,8 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 ### Account and auth
 
 - User document: id, email, display name, created-at; the addresses you have
-  proved are yours with a code sent by mail, each with when and, if you let it sign
-  you in, since when (`emails`); the day (UTC, never a
+  proved are yours, with a code sent by mail or by signing in with Google where it is
+  Google's own, each with when and, if you let it sign you in, since when (`emails`); the day (UTC, never a
   time) a request last carried the account's credential (`last_seen_on`,
   written at most once a day); and, when the operator has acted on the
   account, its suspension (`suspended_at`, `suspended_kind`, who suspended it
@@ -210,7 +210,7 @@ None of these is scoped by `user_id` (docs/organisations.md):
   read), `email` or null for a link, `role`, `requires_approval`, `created_by`,
   `created_at`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at`. The API sends
   no email for them: the inviter passes the token on, and the invitee finds it at sign-in by
-  the address on their account, which where mail is sent they must have confirmed.
+  the address on their account, which where mail is sent they must have proved.
 - **Join requests** (`org_join_requests`): who used a link with an approval step —
   `organisation_id`, `user_id`, `invite_id`, `name`, `email`, `email_proved`,
   `requested_at`, `decided_at`, `decision`, `decided_by`.
@@ -343,6 +343,12 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
   `state`, the provider, which of our addresses it sends you back to, the nonce, the PKCE
   verifier and, when linking or confirming it's you, the account and the sign-in that asked,
   and what is to be removed or kept if that is what it's for. Taken when the browser comes back; otherwise ten minutes.
+- **First sign-ins through a provider** (`sso_sign_ups`): when no account knows who came, what
+  the provider said of you, kept while you choose to make an account or to link this to the one
+  you have: the SHA-256 of the ticket your browser holds, the provider, its id for you, the
+  name and address it gave, whether that address is taken as yours without a code, the id the
+  account would have and when you came. Deleted once the account is made; otherwise ten
+  minutes, or as long as a code sent for it works, and never more than 30.
 - **An assistant's sign-in codes** (`oauth_codes`): when you say yes to an assistant that signs
   in, the SHA-256 of the code it is sent, your account id, the assistant's name and the address
   where it describes itself, the address the code was sent to, its PKCE challenge, what you
@@ -356,15 +362,16 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 - **Codes sent by mail** (`email_codes`), where mail is sent, which it is not yet: the
   SHA-256 of the ticket your browser holds, a keyed hash of the code, what it is for, the
   address it went to, the tries left and, if you were signed in, your account id and that
-  sign-in; when you are signing up, the id your account will have and the address and name
-  you typed. Ten minutes; a sign-up's, once the code was right, until 15 minutes after that.
+  sign-in; when you are signing up, with a passkey or through a provider, the id your account
+  will have and the address and name you typed. Ten minutes; a passkey
+  sign-up's, once the code was right, until 15 minutes after that.
 - **Sign-ins that wait for a code** (`second_factor_tickets`), where an authenticator app is
   on: the SHA-256 of the ticket your browser holds, your account id, when the sign-in began,
   when the way in you used was added to your account, and the tries left. Deleted once the
   code is right; otherwise ten minutes.
 - **How many mails were sent** (`email_code_counts`): a number per UTC day, of codes for each
   mailbox, each network and for all of them, and of changes an account was told of for each
-  account and for all of them; and how many codes from an authenticator app were tried, for
+  account, for each Google address told that it signs in to one, and for all of them; and how many codes from an authenticator app were tried, for
   each account and each sign-in, under a keyed hash (HMAC-SHA256 under a key made from
   `JWT_SECRET`) that is new each day. No address and no account id; whoever holds the secret
   can test a guess, as for the sign-up network counts below. 48 hours.

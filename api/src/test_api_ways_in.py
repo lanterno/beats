@@ -242,7 +242,7 @@ class TestWaysIn:
         assert client.post(start, headers=stale).status_code == 403
         done = self._through_provider(client)
         assert done.status_code == 200, done.text
-        assert (done.json()["intent"], done.json()["created"]) == ("confirm", False)
+        assert done.json()["intent"] == "confirm"
         renewed = {"Authorization": f"Bearer {done.json()['token']}"}
         assert client.post(start, headers=renewed).status_code == 200
         # As a refresh does, it ends the one it stands in for.

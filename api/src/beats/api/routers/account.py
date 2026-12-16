@@ -285,10 +285,11 @@ async def get_current_user(
 
 # Linking identities
 #
-# Linking requires a signed-in beats session. Doing it from a cold
-# sign-in — "we see identity X, is this your account?" — is the shape that
-# turns a settable attribute into account takeover, and is not offered. See
-# `beats.auth.sso_accounts` for the full reasoning.
+# Linking requires a signed-in beats session. Somebody who arrives with an identity no
+# account knows may link it too, but only once they have signed in to the account they
+# say is theirs (`routers/sso_sign_ups.py`). None is ever suggested to them: "we see
+# identity X, is this your account?" is the shape that turns a settable attribute into
+# account takeover. See `beats.auth.sso_accounts` for the full reasoning.
 
 
 @router.post("/sso/{provider_id}/link", response_model=SSOStartResponse)

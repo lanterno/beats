@@ -167,9 +167,9 @@ class SuspensionKind(StrEnum):
 
 
 class ProvedAddress(TzNormalizedModel):
-    """An address whose holder showed that they read mail sent to it. In its
-    normal form (`domain/addresses.py`), and one account's alone, by the index
-    on it."""
+    """An address whose holder showed that they read mail sent to it, or signed in
+    with the provider whose own it is. In its normal form (`domain/addresses.py`), and
+    one account's alone, by the index on it."""
 
     address: str
     proved_at: datetime
@@ -608,7 +608,7 @@ class EmailCode(TzNormalizedModel):
     hash are read back in a second."""
 
     ticket_hash: str
-    purpose: Literal["sign_up", "prove"]
+    purpose: Literal["sign_up", "provider_sign_up", "prove"]
     code: str
     # In its normal form: where the mail went, and what is proved by it.
     address: str

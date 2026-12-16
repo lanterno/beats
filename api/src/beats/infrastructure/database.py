@@ -59,6 +59,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     await _drop_index(db.users, "identities.issuer_1_identities.subject_1")
     # Sign-ins in progress: single-use, gone ten minutes after they start.
     await db.sso_flows.create_index("expires_at", expireAfterSeconds=0)
+    # Somebody who came through one and has no account, while they are asked what to do.
+    await db.sso_sign_ups.create_index("expires_at", expireAfterSeconds=0)
     # Passkey ceremonies in progress, the same: gone after five.
     await db.webauthn_challenges.create_index("expires_at", expireAfterSeconds=0)
     # Codes sent by mail, gone when they end, and how many were sent a day. Both are
