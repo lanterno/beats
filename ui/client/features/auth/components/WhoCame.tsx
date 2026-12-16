@@ -19,7 +19,7 @@ export function WhoCame({ asked }: { asked: FirstSignInWaiting }) {
 				</div>
 			)}
 			{email && !email_verified && (
-				<p className={LEAD}>{provider} hasn't confirmed that this address is theirs.</p>
+				<p className={LEAD}>{provider} doesn't say that this address is theirs.</p>
 			)}
 			{!email && name && (
 				<p className={LEAD}>

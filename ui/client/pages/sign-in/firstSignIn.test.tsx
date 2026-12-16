@@ -108,7 +108,7 @@ describe("making an account", () => {
 
 	it("takes a code for any other address, and goes on at the code after a reload", async () => {
 		open({ address: "code", email_verified: false });
-		expect(screen.getByText(/hasn't confirmed that this address/)).toBeVisible();
+		expect(screen.getByText(/doesn't say that this address/)).toBeVisible();
 		await press("Create an account");
 		expect(screen.getByLabelText("Email")).toHaveValue("ana@gmail.com");
 		type("Email", "ana@home.test");
