@@ -6,11 +6,10 @@ import { rememberOwn, useFreshSignIn } from "@/features/auth";
 import { ApiError, type ApiMcpTokenCreated, describeError } from "@/shared/api";
 import { config, isLoopbackUrl, publicApiBase } from "@/shared/config";
 import { browserTimeZone, cn, formatDateOnly } from "@/shared/lib";
-import { Button } from "@/shared/ui";
+import { Button, CodeBlock } from "@/shared/ui";
 import { TokenReach } from "./AssistantReach";
 import { claudeCodeCommand, exampleInstructions, mcpServerUrl, tokenEnd } from "./assistantSetup";
 import { makeToken } from "./assistantTokens";
-import { CodeBlock } from "./CodeBlock";
 import { CloudCannotReach } from "./SignInWay";
 import { FIELD, LABEL, LEAD } from "./styles";
 

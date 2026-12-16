@@ -1,7 +1,6 @@
 import { IdCard } from "lucide-react";
 import { sessionAccountId } from "@/shared/session";
-import { Panel } from "@/shared/ui";
-import { CodeBlock } from "./CodeBlock";
+import { CodeBlock, Panel } from "@/shared/ui";
 import { HEADING, HEADING_ICON, LEAD } from "./styles";
 
 /**

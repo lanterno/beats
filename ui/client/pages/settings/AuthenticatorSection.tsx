@@ -1,17 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Smartphone } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
 import { type SyntheticEvent, useState } from "react";
 import { toast } from "sonner";
 import {
 	AppCodeField,
-	CodeField,
+	AppSetUp,
+	Failure,
 	newRecoveryCodes,
-	rememberOwnApp,
+	RecoveryCodes,
 	type SecondFactorInfo,
 	secondFactorQuery,
 	startAppSetup,
-	turnOnApp,
+	useAttempt,
 	useFreshSignIn,
 	useWayInActs,
 	waysInChanged,
@@ -20,14 +20,10 @@ import {
 import { ApiError, describeError } from "@/shared/api";
 import { formatDate } from "@/shared/lib";
 import { Button, Chip, Panel } from "@/shared/ui";
-import { CodeBlock } from "./CodeBlock";
-import { RecoveryCodes } from "./RecoveryCodes";
 import { CHIP_BUTTON, HEADING, HEADING_ICON, LEAD, LINKISH } from "./styles";
 
 /** So few that it is time for new ones. */
 const FEW = 3;
-/** After which there is no code to try again with this secret. */
-const OVER = ["SETUP_EXPIRED", "SECOND_FACTOR_ON"];
 
 /**
  * The authenticator app: turned on, its recovery codes, turned off
@@ -59,31 +55,17 @@ export function AuthenticatorSection() {
 type Made = (codes: string[]) => void;
 
 function Off({ onCodes }: { onCodes: Made }) {
-	const cache = useQueryClient();
-	// The secret is in this state alone: a reload begins again with another.
 	const [setup, setSetup] = useState<Awaited<ReturnType<typeof startAppSetup>> | null>(null);
+	const [over, setOver] = useState<string | null>(null);
 	const { busy, error, attempt } = useAttempt();
 	const fresh = useFreshSignIn(
 		"From then on, signing in with a linked account asks for a code from this app, so turning it on needs a recent sign-in.",
 	);
 
-	const start = () => attempt(async () => setSetup(await fresh.freshly(startAppSetup)));
-	const turnOn = (code: string) =>
-		attempt(async () => {
-			if (!setup) return;
-			try {
-				onCodes(await turnOnApp(setup.setup, code));
-			} catch (err) {
-				if (err instanceof ApiError && OVER.includes(err.code ?? "")) {
-					setSetup(null);
-					await waysInChanged(cache);
-				}
-				throw err;
-			}
-			// Before the account is read again, which the notice of a new one reads too.
-			await rememberOwnApp();
-			await waysInChanged(cache);
-		});
+	const start = () => {
+		setOver(null);
+		return attempt(async () => setSetup(await fresh.freshly(startAppSetup)));
+	};
 
 	return (
 		<>
@@ -92,16 +74,18 @@ function Off({ onCodes }: { onCodes: Made }) {
 				code it shows. A passkey asks for none: it is as strong on its own.
 			</p>
 			{setup ? (
-				<SetUp
+				<AppSetUp
 					setup={setup}
-					busy={busy}
-					error={error}
-					onCode={(code) => void turnOn(code)}
+					onCodes={onCodes}
+					onOver={(why) => {
+						setSetup(null);
+						setOver(why);
+					}}
 					onCancel={() => setSetup(null)}
 				/>
 			) : (
 				<>
-					<Failure why={error} />
+					<Failure why={error ?? over} />
 					<button
 						type="button"
 						onClick={() => void start()}
@@ -114,70 +98,6 @@ function Off({ onCodes }: { onCodes: Made }) {
 			)}
 			{fresh.confirmDialog}
 		</>
-	);
-}
-
-function SetUp({
-	setup,
-	busy,
-	error,
-	onCode,
-	onCancel,
-}: {
-	setup: { secret: string; uri: string };
-	busy: boolean;
-	error: string | null;
-	onCode: (code: string) => void;
-	onCancel: () => void;
-}) {
-	const [code, setCode] = useState("");
-	const submit = (e: SyntheticEvent<HTMLFormElement>) => {
-		e.preventDefault();
-		onCode(code);
-	};
-	return (
-		<div className="flex flex-col gap-5 sm:flex-row">
-			{/* Dark on white in both hours: not every app reads an inverted code. */}
-			<div className="shrink-0 self-start rounded-2xl bg-white p-1">
-				<QRCodeSVG
-					value={setup.uri}
-					size={168}
-					level="M"
-					marginSize={4}
-					bgColor="#ffffff"
-					fgColor="#000000"
-					title="QR code for your authenticator app"
-				/>
-			</div>
-			<div className="min-w-0 flex-1 space-y-3">
-				<p className={LEAD}>
-					Scan this with the app, or{" "}
-					<a href={setup.uri} className={LINKISH}>
-						open it in the app
-					</a>{" "}
-					if it is on this device.
-				</p>
-				<CodeBlock
-					label="Or give the app this key"
-					code={setup.secret.replace(/(.{4})(?=.)/g, "$1 ")}
-				/>
-				<form onSubmit={submit} className="space-y-3">
-					<CodeField label="Code the app shows" value={code} onChange={setCode} />
-					<Failure why={error} />
-					<p className={LEAD}>
-						Turning it on signs you out everywhere else. Your assistants stay connected.
-					</p>
-					<div className="flex gap-2">
-						<Button type="submit" size="sm" disabled={busy || !code.trim()}>
-							{busy ? "One moment..." : "Turn it on"}
-						</Button>
-						<Button type="button" variant="secondary" size="sm" onClick={onCancel} disabled={busy}>
-							Cancel
-						</Button>
-					</div>
-				</form>
-			</div>
-		</div>
 	);
 }
 
@@ -265,33 +185,5 @@ function On({ app, since, onCodes }: { app: SecondFactorInfo; since: string; onC
 			)}
 			{actsDialog}
 		</>
-	);
-}
-
-/** One call at a time, with what went wrong kept to be shown beside it. */
-function useAttempt() {
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const attempt = async (what: () => Promise<unknown>) => {
-		if (busy) return;
-		setBusy(true);
-		setError(null);
-		try {
-			await what();
-		} catch (err) {
-			setError(describeError(err, "That did not work. Try again."));
-		} finally {
-			setBusy(false);
-		}
-	};
-	return { busy, error, attempt };
-}
-
-function Failure({ why }: { why: string | null }) {
-	if (!why) return null;
-	return (
-		<p role="alert" className="text-[12.5px] font-medium text-destructive-ink">
-			{why}
-		</p>
 	);
 }

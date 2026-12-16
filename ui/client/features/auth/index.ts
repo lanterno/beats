@@ -36,7 +36,6 @@ export {
 	startAppSetup,
 	startSsoLink,
 	takeSsoState,
-	turnOnApp,
 } from "./api/authApi";
 export {
 	addressesQuery,
@@ -47,10 +46,14 @@ export {
 	waysInQuery,
 } from "./api/queries";
 // Components
+export { AppSetUp } from "./components/AppSetUp";
 export { CodeEntry } from "./components/CodeEntry";
 export { AppCodeField, CodeField } from "./components/CodeField";
+export { Failure } from "./components/Failure";
+export { RecoveryCodes } from "./components/RecoveryCodes";
 export { SecondStep } from "./components/SecondStep";
 export { SignInForm } from "./components/SignInForm";
+export { useAttempt } from "./components/useAttempt";
 export { useFreshSignIn } from "./components/useFreshSignIn";
 export { useProveAddress } from "./components/useProveAddress";
 export { rememberActed, saidOf, useWayInActs } from "./components/useWayInActs";
@@ -70,7 +73,6 @@ export {
 	readOwn,
 	readTold,
 	rememberOwn,
-	rememberOwnApp,
 	rememberOwnPasskey,
 	withAppsOff,
 	writeTold,

@@ -1,7 +1,7 @@
 import { APP_NAME, isLoopbackUrl } from "@/shared/config";
 import { cn } from "@/shared/lib";
+import { CodeBlock } from "@/shared/ui";
 import { claudeCodeSignInCommand } from "./assistantSetup";
-import { CodeBlock } from "./CodeBlock";
 import { LABEL, LEAD } from "./styles";
 
 /**

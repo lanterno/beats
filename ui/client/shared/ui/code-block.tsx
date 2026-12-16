@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cn } from "@/shared/lib";
+import { cn } from "../lib";
 
 /** A copyable snippet, on one line unless it is `prose`, which wraps. */
 export function CodeBlock({
