@@ -98,7 +98,7 @@ class OrganisationCardResponse(BaseModel):
 
 class InvitationResponse(BaseModel):
     """An open invitation addressed to the caller's own address: who, and as
-    what. Not the token — an address is not verified at sign-up, so the way
+    what. Not the token — an address may be one nobody has proved, so the way
     in is the link the inviter passed on, which the join route then checks
     against the address too."""
 

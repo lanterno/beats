@@ -403,7 +403,7 @@ async def create_invite(
 ):
     """An invitation to one address, taken once by the account that holds
     it, or with no address an invite link anyone may use until it expires.
-    The token is returned here and nowhere else: the API sends no email, the
+    The token is returned here and nowhere else: no invitation is mailed, the
     inviter passes it on. Admins."""
     invite = await service.invite(
         organisation_id,

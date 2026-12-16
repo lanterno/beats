@@ -264,8 +264,8 @@ class OrganisationService:
     ) -> Organisation:
         """An owner starts the clock: the organisation closes on a day at
         least MIN_CLOSE_NOTICE_DAYS out (default DEFAULT_CLOSE_NOTICE_DAYS),
-        shown to every member in-app — the notice decision 11's no-email
-        rule leaves us, and enough of it that people export on their own
+        shown to every member in-app — the one notice there is, since no
+        mail goes out about an organisation, and enough of it that people export on their own
         clock, not the owner's. Tracking carries on until the day: closing
         is notice, not a lock."""
         me = await self._member(organisation_id, actor, OrgRole.OWNER)

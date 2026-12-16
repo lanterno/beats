@@ -111,7 +111,7 @@ class TestOrganisationLifecycle:
         invite = _invite(client, auth_headers, org["id"], email=email.upper())
 
         # Found at sign-in by the address, not sent anywhere — who and as
-        # what, but not the way in: an address is not verified at sign-up,
+        # what, but not the way in: an address may be one nobody has proved,
         # so whoever registered it first is not handed the token.
         [waiting] = client.get("/api/organisations/invitations", headers=invitee).json()
         assert waiting["organisation"]["name"] == "Acme"
