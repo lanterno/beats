@@ -60,6 +60,10 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     await db.sso_flows.create_index("expires_at", expireAfterSeconds=0)
     # Passkey ceremonies in progress, the same: gone after five.
     await db.webauthn_challenges.create_index("expires_at", expireAfterSeconds=0)
+    # Codes sent by mail, gone when they end, and how many were sent a day. Both are
+    # found by their `_id` (infrastructure/email_codes.py).
+    await db.email_codes.create_index("expires_at", expireAfterSeconds=0)
+    await db.email_code_counts.create_index("expires_at", expireAfterSeconds=0)
     await db.credentials.create_index("credential_id", unique=True)
     await db.credentials.create_index("user_id")
     await db.pairing_codes.create_index("expires_at", expireAfterSeconds=0)

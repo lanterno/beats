@@ -1,0 +1,180 @@
+"""Codes sent by mail: eight digits that show somebody reads an address.
+
+- **Bound to the browser that asked.** It is given a ticket, and the code works with
+  that ticket alone: a code talked out of somebody is no use in another browser. One
+  asked for behind a session works in that sign-in alone too.
+- **Five tries**, taken off before the answer is looked at, and ten minutes.
+- **Counted before it is sent**, by network, by mailbox and for everybody, in the
+  database, so that every instance counts together. A count that cannot be written
+  sends nothing. The network is first: somebody at their network's limit can use up
+  no mailbox's. A mail that then fails gives nothing back, or a sender in trouble
+  would be asked without end.
+- **Nothing to read back.** The ticket is kept under its SHA-256 and the code as an
+  HMAC under a key made from `JWT_SECRET`. The counts' keys are HMACs too, new each
+  day, and name neither an address nor a network.
+"""
+
+import hashlib
+import hmac
+import logging
+import re
+import secrets
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from beats.auth.signup_networks import network_of
+from beats.domain.addresses import may_be_mailed, normal_form, one_mailbox
+from beats.domain.mails import prove_code, sign_up_code
+from beats.domain.models import EmailCode
+from beats.domain.ports import MailFailed, MailSender
+from beats.infrastructure.email_codes import MongoEmailCodes
+
+logger = logging.getLogger(__name__)
+
+CODE_LASTS = timedelta(minutes=10)
+# How long a sign-up whose code was right has for its passkey.
+PROVED_LASTS = timedelta(minutes=15)
+TRIES = 5
+
+# A UTC day's codes. The last is well under what the sender takes (1,000 a day at
+# Cloudflare), so that a flood of codes leaves room for the mails that warn people.
+A_DAY_FROM_A_NETWORK = 30
+A_DAY_TO_A_MAILBOX = 10
+A_DAY = 300
+
+_COUNTS_LAST = timedelta(hours=48)
+
+_TEXTS = {"sign_up": sign_up_code, "prove": prove_code}
+
+
+class CodesSpent(Exception):
+    """As many codes were sent today as may be: to this mailbox, for this network or
+    in all. Which is not said."""
+
+
+class CodeExpired(Exception):
+    """No code to compare with: over, used, out of tries, or never this browser's."""
+
+
+class CodeWrong(Exception):
+    def __init__(self, tries_left: int) -> None:
+        super().__init__(f"{tries_left} tries left")
+        self.tries_left = tries_left
+
+
+@dataclass(frozen=True)
+class CodeFor:
+    """What a code is asked for. A sign-up has no session, and brings what the person
+    typed; proving an address has the sign-in it was asked for in."""
+
+    purpose: Literal["sign_up", "prove"]
+    address: str = field(repr=False)
+    user_id: str
+    session_id: str | None = None
+    display_name: str | None = field(default=None, repr=False)
+
+
+class EmailCodes:
+    def __init__(self, codes: MongoEmailCodes, mail: MailSender, jwt_secret: str) -> None:
+        self._codes = codes
+        self._mail = mail
+        # A key of its own: what signs sessions signs nothing else.
+        self._key = hmac.digest(jwt_secret.encode(), b"email-code", "sha256")
+
+    async def send(self, asked: CodeFor, visitor: str | None) -> str:
+        """Mail a code and answer with its ticket. `CodesSpent` at a limit, and
+        `MailFailed` when the server did not take it. Ask `may_be_mailed` first."""
+        if not may_be_mailed(asked.address):
+            raise ValueError("not an address mail can be sent to")
+        address = normal_form(asked.address)
+        now = datetime.now(UTC)
+        await self._count(address, visitor, now)
+        ticket, digits = secrets.token_urlsafe(32), f"{secrets.randbelow(10**8):08d}"
+        ticket_hash = _hashed(ticket)
+        signing_up = asked.purpose == "sign_up"
+        await self._codes.add(
+            EmailCode(
+                ticket_hash=ticket_hash,
+                purpose=asked.purpose,
+                code=self._code(ticket_hash, digits),
+                address=address,
+                user_id=asked.user_id,
+                session_id=asked.session_id,
+                typed=asked.address if signing_up else None,
+                display_name=asked.display_name,
+                tries_left=TRIES,
+                expires_at=now + CODE_LASTS,
+            )
+        )
+        try:
+            await self._mail.send(_TEXTS[asked.purpose](address, digits))
+        except MailFailed:
+            await self._codes.remove(ticket_hash)
+            raise
+        return ticket
+
+    async def check_sign_up(self, ticket: str, typed: str) -> EmailCode:
+        """What the person signed up with and when they proved the address, if this
+        is the code. It stays right for as long as they have to make a passkey,
+        within its tries."""
+        now = datetime.now(UTC)
+        code = await self._right(ticket, typed, {"purpose": "sign_up"}, now)
+        proved = await self._codes.mark_proved(code.ticket_hash, now, now + PROVED_LASTS)
+        if proved is None:
+            raise CodeExpired
+        return proved
+
+    async def check_proof(
+        self, ticket: str, typed: str, user_id: str, session_id: str
+    ) -> EmailCode:
+        """The address this shows to be theirs, if this is the code; it is used up.
+        Both names are asked for: a session from before `sid` has one that another
+        account's may share."""
+        asked_by = {"purpose": "prove", "user_id": user_id, "session_id": session_id}
+        code = await self._right(ticket, typed, asked_by, datetime.now(UTC))
+        if not await self._codes.remove(code.ticket_hash):
+            raise CodeExpired
+        return code
+
+    async def _right(
+        self, ticket: str, typed: str, asked_by: dict[str, str], now: datetime
+    ) -> EmailCode:
+        ticket_hash = _hashed(ticket)
+        code = await self._codes.spend_try(ticket_hash, asked_by, now)
+        if code is None:
+            raise CodeExpired
+        # As people type it: with the space it is written with, or without.
+        digits = re.sub(r"[\s-]", "", typed)
+        if not hmac.compare_digest(self._code(ticket_hash, digits), code.code):
+            raise CodeWrong(code.tries_left)
+        return code
+
+    def _code(self, ticket_hash: str, digits: str) -> str:
+        return hmac.new(self._key, f"{ticket_hash}:{digits}".encode(), hashlib.sha256).hexdigest()
+
+    async def _count(self, address: str, visitor: str | None, now: datetime) -> None:
+        # No network is a caller with no address, which only a test is.
+        network = network_of(visitor) if visitor else None
+        if network is not None:
+            await self._one_more("network", network, A_DAY_FROM_A_NETWORK, now)
+        await self._one_more("mailbox", one_mailbox(address), A_DAY_TO_A_MAILBOX, now)
+        try:
+            sent = await self._one_more("all", "", A_DAY, now)
+        except CodesSpent:
+            logger.error("MAIL_SPENT")
+            raise
+        if sent == A_DAY // 2:
+            logger.warning("MAIL_HALF_SPENT")
+
+    async def _one_more(self, kind: str, of: str, most: int, now: datetime) -> int:
+        day = now.date().isoformat()
+        opaque = hmac.new(self._key, f"{day}:{kind}:{of}".encode(), hashlib.sha256).hexdigest()
+        count = await self._codes.count(f"{day}:{kind}:{opaque[:32]}", most, now + _COUNTS_LAST)
+        if count is None:
+            raise CodesSpent
+        return count
+
+
+def _hashed(ticket: str) -> str:
+    return hashlib.sha256(ticket.encode()).hexdigest()

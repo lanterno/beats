@@ -99,6 +99,7 @@ src/beats/
 │   ├── account_addresses.py Every account an address may mean, for the operator's lookup, typed confirmation and scripts
 │   ├── ways_in.py       MongoWaysIn — an account's passkeys and linked identities read as its ways in, from their two collections, and the removal that waits
 │   ├── mail.py          The sender: SMTP over TLS with the standard library, and no settings read. No route sends mail yet (roadmaps/sign-in.md)
+│   ├── email_codes.py   The codes sent by mail and how many were, each step one write; the rules are `auth/email_codes.py`'s
 │   ├── leaving.py       The mark on a passkey or a linked identity being removed, so that two removals at once leave a way in
 │   ├── erasure.py       Erase an account, keeping each organisation's working-time record under a tombstone
 │   ├── repositories.py  MongoStore, the serializers and the one-model repositories
@@ -112,7 +113,7 @@ src/beats/
 │   └── database_sizes.py The database's size, kept once a UTC day by the operator's job runner
 ├── settings.py   pydantic-settings (reads .env / env vars)
 ├── mail_trial.py `python -m beats.mail_trial ADDRESS …`: one plain mail each, to try a mail server from where it will be used
-├── auth/         WebAuthn + JWT sessions; OpenID Connect sign-in (oidc.py, sso_accounts.py);
+├── auth/         WebAuthn + JWT sessions; codes sent by mail, with their tries and ceilings (email_codes.py); OpenID Connect sign-in (oidc.py, sso_accounts.py);
 │                 an outside assistant's way in: its tokens (mcp_tokens.py), and signing in —
 │                 the request's checks and the documents (oauth.py), the client's own document
 │                 fetched (client_metadata.py), the code, the pair and the refresh (oauth_grants.py)
@@ -128,7 +129,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Eighty-five test files cover different layers; the full run takes about 30
+Eighty-six test files cover different layers; the full run takes about 30
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -166,7 +167,8 @@ suite.
 - **`src/beats/test_coach*.py`** — the coach against scripted Anthropic responses, by surface: usage and cost (`test_coach.py`), the gateway in the round, briefs, memory, the chat loop, the tool dispatch (`test_coach_tools.py`) and the tools over weeks, days off, focus and approvals (`test_coach_reads.py`), the context builders and the day context — over `coach_fakes.py`; and `test_coach_nudges.py`, the nudges' rules at their boundaries (Wednesday, the last day, each threshold, DST, the timezone deciding today, 21:59 against 22:00) and the gather step over in-memory reads.
 - **`src/beats/test_auth.py`** — the session manager (`auth_time` included), and token revocation.
 - **`src/beats/test_webauthn.py`** — `WebAuthnManager`'s options and refusals, the Mongo credential storage, and the `JWT_SECRET` and `FORWARDED_ALLOW_IPS` validators. Both over `auth_fakes.py`.
-- **`src/test_api_addresses.py`** — whose an address is (docs/account-controls.md § Addresses): an invitation to one that somebody has proved, and the operator's lookup and typed confirmation where two accounts carry one. `src/beats/test_addresses.py` is the normal form on its interesting inputs.
+- **`src/test_api_addresses.py`** — whose an address is (docs/account-controls.md § Addresses): an invitation to one that somebody has proved, and the operator's lookup and typed confirmation where two accounts carry one. `src/beats/test_addresses.py` is the normal form on its interesting inputs, and what a mail can be sent to.
+- **`src/test_email_codes.py`** — codes sent by mail against real Mongo: the tries, whose a code is, the day's ceilings, each with many requests at once, and that nothing kept says a code or an address.
 - **`src/test_api_passkeys.py`** — whole passkey ceremonies over HTTP with a passkey held in software (`beats/soft_passkey.py`, which really signs): what signing up leaves, who may finish which ceremony, and an account with no passkey that is still somebody's.
 - **`src/beats/test_ways_in.py`** — what it takes to remove a way into an account: who removes whom, the 90 days, what is left, two removals at once, and the store's marks against Mongo. **`src/test_api_ways_in.py`** is the same over HTTP, with passkeys that sign and a provider that answers: at once, in a week, kept, and each way to confirm it's you with what it refuses.
 - **`src/beats/test_accounts.py`** — the account auth-state cache's safety properties and the account service's rules, the erasure wording among them.

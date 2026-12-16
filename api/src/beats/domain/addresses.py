@@ -24,6 +24,14 @@ INVENTED_DOMAIN = "sso.invalid"
 
 _SHAPE = re.compile(r"[^\s@]+@[^\s@.]+(\.[^\s@.]+)+")
 
+# RFC 5321's unquoted local part, and a domain of letters, digits and hyphens.
+_ATOM = r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+"
+_LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
+_MAILABLE = re.compile(rf"(?=[^@]{{1,64}}@){_ATOM}(\.{_ATOM})*@{_LABEL}(\.{_LABEL})+")
+
+# Where a dot in the local part is nothing, by the name each mailbox goes by.
+_DOTLESS = {"gmail.com": "gmail.com", "googlemail.com": "gmail.com"}
+
 
 def normal_form(address: str) -> str:
     """The one way an address is written where it is compared: trimmed, in
@@ -54,6 +62,26 @@ def may_be_an_address(address: str) -> bool:
         and _SHAPE.fullmatch(address) is not None
         and not normal_form(address).endswith(".invalid")
     )
+
+
+def may_be_mailed(address: str) -> bool:
+    """Whether a mail can be sent to it, in its normal form: one plain address that
+    every mail server reads the same way. Stricter than `may_be_an_address`, which
+    asks nothing that a deployment without mail has to know: `a,b@x.example` is two
+    people to a mail server, and `a(b)@x.example` is `a@x.example`."""
+    plain = normal_form(address)
+    return may_be_an_address(plain) and _MAILABLE.fullmatch(plain) is not None
+
+
+def one_mailbox(address: str) -> str:
+    """The name all the spellings of one mailbox share, as far as a stranger can
+    tell: without a `+tag`, and at Gmail without dots. For counting what is sent to
+    it and nothing else, since at some servers those are two people's."""
+    local, _, domain = normal_form(address).rpartition("@")
+    local = local.partition("+")[0] or local
+    if domain in _DOTLESS:
+        local, domain = local.replace(".", ""), _DOTLESS[domain]
+    return f"{local}@{domain}"
 
 
 def invented_address() -> str:

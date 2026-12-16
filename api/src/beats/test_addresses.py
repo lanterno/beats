@@ -2,7 +2,7 @@
 
 import pytest
 
-from beats.domain.addresses import may_be_an_address, normal_form
+from beats.domain.addresses import may_be_an_address, may_be_mailed, normal_form
 
 
 @pytest.mark.parametrize(
@@ -35,3 +35,30 @@ def test_an_invented_address_is_nobodys_however_it_is_spelled():
     assert may_be_an_address("ana@example.com")
     assert not may_be_an_address("ana@sso.invalid")
     assert not may_be_an_address("ana@sso.Ｉnvalid")
+
+
+@pytest.mark.parametrize(
+    ("address", "mailable"),
+    [
+        ("Ana.B+work@Example.com", True),
+        ("o'brien_1@bücher.example", True),
+        # Two people, or somebody else, to a mail server.
+        ("ana,eve@example.com", False),
+        ("ana;eve@example.com", False),
+        ("ana(eve)@example.com", False),
+        ("<ana@example.com>", False),
+        ('"ana"@example.com', False),
+        ("ana\x00@example.com", False),
+        ("ana\u202e@example.com", False),
+        # Nothing here sends to a letter outside ASCII before the `@`.
+        ("josé@example.com", False),
+        ("ana..b@example.com", False),
+        (".ana@example.com", False),
+        ("ana@-x.example.com", False),
+        ("ana@my_host.example", False),
+        ("ana@sso.invalid", False),
+        (f"{'a' * 65}@example.com", False),
+    ],
+)
+def test_what_a_mail_can_be_sent_to(address, mailable):
+    assert may_be_mailed(address) is mailable

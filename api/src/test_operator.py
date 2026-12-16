@@ -252,6 +252,9 @@ def planted(mongo, operator_client):
     held = {"_id": f"hash-{SENTINEL}", "user_id": user_id, "grant_id": SENTINEL}
     mongo.oauth_tokens.insert_one({**held, "kind": "refresh"})
     mongo.oauth_codes.insert_one({**held, "client_id": SENTINEL, "name": SENTINEL})
+    # A code sent by mail, and where it went.
+    sent = {"user_id": user_id, "address": f"{SENTINEL}@example.test", "typed": SENTINEL}
+    mongo.email_codes.insert_one({"_id": f"ticket-{SENTINEL}", **sent})
     # What an assistant changed is the person's to read, and nobody else's.
     mongo.assistant_changes.insert_one(
         {

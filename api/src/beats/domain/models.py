@@ -597,6 +597,31 @@ class PairingCode(BaseModel):
     expires_at: datetime = Field(default_factory=lambda: datetime.now(UTC) + timedelta(minutes=5))
 
 
+class EmailCode(TzNormalizedModel):
+    """A code mailed to an address, until it is typed back (`auth/email_codes.py`).
+
+    Found by the ticket the browser holds, of which `ticket_hash` is the SHA-256,
+    and only by whom it was sent for: nobody yet, for a sign-up, else the account
+    and the sign-in that asked. `code` is an HMAC, since eight digits under a plain
+    hash are read back in a second."""
+
+    ticket_hash: str
+    purpose: Literal["sign_up", "prove"]
+    code: str
+    # In its normal form: where the mail went, and what is proved by it.
+    address: str
+    # For a sign-up, the id its account will have.
+    user_id: str
+    session_id: str | None = None
+    # What the person typed as they signed up.
+    typed: str | None = None
+    display_name: str | None = None
+    tries_left: int
+    expires_at: datetime
+    # A sign-up's code, once right: its row stays for the passkey that follows.
+    proved_at: datetime | None = None
+
+
 class WayInAct(BaseModel):
     """What a person asks of one of the ways into their account."""
 
