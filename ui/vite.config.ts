@@ -101,6 +101,10 @@ export default defineConfig(() => ({
 				skipWaiting: true,
 				clientsClaim: true,
 				globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+				// The privacy policy is asked for each time: a copy kept on the device would
+				// be last release's, and without the second line the app would open instead.
+				globIgnores: ["privacy.html"],
+				navigateFallbackDenylist: [/^\/privacy\.html$/],
 				// Deletes the `api-cache` an older worker left on the device (see below).
 				importScripts: ["sw-retired-caches.js"],
 				// No rule here matches the API, on purpose, so the worker never sees an

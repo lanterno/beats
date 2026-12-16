@@ -1,9 +1,9 @@
 name: Brand
 on:
   push:
-    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
+    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, PRIVACY.md, scripts/gen_privacy.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
   pull_request:
-    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
+    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, PRIVACY.md, scripts/gen_privacy.py, api/**, ui/**, companion/**, .github/workflows/brand.yml]
 
 # Read the code, nothing more; a job that needs a write asks for it itself.
 permissions:
@@ -27,3 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/gen_pete.py --check
+
+  # lifepete.com's own privacy page is rendered from PRIVACY.md.
+  privacy-is-current:
+    name: Privacy page is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run scripts/gen_privacy.py --check

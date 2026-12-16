@@ -954,7 +954,7 @@ function FooterNew() {
 				<FooterCol
 					title="Legal"
 					links={[
-						{ label: "Privacy", href: `${GITHUB_URL}/blob/main/PRIVACY.md` },
+						{ label: "Privacy", href: "/privacy.html" },
 						{ label: "Data handling", href: `${GITHUB_URL}/blob/main/DATA.md` },
 						{ label: "Security", href: `${GITHUB_URL}/blob/main/SECURITY.md` },
 						{ label: "Contact", href: "mailto:ahmed.elghareeb@proton.me" },
