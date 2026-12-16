@@ -17,6 +17,7 @@ from beats.auth.session import SessionManager
 from beats.auth.storage import MongoCredentialStorage
 from beats.auth.webauthn import WebAuthnManager
 from beats.domain.accounts import suspension_detail
+from beats.domain.addresses import may_be_an_address
 from beats.domain.models import User
 from beats.infrastructure.database import Database
 from beats.infrastructure.repositories import (
@@ -196,6 +197,11 @@ async def register_start(
     await platform_controls.refuse_if_signups_closed(
         Database.get_db(), signup_networks.key_for(visitor)
     )
+    if not may_be_an_address(body.email):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "EMAIL_INVALID", "message": "That doesn't look like an email address."},
+        )
     user = await user_repo.get_by_email(body.email)
     if user is not None and not await _was_abandoned(user, webauthn):
         raise _email_taken()

@@ -70,6 +70,22 @@ class TestSigningUp:
         assert back.status_code == 200, back.text
         assert _subject(client, back.json()["token"]) == "ana@passkeys.test"
 
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            "ana",
+            "ana@gmail",
+            "ana@passkeys.test, ben@passkeys.test",
+            "Ana <ana@passkeys.test>",
+            "ana@passkeys..test",
+            "idp-0f3a@sso.INVALID",
+            "a" * 250 + "@passkeys.test",
+        ],
+    )
+    def test_takes_an_address(self, client, typed):
+        refused = _start(client, typed)
+        assert (refused.status_code, refused.json()["code"]) == (422, "EMAIL_INVALID")
+
     def test_an_account_a_provider_made_is_not_handed_over(self, client, mongo):
         """It has no passkey, which is not the same as no owner."""
         _account(mongo, identities=[IDENTITY])

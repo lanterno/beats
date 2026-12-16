@@ -24,6 +24,8 @@ import logging
 import secrets
 from collections.abc import Awaitable, Callable
 
+from pymongo.errors import DuplicateKeyError
+
 from beats.auth.oidc import OIDCIdentity
 from beats.brand import APP_NAME
 from beats.domain.models import LinkedIdentity, User
@@ -114,17 +116,38 @@ class SSOAccountService:
                 "then link it from Settings."
             )
 
-        user = User(
-            email=sso_email_for(identity),
-            display_name=identity.name,
-            identities=[_linked(identity)],
-            sso_provisioned=True,
+        # Two things can stand in the way. Another first sign-in, sent at the
+        # same moment, made the account: this is it. Or the address is still on
+        # the account this identity made once and was unlinked from since. It
+        # must not open that one again, so it gets an account of its own, as any
+        # identity nobody has linked does.
+        address = sso_email_for(identity)
+        for email in (address, f"{secrets.token_hex(4)}-{address}"):
+            try:
+                created = await self._create(identity, email)
+            except DuplicateKeyError:
+                made = await self._users.get_by_identity(identity.issuer, identity.subject)
+                if made is not None:
+                    return made, False
+            else:
+                logger.info(
+                    "Created account %s for %s identity %s",
+                    created.id,
+                    identity.provider,
+                    identity.subject,
+                )
+                return created, True
+        raise SSOAccountError("No account could be made for this identity.")
+
+    async def _create(self, identity: OIDCIdentity, address: str) -> User:
+        return await self._users.create(
+            User(
+                email=address,
+                display_name=identity.name,
+                identities=[_linked(identity)],
+                sso_provisioned=True,
+            )
         )
-        created = await self._users.create(user)
-        logger.info(
-            "Created account %s for %s identity %s", created.id, identity.provider, identity.subject
-        )
-        return created, True
 
     # Warm arrival: link an identity to the account already signed in
 
@@ -150,7 +173,14 @@ class SSOAccountService:
             return await self._refresh_claims(user, identity)
 
         linked = _linked(identity)
-        if not await self._users.add_identity(user_id, linked):
+        try:
+            added = await self._users.add_identity(user_id, linked)
+        except DuplicateKeyError as e:
+            # Since it was looked for above.
+            raise SSOAlreadyLinked(
+                f"That identity is already linked to another {APP_NAME} account."
+            ) from e
+        if not added:
             raise SSOProviderLinked("Another identity at that provider was just linked.")
         user.identities.append(linked)
         logger.info("Linked %s identity %s to %s", identity.provider, identity.subject, user_id)

@@ -473,6 +473,14 @@ class TestSSOAPI:
         assert again.status_code == 200
         assert again.json()["created"] is False
 
+    def test_an_identity_taken_off_the_account_it_made_gets_another(self, client, mongo):
+        assert self._round_trip(client, self.open_idp).json()["created"] is True
+        mongo.users.update_one({"sso_provisioned": True}, {"$set": {"identities": []}})
+        again = self._round_trip(client, self.open_idp)
+        assert again.status_code == 200, again.text
+        assert again.json()["created"] is True
+        assert mongo.users.count_documents({"sso_provisioned": True}) == 2
+
     def test_a_closed_provider_does_not_create_accounts(self, client):
         resp = self._round_trip(client, self.closed_idp)
         assert resp.status_code == 403

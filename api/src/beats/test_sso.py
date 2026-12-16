@@ -11,6 +11,7 @@ from collections.abc import Collection
 
 import httpx
 import pytest
+from pymongo.errors import DuplicateKeyError
 
 from beats.auth.oidc import OIDCIdentity, OIDCRejected, OIDCUnavailable, new_pkce_pair
 from beats.auth.sso_accounts import (
@@ -292,7 +293,10 @@ class FakeUserRepo:
 
     async def create(self, user: User) -> User:
         if await self.get_by_email(user.email):
-            raise ValueError("duplicate email")
+            raise DuplicateKeyError("email")
+        for i in user.identities:
+            if await self.get_by_identity(i.issuer, i.subject):
+                raise DuplicateKeyError("identity")
         return self._insert(user)
 
     async def delete_unused(self, user_id: str) -> None:
@@ -381,6 +385,30 @@ class TestSignIn:
         assert user.email.endswith("@sso.invalid")
         assert user.display_name == "Ada"
         assert [(i.provider, i.subject) for i in user.identities] == [("test", "sub-1")]
+
+    async def test_two_first_sign_ins_at_once_are_one_account(self):
+        class Crossed(FakeUserRepo):
+            """The other request's account is there by the time this one writes."""
+
+            looked = False
+
+            async def get_by_identity(self, issuer: str, subject: str) -> User | None:
+                if not self.looked:
+                    self.looked = True
+                    return None
+                return await super().get_by_identity(issuer, subject)
+
+        theirs = User(email=sso_email_for(identity()), identities=[linked()])
+        user, created = await SSOAccountService(Crossed([theirs])).sign_in(
+            identity(), allow_signup=True
+        )
+        assert (user.id, created) == ("u1", False)
+
+    async def test_one_unlinked_from_the_account_it_made_does_not_open_it_again(self):
+        repo = FakeUserRepo([User(email=sso_email_for(identity()), sso_provisioned=True)])
+        user, created = await SSOAccountService(repo).sign_in(identity(), allow_signup=True)
+        assert (user.id, created) == ("u2", True)
+        assert user.email.endswith("@sso.invalid")
 
     async def test_the_address_is_per_issuer_and_subject(self):
         a = sso_email_for(identity("one"))
