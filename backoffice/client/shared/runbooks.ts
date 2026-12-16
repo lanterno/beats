@@ -208,12 +208,12 @@ export const RUNBOOKS: Runbook[] = [
 		title: "Mail is failing",
 		reviewed_on: "2026-12-16",
 		about:
-			"The mail server did not take a mail from the API, which tried once. Codes for signing up and for confirming an address go by mail, and a removal that waits seven days begins only once its mail is taken.",
+			"The mail server did not take a mail from the API, which tried once. Codes for signing up, for signing in by email and for confirming an address go by mail, and a removal that waits seven days begins only once its mail is taken.",
 		steps: [
 			"The MAIL_FAILED lines in the API's log say what each was for, how it failed and the server's code; never to whom. Those are in Cloudflare's Email Sending page.",
 			"SMTPAuthenticationError is the token: add a new version of beats-mail-smtp-url, then force a new revision as terraform/README.md says (The API's Secrets). Running the last build again makes none. A timeout, or a code starting with 4, is the server's, and passes by itself or is on its status page.",
 			"SMTPRecipientsRefused is the Cloudflare account, when it may write only to addresses it has verified: look at its plan. One SMTPDataError with a code starting with 5, among mails that went, is one dead mailbox on Cloudflare's suppression list. Its page can clear it, and nothing else is wrong.",
-			"If it will not be back today, set mail_from to empty in the tfvars and deploy: people sign up without a code again, and addresses already proved stay proved.",
+			"If it will not be back today, set mail_from to empty in the tfvars and deploy: people sign up without a code again, and addresses already proved stay proved. Where signing in by email is on, this shuts out everybody whose only way in is email. People shows how many.",
 		],
 	},
 	{
@@ -221,11 +221,11 @@ export const RUNBOOKS: Runbook[] = [
 		title: "The day's mail is running out",
 		reviewed_on: "2026-12-16",
 		about:
-			"Half of the day's codes were sent, or all of them, or all of the day's notices of account changes. It starts again at midnight UTC. With the codes spent nobody can sign up by then; with the notices spent nobody is told of a change, and no removal that waits can begin.",
+			"Half of the day's codes were sent, or all of them, or all of the day's notices of account changes. It starts again at midnight UTC. With the codes spent nobody can sign up or sign in by email by then; with the notices spent nobody is told of a change, and no removal that waits can begin.",
 		steps: [
-			"The line in the API's log says which: MAIL_HALF_SPENT, MAIL_SPENT or NOTICES_SPENT.",
-			"For the codes, see in the request log whether they were asked for at /api/auth/register/start, by people signing up, or at /api/account/addresses/code, by accounts confirming an address.",
-			"Many sign-ups started and few finished, which are the ones Trust and safety counts, is a flood, and from several networks, since one gets 30 codes a day: pause sign-ups from Access and controls until it stops. That stops no code of an account's own.",
+			"The line in the API's log says which: MAIL_HALF_SPENT, MAIL_SPENT, CONFIRMS_SPENT or NOTICES_SPENT. CONFIRMS_SPENT is the codes by which signed-in people confirm that it is them, which are counted apart.",
+			"For the codes, see in the request log whether they were asked for at /api/auth/register/start, by people signing up, at /api/auth/email/start, by people signing in by email, or at /api/account/addresses/code, by accounts confirming an address.",
+			"Many sign-ups started and few finished, which are the ones Trust and safety counts, is a flood, and from several networks, since one gets 30 codes a day: pause sign-ups from Access and controls until it stops. That stops no code of an account's own, and none asked for at /api/auth/email/start: where those are the flood, setting email_sign_in_enabled to false in the tfvars stops them, and shuts out everybody whose only way in is email. People shows how many.",
 			"Anything else is growth: raise the ceiling in api/src/beats/auth/email_codes.py, under what Cloudflare takes in a day.",
 			"NOTICES_SPENT has nothing to do with sign-ups: it is a few accounts changing what opens them back and forth, each told of 20 changes a day. The ceiling is in api/src/beats/api/notices.py.",
 		],

@@ -5,7 +5,7 @@
  * as a busy week), the figures the page opens on, and how the rows sort.
  */
 
-import type { AccountRow, HoursBucket, HoursUnit } from "@/shared/api/schema";
+import type { AccountRow, HoursBucket, HoursUnit, OnlyDoor } from "@/shared/api/schema";
 
 /** The spans a reader can pick per unit, in buckets; the first is the
  * page's default. Each is within the API's bound for the unit
@@ -107,4 +107,10 @@ export function sortRows(rows: ReadonlyArray<AccountRow>, key: SortKey): Account
 export function peopleHeadline(total: number, seenLast30d: number): string {
 	if (total === 0) return "Nobody has an account yet.";
 	return `${total} ${total === 1 ? "person has" : "people have"} an account, and ${seenLast30d} ${seenLast30d === 1 ? "was" : "were"} here in the last 30 days.`;
+}
+
+/** What a door is called on People, where it is the only one an account has. */
+export function doorName({ kind, provider }: Pick<OnlyDoor, "kind" | "provider">): string {
+	if (kind === "passkey") return "Passkeys";
+	return kind === "address" ? "Codes by email" : `Single sign-on: ${provider}`;
 }

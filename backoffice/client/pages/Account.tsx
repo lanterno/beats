@@ -268,6 +268,7 @@ export function Account() {
 								items={[
 									["Integrations", data.integrations?.join(", ") || "None"],
 									["Passkeys", whole(data.passkeys)],
+									["Addresses that sign in", whole(data.email_sign_ins)],
 									["Assistants", whole((data.assistant_tokens ?? []).length)],
 									["Single sign-on", data.sso_providers?.join(", ") || "None"],
 									["Signed out everywhere", dayOf(data.sessions_valid_after)],

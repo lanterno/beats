@@ -206,6 +206,11 @@
             "title": "Email",
             "type": "string"
           },
+          "email_sign_ins": {
+            "default": 0,
+            "title": "Email Sign Ins",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -509,11 +514,18 @@
         "type": "object"
       },
       "AccountsReport": {
-        "description": "Every account, newest first, under the counts the page opens on.\n`total` is every account there is; `rows` is at most the limit asked\nfor, so the page can say when it shows fewer.",
+        "description": "Every account, newest first, under the counts the page opens on.\n`total` is every account there is; `rows` is at most the limit asked\nfor, so the page can say when it shows fewer. Which account has which\nonly door is in no row.",
         "properties": {
           "created_last_30d": {
             "title": "Created Last 30D",
             "type": "integer"
+          },
+          "only_door": {
+            "items": {
+              "$ref": "#/components/schemas/OnlyDoor"
+            },
+            "title": "Only Door",
+            "type": "array"
           },
           "rows": {
             "items": {
@@ -545,6 +557,7 @@
           "seen_last_7d",
           "seen_last_30d",
           "suspended",
+          "only_door",
           "rows"
         ],
         "title": "AccountsReport",
@@ -1988,6 +2001,42 @@
         "description": "A command whose subject is fixed and that takes nothing else.",
         "properties": {},
         "title": "NoArgs",
+        "type": "object"
+      },
+      "OnlyDoor": {
+        "description": "How many accounts open through this and nothing else: whom switching it off would\nshut out. Two passkeys are one door, and two providers are two.",
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "passkey",
+              "provider",
+              "address"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "required": [
+          "kind",
+          "provider",
+          "accounts"
+        ],
+        "title": "OnlyDoor",
         "type": "object"
       },
       "OperatorMe": {

@@ -665,6 +665,11 @@ export interface components {
             devices?: components["schemas"]["DeviceSummary"][];
             /** Email */
             email: string;
+            /**
+             * Email Sign Ins
+             * @default 0
+             */
+            email_sign_ins: number;
             /** Id */
             id: string;
             /** Integrations */
@@ -784,11 +789,14 @@ export interface components {
          * AccountsReport
          * @description Every account, newest first, under the counts the page opens on.
          *     `total` is every account there is; `rows` is at most the limit asked
-         *     for, so the page can say when it shows fewer.
+         *     for, so the page can say when it shows fewer. Which account has which
+         *     only door is in no row.
          */
         AccountsReport: {
             /** Created Last 30D */
             created_last_30d: number;
+            /** Only Door */
+            only_door: components["schemas"]["OnlyDoor"][];
             /** Rows */
             rows: components["schemas"]["AccountRow"][];
             /** Seen Last 30D */
@@ -1321,6 +1329,22 @@ export interface components {
          * @description A command whose subject is fixed and that takes nothing else.
          */
         NoArgs: Record<string, never>;
+        /**
+         * OnlyDoor
+         * @description How many accounts open through this and nothing else: whom switching it off would
+         *     shut out. Two passkeys are one door, and two providers are two.
+         */
+        OnlyDoor: {
+            /** Accounts */
+            accounts: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "passkey" | "provider" | "address";
+            /** Provider */
+            provider: string | null;
+        };
         /** OperatorMe */
         OperatorMe: {
             /** Email */

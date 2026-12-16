@@ -46,6 +46,7 @@ export type PublicStatus = components["schemas"]["PublicStatus"];
 export type Deployment = components["schemas"]["Deployment"];
 /** Every account with its dates and counts, under the People page's totals. */
 export type AccountsReport = components["schemas"]["AccountsReport"];
+export type OnlyDoor = components["schemas"]["OnlyDoor"];
 export type AccountRow = components["schemas"]["AccountRow"];
 /** Hours logged all told and in UTC buckets of a day, a week or a month. */
 export type HoursReport = components["schemas"]["HoursReport"];

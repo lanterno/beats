@@ -17,7 +17,7 @@ import { Link } from "react-router";
 import { get } from "@/shared/api/client";
 import type { AccountsReport } from "@/shared/api/schema";
 import { dayOf, whole } from "@/shared/lib/format";
-import { peopleHeadline, type SortKey, sortRows } from "@/shared/lib/usage";
+import { doorName, peopleHeadline, type SortKey, sortRows } from "@/shared/lib/usage";
 import { Chip, day, Empty, Failed, figure, Loading, Page, Panel, Table } from "@/shared/ui";
 
 const SORTS: ReadonlyArray<{ id: SortKey; label: string }> = [
@@ -106,6 +106,16 @@ export function People() {
 						{whole(data.suspended)} of them {data.suspended === 1 ? "is" : "are"} suspended.
 					</p>
 				) : null}
+			</Panel>
+			<Panel
+				title="Accounts with only one way in"
+				note="Whom switching that door off would shut out. Somebody with two ways in is not counted."
+			>
+				<Table
+					head={["The only way in", figure("Accounts")]}
+					rows={data.only_door.map((door) => [doorName(door), whole(door.accounts)])}
+					empty={<Empty title="No account has only one way in." />}
+				/>
 			</Panel>
 		</Page>
 	);
