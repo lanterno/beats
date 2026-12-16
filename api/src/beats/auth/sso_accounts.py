@@ -20,29 +20,19 @@ about "same person". An identity reaches an existing account only by being
 linked from inside it.
 """
 
-import hashlib
 import logging
-import secrets
 
 from pymongo.errors import DuplicateKeyError
 
 from beats.auth.oidc import OIDCIdentity
 from beats.brand import APP_NAME
+from beats.domain.addresses import invented_address
 from beats.domain.models import LinkedIdentity, User
 from beats.domain.ways_in import WaysInReader
 from beats.infrastructure.repositories import UserRepository
 from beats.platform_controls import SignupsPaused
 
 logger = logging.getLogger(__name__)
-
-# Namespace for the addresses of accounts a provider created.
-#
-# `users.email` is unique-indexed and reachable from public signup, so an
-# invented address in a namespace someone could register is both a future
-# collision and a squatting vector: register it first and you inherit the
-# account the sign-in would have created. `.invalid` is reserved by RFC 2606
-# so it can never resolve or be registered.
-SSO_EMAIL_DOMAIN = "sso.invalid"
 
 
 class SSOAccountError(Exception):
@@ -59,18 +49,6 @@ class SSOAlreadyLinked(SSOAccountError):
 
 class SSOProviderLinked(SSOAccountError):
     """This account already has a different identity at the same provider."""
-
-
-def sso_email_for(identity: OIDCIdentity) -> str:
-    """A deterministic, non-registerable address for an account a provider created.
-
-    Hashed from the issuer and subject together, since a `sub` is only unique
-    within its issuer. The same identity always lands on the same address,
-    which keeps a re-provision after a database restore from duplicating the
-    user.
-    """
-    digest = hashlib.sha256(f"{identity.issuer}\n{identity.subject}".encode()).hexdigest()[:24]
-    return f"{identity.provider}-{digest}@{SSO_EMAIL_DOMAIN}"
 
 
 class SSOAccountService:
@@ -110,38 +88,28 @@ class SSOAccountService:
                 "then link it from Settings."
             )
 
-        # Two things can stand in the way. Another first sign-in, sent at the
-        # same moment, made the account: this is it. Or the address is still on
-        # the account this identity made once and was unlinked from since. It
-        # must not open that one again, so it gets an account of its own, as any
-        # identity nobody has linked does.
-        address = sso_email_for(identity)
-        for email in (address, f"{secrets.token_hex(4)}-{address}"):
-            try:
-                created = await self._create(identity, email)
-            except DuplicateKeyError:
-                made = await self._users.get_by_identity(identity.issuer, identity.subject)
-                if made is not None:
-                    return made, False
-            else:
-                logger.info(
-                    "Created account %s for %s identity %s",
-                    created.id,
-                    identity.provider,
-                    identity.subject,
+        try:
+            created = await self._users.create(
+                User(
+                    email=invented_address(),
+                    display_name=identity.name,
+                    identities=[_linked(identity)],
+                    sso_provisioned=True,
                 )
-                return created, True
-        raise SSOAccountError("No account could be made for this identity.")
-
-    async def _create(self, identity: OIDCIdentity, address: str) -> User:
-        return await self._users.create(
-            User(
-                email=address,
-                display_name=identity.name,
-                identities=[_linked(identity)],
-                sso_provisioned=True,
             )
+        except DuplicateKeyError as e:
+            # Another first sign-in, sent at the same moment, made the account.
+            made = await self._users.get_by_identity(identity.issuer, identity.subject)
+            if made is None:
+                raise SSOAccountError("No account could be made for this identity.") from e
+            return made, False
+        logger.info(
+            "Created account %s for %s identity %s",
+            created.id,
+            identity.provider,
+            identity.subject,
         )
+        return created, True
 
     # Warm arrival: link an identity to the account already signed in
 

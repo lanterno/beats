@@ -76,6 +76,7 @@ from beats.infrastructure.migrations import (
     mark_connected_assignments,
     mark_entered_adjustments,
     migrate_project_kinds,
+    unname_invented_addresses,
 )
 from beats.infrastructure.plan_migration import move_sunday_plans_to_monday
 from beats.infrastructure.repositories import (
@@ -222,6 +223,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # An assistant token made before lifetimes never expired; it gets the
     # default one, counted from the day it was made.
     await date_mcp_tokens(Database.get_db())
+    # The address invented for an account a provider made named the provider.
+    await unname_invented_addresses(Database.get_db())
     await ensure_mutation_log_indexes()
     # The MCP server's transport (docs/mcp.md), for as long as the app runs.
     async with mcp_sessions(app):

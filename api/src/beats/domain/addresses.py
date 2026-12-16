@@ -7,6 +7,7 @@ whose an account is.
 """
 
 import re
+import secrets
 import unicodedata
 from contextlib import suppress
 
@@ -16,6 +17,10 @@ from beats.domain.ports import UserDirectory
 
 # RFC 5321's limit on what can be written to.
 MAX_ADDRESS_LENGTH = 254
+
+# Where the address of an account a provider made is invented: reserved by RFC
+# 2606, so it can never be anybody's, and no mail can reach it.
+INVENTED_DOMAIN = "sso.invalid"
 
 _SHAPE = re.compile(r"[^\s@]+@[^\s@.]+(\.[^\s@.]+)+")
 
@@ -43,13 +48,22 @@ def normal_form(address: str) -> str:
 
 def may_be_an_address(address: str) -> bool:
     """Whether a person may give it as theirs: something@a.domain, and not in
-    `.invalid`, where nobody has one and where the accounts a provider makes get
-    the address the column needs (`auth/sso_accounts.py`)."""
+    `.invalid`, where nobody has one and some are invented (`invented_address`)."""
     return (
         len(address) <= MAX_ADDRESS_LENGTH
         and _SHAPE.fullmatch(address) is not None
         and not normal_form(address).endswith(".invalid")
     )
+
+
+def invented_address() -> str:
+    """An address for an account a provider made, which says nothing of it.
+
+    An organisation the account joins is shown its address, and is not to learn
+    which provider opened it: so no provider's name, and nothing made from the
+    identity, which an organisation that runs the provider could make again.
+    """
+    return f"{secrets.token_hex(12)}@{INVENTED_DOMAIN}"
 
 
 async def invited_at(user_id: str, users: UserDirectory) -> set[str]:

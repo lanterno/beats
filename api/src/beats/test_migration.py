@@ -27,6 +27,7 @@ from beats.infrastructure.migrations import (
     date_pairing_codes,
     drop_erased_invitees_invites,
     migrate_project_kinds,
+    unname_invented_addresses,
 )
 from beats.infrastructure.project_repositories import MongoProjectRepository
 from beats.infrastructure.repositories import MongoUserRepository
@@ -741,6 +742,30 @@ class TestDateMcpTokens:
         assert stamped == (made + timedelta(days=90)).replace(tzinfo=None)
         assert mongo.mcp_tokens.find_one({"_id": new})["expires_at"] == chosen.replace(tzinfo=None)
         assert await date_mcp_tokens(db) == 0
+
+
+class TestUnnameInventedAddresses:
+    """The address invented for an account a provider made named the provider."""
+
+    async def test_only_those_and_once(self, db, mongo):
+        digest = "0123456789abcdef01234567"
+        named = [
+            f"my-idp-{digest}@sso.invalid",
+            f"1a2b3c4d-my-idp-{digest}@sso.invalid",
+            "z6Mkidp@sso.home.space.invalid",
+        ]
+        kept = ["ana@example.test", f"{digest}@sso.invalid"]
+        made = mongo.users.insert_many(
+            [{"email": email, "sso_provisioned": True} for email in (*named, *kept)]
+        ).inserted_ids
+        try:
+            assert await unname_invented_addresses(db) == 3
+            now = [mongo.users.find_one({"_id": one})["email"] for one in made]
+            assert now[3:] == kept
+            assert all("idp" not in email and digest not in email for email in now[:3])
+            assert await unname_invented_addresses(db) == 0
+        finally:
+            mongo.users.delete_many({"_id": {"$in": made}})
 
 
 class TestUserIndexes:

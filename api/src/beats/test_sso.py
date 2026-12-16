@@ -6,6 +6,7 @@ in-memory fake. The checks on the ID token are the security boundary of the
 whole feature, so each one has a test that fails it on purpose.
 """
 
+import re
 import time
 
 import httpx
@@ -18,7 +19,6 @@ from beats.auth.sso_accounts import (
     SSOAlreadyLinked,
     SSOProviderLinked,
     SSOSignupClosed,
-    sso_email_for,
 )
 from beats.domain.models import LinkedIdentity, User
 from beats.domain.ways_in import WayIn
@@ -372,7 +372,8 @@ class TestSignIn:
         user, created = await accounts(repo).sign_in(identity(), allow_signup=True)
         assert created
         assert user.sso_provisioned
-        assert user.email.endswith("@sso.invalid")
+        # An organisation is shown it, and reads no provider off it.
+        assert re.fullmatch(r"[0-9a-f]{24}@sso\.invalid", user.email)
         assert user.display_name == "Ada"
         assert [(i.provider, i.subject) for i in user.identities] == [("test", "sub-1")]
 
@@ -388,22 +389,14 @@ class TestSignIn:
                     return None
                 return await super().get_by_identity(issuer, subject)
 
-        theirs = User(email=sso_email_for(identity()), identities=[linked()])
+        theirs = User(email="a1@sso.invalid", identities=[linked()])
         user, created = await accounts(Crossed([theirs])).sign_in(identity(), allow_signup=True)
         assert (user.id, created) == ("u1", False)
 
     async def test_one_unlinked_from_the_account_it_made_does_not_open_it_again(self):
-        repo = FakeUserRepo([User(email=sso_email_for(identity()), sso_provisioned=True)])
+        repo = FakeUserRepo([User(email="a1@sso.invalid", sso_provisioned=True)])
         user, created = await accounts(repo).sign_in(identity(), allow_signup=True)
         assert (user.id, created) == ("u2", True)
-        assert user.email.endswith("@sso.invalid")
-
-    async def test_the_address_is_per_issuer_and_subject(self):
-        a = sso_email_for(identity("one"))
-        assert a == sso_email_for(identity("one"))
-        assert a != sso_email_for(identity("two"))
-        other_issuer = OIDCIdentity("test", "https://other.test", "one", None, None)
-        assert a != sso_email_for(other_issuer)
 
     async def test_signing_in_refreshes_what_the_provider_owns(self):
         repo = FakeUserRepo()

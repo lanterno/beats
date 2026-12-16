@@ -15,8 +15,9 @@ connect made before that field existed, so rule 4 holds for them too (#404).
 dates, so their TTL index can remove them. `mark_entered_adjustments` gives
 every balance adjustment written before `entered_by` existed one, read out of
 the audit log. `date_mcp_tokens` gives every assistant token made before
-lifetimes existed the default one. The reasoning for each is on its function, at the end of the
-module.
+lifetimes existed the default one. `unname_invented_addresses` takes the
+provider's name out of the addresses invented for the accounts one made. The
+reasoning for each is on its function, at the end of the module.
 
 The first pass, `migrate_project_kinds`:
 
@@ -100,6 +101,7 @@ not overwritten.
 """
 
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -108,6 +110,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
+from beats.domain.addresses import INVENTED_DOMAIN, invented_address
 from beats.domain.models import (
     MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     Contract,
@@ -739,3 +742,30 @@ async def date_mcp_tokens(db: AsyncDatabase) -> int:
     if stamped:
         logger.info("assistant tokens: %d given the default lifetime", stamped)
     return stamped
+
+
+async def unname_invented_addresses(db: AsyncDatabase) -> int:
+    """Give every account a provider made an address that doesn't say which.
+
+    The address was `<provider>-<hash of the identity>@sso.invalid`, and until
+    2026-10-15 the identity itself under the one provider's own name. An
+    organisation the account joins is shown it. It is now random
+    (`domain/addresses.py`). A membership already made keeps the copy it has.
+
+    Idempotent: the new ones match neither, so nothing that matches is left.
+    """
+    named = {
+        "sso_provisioned": True,
+        "email": {
+            "$regex": rf"(-[0-9a-f]{{24}}@{re.escape(INVENTED_DOMAIN)}|@sso\.home\.space\.invalid)$"
+        },
+    }
+    changed = 0
+    async for doc in db.users.find(named, projection={"email": 1}):
+        result = await db.users.update_one(
+            {"_id": doc["_id"], "email": doc["email"]}, {"$set": {"email": invented_address()}}
+        )
+        changed += result.modified_count
+    if changed:
+        logger.info("invented addresses: %d no longer name a provider", changed)
+    return changed
