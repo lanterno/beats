@@ -357,6 +357,45 @@ resource "google_monitoring_alert_policy" "mail_failures" {
   }
 }
 
+# One is enough: no code of that person's works until somebody acts, and only a
+# lost or mistaken key makes it happen.
+resource "google_monitoring_alert_policy" "second_factor_unreadable" {
+  display_name          = "${var.api_service_name}: an authenticator app can't be read"
+  project               = var.project_id
+  combiner              = "OR"
+  severity              = "ERROR"
+  notification_channels = local.alert_channels
+
+  conditions {
+    display_name = "A code that no key could check in 15 minutes"
+
+    condition_threshold {
+      filter = join(" AND ", [
+        "resource.type=\"cloud_run_revision\"",
+        "metric.type=\"logging.googleapis.com/user/${google_logging_metric.second_factor_unreadable.name}\"",
+      ])
+
+      aggregations {
+        alignment_period     = "900s"
+        per_series_aligner   = "ALIGN_DELTA"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+
+      comparison              = "COMPARISON_GT"
+      threshold_value         = 0
+      duration                = "60s"
+      evaluation_missing_data = "EVALUATION_MISSING_DATA_INACTIVE"
+    }
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = <<-EOT
+      Somebody typed a code from their authenticator app and ${var.api_service_name} could not open the app's secret, so the code was refused. Nobody gets in by this; they are kept out, and a recovery code or a passkey still signs them in. Either second_factor_enabled went back to false, or the latest version of beats-second-factor-key doesn't have the key the secret was encrypted under. Add a version that does, after a comma if there is a newer one, and make a new revision (terraform/README.md, "Authenticator apps").
+    EOT
+  }
+}
+
 # Half of the day's codes, once; then each code or notice refused over its
 # ceiling. The half is early enough to look before anybody is refused.
 resource "google_monitoring_alert_policy" "mail_ceiling" {

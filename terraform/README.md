@@ -297,6 +297,7 @@ would have done then.
 | Public-route failures | more than 20 401s, 403s, 404s or 429s on one public route in ten minutes |
 | Rejections | more than 200 401s, 403s and 429s under `/api/` in ten minutes |
 | Mail is failing | the mail server did not take a mail, be it one dead mailbox |
+| An authenticator app can't be read | a code was typed and no key opens the app's secret |
 | The day's mail is running out | half of the day's codes are sent, or a code or a notice was refused over its ceiling |
 
 The latency target is 2 s, but the API is over that in about 13% of ten-minute
