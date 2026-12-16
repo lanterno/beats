@@ -435,3 +435,42 @@ resource "google_monitoring_alert_policy" "mail_ceiling" {
     EOT
   }
 }
+
+# One is enough: nobody gets in through that provider until somebody acts.
+resource "google_monitoring_alert_policy" "sso_client_refused" {
+  display_name          = "${var.api_service_name}: a sign-in provider refuses us"
+  project               = var.project_id
+  combiner              = "OR"
+  severity              = "ERROR"
+  notification_channels = local.alert_channels
+
+  conditions {
+    display_name = "A sign-in our own client was refused for in 15 minutes"
+
+    condition_threshold {
+      filter = join(" AND ", [
+        "resource.type=\"cloud_run_revision\"",
+        "metric.type=\"logging.googleapis.com/user/${google_logging_metric.sso_client_refused.name}\"",
+      ])
+
+      aggregations {
+        alignment_period     = "900s"
+        per_series_aligner   = "ALIGN_DELTA"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.provider"]
+      }
+
+      comparison              = "COMPARISON_GT"
+      threshold_value         = 0
+      duration                = "60s"
+      evaluation_missing_data = "EVALUATION_MISSING_DATA_INACTIVE"
+    }
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = <<-EOT
+      Somebody came back from the provider that the incident names, and it would not take ${var.api_service_name}'s client id or secret. Nobody can sign in that way until it does, and whoever has no other way in is shut out. Most likely the secret ran out: make another at the provider, put it into the next version of beats-oidc-providers, and make a new revision (terraform/README.md, "Sign-in providers").
+    EOT
+  }
+}
