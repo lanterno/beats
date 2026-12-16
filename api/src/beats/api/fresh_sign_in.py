@@ -1,17 +1,15 @@
 """The routes that hand out a credential outliving the session that asks.
 
-Letting an assistant in, by a token or by signing in, adding a passkey and
-linking a single sign-on identity each leave whoever holds the session with a
-way in that lasts after it: a session borrowed for a few minutes (a script
-injected into the page, a laptop left open) must not leave with one. So each
-takes a fresh sign-in, not only a live session (docs/account-controls.md § Fresh
-sign-in). They have to take the same proof: were adding a passkey easier, a
-stale session would add its own and use it for the fresh sign-in the others ask.
+Letting an assistant in, by a token or by signing in, adding a passkey, linking
+a single sign-on identity and pairing a device each leave whoever holds the
+session with something that lasts after it: a session borrowed for a few minutes
+(a script injected into the page, a laptop left open) must not leave with one. So
+each takes a fresh sign-in, not only a live session (docs/account-controls.md
+§ Fresh sign-in). They have to take the same proof: were adding a passkey easier,
+a stale session would add its own and use it for the fresh sign-in the others ask.
 
-A person with a passkey gets a fresh sign-in without signing out through
-`POST /api/account/reauth/*`; an account that signs in only through its
-provider signs in there again, which issues a fresh `auth_time` like any
-sign-in.
+A person gets a fresh sign-in without signing out through
+`POST /api/account/reauth/*`, with a passkey or a linked identity's provider.
 """
 
 import time

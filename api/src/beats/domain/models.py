@@ -590,6 +590,9 @@ class PairingCode(BaseModel):
     id: str | None = None
     user_id: str
     code_hash: str
+    # When the session that made it signed in: a sign-out everywhere that ends
+    # the session ends its code too. A code without it is a release older.
+    auth_time: int = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     expires_at: datetime = Field(default_factory=lambda: datetime.now(UTC) + timedelta(minutes=5))
 

@@ -5,8 +5,8 @@ calls here, or through a linked identity's provider, which starts here and is
 finished by `POST /api/auth/sso/complete`. The account is the session's, and
 only what is on it already can pass.
 
-Asked for before an assistant is let in, a passkey added or an identity linked
-(`beats/api/fresh_sign_in.py`), it renews the sign-in. Removing a way in and
+Asked for before an assistant is let in, a passkey added, an identity linked or a
+device paired (`beats/api/fresh_sign_in.py`), it renews the sign-in. Removing a way in and
 keeping one that is to go take it there and then, however recent the sign-in is:
 what may be removed depends on which way in signs for it
 (`beats/domain/ways_in.py`), and the session doesn't know how it was signed in to.
@@ -95,8 +95,10 @@ async def reauth_verify(
 ) -> ReauthVerifyResponse:
     """Check the assertion and answer a session token for the same account
     and the same sign-in, signed in now; the token presented is revoked, as a
-    refresh revokes it."""
+    refresh revokes it. Never for a session ended meanwhile, which would come back
+    to life with it."""
     await _confirmed(request, user_id, webauthn, body.credential)
+    await require_live_session(request, user_id)
     return ReauthVerifyResponse(verified=True, token=renewed_session(request, user_id))
 
 

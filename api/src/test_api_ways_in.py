@@ -174,6 +174,18 @@ class TestWaysIn:
         assert self._act(client, "remove", "passkey", other.id, mine).status_code == 401
         assert self.mongo.credentials.count_documents({}) == 2
 
+    def test_nor_does_such_a_session_come_back_by_confirming(self, client):
+        """The token it would be given is signed in now, after the cut."""
+        mine = self._passkey(30)
+        options = client.post("/api/account/reauth/options", headers=self.headers).json()
+        self.mongo.users.update_one(
+            {"_id": ObjectId(self.id)},
+            {"$set": {"sessions_valid_after": datetime.now(UTC) + timedelta(seconds=2)}},
+        )
+        answer = {"credential": mine.sign(options["options"])}
+        ended = client.post("/api/account/reauth/verify", json=answer, headers=self.headers)
+        assert (ended.status_code, ended.json()["code"]) == (401, "INVALID_TOKEN")
+
     def test_a_strangers_session_does_not_use_up_the_persons_attempts(self, client):
         """The person has the week to say no, and must get a word in."""
         mine, strangers = self._passkey(30), self._passkey(1)

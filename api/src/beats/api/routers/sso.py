@@ -290,7 +290,6 @@ async def complete(
 
     if flow.intent == "confirm":
         assert flow.user_id is not None  # checked against the session above
-        await require_live_session(request, flow.user_id)
         theirs = (identity.issuer, identity.subject)
         by = next((w for w in await ways.of(flow.user_id) if w.identity == theirs), None)
         if by is None:
@@ -299,6 +298,7 @@ async def complete(
                 "SSO_NOT_YOURS",
                 f"That {provider.name} account isn't linked to this one. Choose the one that is.",
             )
+        await require_live_session(request, flow.user_id)
         if flow.act is not None:
             done = await carry_out(ways, flow.user_id, flow.act, by)
             return SSOCompleteResponse(intent="confirm", provider=provider.id, done=done)

@@ -12,7 +12,7 @@ How the pieces fit slowapi:
   before any route runs.
 - `session_key` is the one for confirming it's you and for the ways into the
   account, by the sign-in: whoever else got in must not be able to use up the
-  attempts of the person throwing them out.
+  attempts of the person throwing them out. A pairing code counts by it too.
 - Each limit provider takes `key`, so slowapi hands it `account_key(request)`
   and it can read the account's own ceiling — the cached lookup the middleware
   just filled (`auth/account_access.py`), falling back to the global setting.

@@ -4,12 +4,16 @@ Split out of `test_api.py` at the size ceiling (CLAUDE.md § Conventions); the
 harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 """
 
+import asyncio
 import hashlib
+import os
 from datetime import UTC, date, datetime, timedelta
 
-from api_helpers import (
-    _billing_budget_body,
-)
+from bson import ObjectId
+from pymongo import AsyncMongoClient
+
+from api_helpers import _billing_budget_body, signed_in
+from beats.infrastructure.repositories import MongoPairingCodeRepository
 
 
 class TestDevicePairingAPI:
@@ -64,6 +68,34 @@ class TestDevicePairingAPI:
         # Second exchange fails
         resp = client.post("/api/device/pair/exchange", json={"code": code})
         assert resp.status_code == 404
+
+    def test_a_code_takes_a_recent_sign_in(self, client, auth_info):
+        """The device stays paired after the session is signed out."""
+        old = signed_in(auth_info["user_id"], ago=timedelta(minutes=11))
+        resp = client.post("/api/device/pair/code", headers=old)
+        assert (resp.status_code, resp.json()["code"]) == (403, "REAUTH_REQUIRED")
+
+    async def test_a_code_sent_twice_at_once_pairs_one_device(self, client, auth_headers, mongo):
+        code = client.post("/api/device/pair/code", headers=auth_headers).json()["code"]
+        code_hash = hashlib.sha256(code.encode()).hexdigest()
+        db = AsyncMongoClient(os.environ["DB_DSN"])
+        try:
+            codes = MongoPairingCodeRepository(db[os.environ["DB_NAME"]].pairing_codes)
+            taken = await asyncio.gather(*(codes.take(code_hash) for _ in range(5)))
+        finally:
+            await db.close()
+        assert sum(one is not None for one in taken) == 1
+
+    def test_a_code_from_before_a_sign_out_everywhere_pairs_nothing(self, client, auth_info, mongo):
+        mine = signed_in(auth_info["user_id"], ago=timedelta(minutes=1))
+        code = client.post("/api/device/pair/code", headers=mine).json()["code"]
+        user = {"_id": ObjectId(auth_info["user_id"])}
+        mongo.users.update_one(user, {"$set": {"sessions_valid_after": datetime.now(UTC)}})
+        try:
+            resp = client.post("/api/device/pair/exchange", json={"code": code})
+            assert resp.status_code == 404
+        finally:
+            mongo.users.update_one(user, {"$unset": {"sessions_valid_after": ""}})
 
     def test_a_code_is_stored_with_dates_its_ttl_index_expires(self, client, auth_headers, mongo):
         """The TTL index on `expires_at` acts only on BSON dates. Codes were

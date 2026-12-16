@@ -420,8 +420,7 @@ class MongoWeeklyPlanRepository(MongoStore[WeeklyPlan], WeeklyPlanRepository):
 
 class PairingCodeRepository(Protocol):
     async def create(self, code: PairingCode) -> PairingCode: ...
-    async def find_by_hash(self, code_hash: str) -> PairingCode | None: ...
-    async def delete(self, code_id: str) -> bool: ...
+    async def take(self, code_hash: str) -> PairingCode | None: ...
 
 
 class MongoPairingCodeRepository(PairingCodeRepository):
@@ -440,22 +439,15 @@ class MongoPairingCodeRepository(PairingCodeRepository):
         result = await self.collection.insert_one(data)
         return PairingCode(**serialize_from_document({**data, "_id": result.inserted_id}))
 
-    async def find_by_hash(self, code_hash: str) -> PairingCode | None:
+    async def take(self, code_hash: str) -> PairingCode | None:
+        """Find the code and remove it, in one step: two requests with it pair one
+        device."""
         # The TTL monitor runs about once a minute, hence the explicit expiry
         # check. A date, since `$gt` matches only values of its own BSON type.
-        doc = await self.collection.find_one(
-            {
-                "code_hash": code_hash,
-                "expires_at": {"$gt": datetime.now(UTC)},
-            }
+        doc = await self.collection.find_one_and_delete(
+            {"code_hash": code_hash, "expires_at": {"$gt": datetime.now(UTC)}}
         )
-        if not doc:
-            return None
-        return PairingCode(**serialize_from_document(doc))
-
-    async def delete(self, code_id: str) -> bool:
-        result = await self.collection.delete_one({"_id": ObjectId(code_id)})
-        return result.deleted_count > 0
+        return PairingCode(**serialize_from_document(doc)) if doc else None
 
 
 class SSOFlowRepository(Protocol):
