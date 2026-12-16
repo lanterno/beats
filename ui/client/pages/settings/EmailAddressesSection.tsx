@@ -118,7 +118,7 @@ export function EmailAddressesSection() {
 			<Panel padding="p-5" className="space-y-3">
 				<p className={LEAD}>
 					{data.sendsMail &&
-						`${APP_NAME} writes to your confirmed addresses when an address on your account changes. `}
+						`${APP_NAME} writes to your confirmed addresses when what opens your account changes. `}
 					An invitation sent to any of them reaches you. None of them signs anybody in. To remove
 					the main one, make another the main one first.
 				</p>
