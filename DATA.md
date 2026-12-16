@@ -33,6 +33,12 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   `assistants_valid_after` for its assistants); and the
   sign-ins a logout ended in about the last hour (`ended_sessions`: a random
   id per sign-in and when the entry lapses, nothing about the browser)
+- **Addresses taken off your account** (`former_addresses`): your account id, the address,
+  when you had confirmed it if you had, and when it was taken off, or another took its place
+  as the main one. If a stranger did that, I still find your account by the address you write
+  from and, if you had confirmed it, the API still tells it when a way to sign in is to be
+  removed (the three you confirmed first, if there are more). Deleted 30 days after, or with
+  the account
 - **Account limits** (`account_limits`): one document per account, only when
   the operator has overridden something — a coach budget, write ceilings, an
   import ceiling, webhooks off — with when and by whom. Keyed on the account
@@ -369,7 +375,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 
 ## Retention
 
-Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, a connected assistant and what it holds at the end of the lifetime you chose, what an assistant asked you to approve, three days after it asked, and the record of what assistants changed, after 90 days.
+Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, a connected assistant and what it holds at the end of the lifetime you chose, what an assistant asked you to approve, three days after it asked, the record of what assistants changed, after 90 days, and an address taken off your account, after 30 days.
 
 **One bounded exception, for an organisation's working-time record.** An
 organisation keeps the hours on its own projects for a retention period —
@@ -452,8 +458,8 @@ Email <ahmed.elghareeb@proton.me> from the address on your account. I will:
 1. Log the request the day it arrives (*Erasure requests*, above), and check that it
    came from an address on the account. Where two accounts have that address and neither
    has proved it, I ask for the account's id, which Settings → Security shows. An address
-   confirmed in the last seven days is not enough by itself: I write to the account's
-   older ones first
+   confirmed in the last seven days, or taken off the account, is not enough by itself:
+   I write to the account's other ones first
 2. Queue the erasure from the control plane (`account.erase`, docs/backoffice.md § Jobs).
    It runs seven days later. For that week the account is suspended, so whoever opens it
    is refused with the day it will be erased and how to stop it; writing to the same

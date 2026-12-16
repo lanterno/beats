@@ -230,13 +230,17 @@ is, and each prefers the proof:
   it, it counts for that one. Where several do, the person gives the account's id
   as well, which Settings → Security and the suspension message show. None of
   these requires being inside the account, since a suspended person can't be.
-  **An address proved in the last seven days is not enough by itself** (2026-12-16):
-  somebody with a session taken soon after its sign-in can prove one of their own
-  and make it the main one. The account's older addresses are written to first. A
+  **An address proved in the last seven days, or taken off the account, is not
+  enough by itself** (2026-12-16): somebody with a session taken soon after its
+  sign-in can prove one of their own and make it the main one, and one taken off may
+  be a past employer's, or the stranger's that the owner threw out. The account's
+  other addresses are written to first, beginning with the one proved longest ago. A
   deletion is stopped by a mail from any address that gives the account's id, since
-  the person's own may have been taken off. The back office is to show the days
-  before lifepete.com sends mail, and until it does nobody can add an address there
-  ([sign-in.md](../roadmaps/sign-in.md), step 3).
+  the person's own may have been taken off. The back office shows the day each was
+  proved. An address taken off, or a main one only typed that another took the place
+  of, is **kept for 30 days** with its days (`former_addresses`,
+  `infrastructure/addresses.py`), still finds the account there, and is among those
+  written to: it may be the owner's, taken off by a stranger.
 
 ### Changing them
 
@@ -273,13 +277,16 @@ server** (409 `MAIL_FAILED`). The week is for the owner to hear of it, so one th
 nobody was told of would be worth nothing to them. It is the address **proved longest
 ago** that has to take it, and the others are written to after it: whoever asks may
 have proved one of their own. If that one is dead, it can be taken off the account. With no mail server, or no proved
-address, it begins as before, and the app says it on every page. **Nothing else waits
+address, it begins whether or not anybody took a mail, and the app says it on every page. **Nothing else waits
 for mail**: it goes after the act and can't fail it, least of all a removal at once,
 which is how an owner throws somebody out.
 
 An address just added isn't told of itself, since its holder typed the code, and one
 only typed never is: it may be a stranger's. An address taken off is told too, however
-much was told that day: it is the last it hears, and it may be the owner's. **No mail
+much was told that day: it may be the owner's. For the 30 days it is kept it is
+also told if a way in is to go, and of nothing else: the three proved longest ago of
+those taken off, also where the account has no proved address left, and none of them
+has to take it. **No mail
 holds a name that somebody typed**, of a passkey, an assistant or a device, since
 whoever added it chose it and could have LifePete send their words. Nor does it say
 which address was changed: a mailbox at work is not to learn the one at home. After a
@@ -290,7 +297,7 @@ way in goes is said to the minute in UTC, since by some clocks it goes the day b
 An account is told of 20 changes a day, the last saying that it is the last, and 400
 such mails go out a day in all, counted apart from the codes; the log says
 `NOTICES_SPENT` at the first one refused. Past either, no removal that waits can begin
-until the next day. Three or four accounts changing back and forth all day could use up
+until the next day. Two accounts changing back and forth all day could use up
 the 400 and keep the others from being told that day.
 
 ### Codes sent by mail

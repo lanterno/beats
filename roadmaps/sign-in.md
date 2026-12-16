@@ -175,13 +175,9 @@ early, it would let a person delete their only passkey and be locked out.
 
 ### Removing a way in
 
-Built, for passkeys and linked identities. Two things are still to come with the
-mail:
-
-- **An address is removed by the same rule**, and turning off *Let this address
-  sign me in* is a removal.
-- **The seven days start when the mail about them has been accepted**, or with the
-  app's notice, as today, where no mail is sent.
+Built, for passkeys and linked identities. Still to come, with step 6: **an address
+is removed by the same rule**, and turning off *Let this address sign me in* is a
+removal.
 
 ### The second factor
 
@@ -506,22 +502,14 @@ stranger types, and every cap ships here.
   `beats-mail-smtp-url`, then `mail_from` (terraform/README.md, *Mail*). The sender
   is built (`MailSender`, `infrastructure/mail.py`), with its settings, a catcher
   in `api/compose.yml` and a trial (`python -m beats.mail_trial`). The passkey sign-up asks for a code as soon as it is on.
-- Bounced addresses in the back office, and an alert on `mail_failures` and
-  `mail_ceiling` (`terraform/monitoring.tf`): sending fails, or the day's mail
-  passes half its ceiling.
+- See in the trial with what code Cloudflare refuses an address on its suppression
+  list, and leave that one out of the *mail is failing* alert (`terraform/alerts.tf`),
+  which until then goes off for one dead mailbox.
+- Bounced addresses in the back office. Until then Cloudflare's own page can clear
+  one; before step 6 it can stop a sign-up or the start of a removal, and no sign-in.
 - A code as a way to confirm it's you. The security mails (5) are built but for those of what isn't built yet: an
   address allowed to sign in, and the authenticator app's. The question whether an address may sign in (6) comes with
   step 6: until then the offer to confirm one says that it won't.
-- **Before the first mail is sent, the operator sees what an address is worth.** A
-  ten-minute session can prove one of its own, make it the main one, and so write in
-  as the account's owner, while the owner's matches nothing. The rule is written
-  (docs/account-controls.md, *Addresses*, *A request by mail*); the back office can't
-  follow it yet. `AccountMatch` and `AccountDetail` show the day each address was
-  proved, an address replaced or removed is kept with its day for 30 days and still
-  finds the account (in DATA.md, and erased with the account), and the two runbooks
-  that read a mail's address say the rule. The mail that begins a removal's week goes
-  to such a kept address too: a stranger could have taken the owner's off, and be the
-  only one written to when the owner's passkey is to go.
 - **Before the first mail is sent:** PRIVACY.md (*"sends no email"*, the provider
   and what it keeps; and that an organisation sees the address it invited, or the
   main one of somebody who joins by a link, and whether it is confirmed), DATA.md,

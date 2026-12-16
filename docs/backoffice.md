@@ -617,9 +617,10 @@ cannot keep.
   in `terraform/alerts.tf`, and change with them. A bad release's says to
   revert on `main`. Nothing records when one was last used.
 - **Accounts**: found by exact email (compared in its normal form, over the main
-  address and every proved one) or by id. An address can mean several accounts, so each
-  match says whether it has proved it
-  ([account-controls.md](account-controls.md), *Addresses*);
+  address, every proved one and those taken off in the last 30 days) or by id. An
+  address can mean several accounts, so each match says when it proved it or that it
+  was taken off, and an account's page lists every address with both days, which a
+  request by mail is judged on ([account-controls.md](account-controls.md), *Addresses*);
   no prefix search, which would serve fishing, and no search over anything
   anyone wrote. Until 2026-11-16 there was no browsable list either; *People*
   (below) is now that list, by decision, and this page stays the way in from a
