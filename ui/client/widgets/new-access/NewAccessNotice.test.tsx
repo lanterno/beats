@@ -509,7 +509,10 @@ describe("an address that signs in", () => {
 	it("is said once where the address is as new, and answered once", async () => {
 		opens(daysAgo(1));
 		await openApp();
-		expect(named()).toEqual([expect.stringContaining("was confirmed and allowed to sign you in")]);
+		// The confirming may have been theirs, and the rest a stranger's: each has its day.
+		expect(named()).toEqual([
+			expect.stringMatching(/was confirmed on .*\d{4} and allowed to sign you in on .*\d{4}\.$/),
+		]);
 		itWasMe();
 		await openApp();
 		expect(shown()).toBeNull();
@@ -518,8 +521,11 @@ describe("an address that signs in", () => {
 	it("is not to be signed out of where it is the only way in", async () => {
 		opens(daysAgo(1), true);
 		await openApp();
-		expect(shown()).toHaveTextContent("If the email address wasn't you, don't sign out");
+		expect(shown()).toHaveTextContent("If ana@home.test wasn't you, don't sign out");
 		expect(shown()).not.toHaveTextContent("remove it");
+		owned.addresses?.push(address("mallory@gmail.test", daysAgo(1)));
+		await openApp();
+		expect(shown()).toHaveTextContent("If another email address wasn't you, remove it. If ana@");
 	});
 });
 

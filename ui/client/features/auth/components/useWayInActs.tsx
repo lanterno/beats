@@ -53,6 +53,11 @@ export function whenItGoes(way: WayIn, all: readonly WayIn[]): string {
 	);
 	const address = way.kind === "address";
 	const goes = address ? "stops" : "goes";
+	// Nobody could sign in with it in the seven days, to keep it, so none begin.
+	const stuck = address && !way.signs_in;
+	if (atOnce.length === 0 && stuck) {
+		return "Nothing else on your account has been there longer, so it can't be stopped while signing in by email is off here.";
+	}
 	if (atOnce.length === 0) {
 		const until = way.signs_in ? "It signs you in until then, and you" : "You";
 		return `Nothing${address ? " else" : ""} on your account has been there longer, so it ${goes} in seven days. ${until} can still keep it.`;
@@ -61,9 +66,11 @@ export function whenItGoes(way: WayIn, all: readonly WayIn[]): string {
 		return `It ${goes} at once, whichever you confirm with${address ? "" : ", and can't be brought back"}.`;
 	}
 	const names = atOnce.map((w) => (w.id === way.id ? "this one itself" : nameOf(w))).join(" or ");
-	const otherwise = way.goes_at
-		? `it still ${goes} on ${formatDate(way.goes_at)}`
-		: `it ${goes} in seven days, and you can keep it until then`;
+	const otherwise = stuck
+		? "it can't be stopped while signing in by email is off here"
+		: way.goes_at
+			? `it still ${goes} on ${formatDate(way.goes_at)}`
+			: `it ${goes} in seven days, and you can keep it until then`;
 	return `Confirm with ${names} and it ${goes} at once. With any other ${otherwise}.`;
 }
 

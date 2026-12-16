@@ -10,7 +10,7 @@ import type {
 	WayIn,
 } from "@/features/auth";
 import type { ApiMcpToken } from "@/shared/api";
-import { parseUtcIso } from "@/shared/lib";
+import { formatDate, parseUtcIso } from "@/shared/lib";
 
 export interface Access {
 	kind: AccessKind;
@@ -112,7 +112,11 @@ export function saidOnce(added: readonly Access[]): Access[] {
 		if (a.kind !== "address") return [a];
 		const other = added.find((b) => b !== a && b.kind === "address" && b.name === a.name);
 		if (!other) return [a];
-		return opens(a) ? [{ ...a, how: BOTH, also: other.id }] : [];
+		if (!opens(a)) return [];
+		const day = formatDate(other.at);
+		const how =
+			day === formatDate(a.at) ? BOTH : `was confirmed on ${day} and allowed to sign you in`;
+		return [{ ...a, how, also: other.id }];
 	});
 }
 

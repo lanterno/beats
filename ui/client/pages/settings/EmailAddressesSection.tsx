@@ -70,7 +70,7 @@ export function EmailAddressesSection() {
 	/** The way in that an address is, where it opens the account. */
 	const wayOf = (one: AddressInfo) =>
 		ways.find((way) => way.kind === "address" && way.added_at === one.signs_in_since);
-	const signsIn = addresses.some(wayOf);
+	const signsIn = addresses.some((one) => wayOf(one)?.signs_in);
 
 	/** One change, and the list read again whatever came of it. */
 	const change = async (what: () => Promise<string | null>) => {
@@ -292,8 +292,13 @@ function SigningIn({
 		<>
 			{way.goes_at ? (
 				<GoesOn way={way} onKeep={() => onKeep(way)} busy={busy} what="Stops signing you in on" />
+			) : way.signs_in ? (
+				<Chip>Signs you in</Chip>
 			) : (
-				way.signs_in && <Chip>Signs you in</Chip>
+				// Signing in by email was turned off here.
+				<span className="text-[11.5px] text-muted-foreground">
+					Doesn't sign you in here for now
+				</span>
 			)}
 			{canBeRemoved(way) ? (
 				<button

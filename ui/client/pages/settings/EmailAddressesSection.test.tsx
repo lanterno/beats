@@ -257,6 +257,16 @@ it("has one that signs in stopped before it is removed, also the main one as it 
 	);
 });
 
+it("says that one signs nobody in while that is turned off, and begins no seven days", async () => {
+	const work = { ...WORK, signs_in_since: SINCE };
+	me = { ...me, addresses: [HOME, work], ways_in: [opening(work, { signs_in: false })] };
+	open();
+	expect(await screen.findByText("Doesn't sign you in here for now")).toBeVisible();
+	expect(screen.getByText(/None of them signs anybody in/)).toBeVisible();
+	await press("Stop signing in with it: ana@work.test");
+	expect(await screen.findByRole("dialog")).toHaveTextContent("so it can't be stopped while");
+});
+
 it("says which is the only way in, and has no button for it", async () => {
 	const home = { ...HOME, signs_in_since: SINCE };
 	me = { ...me, addresses: [home], ways_in: [opening(home, { only: true })] };

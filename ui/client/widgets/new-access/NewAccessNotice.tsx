@@ -82,9 +82,9 @@ function Notice({ account }: { account: string }) {
 							<>
 								{has("assistant") && "If an assistant wasn't you, revoke it. "}
 								{added.some((a) => a.kind === "address" && a !== onlyWayIn) &&
-									"If an email address wasn't you, remove it. "}
+									`If ${onlyWayIn.kind === "address" ? "another" : "an"} email address wasn't you, remove it. `}
 								{has("app") && "If the authenticator app wasn't you, turn it off. "}
-								<OnlyWayIn what={WORDS[onlyWayIn.kind].one} />
+								<OnlyWayIn way={onlyWayIn} />
 							</>
 						) : (
 							whatToDo(added)
@@ -172,10 +172,17 @@ function AppOff({ dismiss }: { dismiss: () => void }) {
  * help, which is newer and so can be removed with this one. It is for a person to
  * undo.
  */
-function OnlyWayIn({ what }: { what: string }) {
+function OnlyWayIn({ way }: { way: Access }) {
 	return (
 		<>
-			If the {what} wasn't you, don't sign out: it is the only way into your account now. Write to{" "}
+			If{" "}
+			{way.kind === "address" ? (
+				// By name, since others may be listed with it.
+				<bdi className="break-all">{way.name}</bdi>
+			) : (
+				`the ${WORDS[way.kind].one}`
+			)}{" "}
+			wasn't you, don't sign out: it is the only way into your account now. Write to{" "}
 			<a
 				href={`mailto:${CONTACT_EMAIL}`}
 				className="whitespace-nowrap font-bold text-accent-ink hover:underline"
