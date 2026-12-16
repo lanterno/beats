@@ -18,6 +18,7 @@ from beats.api.dependencies import (
     TimerServiceDep,
 )
 from beats.api.fresh_sign_in import require_fresh_sign_in
+from beats.api.notices import NoticesDep
 from beats.api.rate_limits import session_key
 from beats.api.routers.auth import UserRepoDep, get_session_manager, limiter, refuse_suspended
 from beats.auth import device_access
@@ -271,6 +272,7 @@ async def exchange_pair_code(
     pairing_repo: PairingCodeRepoDep,
     device_repo: DeviceRegistrationRepoDep,
     user_repo: UserRepoDep,
+    notices: NoticesDep,
 ) -> PairExchangeResponse:
     """Exchange a pairing code for a long-lived device token (public endpoint).
 
@@ -305,6 +307,8 @@ async def exchange_pair_code(
     session_manager = get_session_manager()
     device_token = session_manager.create_device_token(pairing_code.user_id, device_id)
 
+    if notices:
+        await notices.tell(pairing_code.user_id, "device_paired")
     return PairExchangeResponse(device_token=device_token, device_id=device_id)
 
 

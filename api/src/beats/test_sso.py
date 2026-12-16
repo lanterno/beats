@@ -424,7 +424,7 @@ class TestSignIn:
 class TestLink:
     async def test_links_a_new_identity(self):
         repo = FakeUserRepo([User(email="a@x.com")])
-        user = await accounts(repo).link("u1", identity())
+        user, _ = await accounts(repo).link("u1", identity())
         assert [i.subject for i in user.identities] == ["sub-1"]
 
     async def test_an_identity_on_another_account_is_refused(self):
@@ -439,5 +439,5 @@ class TestLink:
 
     async def test_identities_at_two_providers_sit_side_by_side(self):
         repo = FakeUserRepo([User(email="a@x.com", identities=[linked(provider="google")])])
-        user = await accounts(repo).link("u1", identity("sub-2", provider="work"))
+        user, _ = await accounts(repo).link("u1", identity("sub-2", provider="work"))
         assert sorted(i.provider for i in user.identities) == ["google", "work"]

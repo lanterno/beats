@@ -3,7 +3,8 @@
 To the addresses they have proved and no other: one only typed may be a stranger's.
 It is sent after the change, and nothing that goes wrong with it undoes the change or
 fails the request, since what a person does to throw somebody out must not wait on a
-mail server.
+mail server. The one exception is a removal that waits a week, which starts only once
+it is told: the week is for the person to hear of it.
 
 An account's are counted apart from the codes (`auth/email_codes.py`), so that
 nobody can use up the day's codes by changing their own account back and forth.
@@ -11,6 +12,7 @@ nobody can use up the day's codes by changing their own account back and forth.
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -19,7 +21,13 @@ from pymongo.errors import PyMongoError
 
 from beats.api.mail import MailDep
 from beats.auth.email_codes import MailsOfTheDay
-from beats.domain.mails import AccountNews, Mail, account_news, address_taken_off
+from beats.domain.mails import (
+    AccountNews,
+    Mail,
+    account_news,
+    address_taken_off,
+    way_in_going,
+)
 from beats.domain.ports import MailFailed, MailSender
 from beats.infrastructure.addresses import MongoAddresses
 from beats.infrastructure.database import Database
@@ -30,12 +38,15 @@ logger = logging.getLogger(__name__)
 
 # Changes told on one account in a UTC day. The last says that it is the last.
 A_DAY_ON_AN_ACCOUNT = 20
-# Such mails in a UTC day for everybody. With the codes' 300 this stays under the
-# 1,000 the sender takes.
-A_DAY = 500
+# Such mails in a UTC day for everybody. With the codes' 300 it leaves room under the
+# 1,000 the sender takes for those to an address taken off, which are always sent: each
+# had to be proved with a code.
+A_DAY = 400
 
-# How long the person waits for a mail server that doesn't answer.
+# How long the person waits for a mail server that doesn't answer, and how long where
+# what they asked for depends on it.
 WITHIN_SECONDS = 5
+WITHIN_SECONDS_TO_BEGIN = 20
 
 
 class Notices:
@@ -50,39 +61,67 @@ class Notices:
         """Every proved address but the one just `added`, whose holder typed its code a
         moment ago, and with them one just `taken_off`."""
         try:
-            for_each = await self._mails(user_id, news, added, taken_off)
+            to = [one for one in await self._proved(user_id) if one != added]
+            mails = await self._counted(user_id, to, lambda to, last: account_news(to, news, last))
         except PyMongoError:
             logger.exception("NOTICE_NOT_SENT kind=%s", news)
-            return
-        await asyncio.gather(*(self._send(mail) for mail in for_each))
+            mails = []
+        if taken_off:
+            # Whatever else was told today: it hears nothing after this, and it may be
+            # the owner's, taken off by somebody who first used up the day's mails.
+            mails.append(address_taken_off(taken_off))
+        await self._send_all(mails)
 
-    async def _mails(
-        self, user_id: str, news: AccountNews, added: str, taken_off: str
-    ) -> list[Mail]:
-        now = datetime.now(UTC)
+    async def warn_of_removal(self, user_id: str, at: datetime) -> bool:
+        """That a way in is to go at `at`. False where there is somebody to tell and
+        the address proved longest ago didn't take its mail. Any other may be the
+        asker's own, and is written to only after that one."""
+        try:
+            to = await self._proved(user_id)
+            mails = await self._counted(user_id, to, lambda to, last: way_in_going(to, at, last))
+        except PyMongoError:
+            logger.exception("NOTICE_NOT_SENT kind=way_in_going")
+            return False
+        if not to:
+            return True
+        if not mails or not await self._send(mails[0], WITHIN_SECONDS_TO_BEGIN):
+            return False
+        await self._send_all(mails[1:])
+        return True
+
+    async def _proved(self, user_id: str) -> list[str]:
+        """The one proved longest ago first."""
         user = await self._addresses.of(user_id)
-        to = [one.address for one in user.emails if one.address != added] if user else []
-        if not to and not taken_off:
+        by_age = sorted(user.emails, key=lambda one: one.proved_at) if user else []
+        return [one.address for one in by_age]
+
+    async def _counted(
+        self, user_id: str, to: list[str], mail: Callable[[str, bool], Mail]
+    ) -> list[Mail]:
+        """A mail to each, as far as the day's counts go."""
+        if not to:
             return []
+        now = datetime.now(UTC)
         told = await self._counts.one_more("account", user_id, A_DAY_ON_AN_ACCOUNT, now)
         if told is None:
             return []
-        last = told == A_DAY_ON_AN_ACCOUNT
-        mails = [account_news(address, news, last) for address in to]
-        if taken_off:
-            mails.insert(0, address_taken_off(taken_off, last))
-        for n in range(len(mails)):
+        for n in range(len(to)):
             if await self._counts.one_more("notices", "", A_DAY, now) is None:
                 logger.error("NOTICES_SPENT")
-                return mails[:n]
-        return mails
+                to = to[:n]
+                break
+        return [mail(address, told == A_DAY_ON_AN_ACCOUNT) for address in to]
 
-    async def _send(self, mail: Mail) -> None:
+    async def _send_all(self, mails: list[Mail]) -> None:
+        await asyncio.gather(*(self._send(mail, WITHIN_SECONDS) for mail in mails))
+
+    async def _send(self, mail: Mail, within: float) -> bool:
         # The sender has logged what went wrong.
         try:
-            await self._mail.send(mail, within=WITHIN_SECONDS)
+            await self._mail.send(mail, within=within)
         except MailFailed:
-            return
+            return False
+        return True
 
 
 def get_notices(mail: MailDep) -> Notices | None:

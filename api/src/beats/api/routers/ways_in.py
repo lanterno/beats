@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from beats.api.dependencies import CurrentUserId
 from beats.api.fresh_sign_in import require_live_session
+from beats.api.notices import NoticesDep
 from beats.api.rate_limits import session_key
 from beats.api.routers.auth import WebAuthnDep, limiter, renewed_session
 from beats.api.routers.sso import SSOFlowsDep, SSOStartResponse, provider_or_404, start_flow
@@ -133,14 +134,16 @@ async def act_on_way_in(
     user_id: CurrentUserId,
     webauthn: WebAuthnDep,
     ways: WaysInDep,
+    notices: NoticesDep,
 ) -> WayInActResponse:
     """Remove a way in, or keep one that is to go, signed for with a passkey.
 
     A removal signed for by one that was added before it is done at once. With
     any other it is done in seven days, and `goes_at` says when. 409 ONLY_WAY_IN
-    where nothing else would be left.
+    where nothing else would be left, and MAIL_FAILED where the seven days can't
+    begin because the person could not be written to.
     """
     await require_live_session(request, user_id)
     by = await _confirmed(request, user_id, webauthn, body.credential)
     act = WayInAct(act=body.act, kind=body.kind, id=body.id)
-    return await carry_out(ways, user_id, act, by)
+    return await carry_out(ways, notices, user_id, act, by)

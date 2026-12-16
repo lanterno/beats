@@ -13,21 +13,11 @@ from pymongo import AsyncMongoClient
 
 from api_helpers import signed_in
 from beats.api import notices
-from beats.api.mail import get_mail
-from beats.auth_fakes import Outbox
 from beats.domain.models import ProvedAddress
 from beats.infrastructure.addresses import MongoAddresses
 
 MAIN = "Ana@home.test"
 HOME, WORK = "ana@home.test", "ana@work.test"
-
-
-@pytest.fixture
-def outbox(client):
-    box = Outbox()
-    client.app.dependency_overrides[get_mail] = lambda: box
-    yield box
-    del client.app.dependency_overrides[get_mail]
 
 
 @pytest.fixture(autouse=True)
@@ -239,6 +229,16 @@ class TestManyChanges:
             True,
             True,
         ]
+
+    def test_an_address_taken_off_is_told_however_much_was(
+        self, client, mongo, outbox, monkeypatch
+    ):
+        monkeypatch.setattr(notices, "A_DAY_ON_AN_ACCOUNT", 1)
+        ana = signed_in(_account(mongo, HOME, WORK))
+        assert _ask(client, ana, "main", address=WORK).status_code == 200
+        outbox.sent.clear()
+        assert _ask(client, ana, "remove", address=HOME).status_code == 204
+        assert _told(outbox) == {HOME: "address_taken_off"}
 
     def test_the_days_mails_have_a_ceiling_apart_from_the_codes(
         self, client, mongo, outbox, monkeypatch

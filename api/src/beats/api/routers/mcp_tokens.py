@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from beats.api.dependencies import CurrentUserId, McpTokenRepoDep, ProjectRepoDep
 from beats.api.fresh_sign_in import require_fresh_sign_in
+from beats.api.notices import NoticesDep
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import limiter
 from beats.auth.mcp_tokens import MAX_MCP_TOKENS, live_tokens, new_token
@@ -163,6 +164,7 @@ async def create_mcp_token(
     user_id: CurrentUserId,
     repo: McpTokenRepoDep,
     projects: ProjectRepoDep,
+    notices: NoticesDep,
 ) -> McpTokenCreated:
     """Make a token for one assistant, for every project or for those named in
     `project_ids`, to read and no more unless `scopes` says so. The response is
@@ -186,6 +188,8 @@ async def create_mcp_token(
             scopes=body.granted(),
         )
     )
+    if notices:
+        await notices.tell(user_id, "assistant_connected")
     return McpTokenCreated(**_info(stored).model_dump(), token=token)
 
 

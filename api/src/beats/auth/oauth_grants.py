@@ -15,6 +15,7 @@ for a minute. After that two hold it, one of them not the assistant, and the
 grant goes.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 from pymongo.asynchronous.database import AsyncDatabase
@@ -152,10 +153,13 @@ def _refuse_other_resource(sent: dict[str, str]) -> None:
         raise TokenRefused("invalid_target", "This server signs in to its own MCP server only")
 
 
-async def exchange_code(db: AsyncDatabase, sent: dict[str, str]) -> dict[str, object]:
+async def exchange_code(
+    db: AsyncDatabase, sent: dict[str, str], connected: Callable[[str], Awaitable[None]]
+) -> dict[str, object]:
     """A code for the first pair, making the grant. The code is spent by the
     first call that presents it, whatever comes of that; presented again, it
-    ends the grant it led to."""
+    ends the grant it led to. `connected` is told whose account it now reads:
+    here and not as the person approves, since until now it read nothing."""
     codes = MongoOAuthRepository(db)
     grants = MongoMcpTokenRepository(db.mcp_tokens)
     now = datetime.now(UTC)
@@ -201,7 +205,9 @@ async def exchange_code(db: AsyncDatabase, sent: dict[str, str]) -> dict[str, ob
         # Presented again while this ran, before there was a grant to end.
         await grants.delete(grant_id, grant.user_id)
         raise _grant_refused("The code was used twice")
-    return await _pair(db, grant, grant.scopes, now)
+    pair = await _pair(db, grant, grant.scopes, now)
+    await connected(grant.user_id)
+    return pair
 
 
 async def refresh(db: AsyncDatabase, sent: dict[str, str]) -> dict[str, object]:

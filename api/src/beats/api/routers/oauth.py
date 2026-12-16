@@ -17,6 +17,7 @@ None of it is served on an address a client would refuse (`oauth.is_served`).
 
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -26,6 +27,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.api.dependencies import CurrentUserId, ProjectRepoDep, known_zone
 from beats.api.fresh_sign_in import require_fresh_sign_in
+from beats.api.notices import NoticesDep
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import limiter
 from beats.api.routers.mcp_tokens import AssistantAllowed, chosen_projects, require_room
@@ -260,10 +262,12 @@ async def _form(request: Request, required: str) -> dict[str, str]:
     return sent
 
 
-async def _by_grant_type(db: AsyncDatabase, sent: dict[str, str]) -> dict[str, object]:
+async def _by_grant_type(
+    connected: Callable[[str], Awaitable[None]], db: AsyncDatabase, sent: dict[str, str]
+) -> dict[str, object]:
     match sent["grant_type"]:
         case "authorization_code":
-            return await exchange_code(db, sent)
+            return await exchange_code(db, sent, connected)
         case "refresh_token":
             return await refresh(db, sent)
     raise TokenRefused(
@@ -273,8 +277,12 @@ async def _by_grant_type(db: AsyncDatabase, sent: dict[str, str]) -> dict[str, o
 
 @router.post(oauth.TOKEN_PATH, include_in_schema=False)
 @limiter.limit(TOKEN_CALLS_PER_MINUTE)
-async def token_endpoint(request: Request) -> Response:
-    return await _answer(request, _by_grant_type, "grant_type")
+async def token_endpoint(request: Request, notices: NoticesDep) -> Response:
+    async def connected(user_id: str) -> None:
+        if notices:
+            await notices.tell(user_id, "assistant_connected")
+
+    return await _answer(request, partial(_by_grant_type, connected), "grant_type")
 
 
 @router.post(oauth.REVOKE_PATH, include_in_schema=False)

@@ -21,14 +21,6 @@ ANA = "Ana@codes.test"
 PROVED = [{"address": "ana@codes.test", "proved_at": "2026-12-01T00:00:00Z"}]
 
 
-@pytest.fixture
-def outbox(client):
-    box = Outbox()
-    client.app.dependency_overrides[get_mail] = lambda: box
-    yield box
-    del client.app.dependency_overrides[get_mail]
-
-
 @pytest.fixture(autouse=True)
 def _clean(mongo):
     yield

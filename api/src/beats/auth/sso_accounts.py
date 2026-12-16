@@ -113,8 +113,9 @@ class SSOAccountService:
 
     # Warm arrival: link an identity to the account already signed in
 
-    async def link(self, user_id: str, identity: OIDCIdentity) -> User:
-        """Attach a verified identity to an existing, authenticated account."""
+    async def link(self, user_id: str, identity: OIDCIdentity) -> tuple[User, bool]:
+        """Attach a verified identity to an existing, authenticated account, and
+        whether it was not there before."""
         holder = await self._holder(identity)
         if holder is not None and holder.id != user_id:
             raise SSOAlreadyLinked(
@@ -132,7 +133,7 @@ class SSOAccountService:
                 "Unlink it first."
             )
         if current is not None:
-            return await self._refresh_claims(user, identity)
+            return await self._refresh_claims(user, identity), False
 
         linked = _linked(identity)
         try:
@@ -146,7 +147,7 @@ class SSOAccountService:
             raise SSOProviderLinked("Another identity at that provider was just linked.")
         user.identities.append(linked)
         logger.info("Linked %s identity %s to %s", identity.provider, identity.subject, user_id)
-        return user
+        return user, True
 
     async def _holder(self, identity: OIDCIdentity) -> User | None:
         """The account this identity signs in to, if it still does: one whose

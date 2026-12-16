@@ -8,9 +8,17 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from pydantic import BaseModel
 
+from beats.api.notices import Notices
 from beats.auth.oidc import OIDCRegistry
 from beats.domain.models import WayInAct
-from beats.domain.ways_in import AccountWays, NoSuchWayIn, NotForThisOne, OnlyWayIn, WayIn
+from beats.domain.ways_in import (
+    AccountWays,
+    NoSuchWayIn,
+    NotForThisOne,
+    NotTold,
+    OnlyWayIn,
+    WayIn,
+)
 from beats.infrastructure.database import Database
 from beats.infrastructure.ways_in import MongoWaysIn
 from beats.settings import settings
@@ -49,14 +57,21 @@ def _refusal(status_code: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
 
-async def carry_out(ways: AccountWays, user_id: str, act: WayInAct, by: WayIn) -> WayInActResponse:
-    """Do it, signed for with `by`."""
+async def carry_out(
+    ways: AccountWays, notices: Notices | None, user_id: str, act: WayInAct, by: WayIn
+) -> WayInActResponse:
+    """Do it, signed for with `by`, and tell the person by mail."""
+
+    async def warn(at: datetime) -> bool:
+        return notices is None or await notices.warn_of_removal(user_id, at)
+
     goes_at = None
+    kept = False
     try:
         if act.act == "remove":
-            goes_at = await ways.remove(user_id, act.kind, act.id, by)
+            goes_at = await ways.remove(user_id, act.kind, act.id, by, warn)
         else:
-            await ways.keep(user_id, act.kind, act.id, by)
+            kept = await ways.keep(user_id, act.kind, act.id, by)
     except NoSuchWayIn as e:
         raise _refusal(
             status.HTTP_404_NOT_FOUND, "WAY_IN_NOT_FOUND", "It isn't on your account any more."
@@ -73,4 +88,16 @@ async def carry_out(ways: AccountWays, user_id: str, act: WayInAct, by: WayIn) -
             "NEWER_WAY_IN",
             "Confirm with the one that is going, or with one you added before it.",
         ) from e
+    except NotTold as e:
+        raise _refusal(
+            status.HTTP_409_CONFLICT,
+            "MAIL_FAILED",
+            "It would go in seven days, and we couldn't write to you about it, so it stays, "
+            "whatever a mail that still comes says. Try again later, and first take off "
+            "your account any email address you no longer read.",
+        ) from e
+    if notices and kept:
+        await notices.tell(user_id, "way_in_kept")
+    elif notices and act.act == "remove" and goes_at is None:
+        await notices.tell(user_id, "way_in_removed")
     return WayInActResponse(act=act, goes_at=goes_at)

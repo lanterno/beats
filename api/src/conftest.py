@@ -259,6 +259,18 @@ def client(test_client):
 
 
 @pytest.fixture
+def outbox(client):
+    """A deployment that sends mail, and what it sent."""
+    from beats.api.mail import get_mail
+    from beats.auth_fakes import Outbox
+
+    box = Outbox()
+    client.app.dependency_overrides[get_mail] = lambda: box
+    yield box
+    del client.app.dependency_overrides[get_mail]
+
+
+@pytest.fixture
 def auth_headers(auth_info) -> dict[str, str]:
     """Bearer header for the per-class test user."""
     return auth_info["headers"]

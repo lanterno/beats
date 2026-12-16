@@ -32,6 +32,7 @@ from pydantic import BaseModel, Field
 
 from beats import platform_controls
 from beats.api.fresh_sign_in import require_live_session
+from beats.api.notices import NoticesDep
 from beats.api.routers.auth import (
     UserRepoDep,
     _session_manager,
@@ -232,6 +233,7 @@ async def complete(
     flows: SSOFlowsDep,
     accounts: SSOAccountsDep,
     ways: WaysInDep,
+    notices: NoticesDep,
 ) -> SSOCompleteResponse:
     """Finish what was started, with the code the provider sent back."""
     flow = await flows.take(_state_hash(body.state))
@@ -279,13 +281,15 @@ async def complete(
         assert flow.user_id is not None  # checked against the session above
         await require_live_session(request, flow.user_id)
         try:
-            await accounts.link(flow.user_id, identity)
+            _, added = await accounts.link(flow.user_id, identity)
         except SSOAlreadyLinked as e:
             raise sso_error(status.HTTP_409_CONFLICT, "SSO_ALREADY_LINKED", str(e)) from e
         except SSOProviderLinked as e:
             raise sso_error(status.HTTP_409_CONFLICT, "SSO_PROVIDER_LINKED", str(e)) from e
         except SSOAccountError as e:
             raise sso_error(status.HTTP_400_BAD_REQUEST, "SSO_LINK_FAILED", str(e)) from e
+        if added and notices:
+            await notices.tell(flow.user_id, "sign_in_linked")
         return SSOCompleteResponse(intent="link", provider=provider.id)
 
     if flow.intent == "confirm":
@@ -300,7 +304,7 @@ async def complete(
             )
         await require_live_session(request, flow.user_id)
         if flow.act is not None:
-            done = await carry_out(ways, flow.user_id, flow.act, by)
+            done = await carry_out(ways, notices, flow.user_id, flow.act, by)
             return SSOCompleteResponse(intent="confirm", provider=provider.id, done=done)
         token = renewed_session(request, flow.user_id)
         return SSOCompleteResponse(intent="confirm", provider=provider.id, token=token)

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from beats.api.dependencies import CurrentUserId, McpTokenRepoDep
 from beats.api.fresh_sign_in import require_fresh_sign_in, require_live_session
 from beats.api.mail import MailDep
+from beats.api.notices import NoticesDep
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import UserRepoDep, WebAuthnDep, _session_manager, limiter
 from beats.api.routers.sso import (
@@ -380,6 +381,7 @@ async def add_credential_verify(
     user_id: CurrentUserId,
     user_repo: UserRepoDep,
     webauthn: WebAuthnDep,
+    notices: NoticesDep,
 ) -> AddCredentialVerifyResponse:
     """Store the passkey the signed-in account just created.
 
@@ -401,4 +403,6 @@ async def add_credential_verify(
     except ValueError as e:
         logger.warning("Adding a passkey failed: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    if notices:
+        await notices.tell(user_id, "passkey_added")
     return AddCredentialVerifyResponse(verified=True)

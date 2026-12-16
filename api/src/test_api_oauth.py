@@ -468,11 +468,12 @@ class TestTheCode:
         code = _code(client, auth_headers)
         sent = {"code": code, "client_id": CLIENT_ID, "code_verifier": VERIFIER}
 
+        async def connected(_user_id: str) -> None:
+            """Nobody to tell here."""
+
         async def both():
-            db = Database.get_db()
-            return await asyncio.gather(
-                exchange_code(db, sent), exchange_code(db, sent), return_exceptions=True
-            )
+            calls = [exchange_code(Database.get_db(), sent, connected) for _ in range(2)]
+            return await asyncio.gather(*calls, return_exceptions=True)
 
         outcomes = client.portal.call(both)
         assert any(isinstance(o, TokenRefused) for o in outcomes)

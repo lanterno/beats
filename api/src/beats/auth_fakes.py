@@ -180,9 +180,10 @@ class Outbox:
     def __init__(self) -> None:
         self.sent: list[Mail] = []
         self.down = False
+        self.refuses: set[str] = set()
 
     async def send(self, mail: Mail, within: float = 20) -> None:
-        if self.down:
+        if self.down or mail.to in self.refuses:
             raise MailFailed("Down")
         self.sent.append(mail)
 

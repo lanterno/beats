@@ -12,7 +12,7 @@ as before and can be kept.
 """
 
 import secrets
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
@@ -120,6 +120,10 @@ class NotForThisOne(Exception):
     """A removal can't be called off with a way in that is newer."""
 
 
+class NotTold(Exception):
+    """The person couldn't be told that it is to go, so its week hasn't begun."""
+
+
 class WaysInStore(Protocol):
     async def read(self, user_id: str) -> list[WayIn]: ...
     async def suspended(self, user_id: str) -> bool: ...
@@ -173,8 +177,17 @@ class AccountWays:
                 return way
         raise NoSuchWayIn
 
-    async def remove(self, user_id: str, kind: WayKind, id: str, by: WayIn) -> datetime | None:
-        """Remove it, or have it go in seven days, which is then the answer."""
+    async def remove(
+        self,
+        user_id: str,
+        kind: WayKind,
+        id: str,
+        by: WayIn,
+        tell: Callable[[datetime], Awaitable[bool]] | None = None,
+    ) -> datetime | None:
+        """Remove it, or have it go in seven days, which is then the answer. The
+        seven days begin only once `tell` says the person was told of them. One
+        done at once waits for nobody: it is how somebody is thrown out."""
         way = await self.find(user_id, kind, id)
         now = datetime.now(UTC)
         at = goes_at(way, by, now)
@@ -191,16 +204,22 @@ class AccountWays:
             if by.added_at in way.going.asked_by:
                 return way.going.at
             going = replace(way.going, asked_by=(*way.going.asked_by, by.added_at))
+        elif tell and not await tell(at):
+            raise NotTold
         if not await self._store.set_going(user_id, way, going):
             raise NoSuchWayIn
         return going.at
 
-    async def keep(self, user_id: str, kind: WayKind, id: str, by: WayIn) -> None:
+    async def keep(self, user_id: str, kind: WayKind, id: str, by: WayIn) -> bool:
+        """Call its removal off. False where there was none."""
         way = await self.find(user_id, kind, id)
         if not may_keep(way, by):
             raise NotForThisOne
-        if way.going is not None and not await self._store.set_going(user_id, way, None):
+        if way.going is None:
+            return False
+        if not await self._store.set_going(user_id, way, None):
             raise NoSuchWayIn
+        return True
 
     async def _delete(self, user_id: str, way: WayIn, going: Going | None) -> bool:
         """Delete it unless it is the last, against two removals at once
