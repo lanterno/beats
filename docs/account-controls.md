@@ -584,6 +584,35 @@ time, so that an answer that got lost can be asked for again.
   web app takes for the end of a session. Our own client refused by the provider, a wrong
   secret, is 503 `SSO_UNAVAILABLE` with an error in the log, since the person can do
   nothing about it.
+- What the provider writes beside an error (`error_description`) isn't shown. It is for
+  whoever registered the app, and anybody can make a link to the callback with words of
+  their own in it.
+
+### GitHub, which gives no ID token
+
+It speaks OAuth alone, so `GitHubSignIn` (`beats/auth/github.py`) stands in for the
+provider that everyone else is (`beats/auth/oidc.py`), known by its issuer,
+`https://github.com/login/oauth`. The rest of this page holds for it.
+
+- **The code buys a token, which reads who it is and is thrown away.** No signature says
+  so. The API buys the token itself, with the client's secret and the sign-in's PKCE
+  verifier, so a token from anywhere else has no way in.
+- **The person is the account's number**, never the username: that can be changed, and is
+  then anybody's to take.
+- **Its address is confirmed by a code**, Gmail's too. GitHub checked it once, and the same
+  mailbox may be somebody else's by now. An app that may not read addresses still signs
+  people in, with the box empty.
+- **It needs a callback of its own and a secret**, or the API doesn't start. GitHub's
+  documents say that it sends `iss`, and call themselves a preview, so a missing one is let
+  by and a wrong one refused. The callback is what tells it from another provider, so it is
+  never sent to the shared one, whatever the web app asks for.
+- **An employer's account** is known by the `_` in its username, before the employer's short
+  code. Nobody can choose one with it.
+- **Its app is not the one that reads commits** (Settings, *GitHub commits*), whose access to
+  repositories would come along. This one reads addresses and nothing else. Connecting
+  commits signs nobody in, and signing in connects nothing.
+- It refuses with a 200, and somebody who has no confirmed address there is told to confirm
+  it first.
 
 ## The ways into an account
 

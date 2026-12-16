@@ -577,6 +577,28 @@ before is in [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 5. Then, for Go
      "redirect_uri": "https://lifepete.com/auth/callback/google"}]
    ```
 
+For GitHub, beside it or alone:
+
+1. Take `https://lifepete.com/auth/callback` off Google's client.
+2. Register a GitHub App (*Settings → Developer settings → GitHub Apps*), not the one that
+   reads commits. Its one callback is `https://lifepete.com/auth/callback/github`. Its one
+   permission is *Account permissions → Email addresses: read-only*. No webhook, no
+   installation asked for as people authorise it, and *Any account* may use it. Make a
+   client secret.
+3. Try another on your own machine, with `http://localhost:8080/auth/callback/github`
+   (`api/.env.example`): the address is filled in and asks for a code, and the log has no
+   `SSO_CLIENT_REFUSED`.
+4. Add it to the list in `beats-oidc-providers`, and make a new revision:
+
+   ```json
+   {"id": "github", "name": "GitHub", "issuer": "https://github.com/login/oauth",
+    "client_id": "…", "client_secret": "…", "allow_signup": true,
+    "redirect_uri": "https://lifepete.com/auth/callback/github"}
+   ```
+
+   Without a secret or its own callback the API doesn't start, and the old revision goes on
+   serving.
+
 **An `id` is for good**: it is in the address the provider sends people back to. To stop
 new accounts and keep the sign-ins, set `allow_signup` to false. Going back is `[]` and a
 new revision, and shuts out everybody who has no other way in, so count them first.
