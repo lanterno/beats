@@ -123,6 +123,14 @@ resource "google_cloud_run_service" "beats_api" {
         }
 
         dynamic "env" {
+          for_each = var.mail_from == "" || var.mail_reply_to == "" ? [] : [var.mail_reply_to]
+          content {
+            name  = "MAIL_REPLY_TO"
+            value = env.value
+          }
+        }
+
+        dynamic "env" {
           for_each = var.mail_from == "" ? [] : ["latest"]
           content {
             name = "MAIL_SMTP_URL"

@@ -173,7 +173,13 @@ variable "dns_ttl" {
 
 # Mail (cloudrun.tf)
 variable "mail_from" {
-  description = "The address the API's mail comes from and replies go to, such as hello@mail.lifepete.com. Empty, the default, sends none. Set it only after beats-mail-smtp-url has a version (README, Mail)."
+  description = "The address the API's mail comes from, pete@mail.lifepete.com. Empty, the default, sends none. Set it only after beats-mail-smtp-url has a version (README, Mail)."
+  type        = string
+  default     = ""
+}
+
+variable "mail_reply_to" {
+  description = "The address an answer to that mail goes to. mail_from has no mailbox, so without this answers bounce."
   type        = string
   default     = ""
 }

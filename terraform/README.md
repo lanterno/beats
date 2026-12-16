@@ -481,8 +481,9 @@ secret with no version cannot start, and every deploy after it would fail:
 1. Add the first version of `beats-mail-smtp-url`, as above:
    `smtps://api_token:TOKEN@smtp.mx.cloudflare.net:465`, with a Cloudflare token
    that may send mail and do nothing else.
-2. Set `mail_from` in the `beats-terraform-tfvars` secret, to an address on the
-   sender's domain that somebody reads, and run the last build again.
+2. Set `mail_from = "pete@mail.lifepete.com"` in the `beats-terraform-tfvars` secret,
+   and `mail_reply_to` to an address that somebody reads, since nothing takes mail for
+   the first. Run the last build again.
 
 Turning it off is `mail_from` back to empty, which shuts out everybody whose only way in
 is a code by email, once those are on (below). Between the two steps, a job says
@@ -495,7 +496,7 @@ gcloud run jobs deploy beats-mail-trial --project=beats-476914 --region=europe-w
   --image="$(gcloud run services describe beats-api --project=beats-476914 \
     --region=europe-west1 --format='value(spec.template.spec.containers[0].image)')" \
   --service-account=beats-api@beats-476914.iam.gserviceaccount.com \
-  --set-env-vars=PYTHONPATH=src,MAIL_FROM=<address> \
+  --set-env-vars=PYTHONPATH=src,MAIL_FROM=pete@mail.lifepete.com,MAIL_REPLY_TO=<address> \
   --set-secrets=MAIL_SMTP_URL=beats-mail-smtp-url:latest --max-retries=0 \
   --command=uv --args=run,--no-dev,python,-m,beats.mail_trial,<address>,<address>
 gcloud run jobs execute beats-mail-trial --project=beats-476914 --region=europe-west1 --wait
@@ -537,7 +538,7 @@ goes before it, in this order:
    into the account its address opens, unless an app guards it.
 2. PRIVACY.md's words, drafted in
    [roadmaps/legal/email-words.md](../roadmaps/legal/email-words.md), and what else
-   [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 6, has the owner decide.
+   [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 6, still lists.
 3. The web app's release that knows of it, live on lifepete.com.
 
 Then set `email_sign_in_enabled = true` in the `beats-terraform-tfvars` secret, and run the
@@ -557,7 +558,8 @@ address, and so do authenticator apps, or nothing guards these accounts. What el
 before is in [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 5. Then, for Google:
 
 1. Make an OAuth client (*Web application*) in a Google Cloud project of its own, so that
-   its consent page and review stay apart from the back office's. Its redirect addresses
+   its consent page and review stay apart from the back office's. The privacy policy it
+   asks for is `https://lifepete.com/privacy.html`. Its redirect addresses
    are `https://lifepete.com/auth/callback/google` and, for a web app still open from
    before each provider had one, `https://lifepete.com/auth/callback`. Take the second one
    off before there is a second provider.
