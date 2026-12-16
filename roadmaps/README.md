@@ -18,7 +18,6 @@ built, and why.
 | [webhook-addresses.md](webhook-addresses.md) | A webhook may be sent to an address only the API can reach: what limits that today, and the decision self-hosting needs before it is checked |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
 | [legal/](legal/) | Interim legal documents, usable now and not yet reviewed by counsel: for #352 a processing agreement, a works-council sheet and a DPIA template; and the terms of service, which the product does not show yet |
-| [privacy-corrections.md](privacy-corrections.md) | Two sentences of PRIVACY.md that the code doesn't keep, each to be settled by changing one or the other |
 
 Five pieces were split out of `organisations.md` on 2026-10-31. The test
 each had to fail to stay: **is it an organisations feature?** A control
