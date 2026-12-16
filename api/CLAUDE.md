@@ -237,6 +237,7 @@ whatever a mock was told to return are not worth pinning.
   out. Removing one, a linked identity or an address's say is signed for by
   another and goes through `domain/ways_in.py` alone, which every sign-in asks too
   (docs/account-controls.md § The ways into an account).
+- A log line that names an account's id, but for the URL of the request it is about, is on a rare event that PRIVACY.md lists (§ Logs, *never in ordinary use*): a new one is added there, or says what happened and not to whom.
 - `auth_info` fixture in conftest.py creates a test user + JWT for integration tests
 - The `date` type from `datetime` is imported as `date_type` to avoid Pydantic field-name clashes
 

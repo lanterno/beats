@@ -181,7 +181,7 @@ async def _reserve(collection: Any, key: dict[str, str]) -> bool:
         {"$set": {"created_at": now}},
     )
     if claimed.modified_count == 1:
-        logger.warning("Claimed abandoned idempotency reservation for %s", key)
+        logger.warning("Claimed abandoned idempotency reservation for %s", key["client_id"])
         return True
     return False
 
@@ -191,7 +191,9 @@ async def _answer_from_reservation(collection: Any, key: dict[str, str], path: s
     existing = await collection.find_one(key)
 
     if existing is not None and existing.get("completed"):
-        logger.info("Idempotent replay for %s path=%s", key, path)
+        # The write and never whose: an app that was offline sends one twice in ordinary
+        # use, where no log line names an account (PRIVACY.md, Logs).
+        logger.info("Idempotent replay for %s path=%s", key["client_id"], path)
         return Response(
             content=existing.get("body", b""),
             status_code=existing.get("status_code", 200),
@@ -201,7 +203,7 @@ async def _answer_from_reservation(collection: Any, key: dict[str, str], path: s
 
     # Reserved but not finished — the same mutation is in flight. Executing it
     # here is the double-apply this middleware exists to prevent.
-    logger.info("Idempotent request still in flight for %s path=%s", key, path)
+    logger.info("Idempotent request still in flight for %s path=%s", key["client_id"], path)
     return error_envelope(
         status_code=409,
         detail="An identical request is already being processed.",

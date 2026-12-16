@@ -7,6 +7,7 @@ two identical requests racing — cannot be produced through a single
 ``TestClient`` call.
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -68,6 +69,21 @@ class TestIdempotencyReservation:
         assert response.status_code == 409
         assert b"IDEMPOTENT_IN_PROGRESS" in response.body
         assert response.headers.get("X-Idempotent-Replay") is None
+
+    async def test_no_line_in_the_log_says_whose_write_it_was(self, caplog):
+        """PRIVACY.md, Logs: an app that was offline sends a write twice in ordinary
+        use, where no log line names an account."""
+        caplog.set_level(logging.DEBUG, logger="beats")
+        key = self._key()
+        await _reserve(self._collection, key)
+        await _answer_from_reservation(self._collection, key, "/api/projects/x/start")
+        stale = datetime.now(UTC) - timedelta(seconds=_RESERVATION_STALE_SECONDS + 5)
+        await self._collection.update_one(key, {"$set": {"created_at": stale}})
+        await _reserve(self._collection, key)
+        await self._collection.update_one(key, {"$set": {"completed": True}})
+        await _answer_from_reservation(self._collection, key, "/api/projects/x/start")
+        assert [record.getMessage().count("client-1") for record in caplog.records] == [1, 1, 1]
+        assert "user-1" not in caplog.text
 
     async def test_loser_gets_the_recorded_response_once_the_winner_finishes(self):
         key = self._key()
