@@ -27,8 +27,8 @@ page at `/sign-in`, and what somebody is asked who comes through a provider for 
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
 (§ *Signing in by email*, there), which is off on lifepete.com until the owner
 says so. Steps 7 and 8, GitHub and Microsoft, are built too, with no app registered at either.
-What is left of every step is the owner's. Every question this plan asked is decided but
-one (*The decisions*, 8). The faults found while writing this were fixed on 2026-12-15, before any of it.
+What is left of every step is the owner's. Every question this plan asked is
+decided. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
 ---
 
@@ -90,7 +90,7 @@ decided as they were recommended, with four more:
 | 5 | May LifePete also send security mail? | **Yes**, to the person's proved addresses: a passkey, sign-in or address added or removed, an address allowed to sign in or no longer, the main address changed, the authenticator app turned on or off or asked to be, five wrong codes from it, an assistant connected, a device paired. A removal is also told to the address removed. Beside those only a change of the terms, 30 days ahead (`roadmaps/legal/terms.md` § 11), and the notice that a door is closing, neither of them built. Nothing else: no reminders, no news, no invitations |
 | 6 | Does an address a person proves open their account? | **Only if they say so**, for every address but the one an account was made with by email. Whoever runs a work mailbox could otherwise read their whole timeline |
 | 7 | What does removing a way in take? | Decided on 2026-12-16 and built. An address is one more way in under the same rule, and so is turning off *Let this address sign me in*. A work address that began an account is hard to take from an employer: it takes 90 days, or a week they don't look in |
-| 8 | Is anybody's signed processing agreement in force? | **Open: only the owner knows.** If so, its sub-processor clause owes them notice, and time to object, before step 3 sends anything (`roadmaps/legal/dpa.md`) |
+| 8 | Is anybody's signed processing agreement in force? | **No** (2026-12-17): there is no client organisation. The first to sign one gets the draft that names the mail provider (`roadmaps/legal/dpa.md`) |
 | 9 | Is the authenticator app optional? | **Yes, and offered** to whoever signs up by email or through a provider, beside the passkey. Required, it would send away people who only want to track an hour, and a lost phone would close more accounts than it saved. An organisation that asks it of its members is a later question |
 | 10 | What when the phone and the recovery codes are both lost? | **A passkey older than the app turns it off at once. Without one, it goes off after seven days**, told to every proved address and in the app, and the app's code cancels it. The cost: whoever reads the mail of somebody who doesn't look for a week gets past it. The other answer is that the account is closed for good, as a lost only passkey's is |
 | 11 | Is Google's word enough for an address that Google itself keeps? | **Yes, for `@gmail.com` and Workspace addresses**, the two cases Google says its claim can be relied on. Every other address, and every other provider's, is confirmed by a code. Asking everybody for a code is the simpler rule and one more step |
