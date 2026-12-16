@@ -734,3 +734,36 @@ resource "google_monitoring_dashboard" "api" {
 
   depends_on = [google_project_service.monitoring]
 }
+
+# A sign-in provider that refuses our own client (`SSO_CLIENT_REFUSED` in
+# api/src/beats/auth/oidc.py): its secret ran out, most likely, and Microsoft's
+# does within two years. Nobody gets in that way until it is replaced.
+resource "google_logging_metric" "sso_client_refused" {
+  name        = "${var.api_service_name}/sso_client_refused"
+  project     = var.project_id
+  description = "Sign-ins that failed because the provider refused this deployment's client."
+  filter = chomp(<<-EOT
+    ${local.api_app_log}
+    AND textPayload=~"${local.api_own_line}SSO_CLIENT_REFUSED"
+  EOT
+  )
+
+  label_extractors = {
+    provider = "REGEXP_EXTRACT(textPayload, \"provider=([^ ]+)\")"
+  }
+
+  metric_descriptor {
+    display_name = "${var.api_service_name} refused sign-in clients"
+    metric_kind  = "DELTA"
+    value_type   = "INT64"
+    unit         = "1"
+
+    labels {
+      key         = "provider"
+      value_type  = "STRING"
+      description = "Its id in OIDC_PROVIDERS, such as microsoft."
+    }
+  }
+
+  depends_on = [google_project_service.logging]
+}
