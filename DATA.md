@@ -190,17 +190,18 @@ None of these is scoped by `user_id` (docs/organisations.md):
   `created_at`, `created_by`, and `closes_on` while an owner is closing it.
 - **Memberships** (`org_members`): one per person per organisation — `organisation_id`,
   `user_id`, `role` (`owner`, `admin`, `manager`, `viewer`, `member`), the `name` and
-  `email` the person joined under, `joined_at`, `left_at`, `left_reason` (`left`,
+  `email` the person joined under (the invited address, where one was), `email_proved`
+  (whether they had confirmed that address, or have since), `joined_at`, `left_at`, `left_reason` (`left`,
   `removed`, `erased`). After an account is erased, `user_id` is a tombstone
   (`erased:<membership id>`) and the name and email stay, as the employer's record.
 - **Invites** (`org_invites`): `organisation_id`, `token` (32 random bytes, stored as
   read), `email` or null for a link, `role`, `requires_approval`, `created_by`,
   `created_at`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at`. The API sends
-  no email: the inviter passes the token on, and the invitee finds it at sign-in by the
-  address on their account.
+  no email for them: the inviter passes the token on, and the invitee finds it at sign-in by
+  the address on their account, which where mail is sent they must have confirmed.
 - **Join requests** (`org_join_requests`): who used a link with an approval step —
-  `organisation_id`, `user_id`, `invite_id`, `name`, `email`, `requested_at`,
-  `decided_at`, `decision`, `decided_by`.
+  `organisation_id`, `user_id`, `invite_id`, `name`, `email`, `email_proved`,
+  `requested_at`, `decided_at`, `decision`, `decided_by`.
 - **Assignments** (`org_assignments`): one per member per project — `organisation_id`,
   `project_id`, `user_id`, `shared_from` (the instant from which the member's hours on the
   project are the organisation's), `assigned_at`, `assigned_by`, `ended_at`, and the

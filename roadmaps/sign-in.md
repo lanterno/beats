@@ -18,7 +18,10 @@ into an account* and *Addresses*). Step 3 is under way: pairing a device takes a
 recent sign-in (*Fresh sign-in*, there), and where a deployment sends mail a
 passkey sign-up confirms its address (*Signing up with a code*, there), and an
 account's addresses are added, changed and removed in Settings (*Changing them*,
-there), and a change to what opens the account is mailed (*What is mailed*, there). lifepete.com sends none yet. The rest is a plan. What the owner has decided is listed first below.
+there), a change to what opens the account is mailed (*What is mailed*, there), and
+an organisation is told which addresses are not confirmed
+([docs/organisations.md](../docs/organisations.md), decision 11). lifepete.com sends
+none yet. The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -271,11 +274,6 @@ the account was made by the email door (6). Three things follow:
 - **A deployment that sends no mail** can't confirm anything. Sign-up there stays as
   it is today, and the address stays a label.
 
-**Once an address can be proved, organisations are told which are not** (step 3).
-Where the deployment sends mail, the list of invitations asks for an address that
-is only typed to be confirmed first. A join request and the list of members mark
-an unproved one.
-
 ### Signing in with a code
 
 ```
@@ -511,8 +509,7 @@ stranger types, and every cap ships here.
 - Bounced addresses in the back office, and an alert on `mail_failures` and
   `mail_ceiling` (`terraform/monitoring.tf`): sending fails, or the day's mail
   passes half its ceiling.
-- Unproved addresses marked to an organisation, and a code as a way to confirm it's
-  you. The security mails (5) are built but for those of what isn't built yet: an
+- A code as a way to confirm it's you. The security mails (5) are built but for those of what isn't built yet: an
   address allowed to sign in, and the authenticator app's. The question whether an address may sign in (6) comes with
   step 6: until then the offer to confirm one says that it won't.
 - **Before the first mail is sent, the operator sees what an address is worth.** A
@@ -526,8 +523,9 @@ stranger types, and every cap ships here.
   to such a kept address too: a stranger could have taken the owner's off, and be the
   only one written to when the owner's passkey is to go.
 - **Before the first mail is sent:** PRIVACY.md (*"sends no email"*, the provider
-  and what it keeps), DATA.md, the sub-processors in `roadmaps/legal/dpa.md` and
-  the notice that may be owed (8), and decision 11 in docs/organisations.md.
+  and what it keeps; and that an organisation sees the address it invited, or the
+  main one of somebody who joins by a link, and whether it is confirmed), DATA.md,
+  the sub-processors in `roadmaps/legal/dpa.md` and the notice that may be owed (8).
 
 ### Step 4: the authenticator app (M)
 

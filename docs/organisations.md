@@ -201,15 +201,24 @@ Then the model's own:
     active member holds (409 `REQUESTER_NOT_HIGHEST`). While an owner
     exists, suspended or not, every operator act answers 409
     `ORGANISATION_HAS_OWNER`: the organisation can act for itself.)
-11. **The API sends no email, and hands out no token.** An invitation to an
+11. **The API mails no invitation, and hands out no token.** An invitation to an
     address is a token the inviter passes on, and only the account holding
     that address can take it (anyone else gets 404): the one that has proved
     it, as any of its addresses, or while nobody has, one whose main address
     it is ([account-controls.md](account-controls.md), *Addresses*). The invitee also finds
     at sign-in, under `/invitations`, *who* has invited them and as what —
-    but not the token: an address is not verified at sign-up, so whoever
-    registered it first must not be handed the way in. Joining takes both
-    the link and the address. An invite link has no address, is reusable
+    but not the token: without mail an address is not verified at sign-up, so
+    whoever registered it first must not be handed the way in. Joining takes
+    both the link and the address. (2026-12-16) Where a deployment sends mail,
+    `/invitations` lists only those to an address the person has **proved**:
+    who invited an address is for whoever reads its mail. One only typed still
+    joins with the link, and the organisation is told so: `email_confirmed` on
+    a member and a join request is false until they prove that address, and
+    null where nobody can say. It is stored and never taken back, since that
+    somebody later took an address off their account is not the
+    organisation's to know. What the organisation knows somebody by is **the
+    address it invited**, and where it invited none, their main one: an
+    invitation to the address at work must not show it the one at home. An invite link has no address, is reusable
     until it expires or is revoked, and with `requires_approval` makes a
     join request for an admin instead of a member. Every token is 32
     URL-safe bytes, stored as read, as 1c's are.
@@ -287,15 +296,17 @@ New collections, none scoped by `user_id`:
   (decision 29).
 - **`org_members`**: one per person per organisation, reopened on rejoining
   — `organisation_id`, `user_id` (a tombstone after erasure), `role`,
-  `name`, `email` (what the organisation knew them by, taken from the
-  account on joining), `joined_at`, `left_at`, `left_reason` (`left`,
+  `name`, `email` (what the organisation knows them by: the address it
+  invited, else the account's main one, as of joining), `email_proved`
+  (decision 11), `joined_at`, `left_at`, `left_reason` (`left`,
   `removed`, `erased`). Unique on `(organisation_id, user_id)`.
 - **`org_invites`**: `organisation_id`, `token` (unique), `email` or null,
   `role`, `requires_approval`, `created_by`, `created_at`, `expires_at`
   (1–90 days), `accepted_at` / `accepted_by` (an addressed invite is taken
   once), `revoked_at`.
 - **`org_join_requests`**: `organisation_id`, `user_id`, `invite_id`,
-  `name`, `email`, `requested_at`, `decided_at`, `decision`, `decided_by`.
+  `name`, `email`, `email_proved`, `requested_at`, `decided_at`, `decision`,
+  `decided_by`.
 - **`org_assignments`**: one per member per project, reopened on
   reassigning — `organisation_id`, `project_id`, `user_id`, `shared_from`
   (an instant), `private_before` and `private_before_day` (what a connect
@@ -357,12 +368,12 @@ and viewers, and managers narrowed to their teams (decision 25).
 |---|---|---|
 | `GET /` | anyone | My memberships, ended ones included |
 | `POST /` | anyone | Create; I am its owner |
-| `GET /invitations` | anyone | Who has invited an address that is mine (decision 11), and as what — no token |
+| `GET /invitations` | anyone | Who has invited an address that is mine, and proved where mail is sent (decision 11), and as what — no token |
 | `GET /join`, `POST /join` (`X-Invite-Token`) | anyone | Preview, then join (`joined`) or request (`pending`). The token is in a header, not the path Cloud Run logs for 30 days |
 | `GET /{id}`, `PUT /{id}` | members / admins | The organisation and my standing; its settings |
 | `POST`, `DELETE /{id}/close` | owners | Start the notice period (or move its day); call it off (decision 29) |
 | `DELETE /{id}` | owners | From the closing day on: hand members their projects back, then delete the organisation (decision 29) |
-| `GET /{id}/members` | members | Active members, by the name and address they joined under |
+| `GET /{id}/members` | members | Active members, by the name and address they joined under, and whether that address is confirmed (decision 11) |
 | `PATCH /{id}/members/{uid}`, `DELETE …` | admins | Role; removal |
 | `POST /{id}/leave` | members | Leave |
 | `GET`, `POST /{id}/invites`, `DELETE /{id}/invites/{iid}` | admins | Open invites; a new one; revoke. The token is in these admins' answers and nowhere else |
@@ -583,8 +594,8 @@ what only matters past a handful of people. Decisions 21–30:
     explains itself. Exactly at a threshold is lawful; the first day read
     raises no rest warning, since what came before the rows is not in them.
     `record.csv` is the same month as flat entry rows.
-27. **Reminders are the surfaces, not emails.** The API sends no email
-    (decision 11); what is missing or waiting shows where people already
+27. **Reminders are the surfaces, not emails.** The API mails nobody about
+    an organisation (decision 11); what is missing or waiting shows where people already
     look — the member's timesheet list offers the ended months still to
     submit and marks the ones sent back, and the decider's Approvals tab
     counts and groups what waits. A push is later work (#351), over the server
@@ -624,7 +635,7 @@ what only matters past a handful of people. Decisions 21–30:
     starts a clock (`POST /{id}/close`, at least 30 days out, 60 by
     default, judged in the organisation's timezone; posting again moves the
     day) that every member sees in-app, on the organisation's page — the
-    notice decision 11's no-email rule leaves us. Tracking carries on
+    notice decision 11 leaves us, with no mail about an organisation. Tracking carries on
     until the day, and the closing can be called off (`DELETE
     /{id}/close`). (Amended with the control plane, 2026-11-04: a notice may
     always be moved **later** — a day at least 30 days out, *or any day
