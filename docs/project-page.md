@@ -656,9 +656,8 @@ with no sky behind them.
 **The primitives.** `Panel` (`shared/ui/panel.tsx`: `rounded-[1.625rem]
 bg-card shadow-soft`) is the one card. `Button` variants are pills; chips
 and tints are pills. `Dialog` keeps its bottom sheet on phones and is a
-rounded cloud on desktop. `AuthModal` is restyled but still hand-rolled:
-moving it onto `Dialog` would change its Escape and backdrop behaviour
-mid-sign-in. Settings offers *Afternoon* and *Dusk* beside *Layout
+rounded cloud on desktop. Signing in is a page of its own, one `Panel` on
+the sky. Settings offers *Afternoon* and *Dusk* beside *Layout
 Density*. `PROJECT_COLORS` were re-picked to sit on the sky, at the same
 count so hashing is stable.
 
