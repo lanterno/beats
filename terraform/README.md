@@ -535,7 +535,9 @@ production, not `beats`.
      2026-11-14; without it the tile says so and the rest of the page
      reads), and
      **insert/update/remove only on**: `users` (suspension,
-     `sessions_valid_after`), `account_limits`, `device_registrations`
+     `sessions_valid_after`), `credentials` and `second_factors` (a removal that
+     waits begins its days anew as a suspension is lifted; both added to this list
+     2026-12-16), `account_limits`, `device_registrations`
      (`revoked`), `organisations` (closing), `org_members`, `org_audit`,
      `operator_audit`, `operator_jobs`, `platform_controls` (the switches)
      and `erasure_requests` (the request log) — the last two added

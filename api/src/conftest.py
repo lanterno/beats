@@ -70,6 +70,8 @@ def pytest_configure(config):
     os.environ["ANTHROPIC_API_KEY"] = ""
     # Nor does it send mail, whatever a developer's .env says.
     os.environ["MAIL_SMTP_URL"] = os.environ["MAIL_FROM"] = ""
+    # And has the key of an authenticator app only where a test sets one.
+    os.environ["SECOND_FACTOR_KEY"] = ""
 
     if os.getenv("BEATS_TEST_ENV") == "1":
         os.environ.setdefault("OPERATOR_DB_DSN", os.environ.get("DB_DSN", ""))

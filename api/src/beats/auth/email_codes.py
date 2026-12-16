@@ -82,7 +82,8 @@ def _key_of(jwt_secret: str) -> bytes:
 
 class MailsOfTheDay:
     """How many mails went out on a UTC day, of a kind and for somebody, kept under a
-    key that names neither them nor their address."""
+    key that names neither them nor their address. The codes of an authenticator app
+    that are tried are counted in the same way (`beats/auth/second_factor.py`)."""
 
     def __init__(self, codes: MongoEmailCodes, jwt_secret: str) -> None:
         self._counts = codes

@@ -71,6 +71,12 @@ AccountNews = Literal[
     "way_in_kept",
     "assistant_connected",
     "device_paired",
+    "second_factor_on",
+    "second_factor_off",
+    "second_factor_stays",
+    "second_factor_stays_spent",
+    "second_factor_wrong",
+    "second_factor_wrong_inside",
 ]
 
 _LOOK = f"""If it wasn't you, somebody else is signed in to your account. Open {APP_NAME},
@@ -83,6 +89,11 @@ signed in to {APP_NAME}, don't sign out yet: look at the ways into your account 
 Settings, and remove what isn't yours. Sign out everywhere once one that is yours is
 left. If none is, or {APP_NAME} won't remove the other, stay signed in and write to
 {CONTACT_EMAIL} with your account's id, which Settings shows under Security."""
+
+# Somebody past the first step, who the app stops for as long as it is on.
+_FIRST_STEP = f"""If it wasn't you, somebody else can use an account you sign in to {APP_NAME} with.
+The app is what keeps them out. Change that account's password where you have it, and
+in {APP_NAME}'s Settings look at the ways into your account."""
 
 # What happened, never with a name that somebody typed.
 _NEWS: dict[AccountNews, tuple[str, str, str]] = {
@@ -136,6 +147,51 @@ isn't yours, then sign out everywhere.""",
 and in Settings remove the device, which stays paired when you sign out. Look at the
 ways into your account and remove what isn't yours, then sign out everywhere.""",
     ),
+    "second_factor_on": (
+        "An authenticator app was turned on",
+        f"An authenticator app was turned on for your {APP_NAME} account. Signing in asks for a\n"
+        "code from it, and only a passkey is asked for none. Every other sign-in was ended, so\n"
+        "you may have to sign in again.",
+        # They were signed out, so the screen that asks for the code is where they are.
+        """If it wasn't you, somebody else is signed in to your account. Sign in as you did
+before, and on the screen that asks for the code, choose that you have none and turn
+the app off. For seven days that is at once, for a way to sign in that is older than
+the app. With a passkey no code is asked for, and the app is turned off in Settings.
+Then look there at the ways into your account, remove what isn't yours, and sign out
+everywhere.""",
+    ),
+    "second_factor_off": (
+        "Your authenticator app was turned off",
+        f"The authenticator app of your {APP_NAME} account was turned off. Signing in asks for\n"
+        "no code any more.",
+        _STAY,
+    ),
+    "second_factor_stays": (
+        "Your authenticator app stays on",
+        f"The authenticator app of your {APP_NAME} account was to be turned off, and stays on:\n"
+        "somebody called that off, or typed a code from it.",
+        f"""If it wasn't you, somebody else has that app, or is signed in to your account. Open
+{APP_NAME}, look at the ways into your account in Settings and remove what isn't
+yours. Turn the app off there, sign out everywhere, and set it up again.""",
+    ),
+    "second_factor_stays_spent": (
+        "Your authenticator app stays on",
+        f"The authenticator app of your {APP_NAME} account was to be turned off, and stays on:\n"
+        "too many codes were typed today by somebody signing in.",
+        _FIRST_STEP,
+    ),
+    "second_factor_wrong": (
+        "Wrong codes were typed",
+        f"Somebody signing in to your {APP_NAME} account typed five wrong codes today, where it\n"
+        "asks for one from your authenticator app.",
+        _FIRST_STEP,
+    ),
+    "second_factor_wrong_inside": (
+        "Wrong codes were typed",
+        f"Somebody signed in to your {APP_NAME} account typed five wrong codes today, where it\n"
+        "asks for one from your authenticator app in Settings.",
+        _LOOK,
+    ),
 }
 
 
@@ -147,9 +203,7 @@ def account_news(to: str, news: AccountNews, last_today: bool) -> Mail:
 
 def way_in_going(to: str, at: datetime, last_today: bool) -> Mail:
     """A removal that waits, told as it is asked for."""
-    at = at.astimezone(UTC)
-    # To the minute: by some clocks it is gone before the day UTC has then.
-    when = f"{at:%B} {at.day}, {at.year} at {at:%H:%M} UTC"
+    when = _to_the_minute(at)
     return _news_mail(
         "way_in_going",
         to,
@@ -161,6 +215,29 @@ before then and choose to keep it. Then look at the ways into your account in
 Settings, remove what isn't yours, and sign out everywhere.""",
         last_today,
     )
+
+
+def second_factor_going(to: str, at: datetime, last_today: bool) -> Mail:
+    """The same for the authenticator app."""
+    return _news_mail(
+        "second_factor_going",
+        to,
+        "Your authenticator app is to be turned off",
+        f"The authenticator app of your {APP_NAME} account is to be turned off on\n"
+        f"{_to_the_minute(at)}. Until then signing in asks for its code as before.",
+        f"""If it wasn't you, somebody else can use an account you sign in to {APP_NAME} with, or
+is signed in to yours. Sign in before then with a code from the app: that keeps it on.
+With a recovery code or a passkey, choose to keep it in Settings. Change the password
+of the account you sign in with, or they can ask again. Then look at the ways into
+your account in Settings, and remove what isn't yours.""",
+        last_today,
+    )
+
+
+def _to_the_minute(at: datetime) -> str:
+    """By some clocks it is gone before the day UTC has then."""
+    at = at.astimezone(UTC)
+    return f"{at:%B} {at.day}, {at.year} at {at:%H:%M} UTC"
 
 
 def address_taken_off(to: str) -> Mail:

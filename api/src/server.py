@@ -57,6 +57,7 @@ from beats.api.routers.oura import router as oura_router
 from beats.api.routers.planning import router as planning_router
 from beats.api.routers.projects import router as projects_router
 from beats.api.routers.reports import router as reports_router
+from beats.api.routers.second_factor import router as second_factor_router
 from beats.api.routers.signals import router as signals_router
 from beats.api.routers.sso import router as sso_router
 from beats.api.routers.timer import router as timer_router
@@ -566,6 +567,7 @@ app.include_router(auth_router)
 app.include_router(sso_router)
 app.include_router(account_router)
 app.include_router(ways_in_router)
+app.include_router(second_factor_router)
 app.include_router(addresses_router)
 app.include_router(mcp_tokens_router)
 app.include_router(oauth_router)

@@ -15,8 +15,9 @@
 #   BEATS_RP_ID        the host name the browser sees, e.g. `localhost`
 #   BEATS_ORIGIN       the origin the browser sees, e.g. `http://localhost:6008`
 # Everything else the API needs (JWT_SECRET, and optionally ANTHROPIC_API_KEY,
-# OAuth clients, a mail server and OIDC_PROVIDERS for single sign-on) comes from api/.env;
-# see api/.env.example. `just` (./justfile) wraps the commands below.
+# OAuth clients, a mail server, OIDC_PROVIDERS for single sign-on and SECOND_FACTOR_KEY for
+# authenticator apps) comes from api/.env; see api/.env.example. `just backup` saves the
+# database and not that file: keep a copy of the keys in it. `just` (./justfile) wraps the commands below.
 
 name: beats
 

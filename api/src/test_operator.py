@@ -255,6 +255,10 @@ def planted(mongo, operator_client):
     # A code sent by mail, and where it went.
     sent = {"user_id": user_id, "address": f"{SENTINEL}@example.test", "typed": SENTINEL}
     mongo.email_codes.insert_one({"_id": f"ticket-{SENTINEL}", **sent})
+    # The authenticator app, and a sign-in that waits for its code.
+    app = {"secret": SENTINEL, "recovery": [SENTINEL], "added_at": SENTINEL}
+    mongo.second_factors.insert_one({"user_id": user_id, **app})
+    mongo.second_factor_tickets.insert_one({"_id": SENTINEL, "user_id": user_id})
     # What an assistant changed is the person's to read, and nobody else's.
     mongo.assistant_changes.insert_one(
         {

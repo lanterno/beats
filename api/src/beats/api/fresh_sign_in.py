@@ -9,7 +9,8 @@ each takes a fresh sign-in, not only a live session (docs/account-controls.md
 a stale session would add its own and use it for the fresh sign-in the others ask.
 
 A person gets a fresh sign-in without signing out through
-`POST /api/account/reauth/*`, with a passkey or a linked identity's provider.
+`POST /api/account/reauth/*`: with a passkey, with a code where the authenticator app
+is on, or where it is off with a linked identity's provider.
 """
 
 import time

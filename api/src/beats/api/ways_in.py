@@ -2,6 +2,8 @@
 people in here, and what is done about one way in once the person has signed for
 it (`beats/domain/ways_in.py` has the rules)."""
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Annotated
 
@@ -57,21 +59,11 @@ def _refusal(status_code: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
 
-async def carry_out(
-    ways: AccountWays, notices: Notices | None, user_id: str, act: WayInAct, by: WayIn
-) -> WayInActResponse:
-    """Do it, signed for with `by`, and tell the person by mail."""
-
-    async def warn(at: datetime) -> bool:
-        return notices is None or await notices.warn_of_removal(user_id, at)
-
-    goes_at = None
-    kept = False
+@contextmanager
+def removal_refusals() -> Generator[None]:
+    """Why it isn't removed, or kept, as the person is told it."""
     try:
-        if act.act == "remove":
-            goes_at = await ways.remove(user_id, act.kind, act.id, by, warn)
-        else:
-            kept = await ways.keep(user_id, act.kind, act.id, by)
+        yield
     except NoSuchWayIn as e:
         raise _refusal(
             status.HTTP_404_NOT_FOUND, "WAY_IN_NOT_FOUND", "It isn't on your account any more."
@@ -96,6 +88,25 @@ async def carry_out(
             "whatever a mail that still comes says. Try again later, and first take off "
             "your account any email address you no longer read.",
         ) from e
+
+
+async def carry_out(
+    ways: AccountWays, notices: Notices | None, user_id: str, act: WayInAct, by: WayIn
+) -> WayInActResponse:
+    """Do it, signed for with `by`, and tell the person by mail. The authenticator
+    app's are `second_factor.py`'s."""
+    assert act.kind != "second_factor"
+
+    async def warn(at: datetime) -> bool:
+        return notices is None or await notices.warn_of_removal(user_id, at)
+
+    goes_at = None
+    kept = False
+    with removal_refusals():
+        if act.act == "remove":
+            goes_at = await ways.remove(user_id, act.kind, act.id, by, warn)
+        else:
+            kept = await ways.keep(user_id, act.kind, act.id, by)
     if notices and kept:
         await notices.tell(user_id, "way_in_kept")
     elif notices and act.act == "remove" and goes_at is None:

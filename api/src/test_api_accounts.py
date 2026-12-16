@@ -255,6 +255,7 @@ class TestAccountAPI:
             "sends_mail",
             "addresses",
             "identities",
+            "second_factor",
             "sso_provisioned",
             "ways_in",
         }

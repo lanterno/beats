@@ -27,6 +27,8 @@ dependencies = [
     # The ASCII form of a domain (`domain/addresses.py`).
     "idna>=3.21",
     "mcp>=2.3.0",
+    "pyotp>=2.12.5",
+    "cryptography>=51.0.1",
 ]
 
 [dependency-groups]

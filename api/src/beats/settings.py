@@ -1,3 +1,4 @@
+import base64
 import ipaddress
 import os
 import re
@@ -14,6 +15,9 @@ from beats.brand import APP_NAME
 # but more importantly an attacker who can guess or brute-force a
 # short shared secret can mint arbitrary session tokens for any user.
 JWT_SECRET_MIN_BYTES = 32
+
+# AES-256.
+SECOND_FACTOR_KEY_BYTES = 32
 
 _api_dir = Path(__file__).resolve().parent.parent.parent
 
@@ -38,6 +42,10 @@ def _require_https(url: str, what: str) -> None:
     has no certificate."""
     if not is_private_in_transit(url):
         raise ValueError(f"{what} must be an https:// URL (http:// only for localhost): {url}")
+
+
+def _keys(listed: str) -> list[str]:
+    return [key.strip() for key in listed.split(",") if key.strip()]
 
 
 class OIDCProviderSettings(BaseModel):
@@ -264,6 +272,32 @@ class Settings(BaseSettings):
         if bool(self.mail_smtp_url) != bool(self.mail_from):
             raise ValueError("MAIL_SMTP_URL and MAIL_FROM are set together or not at all")
         return self
+
+    # The keys an authenticator app's secret is encrypted under (docs/account-controls.md
+    # § The authenticator app), comma-separated: the first encrypts, and all of them
+    # decrypt, so a new one goes in front of the old. None, and nobody is offered an
+    # app here. Losing one leaves whoever has the app on with their recovery codes, so
+    # it isn't made from JWT_SECRET, which may change.
+    second_factor_key: str = Field(default="", validation_alias="SECOND_FACTOR_KEY")
+
+    @field_validator("second_factor_key")
+    @classmethod
+    def _validate_second_factor_key(cls, v: str) -> str:
+        for key in _keys(v):
+            try:
+                right = len(base64.b64decode(key, validate=True)) == SECOND_FACTOR_KEY_BYTES
+            except ValueError:
+                right = False
+            if not right:
+                raise ValueError(
+                    f"SECOND_FACTOR_KEY must be {SECOND_FACTOR_KEY_BYTES} bytes in base64. "
+                    "Generate one with: openssl rand -base64 32"
+                )
+        return v
+
+    @property
+    def second_factor_keys(self) -> list[bytes]:
+        return [base64.b64decode(key) for key in _keys(self.second_factor_key)]
 
     # Per-account write ceilings (docs/account-controls.md § Per-account limits): the first
     # rate limits on the routes a hostile or broken client can flood, keyed on

@@ -543,6 +543,7 @@ class TestSSOAPI:
             "token": None,
             "created": False,
             "done": None,
+            "second_factor": None,
         }
 
         before = client.get("/api/account/me", headers=auth_info["headers"]).json()

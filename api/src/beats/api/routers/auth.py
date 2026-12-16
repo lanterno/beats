@@ -114,22 +114,29 @@ def get_webauthn_manager(
 WebAuthnDep = Annotated[WebAuthnManager, Depends(get_webauthn_manager)]
 
 
-def refuse_suspended(user: User | None) -> None:
+def suspended(
+    kind: str | None, at: datetime | None, account_id: str | None = None
+) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "code": "ACCOUNT_SUSPENDED",
+            "message": suspension_detail(kind, at, account_id),
+        },
+    )
+
+
+def refuse_suspended(user: User | None, *, with_id: bool = True) -> None:
     """403 ACCOUNT_SUSPENDED for a suspended account, at a sign-in door.
 
     The middleware never sees these doors — they are public paths. At login,
     SSO complete and the pairing exchange it is called only after the
     ceremony or code exchange has succeeded, so only someone who can
     actually sign in learns that the account is suspended, and its id.
+    Not the id where a second step is still to come.
     """
     if user is not None and user.suspended:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "ACCOUNT_SUSPENDED",
-                "message": suspension_detail(user.suspended_kind, user.suspended_at, user.id),
-            },
-        )
+        raise suspended(user.suspended_kind, user.suspended_at, user.id if with_id else None)
 
 
 class RegisterStartRequest(BaseModel):

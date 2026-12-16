@@ -35,12 +35,18 @@ from beats.api.fresh_sign_in import require_live_session
 from beats.api.notices import NoticesDep
 from beats.api.routers.auth import (
     UserRepoDep,
-    _session_manager,
     limiter,
     refuse_suspended,
     renewed_session,
 )
-from beats.api.ways_in import RegistryDep, WayInActResponse, WaysInDep, carry_out
+from beats.api.second_factor import (
+    SecondFactorDep,
+    SecondStep,
+    act_on,
+    second_factor_required,
+    signed_in,
+)
+from beats.api.ways_in import RegistryDep, WayInActResponse, WaysInDep
 from beats.auth import signup_networks
 from beats.auth.oidc import (
     OIDCProvider,
@@ -101,15 +107,21 @@ class SSOStartResponse(BaseModel):
 class SSOCompleteRequest(BaseModel):
     code: str = Field(min_length=1, max_length=4096)
     state: str = Field(min_length=1, max_length=512)
+    # Whether whoever asks knows what to do with `second_factor`: a web app from
+    # before there was any would find no session and not say why.
+    can_second_factor: bool = False
 
 
 class SSOCompleteResponse(BaseModel):
     intent: Literal["sign_in", "link", "confirm"]
     provider: str
     # A beats session token, for a sign-in and for one renewed by a
-    # confirmation. None where the session that started it is still the one in
-    # use: after a link, and after a confirmation that was for something.
+    # confirmation. None for a sign-in with a step to go (`second_factor`), and
+    # where the session that started it is still the one in use: after a link, and
+    # after a confirmation that was for something.
     token: str | None = None
+    # For a sign-in to an account with an authenticator app: what is left to do.
+    second_factor: SecondStep | None = None
     # What that something came to.
     done: WayInActResponse | None = None
     # True when this sign-in created the account.
@@ -141,6 +153,14 @@ def unavailable(provider: OIDCProvider, e: OIDCUnavailable) -> HTTPException:
         status.HTTP_503_SERVICE_UNAVAILABLE,
         "SSO_UNAVAILABLE",
         f"{provider.name} can't be reached right now. Try again shortly.",
+    )
+
+
+def provider_renews_nothing() -> HTTPException:
+    """With the authenticator app on. A click on an open session at the provider shows
+    only the first step, and what a recent sign-in allows lasts longer than that."""
+    return second_factor_required(
+        "Confirm it's you with a passkey or with a code from your authenticator app."
     )
 
 
@@ -233,6 +253,7 @@ async def complete(
     flows: SSOFlowsDep,
     accounts: SSOAccountsDep,
     ways: WaysInDep,
+    second_factor: SecondFactorDep,
     notices: NoticesDep,
 ) -> SSOCompleteResponse:
     """Finish what was started, with the code the provider sent back."""
@@ -304,8 +325,11 @@ async def complete(
             )
         await require_live_session(request, flow.user_id)
         if flow.act is not None:
-            done = await carry_out(ways, notices, flow.user_id, flow.act, by)
+            done = await act_on(ways, second_factor, notices, flow.user_id, flow.act, by)
             return SSOCompleteResponse(intent="confirm", provider=provider.id, done=done)
+        if await second_factor.of(flow.user_id):
+            # Turned on since this was started.
+            raise provider_renews_nothing()
         token = renewed_session(request, flow.user_id)
         return SSOCompleteResponse(intent="confirm", provider=provider.id, token=token)
 
@@ -321,7 +345,8 @@ async def complete(
 
     # After the exchange, like the passkey doors: only someone the provider
     # vouched for learns that the account is suspended.
-    refuse_suspended(user)
+    user_id = user.id or ""
+    refuse_suspended(user, with_id=not await second_factor.is_on(user_id))
     if created:
         # Started and finished at once: counted as both, so an account a
         # provider creates counts against its network's slow-down — which
@@ -329,7 +354,10 @@ async def complete(
         await signup_networks.count_started(Database.get_db(), visitor)
         await signup_networks.count_completed(Database.get_db(), visitor)
 
-    token = _session_manager.create_session_token(user.id or "")
+    theirs = (identity.issuer, identity.subject)
+    token, step = await signed_in(
+        second_factor, ways, user_id, lambda way: way.identity == theirs, body.can_second_factor
+    )
     # Neither the provider nor the person. PRIVACY.md promises that nothing
     # downstream records which door was used, and a line naming both on
     # every sign-in was exactly such a record — Cloud Logging keeps 30 days
@@ -341,4 +369,6 @@ async def complete(
     # stay: they fire on account-lifecycle acts rather than sign-ins, and
     # name only what `identities[]` stores on the account permanently.
     logger.info("SSO sign-in completed (new account: %s)", created)
-    return SSOCompleteResponse(intent="sign_in", provider=provider.id, token=token, created=created)
+    return SSOCompleteResponse(
+        intent="sign_in", provider=provider.id, token=token, second_factor=step, created=created
+    )

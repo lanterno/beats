@@ -2,8 +2,9 @@
 
 A fresh sign-in without signing out, behind the session: by a passkey, in two
 calls here, or through a linked identity's provider, which starts here and is
-finished by `POST /api/auth/sso/complete`. The account is the session's, and
-only what is on it already can pass.
+finished by `POST /api/auth/sso/complete`. With the authenticator app on, a provider
+renews no sign-in and a code from the app does (`routers/second_factor.py`). The
+account is the session's, and only what is on it already can pass.
 
 Asked for before an assistant is let in, a passkey added, an identity linked or a
 device paired (`beats/api/fresh_sign_in.py`), it renews the sign-in. Removing a way in and
@@ -22,8 +23,15 @@ from beats.api.fresh_sign_in import require_live_session
 from beats.api.notices import NoticesDep
 from beats.api.rate_limits import session_key
 from beats.api.routers.auth import WebAuthnDep, limiter, renewed_session
-from beats.api.routers.sso import SSOFlowsDep, SSOStartResponse, provider_or_404, start_flow
-from beats.api.ways_in import RegistryDep, WayInActResponse, WaysInDep, carry_out
+from beats.api.routers.sso import (
+    SSOFlowsDep,
+    SSOStartResponse,
+    provider_or_404,
+    provider_renews_nothing,
+    start_flow,
+)
+from beats.api.second_factor import SecondFactorDep, act_on
+from beats.api.ways_in import RegistryDep, WayInActResponse, WaysInDep
 from beats.domain.models import WayInAct
 from beats.domain.ways_in import WayIn
 
@@ -112,12 +120,18 @@ async def reauth_through_provider(
     user_id: CurrentUserId,
     registry: RegistryDep,
     flows: SSOFlowsDep,
+    second_factor: SecondFactorDep,
 ) -> SSOStartResponse:
     """Begin confirming through a provider. Finished with the same session, by
     an identity the account has already. How hard the provider looks is its own
-    matter: one the browser is signed in to may ask for nothing."""
+    matter: one the browser is signed in to may ask for nothing. So where the
+    authenticator app is on it renews no sign-in, and signs only for an `act`,
+    which goes by how old the identity is."""
+    provider = provider_or_404(registry, provider_id)
+    if body.act is None and await second_factor.of(user_id):
+        raise provider_renews_nothing()
     return await start_flow(
-        provider_or_404(registry, provider_id),
+        provider,
         flows,
         "confirm",
         user_id=user_id,
@@ -134,6 +148,7 @@ async def act_on_way_in(
     user_id: CurrentUserId,
     webauthn: WebAuthnDep,
     ways: WaysInDep,
+    second_factor: SecondFactorDep,
     notices: NoticesDep,
 ) -> WayInActResponse:
     """Remove a way in, or keep one that is to go, signed for with a passkey.
@@ -146,4 +161,4 @@ async def act_on_way_in(
     await require_live_session(request, user_id)
     by = await _confirmed(request, user_id, webauthn, body.credential)
     act = WayInAct(act=body.act, kind=body.kind, id=body.id)
-    return await carry_out(ways, notices, user_id, act, by)
+    return await act_on(ways, second_factor, notices, user_id, act, by)

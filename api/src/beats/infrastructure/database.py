@@ -65,6 +65,10 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # found by their `_id` (infrastructure/email_codes.py).
     await db.email_codes.create_index("expires_at", expireAfterSeconds=0)
     await db.email_code_counts.create_index("expires_at", expireAfterSeconds=0)
+    # An account's authenticator app, and the sign-ins that wait for its code, found
+    # by their `_id` (infrastructure/second_factors.py).
+    await db.second_factors.create_index("user_id", unique=True)
+    await db.second_factor_tickets.create_index("expires_at", expireAfterSeconds=0)
     # Addresses taken off an account (infrastructure/addresses.py).
     await db.former_addresses.create_index(
         "removed_at", expireAfterSeconds=int(KEPT_AFTER.total_seconds())

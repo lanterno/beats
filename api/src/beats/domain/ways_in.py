@@ -56,6 +56,15 @@ class WayIn:
         return (self.kind, self.id, self.added_at) == (other.kind, other.id, other.added_at)
 
 
+class MayGo(Protocol):
+    """What goes by the rule: a way in, or the authenticator app."""
+
+    @property
+    def added_at(self) -> datetime: ...
+    @property
+    def going(self) -> Going | None: ...
+
+
 def standing(ways: Sequence[WayIn]) -> list[WayIn]:
     """The ways in with the removals that still count. One that nothing still on
     the account asked for doesn't: a stranger's passkey, once removed, must not
@@ -89,7 +98,7 @@ def left_without(ways: Sequence[WayIn], gone: WayIn) -> list[WayIn]:
     return [way for way in others if way.works and not way.held and way.going is None]
 
 
-def goes_at(way: WayIn, by: WayIn, now: datetime) -> datetime:
+def goes_at(way: MayGo, by: WayIn, now: datetime) -> datetime:
     """When a removal signed for with `by` takes effect: now, or in seven days."""
     if by.added_at < way.added_at:
         return now
@@ -99,7 +108,7 @@ def goes_at(way: WayIn, by: WayIn, now: datetime) -> datetime:
     return now + WAIT
 
 
-def may_keep(way: WayIn, by: WayIn) -> bool:
+def may_keep(way: MayGo, by: WayIn) -> bool:
     """Whether `by` can call off the removal `way` waits for: the one that is
     going, one that was there before it, or the one that asked first. Not one
     that asked after it, or asking would be a way to call it off."""
@@ -170,6 +179,9 @@ class AccountWays:
             except OnlyWayIn:
                 # The others went meanwhile, so it stays.
                 await self._store.set_going(user_id, way, None)
+
+    async def suspended(self, user_id: str) -> bool:
+        return await self._store.suspended(user_id)
 
     async def find(self, user_id: str, kind: WayKind, id: str) -> WayIn:
         for way in await self.of(user_id):

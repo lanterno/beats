@@ -625,10 +625,11 @@ class EmailCode(TzNormalizedModel):
 
 
 class WayInAct(BaseModel):
-    """What a person asks of one of the ways into their account."""
+    """What a person asks of one of the ways into their account, or of the
+    authenticator app, whose id is never looked at: there is one at most."""
 
     act: Literal["remove", "keep"]
-    kind: WayKind
+    kind: WayKind | Literal["second_factor"]
     id: str = Field(min_length=1, max_length=2048)
 
 

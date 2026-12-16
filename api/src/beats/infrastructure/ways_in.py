@@ -25,6 +25,7 @@ class MongoWaysIn:
         """`configured` is the providers that sign people in here."""
         self._credentials = db.credentials
         self._users = db.users
+        self._second_factors = db.second_factors
         self._configured = configured
 
     async def read(self, user_id: str, *, named: bool = True) -> list[WayIn]:
@@ -40,7 +41,7 @@ class MongoWaysIn:
                 id=doc["credential_id"],
                 added_at=_moment(doc["created_at"]),
                 name=doc.get("device_name"),
-                going=_going(doc),
+                going=read_going(doc),
                 held=leaving.is_held(doc),
             )
             for doc in passkeys
@@ -52,7 +53,7 @@ class MongoWaysIn:
                 added_at=_moment(doc["linked_at"]),
                 name=doc.get("email") or doc.get("name"),
                 works=doc["provider"] in self._configured,
-                going=_going(doc),
+                going=read_going(doc),
                 held=leaving.is_held(doc),
                 identity=(doc["issuer"], doc["subject"]),
             )
@@ -74,6 +75,11 @@ class MongoWaysIn:
         for n, (going, way) in reversed(list(enumerate(waiting))):
             at = anew + timedelta(microseconds=n)
             await self.set_going(user_id, way, replace(going, at=at))
+        # The authenticator app too. Read first, so that nothing is written, and no
+        # right to is needed, where none waits.
+        waits = {"user_id": user_id, "going": {"$exists": True}}
+        if await self._second_factors.find_one(waits, {"_id": 1}):
+            await self._second_factors.update_one(waits, {"$set": {"going.at": anew.isoformat()}})
 
     async def mark(self, user_id: str, way: WayIn, removal: str) -> bool:
         return await self._update(user_id, way, "$push", "leaving", leaving.new_mark(removal))
@@ -82,7 +88,7 @@ class MongoWaysIn:
         await self._update(user_id, way, "$pull", "leaving", {"mark": removal})
 
     async def set_going(self, user_id: str, way: WayIn, going: Going | None) -> bool:
-        value = None if going is None else _stored(going)
+        value = None if going is None else stored_going(going)
         return await self._update(user_id, way, "$set", "going", value)
 
     async def delete_marked(
@@ -139,12 +145,12 @@ def _moment(stored: str) -> datetime:
 
 # As text, which keeps the microseconds a BSON date drops: `asked_by` is compared
 # with the moments the ways in were added.
-def _stored(going: Going) -> dict[str, Any]:
+def stored_going(going: Going) -> dict[str, Any]:
     asked_by = [moment.isoformat() for moment in going.asked_by]
     return {"at": going.at.isoformat(), "asked_by": asked_by}
 
 
-def _going(doc: dict[str, Any]) -> Going | None:
+def read_going(doc: dict[str, Any]) -> Going | None:
     stored = doc.get("going")
     if not stored:
         return None

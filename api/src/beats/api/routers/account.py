@@ -19,6 +19,7 @@ from beats.api.routers.sso import (
     provider_or_404,
     start_flow,
 )
+from beats.api.second_factor import SecondFactorDep, SecondFactorInfo, second_factor_info
 from beats.api.ways_in import RegistryDep, WaysInDep
 from beats.auth import account_access
 from beats.auth.oidc import OIDCRegistry
@@ -94,6 +95,7 @@ class UserResponse(BaseModel):
     addresses: list[AddressInfo]
     identities: list[LinkedIdentityInfo]
     ways_in: list[WayInInfo]
+    second_factor: SecondFactorInfo
     # True when a provider created this account.
     sso_provisioned: bool
 
@@ -122,7 +124,11 @@ def _addresses(user: User) -> list[AddressInfo]:
 
 
 def _user_response(
-    user: User, ways: list[WayIn], registry: OIDCRegistry, sends_mail: bool
+    user: User,
+    ways: list[WayIn],
+    registry: OIDCRegistry,
+    second_factor: SecondFactorInfo,
+    sends_mail: bool,
 ) -> UserResponse:
     """Render a user for the API, with the ways into the account."""
     now = datetime.now(UTC)
@@ -161,6 +167,7 @@ def _user_response(
             )
             for way in ways
         ],
+        second_factor=second_factor,
         sso_provisioned=user.sso_provisioned,
     )
 
@@ -257,19 +264,22 @@ async def get_current_user(
     user_id: CurrentUserId,
     user_repo: UserRepoDep,
     ways: WaysInDep,
+    second_factor: SecondFactorDep,
     registry: RegistryDep,
     mail: MailDep,
 ) -> UserResponse:
     """Get the currently authenticated user's info."""
     # First: one whose removal is due goes as they are read.
     ways_in = await ways.of(user_id)
+    app = await second_factor.of(user_id)
     user = await user_repo.get_by_id(user_id)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
-    return _user_response(user, ways_in, registry, sends_mail=mail is not None)
+    info = second_factor_info(second_factor, app, ways_in)
+    return _user_response(user, ways_in, registry, info, sends_mail=mail is not None)
 
 
 # Linking identities

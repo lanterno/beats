@@ -73,18 +73,24 @@ class Notices:
             mails.append(address_taken_off(taken_off))
         await self._send_all(mails)
 
-    async def warn_of_removal(self, user_id: str, at: datetime) -> bool:
-        """That a way in is to go at `at`. False where the address proved longest ago
-        didn't take its mail, or the day's counts have none left for somebody. Any
-        other may be the asker's own, and is written to only after that one. So are
-        those taken off lately, since it may have been a stranger who did; none of them
-        has to take it, since it may be gone and can't be taken off again."""
+    async def warn_of_removal(
+        self,
+        user_id: str,
+        at: datetime,
+        of: Callable[[str, datetime, bool], Mail] = way_in_going,
+    ) -> bool:
+        """That a way in, or the authenticator app, is to go at `at`. False where the
+        address proved longest ago didn't take its mail, or the day's counts have none
+        left for somebody. Any other may be the asker's own, and is written to only
+        after that one. So are those taken off lately, since it may have been a stranger
+        who did; none of them has to take it, since it may be gone and can't be taken
+        off again."""
         try:
             proved = await self._proved(user_id)
             to = proved + await self._addresses.former(user_id)
-            mails = await self._counted(user_id, to, lambda to, last: way_in_going(to, at, last))
+            mails = await self._counted(user_id, to, lambda to, last: of(to, at, last))
         except PyMongoError:
-            logger.exception("NOTICE_NOT_SENT kind=way_in_going")
+            logger.exception("NOTICE_NOT_SENT kind=removal")
             return False
         if not to:
             return True

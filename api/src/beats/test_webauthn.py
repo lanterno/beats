@@ -8,6 +8,7 @@ Split from the session half at the size ceiling (CLAUDE.md § Conventions).
 
 from __future__ import annotations
 
+import base64
 from types import SimpleNamespace
 
 import pytest
@@ -394,6 +395,23 @@ class TestJwtSecretValidator:
         assert "dummypassword" not in msg
         assert "s" * 40 not in msg
         assert "input_value" not in msg
+
+    def test_a_second_factor_key_that_is_none_stops_the_start(self, monkeypatch):
+        """One that is cut short, or another kind of secret, would otherwise show as
+        the first person turns their app on. And it isn't printed."""
+        from pydantic import ValidationError
+
+        from beats.settings import Settings
+
+        good = base64.b64encode(b"k" * 32).decode()
+        for bad in ("not base64", good[:-5], f"{good},short"):
+            monkeypatch.setenv("SECOND_FACTOR_KEY", bad)
+            with pytest.raises(ValidationError) as exc:
+                Settings()
+            assert "openssl rand -base64 32" in str(exc.value)
+            assert bad not in str(exc.value)
+        monkeypatch.setenv("SECOND_FACTOR_KEY", f"{good}, {good}\n")
+        assert Settings().second_factor_keys == [b"k" * 32] * 2
 
     def test_exact_32_byte_secret_accepted(self, monkeypatch):
         """The 32-byte boundary case is accepted (>=, not >).
