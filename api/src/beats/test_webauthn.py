@@ -68,7 +68,7 @@ class TestWebAuthnRegistrationOptions:
             sign_count=0,
         )
         wam = _wam(storage=storage)
-        out = await wam.get_registration_options(_user())
+        out = await wam.get_registration_options(_user(), session_id="s-1")
         ids = [c["id"] for c in out["excludeCredentials"]]
         assert "AQIDBA" in ids
 

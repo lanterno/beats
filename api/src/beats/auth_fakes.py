@@ -9,6 +9,7 @@ both. Not `test_`-prefixed, so pytest does not collect it.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from typing import Any
 
@@ -16,6 +17,8 @@ from webauthn.helpers import bytes_to_base64url
 
 from beats.auth.challenges import PasskeyChallenge
 from beats.auth.storage import StoredCredential
+from beats.domain.mails import Mail
+from beats.domain.ports import MailFailed
 from beats.domain.ways_in import WayIn
 
 JWT_SECRET = "test-secret-do-not-use-in-prod-this-is-a-fixed-string-32+bytes"
@@ -169,3 +172,22 @@ def _user(
     from beats.domain.models import User
 
     return User(id=id_, email=email, display_name=display_name)
+
+
+class Outbox:
+    """A sender that keeps what it is given, or fails."""
+
+    def __init__(self) -> None:
+        self.sent: list[Mail] = []
+        self.down = False
+
+    async def send(self, mail: Mail, within: float = 20) -> None:
+        if self.down:
+            raise MailFailed("Down")
+        self.sent.append(mail)
+
+    @property
+    def code(self) -> str:
+        found = re.search(r"\d{4} \d{4}", self.sent[-1].text)
+        assert found
+        return found[0]

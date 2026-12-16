@@ -278,6 +278,11 @@ class FakeUserRepo:
     async def carrying(self, email: str) -> list[User]:
         return [u for u in self._users.values() if u.email == email]
 
+    async def get_by_proved_address(self, address: str) -> User | None:
+        return next(
+            (u for u in self._users.values() if any(e.address == address for e in u.emails)), None
+        )
+
     async def get_by_identity(self, issuer: str, subject: str) -> User | None:
         return next(
             (

@@ -1,7 +1,7 @@
 """Codes sent by mail: what makes one right, what it opens, and how many are sent.
 
-Against real Mongo, since what holds is each step being one write. No route asks
-for a code yet (roadmaps/sign-in.md)."""
+Against real Mongo, since what holds is each step being one write. What the
+routes make of it is `test_api_sign_up_codes.py`'s."""
 
 import asyncio
 import os
@@ -13,31 +13,12 @@ from pymongo import AsyncMongoClient
 
 from beats.auth import email_codes
 from beats.auth.email_codes import CodeExpired, CodeFor, CodesSpent, CodeWrong, EmailCodes
-from beats.domain.mails import Mail
+from beats.auth_fakes import Outbox
 from beats.domain.ports import MailFailed
 from beats.infrastructure.email_codes import MongoEmailCodes
 
 HOME, ELSEWHERE = "203.0.113.7", "198.51.100.7"
 SECRET = "a-secret-for-these-tests-alone-1234567890"
-
-
-class Outbox:
-    """A sender that keeps what it is given, or fails."""
-
-    def __init__(self) -> None:
-        self.sent: list[Mail] = []
-        self.down = False
-
-    async def send(self, mail: Mail, within: float = 20) -> None:
-        if self.down:
-            raise MailFailed("Down")
-        self.sent.append(mail)
-
-    @property
-    def code(self) -> str:
-        found = re.search(r"\d{4} \d{4}", self.sent[-1].text)
-        assert found
-        return found[0]
 
 
 def sign_up(address: str = "Ana@Example.com") -> CodeFor:

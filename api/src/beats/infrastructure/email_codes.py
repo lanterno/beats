@@ -54,6 +54,17 @@ class MongoEmailCodes:
         doc = await self._codes.find_one({"_id": ticket_hash})
         return EmailCode(ticket_hash=doc["_id"], **doc) if doc else None
 
+    async def proved(self, ticket_hash: str, now: datetime) -> EmailCode | None:
+        """A sign-up's code that was right, while it is kept."""
+        doc = await self._codes.find_one(
+            {"_id": ticket_hash, "proved_at": {"$ne": None}, "expires_at": {"$gt": now}}
+        )
+        return EmailCode(ticket_hash=doc["_id"], **doc) if doc else None
+
+    async def sign_up_waits(self, address: str, now: datetime) -> bool:
+        waiting = {"purpose": "sign_up", "address": address, "expires_at": {"$gt": now}}
+        return await self._codes.find_one(waiting, {"_id": 1}) is not None
+
     async def remove(self, ticket_hash: str) -> bool:
         """Whether this was the call that removed it."""
         return (await self._codes.delete_one({"_id": ticket_hash})).deleted_count == 1

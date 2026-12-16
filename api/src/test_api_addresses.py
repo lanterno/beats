@@ -1,6 +1,6 @@
 """Whose an address is, over HTTP (docs/account-controls.md § Addresses): which
 account an invitation to one belongs to, and what the operator is told when it
-could mean two. Nothing proves an address yet, so the tests write the proof."""
+could mean two. The tests write the proof themselves."""
 
 from datetime import UTC, datetime
 

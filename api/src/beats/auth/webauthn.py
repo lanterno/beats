@@ -1,6 +1,7 @@
 """WebAuthn registration and authentication logic."""
 
 import logging
+from datetime import datetime
 from typing import Any, NamedTuple, Protocol
 
 from pymongo.errors import DuplicateKeyError
@@ -115,14 +116,19 @@ class WebAuthnManager:
         return await self.challenges.take(challenge, kind, user_id=user_id, session_id=session_id)
 
     async def get_registration_options(
-        self, user: User, *, session_id: str | None = None
+        self,
+        user: User,
+        *,
+        session_id: str | None = None,
+        proved_at: datetime | None = None,
     ) -> dict[str, Any]:
         """Generate registration options for a new passkey.
 
         With a `session_id`, for the signed-in account that asks for another
         passkey: only that sign-in can finish it (`add_passkey`). Without one,
         for a sign-up (`routers/auth.py`): `user` is not stored yet, and its id,
-        address and name wait with the challenge for `take_registration`.
+        address and name wait with the challenge for `take_registration`, with
+        `proved_at`, when a code sent to the address was right.
 
         Returns a dict that can be JSON-serialized for the frontend.
         """
@@ -130,8 +136,12 @@ class WebAuthnManager:
         user_name = user.email
         user_display_name = user.display_name or user.email
 
-        # Get existing credential IDs for this user to exclude
-        existing_cred_ids = await self.storage.get_credential_ids(user_id=user.id)
+        # Get existing credential IDs for this user to exclude. A sign-up has no
+        # account to have any: one found under its id is what a try that broke off
+        # left, and the device that holds it must be able to make another.
+        existing_cred_ids = (
+            [] if session_id is None else await self.storage.get_credential_ids(user_id=user.id)
+        )
         existing_credentials = [
             PublicKeyCredentialDescriptor(id=base64url_to_bytes(cred_id))
             for cred_id in existing_cred_ids
@@ -158,6 +168,7 @@ class WebAuthnManager:
                 user_id=user.id,
                 email=user.email,
                 display_name=user.display_name,
+                proved_at=proved_at,
             )
             if session_id is None
             else PasskeyChallenge(

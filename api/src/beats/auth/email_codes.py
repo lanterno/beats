@@ -125,6 +125,17 @@ class EmailCodes:
             raise CodeExpired
         return proved
 
+    async def proved_sign_up(self, ticket: str) -> EmailCode:
+        """The same once the code was right, without it: for options again."""
+        code = await self._codes.proved(_hashed(ticket), datetime.now(UTC))
+        if code is None:
+            raise CodeExpired
+        return code
+
+    async def sign_up_waits(self, address: str) -> bool:
+        """Whether a sign-up with this address is under way already."""
+        return await self._codes.sign_up_waits(normal_form(address), datetime.now(UTC))
+
     async def check_proof(
         self, ticket: str, typed: str, user_id: str, session_id: str
     ) -> EmailCode:

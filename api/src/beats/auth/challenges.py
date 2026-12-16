@@ -44,6 +44,8 @@ class PasskeyChallenge(BaseModel):
     # A sign-up's: what the account is made with once its passkey checks out.
     email: str | None = None
     display_name: str | None = None
+    # When a code sent to that address was right, if one was asked for.
+    proved_at: datetime | None = None
 
     @property
     def raw(self) -> bytes:

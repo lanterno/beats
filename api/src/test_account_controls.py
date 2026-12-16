@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from api_helpers import _billed_march, _mint_link, _read_report, arriving_from
+from beats.soft_passkey import SoftPasskey
 
 
 class TestAccountSuspensionAPI:
@@ -658,7 +659,14 @@ class TestPlatformControlsAPI:
         assert made.status_code == 200, made.text
         assert calls == ["create"]
 
+    @staticmethod
+    def _made(client, email: str) -> dict:
+        """The passkey of a sign-up begun now, to be sent later."""
+        start = client.post("/api/auth/register/start", json={"email": email})
+        return {"credential": SoftPasskey().create(start.json()["options"])}
+
     def test_signups_refuse_while_paused_and_sign_in_still_works(self, client, mongo):
+        begun = self._made(client, "begun@example.test")
         self._control(mongo, "signups", until=self._soon())
         start = client.post(
             "/api/auth/register/start", json={"email": "new@example.test", "display_name": "N"}
@@ -666,8 +674,9 @@ class TestPlatformControlsAPI:
         assert start.status_code == 409, start.text
         assert start.json()["code"] == "SIGNUPS_PAUSED"
         assert mongo.users.count_documents({"email": "new@example.test"}) == 0, "no row left"
-        verify = client.post("/api/auth/register/verify", json={"credential": {}})
-        assert verify.status_code == 409
+        verify = client.post("/api/auth/register/verify", json=begun)
+        assert verify.json()["code"] == "SIGNUPS_PAUSED"
+        assert mongo.users.count_documents({"email": "begun@example.test"}) == 0
         # Never a sign-in.
         assert client.get("/api/auth/login/options").status_code == 200
 
@@ -681,6 +690,7 @@ class TestPlatformControlsAPI:
     def test_slowed_signups_refuse_once_the_hour_holds_the_ceiling(self, client, mongo):
         from datetime import datetime as dt
 
+        begun = self._made(client, "begun@example.test")
         self._control(mongo, "signups", until=self._soon(), value=2)
         recent = dt.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
         mongo.users.insert_many(
@@ -694,7 +704,7 @@ class TestPlatformControlsAPI:
 
         # A start makes no account, so a wave of them passes the ceiling; what
         # they come back to finish meets it again.
-        verify = client.post("/api/auth/register/verify", json={"credential": {}})
+        verify = client.post("/api/auth/register/verify", json=begun)
         assert verify.json()["code"] == "SIGNUPS_PAUSED"
 
         # `_control` forgets what was read, the hour's count with the rest:
@@ -826,6 +836,7 @@ class TestSignupNetworks:
         mongo.signup_network_counts.delete_many({})
         mongo.platform_controls.delete_many({})
         mongo.users.delete_many({"email": {"$regex": "^wave"}})
+        mongo.credentials.delete_many({})
         mongo.webauthn_challenges.delete_many({})
         platform_controls.clear()
 
@@ -896,7 +907,7 @@ class TestSignupNetworks:
     def test_a_start_a_slow_down_let_through_is_not_refused_at_verify(self, client, mongo):
         # Verify ran the start's ceiling again and counted the visitor's own
         # start: with a ceiling of one, the one start let through could never
-        # finish. Verify fails here for want of a ceremony, never on the control.
+        # finish.
         from beats import platform_controls
 
         key = self._key(self.VISITOR)
@@ -907,9 +918,10 @@ class TestSignupNetworks:
         platform_controls.clear()
 
         with arriving_from(client, self.VISITOR) as same:
-            assert self._start(same, "wave-g@example.test").status_code == 200
-            verify = same.post("/api/auth/register/verify", json={"credential": {}})
-            assert verify.json().get("code") != "SIGNUPS_PAUSED", verify.text
+            start = self._start(same, "wave-g@example.test")
+            answer = {"credential": SoftPasskey().create(start.json()["options"])}
+            verify = same.post("/api/auth/register/verify", json=answer)
+            assert verify.status_code == 200, verify.text
 
     def test_a_networks_slow_down_and_the_pause_for_everyone_both_hold(self, client, mongo):
         """Two documents, both read: the network's slow-down lifts no pause,
