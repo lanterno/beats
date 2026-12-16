@@ -19,6 +19,7 @@ do, or miss the things it does better than the template expects.
 | [terms.md](terms.md) | Ours, accepted by every account | The terms of service: as is, no indirect loss, one cap shared with the DPA, Swiss law |
 | [mail-words.md](mail-words.md) | The owner's, to read | What PRIVACY.md and the four above are to say before LifePete sends its first mail |
 | [authenticator-words.md](authenticator-words.md) | The owner's, to read | What PRIVACY.md is to say before anybody is offered an authenticator app |
+| [google-words.md](google-words.md) | The owner's, to read | What PRIVACY.md, the README, the landing page and the first three above are to say before people sign in with Google |
 
 ## How much they promise
 

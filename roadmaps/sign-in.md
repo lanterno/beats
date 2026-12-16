@@ -23,7 +23,9 @@ an organisation is told which addresses are not confirmed
 ([docs/organisations.md](../docs/organisations.md), decision 11). lifepete.com sends
 none yet. Step 4, the authenticator app, was built on the same day
 ([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*) and
-is off on lifepete.com until its key is made. The rest is a plan. What the owner has decided is listed first below.
+is off on lifepete.com until its key is made. So was step 5 but for Google's own part: the
+page at `/sign-in`, and what somebody is asked who comes through a provider for the first
+time (§ *A first sign-in through a provider*, there). The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -33,7 +35,7 @@ follows from it. The faults found while writing this were fixed on 2026-12-15, b
 
 | | Email code | Google | GitHub | Microsoft | Apple |
 |---|---|---|---|---|---|
-| Built today | nothing | all but the settings and the question before an account is made | no | one company's accounts only | no |
+| Built today | the codes, and what an address opens | all of it; the client is the owner's to make | no | one company's accounts only | no |
 | Needs | a mail provider, DNS, new code | a client ID | a small adapter | a change to one check | the most code |
 | Cost | cents a month at today's size | none | none | none | 99 USD a year |
 | Step | 2, 3 and 6 | 5 | 7 | 8 | later, if ever |
@@ -82,9 +84,9 @@ Three rules hold the design together:
 
 ## How it looks to a person
 
-One page, `/sign-in`, replaces the dialog over the landing page. It serves both
-somebody new and somebody returning, because the person often doesn't know which
-they are.
+One page, `/sign-in`, serves both somebody new and somebody returning, because the
+person often doesn't know which they are. It is there, with the passkey and the
+providers; the email field is step 6.
 
 ```
             Sign in to LifePete
@@ -109,16 +111,8 @@ they are.
   account exists only once both have checked out.
 - **With the authenticator app on:** after the email code the same second step as after
   a provider today.
-- **Through a provider, the first time:** *No LifePete account is linked to this
-  Google account.* **Create an account**, or **I already have one**, which signs
-  the person in their usual way, then asks *Let the Google account
-  ana@example.com open this LifePete account?* before it links them. A new
-  account then confirms its address by a code, unless Google keeps it (11).
-- **After a new account by email or a provider:** one offer, a passkey first,
-  saying why: *If you lose the only way in, nobody can let you back.* An
-  authenticator app is offered under it. Both can be skipped.
-- **A browser without passkeys** sees everything but the passkey button. Today it
-  is told to use another browser.
+- **After a new account by email:** the offer that one made through a provider gets, a
+  passkey first and an authenticator app under it (`NewAccountOffer`). Both can be skipped.
 - **Settings → Security** says of each of the *Email addresses* whether it can sign in.
 - **Somebody who has an account already** sees nothing change until they press
   *Confirm your address*, which the app offers once and Settings keeps. Confirming
@@ -306,33 +300,19 @@ callback on the web app, the code redeemed by the API. What changes:
   no ID token for sign-in, so the code buys a token, the token reads `/user` and
   is thrown away. The subject is the numeric id, never the username, which can
   change hands.
-- **A first sign-in asks before it makes an account.** `/complete` answers with
-  a ticket, kept ten minutes, when the web app says it can ask. Then `/create`
-  makes the account, or `/claim` links it: behind a fresh session, and only from
-  the button that names both accounts. Without that button, a stranger could leave
-  the question open on a borrowed laptop and have their own Google account linked
-  by the owner's next sign-in. An older web app doesn't say it can ask, and gets
-  today's behaviour.
-- **The provider's address is filled in, and proves nothing by itself**, but for
-  the two kinds Google keeps (11): it says its claim is authoritative for Gmail and
-  Workspace addresses only. Microsoft says never to use its own for authorization,
-  and GitHub's was true once. The person can change it, and confirms it by a code.
-  It is never compared with anybody's account. Where no mail is sent, a new account
-  gets an invented `@sso.invalid` address, as today, with the provider's shown
-  beside it.
+- **Neither's address proves anything.** Microsoft says never to use its own for
+  authorization, and GitHub's was true once. So both are filled in and confirmed by a
+  code, as every address is but the two kinds Google keeps (11).
 - **Microsoft's issuer is a template.** Accounts of every company and personal
   ones arrive under `https://login.microsoftonline.com/{tenant}/v2.0`. For that
   one provider, the tenant in the token has to be a GUID, the issuer has to be
   the template filled in with it, and the filled-in one is stored. Every other
   provider keeps the exact match.
-- **Two providers cannot be confused for each other.** With several, the
-  callback has to show which one answered (RFC 9700, § 4.4.2). Each provider may
-  name a callback of its own, `/auth/callback/<id>`, and the API compares it with
-  the provider the flow began with. `iss` is checked too where the provider's
-  discovery advertises it, as Google's does.
-- **A work account is its company's.** Whoever administers a Workspace or an
-  Entra tenant can sign in as anyone in it. Linking one says so, for the reason
-  an organisation's own provider is never a door.
+- **Each has a callback of its own**, which Google has already, so that one provider can't
+  pass for another (RFC 9700, § 4.4.2). Before there is a second, the shared
+  `/auth/callback` is taken off Google's client.
+- **A work account is its company's.** Whoever administers an Entra tenant can sign in as
+  anyone in it, and the question has to say so as it does of a Workspace's (`managed`).
 
 | | By hand, once | Watch for |
 |---|---|---|
@@ -476,23 +456,21 @@ goes before that step's provider is switched on:
 - PRIVACY.md. The words are written, for the owner to read
   ([legal/authenticator-words.md](legal/authenticator-words.md)).
 
-### Step 5: Google (M)
+### Step 5: Google (what is left)
 
-- The `/sign-in` page, with the passkey and the providers. Everything that sends
-  a signed-out person to `/` sends them there.
-- The question before an account is made, its address confirmed (11), the callback
-  for each provider, and `iss`.
-- The offer of a passkey, and under it the authenticator app, after a new account.
-- Terraform: the providers as one secret and the redirect address, which have to
-  arrive in the same revision, since the API won't start with one alone. The
-  secret's container first, then its value by hand, then the reference to it.
-- A sign-in that the provider or the API refuses says why. Today a 401
-  `SSO_REJECTED` sends the browser home without a word, because the web app's client
-  takes every 401 for the end of a session (`ui/client/shared/api/client.ts`).
-- **Before the provider is switched on:** what is left of step 4; PRIVACY.md, DATA.md, the landing page's
-  *Passkey-only*, the README, the two legal drafts, and the Play Console's answer
-  on how accounts are made (`companion/store/README.md`). Switching it on is a
-  setting, so it can be the last thing done.
+The code is live on lifepete.com with no provider set. What is left is the owner's, in
+this order:
+
+- What is left of steps 3 and 4: without mail every account made through Google gets an
+  invented address, and without the key none of them can be guarded.
+- The words, for the owner to read ([legal/google-words.md](legal/google-words.md)):
+  PRIVACY.md, the README, the two legal drafts, the landing page's *Passkey-only*, and the
+  Play Console's answer on how accounts are made.
+- The client at Google, and its brand check, which shows our name and logo on Google's
+  page. It asks for a privacy policy on the domain the home page is on, and ours is on
+  github.com.
+- The provider, tried on this machine and then switched on (terraform/README.md, *Sign-in
+  providers*). Switching it on is a setting, so it is the last thing done.
 
 ### Step 6: signing in by email (M)
 
