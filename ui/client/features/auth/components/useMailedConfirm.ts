@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { describeError } from "@/shared/api";
 import {
 	confirmWithMailedCode,
@@ -9,6 +9,10 @@ import {
 import { ANOTHER_MAY_COME, type CodeWaiting, waitingFor } from "../lib/codeWaiting";
 import { confirmWaiting, forgetConfirm, keepConfirm } from "../lib/confirmWaiting";
 import { hasCode, wasRefused } from "../lib/refused";
+
+/** For how long the API takes a code (`CODE_LASTS` in `auth/email_codes.py`). After that
+ * it is no code that waits, and asking for one sends one. */
+const CODE_LASTS = 10 * 60_000;
 
 /**
  * The person shown to be themselves with a code sent to an address that opens the
@@ -33,11 +37,18 @@ export function useMailedConfirm({
 }) {
 	const left = () => {
 		const waiting = confirmWaiting();
-		return waiting && addresses.includes(waiting.email) ? waiting : null;
+		const good = waiting && Date.now() - waiting.askedAt < CODE_LASTS;
+		return good && addresses.includes(waiting.email) ? waiting : null;
 	};
 	const [waiting, setWaiting] = useState<CodeWaiting | null>(() => (act ? null : left()));
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	// Opened on a code that waits: they may go back to the mail, and the page with it.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once, as it opens
+	useEffect(() => {
+		if (waiting) beforeLeaving?.();
+	}, []);
 
 	const send = async (address: string) => {
 		if (busy) return;

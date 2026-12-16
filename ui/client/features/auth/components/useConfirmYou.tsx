@@ -256,7 +256,10 @@ function ConfirmYou({ asked, answer }: { asked: Asked; answer: (choice: Choice) 
 						size="sm"
 						variant={passkey || withCode ? "secondary" : variant}
 						className="h-auto min-h-9 max-w-full whitespace-normal px-4 py-1.5"
-						onClick={() => mailed.choose(address)}
+						onClick={() => {
+							setError(null);
+							mailed.choose(address);
+						}}
 						disabled={busy}
 					>
 						<span className="min-w-0 break-words">

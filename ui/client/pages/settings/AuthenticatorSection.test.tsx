@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
 	newRecoveryCodes: vi.fn(),
 	actOnAppWithCode: vi.fn(),
 	actOnWayIn: vi.fn(),
+	sendConfirmCode: vi.fn(),
 	get: vi.fn(),
 }));
 vi.mock("@/features/auth/api/authApi", async () => {
@@ -204,4 +205,24 @@ it("shows when it goes off, and is kept with a passkey", async () => {
 	press("Keep it with my passkey");
 	await waitFor(() => expect(screen.queryByText(/Goes off on/)).toBeNull());
 	expect(api.actOnWayIn).toHaveBeenCalledWith(kept);
+});
+
+it("says why no mail went, after a wrong code from the app", async () => {
+	app = ON;
+	api.get.mockImplementation(async () => ({
+		identities: [],
+		ways_in: [way("address", "ana@home.test", "ana@home.test")],
+		second_factor: app,
+	}));
+	api.actOnAppWithCode.mockRejectedValue(new ApiError(400, "Not that one.", "CODE_WRONG"));
+	api.sendConfirmCode.mockRejectedValue(new ApiError(409, "No mail today.", "MAIL_FAILED"));
+	await open();
+	press("Turn it off");
+	await screen.findByRole("dialog");
+	type("Code from your app", "123456");
+	press("Turn off with the code");
+	expect(await screen.findByText("Not that one.")).toBeVisible();
+	press("Turn off with a code to ana@home.test");
+	expect(await screen.findByText("No mail today.")).toBeVisible();
+	expect(screen.queryByText("Not that one.")).toBeNull();
 });

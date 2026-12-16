@@ -27,6 +27,7 @@ vi.mock("@/features/auth/api/authApi", async () => {
 });
 
 import { ApiError } from "@/shared/api";
+import { provideSession } from "@/shared/session";
 import ConnectAssistantPage from "./ConnectAssistantPage";
 
 const CHECK = "/api/oauth/authorization/check";
@@ -52,7 +53,7 @@ const replace = vi.fn();
 let inFront: boolean;
 let check: () => object;
 let approve: () => object;
-let confirmsWith: "passkey" | "provider";
+let confirmsWith: "passkey" | "provider" | "address";
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -77,6 +78,7 @@ beforeEach(() => {
 	post.mockImplementation(async (path: string) => {
 		if (path === CHECK) return check();
 		if (path === APPROVE) return approve();
+		if (path === "/api/account/reauth/email") return { ticket: "t1", resend_in_seconds: 60 };
 		return { redirect_to: "https://claude.ai/api/mcp/auth_callback?error=access_denied" };
 	});
 });
@@ -179,6 +181,40 @@ describe("connecting", () => {
 			scopes: ["read", "write:notes"],
 			lifetime_days: 30,
 		});
+	});
+
+	it("has them still after the second trip to the mail for a code", async () => {
+		confirmsWith = "address";
+		provideSession({
+			getToken: () => `h.${btoa(JSON.stringify({ sub: "ann" }))}.s`,
+			getUserKey: () => null,
+			subscribe: () => () => {},
+			clear: () => {},
+			signOut: async () => {},
+		});
+		approve = () => {
+			throw new ApiError(403, "Sign in again.", "REAUTH_REQUIRED");
+		};
+		let page = open();
+		await connect();
+		fireEvent.click(pill("Only some"));
+		fireEvent.click(await screen.findByRole("checkbox", { name: "Beta" }));
+		fireEvent.click(pill("Connect"));
+		fireEvent.click(await screen.findByRole("button", { name: "Use a code to w1" }));
+		await screen.findByLabelText("Code");
+
+		page.unmount();
+		page = open();
+		// It opens on the code that waits, and they go to read it once more.
+		fireEvent.click(await connect());
+		await screen.findByLabelText("Code");
+
+		page.unmount();
+		approve = () => ({ redirect_to: BACK });
+		open();
+		fireEvent.click(await connect());
+		await waitFor(() => expect(replace).toHaveBeenCalledWith(BACK));
+		expect(sentTo(APPROVE)[2]).toMatchObject({ project_ids: ["b"] });
 	});
 
 	it("keeps the choices through a fresh sign-in", async () => {

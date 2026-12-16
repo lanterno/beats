@@ -156,6 +156,21 @@ it("asks for no code before it is chosen where something is to go, though one wa
 	expect(asked()).toHaveLength(1);
 });
 
+it("sends another where the one that waited is over", async () => {
+	open();
+	await press("Add a passkey");
+	await press(`Use a code to ${ADDRESS}`);
+	await screen.findByLabelText("Code");
+
+	vi.spyOn(Date, "now").mockReturnValue(Date.now() + 11 * 60_000);
+	open();
+	await press("Add a passkey");
+	await press(`Use a code to ${ADDRESS}`);
+	await screen.findByLabelText("Code");
+	expect(asked()).toHaveLength(2);
+	vi.mocked(Date.now).mockRestore();
+});
+
 it("keeps a wrong code's dialog, and leaves it where the act itself was refused", async () => {
 	ways = [MAC, MAIL];
 	open();
