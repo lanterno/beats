@@ -3,9 +3,9 @@
 Asked for by the owner on 2026-12-15. Today a person gets into LifePete with a
 passkey, or through an OpenID Connect provider where one is configured, and
 lifepete.com configures none. This adds two doors beside the passkey: **a code
-sent by email**, and **social sign-in**, and behind those two **a code from an
-authenticator app** for whoever wants it. The passkey stays, stays the one the app
-recommends, and is never asked for a second step.
+sent by email**, and **social sign-in**. Behind those two stands **a code from an
+authenticator app** for whoever wants it, which is built. The passkey stays, stays the
+one the app recommends, and is never asked for a second step.
 
 **What comes first.** The mail: every sign-up is to confirm its address, so it comes
 before Google as well as before the email door. Cloudflare is to send it and
@@ -21,7 +21,9 @@ account's addresses are added, changed and removed in Settings (*Changing them*,
 there), a change to what opens the account is mailed (*What is mailed*, there), and
 an organisation is told which addresses are not confirmed
 ([docs/organisations.md](../docs/organisations.md), decision 11). lifepete.com sends
-none yet. The rest is a plan. What the owner has decided is listed first below.
+none yet. Step 4, the authenticator app, was built on the same day
+([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*) and
+is off on lifepete.com until its key is made. The rest is a plan. What the owner has decided is listed first below.
 Everything under *For the owner to decide* is a recommendation, and the rest
 follows from it. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -105,9 +107,8 @@ they are.
   there and then.
 - **A new account by passkey:** address, the same code, then the passkey. An
   account exists only once both have checked out.
-- **With the authenticator app on:** after the email code or the provider, *Enter
-  the code from your authenticator app*, or a recovery code. After a passkey,
-  nothing.
+- **With the authenticator app on:** after the email code the same second step as after
+  a provider today.
 - **Through a provider, the first time:** *No LifePete account is linked to this
   Google account.* **Create an account**, or **I already have one**, which signs
   the person in their usual way, then asks *Let the Google account
@@ -118,10 +119,7 @@ they are.
   authenticator app is offered under it. Both can be skipped.
 - **A browser without passkeys** sees everything but the passkey button. Today it
   is told to use another browser.
-- **Settings → Security** gains *Email addresses*: the proved ones, which of them
-  can sign in, and a way to add, remove and make one the main one. And
-  *Authenticator app*: on or off, and new recovery codes. With a passkey and no
-  other way in it isn't shown, since nothing would ever ask for it.
+- **Settings → Security** says of each of the *Email addresses* whether it can sign in.
 - **Somebody who has an account already** sees nothing change until they press
   *Confirm your address*, which the app offers once and Settings keeps. Confirming
   asks one question with neither answer chosen: *Let this address sign me in;
@@ -181,64 +179,14 @@ removal.
 
 ### The second factor
 
-A code from an authenticator app (TOTP, RFC 6238), asked for after an email code
-or a provider and never after a passkey. A passkey already is two things in one:
-the device, and what unlocks it. One that the device didn't unlock, a security key
-touched and no more, still signs in alone, as the owner decided.
+Built ([docs/account-controls.md](../docs/account-controls.md) § *The authenticator
+app*). What the next steps owe it: **a session made by an email code ends in
+`signed_in` like a provider's**, the ticket carrying when that address was proved; and
+an address that may sign in counts as a way in that would ask for a code, so that the
+app is offered to an account that has no other.
 
-**The library is [PyOTP](https://github.com/pyauth/pyotp)**: MIT, no dependencies,
-released this month. It makes the secret and the address behind the QR code and
-checks a code. The web app draws the QR with `qrcode.react`, which it has already,
-so the secret goes to nobody else. PyOTP keeps nothing, so what it leaves to us
-is what this section is about.
-
-```
-  email code right, or the provider's answer checked
-        |
-  passkey? -- yes --> a session
-        | no
-  app on? --- no ---> a session
-        | yes
-  {second_factor: ticket}                     no session yet, and no word of
-        |                                     the account but that it asks
-  POST /api/auth/second-factor {ticket, code or recovery code}
-        |
-  a session
-```
-
-- **Turning it on** takes a recent sign-in. The secret is shown as a QR code and as
-  text, and is on only once a code from it has been typed. Then ten recovery codes
-  are shown, once, to save.
-- **The secret is kept encrypted** (AES-GCM, bound to the account's id), under a key
-  of its own, `SECOND_FACTOR_KEY`, and not one derived from `JWT_SECRET`: changing
-  that one signs everybody out, and must not also lock them out. A deployment with
-  no key has no authenticator app. If the key is lost, the recovery codes still
-  work: each is 80 random bits, kept as a hash and deleted as it is used.
-- **A code works once.** The step it belongs to is kept with the secret and raised
-  in one atomic write, so the same code can't be used by a second request. One step
-  either side is accepted, for a clock that is off.
-- **5 tries for each sign-in and 20 a day for each account**, counted in Mongo.
-  Only somebody past the first step gets to spend them, so a stranger can't use the
-  limit to shut a person out without their mailbox or their Google account. At the
-  limit every day for a year, a guess gets in with a chance of about 2%; the owner
-  is told at the fifth wrong one.
-- **The ticket** is 32 random bytes, hashed, ten minutes, for one account, and dies
-  with a sign-out everywhere.
-- **Confirming it's you**, from inside, takes a code from the app and nothing more,
-  since being inside is the first step. That is better proof than a click on an
-  open Google session.
-- **Turning it off** takes a recent sign-in and a code, or a recovery code, or a
-  passkey older than it. Without any of them it is decision 10's seven days.
-- **In its first seven days any way in older than it turns it off at once.** A
-  stranger who got in with one phished code could otherwise turn on an app of their
-  own and shut the owner out with it. The mail about it says this. So for a week
-  after it is turned on it protects less than it will.
-- **Both are asked for on the screen that wants the code** as well as in Settings,
-  since whoever needs them can't get past it: *I didn't set this up* in the first
-  week, *I've lost it* after.
-- **No session and no account log says it was used**, as for the doors.
-- `/me` says whether it is on. The operator sees how many accounts have it, never
-  which, and has no command to turn it off.
+The operator sees nothing of it yet. How many accounts have it, never which, goes with
+step 6's counts.
 
 ### Addresses
 
@@ -400,10 +348,9 @@ the last ten minutes, as pairing a device does, and from step 3 changing an
 address does too
 ([docs/account-controls.md](../docs/account-controls.md) § *Fresh sign-in*).
 
-- A passkey and a linked identity's provider can confirm today, and `/me` says
-  which (`confirms`). To come: a code from the authenticator app, and only where
-  that is off, a code to an address that may sign in or the provider. The web app
-  offers the passkey first.
+- A passkey, a code from the authenticator app and, where that is off, a linked
+  identity's provider can confirm today. To come: a code to an address that may sign
+  in, and only where the app is off.
 - A code for this is bound to the session that asked as well as to the tab, and
   answers with a token for the same sign-in, as the passkey's does.
 - **Microsoft can be made to ask for the person again. Google and GitHub can't**,
@@ -507,31 +454,27 @@ stranger types, and every cap ships here.
   which until then goes off for one dead mailbox.
 - Bounced addresses in the back office. Until then Cloudflare's own page can clear
   one; before step 6 it can stop a sign-up or the start of a removal, and no sign-in.
-- A code as a way to confirm it's you. The security mails (5) are built but for those of what isn't built yet: an
-  address allowed to sign in, and the authenticator app's. The question whether an address may sign in (6) comes with
+- A code by mail as a way to confirm it's you. The security mails (5) are built, but for
+  that of an address allowed to sign in. The question whether an address may sign in (6) comes with
   step 6: until then the offer to confirm one says that it won't.
 - **Before the first mail is sent:** PRIVACY.md, DATA.md and the drafts beside them
   change. The words are written, for the owner to read
   ([legal/mail-words.md](legal/mail-words.md)). Whoever has signed an agreement is
   owed notice of it first (8).
 
-### Step 4: the authenticator app (M)
+### Step 4: the authenticator app (what is left)
 
-- PyOTP, `SECOND_FACTOR_KEY` in Secret Manager and in the self-hosted example, the
-  secret and the recovery codes on a row of their own (`second_factors`), and
-  `/second-factor` behind its ticket.
-- *Authenticator app* in Settings, the code's screen after a sign-in, and the app's
-  code as a way to confirm it's you.
-- Turning it off, its first seven days and the seven-day wait (10), by the rule
-  step 1 built.
-- A self-hosted deployment with a provider has the use of it at once. On
-  lifepete.com nothing asks for it until step 5, so Settings doesn't show it yet.
-- PRIVACY.md and DATA.md: the secret, the recovery codes, the counts. It goes with
-  the account, and is in no export.
-- **Done when** a passkey sign-in on an account that has it is asked for nothing; a
-  code used twice, at the same moment too, works once; a provider's answer gives no
-  session without it, in every route that gives one (step 6 adds the email code to
-  that test); and a stranger's is turned off by the owner's older way in.
+Nobody on lifepete.com has anything that would ask for it until step 5, so all of this
+goes before that step's provider is switched on:
+
+- The first version of `beats-second-factor-key`, then `second_factor_enabled`
+  (terraform/README.md, *Authenticator apps*). **From the first person who has one on, no
+  release from before 2026-12-16 may be served again.**
+- The Atlas role of the control plane needs to write `credentials` and
+  `second_factors` (terraform/README.md, *Operator deployment*). Until it does, lifting a
+  suspension fails for an account with a passkey or an app that waits to go.
+- PRIVACY.md. The words are written, for the owner to read
+  ([legal/authenticator-words.md](legal/authenticator-words.md)).
 
 ### Step 5: Google (M)
 
@@ -543,7 +486,10 @@ stranger types, and every cap ships here.
 - Terraform: the providers as one secret and the redirect address, which have to
   arrive in the same revision, since the API won't start with one alone. The
   secret's container first, then its value by hand, then the reference to it.
-- **Before the provider is switched on:** PRIVACY.md, DATA.md, the landing page's
+- A sign-in that the provider or the API refuses says why. Today a 401
+  `SSO_REJECTED` sends the browser home without a word, because the web app's client
+  takes every 401 for the end of a session (`ui/client/shared/api/client.ts`).
+- **Before the provider is switched on:** what is left of step 4; PRIVACY.md, DATA.md, the landing page's
   *Passkey-only*, the README, the two legal drafts, and the Play Console's answer
   on how accounts are made (`companion/store/README.md`). Switching it on is a
   setting, so it can be the last thing done.

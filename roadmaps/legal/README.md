@@ -18,6 +18,7 @@ do, or miss the things it does better than the template expects.
 | [dpia-template.md](dpia-template.md) | The **customer's** document (art. 35) | Prefills the parts that describe LifePete so their DPO starts from facts |
 | [terms.md](terms.md) | Ours, accepted by every account | The terms of service: as is, no indirect loss, one cap shared with the DPA, Swiss law |
 | [mail-words.md](mail-words.md) | The owner's, to read | What PRIVACY.md and the four above are to say before LifePete sends its first mail |
+| [authenticator-words.md](authenticator-words.md) | The owner's, to read | What PRIVACY.md is to say before anybody is offered an authenticator app |
 
 ## How much they promise
 
