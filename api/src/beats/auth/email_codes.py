@@ -28,7 +28,13 @@ from typing import Literal
 
 from beats.auth.signup_networks import network_of
 from beats.domain.addresses import may_be_mailed, normal_form, one_mailbox
-from beats.domain.mails import confirm_code, let_in_code, prove_code, sign_up_code
+from beats.domain.mails import (
+    confirm_code,
+    let_in_code,
+    prove_code,
+    sign_in_code,
+    sign_up_code,
+)
 from beats.domain.models import EmailCode
 from beats.domain.ports import MailFailed, MailSender
 from beats.infrastructure.email_codes import MongoEmailCodes
@@ -36,7 +42,8 @@ from beats.infrastructure.email_codes import MongoEmailCodes
 logger = logging.getLogger(__name__)
 
 CODE_LASTS = timedelta(minutes=10)
-# How long a sign-up whose code was right has for its passkey.
+# How long a sign-up whose code was right has for its passkey, and somebody whose address
+# is on no account for what they want.
 PROVED_LASTS = timedelta(minutes=15)
 TRIES = 5
 
@@ -58,11 +65,13 @@ _COUNTS_LAST = timedelta(hours=48)
 _TEXTS = {
     "sign_up": sign_up_code,
     "provider_sign_up": sign_up_code,
+    "sign_in": sign_in_code,
     "prove": prove_code,
     "let_in": let_in_code,
     "confirm": confirm_code,
 }
-_SIGNS_UP = ("sign_up", "provider_sign_up")
+# Those by which an account may be made, which is known by the address as it was typed.
+_SIGNS_UP = ("sign_up", "provider_sign_up", "sign_in")
 
 
 class CodesSpent(Exception):
@@ -83,11 +92,12 @@ class CodeWrong(Exception):
 @dataclass(frozen=True)
 class CodeFor:
     """What a code is asked for. A sign-up has no session, and brings what the person
-    typed, with a passkey to follow or a provider that vouched for them. Proving an
+    typed, with a passkey to follow or a provider that vouched for them; so does a
+    sign-in, which may turn out to be one. Proving an
     address, letting it sign in and confirming with it have the sign-in they were asked
     for in."""
 
-    purpose: Literal["sign_up", "provider_sign_up", "prove", "let_in", "confirm"]
+    purpose: Literal["sign_up", "provider_sign_up", "sign_in", "prove", "let_in", "confirm"]
     address: str = field(repr=False)
     user_id: str
     session_id: str | None = None
@@ -146,6 +156,7 @@ class EmailCodes:
                 typed=asked.address if asked.purpose in _SIGNS_UP else None,
                 display_name=asked.display_name,
                 tries_left=TRIES,
+                asked_at=now,
                 expires_at=now + CODE_LASTS,
             )
         )
@@ -169,7 +180,29 @@ class EmailCodes:
 
     async def proved_sign_up(self, ticket: str) -> EmailCode:
         """The same once the code was right, without it: for options again."""
-        code = await self._codes.proved(_hashed(ticket), datetime.now(UTC))
+        return await self._proved(ticket, "sign_up")
+
+    async def check_sign_in(self, ticket: str, typed: str) -> EmailCode:
+        """Whose address it was sent to, if this is the code. It is for the caller to
+        `use_up`, or to `keep_proved` where that is nobody's."""
+        return await self._right(ticket, typed, {"purpose": "sign_in"}, datetime.now(UTC))
+
+    async def keep_proved(self, code: EmailCode) -> None:
+        """For what somebody answers whose address is on no account."""
+        now = datetime.now(UTC)
+        if await self._codes.mark_proved(code.ticket_hash, now, now + PROVED_LASTS) is None:
+            raise CodeExpired
+
+    async def proved_sign_in(self, ticket: str) -> EmailCode:
+        return await self._proved(ticket, "sign_in")
+
+    async def use_up(self, code: EmailCode) -> None:
+        """Of two requests with one right code, the other gets `CodeExpired`."""
+        if not await self._codes.remove(code.ticket_hash):
+            raise CodeExpired
+
+    async def _proved(self, ticket: str, purpose: str) -> EmailCode:
+        code = await self._codes.proved(_hashed(ticket), purpose, datetime.now(UTC))
         if code is None:
             raise CodeExpired
         return code
@@ -198,8 +231,7 @@ class EmailCodes:
         account's may share."""
         asked_by = {"purpose": purpose, "user_id": user_id, "session_id": session_id}
         code = await self._right(ticket, typed, asked_by, datetime.now(UTC))
-        if not await self._codes.remove(code.ticket_hash):
-            raise CodeExpired
+        await self.use_up(code)
         return code
 
     async def _right(

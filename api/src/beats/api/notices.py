@@ -1,7 +1,8 @@
 """Mail that tells a person something changed on their account.
 
-To the addresses they have proved, since one only typed may be a stranger's. One other
-is told one thing: a Google account's, that the account signs in here now.
+To the addresses they have proved, since one only typed may be a stranger's. Two are
+told of themselves: a Google account's, that the account signs in here now, and one that
+opens an account from now on.
 It is sent after the change, and nothing that goes wrong with it undoes the change or
 fails the request, since what a person does to throw somebody out must not wait on a
 mail server. The one exception is a removal that waits a week, which starts only once
@@ -28,6 +29,7 @@ from beats.domain.mails import (
     AccountNews,
     Mail,
     account_news,
+    address_opens_account,
     address_taken_off,
     google_account_signs_in,
     way_in_going,
@@ -89,12 +91,20 @@ class Notices:
         address = normal_form(identity.email or "")
         if not identity.keeps_address or address in {one.address for one in user.emails}:
             return
+        await self._tell_one(address, "google_account_signs_in", google_account_signs_in)
+
+    async def opens_an_account(self, address: str) -> None:
+        """Told to an address that was let open an account by somebody who had a code sent
+        to it, or had an account made with it."""
+        await self._tell_one(address, "address_opens_account", address_opens_account)
+
+    async def _tell_one(self, address: str, kind: str, mail: Callable[[str, bool], Mail]) -> None:
+        """Counted by the address: whoever puts another's on an account chooses which, and
+        could have used up that one's mails of the day first."""
         try:
-            # By the address: whoever links another's account chooses theirs to link it
-            # to, and could have used up the day's mails on it first.
-            mails = await self._counted(address, [address], google_account_signs_in)
+            mails = await self._counted(address, [address], mail)
         except PyMongoError:
-            logger.exception("NOTICE_NOT_SENT kind=google_account_signs_in")
+            logger.exception("NOTICE_NOT_SENT kind=%s", kind)
             return
         await self._send_all(mails)
 

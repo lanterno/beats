@@ -45,7 +45,7 @@ class MongoEmailCodes:
     async def mark_proved(
         self, ticket_hash: str, now: datetime, until: datetime
     ) -> EmailCode | None:
-        """Write down that a sign-up's code was right, keep it `until` then, and
+        """Write down that a code was right, keep it `until` then, and
         answer with it as it is now. A second right answer moves neither."""
         await self._codes.update_one(
             {"_id": ticket_hash, "proved_at": None},
@@ -54,11 +54,10 @@ class MongoEmailCodes:
         doc = await self._codes.find_one({"_id": ticket_hash})
         return EmailCode(ticket_hash=doc["_id"], **doc) if doc else None
 
-    async def proved(self, ticket_hash: str, now: datetime) -> EmailCode | None:
-        """A sign-up's code that was right, while it is kept."""
-        doc = await self._codes.find_one(
-            {"_id": ticket_hash, "proved_at": {"$ne": None}, "expires_at": {"$gt": now}}
-        )
+    async def proved(self, ticket_hash: str, purpose: str, now: datetime) -> EmailCode | None:
+        """A code that was right, while it is kept, for what it was sent for alone."""
+        right = {"purpose": purpose, "proved_at": {"$ne": None}, "expires_at": {"$gt": now}}
+        doc = await self._codes.find_one({"_id": ticket_hash, **right})
         return EmailCode(ticket_hash=doc["_id"], **doc) if doc else None
 
     async def sign_up_waits(self, address: str, now: datetime) -> bool:

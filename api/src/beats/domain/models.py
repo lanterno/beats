@@ -608,19 +608,22 @@ class EmailCode(TzNormalizedModel):
     hash are read back in a second."""
 
     ticket_hash: str
-    purpose: Literal["sign_up", "provider_sign_up", "prove", "let_in", "confirm"]
+    purpose: Literal["sign_up", "provider_sign_up", "sign_in", "prove", "let_in", "confirm"]
     code: str
     # In its normal form: where the mail went, and what is proved by it.
     address: str
-    # For a sign-up, the id its account will have.
+    # For a sign-up, the id its account will have, and for a sign-in the one it would
+    # have if nobody's does.
     user_id: str
     session_id: str | None = None
     # What the person typed as they signed up.
     typed: str | None = None
     display_name: str | None = None
     tries_left: int
+    asked_at: datetime | None = None
     expires_at: datetime
-    # A sign-up's code, once right: its row stays for the passkey that follows.
+    # Once right, where its row stays: for the passkey of a sign-up, and for what
+    # somebody answers whose address is on no account.
     proved_at: datetime | None = None
 
 

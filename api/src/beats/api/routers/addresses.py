@@ -29,7 +29,8 @@ from beats.api.mail import EmailDoorDep
 from beats.api.notices import NoticesDep
 from beats.api.rate_limits import session_key
 from beats.api.routers.auth import CodeSentResponse, limiter
-from beats.auth.email_codes import CodeFor
+from beats.api.sso_sign_ups import sign_up_over
+from beats.auth.email_codes import CodeExpired, CodeFor
 from beats.domain.addresses import may_be_mailed, normal_form
 from beats.domain.models import ProvedAddress
 from beats.infrastructure.addresses import MOST, MongoAddresses
@@ -61,6 +62,11 @@ class ProveAddressRequest(BaseModel):
     code: str = Field(max_length=100)
 
 
+class ClaimRequest(BaseModel):
+    # Of a sign-in by email whose code was right and found nobody.
+    ticket: str = Field(max_length=100)
+
+
 class ProvedAddressResponse(BaseModel):
     address: str
     proved_at: datetime
@@ -89,6 +95,14 @@ def _refusal(status_code: int, code: str, message: str) -> HTTPException:
 def _not_there() -> HTTPException:
     return _refusal(
         status.HTTP_404_NOT_FOUND, "ADDRESS_NOT_FOUND", "It isn't on your account any more."
+    )
+
+
+def _another_accounts() -> HTTPException:
+    return _refusal(
+        status.HTTP_409_CONFLICT,
+        "ADDRESS_ON_ACCOUNT",
+        "Another account has this address already, and only one can.",
     )
 
 
@@ -167,11 +181,7 @@ async def prove_address(
     proved = ProvedAddress(address=code.address, proved_at=datetime.now(UTC))
     came_of_it = await addresses.add(user_id, proved)
     if came_of_it == "another_accounts":
-        raise _refusal(
-            status.HTTP_409_CONFLICT,
-            "ADDRESS_ON_ACCOUNT",
-            "Another account has this address already, and only one can.",
-        )
+        raise _another_accounts()
     if came_of_it == "full":
         raise _too_many()
     if came_of_it == "there" and (user := await addresses.of(user_id)):
@@ -208,6 +218,45 @@ async def let_address_sign_in(
         raise _not_there()
     if address.signs_in_since == now and notices:
         await notices.tell(user_id, "address_signs_in")
+    return SigningAddress(**address.model_dump())
+
+
+@router.post("/claim", response_model=SigningAddress)
+@limiter.limit("5/minute", key_func=session_key)
+async def claim_address(
+    request: Request,
+    body: ClaimRequest,
+    user_id: CurrentUserId,
+    addresses: AddressesDep,
+    codes: EmailCodesDep,
+    email_door: EmailDoorDep,
+    notices: NoticesDep,
+) -> SigningAddress:
+    """Put the address somebody signed in with, which no account had, on the account they
+    have signed in to since, and have it open that one, once they said so there. Asked
+    again it changes nothing, and says the same."""
+    await require_fresh_sign_in(request, user_id, "let an address sign you in")
+    if codes is None or not email_door:
+        raise door_closed()
+    try:
+        code = await codes.proved_sign_in(body.ticket)
+    except CodeExpired as e:
+        raise sign_up_over() from e
+    # One moment for both, so that the web app tells of one thing and not of two.
+    now = datetime.now(UTC)
+    address = ProvedAddress(address=code.address, proved_at=now, signs_in_since=now)
+    came_of_it = await addresses.add(user_id, address)
+    if came_of_it == "another_accounts":
+        raise _another_accounts()
+    if came_of_it == "full":
+        raise _too_many()
+    if came_of_it == "there":
+        address = await addresses.let_in(user_id, code.address, now)
+        if address is None:
+            raise _not_there()
+    if address.signs_in_since == now and notices:
+        await notices.tell(user_id, "address_signs_in", added=code.address)
+        await notices.opens_an_account(code.address)
     return SigningAddress(**address.model_dump())
 
 

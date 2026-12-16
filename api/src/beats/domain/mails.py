@@ -46,6 +46,19 @@ def prove_code(to: str, digits: str) -> Mail:
     )
 
 
+def sign_in_code(to: str, digits: str) -> Mail:
+    """The same for everybody: it says neither that there is an account nor that there
+    is none."""
+    return _code_mail(
+        "sign_in",
+        to,
+        digits,
+        before=f"Somebody, hopefully you, is signing in to {APP_NAME} with this address, or "
+        "making an account with it. To go on, type this code where it is asked for:",
+        otherwise="If it wasn't you, ignore this. Without the code nobody gets in.",
+    )
+
+
 def let_in_code(to: str, digits: str) -> Mail:
     return _code_mail(
         "let_in",
@@ -292,6 +305,22 @@ def google_account_signs_in(to: str, last_today: bool) -> Mail:
         f"""If it wasn't you, somebody else used your Google account. Change its password, and
 sign out its other devices at Google. Don't go on with the {APP_NAME} account it opens:
 they can open it too. Write to us and we'll take your Google account off it.""",
+        last_today,
+    )
+
+
+def address_opens_account(to: str, last_today: bool) -> Mail:
+    """To the address itself, as an account is made with it or it is let open one. One
+    code talked out of somebody is enough for that, and they'd share the account with
+    whoever did it from then on."""
+    return _news_mail(
+        "address_opens_account",
+        to,
+        "This address signs in here now",
+        f"This address now signs in to a {APP_NAME} account: a code sent to it opens it.",
+        f"""If it wasn't you, somebody else got hold of a code we sent to this address. Don't go
+on with the {APP_NAME} account it opens: they can open it too. Write to us and we'll
+take your address off it.""",
         last_today,
     )
 

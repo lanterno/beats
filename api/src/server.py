@@ -44,6 +44,7 @@ from beats.api.routers.calendar import router as calendar_router
 from beats.api.routers.clients import router as clients_router
 from beats.api.routers.coach import router as coach_router
 from beats.api.routers.device import router as device_router
+from beats.api.routers.email_sign_in import router as email_sign_in_router
 from beats.api.routers.employment import router as employment_router
 from beats.api.routers.export import router as export_router
 from beats.api.routers.fitbit import router as fitbit_router
@@ -570,6 +571,7 @@ async def domain_exception_handler(request: Request, exc: DomainException):
 app.include_router(auth_router)
 app.include_router(sso_router)
 app.include_router(sso_sign_ups_router)
+app.include_router(email_sign_in_router)
 app.include_router(account_router)
 app.include_router(ways_in_router)
 app.include_router(second_factor_router)

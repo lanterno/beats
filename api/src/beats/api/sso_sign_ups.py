@@ -108,14 +108,25 @@ def identity_of(asked: ProviderSignUp) -> OIDCIdentity:
     )
 
 
-async def closed_by(provider: OIDCProvider, visitor: str | None) -> Closed | None:
-    """Whether no account can be made now for somebody who came through `provider`.
+def sign_up_over() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail={
+            "code": "SIGN_UP_OVER",
+            "message": "This was finished already, or took too long. Sign in the same way again.",
+        },
+    )
+
+
+async def closed_by(provider: OIDCProvider | None, visitor: str | None) -> Closed | None:
+    """Whether no account can be made now for somebody who came through `provider`, or
+    with none by an address (`routers/email_sign_in.py`).
     Asked only for one no account knows: never of a sign-in.
 
     The operator's pause and slow-downs are asked of this visitor's network too
     (docs/backoffice.md § Controls), each time: their sign-up is counted only once
     the account is made, so it can't be refused against its own count."""
-    if not provider.allow_signup:
+    if provider and not provider.allow_signup:
         return "provider"
     try:
         await platform_controls.refuse_if_signups_closed(

@@ -11,7 +11,7 @@ it away before it worked, so that an answer that got lost can be given again.
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Request, status
 from pydantic import BaseModel, Field
 
 from beats.api.dependencies import CurrentUserId
@@ -27,6 +27,7 @@ from beats.api.sso_sign_ups import (
     closed_by,
     identity_of,
     refuse_closed,
+    sign_up_over,
     ticket_hash,
 )
 from beats.api.ways_in import RegistryDep, WaysInDep
@@ -62,18 +63,10 @@ class CreateAccountResponse(BaseModel):
     token: str
 
 
-def _over() -> HTTPException:
-    return sso_error(
-        status.HTTP_400_BAD_REQUEST,
-        "SIGN_UP_OVER",
-        "This was finished already, or took too long. Sign in the same way again.",
-    )
-
-
 async def _asked(sign_ups: MongoProviderSignUps, ticket: str) -> ProviderSignUp:
     asked = await sign_ups.read(ticket_hash(ticket), datetime.now(UTC))
     if asked is None:
-        raise _over()
+        raise sign_up_over()
     return asked
 
 
@@ -108,7 +101,7 @@ async def send_code(
     # First, so that the code is never good for longer than what it is for.
     until = asked.kept_for_a_code(datetime.now(UTC))
     if until is None:
-        raise _over()
+        raise sign_up_over()
     await sign_ups.keep_until(asked.ticket_hash, until)
     with code_refusals():
         code_ticket = await codes.send(
@@ -137,7 +130,7 @@ async def create_account(
     identity = identity_of(asked)
     # Before the code, so that the second of two requests costs no try.
     if await accounts.known(identity):
-        raise _over()
+        raise sign_up_over()
     visitor = _visitor(request)
     refuse_closed(await closed_by(provider_or_404(registry, asked.provider), visitor))
     email = await _address(asked, body, codes)
@@ -152,7 +145,7 @@ async def create_account(
         # It waits on: for another address, or to be linked to that account.
         raise address_on_account() from e
     except SSOAlreadyMade as e:
-        raise _over() from e
+        raise sign_up_over() from e
     # Started and finished at once, and counted as both: a network's slow-down reads
     # what was started (docs/backoffice.md § Trust and safety).
     await signup_networks.count_started(Database.get_db(), visitor)
@@ -181,7 +174,7 @@ async def _address(
     if body.code_ticket and body.code:
         if codes is None:
             # Mail was turned off since.
-            raise _over()
+            raise sign_up_over()
         with code_refusals():
             right = await codes.check_provider_sign_up(body.code_ticket, body.code, asked.user_id)
         return right.typed or right.address

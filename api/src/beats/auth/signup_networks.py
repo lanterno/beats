@@ -93,11 +93,12 @@ async def _count(db: AsyncDatabase, address: str | None, field: str) -> None:
 
 async def count_started(db: AsyncDatabase, address: str | None) -> None:
     """`POST /register/start` answered a new address — abandoned starts
-    included — or a provider created an account, which starts and finishes
-    a sign-up at once. A network's slow-down reads this count."""
+    included — or an account was made through a provider or by email, which
+    starts and finishes a sign-up at once. A network's slow-down reads this count."""
     await _count(db, address, "started")
 
 
 async def count_completed(db: AsyncDatabase, address: str | None) -> None:
-    """A finished passkey registration, or an account a provider created."""
+    """A finished passkey registration, or an account made through a provider or by
+    email."""
     await _count(db, address, "completed")

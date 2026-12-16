@@ -205,12 +205,12 @@ async def _is_taken(address: str, user_repo: UserRepository, webauthn: WebAuthnM
     if await user_repo.get_by_proved_address(normal_form(address)):
         return True
     for user in await user_repo.carrying(address):
-        if not await _was_abandoned(user, webauthn):
+        if not await was_abandoned(user, webauthn):
             return True
     return False
 
 
-async def _was_abandoned(user: User, webauthn: WebAuthnManager) -> bool:
+async def was_abandoned(user: User, webauthn: WebAuthnManager) -> bool:
     """Whether the row is a sign-up nobody finished, which keeps its address from
     nobody. A start used to leave such a row, and those are still there. It is
     left alone: an account is made beside it, never out of it.
