@@ -147,7 +147,7 @@ the count (step 6).
 ```
    passkeys            identities[]             emails[]
    (credentials)       (users)                  (users, new)
-   public key          issuer + subject         address, verified_at, signs_in
+   public key          issuer + subject         address, proved_at, signs_in
         \                   |                        /
          \                  |                       /
           `-----------  ways_in(...)  -------------'
@@ -245,20 +245,18 @@ a door, that a verification message is the only mail, that `users.email` keeps i
 unique index, how a pending address is kept, and which removal is refused. Its
 text is marked where it changes.
 
-- **`signs_in` on each address** (decision 6).
+The list itself, the normal form, and whose an address is when two accounts
+carry it are built
+([docs/account-controls.md](../docs/account-controls.md), *Addresses*). Left:
+
 - **Only proved addresses are unique.** `users.email` has a unique index today,
   which lets whoever types an address first keep it from its holder for good. An
-  unproved address becomes a label that two accounts may share, and the unique
-  index moves to the address inside `emails`.
-- **One normal form:** trimmed, lower case throughout, the domain in its ASCII
-  form. Gmail's dots and `+tags` stay part of the address, since they are not ours
-  to interpret. `Ana@` and `ana@` can be two accounts today; they stay two, and
-  the one that proves the address first holds it.
-- **`emails` is written by targeted updates** and is not dumped by `User`, for the
-  reason `ended_sessions` is not: `User.update` writes the whole document back, so
-  a claims refresh at the wrong moment would undo a proof. An account made by
-  email is inserted with its address in the same write; a duplicate there means
-  the other of two requests won, and the person is signed in to that account.
+  unproved address becomes a label that two accounts may share, so this index
+  goes. `Ana@` and `ana@` can be two accounts today; they stay two, and the one
+  that proves the address first holds it.
+- **An account made by email** is inserted with its address in the same write; a
+  duplicate there means the other of two requests won, and the person is signed in
+  to that account.
 
 **A sign-up proves its address before the account is made.** The address waits with
 the sign-up, `webauthn_challenges` for a passkey's and the ticket for a provider's,
@@ -269,27 +267,16 @@ the account was made by the email door (6). Three things follow:
   Everybody who has an account still signs in by passkey or provider. This is the
   price of the owner's decision, and why the ceiling has an alert at half.
 - **An account from before this keeps its unproved label** and is asked to confirm
-  it, never made to. So the rules for unproved labels below stay needed.
+  it, never made to. So the rules for an address
+  that is only typed ([docs/account-controls.md](../docs/account-controls.md),
+  *Addresses*) stay needed.
 - **A deployment that sends no mail** can't confirm anything. Sign-up there stays as
   it is today, and the address stays a label.
 
-**Once labels can repeat, an address no longer names one account.** So before the
-old index goes (step 2):
-
-- *Invitations.* An address proved on one account matches invitations for that
-  account alone. One that is only typed still needs the invitation's link, and
-  where the deployment sends mail the list of invitations asks for it to be
-  confirmed first. A join request and the list of members mark an unproved one.
-- *The operator.* A lookup says for each match whether the address is proved.
-  Where two accounts match, the typed confirmation is the account's id.
-  `suspend_account.py` takes an id, as `erase_account.py` does.
-- *Requests by mail*, to delete an account, stop a deletion, lift a suspension or
-  take over an organisation with no owner. One counts for the account that has
-  proved the address it came from. Where none has and one account carries it, it
-  counts as today. Where several do, the person gives the account's id as well,
-  which Settings and the suspension message show. **None of these ever requires
-  being inside the account**: a suspended person can't be. PRIVACY.md and the two
-  refusals in `domain/accounts.py` say the same.
+**Once an address can be proved, organisations are told which are not** (step 3).
+Where the deployment sends mail, the list of invitations asks for an address that
+is only typed to be confirmed first. A join request and the list of members mark
+an unproved one.
 
 ### Signing in with a code
 
@@ -499,6 +486,11 @@ Microsoft can go in either order after step 5.
 
 ### Left over from before (S)
 
+- Finding the account of a linked identity reads the whole `users` collection. Its
+  index is partial by `$type`, which the planner does not use to look a value up
+  (seen on 2026-12-16, MongoDB 9); by `$exists` it does. Due before step 5 brings
+  more of them, and never with a moment in which neither index is there.
+
 - A sign-up that the API refuses after the device made its passkey (the five
   minutes were over, say) leaves that passkey on the device, where it is offered
   beside the working one and signs nobody in: each start makes a new account id.
@@ -508,15 +500,12 @@ Microsoft can go in either order after step 5.
 
 Nothing a person notices. In this order:
 
-1. The invitation rule and the operator's changes under *Addresses*, with
-   PRIVACY.md's wording on requests by mail.
-2. `users.emails`, its unique index and the normal form. **A passkey sign-up stops
-   deleting an abandoned row** (`_was_abandoned` in `routers/auth.py`): an
-   account made by email has neither a passkey nor an identity, so left in place it
-   could delete one nobody has been back to. No such row is made since 2026-12-15; the old
-   ones, with no way in of any kind, are deleted once, after a count has been looked
-   at.
-3. **The release that drops the unique index on `users.email` does nothing
+1. **A passkey sign-up stops deleting an abandoned row** (`_was_abandoned` in
+   `routers/auth.py`): an account made by email has neither a passkey nor an
+   identity, so left in place it could delete one nobody has been back to. No such
+   row is made since 2026-12-15; the old ones, with no way in of any kind, are
+   deleted once, after a count has been looked at.
+2. **The release that drops the unique index on `users.email` does nothing
    else**, and is the oldest one that can be gone back to: an older API builds
    that index as it starts, and can't once two accounts share a label.
 
@@ -542,8 +531,8 @@ stranger types, and every cap ships here.
 - The passkey sign-up's code, between the address and the passkey. The web app that
   can ask for it ships first; an older one, open in a tab, is told to reload.
 - *Email addresses* in Settings, the offer to confirm with its question (6), the
-  main address changeable, security mails (5), a fourth kind in the notice of a
-  new way in, and a code as a way to confirm it's you.
+  main address changeable, unproved addresses marked to an organisation, security
+  mails (5), a fourth kind in the notice of a new way in, and a code as a way to confirm it's you.
 - Pairing a device takes a recent sign-in. A paired device outlives a sign-out
   everywhere, so it is the quiet way for a stranger to stay.
 - **Before the first mail is sent:** PRIVACY.md (*"sends no email"*, the provider
@@ -608,10 +597,6 @@ apart from the commit integration of the same name, and says which it is.
 
 ### Step 9: what proved addresses make possible (S)
 
-- An invitation can be taken by an account that has proved its address as any one
-  of its addresses, and not only the main one. An address that is only typed still
-  takes it with the link, unless somebody else has proved it: matching proved ones
-  alone would strand everyone invited before they confirmed.
 - #341, an organisation's own domain, is no longer blocked. It stays the epic's.
 
 ### Later, and why not now

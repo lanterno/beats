@@ -63,7 +63,7 @@ and it narrows the controller's risk.
 - Process only on documented instruction — here, the product's documented
   reads and writes; anything beyond them is a new instruction in writing.
 - The operator acts inside an organisation only when it has no owner and a
-  member asks by mail, from the address on their account: granting the
+  member asks by mail, from an address on their account: granting the
   owner role to the requester (only if they hold the highest role among
   its active members), starting, moving or cancelling a closing notice,
   and deleting the organisation once the notice has run. It also runs the

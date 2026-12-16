@@ -25,8 +25,9 @@ some of what is written here, each marked below. Its recommendations wait on the
 
 An invitation is addressed to an address, and only the account holding that
 address can take it (decision 11, `_open_invite` in
-`api/src/beats/domain/organisations.py`). Today "holding" means the account's
-single `email` field. So **an invitation to a work address cannot be taken by
+`api/src/beats/domain/organisations.py`). The rule counts every address an
+account has proved, but nobody can prove one yet, so today "holding" means the
+account's single `email` field. So **an invitation to a work address cannot be taken by
 an account that signed up with a personal one** — which is the ordinary case,
 not an edge: people sign up with their own address and are invited at work.
 Nothing gets round it from the invitee's side: no route changes an account's
@@ -64,18 +65,9 @@ passkey provider to update them with
 sign-in. Firefox does not have it, and a provider may ignore it, so the old
 address can stay in somebody's passkey list.
 
-Three more hold it outside those five. The session token carries it as an
-`email` claim (`auth/session.py`), copied forward on every refresh and read
-by nothing: drop it, rather than keep it in step with a main address that
-can change. The operator finds an account by it to erase it
-(`scripts/erase_account.py`, an exact match on `users.email`), because
-PRIVACY.md and DATA.md have deletion asked for "from the address on your
-account"; and the back office will look accounts up by it too, though
-regardless of case, since sign-up stores an address as typed
-([docs/backoffice.md](../docs/backoffice.md), *The pages*). Which address those two match
-once there are several — the main only, or any verified one too — is this
-work's to settle, and PRIVACY.md's wording with it. An added address not
-yet verified is never one of them.
+The operator finds an account by it too, by the main one and by every proved one,
+compared in their normal form ([docs/account-controls.md](../docs/account-controls.md),
+*Addresses*).
 
 ## The shape, and the one real choice
 
@@ -85,12 +77,10 @@ It goes, since it lets whoever types an address first keep it from its holder;
 the set of other addresses, and it lives **on the user's record** (decided
 2026-12-08):
 
-- **`users.emails`, a list of verified addresses**, each with its
-  `verified_at`, under a unique multikey index that keeps an address to one
-  account and serves lookup by address, as `identities` does
-  (`infrastructure/database.py`). It is read with the account, and erasure
-  takes it with the user document, so nothing outlives the account to keep
-  an address claimed.
+- **`users.emails`, the list of proved addresses**, is built (2026-12-16;
+  [docs/account-controls.md](../docs/account-controls.md), *Addresses*).
+  Erasure takes it with the user document, so nothing outlives the account to
+  keep an address claimed.
 - **Only verified addresses go in it.** A partial filter picks documents,
   not array elements, so an address somebody has only asked to add would be
   held by that index — whoever asks first keeps it from its holder. A
@@ -141,7 +131,7 @@ A sender is optional, as single sign-on's providers are (`OIDC_PROVIDERS`).
 A deployment without one — the self-hosted stack, as it stands — verifies
 nothing, and #341's domain rule is not offered there.
 
-Until that exists, nothing here can be built, and #341 least of all: a domain
+Until that exists, no address can be proved, and #341 can't be built: a domain
 rule over unverified addresses hands memberships to whoever registers an
 address, which is the exact hole decision 11 closed, at organisation scale.
 
@@ -150,7 +140,8 @@ address, which is the exact hole decision 11 closed, at organisation scale.
 - **Never match an unverified address** to an invitation, a domain rule, or
   anything else. An unverified address is a label. *(One exception: an address
   that is only typed still takes an invitation with its link, as today, unless
-  another account has proved it; [sign-in.md](sign-in.md), step 9.)*
+  another account has proved it;
+  [docs/account-controls.md](../docs/account-controls.md), *Addresses*.)*
 - **Adding an address must not quietly open the account.** *(Was: an address is
   not a door. The owner asked for that door on 2026-12-15.)* One that is added or
   confirmed opens nothing until the person says it may

@@ -203,7 +203,9 @@ Then the model's own:
     `ORGANISATION_HAS_OWNER`: the organisation can act for itself.)
 11. **The API sends no email, and hands out no token.** An invitation to an
     address is a token the inviter passes on, and only the account holding
-    that address can take it (anyone else gets 404). The invitee also finds
+    that address can take it (anyone else gets 404): the one that has proved
+    it, as any of its addresses, or while nobody has, one whose main address
+    it is ([account-controls.md](account-controls.md), *Addresses*). The invitee also finds
     at sign-in, under `/invitations`, *who* has invited them and as what —
     but not the token: an address is not verified at sign-up, so whoever
     registered it first must not be handed the way in. Joining takes both
@@ -355,7 +357,7 @@ and viewers, and managers narrowed to their teams (decision 25).
 |---|---|---|
 | `GET /` | anyone | My memberships, ended ones included |
 | `POST /` | anyone | Create; I am its owner |
-| `GET /invitations` | anyone | Who has invited my account's email, and as what — no token |
+| `GET /invitations` | anyone | Who has invited an address that is mine (decision 11), and as what — no token |
 | `GET /join`, `POST /join` (`X-Invite-Token`) | anyone | Preview, then join (`joined`) or request (`pending`). The token is in a header, not the path Cloud Run logs for 30 days |
 | `GET /{id}`, `PUT /{id}` | members / admins | The organisation and my standing; its settings |
 | `POST`, `DELETE /{id}/close` | owners | Start the notice period (or move its day); call it off (decision 29) |
@@ -678,8 +680,9 @@ Three questions the 2026-10-31 audit raised, answered the same day.
     no owner is the operator's job, in the control plane (#424), not
     something the product decides on the organisation's behalf. (Amended
     2026-11-04: the operator acts for such an organisation **only when
-    asked** — a mail to the PRIVACY.md address, from the address on the
-    requester's account — and the acts are the owner's own, through the
+    asked** — a mail to the PRIVACY.md address that counts for the
+    requester's account ([account-controls.md](account-controls.md),
+    *Addresses*) — and the acts are the owner's own, through the
     service's operator twins: granting the owner role to the requester,
     starting, moving or cancelling a closing notice, and queueing the
     deletion once a notice has run out. Each lands in the organisation's own

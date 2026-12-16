@@ -3,8 +3,8 @@
 ## lifepete.com
 
 For your account on the hosted service — signing in, a passkey you lost, your data,
-deleting your account — email ahmed.elghareeb@proton.me from the address you'd like the
-answer at. Don't put account details in a public issue.
+deleting your account — email ahmed.elghareeb@proton.me. To delete your account, write
+from the address on it; [PRIVACY.md](../PRIVACY.md) says how. Don't put account details in a public issue.
 
 Your data is yours to take at any time: **Settings → Data Export** downloads a full JSON
 backup or your sessions as CSV.

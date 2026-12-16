@@ -123,8 +123,8 @@ execute — and the runner (`beats/operator/runner.py`) is the only path:
 
 1. check the role (`viewer` runs no command — two roles from day one, so a
    second person can look without acting);
-2. check the typed confirmation — the account's email, the organisation's
-   name; always from the left column of the line, never content; compared,
+2. check the typed confirmation — the account's email (its id, where another
+   account answers to that address), the organisation's name; always from the left column of the line, never content; compared,
    never stored; and no defence against cross-site requests, which the
    Origin check holds;
 3. `describe()` the subject;
@@ -144,14 +144,14 @@ either is the signal it was put in the wrong place.
 
 | Command | Runs | Confirmation | Delegates to |
 |---|---|---|---|
-| `account.suspend` / `unsuspend` | inline | the email / — | `AccountService` (docs/account-controls.md) |
+| `account.suspend` / `unsuspend` | inline | as for `account.erase` / — | `AccountService` (docs/account-controls.md) |
 | `account.sign_out_everywhere` | inline | — | the same: `sessions_valid_after`, and `assistants_valid_after`, which ends every assistant's access, by a token or by signing in, with no option to keep them; the preview counts them, and nothing writes `mcp_tokens` or `oauth_tokens` |
 | `account.set_limits` / `clear_limits` | inline | — | the same: `account_limits`, the whole document at once |
 | `device.revoke` | inline | — | the device repository |
 | `control.set` / `control.clear` | inline | — | `MongoPlatformControlsStore` (§ Controls) |
 | `erasure_request.log` / `close` | inline | — | `MongoErasureRequests` (*Privacy and compliance*) |
 | `deploy.freeze` / `unfreeze` | inline | — | the freeze flag's bucket (§ Deploy freeze) |
-| `account.erase` | job, **7 days** | the email | `erasure.erase_account` |
+| `account.erase` | job, **7 days** | the email, or the id where another account answers to it | `erasure.erase_account` |
 | `organisation.grant_owner` | inline | the name | the operator twin of `set_role` |
 | `organisation.begin_closing` / `cancel_closing` | inline | the name / — | the twins (start or move / cancel) |
 | `organisation.delete` | job, 1 day | the name | the twin of `delete_organisation` |
@@ -177,8 +177,8 @@ organisations decisions 10, 29 and 31
 organisation with no owner, and only when asked.** While an owner exists —
 and a suspended owner counts, or suspending an owner would hand the operator
 their organisation — every act is 409 `ORGANISATION_HAS_OWNER`. The request
-comes by mail to the PRIVACY.md address, from the address on the requester's
-account; the owner role goes to the requester and nobody else, and only to
+comes by mail to the PRIVACY.md address, and counts for the requester's account
+by the rule in [account-controls.md](account-controls.md), *Addresses*; the owner role goes to the requester and nobody else, and only to
 one holding the highest role any active member holds (409
 `REQUESTER_NOT_HIGHEST`) — picking among members is taking a side. Its
 preview says both, the requester's role (none, when they are not an active
@@ -269,8 +269,7 @@ has neither). The audit is written under the operator the command carries.
   platform's default retention, trimmed by a whole-platform purge.
 - **The erasure script stays** as the break-glass path
   (`api/scripts/erase_account.py`): it takes an account id, or lists every
-  case-insensitive match for an address and stops — the old exact `find_one`
-  could miss the account a mail came from.
+  account an address matches and stops.
 
 ## Controls: the switches and the global limits
 
@@ -578,8 +577,8 @@ cannot keep.
   today, never overdue. **Nothing is stored**: there is no snooze and no
   "done"; a row is the condition, and leaves when it clears. An erasure
   request the operator logged (see *Privacy and compliance*) is a row too,
-  due 14 days after the mail arrived, until an erasure is queued for its
-  account or it is closed; a paused or slowed control is a row due when it
+  due 14 days after the mail arrived, until an erasure is queued for the
+  account it names or it is closed (one that names none waits to be closed); a paused or slowed control is a row due when it
   ends. The sidebar's badge counts the rows the queue lists, off the same
   query; the Attention counts summed would count approvals where the queue
   has one row per organisation, and miss what it lists before it is due.
@@ -617,9 +616,10 @@ cannot keep.
   queue rows they fit. The alert runbooks restate the `documentation` blocks
   in `terraform/alerts.tf`, and change with them. A bad release's says to
   revert on `main`. Nothing records when one was last used.
-- **Accounts**: found by exact email (case-insensitive — sign-up stores an
-  address as typed under a unique index with no collation, so `Ana@` and `ana@`
-  can be two accounts and a mail from either spelling must find both) or by id;
+- **Accounts**: found by exact email (compared in its normal form, over the main
+  address and every proved one) or by id. An address can mean several accounts, so each
+  match says whether it has proved it
+  ([account-controls.md](account-controls.md), *Addresses*);
   no prefix search, which would serve fishing, and no search over anything
   anyone wrote. Until 2026-11-16 there was no browsable list either; *People*
   (below) is now that list, by decision, and this page stays the way in from a

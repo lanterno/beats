@@ -22,7 +22,9 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 
 ### Account and auth
 
-- User document: id, email, display name, created-at; the day (UTC, never a
+- User document: id, email, display name, created-at; the addresses you have
+  proved are yours, each with when and whether it may sign you in (`emails`,
+  empty for now: nothing asks you to prove one yet); the day (UTC, never a
   time) a request last carried the account's credential (`last_seen_on`,
   written at most once a day); and, when the operator has acted on the
   account, its suspension (`suspended_at`, `suspended_kind`, who suspended it
@@ -435,7 +437,8 @@ does into one from before billing.
 Email <ahmed.elghareeb@proton.me> from the address on your account. I will:
 
 1. Log the request the day it arrives (*Erasure requests*, above), and check that it
-   came from the address on the account
+   came from an address on the account. Where two accounts have that address and neither
+   has proved it, I ask for the account's id, which Settings → Security shows
 2. Queue the erasure from the control plane (`account.erase`, docs/backoffice.md § Jobs).
    It runs seven days later. For that week the account is suspended, so whoever opens it
    is refused with the day it will be erased and how to stop it; writing to the same

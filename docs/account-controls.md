@@ -2,7 +2,7 @@
 
 What the API enforces about an account itself: suspension, sign-out
 everywhere, the day last seen, and per-account limits; what it takes to add or
-remove a way into it; and how the web app tells the person of one that is new,
+remove a way into it; what its address says; and how the web app tells the person of one that is new,
 or is to go. The controls shipped 2026-11-04 as
 step 1 of the control plane ([backoffice.md](backoffice.md)), whose premise
 they serve: a control plane can only control what the API enforces. The
@@ -29,7 +29,10 @@ The refusal is the same everywhere: **403 `ACCOUNT_SUSPENDED`** in the error
 envelope — not a 401, which would sign the person out with the words for an
 expired session. The `detail` says what to do, worded around the brand's
 contact address (`CONTACT_EMAIL`, stamped from `shared/brand.json`):
-"This account is suspended. Write to {contact} from this account's address."
+"This account is suspended. Write to {contact} from this account's address,
+with its id: {id}" — the id because an address can be on two accounts
+(*Addresses*, below), and a suspended person can't read theirs in Settings. An
+outside assistant is refused without it.
 An `erasure`-kind suspension says instead that the account is being deleted on
 the day its 7-day window ends (`suspended_at` + `ERASURE_WINDOW_DAYS`), so an
 account holder whose address was impersonated in a deletion mail finds out the
@@ -46,8 +49,7 @@ Where it is refused:
   daemon still writes flow windows has not been suspended.
 - **The doors the middleware never sees**, each refusing only *after* its
   ceremony or exchange succeeds, so only someone who can actually sign in
-  learns of the suspension: passkey login, registration verify on an existing
-  account, `POST /api/auth/sso/complete`, and the pairing exchange (a code
+  learns of the suspension: passkey login, `POST /api/auth/sso/complete`, and the pairing exchange (a code
   made before the suspension must not mint a device token that starts working
   the moment the suspension lifts).
 - **An outside assistant**, at the MCP server by the middleware, and at
@@ -175,6 +177,41 @@ a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is
 401 `INVALID_TOKEN` there and then.
+
+## Addresses
+
+An address is a label until its holder has proved it. `User.email` is the main
+one, as it was typed, and has never been checked. `User.emails` holds the proved
+ones, each with when it was proved and whether it may sign in, and a unique index
+keeps a proved address to one account. **Nothing proves one yet**: the codes are
+[sign-in.md](../roadmaps/sign-in.md)'s next step, and until then the list is
+empty for everybody.
+
+They are stored and compared in one form (`normal_form` in
+`beats/domain/addresses.py`): trimmed, in lower case, the domain in ASCII, as a
+mail's headers write it. Dots
+and `+tags` stay, since only the domain's own mail server knows what they mean.
+The main address keeps the spelling it was given.
+
+So an address can be on two accounts: today by its capitals, `Ana@` and `ana@`,
+and once labels may repeat by simply being typed twice. Three things ask whose it
+is, and each prefers the proof:
+
+- **An invitation** to a proved address is that account's alone, whether it is
+  its main one or not. One that nobody has proved is for whoever's main address
+  it is, and takes the link as well ([organisations.md](organisations.md),
+  decision 11).
+- **The operator's lookup** finds every account an address may mean
+  (`infrastructure/account_addresses.py`), and says of each whether it has proved
+  it. Where a second account answers to an account's address, an act on it is
+  confirmed with its id, not its address. The scripts in `api/scripts/` act on
+  an id alone; `erase_account.py` lists the ids an address matches.
+- **A request by mail** — to delete an account, stop a deletion, lift a
+  suspension, or take over an organisation with no owner — counts for the account
+  that has proved the address it came from. Where none has and one account carries
+  it, it counts for that one. Where several do, the person gives the account's id
+  as well, which Settings → Security and the suspension message show. None of
+  these requires being inside the account, since a suspended person can't be.
 
 ## The ways into an account
 
