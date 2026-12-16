@@ -10328,7 +10328,7 @@
     },
     "/api/account/ways-in": {
       "post": {
-        "description": "Remove a way in, or keep one that is to go, signed for with a passkey.\n\nA removal signed for by one that was added before it is done at once. With\nany other it is done in seven days, and `goes_at` says when. 409 ONLY_WAY_IN\nwhere nothing else would be left.",
+        "description": "Remove a way in, or keep one that is to go, signed for with a passkey.\n\nA removal signed for by one that was added before it is done at once. With\nany other it is done in seven days, and `goes_at` says when. 409 ONLY_WAY_IN\nwhere nothing else would be left, and MAIL_FAILED where the seven days can't\nbegin because the person could not be written to.",
         "operationId": "act_on_way_in_api_account_ways_in_post",
         "requestBody": {
           "content": {

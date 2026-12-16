@@ -468,7 +468,8 @@ export interface paths {
          *
          *     A removal signed for by one that was added before it is done at once. With
          *     any other it is done in seven days, and `goes_at` says when. 409 ONLY_WAY_IN
-         *     where nothing else would be left.
+         *     where nothing else would be left, and MAIL_FAILED where the seven days can't
+         *     begin because the person could not be written to.
          */
         post: operations["act_on_way_in_api_account_ways_in_post"];
         delete?: never;
