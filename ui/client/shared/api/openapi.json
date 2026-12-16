@@ -2588,6 +2588,21 @@
         "title": "CodeConfirmedResponse",
         "type": "object"
       },
+      "CodeRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "CodeRequest",
+        "type": "object"
+      },
       "CodeSentResponse": {
         "properties": {
           "resend_in_seconds": {
@@ -4075,6 +4090,27 @@
         ],
         "title": "GoalType",
         "type": "string"
+      },
+      "GoesOffResponse": {
+        "properties": {
+          "goes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goes At"
+          }
+        },
+        "required": [
+          "goes_at"
+        ],
+        "title": "GoesOffResponse",
+        "type": "object"
       },
       "HTTPValidationError": {
         "properties": {
@@ -7592,6 +7628,23 @@
         "title": "RecordTimeRequest",
         "type": "object"
       },
+      "RecoveryCodesResponse": {
+        "description": "Shown once: only their hashes are kept.",
+        "properties": {
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recovery_codes"
+        ],
+        "title": "RecoveryCodesResponse",
+        "type": "object"
+      },
       "RefreshResponse": {
         "properties": {
           "token": {
@@ -8087,6 +8140,11 @@
       },
       "SSOCompleteRequest": {
         "properties": {
+          "can_second_factor": {
+            "default": false,
+            "title": "Can Second Factor",
+            "type": "boolean"
+          },
           "code": {
             "maxLength": 4096,
             "minLength": 1,
@@ -8136,6 +8194,16 @@
           "provider": {
             "title": "Provider",
             "type": "string"
+          },
+          "second_factor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecondStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "token": {
             "anyOf": [
@@ -8238,6 +8306,100 @@
         "title": "ScoreHistoryItem",
         "type": "object"
       },
+      "SecondFactorInfo": {
+        "description": "The authenticator app, as Settings shows it.",
+        "properties": {
+          "goes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goes At"
+          },
+          "goes_now_with": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Goes Now With",
+            "type": "array"
+          },
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
+          "on_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Since"
+          },
+          "recovery_codes_left": {
+            "title": "Recovery Codes Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "offered",
+          "on_since",
+          "goes_at",
+          "goes_now_with",
+          "recovery_codes_left"
+        ],
+        "title": "SecondFactorInfo",
+        "type": "object"
+      },
+      "SecondStep": {
+        "description": "What a sign-in still needs: a code from the authenticator app.",
+        "properties": {
+          "goes_now": {
+            "title": "Goes Now",
+            "type": "boolean"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "goes_now"
+        ],
+        "title": "SecondStep",
+        "type": "object"
+      },
+      "SecondStepRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "ticket": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "code"
+        ],
+        "title": "SecondStepRequest",
+        "type": "object"
+      },
       "SessionAskedInfo": {
         "properties": {
           "end": {
@@ -8276,6 +8438,42 @@
           "overlaps"
         ],
         "title": "SessionAskedInfo",
+        "type": "object"
+      },
+      "SessionResponse": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "SessionResponse",
+        "type": "object"
+      },
+      "SetupResponse": {
+        "properties": {
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          },
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "uri",
+          "setup"
+        ],
+        "title": "SetupResponse",
         "type": "object"
       },
       "SignOutEverywhereRequest": {
@@ -8508,6 +8706,21 @@
           "member_ids"
         ],
         "title": "TeamResponse",
+        "type": "object"
+      },
+      "TicketRequest": {
+        "properties": {
+          "ticket": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "title": "TicketRequest",
         "type": "object"
       },
       "TimerStatusResponse": {
@@ -8793,6 +9006,49 @@
           "count"
         ],
         "title": "TopBucket",
+        "type": "object"
+      },
+      "TurnOnRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "setup": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Setup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "setup"
+        ],
+        "title": "TurnOnRequest",
+        "type": "object"
+      },
+      "TurnedOnResponse": {
+        "properties": {
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Codes",
+            "type": "array"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recovery_codes",
+          "token"
+        ],
+        "title": "TurnedOnResponse",
         "type": "object"
       },
       "UnattachedHoursResponse": {
@@ -9109,6 +9365,9 @@
             "title": "Identities",
             "type": "array"
           },
+          "second_factor": {
+            "$ref": "#/components/schemas/SecondFactorInfo"
+          },
           "sends_mail": {
             "title": "Sends Mail",
             "type": "boolean"
@@ -9132,6 +9391,7 @@
           "addresses",
           "identities",
           "ways_in",
+          "second_factor",
           "sso_provisioned"
         ],
         "title": "UserResponse",
@@ -9273,7 +9533,7 @@
         "type": "object"
       },
       "WayInAct": {
-        "description": "What a person asks of one of the ways into their account.",
+        "description": "What a person asks of one of the ways into their account, or of the\nauthenticator app, whose id is never looked at: there is one at most.",
         "properties": {
           "act": {
             "enum": [
@@ -9290,12 +9550,20 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "passkey",
-              "provider"
+            "anyOf": [
+              {
+                "enum": [
+                  "passkey",
+                  "provider"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "second_factor",
+                "type": "string"
+              }
             ],
-            "title": "Kind",
-            "type": "string"
+            "title": "Kind"
           }
         },
         "required": [
@@ -9328,12 +9596,20 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "passkey",
-              "provider"
+            "anyOf": [
+              {
+                "enum": [
+                  "passkey",
+                  "provider"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "second_factor",
+                "type": "string"
+              }
             ],
-            "title": "Kind",
-            "type": "string"
+            "title": "Kind"
           }
         },
         "required": [
@@ -10111,6 +10387,48 @@
         ]
       }
     },
+    "/api/account/reauth/code": {
+      "post": {
+        "description": "Renew the sign-in with a code, as `/reauth/verify` does with a passkey.",
+        "operationId": "reauth_with_code_api_account_reauth_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reauth With Code",
+        "tags": [
+          "second-factor"
+        ]
+      }
+    },
     "/api/account/reauth/options": {
       "post": {
         "description": "Options for an assertion by one of the account's own passkeys. 409\nNO_PASSKEY for an account that has none, which confirms through its provider.",
@@ -10135,7 +10453,7 @@
     },
     "/api/account/reauth/provider/{provider_id}": {
       "post": {
-        "description": "Begin confirming through a provider. Finished with the same session, by\nan identity the account has already. How hard the provider looks is its own\nmatter: one the browser is signed in to may ask for nothing.",
+        "description": "Begin confirming through a provider. Finished with the same session, by\nan identity the account has already. How hard the provider looks is its own\nmatter: one the browser is signed in to may ask for nothing. So where the\nauthenticator app is on it renews no sign-in, and signs only for an `act`,\nwhich goes by how old the identity is.",
         "operationId": "reauth_through_provider_api_account_reauth_provider__provider_id__post",
         "parameters": [
           {
@@ -10247,6 +10565,182 @@
         "summary": "Refresh Token",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/account/second-factor/keep": {
+      "post": {
+        "description": "Call off its removal, with a code or a recovery code.",
+        "operationId": "keep_api_account_second_factor_keep_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep",
+        "tags": [
+          "second-factor"
+        ]
+      }
+    },
+    "/api/account/second-factor/recovery-codes": {
+      "post": {
+        "description": "Ten new recovery codes, the old ones gone, for a code.",
+        "operationId": "new_recovery_codes_api_account_second_factor_recovery_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Recovery Codes",
+        "tags": [
+          "second-factor"
+        ]
+      }
+    },
+    "/api/account/second-factor/start": {
+      "post": {
+        "description": "A new secret for an authenticator app. It is on once a code of it comes back,\nin the same sign-in and within ten minutes.",
+        "operationId": "start_turning_on_api_account_second_factor_start_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Turning On",
+        "tags": [
+          "second-factor"
+        ]
+      }
+    },
+    "/api/account/second-factor/turn-off": {
+      "post": {
+        "description": "Turn it off at once, with a code. A passkey or a provider does it through\n`/ways-in` and `/reauth/provider/{id}`.",
+        "operationId": "turn_off_api_account_second_factor_turn_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn Off",
+        "tags": [
+          "second-factor"
+        ]
+      }
+    },
+    "/api/account/second-factor/turn-on": {
+      "post": {
+        "description": "Turn it on with its first code, and end every other sign-in: one that somebody\nhas already made is asked for no code. Assistants stay connected.",
+        "operationId": "turn_on_api_account_second_factor_turn_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnOnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnedOnResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn On",
+        "tags": [
+          "second-factor"
         ]
       }
     },
@@ -11217,6 +11711,90 @@
         "summary": "Verify Registration",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/auth/second-factor": {
+      "post": {
+        "description": "Finish a sign-in with a code from the app, or a recovery code.",
+        "operationId": "second_step_api_auth_second_factor_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Second Step",
+        "tags": [
+          "second-factor"
+        ]
+      }
+    },
+    "/api/auth/second-factor/turn-off": {
+      "post": {
+        "description": "For somebody who has no code: turn the app off with the way in they came by, at\nonce in its first week if that one is older, else in seven days. It signs nobody\nin. Once the app is off, signing in again does.",
+        "operationId": "turn_off_signing_in_api_auth_second_factor_turn_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoesOffResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn Off Signing In",
+        "tags": [
+          "second-factor"
         ]
       }
     },

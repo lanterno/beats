@@ -291,6 +291,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/reauth/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reauth With Code
+         * @description Renew the sign-in with a code, as `/reauth/verify` does with a passkey.
+         */
+        post: operations["reauth_with_code_api_account_reauth_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/reauth/options": {
         parameters: {
             query?: never;
@@ -325,7 +345,9 @@ export interface paths {
          * Reauth Through Provider
          * @description Begin confirming through a provider. Finished with the same session, by
          *     an identity the account has already. How hard the provider looks is its own
-         *     matter: one the browser is signed in to may ask for nothing.
+         *     matter: one the browser is signed in to may ask for nothing. So where the
+         *     authenticator app is on it renews no sign-in, and signs only for an `act`,
+         *     which goes by how old the identity is.
          */
         post: operations["reauth_through_provider_api_account_reauth_provider__provider_id__post"];
         delete?: never;
@@ -371,6 +393,109 @@ export interface paths {
          * @description Exchange a valid session token for a new one.
          */
         post: operations["refresh_token_api_account_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/second-factor/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep
+         * @description Call off its removal, with a code or a recovery code.
+         */
+        post: operations["keep_api_account_second_factor_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/second-factor/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Recovery Codes
+         * @description Ten new recovery codes, the old ones gone, for a code.
+         */
+        post: operations["new_recovery_codes_api_account_second_factor_recovery_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/second-factor/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Turning On
+         * @description A new secret for an authenticator app. It is on once a code of it comes back,
+         *     in the same sign-in and within ten minutes.
+         */
+        post: operations["start_turning_on_api_account_second_factor_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/second-factor/turn-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn Off
+         * @description Turn it off at once, with a code. A passkey or a provider does it through
+         *     `/ways-in` and `/reauth/provider/{id}`.
+         */
+        post: operations["turn_off_api_account_second_factor_turn_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/second-factor/turn-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn On
+         * @description Turn it on with its first code, and end every other sign-in: one that somebody
+         *     has already made is asked for no code. Assistants stay connected.
+         */
+        post: operations["turn_on_api_account_second_factor_turn_on_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -826,6 +951,48 @@ export interface paths {
          *     account of their own, which share a label and nothing else.
          */
         post: operations["verify_registration_api_auth_register_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Second Step
+         * @description Finish a sign-in with a code from the app, or a recovery code.
+         */
+        post: operations["second_step_api_auth_second_factor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/second-factor/turn-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn Off Signing In
+         * @description For somebody who has no code: turn the app off with the way in they came by, at
+         *     once in its first week if that one is older, else in seven days. It signs nobody
+         *     in. Once the app is off, signing in again does.
+         */
+        post: operations["turn_off_signing_in_api_auth_second_factor_turn_off_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5410,6 +5577,11 @@ export interface components {
              */
             confirmed: boolean;
         };
+        /** CodeRequest */
+        CodeRequest: {
+            /** Code */
+            code: string;
+        };
         /** CodeSentResponse */
         CodeSentResponse: {
             /** Resend In Seconds */
@@ -6034,6 +6206,11 @@ export interface components {
          * @enum {string}
          */
         GoalType: "target" | "cap";
+        /** GoesOffResponse */
+        GoesOffResponse: {
+            /** Goes At */
+            goes_at: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -7516,6 +7693,14 @@ export interface components {
              */
             time?: string;
         };
+        /**
+         * RecoveryCodesResponse
+         * @description Shown once: only their hashes are kept.
+         */
+        RecoveryCodesResponse: {
+            /** Recovery Codes */
+            recovery_codes: string[];
+        };
         /** RefreshResponse */
         RefreshResponse: {
             /** Token */
@@ -7759,6 +7944,11 @@ export interface components {
         };
         /** SSOCompleteRequest */
         SSOCompleteRequest: {
+            /**
+             * Can Second Factor
+             * @default false
+             */
+            can_second_factor: boolean;
             /** Code */
             code: string;
             /** State */
@@ -7779,6 +7969,7 @@ export interface components {
             intent: "sign_in" | "link" | "confirm";
             /** Provider */
             provider: string;
+            second_factor?: components["schemas"]["SecondStep"] | null;
             /** Token */
             token?: string | null;
         };
@@ -7817,6 +8008,39 @@ export interface components {
             /** Week Of */
             week_of: string;
         };
+        /**
+         * SecondFactorInfo
+         * @description The authenticator app, as Settings shows it.
+         */
+        SecondFactorInfo: {
+            /** Goes At */
+            goes_at: string | null;
+            /** Goes Now With */
+            goes_now_with: string[];
+            /** Offered */
+            offered: boolean;
+            /** On Since */
+            on_since: string | null;
+            /** Recovery Codes Left */
+            recovery_codes_left: number;
+        };
+        /**
+         * SecondStep
+         * @description What a sign-in still needs: a code from the authenticator app.
+         */
+        SecondStep: {
+            /** Goes Now */
+            goes_now: boolean;
+            /** Ticket */
+            ticket: string;
+        };
+        /** SecondStepRequest */
+        SecondStepRequest: {
+            /** Code */
+            code: string;
+            /** Ticket */
+            ticket: string;
+        };
         /** SessionAskedInfo */
         SessionAskedInfo: {
             /**
@@ -7833,6 +8057,20 @@ export interface components {
              * Format: date-time
              */
             start: string;
+        };
+        /** SessionResponse */
+        SessionResponse: {
+            /** Token */
+            token: string;
+        };
+        /** SetupResponse */
+        SetupResponse: {
+            /** Secret */
+            secret: string;
+            /** Setup */
+            setup: string;
+            /** Uri */
+            uri: string;
         };
         /** SignOutEverywhereRequest */
         SignOutEverywhereRequest: {
@@ -7940,6 +8178,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** TicketRequest */
+        TicketRequest: {
+            /** Ticket */
+            ticket: string;
+        };
         /** TimerStatusResponse */
         TimerStatusResponse: {
             /** Project Category */
@@ -8040,6 +8283,20 @@ export interface components {
             count: number;
             /** Key */
             key: string;
+        };
+        /** TurnOnRequest */
+        TurnOnRequest: {
+            /** Code */
+            code: string;
+            /** Setup */
+            setup: string;
+        };
+        /** TurnedOnResponse */
+        TurnedOnResponse: {
+            /** Recovery Codes */
+            recovery_codes: string[];
+            /** Token */
+            token: string;
         };
         /**
          * UnattachedHoursResponse
@@ -8171,6 +8428,7 @@ export interface components {
             email: string;
             /** Identities */
             identities: components["schemas"]["LinkedIdentityInfo"][];
+            second_factor: components["schemas"]["SecondFactorInfo"];
             /** Sends Mail */
             sends_mail: boolean;
             /** Sso Provisioned */
@@ -8249,7 +8507,8 @@ export interface components {
         };
         /**
          * WayInAct
-         * @description What a person asks of one of the ways into their account.
+         * @description What a person asks of one of the ways into their account, or of the
+         *     authenticator app, whose id is never looked at: there is one at most.
          */
         WayInAct: {
             /**
@@ -8259,11 +8518,8 @@ export interface components {
             act: "remove" | "keep";
             /** Id */
             id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "passkey" | "provider";
+            /** Kind */
+            kind: ("passkey" | "provider") | "second_factor";
         };
         /** WayInActRequest */
         WayInActRequest: {
@@ -8278,11 +8534,8 @@ export interface components {
             };
             /** Id */
             id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "passkey" | "provider";
+            /** Kind */
+            kind: ("passkey" | "provider") | "second_factor";
         };
         /**
          * WayInActResponse
@@ -8796,6 +9049,39 @@ export interface operations {
             };
         };
     };
+    reauth_with_code_api_account_reauth_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reauth_options_api_account_reauth_options_post: {
         parameters: {
             query?: never;
@@ -8900,6 +9186,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshResponse"];
+                };
+            };
+        };
+    };
+    keep_api_account_second_factor_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_recovery_codes_api_account_second_factor_recovery_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_turning_on_api_account_second_factor_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupResponse"];
+                };
+            };
+        };
+    };
+    turn_off_api_account_second_factor_turn_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    turn_on_api_account_second_factor_turn_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnOnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnedOnResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -9494,6 +9928,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegistrationVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    second_step_api_auth_second_factor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondStepRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    turn_off_signing_in_api_auth_second_factor_turn_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoesOffResponse"];
                 };
             };
             /** @description Validation Error */
