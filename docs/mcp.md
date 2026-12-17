@@ -535,8 +535,9 @@ projects, lifetime, count and end holds for an assistant that signed in too
 - **Made only from a fresh sign-in**: a session that signed in more than ten
   minutes ago is refused with 403 `REAUTH_REQUIRED`. Settings then asks for
   the person's passkey, which renews the session without signing out, and
-  makes the token straight after. An account with no passkey signs in again
-  through its provider. The ceremony is in
+  makes the token straight after. An account with no passkey confirms
+  with a code from its authenticator app or, where none is on, through its
+  provider or with a code by email. The ceremony is in
   [account-controls.md](account-controls.md), § *Fresh sign-in*.
 - **Never forever.** The person picks a lifetime of 30 days, 90 (the
   default) or a year; `expires_at` is stored as a BSON date, so a TTL index

@@ -104,7 +104,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2767 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2768 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -139,7 +139,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2767 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2768 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -316,9 +316,9 @@ nothing.
   `main()` only turns `run(args) int` into a process exit, so the CLI dispatch is
   testable without spawning a process. Pure formatters are extracted from CLI commands so they're testable without HTTP fixtures.
 - Dart: `flutter analyze` (no extra linter config); tests use `flutter_test` package.
-- API auth: JWT Bearer token for all endpoints. Two ways to obtain one — beats'
-  own WebAuthn passkey login, or single sign-on through an OpenID Connect provider.
-  Either way the token is an ordinary beats session; nothing downstream knows which
+- API auth: JWT Bearer token for all endpoints. Three ways to obtain one — beats'
+  own WebAuthn passkey login, a code sent by email, or single sign-on through an OpenID
+  Connect provider. Whichever it was, the token is an ordinary beats session; nothing downstream knows which
   door was used.
 - Dates: API sends UTC, UI converts to local timezone on display
 - API errors: every non-2xx response shares the unified envelope `{detail, code, fields?}` (see `api/src/beats/api/errors.py`), but for `/api/oauth/token` and `/revoke`, whose refusals are OAuth's own JSON. The daemon Go client, UI ApiError, and companion ApiException all parse this shape.

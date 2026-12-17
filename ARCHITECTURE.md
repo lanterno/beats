@@ -84,6 +84,7 @@ api/src/
             ├── meta.py          # Holiday-region list
             ├── account.py       # me, refresh, credentials, logout
             ├── auth.py          # WebAuthn registration/login
+            ├── email_sign_in.py # Signing in by a code sent to an address
             ├── sso.py           # SSO providers, start + complete a sign-in
             └── sso_sign_ups.py  # Somebody no account knows: make one, or link it to theirs
 ```
@@ -125,7 +126,7 @@ Type aliases like `BeatServiceDep = Annotated[BeatService, Depends(get_beat_serv
 
 ### Authentication
 
-All requests (except public paths) require a JWT Bearer token from WebAuthn passkey sessions, checked by middleware in `server.py`. The MCP server, `/api/mcp`, takes an outside assistant's token instead, pasted from Settings or given when the assistant signed in ([docs/mcp.md](docs/mcp.md)).
+All requests (except public paths) require a JWT Bearer token from a sign-in (a passkey, a code by email or single sign-on), checked by middleware in `server.py`. The MCP server, `/api/mcp`, takes an outside assistant's token instead, pasted from Settings or given when the assistant signed in ([docs/mcp.md](docs/mcp.md)).
 
 ### Webhook Dispatch
 
