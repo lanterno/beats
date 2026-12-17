@@ -1,8 +1,8 @@
 # More ways to sign in: by email, and through Google, GitHub and Microsoft
 
-Asked for by the owner on 2026-12-15. Today a person gets into LifePete with a
-passkey, or another way where one is switched on, and lifepete.com has none on. This adds two doors beside the passkey: **a code
-sent by email**, and **social sign-in**. Behind those two stands **a code from an
+Asked for by the owner on 2026-12-15, when a person got into lifepete.com with a passkey
+and nothing else. This adds two doors beside it: **a code sent by email**, which is on
+there since 2026-12-17, and **social sign-in**, which is not. Behind those two stands **a code from an
 authenticator app** for whoever wants it, which is built. The passkey stays, stays the
 one the app recommends, and is never asked for a second step.
 
@@ -26,8 +26,8 @@ and is on there too, so **no release from before 2026-12-16 may be served
 again** once anybody has one. So was step 5 but for Google's own part: the
 page at `/sign-in`, and what somebody is asked who comes through a provider for the first
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
-(§ *Signing in by email*, there), which is off on lifepete.com until the owner
-says so. Steps 7 and 8, GitHub and Microsoft, are built too, with no app registered at either.
+(§ *Signing in by email*, there), which is on there too, and is not switched off again
+without counting who has no other way in. Steps 7 and 8, GitHub and Microsoft, are built too, with no app registered at either.
 What is left of every step is the owner's. Every question this plan asked is
 decided. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -37,7 +37,7 @@ decided. The faults found while writing this were fixed on 2026-12-15, before an
 
 | | Email code | Google | GitHub | Microsoft | Apple |
 |---|---|---|---|---|---|
-| Built today | all of it; the owner's to turn on | all of it; the client is the owner's to make | all of it; the app is the owner's to register | all of it; the app is the owner's to register | no |
+| Built today | all of it, and on | all of it; the client is the owner's to make | all of it; the app is the owner's to register | all of it; the app is the owner's to register | no |
 | Needs | a mail provider, DNS, new code | a client ID | a GitHub App | an Entra app and its secret | the most code |
 | Cost | cents a month at today's size | none | none | none | 99 USD a year |
 | Step | 2, 3 and 6 | 5 | 7 | 8 | later, if ever |
@@ -318,11 +318,12 @@ this order:
 
 ### Step 6: signing in by email (what is left)
 
-The code is live on lifepete.com, switched off. What is left is the owner's, in this order
-(terraform/README.md, *Signing in by email*):
+It is on at lifepete.com since 2026-12-17, tried there up to the question a new address is
+asked (terraform/README.md, *Signing in by email*). What is left is the owner's:
 
-- `email_sign_in_enabled`. PRIVACY.md says what it has to since 2026-12-17.
-- Once it is on, watch `MAIL_HALF_SPENT`: a session lasts an hour after the last tab is
+- The Play Console's answer on how accounts are made, if it was given: the new one is in
+  `companion/store/README.md`, *Account creation*.
+- Watch `MAIL_HALF_SPENT`: a session lasts an hour after the last tab is
   closed, so somebody with email alone asks for a code most times they come back.
 
 Left out, and not missed yet: the question as an address is confirmed, moving one between
