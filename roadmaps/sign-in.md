@@ -308,9 +308,6 @@ stranger types, and every cap ships here.
 The code is live on lifepete.com with no provider set. What is left is the owner's, in
 this order:
 
-- The words, for the owner to read ([legal/google-words.md](legal/google-words.md)):
-  PRIVACY.md, the README, the two legal drafts, and the Play Console's answer on how
-  accounts are made.
 - The client at Google, and its brand check, which shows our name and logo on Google's
   page. The privacy policy it asks for is `https://lifepete.com/privacy.html`.
 - The provider, tried on this machine and then switched on (terraform/README.md, *Sign-in

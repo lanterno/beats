@@ -63,10 +63,10 @@ and the audit-log entries about themselves.
 - Personal projects, or that they exist.
 
 One thing is the employee's to choose. An email address can open a LifePete
-account with a code sent to it, if the employee made the account that way or
-allowed it. Whoever runs that mailbox could then sign in as them and see
-everything, so it should not be a work address. An authenticator app on the
-account only holds this off.
+account with a code sent to it, and a Google account can open one too, if the
+employee made the account that way or allowed it. Whoever runs that mailbox or
+that Google account could then sign in as them and see everything, so it should
+not be a work one. An authenticator app on the account only holds this off.
 
 Every employee can open **"What _[employer]_ sees"** at any time (the
 Timesheets tab, *See the actual data*): it is the employer's own read of

@@ -3,8 +3,8 @@
 **A draft for the owner, in force nowhere.** PRIVACY.md on `main` is the page
 lifepete.com links to, so pushing a change to it publishes it. These words go in **before**
 Microsoft is added to `beats-oidc-providers` (terraform/README.md, *Sign-in providers*), on
-top of [google-words.md](google-words.md) and [github-words.md](github-words.md), whose
-sentences they widen. DATA.md describes the code already.
+top of [github-words.md](github-words.md), whose sentences they widen. DATA.md describes
+the code already.
 
 ## PRIVACY.md
 
@@ -20,12 +20,15 @@ sentences they widen. DATA.md describes the code already.
 Microsoft**"*, and *", as is every address that GitHub gives"* becomes *", as is every
 address that GitHub or Microsoft gives"*.
 
-**Who can see your data**, in Google's entry and GitHub's: an employer's records of sign-ins
-are true of a Workspace account and of one an employer runs at GitHub too, so the same half
-sentence can go there.
+**Who can see your data**, in GitHub's entry: an employer's records of sign-ins are true of
+an account it runs at GitHub too, so the same half sentence can go there.
 
 ## The other documents
 
+- **PRIVACY.md**, **dpa.md**, **dpia-template.md** and **works-council-sheet.md**: everywhere
+  else that they say *"Google or GitHub"* they say *"Google, GitHub or Microsoft"*, and
+  *"Neither Google nor GitHub is a sub-processor"* becomes *"None of Google, GitHub and
+  Microsoft is a sub-processor"*.
 - **dpa.md** and **dpia-template.md**: *"the person's own Google or GitHub account"* becomes
   *"the person's own Google, GitHub or Microsoft account"*.
 - **README.md**: *"a passkey, a code by email, Google or GitHub"* becomes *"a passkey, a

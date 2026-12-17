@@ -17,9 +17,8 @@ do, or miss the things it does better than the template expects.
 | [works-council-sheet.md](works-council-sheet.md) | Ours, handed to the customer | One page a works council can check rather than trust: what the employer sees, and what it can never see |
 | [dpia-template.md](dpia-template.md) | The **customer's** document (art. 35) | Prefills the parts that describe LifePete so their DPO starts from facts |
 | [terms.md](terms.md) | Ours, accepted by every account | The terms of service: as is, no indirect loss, one cap shared with the DPA, Swiss law |
-| [google-words.md](google-words.md) | The owner's, to read | What PRIVACY.md, the README, the landing page and the first three above are to say before people sign in with Google |
-| [github-words.md](github-words.md) | The owner's, to read | The same for GitHub, on top of Google's |
-| [microsoft-words.md](microsoft-words.md) | The owner's, to read | The same for Microsoft, on top of both |
+| [github-words.md](github-words.md) | The owner's, to read | What PRIVACY.md, the README and the first three above are to say before people sign in with GitHub |
+| [microsoft-words.md](microsoft-words.md) | The owner's, to read | The same for Microsoft, on top of GitHub's |
 
 ## How much they promise
 

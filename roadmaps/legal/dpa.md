@@ -42,7 +42,7 @@ calendar, coach history and tags are processed for the **member, as their
 own controller**, not for the organisation, and no setting of the
 organisation changes that. This is the product's main privacy property,
 and it narrows the controller's risk. The controller does not use a
-mailbox it runs to sign in to a member's account *(interim; for counsel)*.
+mailbox or a Google account it runs to sign in to a member's account *(interim; for counsel)*.
 
 - Data subjects: the organisation's members, current and former, erased
   ones included (section 3) — the employees and contractors it assigns to
@@ -84,11 +84,13 @@ mailbox it runs to sign in to a member's account *(interim; for counsel)*.
   *(interim; for counsel)*.
 - Security (art. 32 GDPR, art. 8 FADP): sign-in with a
   passkey (WebAuthn) or with a code sent to an address the person has
-  confirmed, after which an authenticator app is asked for where they have
-  one on; no passwords. An organisation can't keep its members from signing
-  in by email, nor require the app of them *(interim; for counsel)*.
-  lifepete.com configures no single sign-on provider, and SSO per
-  organisation is not built (#342); per-user scoping at the query layer;
+  confirmed, or with the person's own Google account, after either of which
+  an authenticator app is asked for where they have one on; no passwords.
+  Google is no sub-processor by this: the person has their own agreement
+  with it, and nothing of the organisation's is sent there *(interim; for
+  counsel)*. An organisation can't keep its members from signing in by
+  email or with Google, nor require the app of them *(interim; for
+  counsel)*. SSO per organisation is not built (#342); per-user scoping at the query layer;
   the organisation wall as a separate code path; encrypted transit;
   provider-managed encryption at rest; the organisation's audit log of the
   acts inside it (docs/organisations.md, decision 12), which records the

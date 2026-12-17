@@ -29,10 +29,11 @@ when you do your best work.
 
 ## Two ways to use it
 
-- **Hosted, at [lifepete.com](https://lifepete.com).** Sign in with a passkey or
-  a code by email and start a timer; there is nothing to install or run. The Mac and phone apps, the daemon and the
-  VS Code extension pair with your account from Settings. It runs this repository's
-  `main`, and using it is what keeps the project going.
+- **Hosted, at [lifepete.com](https://lifepete.com).** Sign in with a passkey,
+  a code by email or Google and start a timer; there is nothing to install or run. The
+  Mac and phone apps, the daemon and the VS Code extension pair with your account from
+  Settings. It runs this repository's `main`, and using it is what keeps the project
+  going.
 - **Self-hosted.** Everything lifepete.com runs is here, under MIT. One
   `docker compose` file brings up the database, the API and the web app on a single port;
   see [Deployment](#deployment).
@@ -56,7 +57,7 @@ when you do your best work.
   signals, monthly retrospectives and a year in review.
 - **Painted, not plain.** Two hours, afternoon and dusk: a sky over green hills
   behind every screen, in three densities.
-- **Yours to keep.** Passkey sign-in, full JSON backup and restore, CSV export,
+- **Yours to keep.** Sign-in with no password to lose, full JSON backup and restore, CSV export,
   webhooks, and a privacy dashboard to audit and delete signals.
 
 ## Everywhere you work
