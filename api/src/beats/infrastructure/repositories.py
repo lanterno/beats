@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
+from beats.domain.addresses import normal_form
 from beats.domain.models import (
     MCP_TOKEN_DEFAULT_LIFETIME_DAYS,
     AssistantChange,
@@ -191,6 +192,7 @@ class UserRepository(Protocol):
 
     async def get_by_id(self, user_id: str) -> User | None: ...
     async def carrying(self, email: str) -> list[User]: ...
+    async def typed_as(self, address: str) -> list[User]: ...
     async def get_by_proved_address(self, address: str) -> User | None: ...
     async def get_by_identity(self, issuer: str, subject: str) -> User | None: ...
     async def create(self, user: User) -> User: ...
@@ -223,6 +225,19 @@ class MongoUserRepository(UserRepository):
         return [
             User(**serialize_from_document(doc))
             async for doc in self.collection.find({"email": email})
+        ]
+
+    async def typed_as(self, address: str) -> list[User]:
+        """The same in whatever way it is spelled, for one in its normal form. No index
+        knows that form, so this reads every account's: ask it seldom."""
+        ids = [
+            doc["_id"]
+            async for doc in self.collection.find({}, {"email": 1})
+            if normal_form(doc.get("email", "")) == address
+        ]
+        return [
+            User(**serialize_from_document(doc))
+            async for doc in self.collection.find({"_id": {"$in": ids}})
         ]
 
     async def get_by_proved_address(self, address: str) -> User | None:

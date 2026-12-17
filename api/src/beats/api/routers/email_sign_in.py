@@ -189,10 +189,10 @@ async def verify(
 
 
 async def _was_typed(code: EmailCode, users: UserRepoDep, webauthn: WebAuthnDep) -> bool:
-    for spelled in {code.typed or code.address, code.address}:
-        for user in await users.carrying(spelled):
-            if not await was_abandoned(user, webauthn):
-                return True
+    # Every spelling: theirs may have capitals that they didn't type today.
+    for user in await users.typed_as(code.address):
+        if not await was_abandoned(user, webauthn):
+            return True
     return False
 
 

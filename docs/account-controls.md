@@ -443,8 +443,8 @@ have signed in there the way they always do and said so with both named. **It is
 on an account for having signed in**, for the reason a provider's identity isn't
 (*Linking it to the account they have*, below). Asked twice it changes nothing.
 
-**Where an account was made with the address and nobody confirmed it there**
-(`unconfirmed`), that is asked about first: most likely it is theirs, and they signed up
+**Where an account was made with the address, however spelled, and nobody confirmed it
+there** (`unconfirmed`), that is asked about first: most likely it is theirs, and they signed up
 before addresses were confirmed. They can sign in to it, or make a new one, which then has
 the address. The mailbox's holder is never let into the one that is there: its passkeys
 would still be whoever's made it.

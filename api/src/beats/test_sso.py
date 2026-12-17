@@ -24,6 +24,7 @@ from beats.auth.sso_accounts import (
     SSOAlreadyLinked,
     SSOProviderLinked,
 )
+from beats.domain.addresses import normal_form
 from beats.domain.models import LinkedIdentity, User
 from beats.domain.ways_in import WayIn
 from beats.settings import OIDCProviderSettings
@@ -326,6 +327,9 @@ class FakeUserRepo:
 
     async def carrying(self, email: str) -> list[User]:
         return [u for u in self._users.values() if u.email == email]
+
+    async def typed_as(self, address: str) -> list[User]:
+        return [u for u in self._users.values() if normal_form(u.email) == address]
 
     async def get_by_proved_address(self, address: str) -> User | None:
         return next(

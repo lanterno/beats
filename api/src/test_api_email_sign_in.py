@@ -283,10 +283,13 @@ class TestAnAddressNobodyHas:
         taken = _post(client, "auth/email/create", ticket=asked["ticket"])
         assert _refused(taken) == (400, "SIGN_UP_OVER")
 
-    def test_one_an_account_was_made_with_is_said_to_its_holder(self, client, mongo, email_door):
+    @pytest.mark.parametrize("typed", ["Ana@mail.test", "ana@mail.test"])
+    def test_one_an_account_was_made_with_is_said_to_its_holder(
+        self, client, mongo, email_door, typed
+    ):
         """Else they'd make a second, and the first could never confirm its address."""
         _account(mongo, email="Ana@mail.test", last_seen_on="2026-12-14")
-        answer = _verify(client, email_door, "Ana@mail.test").json()
+        answer = _verify(client, email_door, typed).json()
         assert (answer["first_time"]["unconfirmed"], answer["token"]) == (True, None)
 
     def test_but_not_a_sign_up_left_undone(self, client, mongo, email_door):
