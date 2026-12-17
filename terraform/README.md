@@ -555,12 +555,21 @@ through a provider*. **Mail goes first**, or every account made this way gets an
 address, and so do authenticator apps, or nothing guards these accounts. What else comes
 before is in [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 5. Then, for Google:
 
-1. Make an OAuth client (*Web application*) in a Google Cloud project of its own, so that
-   its consent page and review stay apart from the back office's. The privacy policy it
-   asks for is `https://lifepete.com/privacy.html`. Its redirect addresses
-   are `https://lifepete.com/auth/callback/google` and, for a web app still open from
-   before each provider had one, `https://lifepete.com/auth/callback`. Take the second one
-   off before there is a second provider.
+1. In a Google Cloud project of its own, so that its consent page and review stay apart
+   from the back office's, under *Google Auth Platform* and as an owner of the project whom
+   Search Console knows as an owner of lifepete.com (read 2026-12-17):
+   - *Get started*: the name, **External**, and a support address, which Google shows to
+     people and which has to be a Google account's.
+   - *Branding*: the home page `https://lifepete.com`, the privacy policy
+     `https://lifepete.com/privacy.html`, the authorised domain `lifepete.com`, and the
+     logo, square and under 1 MB. One of Google's pages asks for a link to terms as well.
+   - *Audience → Publish app*, then *Branding → Verify Branding*, and publish what it
+     verified within seven days. Until then people read our domain in place of our name.
+     Nothing else is reviewed, since we ask for `openid email profile` alone.
+   - *Clients*: a *Web application* that comes back to
+     `https://lifepete.com/auth/callback/google`, and another for trying it at home (2).
+     A secret is shown once, as its client is made. Google deletes a client that nobody
+     used for six months.
 2. Try a test client on your own machine, with `http://localhost:8080/auth/callback/google`
    (`api/.env.example`, *OIDC_PROVIDERS*): once with a Gmail account and once with a Google
    account on another address, which is asked for a code.
@@ -579,16 +588,15 @@ before is in [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 5. Then, for Go
 
 For GitHub, beside it or alone:
 
-1. Take `https://lifepete.com/auth/callback` off Google's client.
-2. Register a GitHub App (*Settings → Developer settings → GitHub Apps*), not the one that
+1. Register a GitHub App (*Settings → Developer settings → GitHub Apps*), not the one that
    reads commits. Its one callback is `https://lifepete.com/auth/callback/github`. Its one
    permission is *Account permissions → Email addresses: read-only*. No webhook, no
    installation asked for as people authorise it, and *Any account* may use it. Make a
    client secret.
-3. Try another on your own machine, with `http://localhost:8080/auth/callback/github`
+2. Try another on your own machine, with `http://localhost:8080/auth/callback/github`
    (`api/.env.example`): the address is filled in and asks for a code, and the log has no
    `SSO_CLIENT_REFUSED`.
-4. Add it to the list in `beats-oidc-providers`, and make a new revision:
+3. Add it to the list in `beats-oidc-providers`, and make a new revision:
 
    ```json
    {"id": "github", "name": "GitHub", "issuer": "https://github.com/login/oauth",
