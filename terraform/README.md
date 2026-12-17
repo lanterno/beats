@@ -552,8 +552,8 @@ to it they are sign-ups that were never finished.
 Off until `oidc_redirect_uri` is set. What people are asked and what becomes of their
 address is in [docs/account-controls.md](../docs/account-controls.md) § *A first sign-in
 through a provider*. **Mail goes first**, or every account made this way gets an invented
-address, and so do authenticator apps, or nothing guards these accounts. What else comes
-before is in [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 5. Then, for Google:
+address, and so do authenticator apps, or nothing guards these accounts. PRIVACY.md's
+words for a provider go in before it, as Google's did on 2026-12-17. Then, for Google:
 
 1. In a Google Cloud project of its own, so that its consent page and review stay apart
    from the back office's, under *Google Auth Platform* and as an owner of the project whom
@@ -578,7 +578,19 @@ before is in [roadmaps/sign-in.md](../roadmaps/sign-in.md), step 5. Then, for Go
 4. Set `oidc_redirect_uri = "https://lifepete.com/auth/callback"` in the
    `beats-terraform-tfvars` secret, and run the last build again.
    `https://api.lifepete.com/api/auth/sso/providers` still answers none.
-5. Add the real value as the next version, and make a new revision by hand, as above:
+5. Write the real value to a file that only you can read, and check it from `api/`. It
+   prints `['google']`, or an error:
+
+   ```bash
+   BEATS_ENV_FILE=/dev/null JWT_SECRET=$(openssl rand -hex 32) FORWARDED_ALLOW_IPS=127.0.0.1 \
+     OIDC_REDIRECT_URI=https://lifepete.com/auth/callback OIDC_PROVIDERS="$(cat "$FILE")" \
+     uv run python -c 'import sys; sys.path.insert(0, "src"); from beats.api.ways_in import get_oidc_registry; print([p.id for p in get_oidc_registry().all()])'
+   ```
+
+   Add that same file as the next version, make a new revision by hand at once, as above,
+   and delete the file. **A bad value can stop the whole API**, not just the new revision:
+   the old one reads the newest version too, each time it starts an instance. If it does,
+   add the last good value as a new version. The value is:
 
    ```json
    [{"id": "google", "name": "Google", "issuer": "https://accounts.google.com",
@@ -604,8 +616,8 @@ For GitHub, beside it or alone:
     "redirect_uri": "https://lifepete.com/auth/callback/github"}
    ```
 
-   Without a secret or its own callback the API doesn't start, and the old revision goes on
-   serving.
+   Without a secret or its own callback the API doesn't start, and neither does a new
+   instance of the old revision: check the whole list first, as Google's in its step 5.
 
 For Microsoft, beside them or alone:
 
