@@ -619,7 +619,8 @@ For GitHub, beside it or alone:
    Without a secret or its own callback the API doesn't start, and neither does a new
    instance of the old revision: check the whole list first, as Google's in its step 5.
 
-For Microsoft, beside them or alone:
+For Microsoft, which lifepete.com doesn't offer (decided 2026-12-17), so PRIVACY.md would
+need its words first:
 
 1. In the Entra admin center, under *App registrations*, register an app for *Any Entra ID
    Tenant + Personal Microsoft accounts*. Its one redirect URI, on the *Web* platform, is

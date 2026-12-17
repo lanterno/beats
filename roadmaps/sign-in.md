@@ -1,9 +1,9 @@
-# More ways to sign in: by email, and through Google, GitHub and Microsoft
+# More ways to sign in: by email, and through Google and GitHub
 
 Asked for by the owner on 2026-12-15, when a person got into lifepete.com with a passkey
 and nothing else. This adds two doors beside it: **a code sent by email**, which is on
 there since 2026-12-17, and **social sign-in**, of which Google and GitHub are on there since
-the same day, and Microsoft is not. Behind those two stands **a code from an
+the same day. Behind those two stands **a code from an
 authenticator app** for whoever wants it, which is built. The passkey stays, stays the
 one the app recommends, and is never asked for a second step.
 
@@ -29,7 +29,8 @@ page at `/sign-in`, and what somebody is asked who comes through a provider for 
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
 (§ *Signing in by email*, there), which is on there too, and is not switched off again
 without counting who has no other way in. So was step 7, GitHub, which is on there since the
-same day. Step 8, Microsoft, is built too, with no app registered.
+same day. Step 8, Microsoft, is built, and stays off at
+lifepete.com (decided 2026-12-17).
 What is left of every step is the owner's. Every question this plan asked is
 decided. The faults found while writing this were fixed on 2026-12-15, before any of it.
 
@@ -39,7 +40,7 @@ decided. The faults found while writing this were fixed on 2026-12-15, before an
 
 | | Email code | Google | GitHub | Microsoft | Apple |
 |---|---|---|---|---|---|
-| Built today | all of it, and on | all of it, and on | all of it, and on | all of it; the app is the owner's to register | no |
+| Built today | all of it, and on | all of it, and on | all of it, and on | all of it, and off by decision | no |
 | Needs | a mail provider, DNS, new code | a client ID | a GitHub App | an Entra app and its secret | the most code |
 | Cost | cents a month at today's size | none | none | none | 99 USD a year |
 | Step | 2, 3 and 6 | 5 | 7 | 8 | later, if ever |
@@ -68,6 +69,8 @@ Three rules hold the design together:
 - **The older way in wins when one is removed** (2026-12-16; built).
 - **The mail comes from `pete@mail.lifepete.com`** (2026-12-16). Nothing takes mail for
   that address, so an answer goes to the one in `mail_reply_to`.
+- **No Microsoft at lifepete.com** (2026-12-17). The code stays, for a LifePete somebody
+  hosts themselves.
 
 ## The decisions
 
@@ -87,7 +90,7 @@ decided as they were recommended, with four more:
 | # | Question | Decided |
 |---|---|---|
 | 1 | Does "email-based" mean a code, a link or a password? | **A code.** A password needs a breach check, a reset and a store of secrets, and its reset is an email anyway; "No passwords stored, ever" is on the landing page. A link is opened by mail scanners and lands in another browser, where the page the person came for is lost |
-| 2 | Which social providers, in what order? | **Google, GitHub, Microsoft.** Apple only if a phone app ever gets its own sign-in. Facebook, X, LinkedIn and Discord: no |
+| 2 | Which social providers, in what order? | **Google and GitHub.** Microsoft was third, and was dropped on 2026-12-17. Apple only if a phone app ever gets its own sign-in. Facebook, X, LinkedIn and Discord: no |
 | 3 | Who sends the mail? | **Cloudflare Email Sending**, if its mail reaches the inbox in a test: the owner already uses Cloudflare and Google Cloud (said on 2026-12-16), and Google Cloud has no service that sends mail. It takes the Workers Paid plan, 5 USD a month, which the owner turned on that day. **Scaleway** (France) if not, or if the mail has to stay in the EU |
 | 4 | May an email code do everything a passkey can: add a passkey, connect an assistant? | **Yes**, with 5 and 7. Somebody who lost their only passkey gets back in no other way. **The cost, where no authenticator app is on: one code typed into a phishing page lets a stranger in,** and without 7 they could add a passkey of their own, remove everything of the owner's, and keep the account for good |
 | 5 | May LifePete also send security mail? | **Yes**, to the person's proved addresses: a passkey, sign-in or address added or removed, an address allowed to sign in or no longer, the main address changed, the authenticator app turned on or off or asked to be, five wrong codes from it, an assistant connected, a device paired. A removal is also told to the address removed. Beside those only a change of the terms, 30 days ahead (`roadmaps/legal/terms.md` § 11), and the notice that a door is closing, neither of them built. Nothing else: no reminders, no news, no invitations |
@@ -114,7 +117,6 @@ and, where it is switched on, the email field.
 
    [G Continue with Google                 ]
    [  Continue with GitHub                 ]
-   [  Continue with Microsoft              ]
 
    ---------------- or ----------------
    Email  [                              ]
@@ -142,8 +144,8 @@ decision 10.) That is true of passkeys today, and is why a
 second way in is offered.
 
 **Switching a door off locks out whoever has only that one.** That goes for
-clearing the mail settings, dropping a provider, and letting Microsoft's secret
-expire. Count those accounts first and give them notice; *People* in the back office shows
+clearing the mail settings, dropping a provider, and letting a provider's secret
+run out. Count those accounts first and give them notice; *People* in the back office shows
 the count.
 
 ---
@@ -272,8 +274,8 @@ sign-ups and email codes wait.
 Each step ships by itself, and leaves the product whole if the next never comes.
 S, M and L compare the steps with each other. Mail comes before any new door,
 because every sign-up confirms its address; the authenticator app comes before
-them too, so that nobody has a door it should guard and no guard. After step 5
-GitHub is switched on, then Microsoft, whose secret has to be renewed.
+them too, so that nobody has a door it should guard and no guard. GitHub
+comes after step 5.
 
 ### Left over from before (S)
 
@@ -340,17 +342,6 @@ page. What is left:
 - Somebody signing in with it. As they do, see in the address it comes back to whether
   `iss` is there. If it always is, `metadata()` in `auth/github.py` can say so, and one left
   out is refused.
-
-### Step 8: Microsoft (what is left)
-
-The code is built ([docs/account-controls.md](../docs/account-controls.md) § *Microsoft,
-whose issuer is a template*), with no app registered. What is left is the owner's:
-
-- The words, for the owner to read ([legal/microsoft-words.md](legal/microsoft-words.md)).
-  They go on top of Google's and GitHub's.
-- The Entra app and its secret, tried on this machine and then switched on
-  (terraform/README.md, *Sign-in providers*).
-- A day before that secret runs out, kept where somebody will see it.
 
 ### Step 9: what proved addresses make possible (S)
 

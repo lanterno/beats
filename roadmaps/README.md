@@ -7,7 +7,7 @@ built, and why.
 |------|----------------|
 | [organisations.md](organisations.md) | The organisations epic (#353): what it still owes, why each piece waits, and the three constraints any of them must keep |
 | [organisation_sso.md](organisation_sso.md) | SSO per organisation (#342) and SCIM (#343): a per-organisation attestation over the OIDC code that exists |
-| [sign-in.md](sign-in.md) | Signing in by an emailed code and through Google, GitHub and Microsoft, with an authenticator app behind them, beside the passkey: the architecture, the steps and the owner's open decisions |
+| [sign-in.md](sign-in.md) | Signing in by an emailed code and through Google and GitHub, with an authenticator app behind them, beside the passkey: the architecture, the steps and the owner's open decisions |
 | [account-emails.md](account-emails.md) | Several verified addresses on one account — what #341 waits on. Its list is built; the rest is steps 3 and 9 of [sign-in.md](sign-in.md), which also revisits decision 11's no-email rule |
 | [server-push.md](server-push.md) | APNs and FCM (#298): the channel #351 waits on, and the Cloud Run shape that decides its architecture |
 | [subscriptions.md](subscriptions.md) | Collecting the per-seat price (#345). What to charge is decided in [docs/pricing.md](../docs/pricing.md); this is the machinery |
