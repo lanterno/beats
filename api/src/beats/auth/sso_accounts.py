@@ -160,8 +160,9 @@ class SSOAccountService:
 
         The name and address shown for the identity, and the provider id it
         arrived through (which changes if an operator renames a provider). The
-        account's own `display_name` follows only on an account the provider
-        created; on any other it was set here, and the provider has no say.
+        account's own `display_name` follows only the identity the account was
+        made with; one that was linked later has no say, and where the name was
+        set here, none has.
         """
         linked = next(
             i
@@ -173,7 +174,9 @@ class SSOAccountService:
             return user
         linked.provider, linked.name, linked.email = fresh
         await self._users.refresh_identity(user.id or "", linked)
-        if user.sso_provisioned and identity.name:
+        # The identity it was made with is never newer than the account.
+        made_with = user.sso_provisioned and linked.linked_at <= user.created_at
+        if made_with and identity.name:
             user.display_name = identity.name
             await self._users.update(user, "display_name")
         return user

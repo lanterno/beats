@@ -438,6 +438,15 @@ class TestWhoAnIdentityIs:
         assert user
         assert user.display_name == "Mine"
 
+    async def test_nor_does_one_linked_to_an_account_that_another_created(self):
+        sso = accounts(FakeUserRepo())
+        made = await sso.make(identity(), user_id="u-1")
+        assert made.id
+        await sso.link(made.id, identity("sub-2", "second", name="ada"))
+        user = await sso.known(identity("sub-2", "second", name="ada-codes"))
+        assert user
+        assert user.display_name == "Ada"
+
 
 class TestWhatGoogleSaysOfAnAddress:
     """Whether it is taken as theirs without a code, and whether others run it."""
