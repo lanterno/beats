@@ -105,12 +105,7 @@ class SSOAccountService:
             # the database's choice.
             theirs = "emails.address" not in taken or await self.known(identity)
             raise (SSOAlreadyMade() if theirs else SSOAddressTaken()) from e
-        logger.info(
-            "Created account %s for %s identity %s",
-            created.id,
-            identity.provider,
-            identity.subject,
-        )
+        logger.info("Created account %s through %s", created.id, identity.provider)
         return created
 
     async def link(self, user_id: str, identity: OIDCIdentity) -> tuple[User, bool]:
@@ -147,7 +142,7 @@ class SSOAccountService:
         if not added:
             raise SSOProviderLinked("Another identity at that provider was just linked.")
         user.identities.append(linked)
-        logger.info("Linked %s identity %s to %s", identity.provider, identity.subject, user_id)
+        logger.info("Linked %s to %s", identity.provider, user_id)
         return user, True
 
     async def _holder(self, identity: OIDCIdentity) -> User | None:
