@@ -2,7 +2,8 @@
 
 Asked for by the owner on 2026-12-15, when a person got into lifepete.com with a passkey
 and nothing else. This adds two doors beside it: **a code sent by email**, which is on
-there since 2026-12-17, and **social sign-in**, which is not. Behind those two stands **a code from an
+there since 2026-12-17, and **social sign-in**, of which Google is on there since the same
+day, and GitHub and Microsoft are not. Behind those two stands **a code from an
 authenticator app** for whoever wants it, which is built. The passkey stays, stays the
 one the app recommends, and is never asked for a second step.
 
@@ -23,7 +24,7 @@ an organisation is told which addresses are not confirmed
 all of it since 2026-12-17. Step 4, the authenticator app, was built on the same day
 ([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*),
 and is on there too, so **no release from before 2026-12-16 may be served
-again** once anybody has one. So was step 5 but for Google's own part: the
+again** once anybody has one. So was step 5, with Google on there since 2026-12-17: the
 page at `/sign-in`, and what somebody is asked who comes through a provider for the first
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
 (§ *Signing in by email*, there), which is on there too, and is not switched off again
@@ -37,7 +38,7 @@ decided. The faults found while writing this were fixed on 2026-12-15, before an
 
 | | Email code | Google | GitHub | Microsoft | Apple |
 |---|---|---|---|---|---|
-| Built today | all of it, and on | all of it; the client is the owner's to make | all of it; the app is the owner's to register | all of it; the app is the owner's to register | no |
+| Built today | all of it, and on | all of it, and on | all of it; the app is the owner's to register | all of it; the app is the owner's to register | no |
 | Needs | a mail provider, DNS, new code | a client ID | a GitHub App | an Entra app and its secret | the most code |
 | Cost | cents a month at today's size | none | none | none | 99 USD a year |
 | Step | 2, 3 and 6 | 5 | 7 | 8 | later, if ever |
@@ -305,13 +306,15 @@ stranger types, and every cap ships here.
 
 ### Step 5: Google (what is left)
 
-The code is live on lifepete.com with no provider set. What is left is the owner's, in
-this order:
+It is on at lifepete.com since 2026-12-17, tried there up to Google's own page. What is
+left is the owner's:
 
-- The client at Google, and its brand check, which shows our name and logo on Google's
-  page. The privacy policy it asks for is `https://lifepete.com/privacy.html`.
-- The provider, tried on this machine and then switched on (terraform/README.md, *Sign-in
-  providers*). Switching it on is a setting, so it is the last thing done.
+- Somebody signing in with it, once with a Gmail account and once with a Google account on
+  another provider's address, which is asked for a code.
+- Google's brand check, which shows our name and logo on Google's page. Until then it
+  shows our domain. The logo was refused once, as the ring alone.
+- The Play Console's answer on how accounts are made, if it was given: the new one is in
+  `companion/store/README.md`, *Account creation*.
 
 ### Step 6: signing in by email (what is left)
 
