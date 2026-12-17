@@ -3,17 +3,21 @@
  * find the one they use by its logo before they read. Decorative, since the button says
  * the name. A provider a deployment adds that has no mark here gets none.
  *
- * Google's "G" is `public/google-g.png`, Google's own drawing and not a copy of it: the icon
- * of their sign-in assets (signin-assets.zip, Light, no text, pill), its circle taken out,
- * rendered by Chromium at 80 px on nothing. Their file paints the gradient with HTML inside
- * the SVG, which not every browser draws in an image, so a picture of it goes everywhere.
- * Their guidelines ask for it unchanged, at 20 px.
+ * Google's "G" is `google-g.png` beside this file, Google's own drawing and not a copy of
+ * it: the icon of their sign-in assets (signin-assets.zip, Light, no text, pill), its circle
+ * taken out, rendered by Chromium at 80 px on nothing. Their file paints the gradient with
+ * HTML inside the SVG, which not every browser draws in an image, so a picture of it goes
+ * everywhere. Their guidelines ask for it unchanged, at 20 px. It is imported, so the build
+ * names it by its contents: a CDN that kept an older answer for a fixed address can't serve
+ * that one.
  * GitHub's is Primer's `mark-github-16`, in black by day and white at dusk, as GitHub asks.
  * Microsoft's is its four squares.
  */
+import googleG from "./google-g.png";
+
 export function ProviderMark({ id }: { id: string }) {
 	if (id === "google") {
-		return <img src="/google-g.png" alt="" width={20} height={20} className="size-5 shrink-0" />;
+		return <img src={googleG} alt="" width={20} height={20} className="size-5 shrink-0" />;
 	}
 	if (id === "github") {
 		return (
