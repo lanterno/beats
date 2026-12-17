@@ -53,6 +53,11 @@ import { APP_NAME } from "@/shared/config";
 import { takeReturnTo } from "@/shared/lib";
 import { BrandMark, Panel, SkyBackdrop } from "@/shared/ui";
 
+/** A small link straight on the sky, which glows to clear it (`.on-sky`). Focus rings it in
+ * ink and underlines it, since the sunlight ring vanishes on the pale sky. */
+const ON_SKY_LINK =
+	"rounded-full text-foreground/80 hover:text-foreground underline-offset-[3px] hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-foreground";
+
 export default function SignIn() {
 	const { isAuthenticated, isLoading } = useAuth();
 	const navigate = useNavigate();
@@ -238,6 +243,14 @@ export default function SignIn() {
 				<Panel className="w-full max-w-md" padding="p-6 sm:p-8">
 					{view()}
 				</Panel>
+				<nav aria-label="More" className="on-sky flex gap-6 text-[12.5px] font-bold">
+					<Link to="/" className={ON_SKY_LINK}>
+						About {APP_NAME}
+					</Link>
+					<a href="/privacy.html" className={ON_SKY_LINK}>
+						Privacy
+					</a>
+				</nav>
 			</main>
 		</>
 	);

@@ -32,6 +32,7 @@ import { rememberSignUp } from "../lib/told";
 import { Alert } from "./Alert";
 import { CodeEntry } from "./CodeEntry";
 import { EmailField } from "./EmailField";
+import { ProviderMark } from "./ProviderMark";
 import { FIELD, LABEL, LINKISH_QUIET, TITLE } from "./styles";
 
 type AuthMode = "register-email" | "register-code" | "register-passkey" | "login";
@@ -42,6 +43,16 @@ const HEADLINE: Record<AuthMode, string> = {
 	"register-passkey": "Set up your passkey",
 	login: `Sign in to ${APP_NAME}`,
 };
+
+/**
+ * A provider's button, in one of the three colourings Google's sign-in guidelines allow
+ * behind its "G": their neutral pill by day (#F2F2F2, no rule, a borderless pill like the
+ * rest of the card) and their dark one at dusk (#131314, a #8E918F rule). The label is
+ * medium at 14/20 as theirs is, in our face rather than Google Sans, and the mark 20 px
+ * with 10 px after it. Every provider's is the same, so none stands out from the others.
+ */
+const PROVIDER =
+	"w-full gap-2.5 font-medium [&_svg]:size-5 bg-[#F2F2F2] text-[#1F1F1F] hover:bg-[#E6E6E6] in-data-[theme=dusk]:border in-data-[theme=dusk]:border-[#8E918F] in-data-[theme=dusk]:bg-[#131314] in-data-[theme=dusk]:text-[#E3E3E3] in-data-[theme=dusk]:hover:bg-[#202124]";
 
 const NO_PASSKEYS_HERE =
 	"This browser can't use passkeys. To sign in with one, use a current Chrome, Firefox, Safari or Edge.";
@@ -444,11 +455,12 @@ export function SignInForm({
 									key={provider.id}
 									type="button"
 									variant="outline"
-									className="w-full"
+									className={PROVIDER}
 									size="lg"
 									onClick={() => void handleSsoClick(provider)}
 									disabled={isProcessing}
 								>
+									<ProviderMark id={provider.id} />
 									{provider.id === claiming?.provider
 										? `Use another ${provider.name} account`
 										: `Continue with ${provider.name}`}
@@ -458,7 +470,8 @@ export function SignInForm({
 						{emailHere && (
 							<EmailField
 								disabled={isProcessing}
-								note={claiming ? undefined : "New here? A code works for that too."}
+								// Where the foot of the card offers an account, it says this.
+								note={claiming || hasPasskeys ? undefined : "New here? A code works for that too."}
 								onBusy={setIsProcessing}
 								onCode={onCode}
 								onFailed={setError}

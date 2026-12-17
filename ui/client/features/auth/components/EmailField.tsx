@@ -3,7 +3,7 @@ import { describeError } from "@/shared/api";
 import { Button } from "@/shared/ui";
 import { startEmailSignIn } from "../api/authApi";
 import { type CodeWaiting, waitingFor } from "../lib/codeWaiting";
-import { FIELD, LABEL } from "./styles";
+import { FIELD } from "./styles";
 
 /** The address to sign in with, and the code it asks for. */
 export function EmailField({
@@ -29,6 +29,7 @@ export function EmailField({
 		e.preventDefault();
 		if (disabled || sending) return;
 		const to = address.trim();
+		if (!to) return;
 		setSending(true);
 		onBusy(true);
 		onFailed(null);
@@ -44,11 +45,16 @@ export function EmailField({
 	};
 
 	return (
-		<form onSubmit={(e) => void submit(e)} className="space-y-2">
-			<div>
-				<label htmlFor={id} className={LABEL}>
-					Email
-				</label>
+		<form onSubmit={(e) => void submit(e)}>
+			{/* Read out, not shown: the field's example and its button say what it is, and a
+			    label here would be a second small heading after the "or" above it. */}
+			<label htmlFor={id} className="sr-only">
+				Email
+			</label>
+			{/* The address and its button on one line where there is room, so the button
+			    reads as the address's and not as a second field under it. Never out of use
+			    for an empty field, where it looked like one: the field asks for the address. */}
+			<div className="flex flex-col gap-2 sm:flex-row">
 				<input
 					id={id}
 					type="email"
@@ -57,19 +63,20 @@ export function EmailField({
 					value={address}
 					onChange={(e) => setAddress(e.target.value)}
 					placeholder="you@example.com"
-					className={FIELD}
+					className={`${FIELD} min-w-0 sm:flex-1`}
 				/>
+				<Button
+					type="submit"
+					variant="outline"
+					// As wide while it sends as before, so the field does not jump.
+					className="w-full sm:w-auto sm:min-w-[9.5rem] sm:px-5"
+					size="lg"
+					disabled={disabled || sending}
+				>
+					{sending ? "One moment..." : "Email me a code"}
+				</Button>
 			</div>
-			<Button
-				type="submit"
-				variant="outline"
-				className="w-full"
-				size="lg"
-				disabled={disabled || sending || !address.trim()}
-			>
-				{sending ? "One moment..." : "Email me a code"}
-			</Button>
-			{note && <p className="pt-1 text-center text-[12.5px] text-muted-foreground">{note}</p>}
+			{note && <p className="pt-3 text-center text-[12.5px] text-muted-foreground">{note}</p>}
 		</form>
 	);
 }
