@@ -21,8 +21,9 @@ there), a change to what opens the account is mailed (*What is mailed*, there), 
 an organisation is told which addresses are not confirmed
 ([docs/organisations.md](../docs/organisations.md), decision 11). lifepete.com does
 all of it since 2026-12-17. Step 4, the authenticator app, was built on the same day
-([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*) and
-is off on lifepete.com, whose key was made that day. So was step 5 but for Google's own part: the
+([docs/account-controls.md](../docs/account-controls.md) § *The authenticator app*),
+and is on there too, so **no release from before 2026-12-16 may be served
+again** once anybody has one. So was step 5 but for Google's own part: the
 page at `/sign-in`, and what somebody is asked who comes through a provider for the first
 time (§ *A first sign-in through a provider*, there). And so was step 6, a code by email
 (§ *Signing in by email*, there), which is off on lifepete.com until the owner
@@ -36,7 +37,7 @@ decided. The faults found while writing this were fixed on 2026-12-15, before an
 
 | | Email code | Google | GitHub | Microsoft | Apple |
 |---|---|---|---|---|---|
-| Built today | all of it; mail is the owner's to turn on | all of it; the client is the owner's to make | all of it; the app is the owner's to register | all of it; the app is the owner's to register | no |
+| Built today | all of it; the owner's to turn on | all of it; the client is the owner's to make | all of it; the app is the owner's to register | all of it; the app is the owner's to register | no |
 | Needs | a mail provider, DNS, new code | a client ID | a GitHub App | an Entra app and its secret | the most code |
 | Cost | cents a month at today's size | none | none | none | 99 USD a year |
 | Step | 2, 3 and 6 | 5 | 7 | 8 | later, if ever |
@@ -302,21 +303,11 @@ stranger types, and every cap ships here.
   promises ([legal/terms.md](legal/terms.md), § 11; decided 2026-12-16). Nothing sends one:
   it is built before they first change, and PRIVACY.md's *Mail* names it then.
 
-### Step 4: the authenticator app (what is left)
-
-Nobody on lifepete.com has anything that would ask for it until step 5, so all of this
-goes before that step's provider is switched on:
-
-- `second_factor_enabled` (terraform/README.md, *Authenticator apps*). Its key is made. **From the first person who has one on, no
-  release from before 2026-12-16 may be served again.**
-
 ### Step 5: Google (what is left)
 
 The code is live on lifepete.com with no provider set. What is left is the owner's, in
 this order:
 
-- What is left of steps 3 and 4: without mail every account made through Google gets an
-  invented address, and without the key none of them can be guarded.
 - The words, for the owner to read ([legal/google-words.md](legal/google-words.md)):
   PRIVACY.md, the README, the two legal drafts, and the Play Console's answer on how
   accounts are made.
@@ -330,7 +321,6 @@ this order:
 The code is live on lifepete.com, switched off. What is left is the owner's, in this order
 (terraform/README.md, *Signing in by email*):
 
-- What is left of steps 3 and 4: mail that arrives, and the authenticator key.
 - PRIVACY.md. The words are written, for the owner to read
   ([legal/email-words.md](legal/email-words.md)).
 - Once it is on, watch `MAIL_HALF_SPENT`: a session lasts an hour after the last tab is
