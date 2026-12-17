@@ -2,9 +2,8 @@
 
 **A draft for the owner, in force nowhere.** PRIVACY.md on `main` is the page
 lifepete.com links to, so pushing a change to it publishes it. These words go in **before**
-Microsoft is added to `beats-oidc-providers` (terraform/README.md, *Sign-in providers*), on
-top of [github-words.md](github-words.md), whose sentences they widen. DATA.md describes
-the code already.
+Microsoft is added to `beats-oidc-providers` (terraform/README.md, *Sign-in providers*), and
+widen the sentences that Google's and GitHub's put there. DATA.md describes the code already.
 
 ## PRIVACY.md
 
@@ -20,8 +19,9 @@ the code already.
 Microsoft**"*, and *", as is every address that GitHub gives"* becomes *", as is every
 address that GitHub or Microsoft gives"*.
 
-**Who can see your data**, in GitHub's entry: an employer's records of sign-ins are true of
-an account it runs at GitHub too, so the same half sentence can go there.
+**Elsewhere in it**, what names Google and GitHub names Microsoft too: the organisation's
+entry, the sentence on the account's own address, *Logs*, and the one on the notice of a new
+way in. The mail to the provider's own address stays Google's alone.
 
 ## The other documents
 

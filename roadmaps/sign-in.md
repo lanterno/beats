@@ -336,8 +336,6 @@ a link in the mail (*Later*, below).
 The code is built ([docs/account-controls.md](../docs/account-controls.md) § *GitHub, which
 gives no ID token*), with no app registered. What is left is the owner's:
 
-- The words, for the owner to read ([legal/github-words.md](legal/github-words.md)). They
-  go on top of Google's.
 - The GitHub App, tried on this machine and then switched on (terraform/README.md, *Sign-in
   providers*). As it is tried, see in the address it comes back to whether `iss` is there.
   If it always is, `metadata()` in `auth/github.py` can say so, and one left out is refused.

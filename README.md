@@ -30,7 +30,7 @@ when you do your best work.
 ## Two ways to use it
 
 - **Hosted, at [lifepete.com](https://lifepete.com).** Sign in with a passkey,
-  a code by email or Google and start a timer; there is nothing to install or run. The
+  a code by email, Google or GitHub and start a timer; there is nothing to install or run. The
   Mac and phone apps, the daemon and the VS Code extension pair with your account from
   Settings. It runs this repository's `main`, and using it is what keeps the project
   going.
