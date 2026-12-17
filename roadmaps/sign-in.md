@@ -321,8 +321,7 @@ this order:
 The code is live on lifepete.com, switched off. What is left is the owner's, in this order
 (terraform/README.md, *Signing in by email*):
 
-- PRIVACY.md. The words are written, for the owner to read
-  ([legal/email-words.md](legal/email-words.md)).
+- `email_sign_in_enabled`. PRIVACY.md says what it has to since 2026-12-17.
 - Once it is on, watch `MAIL_HALF_SPENT`: a session lasts an hour after the last tab is
   closed, so somebody with email alone asks for a code most times they come back.
 

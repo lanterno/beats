@@ -144,8 +144,8 @@ shows from the person's own server isn't collected by the app.
   app at their own server chooses its scheme.)
 - Account creation: *My app does not allow users to create an account*, but
   *users can log in with accounts created outside the app* → *Other*: "On the
-  LifePete website (lifepete.com) with an email and a passkey; the app is then
-  paired with a one-time code."
+  LifePete website (lifepete.com) with an email address, and a passkey or a code
+  sent to that address; the app is then paired with a one-time code."
 - Data deletion: **Yes**, at
   https://github.com/lanterno/beats/blob/main/PRIVACY.md#export-and-deletion
   (by email, as that section says).

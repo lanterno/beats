@@ -5,26 +5,20 @@ lifepete.com links to, so pushing a change to it publishes it. These words go in
 **before** the real value of `beats-oidc-providers` is added (terraform/README.md,
 *Sign-in providers*). They assume that mail is on. DATA.md describes the code already.
 
-One sentence can go in today, since `/sign-in` is there without Google. **The website**,
-*"When you sign in from the home page, the page reloads into the app, so the script is gone
-before you get there"* becomes:
-
-> Signing in has a page of its own, which loads without it.
-
 ## PRIVACY.md
 
 **Who can see your data**, a new entry:
 
 > - **Google, if you sign in with it.** Google learns that you use LifePete and when you
 >   signed in, and it runs that account: whoever gets into your Google account gets into
->   LifePete too, unless you have an authenticator app on. If an employer or a school gave
+>   LifePete too, and an authenticator app only holds them up, as it does with an address. If an employer or a school gave
 >   you the Google account, they can do the same. LifePete sends Google nothing from your
 >   account, and asks it who you are: your name and address, which come with your picture
 >   and your language, and those two it doesn't keep. It asks for none of your mail, contacts
 >   or calendar, which is a connection of its own.
 
 **Authentication**. *"A deployment can also offer **single sign-on** through an OpenID
-Connect provider (Google, Microsoft, Keycloak, …) as a second door beside the passkey"*
+Connect provider (Google, Microsoft, Keycloak, …) as another door beside the passkey"*
 becomes:
 
 > You can also sign in **with Google**, and a LifePete you host yourself can offer any
@@ -47,25 +41,22 @@ At the end of that paragraph's part on the name and address the provider tells, 
 > linked to a LifePete account, or used to make one under another address, its own address
 > is told.
 
-and in the sentence on what is counted, *"how many notices an account was sent"* becomes
-*"how many notices an account or a Google address was sent"*.
-
 ## The other documents
 
-- **dpa.md**, security: *"passkey (WebAuthn) sign-in — lifepete.com configures no single
-  sign-on provider, and SSO per organisation is not built (#342)"* becomes *"sign-in with a
-  passkey (WebAuthn) or with the person's own Google account, after which an authenticator
-  app is asked for where they have one on; no passwords; SSO per organisation is not built
-  (#342)"*. Google is no sub-processor by this: the person has their own agreement with it,
-  and nothing of the organisation's is sent there. **For counsel:** whether a customer's DPO
-  will read it so. An organisation can't require the app of its members, nor keep them from
-  signing in with Google.
-- **dpia-template.md**, *Processor compromise*: the same words.
-- **works-council-sheet.md**, **terms.md**: nothing in them becomes untrue.
-- **README.md**: *"Sign in with a passkey and start a timer"* becomes *"Sign in with a
-  passkey or with Google and start a timer"*, and *"Passkey sign-in"* becomes *"Sign-in with
-  no password to lose"*.
+- **dpa.md**, security, and **dpia-template.md**, *Processor compromise*: *"with a code sent
+  to an address the person has confirmed"* becomes *"with a code sent to an address the person
+  has confirmed, or with the person's own Google account"*, *"from signing in by email"*
+  becomes *"from signing in by email or with Google"*, and *"lifepete.com configures no single
+  sign-on provider, and"* goes. Google is no sub-processor by this: the person has their own
+  agreement with it, and nothing of the organisation's is sent there. **For counsel:** whether
+  a customer's DPO will read it so.
+- **works-council-sheet.md**, **dpia-template.md** (the mailbox's row) and **dpa.md** (the
+  controller's own mailbox): what they say of a mailbox the employer runs is true of a Google
+  account it runs, and says so.
+- **README.md**: *"Sign in with a passkey or a code by email and start a timer"* becomes *"Sign
+  in with a passkey, a code by email or Google and start a timer"*, and *"Passkey sign-in"*
+  becomes *"Sign-in with no password to lose"*.
 - **The Play Console's answer** on how accounts are made (`companion/store/README.md`,
-  *Account creation*): *"On the LifePete website (lifepete.com) with an email and a passkey,
-  or with a Google account; the app is then paired with a one-time code."* It is changed in
-  the console too.
+  *Account creation*): *"On the LifePete website (lifepete.com) with an email address, and a
+  passkey or a code sent to that address, or with a Google account; the app is then paired
+  with a one-time code."* It is changed in the console too.

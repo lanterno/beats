@@ -12,7 +12,7 @@ sentences they widen. DATA.md describes the code already.
 
 > - **Microsoft, if you sign in with it.** The same holds: Microsoft learns that you use
 >   LifePete and when you signed in, and whoever gets into your Microsoft account gets into
->   LifePete too, unless you have an authenticator app on. If an employer or a school gave
+>   LifePete too, and an authenticator app only holds them up. If an employer or a school gave
 >   you the account, they can do the same, and may see in their own records that you signed
 >   in here. LifePete asks Microsoft who you are, your name and address, and nothing else.
 
@@ -28,7 +28,7 @@ sentence can go there.
 
 - **dpa.md** and **dpia-template.md**: *"the person's own Google or GitHub account"* becomes
   *"the person's own Google, GitHub or Microsoft account"*.
-- **README.md**: *"with a passkey, Google or GitHub"* becomes *"with a passkey, Google,
-  GitHub or Microsoft"*.
+- **README.md**: *"a passkey, a code by email, Google or GitHub"* becomes *"a passkey, a
+  code by email, Google, GitHub or Microsoft"*.
 - **The Play Console's answer** (`companion/store/README.md`, *Account creation*): *"or with a
   Google or GitHub account"* becomes *"or with a Google, GitHub or Microsoft account"*.

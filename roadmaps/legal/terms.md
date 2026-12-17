@@ -32,11 +32,12 @@ nothing is charged without your agreement to it.
 
 - You must be at least 16, or the age of digital consent where you live
   if that is higher.
-- One account is for one person. You keep your passkeys and devices
+- One account is for one person. You keep your passkeys, your
+  devices and anything else that signs you in, such as a mailbox,
   secure. What is done through your account is your responsibility,
   unless you tell us it was not you as soon as you know.
 - You give us a working email address. We write to it to confirm it,
-  about the security of your account and about changes to these terms.
+  to send a code that signs you in, about the security of your account and about changes to these terms.
 
 ## 3. Your data
 

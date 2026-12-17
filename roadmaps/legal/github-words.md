@@ -12,7 +12,7 @@ code already.
 
 > - **GitHub, if you sign in with it.** The same holds: GitHub learns that you use LifePete
 >   and when you signed in, and whoever gets into your GitHub account gets into LifePete too,
->   unless you have an authenticator app on. If your employer gave you the account, they can
+>   and an authenticator app only holds them up. If your employer gave you the account, they can
 >   do the same. LifePete reads your account's number, your name or username, and your
 >   addresses there, keeps the main one, and throws away the key it read them with. It can
 >   see none of your repositories this way. Connecting GitHub to see your commits is apart
@@ -27,7 +27,7 @@ code already.
 
 - **dpa.md** and **dpia-template.md**: *"the person's own Google account"* becomes *"the
   person's own Google or GitHub account"*.
-- **README.md**: *"with a passkey or with Google"* becomes *"with a passkey, Google or
-  GitHub"*.
+- **README.md**: *"a passkey, a code by email or Google"* becomes *"a passkey, a code by
+  email, Google or GitHub"*.
 - **The Play Console's answer** (`companion/store/README.md`, *Account creation*): *"or with a
   Google account"* becomes *"or with a Google or GitHub account"*.

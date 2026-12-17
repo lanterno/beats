@@ -29,8 +29,8 @@ when you do your best work.
 
 ## Two ways to use it
 
-- **Hosted, at [lifepete.com](https://lifepete.com).** Sign in with a passkey and start
-  a timer; there is nothing to install or run. The Mac and phone apps, the daemon and the
+- **Hosted, at [lifepete.com](https://lifepete.com).** Sign in with a passkey or
+  a code by email and start a timer; there is nothing to install or run. The Mac and phone apps, the daemon and the
   VS Code extension pair with your account from Settings. It runs this repository's
   `main`, and using it is what keeps the project going.
 - **Self-hosted.** Everything lifepete.com runs is here, under MIT. One
