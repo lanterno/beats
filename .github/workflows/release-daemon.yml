@@ -57,9 +57,9 @@ jobs:
       CGO_ENABLED: ${{ matrix.goos == 'darwin' && '1' || '0' }}
       EXT: ${{ matrix.goos == 'windows' && '.exe' || '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.27"
 
@@ -85,7 +85,7 @@ jobs:
           fi
           shasum -a 256 "$ARCHIVE" > "${ARCHIVE}.sha256"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: beatsd-${{ matrix.goos }}-${{ matrix.goarch }}
           path: |
@@ -99,7 +99,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
 
@@ -120,7 +120,7 @@ jobs:
       # its checksum. Skipped instead, the release keeps the archives the
       # formula's checksums name, and the homebrew job, which reads its
       # checksums from the release, bumps the formula to those.
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           files: dist/*
           overwrite_files: false
@@ -198,7 +198,7 @@ jobs:
       HOMEBREW_NO_ENV_HINTS: "1"
       FORMULA: HomebrewFormula/beatsd.rb
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
 
