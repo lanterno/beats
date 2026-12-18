@@ -117,8 +117,8 @@ The Flutter it builds with is the one in `.fvmrc`, which every CI job installs a
 `channel: stable` instead: a new stable can stop the locked packages compiling with
 nothing in the repo changed. Flutter 3.50 did, on 2026-11-11, because the `nativeapi`
 that `tray_manager` 0.8 locked called VM APIs that Dart 3.14 removed, while its own
-constraint let 3.14 in. So the version moves only in a PR of its own (Renovate's fvm
-manager opens one), and `pubspec.yaml`'s `flutter:` floor rises with it when a
+constraint let 3.14 in. So the version moves only in an update of its own (Renovate's fvm
+manager makes one, which reaches main once CI passes on its branch), and `pubspec.yaml`'s `flutter:` floor rises with it when a
 package needs the newer SDK.
 
 A build names the server it pairs with, from `config/`: `local.json` (the API on

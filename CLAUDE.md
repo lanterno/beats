@@ -193,7 +193,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   the one CI runs and `pubspec.lock` is resolved on: `pubspec.yaml` refuses anything
   older, and a newer stable can stop the locked packages compiling, as 3.50 did to
   the tray plugin's `nativeapi` (companion/README.md § *Running*). So the cask moves
-  after a PR moves `.fvmrc`, not before. `flutter doctor`
+  after a commit moves `.fvmrc`, not before. `flutter doctor`
   reports the Android, Chrome and Linux-desktop toolchains as missing; that is
   expected and does not affect `analyze` or `test`, which is all the hooks run.
   Building the companion for a real target needs those installed.
