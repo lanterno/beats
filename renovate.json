@@ -1,30 +1,48 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "labels": ["dependencies"],
   "schedule": ["before 9am on monday"],
   "timezone": "UTC",
+  "description": [
+    "Every release waits 3 days before it is proposed, whatever the ecosystem, so a hijacked or broken release is usually pulled before it reaches main; security fixes skip the wait (vulnerabilityAlerts). An update whose datasource gives no release date is proposed anyway rather than never (minimumReleaseAgeBehaviour). Lock file maintenance refreshes what no range change reaches: indirect packages in pnpm-lock.yaml, uv.lock and pubspec.lock. The Flutter plugin loader ships inside the Flutter SDK and is on no Maven repository, so it is ignored rather than failing every lookup"
+  ],
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "ignoreDeps": ["dev.flutter.flutter-plugin-loader"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 9am on monday"],
+    "automerge": true,
+    "automergeType": "branch"
+  },
   "packageRules": [
     {
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "automerge": true,
-      "description": "Auto-merge minor and patch updates"
+      "automergeType": "branch",
+      "description": "Automerge minor, patch and digest updates straight onto main once the push's CI passes on the renovate/ branch, with no PR; a PR is opened only when a check fails. CI runs on a push to any branch and deploys only from main (.github/workflows)"
     },
     {
       "matchManagers": ["pep621"],
       "groupName": "Python dependencies",
-      "description": "Group all Python dependency updates"
+      "rangeStrategy": "update-lockfile",
+      "description": "Group all Python dependency updates. pyproject.toml gives floors (>=), which every new release already satisfies, so without update-lockfile Renovate proposes nothing but security fixes and uv.lock drifts"
     },
     {
       "matchManagers": ["npm"],
       "groupName": "Node dependencies",
-      "minimumReleaseAge": "3 days",
-      "description": "Group all Node.js updates; wait 3d so packages clear pnpm's minimumReleaseAge (24h) cutoff and CI/automerge can go green without a manual rebase"
+      "description": "Group all Node.js updates. The 3-day wait also clears pnpm's own minimumReleaseAge (24h) cutoff, so CI can go green without a manual rebase"
     },
     {
       "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"],
       "groupName": "React",
       "description": "Keep React packages in sync"
+    },
+    {
+      "matchPackageNames": ["@biomejs/biome"],
+      "groupName": "Biome",
+      "description": "On its own, at an exact version: a Biome release can change how code is formatted, which fails lint until the code is reformatted, and that should hold back Biome alone rather than every Node update"
     },
     {
       "matchFileNames": [
