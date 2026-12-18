@@ -16,9 +16,6 @@ crash.*.log
 .terraformrc
 terraform.rc
 
-# Provider cache
-.terraform.lock.hcl
-
 # Override files
 override.tf
 override.tf.json

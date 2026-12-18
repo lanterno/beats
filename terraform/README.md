@@ -19,6 +19,7 @@ This is LifePete's one live deployment. The self-hosted stack
 The Terraform configuration is organized into logical modules for better maintainability:
 
 - **`versions.tf`** - Terraform version requirements and provider versions
+- **`.terraform.lock.hcl`** - The exact provider versions every apply uses, with their checksums for Linux and macOS. `versions.tf` gives the ranges; Renovate moves the lock within them, so a new provider reaches production as a commit rather than at the next `terraform init`. After changing a range, run `terraform init -upgrade` and commit the lock
 - **`providers.tf`** - Provider configurations (Google Cloud, Cloudflare)
 - **`locals.tf`** - Local values and computed variables
 - **`variables.tf`** - Input variable definitions
