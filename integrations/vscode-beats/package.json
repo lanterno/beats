@@ -84,7 +84,7 @@
     "lint:fix": "biome check --write src/"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.3",
+    "@biomejs/biome": "2.6.11",
     "@types/node": "^26.6.5",
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^4.0.0",
