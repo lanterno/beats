@@ -624,8 +624,11 @@ cannot keep.
   request by mail is judged on ([account-controls.md](account-controls.md), *Addresses*);
   no prefix search, which would serve fishing, and no search over anything
   anyone wrote. Until 2026-11-16 there was no browsable list either; *People*
-  (below) is now that list, by decision, and this page stays the way in from a
-  support mail. One account shows its states, counts, a storage estimate
+  (below) is now that list, by decision, and since 2026-12-18 this page shows it
+  too, under the lookup (`shared/ui/Everyone.tsx`, one request for both pages),
+  so an account can be picked as well as typed. The lookup stays the way in from
+  a support mail: it finds an address that is not an account's main one, or was
+  taken off lately, which the list does not show. One account shows its states, counts, a storage estimate
   (`$bsonSize` summed per user-keyed collection, computed for one account on
   this page only, never for a list), coach spend against its cap, connected
   integrations, its paired devices and its assistants (when each was made, last
@@ -664,8 +667,8 @@ cannot keep.
   sessions it holds — under four counts (accounts, new in 30 days, here in
   7 and in 30), sorted by the column the reader picks, each row opening the
   account's page; the API answers at most the `limit` asked for (500 by
-  default, 2000 at most) beside the whole count, and the page says when it
-  shows fewer. Under them it says how many accounts have **only one way in**, per
+  default, 2000 at most) beside the whole count. Both pages ask for 2000, and
+  say when they show fewer. Under them it says how many accounts have **only one way in**, per
   door (2026-12-16): passkeys, the addresses that sign in, and each provider. That is
   whom switching the door off would shut out, so it is read before anybody does. A
   total alone: no row says it, and an account's page says only how many passkeys,

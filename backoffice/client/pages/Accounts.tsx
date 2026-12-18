@@ -2,8 +2,9 @@
  * Found by exact address or id: the common entry is a support or erasure
  * mail carrying a full address, and an exact match finds both spellings of
  * it. The address travels in the POST body, never a URL a request log keeps
- * for thirty days. The list of everyone is the People page (since
- * 2026-11-16); this page is for the account you came for.
+ * for thirty days. It finds an address that is not an account's main one, or
+ * was taken off lately, which no list shows. Under it is every account, the
+ * same list as People (shared/ui/Everyone.tsx), each row opening its page.
  *
  * Opening an account is a read, and reads are not recorded — the page says
  * so, because the absence is a decision and not an oversight. "You opened
@@ -33,6 +34,7 @@ import {
 	Table,
 	TextField,
 } from "@/shared/ui";
+import { Everyone } from "@/shared/ui/Everyone";
 
 /** A Mongo id, typed straight in. Anything else is treated as an address. */
 const IDENTIFIER = /^[0-9a-f]{24}$/i;
@@ -87,7 +89,7 @@ export function Accounts() {
 	return (
 		<Page
 			title="Who are you looking for?"
-			lead="You need the whole address or the account id. There is no search over what anyone wrote; to browse everyone, with their dates and counts, open People."
+			lead="Type the whole address or the account id, or pick the account from everyone below. There is no search over what anyone wrote."
 		>
 			<Panel raised>
 				<form className="flex flex-wrap items-end gap-3 px-6 pt-5 pb-4" onSubmit={submit}>
@@ -151,6 +153,7 @@ export function Accounts() {
 					</p>
 				</Panel>
 			</Pair>
+			<Everyone />
 		</Page>
 	);
 }
