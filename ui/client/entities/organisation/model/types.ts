@@ -111,8 +111,7 @@ export interface InvitePreview {
 }
 
 export type JoinResult =
-	| { status: "joined"; membership: Membership }
-	| { status: "pending"; membership?: undefined };
+	{ status: "joined"; membership: Membership } | { status: "pending"; membership?: undefined };
 
 export interface JoinRequest {
 	id: string;

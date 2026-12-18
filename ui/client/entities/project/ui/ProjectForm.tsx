@@ -119,12 +119,7 @@ export interface ProjectFormValues {
 }
 
 export type ProjectFormAutoFocusField =
-	| "name"
-	| "description"
-	| "weeklyGoal"
-	| "githubRepo"
-	| "scheduleType"
-	| "holidayCountry";
+	"name" | "description" | "weeklyGoal" | "githubRepo" | "scheduleType" | "holidayCountry";
 
 export interface ProjectFormProps {
 	initialValues?: Partial<ProjectFormValues>;

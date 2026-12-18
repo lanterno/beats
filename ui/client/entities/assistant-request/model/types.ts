@@ -1,9 +1,6 @@
 /** What an assistant asks to change. "unknown" is a newer API's kind, which this release cannot show. */
 export type ChangeAsked =
-	| SessionAsked
-	| DaysOffAsked
-	| PlanAsked
-	| { kind: "unknown"; projectIds: string[] };
+	SessionAsked | DaysOffAsked | PlanAsked | { kind: "unknown"; projectIds: string[] };
 
 export interface SessionAsked {
 	kind: "session";

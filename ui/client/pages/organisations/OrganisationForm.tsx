@@ -39,12 +39,7 @@ export interface OrganisationFormProps {
 }
 
 type Field =
-	| "name"
-	| "logoUrl"
-	| "weekStart"
-	| "holidayCountry"
-	| "holidaySubdivision"
-	| "timezone";
+	"name" | "logoUrl" | "weekStart" | "holidayCountry" | "holidaySubdivision" | "timezone";
 
 interface FormErrors extends Partial<Record<Field, string>> {
 	general?: string;

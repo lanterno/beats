@@ -2,11 +2,7 @@ import type { Schemas } from "@/shared/api";
 
 type Counts = Schemas["ImportCounts"];
 type LaterCounts =
-	| "clients"
-	| "project_billing"
-	| "billable_overrides"
-	| "billing_budgets"
-	| "assistant_notes";
+	"clients" | "project_billing" | "billable_overrides" | "billing_budgets" | "assistant_notes";
 
 /**
  * What this page reads of `POST /api/export/import`'s answer. The SPA and
