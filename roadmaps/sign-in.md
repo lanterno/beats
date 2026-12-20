@@ -309,12 +309,11 @@ stranger types, and every cap ships here.
 
 ### Step 5: Google (what is left)
 
-It is on at lifepete.com since 2026-12-17, and used there. What is left is the owner's:
+It is on at lifepete.com since 2026-12-17, and used there. Google's brand check passed on
+2026-12-20: its page shows our name and logo. What is left is the owner's:
 
 - Somebody signing in with a Google account on another provider's address, which is asked
   for a code. An account was made there with a Gmail one on 2026-12-17.
-- Google's brand check, which shows our name and logo on Google's page. Until then it
-  shows our domain. The logo was refused once, as the ring alone.
 - The Play Console's answer on how accounts are made, if it was given: the new one is in
   `companion/store/README.md`, *Account creation*.
 
