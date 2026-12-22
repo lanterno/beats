@@ -1,6 +1,6 @@
 # Privacy
 
-This is a personal, open-source project. I (Ahmed Elghareeb, [@lanterno](https://github.com/lanterno)) am the only operator. This page describes — in plain English — what Beats does with your data. Beats is the project's name in code; you meet it as **LifePete** — lifepete.com, the LifePete apps for Mac, Android and iPhone, and the daemon, editor extension and wall clock that feed them. This policy covers all of them.
+This is a personal, open-source project. I (Ahmed Elghareeb, [@lanterno](https://github.com/lanterno)) am the only operator. This page describes — in plain English — what Beats does with your data. Beats is the project's name in code; you meet it as **LifePete** — lifepete.com, the LifePete apps for Mac, Android and iPhone, the browser extension, and the daemon, editor extension and wall clock that feed them. This policy covers all of them.
 
 For the catalogue of every field stored, see [DATA.md](./DATA.md).
 
@@ -136,6 +136,14 @@ The LifePete app on Android, iPhone and the Mac is a window onto your account; i
 - **Google libraries**: on Android the code scanner is Google's ML Kit, which runs on the phone and sends Google diagnostics about the scanner itself (device model, OS version, how it performed, under a random ID for this installation that names neither you nor the phone) — never the camera image or anything from your account. On the iPhone and the Mac the scanner is Apple's, built into the system. The app's two typefaces are fetched from Google Fonts the first time it opens, which shows Google the device's IP address, as any web page using those fonts does.
 - **Sample data**: "Look around with sample data" is made up on the device and sends nothing.
 - **No analytics, no ads, no crash reporting** services are built in.
+
+## The browser extension
+
+The extension for Chrome and Firefox is a timer that needs no account. It cannot see the pages you visit, your tabs or your history: it doesn't ask the browser for them.
+
+- **With no account**, your projects and sessions are kept in the browser's own storage for the extension, on your computer, and it sends nothing to anybody. Nobody but you has them, so removing the extension deletes them for good; you can download them as CSV first, or delete them, on its settings page.
+- **If you connect an account**, the browser asks you first, and the extension stores a device token and sends your LifePete server what you do in it: the projects you add, each start and stop of the timer, and the sessions you delete. Connecting sends the browser's name and your system's ("Firefox on Mac") so you can tell devices apart in Settings. It reads your projects, the timer, today's sessions and the week's totals, keeps the last answer to show it when you open it, and asks every five minutes whether the timer is running. What you tracked before you connected stays in the browser until you choose to bring it in. Disconnecting deletes the token and what it kept of your account.
+- **No analytics, no ads, no crash reporting**, and its typefaces come with it, so opening it tells nobody. The store you got it from counts installs in its own way.
 
 ## The daemon and the editor extension
 
