@@ -31,7 +31,8 @@ broken link, an obvious bug with a test — can go straight to a pull request.
 The [README](README.md#getting-started) gets each part running, and
 [CLAUDE.md](CLAUDE.md) is the full developer guide: every command, how each surface is
 tested, and the conventions. (It is written for AI coding assistants and people alike.)
-The [devcontainer](.devcontainer/devcontainer.json) has every toolchain installed.
+The [devcontainer](.devcontainer/devcontainer.json) has the toolchains of the API, the web
+app and the daemon; the companion needs Flutter besides.
 
 Install the hooks once, from the repo root:
 
