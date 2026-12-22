@@ -188,9 +188,10 @@ DEVICE_READ_ONLY_PREFIXES = (
 
 # What a device token may not do under a prefix it otherwise may use.
 DEVICE_REFUSED = (
-    # Emptying what the daemon sent is for a signed-in person: any paired
-    # device's token reaches the same prefix.
+    # Emptying what the daemon sent, or what a phone did, is for a signed-in
+    # person: any paired device's token reaches the same prefixes.
     ("DELETE", "/api/signals"),
+    ("DELETE", "/api/biometrics"),
 )
 
 

@@ -445,6 +445,15 @@ class TestBiometricsAPI:
         resp = client.post("/api/device/pair/exchange", json={"code": code})
         return {"Authorization": f"Bearer {resp.json()['device_token']}"}
 
+    def test_only_the_person_deletes_them(self, client, auth_headers):
+        """A phone sends a day; its token doesn't take them all back."""
+        device_headers = self._pair_device(client, auth_headers)
+        day = {"date": "2026-04-01", "source": "healthkit", "steps": 100}
+        client.post("/api/biometrics/daily", json=day, headers=device_headers)
+        refused = client.delete("/api/biometrics/", headers=device_headers)
+        assert (refused.status_code, refused.json()["code"]) == (403, "DEVICE_PATH_FORBIDDEN")
+        assert client.delete("/api/biometrics/", headers=auth_headers).json()["deleted"] >= 1
+
     def test_post_biometric_day(self, client, auth_headers):
         """POST biometric data with device token."""
         device_headers = self._pair_device(client, auth_headers)
