@@ -452,9 +452,11 @@ class CoachCostDay:
     day: str
     model: str
     cost_usd: float
-    # Uncached input; what came from the cache is `cache_read_tokens`.
+    # What the cache neither gave nor took: all the input there was is the
+    # three together.
     input_tokens: int
     cache_read_tokens: int
+    cache_write_tokens: int
     calls: int
     # What the cache saved that day on that model, at its rates
     # (`coach/pricing.py`): reads not billed as input, less what writes

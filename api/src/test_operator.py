@@ -770,6 +770,7 @@ class TestCapacityRead:
                 "cost_usd": cost,
                 "input_tokens": 100,
                 "cache_read_input_tokens": 300,
+                "cache_creation_input_tokens": 20,
             }
         )
 
@@ -790,6 +791,7 @@ class TestCapacityRead:
         ]
         assert rows[0]["day"] == rows[1]["day"] > rows[2]["day"]
         assert rows[0]["cache_read_tokens"] == 300
+        assert rows[0]["cache_write_tokens"] == 20
 
     def test_a_day_says_what_the_cache_saved_at_its_models_rates(self, operator_client, mongo):
         """A million cached tokens save $1.80 on Sonnet 5 and $4.50 on Opus 5:

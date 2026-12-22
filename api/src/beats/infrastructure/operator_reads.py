@@ -943,6 +943,7 @@ class MongoOperatorReads:
                 cost_usd=round(float(d["cost_usd"]), 4),
                 input_tokens=int(d["input_tokens"]),
                 cache_read_tokens=int(d["cache_read"]),
+                cache_write_tokens=int(d["cache_write"]),
                 calls=int(d["calls"]),
                 cache_saved_usd=round(
                     cache_saving_usd(
