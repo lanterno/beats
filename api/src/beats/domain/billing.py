@@ -160,8 +160,12 @@ def utc_midnight(day: date, tz: ZoneInfo) -> datetime:
 def utc_range(first: date, last: date, tz: ZoneInfo) -> tuple[datetime, datetime]:
     """The instants the days `first` through `last` span in `tz`, as
     [start, end) in UTC: local midnight to local midnight, whatever the
-    offset did between."""
-    return utc_midnight(first, tz), utc_midnight(last + timedelta(days=1), tz)
+    offset did between. No midnight follows the calendar's last day, which
+    ends with the last instant UTC can hold."""
+    start = utc_midnight(first, tz)
+    if last == date.max:
+        return start, datetime.max.replace(tzinfo=UTC)
+    return start, utc_midnight(last + timedelta(days=1), tz)
 
 
 class BillingLine(NamedTuple):

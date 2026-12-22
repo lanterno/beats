@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, model_validator
 
+UTC_TZ = ZoneInfo("UTC")
+
 
 def local_dt(dt: datetime, tz: ZoneInfo) -> datetime:
     """Convert an aware-or-naive-UTC datetime to a localized datetime in ``tz``.

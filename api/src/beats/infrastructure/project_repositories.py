@@ -20,6 +20,7 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import DuplicateKeyError
 
+from beats.domain.billing import utc_range
 from beats.domain.exceptions import (
     BeatNotFound,
     NoObjectMatched,
@@ -34,6 +35,7 @@ from beats.domain.models import (
     ProjectOrganisation,
 )
 from beats.domain.ports import BeatPage, BeatSearch, PagePosition
+from beats.domain.utils import UTC_TZ
 from beats.infrastructure.repositories import (
     MongoStore,
     serialize_from_document,
@@ -51,7 +53,10 @@ class BeatRepository(Protocol):
     async def close(self, beat: Beat, fields: Collection[str]) -> Beat | None: ...
     async def delete(self, beat_id: str) -> bool: ...
     async def list(
-        self, project_id: str | None = None, date_filter: date | None = None
+        self,
+        project_id: str | None = None,
+        date_filter: date | None = None,
+        tz: ZoneInfo = UTC_TZ,
     ) -> builtins.list[Beat]: ...
     async def list_by_project(
         self, project_id: str, since: datetime | None = None
@@ -171,15 +176,16 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         self,
         project_id: str | None = None,
         date_filter: date | None = None,
+        tz: ZoneInfo = UTC_TZ,
     ) -> builtins.list[Beat]:
+        """The sessions: one project's if `project_id` is given, and if
+        `date_filter` is, only those that started on that day in `tz`."""
         extra: dict[str, Any] = {}
         if project_id:
             extra["project_id"] = project_id
         if date_filter:
-            extra["start"] = {
-                "$gte": datetime.combine(date_filter, datetime.min.time()),
-                "$lte": datetime.combine(date_filter, datetime.max.time()),
-            }
+            start, end = utc_range(date_filter, date_filter, tz)
+            extra["start"] = {"$gte": start, "$lt": end}
         return await self._find_many(extra)
 
     async def list_by_project(

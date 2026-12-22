@@ -2,10 +2,11 @@
 
 import http
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
-from beats.api.dependencies import BeatServiceDep
+from beats.api.dependencies import BeatServiceDep, TimezoneDep
 from beats.api.rate_limits import account_key, beats_writes_limit, beats_writes_off
 from beats.api.routers.auth import limiter
 from beats.api.schemas import CreateBeatRequest, UpdateBeatRequest
@@ -48,11 +49,14 @@ async def create_beat(request: Request, body: CreateBeatRequest, service: BeatSe
 @router.get("/")
 async def list_beats(
     service: BeatServiceDep,
+    tz: TimezoneDep,
     project_id: str | None = None,
-    date_filter: date | None = None,
+    date_filter: Annotated[
+        date | None, Query(description="Only the beats that started on this day in `tz`.")
+    ] = None,
 ):
     """List beats with optional filters."""
-    beats = await service.list_beats(project_id=project_id, date_filter=date_filter)
+    beats = await service.list_beats(project_id=project_id, date_filter=date_filter, tz=tz)
     return [b.model_dump() for b in beats]
 
 

@@ -743,7 +743,7 @@ export interface paths {
         };
         /**
          * Get Heatmap
-         * @description Get daily activity heatmap for a given year.
+         * @description Get daily activity heatmap for a given year, or for the week of `week_of`.
          */
         get: operations["get_heatmap_api_analytics_heatmap_get"];
         put?: never;
@@ -10085,6 +10085,8 @@ export interface operations {
         parameters: {
             query?: {
                 year?: number;
+                /** @description Monday of the one week to answer for, in `tz`, in place of `year`. */
+                week_of?: string | null;
                 project_id?: string | null;
                 tag?: string | null;
                 /** @description IANA timezone name (e.g. America/New_York). Defaults to UTC. */
@@ -10879,7 +10881,10 @@ export interface operations {
         parameters: {
             query?: {
                 project_id?: string | null;
+                /** @description Only the beats that started on this day in `tz`. */
                 date_filter?: string | null;
+                /** @description IANA timezone name (e.g. America/New_York). Defaults to UTC. */
+                tz?: string | null;
             };
             header?: never;
             path?: never;

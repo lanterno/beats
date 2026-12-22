@@ -6,7 +6,7 @@ Split out of `test_domain.py` at the size ceiling (CLAUDE.md § Conventions);
 the shared fakes and factories are `domain_fakes.py`'s.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -162,6 +162,24 @@ class TestAnalyticsHeatmap:
         svc = AnalyticsService(_FakeBeatRepo(beats))  # type: ignore[arg-type]
         out = await svc.get_heatmap(year=2026, tz=ZoneInfo("Asia/Tokyo"))
         assert [d["date"] for d in out] == ["2026-01-02"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("zone", ["Pacific/Kiritimati", "Europe/Berlin", "Pacific/Pago_Pago"])
+    async def test_a_week_is_its_own_seven_local_days(self, zone):
+        # The week of New Year, which is in two of the years a heatmap is
+        # asked for, 14 hours ahead of UTC and 11 behind: its first and last
+        # minutes are in, the minutes before and after them are not.
+        tz = ZoneInfo(zone)
+        starts = [
+            datetime(2025, 12, 28, 23, 59, tzinfo=tz),
+            datetime(2025, 12, 29, 0, 0, tzinfo=tz),
+            datetime(2026, 1, 4, 23, 59, tzinfo=tz),
+            datetime(2026, 1, 5, 0, 0, tzinfo=tz),
+        ]
+        beats = [_beat(s.astimezone(UTC).replace(tzinfo=None).isoformat(), 10) for s in starts]
+        svc = AnalyticsService(_FakeBeatRepo(beats))  # type: ignore[arg-type]
+        out = await svc.get_heatmap(year=2026, tz=tz, week_of=date(2025, 12, 29))
+        assert [d["date"] for d in out] == ["2025-12-29", "2026-01-04"]
 
 
 class TestAnalyticsDailyRhythm:

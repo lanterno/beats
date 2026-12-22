@@ -114,6 +114,41 @@ class TestBeatsDirectAPI:
         beats = response.json()
         assert isinstance(beats, list)
 
+    def test_date_filter_is_a_day_in_the_callers_timezone(self, client, auth_headers):
+        """The day in `tz`, on which PRIVACY.md's "today's sessions" of the
+        browser extension rests, and the UTC day without one, on which the
+        daemon and the companion rely."""
+        project = client.post(
+            "/api/projects/", json={"name": "Night shifts"}, headers=auth_headers
+        ).json()
+        # In Berlin: Sunday 23:59, then the first and the last minute of
+        # Monday 26 October 2026, then Tuesday 00:00. The clocks went back on
+        # the Sunday, so Monday starts at 23:00 UTC and not at 22:00.
+        starts = [f"2026-10-{at}:00Z" for at in ("25T22:59", "25T23:00", "26T22:59", "26T23:00")]
+        for start in starts:
+            made = client.post(
+                "/api/beats/",
+                json={"project_id": project["id"], "start": start, "end": start},
+                headers=auth_headers,
+            )
+            assert made.status_code == 201, made.text
+
+        def on(day: str, **params) -> list[str]:
+            resp = client.get(
+                "/api/beats/",
+                params={"date_filter": day, "project_id": project["id"], **params},
+                headers=auth_headers,
+            )
+            assert resp.status_code == 200, resp.text
+            return sorted(beat["start"][8:16] for beat in resp.json())
+
+        assert on("2026-10-26", tz="Europe/Berlin") == ["25T23:00", "26T22:59"]
+        assert on("2026-10-26") == ["26T22:59", "26T23:00"]
+        # The calendar's ends have no day beside them, and are no overflow.
+        for day in ("0001-01-01", "9999-12-31"):
+            for zone in ("Pacific/Kiritimati", "UTC", "Pacific/Pago_Pago"):
+                assert on(day, tz=zone) == []
+
     def test_get_beat_by_id(self, client, auth_headers):
         """Test GET /api/beats/{beat_id} - Retrieve specific beat"""
         project = client.post(

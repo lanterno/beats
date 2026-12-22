@@ -65,6 +65,7 @@ from beats.domain.models import (
 )
 from beats.domain.project_places import PlacedProjects
 from beats.domain.timesheet import Timesheet
+from beats.domain.utils import UTC_TZ
 
 
 class CompletedBeatReader(Protocol):
@@ -194,7 +195,10 @@ class BeatStore(Protocol):
     async def delete(self, beat_id: str) -> bool: ...
     # builtins.list because this class defines a method called `list`.
     async def list(
-        self, project_id: str | None = None, date_filter: date | None = None
+        self,
+        project_id: str | None = None,
+        date_filter: date | None = None,
+        tz: ZoneInfo = UTC_TZ,
     ) -> builtins.list[Beat]: ...
 
 

@@ -1,10 +1,11 @@
 """Analytics API endpoints for insights and aggregations."""
 
 from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from beats.api.dependencies import AnalyticsServiceDep, BeatServiceDep, TimezoneDep
+from beats.api.dependencies import AnalyticsServiceDep, BeatServiceDep, MondayDate, TimezoneDep
 from beats.api.schemas import HeatmapDayResponse, RhythmSlotResponse
 
 router = APIRouter(prefix="/api/analytics", tags=["analytics"])
@@ -15,11 +16,15 @@ async def get_heatmap(
     service: AnalyticsServiceDep,
     tz: TimezoneDep,
     year: int = Query(default_factory=lambda: date.today().year),
+    week_of: Annotated[
+        MondayDate,
+        Query(description="Monday of the one week to answer for, in `tz`, in place of `year`."),
+    ] = None,
     project_id: str | None = Query(default=None),
     tag: str | None = Query(default=None),
 ):
-    """Get daily activity heatmap for a given year."""
-    return await service.get_heatmap(year, project_id=project_id, tag=tag, tz=tz)
+    """Get daily activity heatmap for a given year, or for the week of `week_of`."""
+    return await service.get_heatmap(year, project_id=project_id, tag=tag, tz=tz, week_of=week_of)
 
 
 @router.get("/rhythm", response_model=list[RhythmSlotResponse])

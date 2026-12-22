@@ -188,7 +188,8 @@ def known_zone(tz: str) -> ZoneInfo:
     """An IANA timezone by its name, or 400 INVALID_TIMEZONE."""
     try:
         return ZoneInfo(tz)
-    except ZoneInfoNotFoundError, ValueError:
+    # OSError: a zone is looked up as a file, and a name can be too long for one.
+    except ZoneInfoNotFoundError, ValueError, OSError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={"code": "INVALID_TIMEZONE", "message": f"Unknown timezone: {tz}"},

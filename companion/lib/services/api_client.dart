@@ -496,9 +496,10 @@ class ApiClient {
 
   // ---- Beats ----
 
-  /// The sessions that started on [utcDay] (a UTC calendar date — the API
-  /// buckets `date_filter` in UTC). A local day can straddle two UTC days,
-  /// so callers that want one local day ask for both and filter.
+  /// The sessions that started on [utcDay], a UTC calendar date: this sends
+  /// no `tz`, and without one the API reads `date_filter` as a UTC day. A
+  /// local day can straddle two UTC days, so callers that want one local day
+  /// ask for both and filter.
   Future<List<Map<String, dynamic>>> getBeatsOn(DateTime utcDay) async {
     final day = '${utcDay.year.toString().padLeft(4, '0')}-'
         '${utcDay.month.toString().padLeft(2, '0')}-'

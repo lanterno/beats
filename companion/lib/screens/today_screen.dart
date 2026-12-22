@@ -99,7 +99,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final now = DateTime.now();
     final dayStart = DateTime(now.year, now.month, now.day);
     final dayEnd = addDays(dayStart, 1);
-    // The API files sessions under their UTC start date; a local day can
+    // Sessions are asked for by the UTC day they started on; a local day can
     // touch two of them.
     final utcDays = {
       DateTime.utc(dayStart.toUtc().year, dayStart.toUtc().month, dayStart.toUtc().day),

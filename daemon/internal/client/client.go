@@ -259,8 +259,8 @@ type Beat struct {
 	Note      string     `json:"note"`
 }
 
-// GetBeats lists a project's sessions that started on day, a UTC date: the
-// API files a session under the UTC day it started on.
+// GetBeats lists a project's sessions that started on day, a UTC date: it
+// sends no tz, and without one the API reads date_filter as a UTC day.
 func (c *Client) GetBeats(ctx context.Context, projectID string, day time.Time) ([]Beat, error) {
 	q := url.Values{}
 	q.Set("project_id", projectID)

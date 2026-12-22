@@ -5,6 +5,8 @@ Same harness as `test_api_intelligence.py`, which it was carved out of at the
 size ceiling (CLAUDE.md § Conventions).
 """
 
+import pytest
+
 
 class TestAnalyticsRouterEndpoints:
     """Smoke tests for /api/analytics/rhythm, /gaps, /tags. The
@@ -144,12 +146,36 @@ class TestAnalyticsTimezone:
         assert "2026-01-02" in dates
         assert "2026-01-01" not in dates
 
-    def test_invalid_timezone_returns_400_envelope(self, client, auth_headers):
+    @pytest.mark.parametrize("zone", ["Not/AZone", "A" * 256], ids=["unknown", "too long"])
+    def test_invalid_timezone_returns_400_envelope(self, client, auth_headers, zone):
         resp = client.get(
-            "/api/analytics/heatmap?year=2026&tz=Not/AZone",
+            "/api/analytics/heatmap",
+            params={"year": 2026, "tz": zone},
             headers=auth_headers,
         )
         assert resp.status_code == 400
         body = resp.json()
         assert body["code"] == "INVALID_TIMEZONE"
         assert isinstance(body["detail"], str)
+
+    def test_a_week_in_place_of_the_year(self, client, auth_headers):
+        """What the browser extension asks for, which PRIVACY.md says is the
+        week's totals and no more."""
+        self._seed_late_evening_beat(client, auth_headers)
+
+        def week(monday: str):
+            return client.get(
+                "/api/analytics/heatmap",
+                params={"week_of": monday, "tz": "Asia/Tokyo"},
+                headers=auth_headers,
+            )
+
+        assert {d["date"] for d in week("2025-12-29").json()} == {"2026-01-02"}
+        # The week after has none, and neither does the calendar's first or
+        # last whole one, which must not be an overflow.
+        for monday in ("2026-01-05", "0001-01-01", "9999-12-20"):
+            resp = week(monday)
+            assert (resp.status_code, resp.json()) == (200, [])
+        refused = week("2025-12-30")
+        assert refused.status_code == 422
+        assert refused.json()["fields"][0]["path"] == "week_of"

@@ -11690,7 +11690,7 @@
     },
     "/api/analytics/heatmap": {
       "get": {
-        "description": "Get daily activity heatmap for a given year.",
+        "description": "Get daily activity heatmap for a given year, or for the week of `week_of`.",
         "operationId": "get_heatmap_api_analytics_heatmap_get",
         "parameters": [
           {
@@ -11700,6 +11700,25 @@
             "schema": {
               "title": "Year",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Monday of the one week to answer for, in `tz`, in place of `year`.",
+            "in": "query",
+            "name": "week_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Monday of the one week to answer for, in `tz`, in place of `year`.",
+              "title": "Week Of"
             }
           },
           {
@@ -12918,6 +12937,7 @@
             }
           },
           {
+            "description": "Only the beats that started on this day in `tz`.",
             "in": "query",
             "name": "date_filter",
             "required": false,
@@ -12931,7 +12951,26 @@
                   "type": "null"
                 }
               ],
+              "description": "Only the beats that started on this day in `tz`.",
               "title": "Date Filter"
+            }
+          },
+          {
+            "description": "IANA timezone name (e.g. America/New_York). Defaults to UTC.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA timezone name (e.g. America/New_York). Defaults to UTC.",
+              "title": "Tz"
             }
           }
         ],

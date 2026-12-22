@@ -112,7 +112,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2816 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2822 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -153,7 +153,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2816 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2822 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -574,11 +574,11 @@ changing anything both ends share.
 | Prefix | Purpose |
 |--------|---------|
 | `/api/projects` | Projects CRUD (with `kind` and `contract`), timer start/stop, git activity; `/{id}/total/` (hours per local month in `tz`, a running timer up to now); `/{id}/ledger` (any kind: N weeks newest first, the goal and hours per week, and on a day job the adjusted expectation, each week's closing balance and today's with its terms); on a day job `/{id}/contract` (replace), `/{id}/contract/week` (the week, and today's balance with the terms that make it), `/{id}/holidays`, `/{id}/absences`, `/{id}/adjustments` (POST, DELETE: balance adjustments), `/{id}/vacation` (one year of the vacation entitlement, in days), `/{id}/timesheet.csv?month=` (a month, a row per finished day, as CSV) |
-| `/api/beats` | Sessions CRUD |
+| `/api/beats` | Sessions CRUD; the list takes a `project_id` and a `date_filter`, a day in `tz` (default UTC) |
 | `/api/timer` | Timer status |
 | `/api/clients` | Clients you bill: CRUD, archive and unarchive; one currency each and dated default rates (`rate_minor`, minor units an hour). `PUT` takes `tz` and `rewrite_past`. `/{id}/links` (GET, POST, DELETE `/{id}/links/{link_id}`): the report links a client reads its own hours through. No device token |
 | `/api/billing` | `/projects` (every billed project; PUT, DELETE `/{id}`: a freelance project's client and dated billing terms; the DELETE takes `tz`, `rewrite_past` and `remove_billing_budget`), `/entries` (every override; PUT, DELETE `/{beat_id}`: one entry marked billable or not), `/month?month=&tz=` (each client's lines, entries and amount, totals per currency, and freelance hours billed to no one), `/budgets?tz=` (every billing budget read as of today: spent, left, state, projection and a running timer's crossing instants; PUT, DELETE `/budgets/clients/{id}`, `/budgets/projects/{id}`: one limit per client or billed project, in hours or money, monthly or in total). No device token |
-| `/api/analytics` | Heatmap, rhythm, gaps, tags |
+| `/api/analytics` | Heatmap (a year, or the week of `week_of`), rhythm, gaps, tags |
 | `/api/intelligence` | Digests, score, patterns, suggestions, focus scores (a day, or a week), inbox |
 | `/api/plans` | Weekly plans (structured per-project hour targets) |
 | `/api/webhooks` | Webhook CRUD; a webhook is sent to the public internet alone, checked at registration (422 `WEBHOOK_ADDRESS_NOT_PUBLIC`, `WEBHOOK_HOST_UNKNOWN`, `WEBHOOK_URL_INVALID`) and at each delivery, unless `WEBHOOKS_TO_PRIVATE_ADDRESSES` (docs/webhooks.md) |

@@ -5,9 +5,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from beats.domain.ports import CompletedBeatReader
-from beats.domain.utils import local_date, local_dt
-
-UTC_TZ = ZoneInfo("UTC")
+from beats.domain.utils import UTC_TZ, local_date, local_dt
 
 
 class AnalyticsService:
@@ -22,14 +20,24 @@ class AnalyticsService:
         project_id: str | None = None,
         tag: str | None = None,
         tz: ZoneInfo = UTC_TZ,
+        week_of: date | None = None,
     ) -> list[dict]:
-        """Get daily activity heatmap for a given year.
+        """Get daily activity heatmap for a given year, or, in its place, for
+        the seven days from the Monday ``week_of``.
 
         Returns a list of dicts with date, total_minutes, session_count, project_count
         for each day that has at least one session. Days are bucketed by the
         session's local calendar date in ``tz``.
         """
-        beats = await self.beat_repo.list_all_completed()
+        if week_of is None:
+            beats = await self.beat_repo.list_all_completed()
+        else:
+            # A day more on each side, as in `get_untracked_gaps`: the store
+            # reads UTC days, and these are local ones.
+            before = max(week_of, date.min + timedelta(days=1)) - timedelta(days=1)
+            beats = await self.beat_repo.list_completed_in_range(
+                before, week_of + timedelta(days=7)
+            )
 
         day_data: dict[date, dict] = defaultdict(
             lambda: {"total_seconds": 0, "session_count": 0, "projects": set()}
@@ -41,7 +49,11 @@ class AnalyticsService:
             if tag and tag not in beat.tags:
                 continue
             beat_date = local_date(beat.start, tz)
-            if beat_date.year != year:
+            if week_of is None:
+                asked_for = beat_date.year == year
+            else:
+                asked_for = 0 <= (beat_date - week_of).days < 7
+            if not asked_for:
                 continue
             entry = day_data[beat_date]
             entry["total_seconds"] += beat.duration.total_seconds()

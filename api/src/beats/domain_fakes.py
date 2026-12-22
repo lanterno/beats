@@ -10,6 +10,7 @@ import builtins
 from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from beats.domain.exceptions import (
     ProjectNotFound,
@@ -25,7 +26,7 @@ from beats.domain.models import (
     ProjectKind,
     ScheduleType,
 )
-from beats.domain.utils import normalize_tz
+from beats.domain.utils import UTC_TZ, local_date, normalize_tz
 
 # --- Analytics / intelligence fakes ---
 
@@ -224,13 +225,16 @@ class _FakeBeatRepoForServices:
         raise NoObjectMatched()
 
     async def list(
-        self, project_id: str | None = None, date_filter: date | None = None
+        self,
+        project_id: str | None = None,
+        date_filter: date | None = None,
+        tz: ZoneInfo = UTC_TZ,
     ) -> builtins.list[Beat]:
         out = list(self._beats)
         if project_id is not None:
             out = [b for b in out if b.project_id == project_id]
         if date_filter is not None:
-            out = [b for b in out if b.start.date() == date_filter]
+            out = [b for b in out if local_date(b.start, tz) == date_filter]
         return out
 
     async def list_by_project(

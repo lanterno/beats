@@ -55,7 +55,7 @@ from beats.domain.ports import (
     TimerBeatStore,
     TimerProjectReader,
 )
-from beats.domain.utils import local_date, normalize_tz
+from beats.domain.utils import UTC_TZ, local_date, normalize_tz
 
 logger = logging.getLogger(__name__)
 
@@ -607,9 +607,10 @@ class BeatService:
         self,
         project_id: str | None = None,
         date_filter: date | None = None,
+        tz: ZoneInfo = UTC_TZ,
     ) -> list[Beat]:
-        """List beats with optional filters."""
-        return await self.beat_repo.list(project_id=project_id, date_filter=date_filter)
+        """List beats with optional filters. `date_filter` is a day in `tz`."""
+        return await self.beat_repo.list(project_id=project_id, date_filter=date_filter, tz=tz)
 
 
 def _check_contract(project: Project) -> None:

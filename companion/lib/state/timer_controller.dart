@@ -321,7 +321,7 @@ class TimerController extends ChangeNotifier {
     final project = current;
     final started = since;
     if (project == null || started == null) return;
-    // The API files a session under the UTC day it started on.
+    // Sessions are asked for by the UTC day they started on.
     final beats = await client.getBeatsOn(started.toUtc());
     final active = beats.where((b) => b['end'] == null && b['project_id'] == project.id).firstOrNull;
     if (active == null) throw StateError('The running session was not found');
@@ -349,7 +349,7 @@ class TimerController extends ChangeNotifier {
     final project = current;
     final started = since;
     if (project == null || started == null) throw const NoteRefused('Nothing is running.');
-    // The API files a session under the UTC day it started on.
+    // Sessions are asked for by the UTC day they started on.
     final beats = await client.getBeatsOn(started.toUtc());
     final active = beats.where((b) => b['end'] == null && b['project_id'] == project.id).firstOrNull;
     if (active == null) throw const NoteRefused('The running session was not found.');
