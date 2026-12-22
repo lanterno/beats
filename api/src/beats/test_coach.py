@@ -227,10 +227,8 @@ class TestEstimateCost:
     """The deterministic cost math the gateway uses to bill users.
     Wrong here = wrong dashboard + wrong budget enforcement.
 
-    The model: cost = base_input·rate + output·rate +
-    cache_creation·write_rate + cache_read·read_rate, where
-    base_input = total_input − cache_creation − cache_read.
-    """
+    Four counts, each at its own rate and none inside another: the API's
+    `input_tokens` is what the cache neither gave nor took."""
 
     def test_zero_tokens_zero_cost(self):
         assert _estimate_cost(SONNET_46, 0, 0, 0, 0) == 0.0
@@ -243,61 +241,28 @@ class TestEstimateCost:
         # 1M output tokens → 1 × $15 = $15
         assert _estimate_cost(SONNET_46, 0, 1_000_000, 0, 0) == 15.0
 
-    def test_input_minus_cache_is_billed_at_input_rate(self):
-        """If 1M input tokens were ALL cache reads, only the cache-read
-        rate applies — the "base input" billed at $3/Mtok is zero.
-        Locks the subtraction; without it a refactor that bills
-        cache_read AS input would charge $3 + $0.30 instead of just
-        $0.30 — a 10× over-bill on heavy-cache calls."""
-        # 1M cache reads, no other input
-        cost = _estimate_cost(SONNET_46, 1_000_000, 0, 0, 1_000_000)
-        # base_input = 1M - 0 - 1M = 0, so only the cache-read rate.
-        assert cost == pytest.approx(0.30, rel=1e-9)
-
-    def test_input_minus_cache_with_cache_creation(self):
-        """Same logic for cache writes — they're a separate line item."""
-        cost = _estimate_cost(SONNET_46, 1_000_000, 0, 1_000_000, 0)
-        # base_input = 0, cache_creation = 1M × $3.75 = $3.75
-        assert cost == pytest.approx(3.75, rel=1e-9)
+    def test_cached_tokens_are_billed_beside_the_input(self):
+        """They are not part of `input_tokens`. Taken out of it, a call that
+        reads more from the cache than it sends would bill its input as
+        nothing, and the month's ceiling would let more through."""
+        read = _estimate_cost(SONNET_46, 1_000_000, 0, 0, 1_000_000)
+        assert read == pytest.approx(3.0 + 0.30)
+        written = _estimate_cost(SONNET_46, 1_000_000, 0, 1_000_000, 0)
+        assert written == pytest.approx(3.0 + 3.75)
 
     def test_mixed_realistic_call(self):
-        """A realistic chat turn: 5K input including 2K cache-read
-        (system prompt) + 1K cache-creation (turn boundary) + 1K
-        output. Computes the line-by-line bill so a refactor that
-        merges any of the rates is caught."""
+        """A chat turn that sends little of its own, reads most of what went
+        before from the cache and writes the turn to it: every line of the
+        bill, so a refactor that merges any of the rates is caught."""
         cost = _estimate_cost(
-            SONNET_46,
-            input_tokens=5_000,
-            output_tokens=1_000,
-            cache_creation=1_000,
-            cache_read=2_000,
+            SONNET_46, input_tokens=105, output_tokens=1_000, cache_creation=7_345, cache_read=7_123
         )
-        # base_input = 5000 - 1000 - 2000 = 2000
         expected = (
-            2000 * _S46.input / 1_000_000
-            + 1000 * _S46.output / 1_000_000
-            + 1000 * _S46.cache_write / 1_000_000
-            + 2000 * _S46.cache_read / 1_000_000
-        )
-        assert cost == pytest.approx(expected, rel=1e-9)
-
-    def test_negative_base_input_clamps_to_zero(self):
-        """If reported cache_creation+cache_read exceeds total input
-        (Anthropic API quirk on certain edge cases), base_input
-        clamps at 0 — we never bill negative dollars. Without this
-        guard, a 10K cache_read against 9K input_tokens would
-        produce a negative input charge that subtracts from the
-        bill — under-collecting in a way the dashboard wouldn't
-        catch."""
-        cost = _estimate_cost(
-            SONNET_46,
-            input_tokens=9_000,
-            output_tokens=0,
-            cache_creation=0,
-            cache_read=10_000,  # exceeds input
-        )
-        # max(0, 9000 - 0 - 10000) = 0, so just cache_read at $0.30/M
-        expected = 10_000 * _S46.cache_read / 1_000_000
+            105 * _S46.input
+            + 1_000 * _S46.output
+            + 7_345 * _S46.cache_write
+            + 7_123 * _S46.cache_read
+        ) / 1_000_000
         assert cost == pytest.approx(expected, rel=1e-9)
 
 
@@ -327,11 +292,17 @@ class TestModelPricing:
         """A response naming a dated snapshot bills at its base rate."""
         assert pricing_for("claude-sonnet-5-20260101") is MODEL_PRICING["claude-sonnet-5"]
 
-    def test_dated_suffix_takes_the_longest_known_prefix(self):
+    def test_a_dated_suffix_is_not_taken_for_an_older_model(self):
         """`claude-opus-5` is a prefix of `claude-opus-5-5`, and bills more:
         a dated Opus 5.5 must not be charged as Opus 5."""
         assert pricing_for("claude-opus-5-5-20261001") is MODEL_PRICING["claude-opus-5-5"]
         assert pricing_for("claude-opus-5-20260101") is MODEL_PRICING["claude-opus-5"]
+
+    def test_only_a_date_may_follow_a_known_id(self):
+        """`claude-fable-5-2` is a prefix of a dated Fable 5, which bills
+        more, and Opus 5 one of whatever Opus 5.9 will cost."""
+        assert pricing_for("claude-fable-5-20260601") is UNKNOWN_MODEL_PRICING
+        assert pricing_for("claude-opus-5-9") is UNKNOWN_MODEL_PRICING
 
     def test_unknown_model_bills_at_the_highest_known_rate(self):
         """Fail expensive, not cheap: over-estimating stops the coach at
@@ -341,10 +312,12 @@ class TestModelPricing:
         assert pricing.input >= max(p.input for p in MODEL_PRICING.values())
         assert pricing.output >= max(p.output for p in MODEL_PRICING.values())
 
-    def test_cache_rates_follow_the_standard_multipliers(self):
+    def test_a_cached_read_is_cheaper_than_input_and_a_write_dearer(self):
+        """A read is a tenth of input or less, by model; a rate typed as a
+        share where a price belongs, or the other way round, falls outside."""
         for name, pricing in MODEL_PRICING.items():
             assert pricing.cache_write == pytest.approx(pricing.input * 1.25), name
-            assert pricing.cache_read == pytest.approx(pricing.input * 0.10), name
+            assert 0.02 < pricing.cache_read / pricing.input < 0.101, name
 
 
 class TestCacheSaving:
@@ -364,6 +337,8 @@ class TestCacheSaving:
     def test_each_model_saves_at_its_own_rates(self):
         assert cache_saving_usd("claude-opus-5", 1_000_000, 0) == pytest.approx(4.5)
         assert cache_saving_usd("claude-opus-5-20260101", 1_000_000, 0) == pytest.approx(4.5)
+        # Its successor reads the cache for a twentieth of input, not a tenth.
+        assert cache_saving_usd("claude-opus-5-5", 1_000_000, 0) == pytest.approx(3.8)
 
 
 class TestApplyCacheControl:

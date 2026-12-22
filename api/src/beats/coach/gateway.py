@@ -63,12 +63,13 @@ def _estimate_cost(
 
     Always pass the model from the API response rather than the configured
     one: they diverge whenever an alias resolves elsewhere, and the response
-    is what was charged.
+    is what was charged. The four counts are apart in it: `input_tokens` is
+    the input that was neither read from the cache nor written to it, and
+    all of it is billed as input.
     """
     rates = pricing_for(model)
-    base_input = max(0, input_tokens - cache_creation - cache_read)
     return (
-        base_input * rates.input / 1_000_000
+        input_tokens * rates.input / 1_000_000
         + output_tokens * rates.output / 1_000_000
         + cache_creation * rates.cache_write / 1_000_000
         + cache_read * rates.cache_read / 1_000_000
