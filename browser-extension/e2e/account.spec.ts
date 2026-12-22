@@ -1,0 +1,116 @@
+/**
+ * The connected half against a real API, so that what the unit tests' small
+ * server answers is not taken on trust. Skipped without one: the README says
+ * how to run it.
+ */
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { expect, test } from "./extension.ts";
+
+const API = process.env.LIFEPETE_API_URL ?? "";
+
+// A build whose access to the API is granted at install: the browser's own
+// question about it cannot be answered from here.
+test.use({ build: "dist/e2e" });
+test.skip(!process.env.JWT_SECRET || !API, "needs a running API");
+
+/** The person's own session, in the web app's place. */
+function signIn() {
+	const minted = execFileSync("uv", ["run", "python", "scripts/e2e_session.py"], {
+		cwd: resolve(import.meta.dirname, "../../api"),
+		encoding: "utf8",
+		// The script loads the API's settings, which insist on this one.
+		env: { FORWARDED_ALLOW_IPS: "127.0.0.1", ...process.env },
+	});
+	const { token } = JSON.parse(minted) as { token: string };
+	return async <T>(method: string, path: string): Promise<T> => {
+		const answer = await fetch(`${API}${path}`, {
+			method,
+			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+			body: method === "POST" ? "{}" : undefined,
+		});
+		expect(answer.ok, `${method} ${path}: ${answer.status}`).toBe(true);
+		// A delete answers with nothing.
+		return JSON.parse((await answer.text()) || "null") as T;
+	};
+}
+
+interface Beat {
+	project_id: string;
+	start: string;
+	end: string | null;
+}
+
+test("connects, brings its time in, runs the account's timer, and is let go", async ({
+	extension,
+}) => {
+	const web = signIn();
+	const timer = () =>
+		web<{ isBeating: boolean; project?: { name: string } }>("GET", "/api/timer/status");
+	const name = `Tracked before ${Date.now()}`;
+
+	// Before the account: one session in the browser, and one under the name of
+	// a project the account already has.
+	const popup = await extension.open("popup");
+	await popup.getByLabel("Project name").fill(name);
+	await popup.getByRole("button", { name: "Start" }).click();
+	await popup.getByRole("button", { name: "New project" }).click();
+	await popup.getByLabel("Project name").fill("e2e project");
+	await popup.getByRole("button", { name: "Add" }).click();
+	await popup.getByRole("button", { name: "Start e2e project" }).click();
+	await popup.getByRole("button", { name: "Stop", exact: true }).click();
+	await expect(popup.getByRole("region", { name: "Today" }).getByRole("listitem")).toHaveCount(2);
+
+	const options = await extension.open("options");
+	await options.getByLabel("Pairing code").fill("AAAAAA");
+	await options.getByRole("button", { name: "Connect" }).click();
+	await expect(options.getByRole("alert")).toContainText("wrong or has run out");
+
+	const { code } = await web<{ code: string }>("POST", "/api/device/pair/code");
+	await options.getByLabel("Pairing code").fill(code.toLowerCase());
+	await options.getByRole("button", { name: "Connect" }).click();
+	await expect(options.getByRole("heading", { name: "Connected" })).toBeVisible();
+
+	const row = (text: string) => options.getByRole("listitem").filter({ hasText: text });
+	await expect(row(name)).toContainText("as a new project");
+	await expect(row("e2e project")).toContainText("into your E2E Project");
+	await options.getByRole("button", { name: "Bring it in" }).click();
+	await expect(options.getByRole("heading", { name: /^Bring in/ })).toBeHidden();
+
+	const projects = await web<{ id: string; name: string }[]>("GET", "/api/projects/");
+	expect(projects.filter((p) => p.name.toLowerCase() === "e2e project")).toHaveLength(1);
+	const made = projects.find((p) => p.name === name);
+	const beats = await web<Beat[]>("GET", `/api/beats/?project_id=${made?.id}`);
+	expect(beats).toHaveLength(1);
+	expect(beats[0]?.end).not.toBeNull();
+
+	// The timer is now the account's.
+	const list = popup.getByRole("region", { name: "Projects" });
+	await expect(popup.getByText("Kept in your account")).toBeVisible();
+	await list.getByRole("button", { name: `Start ${name}` }).click();
+	await expect.poll(async () => (await timer()).project?.name).toBe(name);
+	await list.getByRole("button", { name: "Start E2E Project" }).click();
+	await expect.poll(async () => (await timer()).project?.name).toBe("E2E Project");
+	await expect.poll(extension.badge).toBe("0m");
+	await popup.getByRole("button", { name: "Stop", exact: true }).click();
+	await expect.poll(async () => (await timer()).isBeating).toBe(false);
+	await expect(popup.getByRole("region", { name: "Today" })).toContainText(name);
+
+	// One started on another device is there when the popup opens.
+	await web("POST", `/api/projects/${made?.id}/start`);
+	await popup.reload();
+	await expect(popup.getByRole("region", { name: "Timer" })).toContainText(name);
+	await popup.getByRole("button", { name: "Stop", exact: true }).click();
+	await expect.poll(async () => (await timer()).isBeating).toBe(false);
+
+	// Revoked in Settings: the browser says so, and keeps time by itself again.
+	const devices = await web<{ device_id: string; device_name: string }[]>(
+		"GET",
+		"/api/device/registrations",
+	);
+	expect(devices.some((d) => d.device_name.startsWith("Chrome"))).toBe(true);
+	for (const d of devices) await web("DELETE", `/api/device/registrations/${d.device_id}`);
+	await popup.reload();
+	await expect(popup.getByRole("alert")).toContainText("disconnected");
+	await expect(popup.getByText("Kept in this browser")).toBeVisible();
+});
