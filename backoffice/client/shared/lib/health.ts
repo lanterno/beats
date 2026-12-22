@@ -9,12 +9,15 @@ import { useQuery } from "@tanstack/react-query";
 import { get } from "@/shared/api/client";
 import type { HealthReport } from "@/shared/api/schema";
 
-/** The live figures, read again each minute; Today and Capacity share the read. */
+/** Read again each minute, and as the page comes back to the front. */
+export const LIVE = { refetchInterval: 60_000, refetchOnWindowFocus: true } as const;
+
+/** The live figures; Today and Capacity share the read. */
 export function useHealth() {
 	return useQuery({
 		queryKey: ["health"],
 		queryFn: () => get<HealthReport>("/api/operator/health"),
-		refetchInterval: 60_000,
+		...LIVE,
 	});
 }
 

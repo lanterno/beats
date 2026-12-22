@@ -30,6 +30,8 @@ export function plainMessage(error: unknown): string {
 			? "Something went wrong on the server. Try again in a moment."
 			: error.message;
 	}
+	if (error instanceof DOMException && error.name === "TimeoutError")
+		return "The server took too long to answer. Try again in a moment.";
 	// fetch rejects when nothing answered, which is also what a lapsed IAP
 	// session looks like: its redirect to Google is refused as cross-origin.
 	return "Couldn't reach the server. Check your connection, then reload the page in case your sign-in has lapsed.";

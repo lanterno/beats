@@ -11,7 +11,14 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { get } from "@/shared/api/client";
 import type { QueueRow } from "@/shared/api/schema";
-import { type Bucket, bucketOf, dueLabel, KINDS, queueHeadline, waiting } from "@/shared/lib/queue";
+import {
+	type Bucket,
+	bucketOf,
+	dueLabel,
+	kindOf,
+	queueHeadline,
+	waiting,
+} from "@/shared/lib/queue";
 import { buttonClass, Chip, Empty, Failed, Id, Loading, Page, Panel, Prose } from "@/shared/ui";
 
 const FILTERS: Array<{ id: Bucket | "all"; label: string }> = [
@@ -41,7 +48,11 @@ export function Queue() {
 	return (
 		<Page
 			title={queueHeadline(rows, now)}
-			lead="Everything here needs you, and each one has a date and a next step. What only needs watching stays on the page it belongs to."
+			lead={
+				rows.length === 0
+					? "What needs somebody lands here by itself, with a date and a next step."
+					: "Each row has a date and a next step. A job waiting out its window needs nothing; it is here for as long as it can still be stopped."
+			}
 		>
 			<div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
 				<Panel raised>
@@ -72,7 +83,7 @@ export function Queue() {
 					) : (
 						<ul className="px-3 pb-3">
 							{shown.map((row) => {
-								const kind = KINDS[row.kind];
+								const kind = kindOf(row, now);
 								const on = selected !== null && keyOf(row) === keyOf(selected);
 								return (
 									<li key={keyOf(row)}>
@@ -97,17 +108,17 @@ export function Queue() {
 					)}
 				</Panel>
 				{selected ? (
-					<Panel title={KINDS[selected.kind].title(selected)}>
+					<Panel title={kindOf(selected, now).title(selected)}>
 						<div className="flex flex-col gap-3 px-6 pb-5">
-							<Prose>{KINDS[selected.kind].why}</Prose>
+							<Prose>{kindOf(selected, now).why}</Prose>
 							<p className="text-[14px]">
 								<span className="text-ink-muted">Subject </span>
 								<Id>{selected.subject_id}</Id>
 							</p>
-							<Link to={KINDS[selected.kind].to(selected)} className={buttonClass("primary")}>
-								{KINDS[selected.kind].next}
+							<Link to={kindOf(selected, now).to(selected)} className={buttonClass("primary")}>
+								{kindOf(selected, now).next}
 							</Link>
-							<Link to={`/runbooks/${KINDS[selected.kind].runbook}`} className="link text-[14px]">
+							<Link to={`/runbooks/${kindOf(selected, now).runbook}`} className="link text-[14px]">
 								Read the runbook
 							</Link>
 							<p className="text-[13px] text-ink-muted">

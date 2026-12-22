@@ -163,15 +163,20 @@ export function Releases() {
 						</Chip>,
 						b.live ? (
 							<Chip key="l">Live</Chip>
-						) : isBad(b) ? (
-							<Link key="r" to="/runbooks/bad-release" className="link">
-								What to do
-							</Link>
-						) : b.log_url ? (
-							<a key="g" href={b.log_url} className="link">
-								Log
-							</a>
-						) : null,
+						) : (
+							<span key="more" className="flex gap-3 whitespace-nowrap">
+								{isBad(b) ? (
+									<Link to="/runbooks/build-failed" className="link">
+										What to do
+									</Link>
+								) : null}
+								{b.log_url ? (
+									<a href={b.log_url} className="link">
+										Log
+									</a>
+								) : null}
+							</span>
+						),
 					])}
 					empty={
 						<Empty title="No builds to show.">Cloud Build answers only on Google Cloud.</Empty>

@@ -19,6 +19,11 @@ describe("plainMessage", () => {
 		expect(plainMessage(error)).not.toContain("Request failed");
 	});
 
+	it("tells a read that took too long from a sign-in that lapsed", () => {
+		const late = new DOMException("signal timed out", "TimeoutError");
+		expect(plainMessage(late)).toBe("The server took too long to answer. Try again in a moment.");
+	});
+
 	it("never shows a raw exception when nothing answered", () => {
 		expect(plainMessage(new TypeError("Failed to fetch"))).not.toContain("Failed to fetch");
 	});

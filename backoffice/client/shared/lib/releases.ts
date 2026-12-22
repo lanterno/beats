@@ -1,7 +1,7 @@
 /**
  * The Releases page's words, apart from it so they can be tested. A web app
  * on another commit than the API is normal — they ship separately — and is
- * said as a fact, not a problem.
+ * said as a fact, not a problem, unless a build failed or was held on the way.
  */
 
 import type { DeployStateReport, HeldBuild, ReleaseRow, ReleasesReport } from "@/shared/api/schema";
@@ -55,15 +55,26 @@ export function rerunAdvice(rerun: HeldBuild | null | undefined, frozen: boolean
 		: `The freeze held back ${what}, and nothing has shipped it since. Re-run its build to deploy it.`;
 }
 
+/** Why the API is behind, when that is not how it should be. */
+function heldUp({ builds, rerun }: ReleasesReport): string | null {
+	if (builds[0] && isBad(builds[0])) return "The API's newest build failed.";
+	return rerun ? "The deploy freeze held back a build of the API." : null;
+}
+
 /** The page's first sentence: what each half is running. */
 export function releasesHeadline(report: ReleasesReport): string {
 	const api = report.api_commit
 		? `The API serves ${short(report.api_commit)}`
 		: "The API's commit is unknown";
-	if (!report.web_commit) return `${api}; the web app's is unknown.`;
+	const why = heldUp(report);
+	const said = (sentence: string, otherwise = "") => [sentence, why ?? otherwise].join(" ").trim();
+	if (!report.web_commit) return said(`${api}; the web app's is unknown.`);
 	if (report.web_commit === report.api_commit)
-		return `${api}, and the web app is on the same commit.`;
-	return `${api}; the web app is at ${short(report.web_commit)}. They ship separately, so that is normal.`;
+		return said(`${api}, and the web app is on the same commit.`);
+	return said(
+		`${api}; the web app is at ${short(report.web_commit)}.`,
+		"They ship separately, so that is normal.",
+	);
 }
 
 const SOURCES: Record<string, string> = {

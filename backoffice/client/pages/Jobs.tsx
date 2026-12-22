@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { get } from "@/shared/api/client";
 import { minuteOf } from "@/shared/lib/format";
+import { isLate } from "@/shared/lib/queue";
 import {
 	buttonClass,
 	Chip,
@@ -83,24 +84,32 @@ function Tries({ row }: { row: Row }) {
 	);
 }
 
-/** The sentence at the top: what, if anything, this page is asking for. */
-export function jobsHeadline(rows: Row[]): string {
-	const failed = inState(rows, "failed").length;
-	const waiting = inState(rows, "queued").length;
-	if (failed > 0 && waiting > 0) {
-		return `${failed === 1 ? "One job has" : `${failed} jobs have`} failed and ${
-			failed === 1 ? "needs" : "need"
-		} you. ${waiting === 1 ? "One is" : `${waiting} are`} waiting out a window.`;
-	}
-	if (failed > 0) {
-		return `${failed === 1 ? "One job has" : `${failed} jobs have`} failed and ${
-			failed === 1 ? "needs" : "need"
-		} you.`;
-	}
-	if (waiting > 0) {
-		return `${waiting === 1 ? "One job is" : `${waiting} jobs are`} waiting out a window.`;
-	}
-	return "Nothing is waiting, and nothing has failed.";
+/** The sentence at the top: what, if anything, this page is asking for. A
+ * failure that was dealt with since asks for nothing (`needs_somebody`, which
+ * the work queue goes by too). A queued job past its time asks as loudly, and
+ * so does one whose run died, which is "running" and also marked. */
+export function jobsHeadline(rows: Row[], now: Date): string {
+	const failures = inState(rows, "failed");
+	const failed = failures.filter((row) => row.needs_somebody !== false).length;
+	const queued = inState(rows, "queued");
+	const past = queued.filter((row) => isLate(text(row.run_after), now)).length;
+	const waiting = queued.length - past;
+	const died = inState(rows, "running").filter((row) => row.needs_somebody === true).length;
+	const late = past + died;
+	const said: string[] = [];
+	const job = (n: number, one: string, more: string) =>
+		said.push(
+			n === 1
+				? `One ${said.length ? "" : "job "}${one}.`
+				: `${n} ${said.length ? "" : "jobs "}${more}.`,
+		);
+	if (failed > 0) job(failed, "has failed and needs you", "have failed and need you");
+	if (late > 0) job(late, "is past its time and not done", "are past their time and not done");
+	if (waiting > 0) job(waiting, "is waiting out a window", "are waiting out a window");
+	if (said.length > 0) return said.join(" ");
+	return failures.length > 0
+		? "Nothing is waiting, and what failed has been dealt with."
+		: "Nothing is waiting, and nothing has failed.";
 }
 
 export function Jobs() {
@@ -116,7 +125,7 @@ export function Jobs() {
 	const rows = inState(jobs.data, state);
 	return (
 		<Page
-			title={jobsHeadline(jobs.data)}
+			title={jobsHeadline(jobs.data, new Date())}
 			lead="Anything that cannot be undone waits here before it runs, so a mistake can still be caught. The rules are checked again when it runs, not only when it was queued. Times are UTC."
 		>
 			<Panel raised>
@@ -194,10 +203,9 @@ export function Jobs() {
 						while it waited is refused then.
 					</li>
 					<li>
-						A job that throws goes back in the queue and is tried again on the next tick. After
-						three attempts it is <strong>failed</strong> and stops there, logged at{" "}
-						<code>ERROR</code>, which pages the owner. Nothing re-runs it: queue the command again
-						once you know why it failed.
+						A job that throws is tried again at once, three times in the same run. Then it is{" "}
+						<strong>failed</strong> and stops there, logged at <code>ERROR</code>, which pages the
+						owner. Nothing re-runs it: queue the command again once you know why it failed.
 					</li>
 				</ul>
 			</Panel>

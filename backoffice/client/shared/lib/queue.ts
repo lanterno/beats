@@ -7,10 +7,23 @@
 
 import type { QueueRow } from "@/shared/api/schema";
 import { CONTROLS, type ControlName } from "@/shared/commands";
+import { minuteOf } from "./format";
 
 export type Bucket = "overdue" | "today" | "later";
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/** How long past its time a job may be and still simply be next: the runner
+ * takes what is due every 15 minutes (terraform/operator.tf). */
+const TICKS = 30 * 60 * 1000;
+
+/** Whether a job's time came and nothing carried it out: the runner stopped,
+ * or its run died. In its window a job needs nothing; this one does. */
+export function isLate(runAfter: string, now: Date): boolean {
+	return Date.parse(runAfter) + TICKS < now.getTime();
+}
+
+type Dated = Pick<QueueRow, "since" | "due"> & Partial<Pick<QueueRow, "kind">>;
 
 /**
  * A row with no stored date (an ownerless organisation, a coach cap in reach)
@@ -18,16 +31,16 @@ const DAY = 24 * 60 * 60 * 1000;
  * how long it has been true. A dated row is overdue once its due instant has
  * passed, today if it falls before the next UTC midnight, and later after.
  */
-export function bucketOf(row: Pick<QueueRow, "since" | "due">, now: Date): Bucket {
+export function bucketOf(row: Dated, now: Date): Bucket {
 	if (!row.since) return "today";
 	const due = Date.parse(row.due);
-	if (due < now.getTime()) return "overdue";
+	if (row.kind === "job_queued" ? isLate(row.due, now) : due < now.getTime()) return "overdue";
 	const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
 	return due < midnight ? "today" : "later";
 }
 
 /** "Overdue 3 d", "Overdue 2 h", "Today", "5 days left". */
-export function dueLabel(row: Pick<QueueRow, "since" | "due">, now: Date): string {
+export function dueLabel(row: Dated, now: Date): string {
 	const bucket = bucketOf(row, now);
 	if (bucket === "today") return "Today";
 	const gap = Math.abs(Date.parse(row.due) - now.getTime());
@@ -92,7 +105,7 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		why: "It runs when its window ends. Until then it can still be cancelled, which is the reason the window exists.",
 		next: "Open the job queue",
 		to: () => "/jobs",
-		runbook: "job-failed",
+		runbook: "job-waiting",
 	},
 	approvals_superseded: {
 		title: (row) =>
@@ -148,15 +161,15 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		runbook: "erasure-request",
 	},
 	account_near_coach_cap: {
-		title: (row) => `Account ${short(row.subject_id)} is at 80% of its coach cap`,
+		title: (row) => `Account ${short(row.subject_id)} has used 80% or more of its coach cap`,
 		label: "Cost",
-		why: "The coach stops for them when they reach it, until the month turns. Decide whether that is what you want.",
+		why: "The coach stops for them once it is spent, until the month turns. The account's page says how much is left. Decide whether that is what you want.",
 		next: "Open the account",
 		to: (row) => `/accounts/${row.subject_id}`,
 		runbook: "coach-cap",
 	},
 	database_near_storage_limit: {
-		title: () => "The database has used 80% of its storage limit",
+		title: () => "The database has used 80% or more of its storage limit",
 		label: "Capacity",
 		why: "Atlas counts the documents uncompressed with their indexes against the cluster's limit, and does not say what a free cluster does once it is past it. Move to a larger tier before then.",
 		next: "Open capacity and cost",
@@ -164,6 +177,33 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		runbook: "database-limit",
 	},
 };
+
+/** A queued job past its time, which is another story than one in its window. */
+const LATE: Pick<Kind, "title" | "why" | "runbook"> = {
+	title: (row) =>
+		`Job ${short(row.subject_id)} was to run at ${minuteOf(row.due)} UTC and is not done`,
+	why: "Its window is over, and the job runner takes what is due every 15 minutes. So the runner has stopped, or its run of this job died: look at the runs of beats-operator-jobs in Cloud Run. Nothing else that waits will run either while it has stopped.",
+	runbook: "job-late",
+};
+
+/** What a row says, by its kind and, for a job, by the time. */
+export function kindOf(row: QueueRow, now: Date): Kind {
+	const kind = KINDS[row.kind];
+	return row.kind === "job_queued" && isLate(row.due, now) ? { ...kind, ...LATE } : kind;
+}
+
+/** The rows that need somebody: all but a job in its window, which is there
+ * so that it can still be stopped. */
+export const needing = (rows: readonly QueueRow[], now: Date): QueueRow[] =>
+	rows.filter((row) => row.kind !== "job_queued" || isLate(row.due, now));
+
+/** The jobs in their window. */
+export const waitingOut = (rows: readonly QueueRow[], now: Date): QueueRow[] =>
+	rows.filter((row) => row.kind === "job_queued" && !isLate(row.due, now));
+
+/** The jobs on the queue, for the badge of the page that lists them. */
+export const jobsOn = (rows: readonly QueueRow[]): number =>
+	rows.filter((row) => row.kind === "job_queued" || row.kind === "job_failed").length;
 
 /** How many things are waiting: one a row, as the queue lists them. The
  * sidebar's badge counts this, so it says what the page will show. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KINDS } from "./lib/queue";
+import { KINDS, kindOf } from "./lib/queue";
 import { isStale, RUNBOOKS, runbook } from "./runbooks";
 
 describe("isStale", () => {
@@ -20,6 +20,14 @@ describe("the runbooks", () => {
 		for (const kind of Object.values(KINDS)) {
 			expect(runbook(kind.runbook), kind.runbook).toBeDefined();
 		}
+	});
+
+	it("tells a job that waits from one past its time", () => {
+		const at = "2026-12-22T12:00:00Z";
+		const row = { kind: "job_queued", subject_id: "1", since: at, due: at, count: 1 } as const;
+		const read = (now: string) => runbook(kindOf(row, new Date(now)).runbook)?.title;
+		expect(read("2026-12-22T11:00:00Z")).toBe("A job is waiting out its window");
+		expect(read("2026-12-22T13:00:00Z")).toBe("A job is past its time");
 	});
 
 	it("has no two with the same id", () => {

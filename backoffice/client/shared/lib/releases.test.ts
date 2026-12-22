@@ -33,6 +33,27 @@ describe("releasesHeadline", () => {
 		expect(releasesHeadline(report({ web_commit: B }))).toContain("that is normal");
 	});
 
+	it("does not call it normal when a build failed or was held on the way", () => {
+		const row = {
+			sha: B,
+			status: "FAILURE",
+			subject: null,
+			created_at: null,
+			finished_at: null,
+			log_url: null,
+			live: false,
+			held: false,
+		};
+		const behind = "The API serves aaaaaaa; the web app is at bbbbbbb.";
+		expect(releasesHeadline(report({ web_commit: B, builds: [row] }))).toBe(
+			`${behind} The API's newest build failed.`,
+		);
+		const rerun = { sha: B, subject: null, created_at: null, log_url: null };
+		expect(
+			releasesHeadline(report({ web_commit: B, builds: [{ ...row, held: true }], rerun })),
+		).toBe(`${behind} The deploy freeze held back a build of the API.`);
+	});
+
 	it("says unknown for what no source gave", () => {
 		expect(releasesHeadline(report({ api_commit: null, web_commit: null }))).toBe(
 			"The API's commit is unknown; the web app's is unknown.",

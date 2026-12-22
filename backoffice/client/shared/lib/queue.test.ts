@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueueRow } from "@/shared/api/schema";
-import { bucketOf, dueLabel, KINDS, queueHeadline } from "./queue";
+import { bucketOf, dueLabel, KINDS, kindOf, needing, queueHeadline, waitingOut } from "./queue";
 
 const NOW = new Date("2026-11-14T12:00:00Z");
 const at = (iso: string) => ({ since: "2026-11-01T00:00:00Z", due: iso });
@@ -57,6 +57,36 @@ describe("queueHeadline", () => {
 	it("falls back to figures past the words it has", () => {
 		const many = Array.from({ length: 5 }, () => row("2026-11-20T00:00:00Z"));
 		expect(queueHeadline(many, NOW)).toBe("5 things are waiting.");
+	});
+});
+
+describe("a job's row", () => {
+	const job = (due: string): QueueRow => ({
+		kind: "job_queued",
+		subject_id: "507f1f77bcf86cd799439011",
+		since: due,
+		due,
+		count: 1,
+	});
+
+	// The runner takes what is due every 15 minutes.
+	it("is in its window until two ticks past its time, and then needs somebody", () => {
+		const next = job("2026-11-14T11:31:00Z");
+		expect(kindOf(next, NOW).title(next)).toBe("Job 439011 is waiting out its window");
+		expect([bucketOf(next, NOW), needing([next], NOW), waitingOut([next], NOW)]).toEqual([
+			"today",
+			[],
+			[next],
+		]);
+		const late = job("2026-11-14T11:29:00Z");
+		expect(kindOf(late, NOW).title(late)).toBe(
+			"Job 439011 was to run at 2026-11-14 11:29 UTC and is not done",
+		);
+		expect([bucketOf(late, NOW), needing([late], NOW), waitingOut([late], NOW)]).toEqual([
+			"overdue",
+			[late],
+			[],
+		]);
 	});
 });
 

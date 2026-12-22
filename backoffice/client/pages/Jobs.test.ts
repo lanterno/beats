@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { inState, jobsHeadline } from "./Jobs";
+import { jobsHeadline as headline, inState } from "./Jobs";
 
-const job = (state: string) => ({ state });
+const NOW = new Date("2026-12-22T12:00:00Z");
+const job = (state: string, over = {}) => ({ state, run_after: "2026-12-28T12:00:00Z", ...over });
+const jobsHeadline = (rows: Array<Record<string, unknown>>) => headline(rows, NOW);
 
 describe("inState", () => {
 	it("keeps everything for all", () => {
@@ -43,8 +45,30 @@ describe("jobsHeadline", () => {
 		expect(jobsHeadline([job("queued"), job("queued")])).toBe("2 jobs are waiting out a window.");
 	});
 
-	// A running job is neither: it is not waiting, and it has not failed.
-	it("counts a running job as neither", () => {
-		expect(jobsHeadline([job("running")])).toBe("Nothing is waiting, and nothing has failed.");
+	it("lets a failure rest that was dealt with since", () => {
+		const settled = job("failed", { needs_somebody: false });
+		expect(jobsHeadline([settled])).toBe(
+			"Nothing is waiting, and what failed has been dealt with.",
+		);
+		expect(jobsHeadline([settled, job("failed", { needs_somebody: true })])).toBe(
+			"One job has failed and needs you.",
+		);
+	});
+
+	it("does not call a job past its time waiting", () => {
+		const late = job("queued", { run_after: "2026-12-19T12:00:00Z" });
+		expect(jobsHeadline([late])).toBe("One job is past its time and not done.");
+		expect(jobsHeadline([late, job("queued")])).toBe(
+			"One job is past its time and not done. One is waiting out a window.",
+		);
+	});
+
+	// A running job is neither: it is not waiting, and it has not failed. But for
+	// one whose run died, which the queue sends here as late.
+	it("counts a running job as neither, unless its run died", () => {
+		const running = job("running", { needs_somebody: false });
+		expect(jobsHeadline([running])).toBe("Nothing is waiting, and nothing has failed.");
+		const died = job("running", { needs_somebody: true });
+		expect(jobsHeadline([running, died])).toBe("One job is past its time and not done.");
 	});
 });

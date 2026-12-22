@@ -46,6 +46,29 @@ export const RUNBOOKS: Runbook[] = [
 		],
 	},
 	{
+		id: "job-late",
+		title: "A job is past its time",
+		reviewed_on: "2026-12-22",
+		about:
+			"The job runner takes what is due every 15 minutes. A job more than half an hour past its time means that the runner has stopped, or that its run of this job died.",
+		steps: [
+			"Look at the runs of beats-operator-jobs in Cloud Run. None in the last half hour means that the runner has stopped: its schedule is in Cloud Scheduler, and a release that did not start stops it too. Mend that first, since nothing else that waits runs either.",
+			"If it runs, its run of this job died, and its log says how far it got. The job is taken up again an hour after it was, three times in all. Then it is failed, and you are paged.",
+			"Leave the job's subject alone until then. An erasure or a deletion that has started goes on where it stopped, so the account can't be given back and a second one is refused.",
+		],
+	},
+	{
+		id: "job-waiting",
+		title: "A job is waiting out its window",
+		reviewed_on: "2026-12-22",
+		about:
+			"What can't be undone waits before it runs, seven days for an erasure, so that a mistake can still be caught. Nothing is wrong.",
+		steps: [
+			"If it should happen, do nothing. The job runner takes it within 15 minutes of its time and checks its rules again first.",
+			"If it should not, cancel it on Jobs and windows before then. Cancelling an erasure also lets the person sign in again.",
+		],
+	},
+	{
 		id: "organisation-owner",
 		title: "An organisation lost its owner",
 		reviewed_on: "2026-11-14",
@@ -129,6 +152,18 @@ export const RUNBOOKS: Runbook[] = [
 			"Queue the erasure from the account's page. Queueing suspends the account with wording that names the day the window ends, so an impersonated request can still be stopped by them.",
 			"Before the job runs, look for the account's addresses on Cloudflare's suppression list, on its Email Sending page, and take them off: nobody can find them once the account is gone. PRIVACY.md promises it.",
 			"When the job runs, it closes the request naming the account as erased, which starts the year the request is kept. If there was no account, close it as no_account; if they changed their mind inside the window, cancel the job and close it as withdrawn.",
+		],
+	},
+	{
+		id: "build-failed",
+		title: "The API's newest build failed",
+		reviewed_on: "2026-12-22",
+		about:
+			"It ended before anything was deployed, so what served before still serves. But nothing pushed to main reaches customers either, and the web app ships by itself: it may already ask for what the API doesn't have yet.",
+		steps: [
+			"Open its log from Releases and read the step that failed: the back office's pages, the image, or terraform's apply.",
+			"If the code is at fault, mend it on main: the next push builds again. If it was the cloud, re-run that same build, which deploys the same commit.",
+			"If an apply was killed, it may have left a lock behind. terraform/README.md says how each is broken by hand.",
 		],
 	},
 	{

@@ -45,8 +45,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	return response.json();
 }
 
+/** How long a read may take. Longer than the service takes to start after a
+ * quiet hour (about 30 s), and short enough that a page says what did not
+ * answer rather than that it is still reading. */
+const READ_LIMIT = 45_000;
+
 export function get<T>(path: string): Promise<T> {
-	return request<T>(path);
+	return request<T>(path, { signal: AbortSignal.timeout(READ_LIMIT) });
 }
 
 export function post<T>(path: string, body: unknown): Promise<T> {
