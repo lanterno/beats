@@ -11,7 +11,7 @@ services:
     volumes:
       - mongo_data:/data/db
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     networks:
       - beats-network
     profiles:
@@ -32,7 +32,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: bango
       MONGO_INITDB_DATABASE: beats_test
     ports:
-      - "27018:27017"
+      - "127.0.0.1:27018:27017"
     networks:
       - beats-network
     profiles:
