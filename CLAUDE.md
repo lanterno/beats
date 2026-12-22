@@ -1,6 +1,6 @@
 # Beats — Developer Guide
 
-Personal time-tracking system: Python API + React SPA + Go daemon + Flutter companion + VS Code extension + ESP32 wall clock.
+Personal time-tracking system: Python API + React SPA + Go daemon + Flutter companion + browser extension + VS Code extension + ESP32 wall clock.
 
 ## Repository Layout
 
@@ -13,6 +13,7 @@ backoffice/                   The operator's control plane UI (its own pnpm work
 daemon/                       Go ambient daemon (beatsd) — flow score + auto-timer
 HomebrewFormula/              The beatsd Homebrew formula; this repo is the tap, and a release bumps it
 companion/                    Flutter desktop companion (timer, coach, integrations)
+browser-extension/            Chrome + Firefox extension: a timer that needs no account (its own pnpm workspace)
 integrations/vscode-beats/    VS Code extension (workspace heartbeats + status bar)
 wall-clock/                   ESP32 firmware (Arduino/C++)
 terraform/                    GCP infrastructure
@@ -90,6 +91,10 @@ cd daemon && go run ./cmd/beatsd run        # Foreground run (after `beatsd pair
 cd companion && flutter test                # Widget + unit tests
 cd companion && flutter run -d macos --dart-define-from-file=config/local.json  # Desktop dev run, against the local API
 
+# Browser extension (docs/browser-extension.md)
+cd browser-extension && pnpm dev    # Rebuilds dist/chrome on change; load it unpacked
+cd browser-extension && pnpm e2e    # The built extension in Chromium (pnpm build first)
+
 # VS Code extension
 cd integrations/vscode-beats && npm test    # tsc + node --test
 ```
@@ -99,7 +104,7 @@ cd integrations/vscode-beats && npm test    # tsc + node --test
 Pre-commit (parallel, fast — runs only on staged files for the relevant surface):
 - `ruff check` + `ruff format --check` (Python)
 - `ty check src/` (Python type check)
-- `biome check client/` (TypeScript lint + format; ui/ and backoffice/ each)
+- `biome check client/` (TypeScript lint + format; ui/, backoffice/ and browser-extension/ each)
 - `gofmt -l` (Go formatting)
 - `flutter analyze` (Dart)
 
@@ -108,6 +113,7 @@ Pre-push (sequential, full test suites):
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
+- `tsc` + `vitest` (browser extension)
 - `npm test` (VS Code extension — biome + tsc + node --test)
 
 Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`](lefthook.yml).
@@ -133,6 +139,10 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 | Daemon staticcheck     | daemon/                       | `go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...` |
 | Companion analyze      | companion/                    | `flutter analyze`                |
 | Companion test         | companion/                    | `flutter test`                   |
+| Browser extension lint | browser-extension/          | `pnpm lint`                      |
+| Browser extension typecheck | browser-extension/     | `pnpm typecheck`                 |
+| Browser extension test | browser-extension/           | `pnpm test`                      |
+| Browser extension zips | browser-extension/           | `pnpm package`                   |
 | VS Code extension lint | integrations/vscode-beats/    | `npm run lint`                   |
 | VS Code extension test | integrations/vscode-beats/    | `npm test`                       |
 
@@ -203,7 +213,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   `--check` fails CI and pre-push when it is stale.
 - **The product name** is structural the same way: `shared/brand.json` holds the name
   people see (LifePete), and `scripts/gen_brand.py` stamps it into the SPA's
-  `shared/config/brand.ts`, the API's `beats/brand.py`, the companion's `lib/brand.dart`
+  `shared/config/brand.ts`, the browser extension's `src/brand.ts`, the API's
+  `beats/brand.py`, the companion's `lib/brand.dart`
   and the companion's native manifests and runners. Code reads those constants, never a
   literal. The AI assistant's name (Pete, what people call the coach) is a second value
   in the same file, stamped as `ASSISTANT_NAME` (`assistantName` in Dart) into the three
@@ -218,7 +229,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 - **The logo**, the day ring, is drawn by hand in `shared/brand/` (the tile, a full-bleed
   copy for launchers that cut their own shape, a tileless 32-grid favicon with its own
   light and dark colours, and the macOS icon on Apple's 1024 grid). `scripts/gen_icons.py`
-  copies and rasterizes them into `ui/public/` and every companion target: the macOS and
+  copies and rasterizes them into `ui/public/`, `browser-extension/public/icons/` and every
+  companion target: the macOS and
   iOS AppIcon sets, Android's mipmaps, the Windows `.ico` and the Flutter web shell. It
   needs `rsvg-convert` and has no `--check`, so run it after editing an SVG and commit what
   it wrote. Android's adaptive icon is drawn again by hand as vector drawables
@@ -226,6 +238,13 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   draws the tile beside the name (`shared/ui/brand-mark.tsx`, and in the companion's
   `screens/shell.dart`), and two places draw the ring in a project's colour: the
   running-timer favicon (`useFavicon.ts`) and the menu bar icon (`tray_icon.dart`).
+- **Browser extension tests** are in `browser-extension/src/**/*.test.ts` (Vitest, node env,
+  Europe/Berlin): days and weeks, the local timer, bringing its history into an account, and
+  `keeper.test.ts`, which runs the background whole with a storage in memory and a small
+  scripted server. `e2e/` loads the built extension into Chromium: `local.spec.ts` needs
+  nothing else and runs in CI, and `account.spec.ts` pairs with a real API and skips itself
+  without one (browser-extension/README.md has the command). Firefox is linted
+  (`pnpm lint:firefox`) but has no end-to-end test: Playwright cannot load an extension into it.
 - **VS Code extension tests** are in `integrations/vscode-beats/src/*.test.ts` (`node --test`, no framework). The pure helpers (`buildInsightsUrl`, `formatStatusBar`) have cross-language parity assertions matching the daemon and companion equivalents.
 
 ### What to test, and what not to

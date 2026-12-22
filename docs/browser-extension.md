@@ -1,0 +1,91 @@
+# The browser extension
+
+> A timer in the toolbar of Chrome and Firefox for somebody who has never heard of
+> LifePete. It works from the first click, with no account. Whoever wants their time on
+> another device connects one, and brings in what they have tracked so far.
+
+It is a product of its own and a way to meet the bigger one (decided 2026-12-22: apps people
+find in a store, where signing in is optional and the timer works regardless). That order
+settles most of what follows: the timer comes first, the account is offered and never pressed.
+
+The code is in `browser-extension/`; its [README](../browser-extension/README.md) says how to
+build, test and publish it.
+
+---
+
+## Decisions
+
+1. **One place keeps the time, and it is never both.** With no account it is the browser's
+   storage (`src/tracker/local.ts`). Once one is connected it is the account, as it is for the
+   companion, and the popup is a window onto it. Nothing is merged between the two in the
+   background, so there is no conflict to explain. The browser's own sessions stay where they
+   are, out of sight, and are back if the account is disconnected or revokes the browser.
+
+2. **A session belongs to the local day it started on, and the week starts on Monday**, with or
+   without an account, so connecting one moves no figure. Local colours are the web app's ten.
+
+3. **Installing asks for nothing.** `storage` and `alarms` show no warning. The API's address is
+   an *optional* host permission, asked for when somebody presses Connect. A permission added to
+   the required list later would turn the extension off in every browser until its owner accepts
+   it, so a feature that wants one asks for it when it is used.
+
+4. **It connects with a pairing code**, the one the daemon and the companion use
+   (`/api/device/pair/exchange`). The API needed no change: a device token already reaches the
+   timer, the projects and the sessions and nothing that is money or an organisation's, takes a
+   fresh sign-in to make, and can be revoked in Settings. It also means no password or passkey is
+   ever typed into an extension.
+
+5. **Connecting happens in a tab, not in the popup.** A popup closes when its person goes to fetch
+   the code, and in some browsers when the permission question appears.
+
+6. **A running timer is stopped before connecting**, by its person. Carried along, it could meet
+   one already running in the account; left behind, it would run unseen until the browser was
+   disconnected.
+
+7. **What was tracked before is brought in only when asked, and said first.** The settings page
+   lists each project with its sessions and where they would go: into the account's project of the
+   same name, or a new one. **Never into an organisation's project**, whatever it is called: an
+   employer reads the hours on those (docs/organisations.md), and a shared name is not consent.
+
+8. **Bringing it in can stop anywhere and go on.** Sessions go one at a time through
+   `POST /api/beats/` under the session's own id as `X-Client-Id`, and each is forgotten here only
+   when the account has it. A lost answer is therefore no second session, for the 72 hours the API
+   keeps the id (docs/companion-offline.md, *Limits accepted*). A 429 is waited out at the pace it
+   names. A session the account refuses stays in the browser, and the page says why.
+
+9. **The background is the only writer.** The popup asks and draws: it closes on the first click
+   elsewhere and would take a request in flight with it. Changes run one after another; reading
+   an account does not wait in that line, and an answer a change has overtaken is dropped
+   (`src/tracker/keeper.ts`).
+
+10. **A stop names the timer it stops** (`expected`, as the companion's does), so a popup that has
+    not heard of a timer started on another device cannot end it.
+
+11. **A connected browser asks for the timer every five minutes**, and for everything when the
+    popup opens. Browsers stay open all day, and each open one would otherwise be a constant
+    caller.
+
+12. **No analytics, not even an install ping.** PRIVACY.md promises none, and the stores count
+    installs. The typefaces are in the package because fetching them would tell Google of every
+    popup opened.
+
+13. **It follows the system's light or dark**, as the afternoon and the dusk. The web app lets a
+    person choose the hour; a popup open for three seconds is no place for that setting. The
+    colours are copied from `ui/client/global.css`, as the companion's are.
+
+14. **Only a project has a name to type.** No notes, tags or descriptions, as everywhere else in
+    the product.
+
+15. **The Firefox build says what it sends** in `data_collection_permissions`: nothing required,
+    two kinds optional, asked for in the same question as the API's address. That consent is in
+    Firefox from 140, which is why nothing older is supported.
+
+## Limits accepted
+
+- A connected browser does not track offline: a start or a stop without a network fails and says
+  so. The companion's queue is the model if that turns out to matter.
+- Self-hosting takes a build of one's own, since the address is in the manifest. Letting anybody
+  type one would mean asking for access to every site.
+- Deleting a session has no undo; it asks first.
+- Disconnecting forgets the token here and does not revoke it, which a device token may not do.
+  The page says where to.

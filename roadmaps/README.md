@@ -14,6 +14,7 @@ built, and why.
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
 | [marketing.md](marketing.md) | Marketing lifepete.com (#280): the channels in order of cost and readiness, measured inside PRIVACY.md's promises |
+| [store-apps.md](store-apps.md) | Apps people find in a store and use with no account: publishing the browser extension, what comes after it and what each waits on |
 | [mcp.md](mcp.md) | The MCP server's version 2: a review of the first cut, the features worth adding (inline views), the two listings the owner has to publish, the owner's decisions of 2026-12-15 and the security each needs. The first cut, the timer on the person's word, the notes assistants leave, the changes the person approves, connecting by signing in and the billing reads are built ([docs/mcp.md](../docs/mcp.md)) |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
 | [legal/](legal/) | Interim legal documents, usable now and not yet reviewed by counsel: for #352 a processing agreement, a works-council sheet and a DPIA template; and the terms of service, which the product does not show yet |

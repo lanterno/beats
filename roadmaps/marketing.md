@@ -56,7 +56,14 @@ refuses to, and can be read to prove it.
 4. **The stores, when they open.** Google Play after #289 and #290; the Mac app
    after #300, then its Cask (#303). Product Hunt waits for these: a launch
    there with "build it yourself" installers wastes the one launch it allows.
-5. **Writing, from what is already written.** `docs/` already explains, at
+5. **The browsers' stores.** A timer for Chrome and Firefox that needs no
+   account ([docs/browser-extension.md](../docs/browser-extension.md)) is built
+   and in neither store. It reaches people who search a store for "time
+   tracker" and have never heard of the product, and it asks for an account
+   only once they want their time elsewhere. Unlike the VS Code extension it
+   needs no daemon. Publishing it, and the apps after it, are in
+   [store-apps.md](store-apps.md).
+6. **Writing, from what is already written.** `docs/` already explains, at
    length and with sources, things people search for: how a flow score can be
    computed without reading the screen, what Spain's and Germany's working-time
    rules require, why a working-time record is not monitoring. Each is an
@@ -65,7 +72,7 @@ refuses to, and can be read to prove it.
    Firebase Hosting is the build's to settle, and static pages are the
    likelier fit, since an article has to be readable without the app's
    JavaScript.
-6. **Employers, last.** Works councils, DACH and Spanish SMEs, through the
+7. **Employers, last.** Works councils, DACH and Spanish SMEs, through the
    works-council sheet and the DPIA template. None of it may reach a customer
    before counsel signs the drafts off (#352), and per-seat collection does not
    exist (#345), so this waits until the beta's end is decided.
@@ -83,8 +90,8 @@ out. What can be counted:
   during a launch week).
 - **Sign-ups:** the back office counts accounts; it reads operational metadata
   and never content (`docs/backoffice.md`).
-- **Installs:** the Play console, the VS Code Marketplace once published, and
-  release download counts.
+- **Installs:** the Play console, the browsers' stores and the VS Code
+  Marketplace once published, and release download counts.
 
 ## A launch day is a load test
 
@@ -103,6 +110,7 @@ visitors after a quiet spell to wait for a cold start. Capacity says how much of
   one day, with the back office open.
 - [ ] When the owner says so: create the Marketplace and Open VSX publisher
   accounts and add the publish step to `release-vscode.yml`.
+- [ ] Publish the browser extension ([store-apps.md](store-apps.md), *Work*).
 - [ ] Articles on lifepete.com: the first page, and the route or static
   pages that carry it.
 - [ ] After #289/#290 and #300: the store listings, then Product Hunt.

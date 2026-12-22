@@ -67,6 +67,7 @@ when you do your best work.
 | **Web app** ([`ui/`](ui/)) | The full experience: projects, contracts, insights, Pete (the coach), settings. Installable as a PWA, with an offline timer. |
 | **Desktop app** ([`companion/`](companion/)) | A native Mac window and menu bar item: the timer, flow, Pete (the coach) and body. Quick start, start the last project, stop and add to the note from any app, on keys you choose; a focus mode; and logging time you forgot. Also builds for iOS and Android. |
 | **Daemon** ([`daemon/`](daemon/)) | `beatsd`, which runs in the background on macOS and Linux to compute the Flow Score, plus a CLI to query it from the terminal. |
+| **Browser extension** ([`browser-extension/`](browser-extension/)) | A timer in the toolbar of Chrome or Firefox that needs no account: time stays in the browser until you connect one. Not in the stores yet. |
 | **VS Code** ([`integrations/vscode-beats/`](integrations/vscode-beats/)) | Tags flow windows with your repo, branch and language, and shows the live flow score in the status bar. |
 | **Wall clock** ([`wall-clock/`](wall-clock/)) | An ESP32 with LEDs and an e-ink display that shows the day's progress on the wall. |
 
@@ -93,6 +94,7 @@ when you do your best work.
 | **UI** | React 19, TypeScript, Vite, TanStack Query, Tailwind CSS v4 |
 | **Daemon** | Go, macOS/Linux signal collection, Flow Score engine |
 | **Companion** | Flutter (macOS, iOS, Android, Linux, Windows) |
+| **Browser extension** | TypeScript, React, Vite (Manifest V3, Chrome and Firefox) |
 | **VS Code extension** | TypeScript |
 | **Wall clock** | ESP32 firmware (Arduino/C++), WS2812B LEDs and an e-ink display |
 | **Infrastructure** | Docker Compose for self-hosting; Cloud Run and Firebase Hosting on Google Cloud (Terraform) |
@@ -138,6 +140,7 @@ ui/                           React SPA (Vite + TypeScript)
 companion/                    Flutter desktop and mobile app
 daemon/                       Go daemon: signal collection + Flow Score
 HomebrewFormula/              Homebrew tap for beatsd (this repo is the tap)
+browser-extension/            Chrome and Firefox extension: a timer that needs no account
 integrations/vscode-beats/    VS Code extension
 wall-clock/                   ESP32 firmware
 shared/                       Data shared across surfaces: app labels, brand name, logo
@@ -156,6 +159,7 @@ cd ui && pnpm test                                # Vitest
 cd ui && pnpm e2e                                 # Playwright (needs the API running)
 cd daemon && go test ./...
 cd companion && flutter analyze && flutter test
+cd browser-extension && pnpm test
 cd integrations/vscode-beats && npm test
 ```
 
