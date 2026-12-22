@@ -320,7 +320,7 @@ What is wrong, why it matters, and what you would do about it.
 
 ### The rest-period warning misses the night across a month's end
 Labels: api, bug
-Where: api/src/beats/domain/employment.py:~811 (the compliance rows; `previous_end` starts at None)
+Where: api/src/beats/domain/employment.py:877 (the compliance rows; `previous_end` starts at None)
 The compliance export judges the eleven hours' rest within the month it is
 asked for, so the first worked day of each month has no previous end to
 measure from. A short rest from the last day of one month into the first
@@ -342,9 +342,26 @@ organisation in one of the three before this. Correct the docstring, decision 30
 legal/dpia-template.md § 3, which list the floors and say what an unknown country gets, and test all
 three. Found 2026-12-22.
 
+### Whether a month that owes no hours stores a balance
+Labels: api, decision
+Where: api/src/beats/domain/employment.py:670 (`_freeze`), api/src/beats/domain/models_organisations.py:367 (`FrozenMonth`)
+Decide whether a month approved under an objective or a 0-hour term stores a balance or none, hold
+the record and the member's own pages to the same answer, and make `FrozenMonth`'s docstring say it.
+Found 2026-12-22.
+
+### The retention purge carries each balance over the cutoff
+Labels: api, decision
+Where: api/src/beats/infrastructure/retention.py:64 (`purge_expired_records`),
+api/src/beats/domain/organisation_record.py:140 (`_member_running`)
+Where a contract began before the cutoff, the purge leaves on the assignment the balance at the
+close of the last day that expires, and the record and an approval count on from there. Decide with
+it what a later change to the contract, or to an adjustment dated before the cutoff, does to that
+figure, and write the rule into decision 16. Test a purge with a contract older than the rows that
+expire. No purge is run for an organisation with such a contract before this. Found 2026-12-22.
+
 ### The compliance file warns at one country's limits
 Labels: api, bug
-Where: api/src/beats/domain/employment.py:843 (`MAX_DAILY_HOURS`, `MIN_REST_HOURS`)
+Where: api/src/beats/domain/employment.py:842 (`MAX_DAILY_HOURS`, `MIN_REST_HOURS`)
 Every organisation is judged at ten hours a day and eleven hours' rest. Take the limits from its
 holiday country and name the rule in each warning: Germany 10 h a day and 11 h rest; Austria 12 h
 a day, 60 h a week and 11 h; Switzerland 45 h a week, the limit for office staff, saying that others
@@ -356,7 +373,7 @@ Needed before a pilot's first month ends. Found 2026-12-22.
 
 ### Say where Germany's plans for recording hours stand
 Labels: docs
-Where: api/src/beats/domain/retention.py:20, api/src/beats/domain/employment.py:847,
+Where: api/src/beats/domain/retention.py:20, api/src/beats/domain/employment.py:846,
 docs/organisations.md (decision 26), roadmaps/legal/works-council-sheet.md (*BAG 1 ABR 22/21*)
 All four cite a draft of June 2026 that is known only through law firms; the cabinet's bill of 18
 November 2026 holds no duty to record. Say instead that Germany plans an electronic duty in this

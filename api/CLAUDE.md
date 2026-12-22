@@ -141,7 +141,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-One hundred test files cover different layers; the full run takes about 40
+One hundred and one test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -170,6 +170,7 @@ suite.
 - **`src/test_organisations_erasure.py`** — an account erased: what an organisation's record keeps under a tombstone, what goes, and whose an address in an invitation or the audit log is.
 - **`src/test_organisations_closing.py`** — closing and deleting an organisation (#347), the retention purge, and the project index's plan.
 - **`src/test_employment.py`** — employment (stages 3–4): managed contracts and the member's refused writes, absence requests end to end, timesheets (submit, approve-and-freeze, the lock on every write path, changes requested, reopen, the running-timer refusal), teams with manager scope, the viewer, the compliance CSV's breaks, the audit read and admin-entered time.
+- **`src/test_employment_close.py`** — the balance an approved month stores, against the member's own timesheet of it, over a year of month ends: weekdays, weekends, a holiday, a day off and half of one, and a payout on the 1st.
 - **`src/test_employment_audit.py`** — the member's own audit read (`/audit/me`): only entries about the caller, no ids, details through `MEMBER_AUDIT_DETAILS`, former members included.
 - **`src/beats/test_models.py`, `test_analytics.py`, `test_intelligence.py`, `test_planning.py`, `test_focus.py`, `test_services.py`, `test_project_service.py`, `test_project_aggregations.py`, `test_health_integrations.py`, `test_dev_integrations.py`** — pure-Python domain tests, one file per domain module under test, over the in-memory fakes in `domain_fakes.py`. `test_services.py` also holds the one timer stop against the real beat repository, for a write that lands while the stop reads the flow windows.
 - **`src/beats/test_contracts.py`** — the work-contract arithmetic on its interesting inputs, balance adjustments among them, plus one round trip through the absence repository.

@@ -525,10 +525,11 @@ what only matters past a handful of people. Decisions 21–30:
     a month once it has ended in the organisation's timezone
     (`org_timesheets`, one per project · member · month, with a history). A
     decider approves — storing `FrozenMonth`: worked, expected, entries,
-    absence days and the balance at the close, **the first stored derived
-    working-time figure** (the weekly digests store their own totals; no
-    balance, ledger, billing or budget figure is stored) — or asks for
-    changes with a comment. Storing it leaves two answers to one question,
+    absence days and the balance at the close of the month's last day, what
+    that day owes included, **the first stored derived working-time
+    figure** (the weekly digests store their own totals; no balance, ledger,
+    billing or budget figure is stored) — or asks for changes with a
+    comment. Storing it leaves two answers to one question,
     the frozen month and the live one, and every reader has to know which it
     wants. That was decided deliberately rather than discovered: an edit
     after approval must not silently move an approved figure, and a stored

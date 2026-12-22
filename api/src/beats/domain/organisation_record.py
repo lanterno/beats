@@ -16,7 +16,7 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from beats.domain.billing import utc_range
-from beats.domain.contracts import balance_terms
+from beats.domain.contracts import Running, round_hours, running_balance
 from beats.domain.exceptions import (
     UnknownHolidayRegion,
 )
@@ -137,14 +137,18 @@ def organisation_zone(organisation: Organisation) -> ZoneInfo:
         return ZoneInfo("UTC")
 
 
-async def member_balance(
+async def _member_running(
     records: OrganisationRecords,
     organisation_id: str,
     assignment: OrgAssignment,
-    today: date,
+    through: date,
     tz: ZoneInfo,
     expired_before: date,
-) -> MemberBalance | None:
+) -> Running | None:
+    """The pass over the member's contract through a day, off the
+    organisation's own reads, with that day's close: what the balance as of
+    a day and the balance at its close are both read from. None where there
+    is no balance to show."""
     contract = assignment.contract
     if contract is None or assignment.project_id is None or assignment.balance_withheld:
         return None
@@ -171,19 +175,41 @@ async def member_balance(
     absences = [
         a
         for _, a in await records.absences_between(
-            organisation_id, [assignment.project_id], start, today, user_id=assignment.user_id
+            organisation_id, [assignment.project_id], start, through, user_id=assignment.user_id
         )
     ]
     adjustments = await records.adjustments_of_member(
-        assignment.project_id, assignment.user_id, start, today
+        assignment.project_id, assignment.user_id, start, through
     )
     try:
-        holidays = set(contract_holidays(contract, start, today))
+        holidays = set(contract_holidays(contract, start, through))
     except UnknownHolidayRegion:
         return None
-    terms = balance_terms(
-        contract, absences, holidays, worked_by_local_day(beats, tz), adjustments, today
+    return running_balance(
+        contract,
+        absences,
+        holidays,
+        worked_by_local_day(beats, tz),
+        adjustments,
+        through,
+        closes_on=[through],
     )
+
+
+async def member_balance(
+    records: OrganisationRecords,
+    organisation_id: str,
+    assignment: OrgAssignment,
+    today: date,
+    tz: ZoneInfo,
+    expired_before: date,
+) -> MemberBalance | None:
+    """The balance as of today, a day that is not over: its hours count and
+    what it owes does not yet. For a day that is over, `member_close`."""
+    running = await _member_running(records, organisation_id, assignment, today, tz, expired_before)
+    if running is None:
+        return None
+    terms = running.terms
     return MemberBalance(
         as_of=today,
         balance=round(terms.balance, 2),
@@ -192,6 +218,20 @@ async def member_balance(
         expected_through=round(terms.expected_through, 2),
         adjusted=round(terms.adjusted, 2),
     )
+
+
+async def member_close(
+    records: OrganisationRecords,
+    organisation_id: str,
+    assignment: OrgAssignment,
+    day: date,
+    tz: ZoneInfo,
+    expired_before: date,
+) -> float | None:
+    """The balance at the end of `day`, what the day owes included. Approving
+    a month stores its last day's."""
+    running = await _member_running(records, organisation_id, assignment, day, tz, expired_before)
+    return round_hours(running.closes[day]) if running is not None else None
 
 
 async def assemble_record(

@@ -470,7 +470,9 @@ class TestTimesheets:
         assert frozen["entries"] == 2
         # FULL_TIME expects 8 h per weekday of March 2026 (22 weekdays).
         assert frozen["expected"] == 176.0
-        assert frozen["balance_end"] is not None
+        # The close of 31 March, that Tuesday's hours owed too: 62 weekdays
+        # since 5 January, against the opening 2 h and the 2 h worked.
+        assert frozen["balance_end"] == 2.0 + 2.0 - 62 * 8
 
         # Every write dated inside the month is now refused, everywhere.
         for resp in (

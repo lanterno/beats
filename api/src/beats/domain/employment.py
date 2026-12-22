@@ -72,7 +72,7 @@ from beats.domain.models import (
     TimesheetEvent,
     TimesheetStatus,
 )
-from beats.domain.organisation_record import assemble_record, member_balance
+from beats.domain.organisation_record import assemble_record, member_close
 from beats.domain.organisations import Member, OrganisationService
 from beats.domain.ports import ContractAdjustments
 from beats.domain.retention import effective_retention_years, retention_cutoff
@@ -717,10 +717,9 @@ class EmploymentService(OrganisationService):
                         member.organisation.holiday_country,
                     ),
                 )
-                balance = await member_balance(
+                balance_end = await member_close(
                     self.records, organisation_id, assignment, last, tz, expired_before
                 )
-                balance_end = balance.balance if balance else None
         return FrozenMonth(
             worked=worked,
             expected=expected,
