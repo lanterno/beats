@@ -10,6 +10,7 @@ import pytest
 
 from api_helpers import (
     _create_project,
+    answer_look_ups,
 )
 
 
@@ -792,6 +793,10 @@ class TestWebhooksAPI:
         _pending_dispatches.clear()
         return
 
+    @pytest.fixture(autouse=True)
+    def look_ups(self, monkeypatch):
+        return answer_look_ups(monkeypatch)
+
     # ── CRUD ──────────────────────────────────────────────────────────
 
     def test_list_webhooks_empty_initially(self, client, auth_headers):
@@ -843,6 +848,69 @@ class TestWebhooksAPI:
         assert resp.json()["deleted"] is True
 
         assert client.get("/api/webhooks/", headers=auth_headers).json() == []
+
+    # ── Where one may be sent (docs/webhooks.md) ──────────────────────
+
+    @pytest.mark.parametrize(
+        "addresses",
+        [
+            ["127.0.0.1"],
+            ["10.1.2.3"],
+            ["169.254.169.254"],
+            ["::1"],
+            ["fd00::7"],
+            ["93.184.215.14", "192.168.1.20"],
+        ],
+    )
+    def test_a_host_on_a_private_network_is_refused(
+        self, client, auth_headers, look_ups, addresses
+    ):
+        """Every address the name has must be public, or one look-up could
+        answer the other."""
+        look_ups["inside.example.test"] = addresses
+        resp = client.post(
+            "/api/webhooks/",
+            json={"url": "https://inside.example.test/hook"},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["code"] == "WEBHOOK_ADDRESS_NOT_PUBLIC"
+        assert "inside.example.test" in resp.json()["detail"]
+        assert client.get("/api/webhooks/", headers=auth_headers).json() == []
+
+    def test_an_address_written_as_one_is_checked_too(self, client, auth_headers):
+        resp = client.post(
+            "/api/webhooks/", json={"url": "http://127.0.0.1:8080/hook"}, headers=auth_headers
+        )
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["code"] == "WEBHOOK_ADDRESS_NOT_PUBLIC"
+
+    def test_a_name_with_no_address_is_refused(self, client, auth_headers, look_ups):
+        look_ups["typo.example.test"] = None
+        resp = client.post(
+            "/api/webhooks/", json={"url": "https://typo.example.test/hook"}, headers=auth_headers
+        )
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["code"] == "WEBHOOK_HOST_UNKNOWN"
+
+    @pytest.mark.parametrize("url", ["ftp://example.test/hook", "example.test/hook", "https://"])
+    def test_a_url_that_is_no_web_address_is_refused(self, client, auth_headers, url):
+        resp = client.post("/api/webhooks/", json={"url": url}, headers=auth_headers)
+        assert resp.status_code == 422, resp.text
+        assert resp.json()["code"] == "WEBHOOK_URL_INVALID"
+
+    def test_a_self_hosted_instance_may_allow_private_addresses(
+        self, client, auth_headers, monkeypatch
+    ):
+        from beats.settings import settings
+
+        monkeypatch.setattr(settings, "webhooks_to_private_addresses", True)
+        resp = client.post(
+            "/api/webhooks/",
+            json={"url": "http://192.168.1.20:8123/api/webhook/lights"},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 201, resp.text
 
     # ── Auth ──────────────────────────────────────────────────────────
 

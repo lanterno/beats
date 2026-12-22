@@ -104,7 +104,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2769 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2789 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -139,7 +139,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2769 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2789 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -551,7 +551,7 @@ changing anything both ends share.
 | `/api/analytics` | Heatmap, rhythm, gaps, tags |
 | `/api/intelligence` | Digests, score, patterns, suggestions, focus scores (a day, or a week), inbox |
 | `/api/plans` | Weekly plans (structured per-project hour targets) |
-| `/api/webhooks` | Webhook CRUD |
+| `/api/webhooks` | Webhook CRUD; a webhook is sent to the public internet alone, checked at registration (422 `WEBHOOK_ADDRESS_NOT_PUBLIC`, `WEBHOOK_HOST_UNKNOWN`, `WEBHOOK_URL_INVALID`) and at each delivery, unless `WEBHOOKS_TO_PRIVATE_ADDRESSES` (docs/webhooks.md) |
 | `/api/coach` | Brief generation and feedback (`PUT /brief/{date}/feedback`, which recent briefs' context reads), `/nudges` (what Pete would say now — a goal slipping or met, a day job's balance far over or owed by Sunday, a timer running late — by rules over the project page's figures, never a model; a paired device polls it), streaming chat, usage, memory |
 | `/api/biometrics` | Daily health data from companion app / HealthKit / Health Connect |
 | `/api/calendar` | Google Calendar OAuth + events |

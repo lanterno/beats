@@ -16,9 +16,9 @@ from beats.auth.client_metadata import (
     ClientUnreadable,
     fetch_document,
     is_client_id,
-    is_public,
     read_document,
 )
+from beats.infrastructure.public_internet import is_public
 
 CLIENT_ID = "https://assistant.example/oauth/client.json"
 DOCUMENT = {"client_id": CLIENT_ID, "client_name": "Desk", "redirect_uris": ["https://a.example/"]}

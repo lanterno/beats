@@ -269,3 +269,34 @@ def signed_in(user_id: str, ago: timedelta = timedelta()) -> dict[str, str]:
         user_id, auth_time=int(time.time() - ago.total_seconds())
     )
     return {"Authorization": f"Bearer {token}"}
+
+
+PUBLIC_ADDRESS = "93.184.215.14"
+
+
+def answer_look_ups(monkeypatch, answers: dict[str, list[str] | None] | None = None) -> dict:
+    """Stand in for the name server a webhook's host is looked up in
+    (`beats.infrastructure.public_internet.look_up`), since the suites' hosts are
+    names nobody has. A name in `answers` has those addresses, or none when it
+    maps to None; an address is itself, and any other name is public. The dict
+    is returned so a test can change an answer, as DNS can."""
+    import ipaddress
+    import socket
+
+    from beats.infrastructure import public_internet
+
+    answers = {} if answers is None else answers
+
+    async def look_up(host: str, _port: int) -> list[str]:
+        if host in answers:
+            found = answers[host]
+            if found is None:
+                raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+            return list(found)
+        try:
+            return [str(ipaddress.ip_address(host))]
+        except ValueError:
+            return [PUBLIC_ADDRESS]
+
+    monkeypatch.setattr(public_internet, "look_up", look_up)
+    return answers

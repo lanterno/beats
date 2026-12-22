@@ -292,6 +292,7 @@ environment variable of the same name:
 | `ANTHROPIC_API_KEY` | empty: the coach answers 503 `COACH_NOT_CONFIGURED` | The coach's Anthropic key |
 | `COACH_MODEL` | `claude-sonnet-5-5` | The model the coach talks with |
 | `COACH_MONTHLY_BUDGET_USD` | `10.0` | What one account's coach may spend a month before it answers 429 |
+| `WEBHOOKS_TO_PRIVATE_ADDRESSES` | `false`: the public internet alone | Whether a webhook may be sent to this machine or its network, for a self-hosted instance whose webhooks go to the machines beside it ([docs/webhooks.md](docs/webhooks.md)) |
 
 Which env file they load is named, not guessed: `BEATS_ENV_FILE`, a path under `api/`
 (default `.env`), which `conftest.py` points at the committed `.env.test` before anything

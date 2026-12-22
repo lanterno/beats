@@ -20,13 +20,10 @@ address they cannot reach themselves.
 """
 
 import asyncio
-import ipaddress
 import logging
 import re
-import socket
 import time
 from collections.abc import Awaitable, Callable
-from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from urllib.parse import unquote, urlsplit
 
@@ -35,6 +32,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from beats.brand import APP_NAME
 from beats.domain.utils import plain_text
+from beats.infrastructure.public_internet import NotPublic, checked, look_up, pinned
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +54,6 @@ _CLIENT_ID = re.compile(
     r"(?P<path>/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})+)"
     r"(?:\?(?:[A-Za-z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*)?"
 )
-_GLOBAL_UNICAST_V6 = ipaddress.IPv6Network("2000::/3")
-_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
 
 
 class ClientUnreadable(Exception):
@@ -98,38 +94,10 @@ def is_client_id(url: str) -> bool:
     return match is not None and not {".", ".."}.intersection(unquote(match["path"]).split("/"))
 
 
-def is_public(address: str) -> bool:
-    """Whether an address is on the public internet, as itself and as any IPv4
-    address it carries: a NAT64 gateway would unwrap one."""
-    ip = ipaddress.ip_address(address)
-    if isinstance(ip, ipaddress.IPv6Address):
-        carried = ip.ipv4_mapped
-        if ip in _NAT64:
-            carried = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
-        if carried is not None:
-            return is_public(str(carried))
-        if ip not in _GLOBAL_UNICAST_V6 or ip.sixtofour or ip.teredo:
-            return False
-    return ip.is_global and not ip.is_multicast and not ip.is_reserved
-
-
-_look_ups = ThreadPoolExecutor(max_workers=8, thread_name_prefix="client-metadata")
-"""Threads of their own: a look-up cannot be stopped, so a name server that
-never answers holds its thread past `FETCH_SECONDS`. In the event loop's shared
-threads it would hold up every other look-up this process makes."""
-
-
-async def _look_up(host: str) -> list[str]:
-    found = await asyncio.get_running_loop().run_in_executor(
-        _look_ups, partial(socket.getaddrinfo, host, 443, type=socket.SOCK_STREAM)
-    )
-    return [str(sockaddr[0]) for *_, sockaddr in found]
-
-
 async def fetch_document(
     client_id: str,
     *,
-    look_up: Callable[[str], Awaitable[list[str]]] = _look_up,
+    look_up: Callable[[str], Awaitable[list[str]]] = partial(look_up, port=443),
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> bytes:
     """The document at `client_id`, as the module's docstring says. Raises
@@ -143,11 +111,10 @@ async def fetch_document(
             # No proxy, netrc or certificate taken from the environment.
             httpx.AsyncClient(transport=transport, trust_env=False, timeout=FETCH_SECONDS) as http,
         ):
-            addresses = await look_up(host)
-            if not addresses or not all(is_public(a) for a in addresses):
-                raise ClientUnreadable("its host is not on the public internet")
-            # IPv4 first: a container without IPv6 is still given such addresses.
-            addresses.sort(key=lambda address: ":" in address)
+            try:
+                addresses = checked(host, await look_up(host))
+            except NotPublic:
+                raise ClientUnreadable("its host is not on the public internet") from None
             for address in addresses[:-1]:
                 try:
                     return await _get(http, client_id, host, address)
@@ -159,20 +126,19 @@ async def fetch_document(
 
 
 async def _get(http: httpx.AsyncClient, url: str, host: str, address: str) -> bytes:
-    """Fetch `url` from this address of its host's. The address is in the URL
-    the connection is made by; the name is in `Host` and is what the
-    certificate has to be for (`sni_hostname`)."""
-    request = http.build_request(
+    """Fetch `url` from this address of its host's (`pinned`)."""
+    request = pinned(
+        http,
         "GET",
-        httpx.URL(url).copy_with(host=address),
+        url,
+        host,
+        address,
         headers={
-            "Host": host,
             "User-Agent": APP_NAME,
             "Accept": "application/json",
             # As it is read: compressed, 10 KB could be any length.
             "Accept-Encoding": "identity",
         },
-        extensions={"sni_hostname": host},
     )
     response = await http.send(request, stream=True, follow_redirects=False)
     try:

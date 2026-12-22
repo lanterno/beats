@@ -297,6 +297,16 @@ class Settings(BaseSettings):
     # in, so turning this off shuts people out (docs/account-controls.md).
     email_sign_in: bool = Field(default=False, validation_alias="EMAIL_SIGN_IN")
 
+    # Whether a webhook may be sent to an address off the public internet: this
+    # machine, its network, a home's. Off, a webhook's host must resolve to public
+    # addresses alone, when it is registered and again at each delivery, which goes
+    # to the address checked. On is for a self-hosted instance whose webhooks go to
+    # the machines beside it, and never for one strangers can sign up to
+    # (docs/webhooks.md).
+    webhooks_to_private_addresses: bool = Field(
+        default=False, validation_alias="WEBHOOKS_TO_PRIVATE_ADDRESSES"
+    )
+
     # The keys an authenticator app's secret is encrypted under (docs/account-controls.md
     # § The authenticator app), comma-separated: the first encrypts, and all of them
     # decrypt, so a new one goes in front of the old. None, and nobody is offered an

@@ -11,7 +11,14 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from api_helpers import _billed_march, _mint_link, _read_report, arriving_from
+from api_helpers import (
+    PUBLIC_ADDRESS,
+    _billed_march,
+    _mint_link,
+    _read_report,
+    answer_look_ups,
+    arriving_from,
+)
 from beats.soft_passkey import SoftPasskey
 
 
@@ -529,9 +536,10 @@ class TestPlatformControlsAPI:
         platform_controls.clear()
 
     @pytest.fixture(autouse=True)
-    def _clean(self, client, auth_headers, mongo):
+    def _clean(self, client, auth_headers, mongo, monkeypatch):
         from beats import platform_controls
 
+        answer_look_ups(monkeypatch)
         platform_controls.clear()
         yield
         client.post("/api/projects/stop", json={}, headers=auth_headers)
@@ -541,18 +549,19 @@ class TestPlatformControlsAPI:
         platform_controls.clear()
 
     @staticmethod
-    def _deliveries(monkeypatch) -> list[str]:
-        """Where webhook deliveries went: the one way out of our servers is
-        httpx, so it is caught there rather than sent to a real host."""
+    def _deliveries(monkeypatch) -> list[tuple[str, str]]:
+        """Where webhook deliveries went, as the address connected to and the
+        host named: the one way out of our servers is httpx, so it is caught
+        there rather than sent to a real host."""
         import httpx
 
-        sent: list[str] = []
+        sent: list[tuple[str, str]] = []
 
-        async def post(_client, url, **_kwargs):
-            sent.append(str(url))
-            return httpx.Response(204)
+        async def send(_client, request, **_kwargs):
+            sent.append((str(request.url), request.headers["host"]))
+            return httpx.Response(204, request=request)
 
-        monkeypatch.setattr(httpx.AsyncClient, "post", post)
+        monkeypatch.setattr(httpx.AsyncClient, "send", send)
         return sent
 
     @staticmethod
@@ -814,7 +823,8 @@ class TestPlatformControlsAPI:
         deadline = time.monotonic() + 5
         while len(sent) < 2 and time.monotonic() < deadline:
             time.sleep(0.02)
-        assert sent == ["https://hooks.example.test/in"] * 2, "the start and the stop, no more"
+        delivery = (f"https://{PUBLIC_ADDRESS}/in", "hooks.example.test")
+        assert sent == [delivery] * 2, "the start and the stop, no more"
 
 
 class TestSignupNetworks:

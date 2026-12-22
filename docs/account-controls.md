@@ -954,6 +954,7 @@ account. `null` on a field means the global setting decides.
   registered ones fall silent — and answers 403 `WEBHOOKS_DISABLED` on
   create. On the account, not the webhook, so deleting and re-creating the
   same URL gets around nothing; `Webhook.active` stays the owner's own flag.
+  Where a webhook may be sent at all is [webhooks.md](webhooks.md).
 
 ## What each client does with a refusal
 

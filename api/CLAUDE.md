@@ -89,6 +89,7 @@ src/beats/
 │   ├── pricing.py       The models' price table and what the cache saved; imports no settings, so the operator reads it
 ├── infrastructure/
 │   ├── database.py      PyMongo async client singleton (Database.connect/disconnect)
+│   ├── public_internet.py Whether an address is on the public internet, and a request pinned to one checked: for a webhook and an assistant's document
 │   ├── migrations.py    Startup passes: a project without `kind` gets one (a day job its
 │   │                    contract too); a day job whose term governs loses `weekly_goal`;
 │   │                    an assignment made by a connect gets the `private_before` that says
@@ -194,6 +195,7 @@ suite.
 - **`src/beats/test_github_sign_in.py`** — signing in with GitHub against `src/fake_github.py`, which refuses with a 200 as the real one does: the account's number and never its username, and what each refusal is taken for.
 - **`src/test_api_sso_sign_ups.py`** — a first sign-in through a provider, over HTTP: the question and what it says of nobody, an account made once with an address shown to be theirs, the same identity linked to an account they had, how long the question waits, and the operator's pause and slow-down at that door.
 - **`src/beats/test_client_metadata.py`** — the fetch of a client's document: which addresses are public, which a client may have, that the address checked is the one called, and the answers it does not take.
+- **`src/beats/test_webhook_delivery.py`** — a webhook's delivery: the address checked is the one called, by the host's name; a name pointed inward since it was registered is not called; no redirect is followed; and a self-hosted instance's private addresses. Registering one is `TestWebhooksAPI`'s.
 - **`src/beats/test_mail.py`** — the mail sender against a scripted server on this machine: one recipient, no certificate nobody vouches for, and neither address nor text in a log. `conftest.py` blanks the two mail settings and refuses any other server.
 - **`src/beats/test_middleware.py`** — idempotency middleware, no DB.
 - **`src/beats/test_device_access.py`** — the device-verdict cache.

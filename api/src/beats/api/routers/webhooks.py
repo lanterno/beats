@@ -1,9 +1,16 @@
-"""Webhooks API router — CRUD and dispatch for timer event webhooks."""
+"""Webhooks API router — CRUD and dispatch for timer event webhooks.
+
+Where a webhook may be sent is docs/webhooks.md: on the public internet alone
+unless `WEBHOOKS_TO_PRIVATE_ADDRESSES` says otherwise, checked when it is
+registered and again at each delivery, which goes to the address checked.
+"""
 
 import asyncio
 import http
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, HTTPException, status
@@ -16,11 +23,18 @@ from beats.api.dependencies import (
 )
 from beats.auth import account_access
 from beats.domain.models import Webhook
+from beats.infrastructure import public_internet
 from beats.infrastructure.database import Database
+from beats.settings import settings
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
+
+DELIVERY_SECONDS = 10.0
+LOOK_UP_SECONDS = 5.0
+
+LookUp = Callable[[str, int], Awaitable[list[str]]]
 
 
 class CreateWebhookRequest(BaseModel):
@@ -65,9 +79,90 @@ async def create_webhook(
                 "message": "Webhooks are disabled on this account.",
             },
         )
+    await _check_address(request.url)
     webhook = Webhook(url=request.url, events=request.events)
     created = await repo.create(webhook)
     return created.model_dump(mode="json")
+
+
+def _refused(code: str, message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail={"code": code, "message": message},
+    )
+
+
+def _host_and_port(url: str) -> tuple[str, int] | None:
+    """The host a webhook's URL names and the port it would be called on, or
+    None for one that is not an http(s) address of a host."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    return parts.hostname, port or (443 if parts.scheme == "https" else 80)
+
+
+async def _check_address(url: str) -> None:
+    """Refuse, in words the person can act on, a URL no delivery would be sent
+    to. What the name's addresses are is no secret: anybody can look it up."""
+    target = _host_and_port(url)
+    if target is None:
+        raise _refused("WEBHOOK_URL_INVALID", "A webhook's URL starts with https:// or http://.")
+    if settings.webhooks_to_private_addresses:
+        return
+    host, port = target
+    try:
+        async with asyncio.timeout(LOOK_UP_SECONDS):
+            addresses = await public_internet.look_up(host, port)
+        public_internet.checked(host, addresses)
+    except OSError, TimeoutError:
+        raise _refused("WEBHOOK_HOST_UNKNOWN", f"No address could be found for {host}.") from None
+    except public_internet.NotPublic:
+        raise _refused(
+            "WEBHOOK_ADDRESS_NOT_PUBLIC",
+            f"{host} is not on the public internet. Webhooks are sent to public addresses only.",
+        ) from None
+
+
+async def deliver(
+    url: str,
+    body: dict,
+    *,
+    to_private: bool,
+    look_up: LookUp | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.Response | None:
+    """POST the body to a webhook's URL, and None where it was not sent. Unless
+    private addresses are allowed, the host is looked up again, since it may
+    have been pointed elsewhere since it was registered, and the connection goes
+    to an address that was checked. No redirect is followed."""
+    target = _host_and_port(url)
+    if target is None:
+        return None
+    host, port = target
+    async with asyncio.timeout(DELIVERY_SECONDS):
+        if to_private:
+            async with httpx.AsyncClient(transport=transport, timeout=DELIVERY_SECONDS) as http:
+                return await http.post(url, json=body)
+        # No proxy taken from the environment: it would look the name up again.
+        async with httpx.AsyncClient(
+            transport=transport, trust_env=False, timeout=DELIVERY_SECONDS
+        ) as http:
+            found = await (look_up or public_internet.look_up)(host, port)
+            addresses = public_internet.checked(host, found)
+            for address in addresses[:-1]:
+                try:
+                    return await http.send(
+                        public_internet.pinned(http, "POST", url, host, address, json=body)
+                    )
+                except httpx.ConnectError:
+                    continue
+            return await http.send(
+                public_internet.pinned(http, "POST", url, host, addresses[-1], json=body)
+            )
 
 
 @router.delete("/{webhook_id}")
@@ -131,8 +226,9 @@ async def dispatch_webhook_event(
 
     async def _send(url: str) -> None:
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
-                await client.post(url, json=body)
+            await deliver(url, body, to_private=settings.webhooks_to_private_addresses)
+        except public_internet.NotPublic as exc:
+            logger.warning("Webhook delivery refused for %s: %s", event, exc)
         except Exception:  # noqa: BLE001
             logger.warning("Webhook delivery failed for %s to %s", event, url)
 
