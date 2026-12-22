@@ -39,7 +39,15 @@ class TestDocument:
             None, state="outage", message="Sign-in is down.", affected=["sign-in"], now=NOW
         )
         assert parse(doc.to_json()) == doc
-        for garbage in ("<!doctype html>", '{"state": "outage"}', "[]", '{"state": "outage", '):
+        # The last is a state the public page does not know, and shows as none.
+        by_hand = doc.to_json().replace('"outage"', '"resolved"')
+        for garbage in (
+            "<!doctype html>",
+            '{"state": "outage"}',
+            "[]",
+            '{"state": "outage", ',
+            by_hand,
+        ):
             with pytest.raises(StatusUnreadable):
                 parse(garbage)
 

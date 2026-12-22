@@ -72,11 +72,14 @@ OPERATIONAL = StatusDoc(
 
 def parse(text: str) -> StatusDoc:
     """The file back. One that is there but is not a file these commands
-    wrote — edited by hand, cut short — raises `StatusUnreadable` rather
-    than reading as no file: the next post would start a fresh history over
-    it, and the read-back would say nothing was ever published."""
+    wrote — edited by hand, cut short, in a state the public page does not
+    know and so shows as none — raises `StatusUnreadable` rather than reading
+    as no file: the next post would start a fresh history over it, and the
+    read-back would say nothing was ever published."""
     try:
         raw = json.loads(text)
+        if raw["state"] not in STATES:
+            raise ValueError(raw["state"])
         return StatusDoc(
             state=str(raw["state"]),
             message=str(raw.get("message", "")),
