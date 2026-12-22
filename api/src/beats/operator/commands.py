@@ -310,6 +310,12 @@ class RevokeDeviceArgs(AccountArgs):
     device_id: str = Field(min_length=1, max_length=64)
 
 
+class DeviceNotFound(DomainException):
+    status_code = 404
+    message = "This account has no device with that id"
+    code = "DEVICE_NOT_FOUND"
+
+
 class RevokeDevice(_AccountCommand):
     """The narrow answer to one broken daemon or one stolen laptop:
     revocation ends one device; sign-out ends sessions; suspension ends
@@ -329,8 +335,13 @@ class RevokeDevice(_AccountCommand):
         return {"device_id": args.device_id, "revoked": reg.revoked}
 
     async def execute(self, ctx: CommandContext, args: RevokeDeviceArgs) -> dict[str, Any]:
-        revoked = await ctx.devices.revoke(args.device_id, args.user_id)
-        return {"device_id": args.device_id, "revoked": bool(revoked) or None}
+        """Refused when there was nothing to revoke: a mistyped id answered
+        with a success would leave a stolen laptop paired."""
+        await ctx.devices.revoke(args.device_id, args.user_id)
+        after = await self.describe(ctx, args)
+        if after["revoked"] is None:
+            raise DeviceNotFound()
+        return after
 
 
 # ── the platform's switches and limits ───────────────────────────────
@@ -757,6 +768,22 @@ class JobNotFound(DomainException):
     code = "JOB_NOT_FOUND"
 
 
+class JobNotWaiting(DomainException):
+    """The window is over, one way or another."""
+
+    status_code = 409
+    code = "JOB_NOT_WAITING"
+
+    def __init__(self, state: str):
+        super().__init__(
+            {
+                "running": "This job has started, so it is too late to cancel it",
+                "failed": "This job failed and will not run again, so nothing is left to cancel",
+                "cancelled": "This job is cancelled already",
+            }.get(state, "This job has run, so it is too late to cancel it")
+        )
+
+
 class CancelJobArgs(BaseModel):
     job_id: DocumentId
 
@@ -799,7 +826,7 @@ class CancelJob:
             job = await jobs.get(args.job_id)
             if job is None:
                 raise JobNotFound()
-            return {"command": job["command"], "state": job["state"], "cancelled": False}
+            raise JobNotWaiting(job["state"])
         if cancelled["command"] == "account.erase":
             user = await ctx.accounts.find(cancelled["subject_id"])
             if user is not None and user.suspended_kind is SuspensionKind.ERASURE:

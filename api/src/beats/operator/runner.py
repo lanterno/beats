@@ -115,7 +115,8 @@ class CommandPreview:
     confirm_with_id: bool
     # None for a command that runs inline; otherwise the window it waits.
     window_days: float | None
-    # When it would run if queued now, so the review can say the day.
+    # When it would run if queued now, so the review can say the day; of one
+    # that waits already, when that one runs.
     runs_after: datetime | None
     # A second queueing would be refused (409 JOB_ALREADY_QUEUED). Read-only
     # to check, and better said here than after an email has been typed.
@@ -138,9 +139,12 @@ async def preview_command(ctx: CommandContext, name: str, args: dict[str, Any]) 
     before = await command.describe(ctx, parsed)
 
     window = command.window
-    already_queued = False
+    waiting, runs_after = None, None
     if window is not None:
-        already_queued = await MongoOperatorJobs(ctx.db).find_queued(name, subject_id) is not None
+        waiting = await MongoOperatorJobs(ctx.db).find_queued(name, subject_id)
+        runs_after = (
+            datetime.fromisoformat(waiting["run_after"]) if waiting else datetime.now(UTC) + window
+        )
 
     return CommandPreview(
         command=name,
@@ -150,8 +154,8 @@ async def preview_command(ctx: CommandContext, name: str, args: dict[str, Any]) 
         confirmation_required=expected is not None,
         confirm_with_id=expected == subject_id,
         window_days=window.total_seconds() / 86_400 if window is not None else None,
-        runs_after=datetime.now(UTC) + window if window is not None else None,
-        already_queued=already_queued,
+        runs_after=runs_after,
+        already_queued=waiting is not None,
     )
 
 
