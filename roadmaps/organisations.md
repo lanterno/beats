@@ -3,14 +3,16 @@
 The epic is GitHub issue #353. Four stages of it have shipped, and so have
 all sixteen bugs the 2026-10-31 audit found. What is left here is **five
 items that wait on something outside the code** — each written out in full
-below. Nothing here is built by hand any more; everything left is a
-decision or a wait.
+below — and what was found since, which stands at the end (*Found since the
+last sync*). All but its last two entries can be built now, and the four
+before those two come before the first pilot team
+([marketing.md](marketing.md), *Selling to organisations*).
 
 | # | What | Blocked by | Start when |
 |---|------|-----------|------------|
 | 340 | Money behind the organisation's own roles | No organisation-side money exists to guard | Organisation-side money is designed |
 | 341 | Verified email domains for joining | Nothing any more: lifepete.com sends mail since 2026-12-17, so an address can be proved there | Somebody asks for it |
-| 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | Now: payment has to work by 2027-06-30, when the beta ends at the latest |
+| 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | Now, unless the owner would rather hear from a pilot team first ([marketing.md](marketing.md), *Selling to organisations*): payment has to work by 2027-06-30, when the beta ends at the latest |
 | 351 | Telling people what is missing or waiting | No channel: server push is #298 ([server-push.md](server-push.md)) | #298 ships |
 | 352 | DPA, works-council sheet, DPIA template | Counsel review | The owner takes it up — **they have said it matters** |
 
@@ -305,9 +307,9 @@ fix.
 
 ## Found since the last sync
 
-Out-of-scope problems found while working from this file, waiting for
-someone with GitHub to file them. Use this shape, one per problem, and
-delete the entry once it has an issue number:
+Problems found while working from this file. They are built from here, since
+new work is not filed as an issue ([README.md](README.md)). Use this shape,
+one per problem, and delete the entry when it ships:
 
 ```
 ### <title stating the problem in plain words>
@@ -326,3 +328,60 @@ day of the next is flagged in neither month's export. Read the last worked
 end before the month starts (one query, on the same stamp) and judge the
 first day against it; test the boundary in `src/beats/test_compliance.py`.
 Found 2026-12-08 (#352).
+
+### Retention floors are missing for Switzerland, Portugal and Denmark
+Labels: api, bug
+Where: api/src/beats/domain/retention.py:32 (`RETENTION_FLOOR_YEARS`)
+The three fall to the default of four years, and each asks for five: Switzerland's ArGV 1
+art. 73(2), Portugal's Código do Trabalho art. 202, Denmark's working-time act § 4 b(3). The
+Swiss years begin when a record stops being valid, and the Danish ones when the period for
+averaging the week (four months) has ended. Both are later than the entry's own day, which is what
+the product counts from, so a floor of six is the simple safe value there. For a country the table
+does not know, the purge should refuse to run rather than assume four. No purge is run for an
+organisation in one of the three before this. Correct the docstring, decision 30 and
+legal/dpia-template.md § 3, which list the floors and say what an unknown country gets, and test all
+three. Found 2026-12-22.
+
+### The compliance file warns at one country's limits
+Labels: api, bug
+Where: api/src/beats/domain/employment.py:843 (`MAX_DAILY_HOURS`, `MIN_REST_HOURS`)
+Every organisation is judged at ten hours a day and eleven hours' rest. Take the limits from its
+holiday country and name the rule in each warning: Germany 10 h a day and 11 h rest; Austria 12 h
+a day, 60 h a week and 11 h; Switzerland 45 h a week, the limit for office staff, saying that others
+have 50, and 11 h; Spain 12 h rest and "over 9 ordinary hours, check for overtime or an agreement",
+since more can be lawful; a country not listed, the 11 hours' rest alone. The comment calling
+Germany's ten hours the strictest is wrong. List every break with its start and end, which
+Switzerland asks for from 30 minutes, and a weekly total per person. Decision 26 changes with it.
+Needed before a pilot's first month ends. Found 2026-12-22.
+
+### Say where Germany's plans for recording hours stand
+Labels: docs
+Where: api/src/beats/domain/retention.py:20, api/src/beats/domain/employment.py:847,
+docs/organisations.md (decision 26), roadmaps/legal/works-council-sheet.md (*BAG 1 ABR 22/21*)
+All four cite a draft of June 2026 that is known only through law firms; the cabinet's bill of 18
+November 2026 holds no duty to record. Say instead that Germany plans an electronic duty in this
+parliament and has set no date. The sheet is corrected before a pilot gets it. Found 2026-12-22
+(#352).
+
+### The record sends what its page shows
+Labels: api, ui, enhancement
+Where: api/src/beats/api/schemas_organisations.py:190 (`RecordEntryResponse`),
+ui/client/pages/organisations/EntriesTable.tsx:51
+An organisation reads an entry's day, start, end, hours and note. Send those and nothing else, and
+key the table on day and start. Added 2026-12-22.
+
+### Show when an organisation's entry was written and changed
+Labels: api, ui, decision
+Where: api/src/beats/domain/models.py:267 (`Beat`), decision 19
+If it is built: only on entries stamped as an organisation's, never on personal projects, shown to
+the member first and then to whoever reads the record. It touches the timer, the editor, imports,
+approved requests and offline changes, so the plan comes before the code, and it waits for an
+organisation that asks for it. Added 2026-12-22.
+
+### Show the processing agreement when an organisation is created
+Labels: api, ui, enhancement
+Where: ui/client/pages/organisations/OrganisationForm.tsx, api/src/beats/api/routers/organisations.py (`create_organisation`)
+One step with the organisation's legal name, the whole text and one tick; the organisation keeps the
+version, the time and who accepted. An older web app must still be able to create one while the two
+halves deploy apart. Waits for the owner's word on whose name the interim agreement carries
+([marketing.md](marketing.md), *Still the owner's*). Added 2026-12-22 (#352).
