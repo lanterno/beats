@@ -370,7 +370,11 @@ class TestAbsenceRequests:
         assert approved.json()["status"] == "approved"
         # The absence is booked, stamped, on the member's own project —
         # and the organisation's record shows it without the note.
-        [absence] = client.get(f"/api/projects/{project['id']}/absences", headers=member).json()
+        [absence] = client.get(
+            f"/api/projects/{project['id']}/absences",
+            params={"start": "2026-03-06"},
+            headers=member,
+        ).json()
         assert (absence["date"], absence["organisation_id"]) == ("2026-03-06", org["id"])
         [row] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])
         assert [a["date"] for a in row["absences"]] == ["2026-03-06"]
@@ -402,7 +406,12 @@ class TestAbsenceRequests:
             headers=auth_headers,
         )
         assert declined.status_code == 200
-        assert client.get(f"/api/projects/{project['id']}/absences", headers=member).json() == []
+        booked = client.get(
+            f"/api/projects/{project['id']}/absences",
+            params={"start": "2026-03-05"},
+            headers=member,
+        )
+        assert booked.json() == []
         # The member sees the decision and its comment on their own list.
         mine = client.get(url, headers=member).json()
         assert [(r["status"], r["comment"]) for r in mine] == [("declined", "come in, we'll see")]

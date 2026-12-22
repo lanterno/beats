@@ -537,7 +537,8 @@ class TestAbsencesAPI:
             f"/api/projects/{theirs['id']}/absences/{created['id']}", headers=other
         )
         assert resp.status_code == 404, resp.text
-        assert [a["id"] for a in client.get(url, headers=auth_headers).json()] == [created["id"]]
+        listed = client.get(url, params={"start": "2026-03-04"}, headers=auth_headers).json()
+        assert [a["id"] for a in listed] == [created["id"]]
 
     def test_delete_is_204_and_then_gone(self, client, auth_headers):
         project = _day_job(client, auth_headers)
@@ -549,7 +550,7 @@ class TestAbsencesAPI:
 
         resp = client.delete(f"{url}/{created['id']}", headers=auth_headers)
         assert resp.status_code == 204, resp.text
-        assert client.get(url, headers=auth_headers).json() == []
+        assert client.get(url, params={"start": "2026-03-04"}, headers=auth_headers).json() == []
         resp = client.delete(f"{url}/{created['id']}", headers=auth_headers)
         assert resp.status_code == 404, resp.text
         assert resp.json()["code"] == "NOT_FOUND"
@@ -568,7 +569,11 @@ class TestAbsencesAPI:
             f"/api/projects/{second['id']}/absences/{created['id']}", headers=auth_headers
         )
         assert resp.status_code == 404, resp.text
-        listed = client.get(f"/api/projects/{first['id']}/absences", headers=auth_headers).json()
+        listed = client.get(
+            f"/api/projects/{first['id']}/absences",
+            params={"start": "2026-03-04"},
+            headers=auth_headers,
+        ).json()
         assert [a["id"] for a in listed] == [created["id"]]
 
     def test_absence_on_a_side_project_is_409(self, client, auth_headers):
