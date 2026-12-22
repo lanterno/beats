@@ -95,6 +95,35 @@ describe("connecting", () => {
 });
 
 describe("in an account", () => {
+	it("is told of today's sessions and this week's hours, and of nothing before", async () => {
+		// New Year's Day is a Friday, in a week that began last year.
+		now = Date.parse("2027-01-01T11:00:00Z");
+		const sundayNight = "2026-12-27T22:59:00.000Z"; // 23:59 in Berlin
+		const monday = "2026-12-27T23:00:00.000Z";
+		const lastNight = "2026-12-31T22:59:00.000Z";
+		const today = ["2027-01-01T10:00:00.000Z", "2026-12-31T23:00:00.000Z"];
+		for (const start of ["2026-02-03T09:00:00.000Z", sundayNight, monday, lastNight, ...today]) {
+			const end = new Date(Date.parse(start) + 30 * MINUTE).toISOString();
+			server.beats.push({ id: start, project_id: "p1", start, end });
+		}
+		await connect();
+		expect(stored.view?.today.map((s) => s.id)).toEqual(today);
+		const hours = { "2026-12-28": 30, "2026-12-31": 30, "2027-01-01": 60 };
+		expect(stored.view?.days).toMatchObject(hours);
+		expect(server.told.toSorted()).toEqual([...Object.keys(hours), ...today].toSorted());
+	});
+
+	it("keeps, of the archived projects, the one a session of today is on", async () => {
+		server.archived.push(
+			{ id: "done", name: "Done", color: "#222222", organisation: null },
+			{ id: "old", name: "Old", color: "#333333", organisation: null },
+		);
+		const [start, end] = ["2026-12-22T09:00:00.000Z", "2026-12-22T10:00:00.000Z"];
+		server.beats.push({ id: "x", project_id: "done", start, end });
+		await connect();
+		expect(stored.view?.projects.map((p) => p.name)).toEqual(["Writing", "Acme", "Done"]);
+	});
+
 	it("switches by stopping the one and starting the other", async () => {
 		await connect();
 		await keeper.answer({ type: "start", projectId: "p1" });

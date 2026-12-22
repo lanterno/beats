@@ -82,7 +82,7 @@ on 2026-12-22.
   In the same change, `PairExchangeRequest` (`api/src/beats/api/routers/device.py:216`) takes `app`
   (`beatsd`, `companion`, `browser_extension`, `wall_clock`), shown in Settings, and each sends its own:
   `daemon/internal/client/client.go:289`, `companion/lib/services/api_client.dart:76`,
-  `browser-extension/src/tracker/api.ts:122` before its first upload to a store, and the curl line in
+  `browser-extension/src/tracker/api.ts:119` before its first upload to a store, and the curl line in
   `wall-clock/README.md:41`. Today a row holds only the name a device gives itself ("Firefox on Mac", a host
   name), which is no sure sign of the app, and nothing can be added to rows already made. PRIVACY.md and
   DATA.md get their sentence.

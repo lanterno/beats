@@ -9,20 +9,19 @@ export async function accountView(
 	timeZone: string,
 ): Promise<Omit<View, "notice">> {
 	const week = weekOf(now);
-	// The week of New Year is in two of the heatmap's years.
-	const years = [...new Set(week.map((day) => Number(day.slice(0, 4))))];
 	const [active, timer, today, days] = await Promise.all([
 		api.projects(),
 		api.timer(),
-		api.today(now),
-		api.days(years, timeZone),
+		api.today(now, timeZone),
+		api.days(week, timeZone),
 	]);
 
 	const known = new Map(active.map((p) => [p.id, p]));
 	if (timer.project && !known.has(timer.project.id)) known.set(timer.project.id, timer.project);
-	if (today.some((s) => !known.has(s.projectId))) {
+	const named = new Set(today.map((s) => s.projectId));
+	if ([...named].some((id) => !known.has(id))) {
 		for (const p of await api.projects({ archived: true })) {
-			if (!known.has(p.id)) known.set(p.id, p);
+			if (named.has(p.id)) known.set(p.id, p);
 		}
 	}
 

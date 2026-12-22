@@ -3,7 +3,7 @@
  * may reach (`DEVICE_ALLOWED_PREFIXES` in `api/src/server.py`).
  */
 import { API_URL } from "../config.ts";
-import { dayOf, parseInstant, startOfDay } from "../lib/time.ts";
+import { dayOf, parseInstant } from "../lib/time.ts";
 import { assignColor } from "./colors.ts";
 import type { Project, Running, Session } from "./types.ts";
 
@@ -114,9 +114,6 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 		);
 	}
 
-	const day = (date: string) =>
-		call<SessionJson[]>("GET", `/api/beats/?date_filter=${encodeURIComponent(date)}`);
-
 	return {
 		/** Spend a pairing code for this browser's own token. */
 		async pair(code: string, deviceName: string): Promise<{ token: string; deviceId: string }> {
@@ -168,11 +165,11 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 		},
 
 		/** The finished sessions that started on the local day `now` is on. */
-		async today(now: number): Promise<Session[]> {
-			// The API filters by UTC days, and a local day touches one or two.
-			const from = startOfDay(now);
-			const utcDays = new Set([iso(from), iso(startOfDay(now, 1) - 1)].map((t) => t.slice(0, 10)));
-			const found = (await Promise.all([...utcDays].map(day))).flat();
+		async today(now: number, timeZone: string): Promise<Session[]> {
+			const found = await call<SessionJson[]>(
+				"GET",
+				`/api/beats/?date_filter=${dayOf(now)}&tz=${encodeURIComponent(timeZone)}`,
+			);
 			return found
 				.flatMap((s) =>
 					s.end
@@ -184,21 +181,16 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 							}
 						: [],
 				)
-				.filter((s) => dayOf(s.start) === dayOf(now))
 				.sort((a, b) => b.start - a.start);
 		},
 
-		/** Finished minutes per local day of the given years. */
-		async days(years: number[], timeZone: string): Promise<Record<string, number>> {
-			const lists = await Promise.all(
-				years.map((year) =>
-					call<{ date: string; total_minutes: number }[]>(
-						"GET",
-						`/api/analytics/heatmap?year=${year}&tz=${encodeURIComponent(timeZone)}`,
-					),
-				),
+		/** Finished minutes per local day of `week`, seven days from a Monday. */
+		async days(week: string[], timeZone: string): Promise<Record<string, number>> {
+			const found = await call<{ date: string; total_minutes: number }[]>(
+				"GET",
+				`/api/analytics/heatmap?week_of=${week[0]}&tz=${encodeURIComponent(timeZone)}`,
 			);
-			return Object.fromEntries(lists.flat().map((d) => [d.date, d.total_minutes]));
+			return Object.fromEntries(found.map((d) => [d.date, d.total_minutes]));
 		},
 
 		/** Log a finished session. The same `id` twice is one session. */

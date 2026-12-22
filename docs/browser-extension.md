@@ -30,10 +30,10 @@ build, test and publish it.
    it, so a feature that wants one asks for it when it is used.
 
 4. **It connects with a pairing code**, the one the daemon and the companion use
-   (`/api/device/pair/exchange`). The API needed no change: a device token already reaches the
-   timer, the projects and the sessions and nothing that is money or an organisation's, takes a
-   fresh sign-in to make, and can be revoked in Settings. It also means no password or passkey is
-   ever typed into an extension.
+   (`/api/device/pair/exchange`). A device token reaches the timer, the sessions and the projects
+   its person tracks on, an organisation's among them, but no billing and nothing under
+   `/api/organisations`. It takes a fresh sign-in to make, and can be revoked in Settings. Pairing
+   also means no password or passkey is ever typed into an extension.
 
 5. **Connecting happens in a tab, not in the popup.** A popup closes when its person goes to fetch
    the code, and in some browsers when the permission question appears.
@@ -79,6 +79,15 @@ build, test and publish it.
 15. **The Firefox build says what it sends** in `data_collection_permissions`: nothing required,
     two kinds optional, asked for in the same question as the API's address. That consent is in
     Firefox from 140, which is why nothing older is supported.
+
+16. **A connected browser asks for today's sessions and this week's hours, and no other day's.**
+    With the projects and the timer they are the four things PRIVACY.md names. The API cuts the
+    day and the week to the person's own timezone (`date_filter` and `tz` on `GET /api/beats/`,
+    `week_of` on the heatmap), because a day of UTC or a whole year would bring others along. The
+    answers are the ones any paired device gets, so more comes with them, such as a project's
+    description, goals, GitHub repository and autostart paths, a day job's contract, the sessions'
+    notes and tags, and when the last session ended. The extension keeps what the popup shows and
+    drops the rest.
 
 ## Limits accepted
 
