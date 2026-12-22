@@ -2,9 +2,10 @@
 
 **Blocks:** [marketing.md](marketing.md): no form and no stranger before steps 3 to 7, and no post before
 the imprint of step 9, steps 10 and 11, and step 5 of [backoffice.md](backoffice.md) as well. A store
-listing may go out after step 3, and people the owner knows may be asked earlier. **Blocked by:** the
-owner's yes to a release (steps 3 and 6), to who pays from the sixth seat (step 4), to the home page's first
-sentence (step 7), to an address that may be public (step 9) and to the tap (step 11).
+listing may go out after step 3, Chrome's only after that imprint too, and people the owner knows may be
+asked earlier. **Blocked by:** the owner's yes to a release (steps 3 and 6), to who pays from the sixth seat
+(step 4), to the home page's first sentence (step 7), to an address that may be public and to the name (both
+step 9, the name for its month sheet), and to the tap (step 11).
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
 them, the rest mostly by reading the code and the documents. The code is well tested; the way in is not,
@@ -37,7 +38,7 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 - A daemon or an editor that belongs to another server must never start talking to lifepete.com, not by
   being updated either: step 3 says how.
 - Whatever is newly stored goes into PRIVACY.md and DATA.md before it ships: which app a device is, the
-  tap's weekly counts, the presses on the German link.
+  tap's weekly counts, the presses on the links of step 9's month sheet.
 - No analytics beyond the signed-out pages PRIVACY.md names, and its sentence comes first. Cloudflare's
   *automatic setup* stays off: it would count signed-in pages and report links, whose address holds
   their secret. The token that reads the counts gets *Account Analytics: Read* and no right on the
@@ -102,6 +103,8 @@ on 2026-12-22.
     on a project, docs/pricing.md also them. The card names the ways to sign in that work today; an
     organisation's own provider joins it with #342.
   - The comparison with a timer names no other product (`HomePage.tsx:626`).
+  - The project form says of autostart paths what the daemon does with them: it offers a timer there, and
+    starts none by itself (`AdvancedFields.tsx:210`). DATA.md and docs/organisations.md follow.
   - PRIVACY.md:9 says what an employer can see, and its list of the providers a page load passes through is
     read again against what serves the site, with [legal/dpa.md](legal/dpa.md); then run
     `scripts/gen_privacy.py`.
@@ -189,11 +192,32 @@ on 2026-12-22.
   first pages:
   - An imprint, before the first post.
   - How to connect an assistant, which the assistants' directory asks for ([mcp.md](mcp.md), *Listings*).
-  - The working days and hours owed in 2027 for each Swiss canton, in German, worked out by the holiday
-    calendars the product already uses, with a link to the timer and one that says "I want it in German".
-    That one opens a page that says thanks and adds one to a weekly count, through a public route with a
-    rate limit and nothing kept about the visitor. The home page's counter cannot do this: it keeps only a
-    sample after seven days.
+  - A month sheet with no account, in German and in English (M of its own, after the name is settled): start, end
+    and breaks of each day, the holidays of the canton from the calendars the product already uses (the German
+    states later), the hours owed, and the balance carried on from month to month, kept in that browser, with a
+    print style.
+    - Nothing is typed. The page asks first, by choosing, for the hours in a full week, the percentage, the
+      canton, the usual times and the balance to start from. Then a working day starts with the usual times, and a
+      day that was different, or off (vacation, sick or another reason, whole or half), is changed by pressing. A
+      day nobody has pressed yet is shown and printed as planned, not as worked, and the balance leaves it out.
+      One press confirms a whole week.
+    - A browser can lose what it keeps: clearing the site's data deletes it, and Safari does so by itself after
+      seven days of use without a click on the page. So the page says this in its first lines, asks the browser to
+      keep the data, writes a backup file that it can read back in, and offers an account once there is something
+      to lose. PRIVACY.md says first that the page keeps a month in the browser and sends none of it.
+    - Balances are worked out in Python alone today (`api/src/beats/domain/contracts.py`), so this second copy
+      runs the same cases in its tests. It is the first page beside the app with a script of its own: source and
+      tests lie in `ui/client/month/`, where the web app's checks reach them, and only the deploy job builds it.
+      The holidays are written into it there, through `api/src/beats/domain/holidays.py`, the one module that may
+      import the calendars, which learns to give German names too.
+    - It links to an account, and two more links say "I want all of it in German" and "I want it on my phone",
+      which open a page that says thanks. A press on any of the three adds one to a weekly count, each language
+      for itself, through a public route with a rate limit and nothing kept about the visitor. The home page's
+      counter cannot do this: it keeps only a sample after seven days.
+    - Not a table of working days for each canton, as first planned: search engines state such facts themselves
+      now, and 17 of 18 sites that live on them lost visits within a year (public estimates, counted 2026-12-22).
+    - *Done when* page and app agree on one contract over three months with a holiday and a day off in them, the
+      month is still there after the browser restarts, the backup file brings it back, and it prints.
   - How an overtime balance is counted.
 
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* the imprint opens from the home
@@ -231,8 +255,10 @@ on 2026-12-22.
 |---|---|
 | The home page as real HTML, with true 404s (L). A page that does not exist answers 200 today | Somebody searching finds the pages of step 9 and not the home page |
 | The extension's timer as a page with no account (M). `tracker/keeper.ts` takes its storage, clock and network as arguments; two open tabs need one writer | People leave at sign-up |
-| German, from signing in to the monthly sheet (L) | The count on the canton pages, or teams that say the language stopped them |
-| A month to print, a break in a logged session, an importer from Clockify and Harvest (M each) | Whoever stays asks for it: employees for the first two, people with clients for the third |
+| German, from signing in to the monthly sheet (L) | The count on step 9's month sheet, or organisations that say the language stopped them |
+| A break in a logged session, an importer from Clockify and Harvest (M each) | Whoever stays asks for it: employees for the first, people with clients for the second. A month to print no longer waits: [marketing.md](marketing.md), *Work* |
+| A Pause button that stops the timer and offers to go on, in the web app, the companion and the extension (S). The gap it leaves is the break | Together with the month to print, which shows breaks ([marketing.md](marketing.md), *Work*) |
+| Staying signed in for 30 days on one's own computer (S), where what matters goes on asking for a fresh sign-in. A session token lives for an hour today, unless an open tab renews it (`SESSION_TTL` in `api/src/beats/auth/session.py`), and [docs/account-controls.md](../docs/account-controls.md), *Logout, and sid*, is built on that | The owner's yes |
 | A script that turns a Traggo database into our own backup file, and a page that says how (M). Its maintainer archived it in November 2026. Its code is GPL, so read its data model only | People who run their own ask for it, or a post to them is agreed |
 | An expiry for the daemon's readings, about 65 MB a person and year (S) | The database past half its limit |
 
