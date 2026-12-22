@@ -93,8 +93,9 @@ class DeviceHeartbeatResponse(BaseModel):
     last_seen: datetime | None = None
 
 
-# In-memory heartbeat storage (single device)
-_last_heartbeat: dict | None = None
+# The last heartbeat of each account's wall clock, in memory: a restart, or
+# another instance, has none until the clock's next one.
+_heartbeats: dict[str, DeviceHeartbeatResponse] = {}
 
 
 @router.get("/status", response_model=DeviceStatusResponse)
@@ -185,24 +186,21 @@ async def get_device_weekly(beat_service: BeatServiceDep) -> DeviceWeeklyRespons
 
 
 @router.post("/heartbeat", response_model=DeviceHeartbeatResponse)
-async def post_heartbeat(body: DeviceHeartbeatRequest) -> DeviceHeartbeatResponse:
-    """Receive a heartbeat from the wall clock device."""
-    global _last_heartbeat
-    _last_heartbeat = {
-        "battery_voltage": body.battery_voltage,
-        "wifi_rssi": body.wifi_rssi,
-        "uptime_seconds": body.uptime_seconds,
-        "last_seen": datetime.now(UTC),
-    }
-    return DeviceHeartbeatResponse(**_last_heartbeat)
+async def post_heartbeat(
+    body: DeviceHeartbeatRequest, user_id: CurrentUserId
+) -> DeviceHeartbeatResponse:
+    """Receive a heartbeat from the account's wall clock. The daemon and the
+    companion say hello here too, with no figures, which is no clock's."""
+    heartbeat = DeviceHeartbeatResponse(**body.model_dump(), last_seen=datetime.now(UTC))
+    if any(figure is not None for figure in body.model_dump().values()):
+        _heartbeats[user_id] = heartbeat
+    return heartbeat
 
 
 @router.get("/heartbeat", response_model=DeviceHeartbeatResponse | None)
-async def get_heartbeat() -> DeviceHeartbeatResponse | None:
-    """Get the last heartbeat from the wall clock device."""
-    if not _last_heartbeat:
-        return None
-    return DeviceHeartbeatResponse(**_last_heartbeat)
+async def get_heartbeat(user_id: CurrentUserId) -> DeviceHeartbeatResponse | None:
+    """The last heartbeat of the caller's own wall clock."""
+    return _heartbeats.get(user_id)
 
 
 # --- Pairing schemas ---

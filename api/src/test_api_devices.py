@@ -399,7 +399,7 @@ class TestDevicePairingAPI:
             assert isinstance(entry["minutes"], int)
             assert entry["minutes"] >= 0
 
-    def test_device_heartbeat_persists_telemetry_for_get(self, client, auth_headers):
+    def test_device_heartbeat_persists_telemetry_for_get(self, client, auth_headers, mongo):
         """POST /api/device/heartbeat with telemetry stores the values;
         GET /api/device/heartbeat returns them. Locks in the round-trip
         the wall-clock's heartbeat tick (commit 45307e5) relies on for
@@ -425,14 +425,25 @@ class TestDevicePairingAPI:
         assert body["wifi_rssi"] == -56
         assert body["uptime_seconds"] == 14400
 
-        # GET should return the same values (single-device in-memory
-        # store; the next POST overwrites).
+        # GET should return the same values (kept in memory, one an account;
+        # the next POST overwrites).
         resp = client.get("/api/device/heartbeat", headers=auth_headers)
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["battery_voltage"] == 4.05
         assert body["wifi_rssi"] == -56
         assert body["uptime_seconds"] == 14400
+
+        # Another account has no clock, and is shown none.
+        other = signed_in(str(mongo.users.insert_one({"email": "b@example.test"}).inserted_id))
+        resp = client.get("/api/device/heartbeat", headers=other)
+        assert (resp.status_code, resp.json()) == (200, None)
+
+        # The daemon and the companion say hello with no figures, which is no
+        # clock's: what the clock last said stays.
+        client.post("/api/device/heartbeat", json={}, headers=device_headers)
+        body = client.get("/api/device/heartbeat", headers=auth_headers).json()
+        assert body["battery_voltage"] == 4.05
 
 
 class TestBiometricsAPI:
