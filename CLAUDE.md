@@ -80,6 +80,7 @@ cd ui && pnpm e2e          # Playwright (needs API + UI running)
 
 # Back office (docs/backoffice.md)
 cd backoffice && pnpm dev           # Dev server on :8081, proxying /api/operator to :7998
+cd backoffice && pnpm e2e           # Every page in Chromium, on made-up days (no API, no database)
 cd api && just run-operator-locally # The operator API on :7998 (needs .env.operator)
 
 # API local server
@@ -106,12 +107,12 @@ cd integrations/vscode-beats && npm test    # tsc + node --test
 Pre-commit (parallel, fast — runs only on staged files for the relevant surface):
 - `ruff check` + `ruff format --check` (Python)
 - `ty check src/` (Python type check)
-- `biome check client/` (TypeScript lint + format; ui/, backoffice/ and browser-extension/ each)
+- `biome check` (TypeScript lint + format; ui/, backoffice/ and browser-extension/ each)
 - `gofmt -l` (Go formatting)
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2789 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2815 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -135,6 +136,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 | Backoffice lint        | backoffice/                   | `pnpm lint`                      |
 | Backoffice typecheck   | backoffice/                   | `pnpm typecheck`                 |
 | Backoffice test        | backoffice/                   | `pnpm test`                      |
+| Backoffice E2E         | backoffice/                   | `pnpm e2e`                       |
 | Daemon test            | daemon/                       | `go test ./...`                  |
 | Daemon format          | daemon/                       | `gofmt -w .`                     |
 | Daemon vet             | daemon/                       | `go vet ./...`                   |
@@ -151,7 +153,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2789 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2815 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -174,7 +176,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1236 of them across 146 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1246 of them across 148 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 43 of them, last
   run green against a real API + Mongo. They need the API on :7999 and a
   MongoDB behind it; the dev server starts itself. A `setup` project
@@ -197,6 +199,13 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
     FORWARDED_ALLOW_IPS=127.0.0.1 uv run uvicorn --app-dir src server:app --port 7999 --no-proxy-headers &
   cd ui && DB_DSN=mongodb://localhost:27019 DB_NAME=beats_dev JWT_SECRET=<same> pnpm e2e
   ```
+- **The back office's pages** are opened by `backoffice/e2e/` (Playwright, in CI): every
+  route on three made-up days, a quiet one, a busy one and one with the database away, at
+  360 and 1,440 px. The built page is served by `operator_server` with its headers, and the
+  browser's calls are answered from `days.ts`, which holds an answer for every read of the
+  operator API, typed by its schema: a new route or read fails there until it has one. It
+  fails on a page that slides sideways, has no title or two, logs an error, breaks a rule
+  of axe or says that it could not be read on a good day (backoffice/README.md).
 - **Daemon tests** live next to the code (`*_test.go` per package). The CLI's pure formatters (`formatRecentTable`, `formatStatusJSON`, etc.) are tested directly without spinning up an HTTP server; integration paths use `httptest`.
 - **Companion tests** are in `companion/test/` (flutter_test) — 426 of them. Pure helpers — bundle labels, repo path shortening, brief preview, tray icons — have parity tests that mirror the equivalent Go and TypeScript tests.
   The SDK is the Homebrew install at `/opt/homebrew/share/flutter`, on

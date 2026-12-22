@@ -34,6 +34,9 @@ server that quietly moved reads every page and cannot run a command.
 
 ```bash
 pnpm test            # Vitest (node env — the pages are tables over API figures)
+pnpm e2e             # every page in a real Chromium, built and served by
+                     #   operator_server; needs no API and no database
+                     #   (once: pnpm exec playwright install chromium)
 pnpm lint            # biome check .
 pnpm typecheck       # tsc
 pnpm build           # → ../api/src/beats/operator/static (gitignored; Cloud
@@ -41,6 +44,18 @@ pnpm build           # → ../api/src/beats/operator/static (gitignored; Cloud
 pnpm gen:types:check # regenerate client/shared/api/* from the operator API's
                      #   schema and fail on drift (pre-push and CI do this)
 ```
+
+`e2e/` opens every route of `app/App.tsx` on three made-up days (`e2e/days.ts`:
+a quiet one, a busy one, and one with the database away) at the width of a
+small phone and of a desk, and fails on a page that slides sideways, that has
+no title or two, that logs an error to the console, that axe finds a fault in,
+its contrasts at dusk and in the afternoon included, or that says it could not
+be read on a day when everything can. `acts.spec.ts` presses what the pages
+offer: an act from its review, a lookup. A new route fails it
+until it is listed there, and a new read of the API until each day answers it.
+The page is served with the headers it has in production and drawn in its own
+typefaces, which the test hands it from `@fontsource` in Google's place. In CI it
+is the last step of the Backoffice workflow, which no deploy waits for.
 
 ## Layout
 
@@ -52,25 +67,28 @@ client/
 │                      deployment label, the /me badge, the routes
 ├── app/Palette.tsx    ⌘K: pages, a command's review, one exact account
 ├── pages/             Today, Queue, Accounts, Account, Review, Organisations,
-│                      Trust, Capacity, Releases, Jobs, Compliance, Audit,
-│                      Access, Runbooks — one file per operator job
+│                      Trust, People, Hours, Capacity, Releases, Jobs,
+│                      Compliance, Audit, Access, Runbooks — one file per
+│                      operator job
 └── shared/
     ├── api/           same-origin fetch client (no token: IAP's cookie is the
     │                  credential), the command POST, generated types + schema
     ├── lib/           renderings (bytes, days, counts), the hour, which
     │                  deployment this is, what a failure says to the
-    │                  operator, and the queue's, the palette's and the
-    │                  organisations' rules
+    │                  operator, Today's sentence, and the queue's, the
+    │                  palette's and the organisations' rules
     ├── commands.ts    every command in the operator's words, as its review
     │                  shows it: who notices, the undo, the boxes, the change
     ├── runbooks.ts    the runbooks, each with its reviewed_on
     ├── config/        brand.ts, stamped by scripts/gen_brand.py
     └── ui/            Page, Panel, Table, Facts, Chip, the buttons and the
-                       icons
+                       icons; Answer, which shows a read for as long as it has
+                       ever answered
+e2e/                   the browser test, and the days it opens the pages on
 ```
 
-The sidebar is grouped by the question being asked — Now, People, Platform,
-Governance — and a place is listed only once its page exists, so the nav never
+The sidebar is grouped by the question being asked — Now, People, Growth,
+Platform, Governance — and a place is listed only once its page exists, so the nav never
 offers a screen that is not there. What each page is for is in
 [docs/backoffice.md](../docs/backoffice.md) § *The pages*.
 

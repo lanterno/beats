@@ -214,7 +214,11 @@ unless exactly one of the IAP audience and the dev stand-in is set, and a job
 has neither). The audit is written under the operator the command carries.
 
 - **Claiming** is one `find_one_and_update`: `queued` past its `run_after`,
-  or `running` with a claim over an hour old — a run that died. Overlapping
+  or `running` with a claim over an hour old — a run that died. Three such
+  runs and the entry is given up: `failed`, and logged at ERROR like any other
+  failure, or a command that ends its run would be taken up every hour for
+  good. An entry that throws is claimed again at once, so its three attempts
+  are one run's. Overlapping
   runs cannot take the same entry, and re-runs are safe command by command:
   erasure tombstones before it deletes, the purge is idempotent by decision
   30, and a deletion's hand-back takes the assignment with it (#414).
@@ -256,7 +260,9 @@ has neither). The audit is written under the operator the command carries.
   **`account.unsuspend` refuses while an erasure is queued** (409
   `ERASURE_QUEUED` — unsuspending around it would leave the account working
   normally, warned of nothing, and still erased on schedule; `job.cancel` is
-  the one way out, and it lifts the suspension itself); and **a failed
+  the one way out, and it lifts the suspension itself), and after its window
+  too, once it has started: one whose run died is taken up again by the next;
+  and **a failed
   queueing side effect cancels the job it queued** — a job standing with no
   suspension would wait out an invisible window while the operator, who got
   an error, believes nothing was queued. A subject that doesn't resolve is a
@@ -437,7 +443,7 @@ serve.
   matters to its subject (suspension) asks for it, and the deploy freeze, a
   pause and a status post carry theirs because somebody else reads them.
 - **Incidents and write-ups.** The status page tells customers and stands
-  without them; Today's first panel is the first thing on the queue.
+  without them; Today opens on what is wrong while it is.
 - **A list of restrictions in force across accounts.** Each account's page
   shows its own suspension and limits; nothing lists them across accounts, or
   records why, or when to look again.
@@ -522,6 +528,23 @@ revisit if the back office ever needs to deploy apart from the API.
   code, under the same deploy lock — accepted: one more revision, not a
   second pipeline. Locally, `just run-operator-locally` serves :7998 and the
   Vite dev server on :8081 proxies `/api/operator` to it.
+- **Every answer tells the browser what the page may do** (`operator/headers.py`,
+  2026-12-22): a content policy under which only this page's own script runs, nothing
+  is fetched but from here and Google Fonts and nobody frames it, with
+  `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff` beside it. A script that
+  got onto one of these pages, or a page of them under somebody else's button, would act
+  as the operator. The public web app's headers come from its host; this app serves its
+  own page, so it sends them itself, round the whole of the app: a refusal has them, and
+  a crash's bare 500. The one script written
+  into the page, which sets the stored hour before the first paint, is allowed by its
+  hash, worked out from the built page at start, so that an edit to it cannot stop it.
+- **Every page is opened in a browser in CI** (`backoffice/e2e`, since 2026-12-22), beside
+  the deploy and not in front of it: each route on a quiet day, a busy one and one with
+  the database away, at 360 px at dusk and 1,440 px in the afternoon, served by
+  `operator_server` with those headers and drawn in its own typefaces. It fails on a page
+  that slides sideways, has no title or two, logs an error, has a fault axe finds, its
+  contrasts included, or says that it could not be read on a day when everything can. The days are made up and typed by the API's schema, so it needs
+  neither the API nor a database.
 - **Not in the self-hosted bundle.** IAP doesn't exist outside GCP, and
   shipping a privileged surface with a weaker auth story is how one ends up
   with a default credential on the internet. If it is ever wanted there, that
@@ -540,12 +563,38 @@ drawn from is in [backoffice-mock/](backoffice-mock/)). A page appears in the si
 built: a nav entry to a screen that does not exist is a promise the API
 cannot keep.
 
-- **Today**, the landing page: one sentence saying what matters, read off the
-  queue; the next few rows due, each with the way to it; the jobs waiting out
-  a window; the back office's last few commands; storage and this month's
+- **Today**, the landing page: one sentence saying what matters
+  (`client/shared/lib/today.ts`); the next few rows due, each with the way to
+  it; whether the product is up, and what customers are told; the jobs waiting
+  out a window; the back office's last few commands; storage and this month's
   coach spend; and one link — the accounts a per-account write limit refused,
   which is a log query because nothing stores a refusal (see *Trust and
-  safety* below). *Shipped* says what each half runs and whether the API's
+  safety* below).
+
+  The sentence is read off five checks: live health, the API's deploy state, its
+  builds, the public status file and the queue. Until 2026-12-22 it was read off the queue
+  alone, so with half of the API's requests failing it said that nothing needed
+  anybody. It says the first of these that is true: what is wrong, in its figures;
+  a check that did not answer, by name; what the queue holds, the overdue first;
+  and only then "Nothing needs you right now". Wrong is, at the alerts' own lines
+  in `terraform/alerts.tf` though over an hour here: a host failing its uptime
+  check from two places or more, on each place's last try; more than 2% of
+  requests failing and at least three of them; a p95 over 5 s; mail the server did
+  not take. And, with no alert behind them: the last day under the availability
+  target, a newest revision that did not become ready, a newest build that failed and
+  so left none (or one the deploy freeze held back, once there is no freeze), a status
+  file that cannot be read, and customers being told anything but *operational*. The day's
+  availability is one figure over both hosts, so a web app that went down ten
+  minutes ago hardly moves it; that is why each host is asked after by itself.
+
+  "Nothing" is said only while each of the five has answered in the last two
+  minutes, so each is read again every minute while the page is in view. What an
+  older answer said is followed by when that was. A panel shows its last answer,
+  dated the same way once a later try has failed, and says that it failed only
+  when there never was one (`client/shared/ui/Answer.tsx`). With something wrong,
+  health and the way to tell customers stand above what is due.
+
+  *Shipped* says what each half runs and whether the API's
   newest revision became ready (shipped 2026-11-15;
   `GET /api/operator/deploy-state`, `operator/deploy_state.py`): serving, and
   since when; still starting, with the revision serving meanwhile; or failed,
@@ -562,15 +611,19 @@ cannot keep.
   into Secret Manager and the revisions whose spec carried them were deleted
   ([terraform/README.md](../terraform/README.md) § *The API's Secrets*).
   Cached a minute like health: a failure keeps the last answer, dated, and
-  with none the panel links the Cloud Run console. Every panel but the queue
-  fails on its own, the *Shipped* one included, and *What customers see* says
-  when the status file cannot be read or reached rather than offer a publish.
+  with none the panel links the Cloud Run console. Every panel fails on its
+  own, the queue's too, and *What customers see* says when the status file
+  cannot be read or reached rather than offer a publish. A file put right by hand
+  in a state the public page does not know counts as unreadable, since that page
+  shows it as no status at all.
 - **Work queue** (`GET /api/operator/queue`): the rows behind the Attention
   counts (`GET /api/operator/attention`), ids and dates only, each with a due date from the constants in
   `operator/reads.py` (`queue_due`). The conditions are organisations with no
   owner, and those whose every owner is suspended (the operator doesn't act
   for the latter — they have an owner — but somebody should know); failed
-  jobs, and queued jobs, due when their window ends; approvals superseded and
+  jobs, and queued jobs, due when their window ends (one more than half an hour
+  past it, or whose run died, needs somebody as a failed one does: the runner has
+  stopped); approvals superseded and
   never reopened, due 30 days after; absence requests pending, due 14 days
   after; accounts at 80% of their coach cap; and the database at 80% of its
   storage limit (below, *Capacity and cost*), due now. The absence requests
@@ -578,7 +631,10 @@ cannot keep.
   per organisation, with a count and no member named, and are listed before
   they are due. A row with no stored date is due when it is read and shows as
   today, never overdue. **Nothing is stored**: there is no snooze and no
-  "done"; a row is the condition, and leaves when it clears. An erasure
+  "done"; a row is the condition, and leaves when it clears. A failed job's does
+  when its command is queued for that subject again or the subject is gone, and a
+  failed deletion's when the organisation has an owner, since it was refused rightly
+  (`MongoOperatorJobs.failures`). An erasure
   request the operator logged (see *Privacy and compliance*) is a row too,
   due 14 days after the mail arrived, until an erasure is queued for the
   account it names or it is closed (one that names none waits to be closed); a paused or slowed control is a row due when it
@@ -599,8 +655,15 @@ cannot keep.
   argument is said beside its box in the API's words, read off the 422's
   `fields`; "fill in the boxes" is said only for a required box that is
   empty. A preview that fails otherwise keeps the form, with the failure and
-  a retry beside the button, and the change table says nothing of "now"
-  until a preview has answered. The link a page opens it with fills only
+  a retry beside the button, and nothing is said of "now", of when the act would run
+  or of what follows from how the subject stands, until a preview has answered; of a
+  job that waits already, the day is that job's. The page says "Done" of what is
+  answered, so a cancel once the job has started is refused (409 `JOB_NOT_WAITING`),
+  and so is the revocation of a device that is not the account's (404
+  `DEVICE_NOT_FOUND`). An act that found everything as it was to make it is on the
+  record too, and the page says that nothing changed. When no answer comes back at
+  all, it says that the act may have happened, and reads "now" again. On a narrow window the changes stand above the button that makes them.
+  The link a page opens it with fills only
   the boxes that name what is acted on (a device: `linked` on the field),
   never what is said or decided, so a crafted link cannot open a status post
   already written. A network's key is no box and is in no link: it reaches
@@ -666,19 +729,27 @@ cannot keep.
   *People* (`GET /api/operator/accounts`) is every account newest first —
   address, created, the day last seen (stamped at most once a day, so it is
   the day of the last sign-in or later), state, and how many projects and
-  sessions it holds — under four counts (accounts, new in 30 days, here in
+  sessions it holds — under four counts (accounts, new in 30 days, seen in
   7 and in 30), sorted by the column the reader picks, each row opening the
   account's page; the API answers at most the `limit` asked for (500 by
   default, 2000 at most) beside the whole count. Both pages ask for 2000, and
-  say when they show fewer. Under them it says how many accounts have **only one way in**, per
+  say when they show fewer. Its title says how many have an account and how many
+  of them logged time last week. Not how many were seen, which a daemon or an
+  assistant left running is, and which after a good month is mostly everybody who
+  signed up in it. A sign-up nobody finished is in the list, marked, and in no
+  count: starting one used to leave a row before its passkey was made. It is one
+  by the sign-up door's own rule (`was_abandoned` in `routers/auth.py`: no way in,
+  and never used) and with nothing in it. Under them it says how many accounts have **only one way in**, per
   door (2026-12-16): passkeys, the addresses that sign in, and each provider. That is
   whom switching the door off would shut out, so it is read before anybody does. A
   total alone: no row says it, and an account's page says only how many passkeys,
   identities and addresses that sign in it has. An organisation's project, which has no
   `user_id`, is in nobody's count. *Hours logged* (`GET /api/operator/hours?unit=&periods=`)
   is what the product has tracked across everyone: hours all told, this UTC
-  month, sessions all told, accounts that ever logged any and in the last
-  30 days, and hours in buckets of a day, an ISO week (Monday) or a month
+  month and in the last 30 UTC days, which are the 30 its chart opens on;
+  sessions all told; accounts that ever logged any and in those 30 days, an
+  erased member's hours counted and the member not; and
+  hours in buckets of a day, an ISO week (Monday) or a month
   ending on today's, as many as asked for within the unit's bound
   (`HOURS_MAX_PERIODS` in `operator/reads.py`: 400 days, 110 weeks, 120
   months), each bucket with its sessions and the accounts that logged any.
@@ -793,7 +864,7 @@ cannot keep.
   model for the last 31 UTC days, newest first (`COACH_COST_DAYS`, enough for
   any month to date): every day since launch grew without bound. Not drawn,
   though the mock has them: the peak of instances today, since live health
-  reads instances now and a peak is a seventh Monitoring query that Today
+  reads instances now and a peak is one more Monitoring query that Today
   would wait on too; the restores this month and the largest, which are
   counted in Monitoring and never stored (above), and the link stands in;
   and the mock's sentence that the cluster has no ceiling, which is false on
@@ -831,7 +902,7 @@ cannot keep.
   idle instances on the old revision read "3 of 2". Read by
   `GoogleMonitoring` (`operator/health.py`) over plain `httpx`, behind the
   `MonitoringSource` port, with `roles/monitoring.viewer` on the operator's
-  account (gated on `operator_enabled`); the six queries are made side by
+  account (gated on `operator_enabled`); the eight queries are made side by
   side over one client, so a read waits for the slowest rather than the sum.
   **Nothing to configure**: the project and the token come from the metadata
   server, and the service name and ceiling (`OPERATOR_API_SERVICE`,

@@ -1,6 +1,6 @@
 # Beats API
 
-FastAPI + PyMongo (async MongoDB) — Python 3.14, managed by uv.
+FastAPI + PyMongo (async MongoDB) — Python 3.15, managed by uv.
 
 ## Architecture
 
@@ -141,7 +141,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-Ninety-five test files cover different layers; the full run takes about 40
+Ninety-nine test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -158,6 +158,10 @@ suite.
 - **`src/test_operator_commands.py`** — the commands and the job queue: the runner's gates (confirmation, role, 404 at queue time for a mistyped subject), the organisation acts behind `ORGANISATION_HAS_OWNER`, and the erasure window's consistency rules (one queued job per subject, no unsuspend around it, a failed queueing leaves nothing standing, the sweep spares the operator's own records, the erasure closes the request that asked for it).
 - **`src/test_operator_controls.py`** — the platform switches and limits (`control.set`/`clear`: a pause's end and reason, a limit's value, a network's midnight cap) and the erasure request log: its state read off the job queue, what a reference may be, an id as the audit's subject, and an unknown account id refused on its box.
 - **`src/test_operator_capacity.py`** — Capacity's stored half: the daily size kept once a day and once when two runs overlap, figures and names only; a refused keep that logs a warning, pages nobody and leaves the queued job run; the pace and each collection's growth over HTTP; and the cluster's connections, with a refused `serverStatus` that leaves the rest of the page. The pace's arithmetic is `src/beats/test_operator_growth.py`'s, on its interesting inputs, without Mongo.
+- **`src/test_operator_reviews.py`** — what a review is told and what an act that changed nothing answers: the day of a job that waits already, and a cancel or a revocation refused when there was nothing to cancel or revoke.
+- **`src/test_operator_queue.py`** — which jobs are on the work queue: a failure until its command is queued again, a deletion refused for an owner, and a job whose run died, given up after its third.
+- **`src/test_operator_usage.py`** — People and Hours logged: who is counted and what a sign-up nobody finished is, which doors shut out whom, and the hours in each bucket and in the last 30 days.
+- **`src/test_operator_headers.py`** — what the back office tells the browser: the content policy's hash of a script written into the page, and the headers on a refusal and a crash as on an answer.
 - **`src/test_deploy_freeze.py`** — the deploy freeze: the flag's format, the two commands, a bucket that does not answer, and `decide` in `api/scripts/deploy_lock.sh` run against a stub `gcloud`.
 - **`src/test_status_page.py`** — the public status file: a failed write leaving the old file, the generation conflict and a post made between the review and the act, a file that cannot be read refused and a bucket that does not answer said, the commands.
 - **`src/beats/test_platform_controls.py`**, **`test_signup_networks.py`**, **`test_operator_health.py`**, **`test_operator_releases.py`** — the pure halves: what control documents mean and the cache's safety, address truncation and the day's key, Monitoring's answers read side by side, the instances counted per revision, and the health cache; release sources merged, read side by side and failing alone, one live build, and the held build to re-run.
