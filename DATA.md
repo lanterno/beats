@@ -258,24 +258,32 @@ None of these is scoped by `user_id` (docs/organisations.md):
 - **Weekly digests**: the generated summary of a week — hours, session count,
   top project, and the observation written alongside them
 - **Coach memory**: long-running facts the coach has been told to remember
+- **Daily briefs** (`daily_briefs`): each day's brief, with your rating if you gave one
 - **Coach chat history**: every prompt and reply, with timestamps
+- **Coach usage** (`llm_usage`): each call to the AI, with its model, tokens, cost, what it
+  was for and when, never its words
 
 Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/) at the time of the request. Replies and the prompts that produced them are stored in the database.
 
 ### Integrations (only if you connect them)
 
-- **Google Calendar**: OAuth tokens; cached event list per sync
-- **GitHub**: OAuth tokens; cached commit/PR activity per sync
-- **Fitbit**: OAuth tokens; cached daily biometrics
-- **Oura**: personal-access token; cached daily biometrics
-- **HealthKit / Health Connect**: biometrics pushed from the companion app (sleep, HRV, steps, etc.)
+- **Google Calendar**: OAuth tokens and which calendars. Its events are read when they are
+  needed and not stored
+- **GitHub**: an OAuth token and your username there. Commits are read when they are needed
+  and not stored
+- **Fitbit**: OAuth tokens and your id there; nothing is fetched yet
+- **Oura**: a personal access token and your id there; nothing is fetched yet
+- **Biometrics** (`biometric_days`): a day's sleep, heart rate, steps and the like, where a
+  client sends one. No app of ours does yet
 
 ### Devices
 
 - **Paired devices** (`device_registrations`): device id, the name given at
   pairing, created-at, whether it is revoked, and when it last authenticated
   (`last_seen`, written at most once a day)
-- **Wall clock pairing**: device id, pairing token, last heartbeat, favorites, weekly bars
+- **Wall clock**: a paired device like any other. Its last heartbeat (battery, signal, how
+  long it has been on) is in the API's memory alone and gone with a restart; its favorites
+  and weekly bars are worked out from your projects and sessions when it asks
 - **Connected assistants** (`mcp_tokens`): for each token you make in Settings → Integrations for an
   outside assistant, the name you gave it, the SHA-256 of the token (never the token itself),
   when it was made, when the lifetime you chose for it ends (30 days, 90 or a year), the day it
