@@ -100,9 +100,17 @@ account *(interim; for counsel)*.
   controller's nor the operator's; the operator's control plane, a second
   deployment behind Google's Identity-Aware Proxy with an allowlist and
   database users of its own, which reads only operational metadata: an
-  organisation's name and settings, how many members hold each role, and
-  its audit events without their details, never entries, notes or the
-  roster (docs/backoffice.md); open source as auditability.
+  organisation's name and settings, how many members hold each role, how
+  many projects and assignments it has, how many timesheets stand in each
+  status, how many approved months changed afterwards, how many requests
+  for days off wait, and its audit events without their details; for each
+  account, a member's included, its email addresses, the days it was made
+  and last seen, how many projects and sessions it holds, which
+  organisations it belongs to and in which role, and counts and dates of
+  what is the member's own, such as paired devices; and the hours logged
+  by day, week or month, added up over every account; but never an entry,
+  a note or a list of an organisation's members (docs/backoffice.md); open
+  source as auditability.
 - Sub-processors (general authorisation; the processor gives the
   controller notice of a change and time to object):
   - Google Cloud (API and control-plane hosting: Cloud Run in
