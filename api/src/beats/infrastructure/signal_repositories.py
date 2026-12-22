@@ -38,6 +38,7 @@ class FlowWindowRepository(Protocol):
         bundle_id: str | None = None,
         dominant_category: str | None = None,
     ) -> list[FlowWindow]: ...
+    async def delete_all(self) -> int: ...
 
 
 class MongoFlowWindowRepository(MongoStore[FlowWindow], FlowWindowRepository):
@@ -76,10 +77,14 @@ class MongoFlowWindowRepository(MongoStore[FlowWindow], FlowWindowRepository):
                 extra[field] = value
         return await self._find_many(extra, sort=("window_start", 1))
 
+    async def delete_all(self) -> int:
+        return await self._delete_all()
+
 
 class PendingSuggestionRepository(Protocol):
     async def create(self, suggestion: PendingSuggestion) -> PendingSuggestion: ...
     async def list_recent(self, since: datetime, limit: int = 20) -> list[PendingSuggestion]: ...
+    async def delete_all(self) -> int: ...
 
 
 class MongoPendingSuggestionRepository(MongoStore[PendingSuggestion], PendingSuggestionRepository):
@@ -94,6 +99,9 @@ class MongoPendingSuggestionRepository(MongoStore[PendingSuggestion], PendingSug
             sort=("suggested_at", -1),
             limit=limit,
         )
+
+    async def delete_all(self) -> int:
+        return await self._delete_all()
 
 
 class SignalSummaryRepository(Protocol):

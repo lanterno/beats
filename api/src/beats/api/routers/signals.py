@@ -96,6 +96,11 @@ class SignalSummaryResponse(BaseModel):
 
 
 class DeleteSignalsResponse(BaseModel):
+    """How many of each went. A window is a reading, the daemon's minute; a
+    distraction it reported is stored as one too."""
+
+    deleted_windows: int
+    deleted_suggestions: int
     deleted_summaries: int
 
 
@@ -673,8 +678,17 @@ async def get_recent_drift(
 @router.delete("/all", response_model=DeleteSignalsResponse)
 async def delete_all_signals(
     user_id: CurrentUserId,
+    window_repo: FlowWindowRepoDep,
+    suggestion_repo: PendingSuggestionRepoDep,
     summary_repo: SignalSummaryRepoDep,
 ) -> DeleteSignalsResponse:
-    """Delete all signal summaries for the current user (privacy dashboard)."""
-    deleted = await summary_repo.delete_all()
-    return DeleteSignalsResponse(deleted_summaries=deleted)
+    """Delete everything the daemon sent for the caller: its readings with the
+    distractions among them, the timers it offered, and the hourly summaries. No
+    device may (`DEVICE_REFUSED` in server.py). The folder names and languages a
+    session took from the readings as tags stay on the session, what the coach
+    wrote from them stays too, and a daemon that is still paired goes on sending."""
+    return DeleteSignalsResponse(
+        deleted_windows=await window_repo.delete_all(),
+        deleted_suggestions=await suggestion_repo.delete_all(),
+        deleted_summaries=await summary_repo.delete_all(),
+    )

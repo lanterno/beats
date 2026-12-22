@@ -818,9 +818,9 @@ class FlowWindow(TzNormalizedModel):
 
 
 class SignalSummary(TzNormalizedModel):
-    """Hourly aggregation of signal categories for the privacy dashboard.
+    """How many readings of each category an hour held. No daemon sends one;
+    the companion's Flow screen asks for them.
 
-    Stores per-category sample counts without any raw signal data.
     Keyed by (user_id, device_id, hour) for upsert.
     """
 

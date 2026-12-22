@@ -589,20 +589,86 @@ class TestSignalsAPI:
         matching = [s for s in summaries if s["total_samples"] == 20]
         assert len(matching) == 1
 
-    def test_delete_all_signals(self, client, auth_headers):
-        """DELETE /api/signals/all removes all summaries."""
-        _, device_headers = _pair_device(client, auth_headers)
-        now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    def test_delete_all_takes_everything_the_daemon_sent(
+        self, client, auth_headers, other_auth_headers
+    ):
+        """No read of the daemon's data finds anything afterwards, and nobody else's
+        is touched."""
+        now = datetime.now(UTC)
+        window = {
+            "window_start": (now - timedelta(minutes=2)).isoformat(),
+            "window_end": (now - timedelta(minutes=1)).isoformat(),
+            "flow_score": 0.9,
+            "cadence_score": 0.9,
+            "coherence_score": 0.9,
+            "category_fit_score": 0.9,
+            "idle_fraction": 0.0,
+            "dominant_bundle_id": "com.microsoft.VSCode",
+            "dominant_category": "coding",
+            "editor_repo": "/Users/me/code/deleted",
+        }
+        drift = {
+            "started_at": (now - timedelta(minutes=1)).isoformat(),
+            "duration_seconds": 40,
+            "bundle_id": "com.spotify.client",
+        }
+        summary = {"hour": now.isoformat(), "categories": {"coding": 5}, "total_samples": 5}
+        for headers in (auth_headers, other_auth_headers):
+            client.post(
+                "/api/projects/",
+                json={"name": "Here", "autostart_repos": ["/Users/me/code/deleted"]},
+                headers=headers,
+            )
+            _, device = _pair_device(client, headers)
+            for path, body in (
+                ("flow-windows", window),
+                ("drift", drift),
+                ("summaries", summary),
+                ("suggest-timer", window),
+            ):
+                assert client.post(f"/api/signals/{path}", json=body, headers=device).is_success
 
-        client.post(
-            "/api/signals/summaries",
-            json={"hour": now.isoformat(), "categories": {"coding": 5}, "total_samples": 5},
-            headers=device_headers,
-        )
+        def left(headers) -> dict[str, int]:
+            """How many rows each read of the daemon's data still finds."""
+
+            def read(path: str):
+                resp = client.get(f"/api/signals/{path}", headers=headers)
+                assert resp.status_code == 200, path
+                return resp
+
+            return {
+                "flow-windows": len(read("flow-windows").json()),
+                "flow-windows/summary": read("flow-windows/summary").json()["count"],
+                "flow-windows.csv": len(read("flow-windows.csv").text.splitlines()) - 1,
+                "recent-drift": len(read("recent-drift").json()["events"]),
+                "summaries": len(read("summaries").json()),
+                "pending-suggestions": len(read("pending-suggestions").json()["suggestions"]),
+            }
+
+        before = left(auth_headers)
+        assert min(before.values()) >= 1, before
+        others = left(other_auth_headers)
 
         resp = client.delete("/api/signals/all", headers=auth_headers)
         assert resp.status_code == 200
-        assert resp.json()["deleted_summaries"] >= 1
+        assert resp.json() == {
+            "deleted_windows": before["flow-windows"],
+            "deleted_suggestions": before["pending-suggestions"],
+            "deleted_summaries": before["summaries"],
+        }
+        assert set(left(auth_headers).values()) == {0}, left(auth_headers)
+        assert left(other_auth_headers) == others
+
+        again = client.delete("/api/signals/all", headers=auth_headers)
+        assert set(again.json().values()) == {0}
+
+    def test_a_device_may_not_delete_what_the_daemon_sent(self, client, auth_headers):
+        """Every paired device holds a token that reaches /api/signals, a wall clock's
+        included; emptying it is a signed-in person's."""
+        _, device_headers = _pair_device(client, auth_headers)
+        resp = client.delete("/api/signals/all", headers=device_headers)
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "DEVICE_PATH_FORBIDDEN"
 
     def test_device_token_blocked_on_non_allowed_paths(self, client, auth_headers):
         """Device token cannot access endpoints outside DEVICE_ALLOWED_PREFIXES."""

@@ -186,9 +186,18 @@ DEVICE_READ_ONLY_PREFIXES = (
     "/api/coach/memory",
 )
 
+# What a device token may not do under a prefix it otherwise may use.
+DEVICE_REFUSED = (
+    # Emptying what the daemon sent is for a signed-in person: any paired
+    # device's token reaches the same prefix.
+    ("DELETE", "/api/signals"),
+)
+
 
 def device_may_reach(method: str, path: str) -> bool:
     """Whether a device token may make this request at all."""
+    if any(method == m and path.startswith(p) for m, p in DEVICE_REFUSED):
+        return False
     if any(path.startswith(p) for p in DEVICE_ALLOWED_PREFIXES):
         return True
     return method in ("GET", "HEAD") and any(path.startswith(p) for p in DEVICE_READ_ONLY_PREFIXES)
