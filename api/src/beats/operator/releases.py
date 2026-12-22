@@ -368,48 +368,18 @@ class ReleasesCache:
         self._unavailable: list[str] = []
         # Epoch seconds before which GitHub is not asked (GitHubRateLimited).
         self._github_quiet_until = 0.0
+        self._reading = asyncio.Lock()
 
     async def report(
         self, source: ReleaseSource, *, api_commit: str | None, repository: str
     ) -> ReleasesReport:
         api_commit = commit_or_none(api_commit)
-        if self._read_at == 0.0 or time.monotonic() - self._read_at >= self._seconds:
-            self._read_at = time.monotonic()
-            unavailable: list[str] = []
-            builds, web = await asyncio.gather(
-                source.builds(), source.web_commit(), return_exceptions=True
-            )
-            # One source failing is a state: it keeps its last answer.
-            if isinstance(builds, BaseException):
-                unavailable.append("builds")
-            else:
-                self._builds = builds
-            if isinstance(web, BaseException):
-                unavailable.append("web")
-            else:
-                self._web = web
-            rerun = to_rerun(self._builds, api_commit)
-            wanted = {b.sha for b in self._builds[:BUILDS_SHOWN]} | {
-                self._web,
-                api_commit,
-                rerun.sha if rerun else None,
-            }
-            todo = sorted(s for s in wanted if s and s not in self._subjects)
-            if todo and time.time() < self._github_quiet_until:
-                unavailable.append("subjects")
-            elif todo:
-                answers = await asyncio.gather(
-                    *(source.subject(sha) for sha in todo), return_exceptions=True
-                )
-                for sha, answer in zip(todo, answers, strict=True):
-                    if isinstance(answer, GitHubRateLimited):
-                        self._github_quiet_until = max(self._github_quiet_until, answer.until)
-                    if isinstance(answer, BaseException):
-                        if "subjects" not in unavailable:
-                            unavailable.append("subjects")
-                    else:
-                        self._subjects[sha] = answer
-            self._unavailable = unavailable
+        # One read at a time: whoever asks during the first waits for it, and is
+        # not told that there are no builds.
+        async with self._reading:
+            if self._read_at == 0.0 or time.monotonic() - self._read_at >= self._seconds:
+                self._read_at = time.monotonic()
+                await self._read(source, api_commit)
         return assemble(
             self._builds,
             api_commit=api_commit,
@@ -418,3 +388,40 @@ class ReleasesCache:
             repository=repository,
             unavailable=self._unavailable,
         )
+
+    async def _read(self, source: ReleaseSource, api_commit: str | None) -> None:
+        unavailable: list[str] = []
+        builds, web = await asyncio.gather(
+            source.builds(), source.web_commit(), return_exceptions=True
+        )
+        # One source failing is a state: it keeps its last answer.
+        if isinstance(builds, BaseException):
+            unavailable.append("builds")
+        else:
+            self._builds = builds
+        if isinstance(web, BaseException):
+            unavailable.append("web")
+        else:
+            self._web = web
+        rerun = to_rerun(self._builds, api_commit)
+        wanted = {b.sha for b in self._builds[:BUILDS_SHOWN]} | {
+            self._web,
+            api_commit,
+            rerun.sha if rerun else None,
+        }
+        todo = sorted(s for s in wanted if s and s not in self._subjects)
+        if todo and time.time() < self._github_quiet_until:
+            unavailable.append("subjects")
+        elif todo:
+            answers = await asyncio.gather(
+                *(source.subject(sha) for sha in todo), return_exceptions=True
+            )
+            for sha, answer in zip(todo, answers, strict=True):
+                if isinstance(answer, GitHubRateLimited):
+                    self._github_quiet_until = max(self._github_quiet_until, answer.until)
+                if isinstance(answer, BaseException):
+                    if "subjects" not in unavailable:
+                        unavailable.append("subjects")
+                else:
+                    self._subjects[sha] = answer
+        self._unavailable = unavailable

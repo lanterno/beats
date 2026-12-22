@@ -343,6 +343,27 @@ class TestSubjects:
             "subject of c",
         ]
 
+    async def test_a_caller_during_the_first_read_waits_for_it(self):
+        """Today reloaded while the service starts: told of no builds and of
+        nobody who failed to say, it would call a failed build a quiet day."""
+        released = asyncio.Event()
+
+        class Slow(_Source):
+            async def builds(self):
+                await released.wait()
+                return await super().builds()
+
+        source, cache = Slow(), ReleasesCache()
+        both = [
+            asyncio.create_task(cache.report(source, api_commit=A, repository="o/r"))
+            for _ in range(2)
+        ]
+        await asyncio.sleep(0)
+        released.set()
+        first, second = await asyncio.gather(*both)
+        assert [b.sha for b in second.builds] == [A]
+        assert first == second
+
 
 class TestLive:
     async def test_a_missing_version_file_is_unknown_not_a_failure(self):

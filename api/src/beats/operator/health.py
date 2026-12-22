@@ -13,7 +13,7 @@ instance ceiling are set by Terraform beside the operator's other values
 read fails, and the page says "unavailable" with the console link — never an
 invented number.
 
-**Read at once.** The metadata calls, then the six Monitoring queries, are
+**Read at once.** The metadata calls, then the eight Monitoring queries, are
 made side by side over one client, so a read waits for its slowest answer
 rather than the sum of them — the worst case is two round trips' timeouts,
 not eight.
@@ -25,9 +25,9 @@ unreachable metadata server on every request. Nothing is stored: no time
 series, no table, no query box.
 
 The filters below are the ones the `api` dashboard in
-`terraform/monitoring.tf` draws, except the instance count, which is read the
-way the instances-at-max alert in `terraform/alerts.tf` reads it; they change
-with those.
+`terraform/monitoring.tf` draws, except the instance count and the hosts that
+are down, which are read the way their alerts in `terraform/alerts.tf` read
+them; they change with those.
 """
 
 import asyncio
@@ -46,12 +46,21 @@ TIMEOUT_SECONDS = 3.0
 
 # Decided 2026-11-14 (docs/backoffice.md § The pages): 99.5% a month.
 AVAILABILITY_TARGET = 0.995
+# A host fails its uptime check once it does from this many of the places it is
+# tried from, as the pager has it: one alone is usually that place's network.
+PLACES_DOWN = 2
 
 
 @dataclass(frozen=True)
 class RouteFigure:
     route: str
     value: float
+
+
+@dataclass(frozen=True)
+class HostDown:
+    host: str
+    places: int  # how many could not reach it on their last try
 
 
 @dataclass(frozen=True)
@@ -68,6 +77,16 @@ class HealthFigures:
     # sum over every revision and both states counts the last revision's
     # idle instances during a rollover, and read "3 of 2".
     instances: float | None
+    # The 5xx themselves, last hour: one failure in a quiet hour is a large
+    # share, and the page that alarms over it is soon not believed.
+    errors: float | None = None
+    # `availability` is one figure over every host and a whole day, so a web
+    # app that has just gone down hardly moves it; and what fails there is no
+    # request of the API's.
+    hosts_down: list[HostDown] = field(default_factory=list)
+    # Mails the mail server did not take, last hour. A sign-up refused for one
+    # is no 5xx, so nothing above moves while nobody can sign up.
+    mails_failed: int = 0
     refused_writes: list[RouteFigure] = field(default_factory=list)  # last 24 h
 
 
@@ -125,11 +144,14 @@ def total_value(body: dict[str, Any]) -> float | None:
     return sum(values) if values else None
 
 
-def by_label(body: dict[str, Any], label: str) -> list[RouteFigure]:
-    """One figure per value of a metric label, largest first."""
+def by_label(
+    body: dict[str, Any], label: str, of: Literal["metric", "resource"] = "metric"
+) -> list[RouteFigure]:
+    """One figure per value of a label, the metric's or the resource's,
+    largest first."""
     out: dict[str, float] = {}
     for series in body.get("timeSeries") or []:
-        name = ((series.get("metric") or {}).get("labels") or {}).get(label)
+        name = ((series.get(of) or {}).get("labels") or {}).get(label)
         if not name:
             continue
         for point in series.get("points") or []:
@@ -248,17 +270,30 @@ class GoogleMonitoring:
                 f'AND resource.label.service_name="{self._service}"'
             )
             requests = f'{api} AND metric.type="run.googleapis.com/request_count"'
+            probes = (
+                'resource.type="uptime_url" '
+                'AND metric.type="monitoring.googleapis.com/uptime_check/check_passed"'
+            )
             hour, day = timedelta(hours=1), timedelta(days=1)
 
-            uptime, errors, total, latency, instances, refused = await all_of(
+            uptime, down, errors, total, latency, instances, refused, mail = await all_of(
                 self._series(
                     client,
                     token,
-                    'resource.type="uptime_url" '
-                    'AND metric.type="monitoring.googleapis.com/uptime_check/check_passed"',
+                    probes,
                     window=day,
                     aligner="ALIGN_FRACTION_TRUE",
                     reducer="REDUCE_MEAN",
+                ),
+                # Each place's last try within 20 minutes; it tries every five.
+                self._series(
+                    client,
+                    token,
+                    probes,
+                    window=timedelta(minutes=20),
+                    aligner="ALIGN_NEXT_OLDER",
+                    reducer="REDUCE_COUNT_FALSE",
+                    group_by="resource.label.host",
                 ),
                 self._series(
                     client,
@@ -300,6 +335,15 @@ class GoogleMonitoring:
                     reducer="REDUCE_SUM",
                     group_by="metric.label.route",
                 ),
+                self._series(
+                    client,
+                    token,
+                    'resource.type="cloud_run_revision" AND metric.type='
+                    f'"logging.googleapis.com/user/{self._service}/mail_failures"',
+                    window=hour,
+                    aligner="ALIGN_SUM",
+                    reducer="REDUCE_SUM",
+                ),
             )
 
         return HealthFigures(
@@ -307,6 +351,13 @@ class GoogleMonitoring:
             error_share=share(total_value(errors), total_value(total)),
             p95_latency_ms=latest_value(latency),
             instances=busiest_now(instances),
+            errors=total_value(errors),
+            hosts_down=[
+                HostDown(host=found.route, places=int(found.value))
+                for found in by_label(down, "host", of="resource")
+                if found.value >= PLACES_DOWN
+            ],
+            mails_failed=int(total_value(mail) or 0),
             refused_writes=by_label(refused, "route"),
         )
 
@@ -357,16 +408,20 @@ class HealthCache:
         self._as_of: datetime | None = None
         self._read_at = 0.0  # monotonic, of the last attempt, success or not
         self._failed = False
+        # One read at a time: whoever asks during the first waits for it, and
+        # is not told that there never were any figures.
+        self._reading = asyncio.Lock()
 
     async def report(self, source: MonitoringSource, max_instances: int | None) -> HealthReport:
-        if self._read_at == 0.0 or time.monotonic() - self._read_at >= self._seconds:
-            self._read_at = time.monotonic()
-            try:
-                self._figures = await source.read()
-                self._as_of = datetime.now(UTC)
-                self._failed = False
-            except Exception:  # noqa: BLE001 — a Google failure is a state, not a crash
-                self._failed = True
+        async with self._reading:
+            if self._read_at == 0.0 or time.monotonic() - self._read_at >= self._seconds:
+                self._read_at = time.monotonic()
+                try:
+                    self._figures = await source.read()
+                    self._as_of = datetime.now(UTC)
+                    self._failed = False
+                except Exception:  # noqa: BLE001 — a Google failure is a state, not a crash
+                    self._failed = True
         if self._figures is None or self._as_of is None:
             return HealthReport("unavailable", None, None, None, max_instances)
         age = (datetime.now(UTC) - self._as_of).total_seconds()

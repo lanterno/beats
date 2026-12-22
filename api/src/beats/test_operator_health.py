@@ -136,6 +136,23 @@ class TestCache:
         await cache.report(source, None)
         assert source.reads == 1
 
+    async def test_a_caller_during_the_first_read_waits_for_it(self):
+        """Today reloaded while the service starts: told that there are no
+        figures, its title said for a minute that live health did not answer."""
+        source, cache = _Source(), HealthCache()
+        asked, released = source.read, asyncio.Event()
+
+        async def slowly():
+            await released.wait()
+            return await asked()
+
+        source.read = slowly
+        both = [asyncio.create_task(cache.report(source, 2)) for _ in range(2)]
+        await asyncio.sleep(0)
+        released.set()
+        assert [r.state for r in await asyncio.gather(*both)] == ["live", "live"]
+        assert source.reads == 1
+
 
 class TestGoogle:
     async def test_no_metadata_server_is_a_failure_the_cache_turns_into_unavailable(self):
@@ -147,11 +164,11 @@ class TestGoogle:
             await source.read()
         assert (await HealthCache().report(source, None)).state == "unavailable"
 
-    async def test_the_metadata_and_the_six_queries_are_asked_side_by_side(self):
+    async def test_the_metadata_and_the_eight_queries_are_asked_side_by_side(self):
         """Each call waits for its phase's others to have started: asked one
         after another, as they once were — eight calls of a 3 s timeout
         each — the first would wait forever."""
-        metadata, series = asyncio.Barrier(2), asyncio.Barrier(6)
+        metadata, series = asyncio.Barrier(2), asyncio.Barrier(8)
 
         async def answer(request: httpx.Request) -> httpx.Response:
             if "metadata" in str(request.url):
@@ -205,6 +222,32 @@ class TestGoogle:
         figures = await GoogleMonitoring("beats-api", transport=httpx.MockTransport(answer)).read()
         assert figures.instances == 2
 
+    async def test_a_host_is_down_as_the_pager_counts_it(self):
+        """Both hosts and a whole day make one figure, so a web app that went
+        down ten minutes ago leaves it above its target, and no 5xx says so:
+        those are the API's. What does is each place's last try, per host."""
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            url, asked = str(request.url), request.url.params
+            if "project-id" in url:
+                return httpx.Response(200, text="proj-1")
+            if "token" in url:
+                return httpx.Response(200, json={"access_token": "t"})
+            if asked.get("aggregation.crossSeriesReducer") != "REDUCE_COUNT_FALSE":
+                return httpx.Response(200, json={})
+            assert asked["aggregation.perSeriesAligner"] == "ALIGN_NEXT_OLDER"
+            assert asked["aggregation.groupByFields"] == "resource.label.host"
+            failing = {"web.example": "6", "api.example": "1", "other.example": "0"}
+            series = [
+                {"resource": {"labels": {"host": host}}, "points": [_point(n, kind="int64Value")]}
+                for host, n in failing.items()
+            ]
+            return httpx.Response(200, json={"timeSeries": series})
+
+        figures = await GoogleMonitoring("beats-api", transport=httpx.MockTransport(answer)).read()
+        # One place alone is usually its own network.
+        assert [(h.host, h.places) for h in figures.hosts_down] == [("web.example", 6)]
+
     async def test_figures_are_read_off_the_answers(self):
         def answer(request: httpx.Request) -> httpx.Response:
             url = str(request.url)
@@ -224,12 +267,18 @@ class TestGoogle:
                 return httpx.Response(
                     200, json={"timeSeries": [{"points": [_point("500", kind="int64Value")]}]}
                 )
+            if "beats-api/mail_failures" in f:
+                return httpx.Response(
+                    200, json={"timeSeries": [{"points": [_point("3", kind="int64Value")]}]}
+                )
             return httpx.Response(200, json={})
 
         figures = await GoogleMonitoring("beats-api", transport=httpx.MockTransport(answer)).read()
         assert figures.availability == 0.997
         assert figures.error_share == 0.01
+        assert figures.errors == 5
         assert figures.p95_latency_ms is None, "no points is no data"
+        assert figures.mails_failed == 3
         assert figures.refused_writes == []
 
 
