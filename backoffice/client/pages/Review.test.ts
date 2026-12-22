@@ -7,9 +7,10 @@ import {
 	commandSpec,
 	EVERY_ORGANISATION,
 	fieldsOf,
+	noticesOf,
 	startingArgs,
 } from "@/shared/commands";
-import { actArgs, refusalOf, requestArgs, sent } from "./Review";
+import { actArgs, changedNothing, maybeDone, refusalOf, requestArgs, sent, whenOf } from "./Review";
 
 const limits = () => commandSpec("account.set_limits");
 const fields = (name: string, subject = "x"): CommandField[] => {
@@ -81,6 +82,19 @@ describe("sent", () => {
 		expect(sent(fields("account.suspend"), { reason: "scraping the API" })).toEqual({
 			reason: "scraping the API",
 		});
+	});
+});
+
+describe("who notices an erasure", () => {
+	// Queueing one suspends the account and says so, but not over a suspension
+	// that stands: the one safeguard against a request somebody else wrote.
+	it("says whether its owner will read of it", () => {
+		const spec = commandSpec("account.erase");
+		if (!spec) throw new Error("no such command");
+		const noticed = (before: Record<string, unknown>) => noticesOf(spec, before, "x");
+		expect(noticed({ suspended: false })).toMatch(/^They do, at once/);
+		expect(noticed({ suspended: true, suspended_kind: "abuse" })).toMatch(/^They don't/);
+		expect(noticed({ suspended: true, suspended_kind: "erasure" })).toMatch(/^They have already/);
 	});
 });
 
@@ -283,6 +297,41 @@ describe("refusalOf", () => {
 	it("reads anything but a 422 as no refusal of the arguments", () => {
 		const missing = new OperatorApiError(404, "Account not found", "ACCOUNT_NOT_FOUND");
 		expect(refusalOf(missing, log, {})).toEqual({ byField: {}, general: [], incomplete: false });
+	});
+});
+
+describe("whenOf", () => {
+	it("says when the window ends, or at once", () => {
+		expect(whenOf({ runs_after: "2026-12-29T09:30:00Z" })).toBe("Runs from 2026-12-29 09:30 UTC");
+		expect(whenOf({ runs_after: null })).toBe("At once");
+	});
+
+	// An erasure waits seven days, and the review said "At once" of it while
+	// the preview that knows was refused, or had failed.
+	it("says nothing until the preview has", () => {
+		expect(whenOf(undefined)).toBe("—");
+	});
+});
+
+describe("what came of an act", () => {
+	it("may have happened, unless the API itself refused it", () => {
+		expect(maybeDone(new OperatorApiError(409, "Already queued", "JOB_ALREADY_QUEUED"))).toBe(
+			false,
+		);
+		expect(maybeDone(new OperatorApiError(422, "Too short", "INVALID_COMMAND_ARGS"))).toBe(false);
+		// The front end gave up on it, or the connection was gone.
+		expect(maybeDone(new OperatorApiError(504, "Gateway Timeout", "HTTP_504"))).toBe(true);
+		expect(maybeDone(new TypeError("Failed to fetch"))).toBe(true);
+	});
+
+	it("is nothing when everything stood like that already", () => {
+		const row = { id: "1", at: "", command: "control.clear", subject_kind: "control" };
+		const act = (before: object, after: object) =>
+			changedNothing({ ...row, subject_id: "coach", before: { ...before }, after: { ...after } });
+		expect(act({ set: false }, { set: false })).toBe(true);
+		expect(act({ set: true }, { set: false })).toBe(false);
+		expect(changedNothing({ queued: true, job: {} })).toBe(false);
+		expect(changedNothing(undefined)).toBe(false);
 	});
 });
 

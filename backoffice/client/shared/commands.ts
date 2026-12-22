@@ -31,6 +31,24 @@ export interface CommandField {
 	linked?: true;
 }
 
+/** Who notices this act on this subject. */
+export const noticesOf = (
+	spec: CommandSpec,
+	before: Record<string, unknown>,
+	subject: string,
+): string => (typeof spec.notices === "string" ? spec.notices : spec.notices(before, subject));
+
+/** An account's state as a preview tells it. */
+const stands = (before: Record<string, unknown>): string => {
+	if (!before.suspended) return "Active";
+	return before.suspended_kind ? `Suspended for ${before.suspended_kind}` : "Suspended";
+};
+
+/** What follows from how the subject stands, which nobody knows until a preview
+ * has said: a dash until then, as the page has for "now". */
+const given = (before: Record<string, unknown>, key: string, said: string): string =>
+	key in before ? said : "—";
+
 /** One row of "what will change". */
 export interface Change {
 	what: string;
@@ -153,8 +171,9 @@ export interface CommandSpec {
 	action: string;
 	/** What it does, in a sentence the operator reads before deciding. */
 	about: string;
-	/** Who, outside this office, notices. */
-	notices: string;
+	/** Who, outside this office, notices: fixed, or by what the preview says
+	 * the subject is now, where the act tells one and not another. */
+	notices: string | ((before: Record<string, unknown>, subject: string) => string);
 	/** Whether it can be taken back. */
 	undo: string;
 	/** Destructive: the review wears the warning, and the button does not
@@ -286,9 +305,15 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 		action: "Suspend this account",
 		about:
 			"They cannot sign in, and every open session stops. Nothing they have is deleted. The reason is for your own record and is never shown to them.",
-		notices: "They do, the moment they next open the app. They are not told why.",
+		notices: (before) =>
+			given(
+				before,
+				"suspended",
+				before.suspended_kind === "erasure"
+					? "They do: they no longer read that the account is being deleted, nor on which day. The erasure still runs; cancel it on Jobs and windows if it should not."
+					: "They do, the moment they next open the app. They are not told why.",
+			),
 		undo: "Yes. Unsuspend puts it back, unless an erasure is queued.",
-		grave: true,
 		fields: [
 			{
 				key: "reason",
@@ -298,9 +323,21 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 			},
 		],
 		changes: (before) => [
-			{ what: "State", now: before.suspended ? "Suspended" : "Active", after: "Suspended" },
-			{ what: "Sessions", now: "Working", after: "All stop working" },
-			{ what: "What they have", now: "Kept", after: "Kept, untouched" },
+			{ what: "State", now: stands(before), after: "Suspended for abuse" },
+			{
+				what: "Sessions",
+				now: before.suspended ? "Stopped" : "Working",
+				after: given(before, "suspended", before.suspended ? "Stopped" : "All stop working"),
+			},
+			{
+				what: "What they have",
+				now: "Kept",
+				after: given(
+					before,
+					"suspended",
+					before.suspended_kind === "erasure" ? "Erased on its day, as queued" : "Kept, untouched",
+				),
+			},
 		],
 	},
 	{
@@ -315,9 +352,7 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 		changes: (before) => [
 			{
 				what: "State",
-				now: before.suspended
-					? `Suspended${before.suspended_kind ? ` for ${before.suspended_kind}` : ""}`
-					: "Active",
+				now: stands(before),
 				after: "Active",
 			},
 		],
@@ -329,15 +364,28 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 		action: "Queue this erasure",
 		about:
 			"Deletes everything they have, after a window in which you can still stop it, and only when they asked for it themselves, by a mail that counts for this account.",
-		notices:
-			"They do, at once: queueing suspends the account with wording that names the day the window ends, so an impersonated request can still be stopped by them.",
+		notices: (before) => {
+			if (before.suspended_kind === "erasure")
+				return "They have already: the account says which day it is deleted on, so an impersonated request can still be stopped by them.";
+			return given(
+				before,
+				"suspended",
+				before.suspended
+					? "They don't: the account is suspended already and keeps the wording it has, which says nothing of the erasure. If the request could be somebody else's, write to them first."
+					: "They do, at once: queueing suspends the account with wording that names the day the window ends, so an impersonated request can still be stopped by them.",
+			);
+		},
 		undo: "Yes, until the job runs. After that, never.",
 		grave: true,
 		changes: (before) => [
 			{
 				what: "State",
-				now: before.suspended ? "Suspended" : "Active",
-				after: "Suspended, with the erasure's wording",
+				now: stands(before),
+				after: given(
+					before,
+					"suspended",
+					before.suspended ? "As now" : "Suspended, with the erasure's wording",
+				),
 			},
 			{ what: "Projects, sessions, coach, devices", now: "Kept", after: "Deleted when it runs" },
 			{ what: "Hours on an organisation's projects", now: "Kept", after: "Kept under a tombstone" },
@@ -560,7 +608,14 @@ export const JOB_COMMANDS: CommandSpec[] = [
 		action: "Cancel the job",
 		about:
 			"Stops a queued command before its window ends. Cancelling an erasure also lifts the suspension queueing it put on the account, and never a suspension for anything else.",
-		notices: "Whoever it was for, if it was an erasure: they can sign in again.",
+		notices: (before) =>
+			given(
+				before,
+				"command",
+				before.command === "account.erase"
+					? "Whoever it was for: they can sign in again, unless the account is suspended for something else."
+					: "Nobody.",
+			),
 		undo: "Queue the command again. It waits a new window.",
 		changes: (before) => [
 			{
@@ -670,8 +725,10 @@ export const CONTROL_COMMANDS: CommandSpec[] = [
 		action: "Set this control",
 		about:
 			"Takes effect within 30 seconds, on every instance, for everyone it covers: everyone, or the one network handed over from Trust and safety. A pause has an end and lifts itself; a limit stays until it is cleared.",
-		notices:
-			"Whoever it covers, at once: a refused request gets a fixed sentence (409, its own code). The reason stays here.",
+		notices: (_, name) =>
+			isLimit(name)
+				? "Whoever goes past it, at once: the request is refused with 429 RATE_LIMITED, and the app tries again later."
+				: "Whoever it covers, at once: a refused request gets a fixed sentence (409, its own code). The reason stays here.",
 		undo: "Yes. Clear it, or set it again. A pause also ends by itself.",
 		fields: (name) =>
 			isLimit(name)

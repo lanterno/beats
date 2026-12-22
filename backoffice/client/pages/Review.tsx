@@ -13,10 +13,11 @@
  */
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { OperatorApiError } from "@/shared/api/client";
-import { previewCommand, runCommand } from "@/shared/api/commands";
+import { type CommandResult, previewCommand, runCommand } from "@/shared/api/commands";
+import type { CommandPreview } from "@/shared/api/schema";
 import {
 	type CommandField,
 	type CommandSpec,
@@ -24,6 +25,7 @@ import {
 	FAMILIES,
 	familyOf,
 	fieldsOf,
+	noticesOf,
 	ON_THE_RECORD,
 	startingArgs,
 } from "@/shared/commands";
@@ -95,6 +97,39 @@ export function refusalOf(
 /** A day and minute, as the operator reads an instant. */
 const minute = (iso: string | null | undefined): string =>
 	typeof iso === "string" && iso ? iso.slice(0, 16).replace("T", " ") : "—";
+
+/** When the act would run: a dash until a preview has said, since "at once" of
+ * an erasure that waits seven days is the one thing not to read here. */
+export function whenOf(preview: Pick<CommandPreview, "runs_after"> | undefined): string {
+	if (!preview) return "—";
+	return preview.runs_after ? `Runs from ${minute(preview.runs_after)} UTC` : "At once";
+}
+
+/** Whether an act that ended in an error may have happened all the same: the
+ * API refuses with a 4xx, and anything else is an answer that was lost. */
+export const maybeDone = (error: unknown): boolean =>
+	!(error instanceof OperatorApiError && error.statusCode < 500);
+
+/** Whether an act found everything as it was to make it, which is allowed and
+ * on the record: lifting a pause that ended by itself. */
+export const changedNothing = (done: CommandResult | undefined): boolean =>
+	done !== undefined &&
+	!("queued" in done) &&
+	JSON.stringify(done.before) === JSON.stringify(done.after);
+
+/** What happened, in the place of the button that was pressed: it takes the
+ * focus that button had, so that a screen reader says it and the next Tab goes
+ * on from here. */
+function Outcome({ children }: { children: ReactNode }) {
+	const said = useRef<HTMLDivElement>(null);
+	useEffect(() => said.current?.focus(), []);
+	return (
+		// biome-ignore lint/a11y/useSemanticElements: a fieldset is for boxes to fill in, and this holds none
+		<div ref={said} role="group" aria-label="What happened" tabIndex={-1} className="outline-none">
+			{children}
+		</div>
+	);
+}
 
 /** The API's reason for one box, under it. */
 function Problem({ id, message }: { id: string; message: string | undefined }) {
@@ -226,41 +261,44 @@ function CommandReview() {
 	// not a failure. Settled, or every keystroke would be a request.
 	const sentArgs = spec ? { ...requestArgs(spec, subject, args), ...handed } : {};
 	const settledArgs = useSettled(sentArgs);
+	const readAgain = () => {
+		for (const key of [
+			"account",
+			"account-audit",
+			"operator-jobs",
+			"attention",
+			"controls",
+			"operator-queue",
+			"erasure-requests",
+			"organisation",
+			"organisations",
+			"organisation-audit",
+		]) {
+			queryClient.invalidateQueries({ queryKey: [key] });
+		}
+	};
+	const act = useMutation({
+		mutationFn: (reviewed: Record<string, unknown> | undefined) =>
+			runCommand(command, spec ? actArgs(spec, sentArgs, reviewed) : sentArgs, typed || undefined),
+		onSuccess: readAgain,
+		onError: (error) => {
+			if (maybeDone(error)) readAgain();
+			// "Now" is the one place on this page that can say whether it happened.
+			// And a refusal can be about what was read: a status post goes over the
+			// version its review saw, and would be refused for as long as that stays.
+			queryClient.invalidateQueries({ queryKey: ["preview", command, subject] });
+		},
+	});
 	const preview = useQuery({
 		queryKey: ["preview", command, subject, settledArgs],
 		queryFn: () => previewCommand(command, settledArgs),
-		enabled: Boolean(spec && subject && handed),
+		// Not once the act has run: "Now" is the state it found, and read
+		// again, as when the network comes back, the table would claim that the
+		// account was always in the state the act just put it in.
+		enabled: Boolean(spec && subject && handed) && !act.data,
 		retry: false,
 		// The subject's "Now" stays on screen while the next preview loads.
 		placeholderData: keepPreviousData,
-	});
-
-	const act = useMutation({
-		mutationFn: () =>
-			runCommand(
-				command,
-				spec ? actArgs(spec, sentArgs, preview.data?.before) : sentArgs,
-				typed || undefined,
-			),
-		onSuccess: () => {
-			// Not the preview: once the act has run, "Now" is the state it
-			// found, and re-reading it would make the change table claim the
-			// account was always in the state the act just put it in.
-			for (const key of [
-				"account",
-				"account-audit",
-				"operator-jobs",
-				"attention",
-				"controls",
-				"operator-queue",
-				"erasure-requests",
-				"organisation",
-				"organisations",
-				"organisation-audit",
-			]) {
-				queryClient.invalidateQueries({ queryKey: [key] });
-			}
-		},
 	});
 
 	// Only the first preview blanks the page. A later one loads under the
@@ -318,7 +356,12 @@ function CommandReview() {
 	const done = act.data;
 	// A windowed command answers {queued, job}; an inline one answers its
 	// audit row. Both mean it worked, and they are read differently.
-	const queued = Boolean(done && "queued" in done);
+	const job = done && "queued" in done ? done.job : null;
+	const queued = job !== null;
+	const unchanged = changedNothing(done);
+	const unsure = act.isError && maybeDone(act.error);
+	// Once queued, the job's own time, and not that of a window from the review.
+	const when = typeof job?.run_after === "string" ? { runs_after: job.run_after } : preview.data;
 	const blocked = preview.data?.already_queued === true;
 	const needsTyping = preview.data?.confirmation_required === true;
 	const withId = preview.data?.confirm_with_id === true;
@@ -337,16 +380,37 @@ function CommandReview() {
 			title={
 				queued
 					? "Queued. It runs when its window ends."
-					: done
-						? "Done. Here is what changed."
-						: "Check what will change, then do it."
+					: unchanged
+						? "Nothing changed. It stood like this already."
+						: done
+							? "Done. Here is what changed."
+							: unsure
+								? "This may have happened all the same."
+								: "Check what will change, then do it."
 			}
 			back={back}
 			lead={
 				queued ? (
 					"Until then it waits on Jobs and windows, where you can still cancel it. The audit records it when it runs."
+				) : unchanged ? (
+					"That you did it is on the record."
 				) : done ? (
 					"It is on the record, and its page already shows it."
+				) : unsure ? (
+					<>
+						No answer came back. Look before you press again: what stands now is read again below,
+						and{" "}
+						{preview.data?.window_days ? (
+							<Link to="/jobs" className="link">
+								Jobs and windows
+							</Link>
+						) : (
+							<Link to="/audit" className="link">
+								the audit
+							</Link>
+						)}{" "}
+						has it if it was done.
+					</>
 				) : spec.subjectless ? (
 					"Nothing has happened yet."
 				) : (
@@ -356,135 +420,28 @@ function CommandReview() {
 				)
 			}
 		>
-			<div className="grid gap-[18px] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-				<div className="flex min-w-0 flex-col gap-[18px]">
-					<Panel title="What do you want to do?">
-						<Pick spec={spec} subject={subject} chosen={command} />
-						<Prose>{spec.about}</Prose>
-						{fields.length > 0 && !done ? (
-							<Fields
-								fields={fields}
-								args={args}
-								problems={refusal.byField}
-								onChange={(key, value) => setArgs({ ...args, [key]: value })}
-							/>
-						) : null}
-					</Panel>
+			{/* In the order they are read, so on a narrow screen the changes stand
+			above the button that makes them. On a wide one they stand beside it:
+			the second row takes what the taller column leaves. */}
+			<div className="grid grid-cols-1 gap-[18px] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+				<Panel title="What do you want to do?" className="lg:col-start-1">
+					<Pick spec={spec} subject={subject} chosen={command} />
+					<Prose>{spec.about}</Prose>
+					{fields.length > 0 && !done ? (
+						<Fields
+							fields={fields}
+							args={args}
+							problems={refusal.byField}
+							onChange={(key, value) => setArgs({ ...args, [key]: value })}
+						/>
+					) : null}
+				</Panel>
 
-					<Panel raised danger={spec.grave} title={done ? "What happened" : "Do it"}>
-						{done ? (
-							<>
-								<Facts
-									items={[
-										["Command", spec.title],
-										...(spec.subjectless
-											? []
-											: ([["Subject", <Id key="s">{subject}</Id>]] as Array<[string, ReactNode]>)),
-										[
-											"Where it is",
-											queued
-												? `Queued, runs from ${minute(preview.data?.runs_after)} UTC`
-												: "Done, and on the record",
-										],
-									]}
-								/>
-								<div className="flex flex-wrap gap-2 px-6 pt-1 pb-5">
-									<Link to={back.to} className={buttonClass("primary")}>
-										{back.label}
-									</Link>
-									<Link to={queued ? "/jobs" : "/audit"} className={buttonClass("secondary")}>
-										{queued ? "See it in jobs and windows" : "See it in the audit"}
-									</Link>
-								</div>
-							</>
-						) : missing ? (
-							<div className="px-6 pb-5">
-								<p className="text-[15px] font-bold">{family.missing}</p>
-								<p className="mt-1 text-[14px] text-ink-muted">
-									Nothing here will act on it. Check it against where it came from.
-								</p>
-								<Link to={back.to} className={`${buttonClass("secondary")} mt-3`}>
-									{back.label}
-								</Link>
-							</div>
-						) : blocked ? (
-							<div className="px-6 pb-5">
-								<p className="text-[15px] font-bold">This is already queued.</p>
-								<p className="mt-1 text-[14px] text-ink-muted">
-									One window at a time, by design. Cancel the one waiting before queueing another.
-								</p>
-								<Link to="/jobs" className={`${buttonClass("secondary")} mt-3`}>
-									Open jobs and windows
-								</Link>
-							</div>
-						) : (
-							<div className="px-6 pb-5">
-								{needsTyping ? (
-									<div className="mb-3 max-w-[26rem]">
-										<TextField
-											label={family.typedLabel(subject, withId)}
-											value={typed}
-											onChange={(e) => setTyped(e.target.value)}
-											autoComplete="off"
-											spellCheck={false}
-										/>
-										<p className="mt-1 text-[13px] text-ink-muted">
-											{withId && spec.family === "account"
-												? "Another account carries the same address, so typing it would not say which you mean. Take the id from what brought you here, not from this page."
-												: "Typed from what you already know about the subject, never offered here."}
-										</p>
-									</div>
-								) : null}
-								<div className="flex flex-wrap items-center gap-3">
-									<button
-										type="button"
-										disabled={!ready || act.isPending}
-										onClick={() => act.mutate()}
-										className={buttonClass(spec.grave ? "danger" : "primary")}
-									>
-										{act.isPending ? "Working…" : spec.action}
-									</button>
-									<Link to={back.to} className={buttonClass("secondary")}>
-										Leave it as it is
-									</Link>
-									{refusal.incomplete ? (
-										<span className="text-[14px] text-ink-muted">
-											Fill in the fields above first.
-										</span>
-									) : needsTyping && !typed.trim() ? (
-										<span className="text-[14px] text-ink-muted">Type it to confirm.</span>
-									) : null}
-								</div>
-								{refusal.general.map((reason) => (
-									<p key={reason} className="mt-3 text-[14px] text-persimmon-ink">
-										{reason}
-									</p>
-								))}
-								{failed ? (
-									<div role="alert" className="mt-3 flex flex-wrap items-center gap-3">
-										<p className="min-w-0 flex-1 text-[14px] text-persimmon-ink">
-											{plainMessage(failed)}
-										</p>
-										<button
-											type="button"
-											onClick={() => preview.refetch()}
-											className={buttonClass("secondary")}
-										>
-											Check again
-										</button>
-									</div>
-								) : null}
-								{act.error ? (
-									<p role="alert" className="mt-3 text-[14px] text-persimmon-ink">
-										{plainMessage(act.error)}
-									</p>
-								) : null}
-							</div>
-						)}
-					</Panel>
-				</div>
-
-				<Panel raised title={done ? "What it changed" : "What will change"}>
+				<Panel
+					raised
+					title={unchanged ? "How it stands" : done ? "What it changed" : "What will change"}
+					className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+				>
 					{missing ? (
 						<Empty title="Nothing to show.">The subject does not resolve.</Empty>
 					) : (
@@ -493,7 +450,12 @@ function CommandReview() {
 								head={["What", "Now", "After"]}
 								rows={spec.changes(before, { ...args, ...handed }, subject).map((row) => [
 									row.what,
-									<span key="now" className="text-ink-muted">
+									// An id has no place to break, and would push what comes after it off
+									// the panel; a word keeps room to stand whole.
+									<span
+										key="now"
+										className="inline-block min-w-[4.75rem] wrap-anywhere text-ink-muted"
+									>
 										{known ? row.now : "—"}
 									</span>,
 									<span key="after" className="font-bold">
@@ -504,18 +466,13 @@ function CommandReview() {
 							/>
 							<Facts
 								items={[
-									[
-										"When",
-										preview.data?.runs_after
-											? `Runs from ${minute(preview.data.runs_after)} UTC`
-											: "At once",
-									],
-									...(preview.data?.window_days
-										? ([["You can stop it for", `${preview.data.window_days} days`]] as Array<
+									["When", whenOf(when)],
+									...(when?.runs_after
+										? ([["You can stop it until", `${minute(when.runs_after)} UTC`]] as Array<
 												[string, string]
 											>)
 										: []),
-									["Who notices", spec.notices],
+									["Who notices", noticesOf(spec, before, subject)],
 									["Can you undo it", spec.undo],
 									["On the record", ON_THE_RECORD],
 								]}
@@ -526,6 +483,123 @@ function CommandReview() {
 								</div>
 							) : null}
 						</>
+					)}
+				</Panel>
+
+				<Panel
+					raised
+					danger={spec.grave}
+					title={done ? "What happened" : "Do it"}
+					className="lg:col-start-1"
+				>
+					{done ? (
+						<Outcome>
+							<Facts
+								items={[
+									["Command", spec.title],
+									...(spec.subjectless
+										? []
+										: ([["Subject", <Id key="s">{subject}</Id>]] as Array<[string, ReactNode]>)),
+									[
+										"Where it is",
+										queued
+											? `Queued, runs from ${minute(when?.runs_after)} UTC`
+											: "Done, and on the record",
+									],
+								]}
+							/>
+							<div className="flex flex-wrap gap-2 px-6 pt-1 pb-5">
+								<Link to={back.to} className={buttonClass("primary")}>
+									{back.label}
+								</Link>
+								<Link to={queued ? "/jobs" : "/audit"} className={buttonClass("secondary")}>
+									{queued ? "See it in jobs and windows" : "See it in the audit"}
+								</Link>
+							</div>
+						</Outcome>
+					) : missing ? (
+						<div className="px-6 pb-5">
+							<p className="text-[15px] font-bold">{family.missing}</p>
+							<p className="mt-1 text-[14px] text-ink-muted">
+								Nothing here will act on it. Check it against where it came from.
+							</p>
+							<Link to={back.to} className={`${buttonClass("secondary")} mt-3`}>
+								{back.label}
+							</Link>
+						</div>
+					) : blocked ? (
+						<div className="px-6 pb-5">
+							<p className="text-[15px] font-bold">This is already queued.</p>
+							<p className="mt-1 text-[14px] text-ink-muted">
+								One window at a time, by design. Cancel the one waiting before queueing another.
+							</p>
+							<Link to="/jobs" className={`${buttonClass("secondary")} mt-3`}>
+								Open jobs and windows
+							</Link>
+						</div>
+					) : (
+						<div className="px-6 pb-5">
+							{needsTyping ? (
+								<div className="mb-3 max-w-[26rem]">
+									<TextField
+										label={family.typedLabel(subject, withId)}
+										value={typed}
+										onChange={(e) => setTyped(e.target.value)}
+										autoComplete="off"
+										spellCheck={false}
+									/>
+									<p className="mt-1 text-[13px] text-ink-muted">
+										{withId && spec.family === "account"
+											? "Another account carries the same address, so typing it would not say which you mean. Take the id from what brought you here, not from this page."
+											: "Typed from what you already know about the subject, never offered here."}
+									</p>
+								</div>
+							) : null}
+							<div className="flex flex-wrap items-center gap-3">
+								<button
+									type="button"
+									disabled={!ready || act.isPending}
+									onClick={() => act.mutate(preview.data?.before)}
+									className={buttonClass(spec.grave ? "danger" : "primary")}
+								>
+									{act.isPending ? "Working…" : spec.action}
+								</button>
+								<Link to={back.to} className={buttonClass("secondary")}>
+									Leave it as it is
+								</Link>
+								{refusal.incomplete ? (
+									<span className="text-[14px] text-ink-muted">
+										Fill in the fields above first.
+									</span>
+								) : needsTyping && !typed.trim() ? (
+									<span className="text-[14px] text-ink-muted">Type it to confirm.</span>
+								) : null}
+							</div>
+							{refusal.general.map((reason) => (
+								<p key={reason} className="mt-3 text-[14px] text-persimmon-ink">
+									{reason}
+								</p>
+							))}
+							{failed ? (
+								<div role="alert" className="mt-3 flex flex-wrap items-center gap-3">
+									<p className="min-w-0 flex-1 text-[14px] text-persimmon-ink">
+										{plainMessage(failed)}
+									</p>
+									<button
+										type="button"
+										onClick={() => preview.refetch()}
+										className={buttonClass("secondary")}
+									>
+										Check again
+									</button>
+								</div>
+							) : null}
+							{act.error ? (
+								<p role="alert" className="mt-3 text-[14px] text-persimmon-ink">
+									{plainMessage(act.error)}
+								</p>
+							) : null}
+						</div>
 					)}
 				</Panel>
 			</div>
