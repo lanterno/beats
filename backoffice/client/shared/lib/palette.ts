@@ -25,7 +25,8 @@ export type Intent =
  * reaches an account; everything else only filters pages and commands. */
 export function intentOf(typed: string): Intent {
 	const text = typed.trim();
-	if (IDENTIFIER.test(text)) return { kind: "id", id: text };
+	// As the API writes it: what an account holds is counted by its id as it stands.
+	if (IDENTIFIER.test(text)) return { kind: "id", id: text.toLowerCase() };
 	if (ADDRESS.test(text)) return { kind: "address", address: text };
 	return { kind: "fragment", text };
 }

@@ -8,11 +8,15 @@
  *
  * The list itself is shared with the Accounts page (shared/ui/Everyone.tsx);
  * this page adds the counts above it and the doors below. "Last seen" is a
- * day, stamped at most once a day.
+ * day, stamped at most once a day, and by a paired app or an assistant as by
+ * their owner: that somebody used the product is said by who logged time.
  */
 
+import { useQuery } from "@tanstack/react-query";
+import { get } from "@/shared/api/client";
+import type { HoursReport } from "@/shared/api/schema";
 import { whole } from "@/shared/lib/format";
-import { doorName, peopleHeadline } from "@/shared/lib/usage";
+import { doorName, loggedLastWeek, peopleHeadline } from "@/shared/lib/usage";
 import { Empty, Failed, figure, Loading, Page, Panel, Table } from "@/shared/ui";
 import { Everyone, useEveryone } from "@/shared/ui/Everyone";
 
@@ -27,24 +31,29 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 export function People() {
 	const { data, error, refetch } = useEveryone();
+	// The title does without it until it answers, and if it doesn't.
+	const weeks = useQuery({
+		queryKey: ["hours", "week", 2],
+		queryFn: () => get<HoursReport>("/api/operator/hours?unit=week&periods=2"),
+	});
 	if (error) return <Failed error={error} onRetry={() => refetch()} />;
 	if (!data) return <Loading />;
 
 	return (
 		<Page
-			title={peopleHeadline(data.total, data.seen_last_30d)}
-			lead="Every account, when it was made, when it was last here and how much it holds. What is inside a project or a session is the person's and is not on this page."
+			title={peopleHeadline(data.total, loggedLastWeek(weeks.data))}
+			lead="Every account, when it was made, when it was last seen and how much it holds. Seen counts an app or an assistant left running, too. What is inside a project or a session is the person's and is not on this page."
 		>
 			<section className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
 				<Tile label="Accounts" value={whole(data.total)} />
 				<Tile label="New in the last 30 days" value={whole(data.created_last_30d)} />
-				<Tile label="Here in the last 7 days" value={whole(data.seen_last_7d)} />
-				<Tile label="Here in the last 30 days" value={whole(data.seen_last_30d)} />
+				<Tile label="Seen in the last 7 days" value={whole(data.seen_last_7d)} />
+				<Tile label="Seen in the last 30 days" value={whole(data.seen_last_30d)} />
 			</section>
 			<Everyone raised />
 			<Panel
 				title="Accounts with only one way in"
-				note="Whom switching that door off would shut out. Somebody with two ways in is not counted."
+				note="Whom switching that door off would shut out. Two passkeys are one door; somebody who can get in through another is not counted."
 			>
 				<Table
 					head={["The only way in", figure("Accounts")]}

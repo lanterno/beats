@@ -271,6 +271,12 @@ export function Chip({
 	);
 }
 
+/** How an account stands: a sign-up nobody finished is neither of the others. */
+export function StateChip({ suspended, finished }: { suspended: boolean; finished: boolean }) {
+	if (suspended) return <Chip tone="owed">Suspended</Chip>;
+	return finished ? <Chip tone="good">Active</Chip> : <Chip>Never finished</Chip>;
+}
+
 /** How an address stands with an account, and since when. */
 export function Standing({ of }: { of: { proved_at: string | null; removed_at: string | null } }) {
 	if (of.removed_at) return <Chip tone="owed">Taken off {dayOf(of.removed_at)}</Chip>;

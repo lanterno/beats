@@ -22,6 +22,7 @@ const cost = (day: string, model: string, cost_usd: number, input = 0, cached = 
 	cost_usd,
 	input_tokens: input,
 	cache_read_tokens: cached,
+	cache_write_tokens: 0,
 	calls: 1,
 	cache_saved_usd: saved,
 });
@@ -74,6 +75,15 @@ describe("cacheSentence", () => {
 		];
 		expect(cacheSentence(rows, 7, NOON_14TH)).toBe(
 			"75% of the input came from the cache, which saved about $2.50. big is 90% of the bill.",
+		);
+	});
+
+	it("counts what was written to the cache as input too", () => {
+		// A conversation's first call writes what its second one reads.
+		const first = { ...cost("2026-11-14", "big", 1, 2000, 0), cache_write_tokens: 6000 };
+		const second = cost("2026-11-14", "big", 1, 2000, 6000, 0.01);
+		expect(cacheSentence([first, second], 7, NOON_14TH)).toBe(
+			"38% of the input came from the cache, which saved about $0.01. It all went to big.",
 		);
 	});
 

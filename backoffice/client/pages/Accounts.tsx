@@ -21,7 +21,6 @@ import { dayOf } from "@/shared/lib/format";
 import { type Opened, RECENT_DAYS, readRecent } from "@/shared/lib/recent";
 import {
 	buttonClass,
-	Chip,
 	day,
 	Empty,
 	Failed,
@@ -31,6 +30,7 @@ import {
 	Panel,
 	Prose,
 	Standing,
+	StateChip,
 	Table,
 	TextField,
 	unseen,
@@ -81,7 +81,9 @@ export function Accounts() {
 		const wanted = typed.trim();
 		if (!wanted) return;
 		if (looksLikeId(wanted)) {
-			navigate(`/accounts/${wanted}`);
+			// As the API writes it: what an account holds is counted by its id as it
+			// stands.
+			navigate(`/accounts/${wanted.toLowerCase()}`);
 			return;
 		}
 		lookup.mutate(wanted);
@@ -126,9 +128,7 @@ export function Accounts() {
 								<Standing key="proved" of={m} />,
 								dayOf(m.created_at),
 								dayOf(m.last_seen_on),
-								<Chip key="state" tone={m.suspended ? "owed" : "good"}>
-									{m.suspended ? "Suspended" : "Active"}
-								</Chip>,
+								<StateChip key="state" suspended={m.suspended} finished={m.finished} />,
 								<Link key="open" to={`/accounts/${m.id}`} className={buttonClass("secondary")}>
 									Open this account
 								</Link>,

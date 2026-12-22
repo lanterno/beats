@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { Link, useParams } from "react-router";
 import { get } from "@/shared/api/client";
-import type { AccountDetail, DayFigure } from "@/shared/api/schema";
+import type { AccountDetail, DayFigure, ErasureRequestState } from "@/shared/api/schema";
 import { ACCOUNT_COMMANDS } from "@/shared/commands";
 import { dayOf, dollars, everyDay, formatBytes, whole } from "@/shared/lib/format";
 import { rememberOpened } from "@/shared/lib/recent";
@@ -29,9 +29,9 @@ import {
 	Loading,
 	Meter,
 	Page,
-	Pair,
 	Panel,
 	Prose,
+	StateChip,
 	Table,
 	unseen,
 } from "@/shared/ui";
@@ -42,13 +42,17 @@ const COACH_DAYS = 30;
 
 /**
  * The sentence at the top. Only things the API actually answers: whether it
- * is suspended, and how close the coach spend is to a cap it has.
+ * is suspended, whether anybody finished making it, whether its owner asked
+ * for an erasure that nobody has queued, and how close the coach spend is to a
+ * cap it has.
  */
-export function accountHeadline(detail: AccountDetail): string {
+export function accountHeadline(detail: AccountDetail, asked = false): string {
 	if (detail.suspended_at) {
 		const kind = detail.suspended_kind ? ` for ${detail.suspended_kind}` : "";
 		return `This account is suspended${kind}.`;
 	}
+	if (asked) return "This account's erasure was asked for, and nothing is queued.";
+	if (!detail.finished) return "Nobody finished signing up here.";
 	const budget = detail.coach_budget_usd;
 	const spend = detail.coach_spend_usd ?? 0;
 	if (budget && budget > 0) {
@@ -68,9 +72,7 @@ function Marks({ detail }: { detail: AccountDetail }) {
 			<span className="rounded-full bg-panel-solid px-3 py-1 text-[13px] break-all shadow-[var(--shadow-hairline)]">
 				{detail.email}
 			</span>
-			<Chip tone={detail.suspended_at ? "owed" : "good"}>
-				{detail.suspended_at ? "Suspended" : "Active"}
-			</Chip>
+			<StateChip suspended={Boolean(detail.suspended_at)} finished={detail.finished} />
 			<span className="text-[13px] text-ink-on-sky">
 				Created {dayOf(detail.created_at)} · Last seen {dayOf(detail.last_seen_on)}
 			</span>
@@ -171,6 +173,14 @@ export function Account() {
 		queryFn: () => get<AccountDetail>(`/api/operator/accounts/${id}`),
 	});
 
+	// Under the key Privacy and compliance reads it by. The sentence does
+	// without it until it answers, and if it doesn't.
+	const requests = useQuery({
+		queryKey: ["erasure-requests"],
+		queryFn: () => get<ErasureRequestState[]>("/api/operator/erasure-requests"),
+	});
+	const asked = (requests.data ?? []).some((r) => r.subject_id === id && r.status === "open");
+
 	// Ids only, in this browser, and only once the account resolved: a
 	// mistyped id is not something to offer again.
 	useEffect(() => {
@@ -182,12 +192,14 @@ export function Account() {
 
 	return (
 		<Page
-			title={accountHeadline(data)}
+			title={accountHeadline(data, asked)}
 			back={{ to: "/accounts", label: "Find another account" }}
 			lead={
 				data.suspended_at
-					? `Suspended since ${dayOf(data.suspended_at)}${data.suspended_by ? ", by the back office" : ""}. Nothing it holds has been touched.`
-					: "What it is, how big it is, and what can be done about it."
+					? `Suspended since ${dayOf(data.suspended_at)}${data.suspended_by ? ", by the back office" : ""}. ${data.suspended_kind === "erasure" ? "What it holds goes when the erasure runs." : "Nothing it holds has been touched."}`
+					: data.finished
+						? "What it is, how big it is, and what can be done about it."
+						: "Somebody typed this address and went no further. It has no way in and holds nothing, and it keeps the address from nobody."
 			}
 		>
 			<Marks detail={data} />
@@ -263,7 +275,8 @@ export function Account() {
 							}
 						/>
 					</Panel>
-					<Pair>
+					{/* Beside the rail there is room for two only on a wide window. */}
+					<div className="grid grid-cols-1 gap-[18px] xl:grid-cols-2">
 						<Panel title="Connected" note="Which services, never what they hold.">
 							<Facts
 								items={[
@@ -297,7 +310,7 @@ export function Account() {
 								empty={<Empty title="Not a member of any organisation." />}
 							/>
 						</Panel>
-					</Pair>
+					</div>
 					<History id={id} />
 				</div>
 				<aside aria-label="What can be done" className="flex flex-col gap-[18px]">

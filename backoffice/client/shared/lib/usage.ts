@@ -5,7 +5,15 @@
  * as a busy week), the figures the page opens on, and how the rows sort.
  */
 
-import type { AccountRow, HoursBucket, HoursUnit, OnlyDoor } from "@/shared/api/schema";
+import type {
+	AccountRow,
+	AccountsReport,
+	HoursBucket,
+	HoursReport,
+	HoursUnit,
+	OnlyDoor,
+} from "@/shared/api/schema";
+import { whole } from "./format";
 
 /** The spans a reader can pick per unit, in buckets; the first is the
  * page's default. Each is within the API's bound for the unit
@@ -74,14 +82,24 @@ export function hoursSentence(drawn: Drawn[], unit: HoursUnit): string {
 	return `${hoursOf(total)} logged over the last ${span}. The busiest ${spec.one} was ${from} ${busiest.day}, with ${hoursOf(busiest.value)}.`;
 }
 
-/** The page's first sentence, off the totals. */
-export function hoursHeadline(totalHours: number, accountsLast30d: number): string {
-	if (totalHours === 0) return "No hours have been logged yet.";
-	const who =
-		accountsLast30d === 0
-			? "nobody in the last 30 days"
-			: `${accountsLast30d} ${accountsLast30d === 1 ? "person" : "people"} in the last 30 days`;
-	return `${hoursOf(totalHours)} logged all told, by ${who}.`;
+/** 3691.6 → "3,692 hours", 12.46 → "12.5 hours": as much as a title needs. */
+function inHours(hours: number): string {
+	if (hours < 1) return "Less than an hour";
+	const shown = hours >= 100 ? Math.round(hours) : Math.round(hours * 10) / 10;
+	return `${whole(shown)} ${shown === 1 ? "hour" : "hours"}`;
+}
+
+/** The Hours page's first sentence: the hours and the people of the same 30 days. */
+export function hoursHeadline(
+	report: Pick<HoursReport, "total_hours" | "hours_last_30d" | "accounts_last_30d">,
+): string {
+	if (report.total_hours === 0) return "No hours have been logged yet.";
+	if (report.hours_last_30d === 0) return "Nobody logged any hours in the last 30 days.";
+	const people = report.accounts_last_30d;
+	const hours = `${inHours(report.hours_last_30d)} in the last 30 days`;
+	// Hours and nobody: an erased member's, which an organisation keeps.
+	if (people === 0) return `${hours}.`;
+	return `${hours}, by ${whole(people)} ${people === 1 ? "person" : "people"}.`;
 }
 
 export type SortKey = "created" | "seen" | "projects" | "sessions";
@@ -103,10 +121,44 @@ export function sortRows(rows: ReadonlyArray<AccountRow>, key: SortKey): Account
 		.map(({ r }) => r);
 }
 
-/** The People page's first sentence. */
-export function peopleHeadline(total: number, seenLast30d: number): string {
+/** How many accounts logged any time last week, Monday to Sunday UTC, off a
+ * report of two weeks: the first is last week, whole, and the other this one,
+ * so far. A week nothing was logged in has no bucket. */
+export function loggedLastWeek(
+	report: Pick<HoursReport, "since" | "buckets"> | undefined,
+): number | undefined {
+	if (!report) return undefined;
+	return report.buckets.find((b) => b.period === report.since)?.accounts ?? 0;
+}
+
+/** The People page's first sentence: who has an account, and who used it. Not
+ * who was seen, which a daemon left running is, nor who came lately, which
+ * after a good month is mostly everybody who signed up in it. */
+export function peopleHeadline(total: number, lastWeek: number | undefined): string {
 	if (total === 0) return "Nobody has an account yet.";
-	return `${total} ${total === 1 ? "person has" : "people have"} an account, and ${seenLast30d} ${seenLast30d === 1 ? "was" : "were"} here in the last 30 days.`;
+	const have = `${whole(total)} ${total === 1 ? "person has" : "people have"} an account.`;
+	if (lastWeek === undefined) return have;
+	return `${have} ${lastWeek === 0 ? "Nobody" : whole(lastWeek)} logged time last week.`;
+}
+
+/** Over the list of everyone: how many it shows, and that a sign-up nobody
+ * finished is a row in it and not an account. */
+export function everyoneNote({
+	total,
+	unfinished,
+	listed,
+}: Pick<AccountsReport, "total" | "unfinished"> & { listed: number }): string {
+	const rows = total + unfinished;
+	const cut = listed < rows;
+	const shown = cut
+		? `The newest ${whole(listed)} of ${whole(rows)}.`
+		: `All ${whole(total)}, newest first unless you sort them.`;
+	if (unfinished === 0) return shown;
+	const one = unfinished === 1;
+	const what = one
+		? "One sign-up nobody finished is"
+		: `${whole(unfinished)} sign-ups nobody finished are`;
+	return `${shown} ${what} ${cut ? `among the ${whole(rows)}` : "listed too"}, and ${one ? "is" : "are"} in no count.`;
 }
 
 /** What a door is called on People, where it is the only one an account has. */

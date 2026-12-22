@@ -14,7 +14,13 @@ import { everyDay, formatBytes } from "./format";
 type CoachCost = ReadonlyArray<
 	Pick<
 		CapacityReport["coach_cost"][number],
-		"day" | "model" | "cost_usd" | "input_tokens" | "cache_read_tokens" | "cache_saved_usd"
+		| "day"
+		| "model"
+		| "cost_usd"
+		| "input_tokens"
+		| "cache_read_tokens"
+		| "cache_write_tokens"
+		| "cache_saved_usd"
 	>
 >;
 type Sizes = NonNullable<CapacityReport["sizes"]>;
@@ -63,8 +69,8 @@ export function coachMonth(
 
 /**
  * The days shown, said in a sentence: how much of the input the cache
- * served, and which model most of the bill went to. `input_tokens` is the
- * uncached input; the cache's share is of both together.
+ * served, and which model most of the bill went to. `input_tokens` is what
+ * the cache neither gave nor took; its share is of all three together.
  */
 export function cacheSentence(rows: CoachCost, days: number, today: Date): string {
 	const shown = new Set(everyDay([], days, today).map((d) => d.day));
@@ -73,7 +79,10 @@ export function cacheSentence(rows: CoachCost, days: number, today: Date): strin
 	if (within.length === 0 || cost === 0)
 		return `The coach hasn't cost anything in these ${days} days.`;
 	const cached = within.reduce((sum, row) => sum + row.cache_read_tokens, 0);
-	const input = within.reduce((sum, row) => sum + row.input_tokens, 0) + cached;
+	const input = within.reduce(
+		(sum, row) => sum + row.input_tokens + row.cache_write_tokens + row.cache_read_tokens,
+		0,
+	);
 	const byModel = new Map<string, number>();
 	for (const row of within) byModel.set(row.model, (byModel.get(row.model) ?? 0) + row.cost_usd);
 	const [model, share] = [...byModel].reduce((best, next) => (next[1] > best[1] ? next : best));

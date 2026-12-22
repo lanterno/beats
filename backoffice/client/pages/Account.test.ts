@@ -20,12 +20,23 @@ const account = (over: Partial<AccountDetail> = {}): AccountDetail =>
 		coach_spend_usd: 0,
 		coach_budget_usd: null,
 		limits_overridden: false,
+		finished: true,
 		...over,
 	}) as AccountDetail;
 
 describe("accountHeadline", () => {
 	it("says nothing needs you when nothing does", () => {
 		expect(accountHeadline(account())).toBe("Nothing about this account needs you.");
+	});
+
+	it("says that a sign-up nobody finished is nobody's account", () => {
+		expect(accountHeadline(account({ finished: false }))).toBe("Nobody finished signing up here.");
+	});
+
+	it("says that an erasure was asked for, until one is queued", () => {
+		expect(accountHeadline(account(), true)).toBe(
+			"This account's erasure was asked for, and nothing is queued.",
+		);
 	});
 
 	it("leads with the suspension, and names its kind", () => {

@@ -76,7 +76,9 @@ export function Hours() {
 	if (error) return <Failed error={error} onRetry={() => refetch()} />;
 	if (!data) return <Loading />;
 
-	const spec = UNITS.find((u) => u.id === unit) ?? UNITS[0];
+	// Of what is drawn: until the unit just picked has answered, the last one's.
+	const spec = UNITS.find((u) => u.id === data.unit) ?? UNITS[0];
+	const picked = UNITS.find((u) => u.id === unit) ?? UNITS[0];
 	const drawn = everyBucket(data.buckets, data.since, data.unit, data.periods);
 	const said = hoursSentence(drawn, data.unit);
 	const pickUnit = (next: HoursUnit) => {
@@ -85,7 +87,7 @@ export function Hours() {
 	};
 	return (
 		<Page
-			title={hoursHeadline(data.total_hours, data.accounts_last_30d)}
+			title={hoursHeadline(data)}
 			lead="What the product has tracked, across everyone, in UTC. A session counts on the day it started, once it has ended; a running timer is in no figure here."
 		>
 			<section className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
@@ -108,7 +110,7 @@ export function Hours() {
 					<Choice
 						label="Span"
 						name="span"
-						options={SPANS[unit].map((n) => ({ id: n, label: `${n} ${spec.many}` }))}
+						options={SPANS[unit].map((n) => ({ id: n, label: `${n} ${picked.many}` }))}
 						value={periods}
 						onChange={setPeriods}
 					/>

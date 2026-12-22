@@ -2,7 +2,8 @@
  * Every account (docs/backoffice.md § The pages, People and Accounts): its
  * address, when it was created, the day it was last seen, how many projects
  * and sessions it holds, and its state, sorted by the column the reader picks,
- * each row opening the account's page. Counts and dates only: what is in a
+ * each row opening the account's page. A sign-up nobody finished is a row too,
+ * marked, and in no count. Counts and dates only: what is in a
  * project or a session is the person's. People and Accounts both show it, from
  * one request, so the two pages never disagree.
  */
@@ -13,8 +14,8 @@ import { Link } from "react-router";
 import { get } from "@/shared/api/client";
 import type { AccountsReport } from "@/shared/api/schema";
 import { dayOf, whole } from "@/shared/lib/format";
-import { type SortKey, sortRows } from "@/shared/lib/usage";
-import { Chip, day, Empty, Failed, figure, Loading, Panel, Table } from "@/shared/ui";
+import { everyoneNote, type SortKey, sortRows } from "@/shared/lib/usage";
+import { day, Empty, Failed, figure, Loading, Panel, StateChip, Table } from "@/shared/ui";
 
 /** The most rows the API answers (`limit` on GET /api/operator/accounts). */
 const EVERYONE_LIMIT = 2000;
@@ -38,11 +39,7 @@ export function Everyone({ raised = false }: { raised?: boolean }) {
 	const [sort, setSort] = useState<SortKey>("created");
 	const { data, error, refetch } = useEveryone();
 
-	const note = data
-		? data.rows.length < data.total
-			? `The newest ${whole(data.rows.length)} of ${whole(data.total)}.`
-			: `All ${whole(data.total)}, newest first unless you sort them.`
-		: undefined;
+	const note = data ? everyoneNote({ ...data, listed: data.rows.length }) : undefined;
 	return (
 		<Panel raised={raised} title="Everyone" note={note}>
 			{error ? (
@@ -88,9 +85,7 @@ export function Everyone({ raised = false }: { raised?: boolean }) {
 							dayOf(r.last_seen_on),
 							whole(r.projects),
 							whole(r.sessions),
-							<Chip key="state" tone={r.suspended ? "owed" : "good"}>
-								{r.suspended ? "Suspended" : "Active"}
-							</Chip>,
+							<StateChip key="state" suspended={r.suspended} finished={r.finished} />,
 						])}
 						empty={<Empty title="Nobody has an account yet." />}
 					/>
