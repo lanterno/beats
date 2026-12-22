@@ -1,0 +1,211 @@
+/*
+  The product's two hours, afternoon and dusk, from the web app's tokens
+  (`ui/client/global.css`): a colour changed there is changed here too. The web
+  app lets a person pick; a popup follows the system.
+
+  The faces come with the extension rather than from Google Fonts, so opening
+  the popup asks nothing of anybody.
+*/
+@font-face {
+	font-family: "M PLUS Rounded 1c";
+	font-weight: 700;
+	src: url("@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-700-normal.woff2")
+		format("woff2");
+}
+@font-face {
+	font-family: "Zen Maru Gothic";
+	font-weight: 500;
+	src: url("@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Zen Maru Gothic";
+	font-weight: 700;
+	src: url("@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+	color-scheme: light dark;
+	--figures: "M PLUS Rounded 1c", "Zen Maru Gothic", system-ui, sans-serif;
+	--body: "Zen Maru Gothic", "Segoe UI", system-ui, sans-serif;
+
+	--ink: #27363f;
+	--ink-soft: #515e67;
+	--panel: #fbf8ef;
+	--wash: rgb(114 176 214 / 0.16);
+	--wash-strong: rgb(114 176 214 / 0.28);
+	--track: #ccdae5;
+	--hairline: rgb(43 58 68 / 0.09);
+	--accent: #f2b233;
+	--on-accent: #2b3a44;
+	--accent-ink: #8c5e12;
+	--danger-ink: #a84924;
+	--leaf: #3e8e50;
+	--shadow: 0 22px 48px -26px rgb(43 84 110 / 0.4);
+	--sky: linear-gradient(180deg, #7fb4d8 0, #a9d0e4 42%, #cfe3e8 78%, #d6e5d4 100%);
+	--sun: rgb(255 236 170 / 0.75);
+	--hill-far: #b9d9a8;
+	--hill-near: #8ac07c;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--ink: #eff3f7;
+		--ink-soft: #b0bbc9;
+		--panel: #233048;
+		--wash: rgb(140 190 230 / 0.14);
+		--wash-strong: rgb(140 190 230 / 0.26);
+		--track: #3a4455;
+		--hairline: rgb(236 241 246 / 0.1);
+		--accent: #f5c35e;
+		--accent-ink: #f5c35e;
+		--danger-ink: #f2a182;
+		--leaf: #8ad69d;
+		--shadow: 0 22px 48px -26px rgb(5 10 25 / 0.8);
+		--sky: linear-gradient(180deg, #1a2446 0, #2e3e6e 45%, #6a5a82 85%, #c98a63 115%);
+		--sun: rgb(255 170 100 / 0.35);
+		--hill-far: #3b5470;
+		--hill-near: #2c4a44;
+	}
+}
+
+*,
+::before,
+::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	color: var(--ink);
+	font: 500 13.5px/1.5 var(--body);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p,
+ul,
+ol {
+	margin: 0;
+	padding: 0;
+}
+
+ul,
+ol {
+	list-style: none;
+}
+
+button,
+input {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+
+button:disabled {
+	cursor: default;
+	opacity: 0.55;
+}
+
+a {
+	color: var(--accent-ink);
+	text-underline-offset: 3px;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent-ink);
+	outline-offset: 2px;
+}
+
+.figures {
+	font-family: var(--figures);
+	font-weight: 700;
+}
+
+.panel {
+	background: var(--panel);
+	border-radius: 22px;
+	box-shadow: var(--shadow);
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	min-height: 36px;
+	padding: 0 16px;
+	border-radius: 999px;
+	background: var(--wash-strong);
+	font-weight: 700;
+	text-decoration: none;
+	color: var(--ink);
+	white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--wash-strong), var(--ink) 8%);
+}
+
+.btn.primary {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+
+.btn.primary:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--accent), white 14%);
+}
+
+.btn.danger {
+	color: var(--danger-ink);
+}
+
+.field {
+	min-width: 0;
+	height: 36px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--wash);
+}
+
+.field::placeholder {
+	color: var(--ink-soft);
+}
+
+.dot {
+	flex: none;
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+}
+
+.error {
+	color: var(--danger-ink);
+	font-weight: 700;
+}
+
+.soft {
+	color: var(--ink-soft);
+}
+
+.truncate {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation: none !important;
+		transition: none !important;
+	}
+}

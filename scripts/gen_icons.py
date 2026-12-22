@@ -11,12 +11,12 @@ The mark is drawn once, by hand, in four SVGs:
                   through; it carries its own light and dark colours.
 - `macos.svg`     the tile on Apple's 1024 grid, with its shadow.
 
-This script copies or rasterizes them into the SPA's `public/` and every
-target of the companion: the macOS and iOS AppIcon sets, Android's launcher
-mipmaps, the Windows .ico and the Flutter web shell. Android's adaptive icon
-is a vector drawable kept by hand beside the mipmaps, not rendered here. It
-also rasterizes Pete's avatars (`shared/brand/pete/`, drawn by gen_pete.py)
-into PNGs for notification icons.
+This script copies or rasterizes them into the SPA's `public/`, the browser
+extension's icons and every target of the companion: the macOS and iOS AppIcon
+sets, Android's launcher mipmaps, the Windows .ico and the Flutter web shell.
+Android's adaptive icon is a vector drawable kept by hand beside the mipmaps,
+not rendered here. It also rasterizes Pete's avatars (`shared/brand/pete/`,
+drawn by gen_pete.py) into PNGs for notification icons.
 Change an SVG, run this, commit what it wrote.
 Rasterizing needs `rsvg-convert` (`brew install librsvg`).
 """
@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "shared" / "brand"
 PUBLIC = ROOT / "ui" / "public"
 BACKOFFICE_PUBLIC = ROOT / "backoffice" / "public"
+EXTENSION_ICONS = ROOT / "browser-extension" / "public" / "icons"
 COMPANION = ROOT / "companion"
 APPICON = COMPANION / "macos" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
 IOS_APPICON = COMPANION / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
@@ -58,6 +59,20 @@ WINDOWS_SIZES = (16, 24, 32, 48, 64, 128, 256)
 def render(svg: Path, size: int, out: Path) -> None:
     subprocess.run(
         ["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out), str(svg)],
+        check=True,
+    )
+
+
+def render_inset(svg: Path, size: int, margin: int, out: Path) -> None:
+    """The SVG inside a transparent margin: [size] is the whole picture's."""
+    inner = str(size - 2 * margin)
+    subprocess.run(
+        [
+            *("rsvg-convert", "-w", inner, "-h", inner),
+            *(f"--page-width={size}", f"--page-height={size}"),
+            *(f"--left={margin}", f"--top={margin}"),
+            *("-o", str(out), str(svg)),
+        ],
         check=True,
     )
 
@@ -98,6 +113,14 @@ def main() -> int:
     (PUBLIC / "pwa-512.svg").write_text(sized(SOURCE / "mark.svg", 512))
     (PUBLIC / "pwa-maskable-512.svg").write_text(sized(SOURCE / "maskable.svg", 512))
     render(SOURCE / "maskable.svg", 180, PUBLIC / "apple-touch-icon.png")
+
+    # A browser's toolbar is a tab strip's size and as likely to be dark, so it
+    # takes the ring with no tile. The 128 is the Chrome Web Store's too, which
+    # wants the picture at 96 inside a clear margin.
+    for size in (16, 32):
+        render(SOURCE / "favicon.svg", size, EXTENSION_ICONS / f"icon-{size}.png")
+    render(SOURCE / "mark.svg", 48, EXTENSION_ICONS / "icon-48.png")
+    render_inset(SOURCE / "mark.svg", 128, 16, EXTENSION_ICONS / "icon-128.png")
 
     with tempfile.TemporaryDirectory() as tmp:
         write_ico(

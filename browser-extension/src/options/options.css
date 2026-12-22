@@ -1,0 +1,125 @@
+html {
+	min-height: 100%;
+	background: var(--sky) fixed;
+}
+
+.sky {
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	background: radial-gradient(circle at 88% 0, var(--sun) 0, transparent 44%);
+}
+
+.sky svg {
+	position: absolute;
+	inset: auto 0 0;
+	width: 100%;
+	height: 14vh;
+}
+
+header,
+main {
+	width: min(560px, 100% - 32px);
+	margin-inline: auto;
+}
+
+header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 40px 4px 20px;
+}
+
+header h1 {
+	font: 700 24px/1 var(--figures);
+}
+
+main {
+	display: grid;
+	gap: 16px;
+	padding-bottom: 60px;
+	font-size: 14.5px;
+}
+
+.panel {
+	display: grid;
+	gap: 12px;
+	padding: 22px 24px;
+	min-width: 0;
+}
+
+.panel h2 {
+	font: 700 17px/1.3 var(--figures);
+}
+
+.steps {
+	display: grid;
+	gap: 14px;
+	counter-reset: step;
+}
+
+.steps li {
+	position: relative;
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	padding-left: 36px;
+	counter-increment: step;
+}
+
+.steps li::before {
+	content: counter(step);
+	position: absolute;
+	left: 0;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--wash-strong);
+	font: 700 13px/1 var(--figures);
+}
+
+.code,
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.code .field {
+	width: 150px;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+}
+
+.code .field::placeholder {
+	opacity: 0.6;
+}
+
+.carry li {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 7px 0;
+	border-top: 1px solid var(--hairline);
+}
+
+.grow {
+	flex: 1;
+}
+
+kbd {
+	padding: 2px 9px;
+	border-radius: 8px;
+	background: var(--wash-strong);
+	font: 700 13px/1.6 var(--figures);
+}
+
+.legal {
+	text-align: center;
+}
+
+.legal a {
+	color: var(--ink);
+}

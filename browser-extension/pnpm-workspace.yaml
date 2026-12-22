@@ -1,0 +1,3 @@
+# pnpm settings (not package.json's "pnpm" field, which pnpm 11+ no longer reads).
+# The release-age cooldown is pnpm's default and stays on, as in ui/.
+packages: []
