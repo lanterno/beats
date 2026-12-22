@@ -13,8 +13,10 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 
 from beats.operator.jobs import run_due_jobs
+from conftest import OPERATOR_ORIGIN
 
 NOW = datetime.now(UTC)
+OWN = {"Origin": OPERATOR_ORIGIN}
 
 
 @pytest.fixture(autouse=True)
@@ -94,6 +96,31 @@ def test_a_failure_about_what_is_gone_needs_nobody(operator_client, mongo, comma
     assert _failed(operator_client) == ([failed], 1, [failed])
     mongo[collection].delete_one({"_id": subject})
     assert _failed(operator_client) == ([], 0, [])
+
+
+def test_an_account_is_not_given_back_under_an_erasure_whose_run_died(operator_client, mongo):
+    """The next run takes that erasure up again, so the account would be erased
+    after all, and with nobody expecting it any more."""
+    user = {"email": "queue@example.test", "suspended_kind": "erasure"}
+    user_id = str(mongo.users.insert_one(user | {"suspended_at": NOW.isoformat()}).inserted_id)
+    job_id = _job(mongo, "running", 1, "account.erase", user_id)
+    claim = {"claimed_at": (NOW - timedelta(hours=2)).isoformat(), "attempts": 1}
+    mongo.operator_jobs.update_one({"_id": ObjectId(job_id)}, {"$set": claim})
+
+    def ask(path: str):
+        body = {"args": {"user_id": user_id}}
+        return operator_client.post(f"/api/operator/commands/{path}", json=body, headers=OWN)
+
+    refused = ask("account.unsuspend")
+    assert (refused.status_code, refused.json()["code"]) == (409, "ERASURE_QUEUED")
+    assert mongo.users.find_one({"_id": ObjectId(user_id)})["suspended_kind"] == "erasure"
+    # Nor does the review offer a second one, or a day a week from now.
+    review = ask("account.erase/preview").json()
+    assert review["already_queued"] is True
+    assert datetime.fromisoformat(review["runs_after"]) < NOW
+    # And the page the queue sends to says so of the same job.
+    [listed] = operator_client.get("/api/operator/jobs").json()
+    assert (listed["state"], listed["needs_somebody"]) == ("running", True)
 
 
 def test_a_job_whose_run_died_is_on_the_list_until_it_is_done_or_given_up(

@@ -86,12 +86,15 @@ class MongoOperatorJobs:
         return _public(doc)
 
     async def find_queued(self, command: str, subject_id: str) -> dict[str, Any] | None:
-        """The queued entry for a command and subject, if one waits. What the
-        runner's dedup and the unsuspend guard read: two queued erasures for
-        one account would let a cancel lift the suspension while the other
-        ran on schedule."""
+        """The entry for a command and subject that waits or has started, if
+        there is one. What the runner's dedup and the unsuspend guard read: two
+        queued erasures for one account would let a cancel lift the suspension
+        while the other ran on schedule. And one whose run died is taken up
+        again by the next, so an account given back meanwhile would be erased
+        after all."""
+        waits = {"$in": ["queued", "running"]}
         doc = await self._col.find_one(
-            {"command": command, "subject_id": subject_id, "state": "queued"}
+            {"command": command, "subject_id": subject_id, "state": waits}
         )
         return _public(doc) if doc else None
 

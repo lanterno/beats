@@ -204,11 +204,18 @@ class ErasureQueued(DomainException):
     around it would leave the account working normally, showing none of the
     window's warning, and still erased on schedule. A control-plane rule, so
     it lives with the control plane's own state rather than in
-    AccountService, which knows nothing of jobs."""
+    AccountService, which knows nothing of jobs. One that has started can't be
+    cancelled either: what it began to delete is gone."""
 
     status_code = 409
-    message = "An erasure is queued for this account; cancel the job instead"
     code = "ERASURE_QUEUED"
+
+    def __init__(self, state: str):
+        super().__init__(
+            "The erasure of this account has started, so it can't be given back"
+            if state == "running"
+            else "An erasure is queued for this account; cancel the job instead"
+        )
 
 
 class UnsuspendAccount(_AccountCommand):
@@ -217,8 +224,9 @@ class UnsuspendAccount(_AccountCommand):
     async def execute(self, ctx: CommandContext, args: AccountArgs) -> dict[str, Any]:
         from beats.infrastructure.operator_jobs import MongoOperatorJobs
 
-        if await MongoOperatorJobs(ctx.db).find_queued("account.erase", args.user_id):
-            raise ErasureQueued()
+        erasure = await MongoOperatorJobs(ctx.db).find_queued("account.erase", args.user_id)
+        if erasure is not None:
+            raise ErasureQueued(erasure["state"])
         await ctx.accounts.unsuspend(args.user_id)
         return await _suspension_state(ctx, args.user_id)
 
