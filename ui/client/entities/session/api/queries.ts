@@ -347,6 +347,26 @@ export function useFlowWindows(start?: string, end?: string, filter: FlowFilter 
 }
 
 /**
+ * The readings of the 24 hours up to whenever it asks, asked again each minute
+ * and as the page comes back to the front: Settings shows them to somebody who
+ * may have paired the daemon a moment ago.
+ */
+export function useFlowWindowsLastDay() {
+	return useQuery({
+		queryKey: [...sessionKeys.all, "flow-windows-last-day"],
+		queryFn: (): Promise<FlowWindow[]> => {
+			const now = Date.now();
+			return fetchFlowWindows(
+				new Date(now - 24 * 60 * 60 * 1000).toISOString(),
+				new Date(now).toISOString(),
+			);
+		},
+		refetchInterval: 60_000,
+		refetchOnWindowFocus: true,
+	});
+}
+
+/**
  * Hook to fetch the last [days] days of flow windows. Used by FlowThisWeek
  * to plot a daily-trend bar chart. Defaults to 7 days, anchored to "now"
  * so the freshness varies smoothly throughout the day.

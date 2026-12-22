@@ -19,6 +19,7 @@ export {
 	useDailyRhythm,
 	useDeleteSession,
 	useFlowWindows,
+	useFlowWindowsLastDay,
 	useFlowWindowsLastDays,
 	useFlowWindowsSummary,
 	useGaps,
