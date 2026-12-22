@@ -9,6 +9,16 @@ import { cn } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { HEADING, HEADING_ICON, LABEL } from "./styles";
 
+/** How much of all the input was read from the cache, in percent. What the
+ * cache gave and what it took are apart from `input_tokens`, and are input. */
+export function cacheShare(
+	days: ReadonlyArray<{ input_tokens: number; cache_read: number; cache_creation: number }>,
+): string {
+	const read = days.reduce((sum, d) => sum + d.cache_read, 0);
+	const input = days.reduce((sum, d) => sum + d.input_tokens + d.cache_creation, read);
+	return input > 0 ? ((read / input) * 100).toFixed(1) : "—";
+}
+
 export function CoachUsage() {
 	// Nothing to show on a server without the coach: no call is ever billed.
 	const { configured } = useCoachStatus();
@@ -20,9 +30,6 @@ export function CoachUsage() {
 	const budgetPct = budget_usd > 0 ? Math.min(100, (month_total_usd / budget_usd) * 100) : 0;
 
 	const totalCalls = days.reduce((s, d) => s + d.calls, 0);
-	const totalCacheRead = days.reduce((s, d) => s + d.cache_read, 0);
-	const totalInput = days.reduce((s, d) => s + d.input_tokens, 0);
-	const cacheRatio = totalInput > 0 ? ((totalCacheRead / totalInput) * 100).toFixed(1) : "—";
 
 	const maxCost = Math.max(...days.map((d) => d.cost_usd), 0.001);
 
@@ -59,7 +66,7 @@ export function CoachUsage() {
 					</div>
 					<div>
 						<div className="font-heading text-[22px] font-extrabold tracking-[-0.02em] text-foreground">
-							{cacheRatio}%
+							{cacheShare(days)}%
 						</div>
 						<div className="text-[11.5px] font-medium text-muted-foreground">Cache hit ratio</div>
 					</div>
