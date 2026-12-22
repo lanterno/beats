@@ -13,6 +13,7 @@ on `start`.
 """
 
 from collections import Counter
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 
 from pymongo.asynchronous.database import AsyncDatabase
@@ -154,6 +155,17 @@ _FINISHED = {"start": {"$type": "date"}, "end": {"$type": "date"}}
 _HOURS = {"$divide": [{"$subtract": ["$end", "$start"]}, 3_600_000]}
 
 
+def _people(ids: Iterable[str]) -> int:
+    """How many of them are accounts. What an erased member logged for an
+    organisation stays on its record under an id that is no account's, one for
+    each organisation (infrastructure/erasure.py): hours, and nobody's."""
+    return sum(1 for uid in ids if not str(uid).startswith("erased:"))
+
+
+def _midnight(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
+
+
 async def _totals(db: AsyncDatabase, match: dict) -> tuple[float, int, int]:
     pipeline = [
         {"$match": {**_FINISHED, **match}},
@@ -168,7 +180,7 @@ async def _totals(db: AsyncDatabase, match: dict) -> tuple[float, int, int]:
     ]
     cursor = await db.timeLogs.aggregate(pipeline)
     async for d in cursor:
-        return round(float(d["hours"]), 2), int(d["sessions"]), len(d["accounts"])
+        return round(float(d["hours"]), 2), int(d["sessions"]), _people(d["accounts"])
     return 0.0, 0, 0
 
 
@@ -176,17 +188,20 @@ async def hours(db: AsyncDatabase, unit: HoursUnit, periods: int) -> HoursReport
     """Hours logged all told and in `periods` buckets of `unit` ending on
     today's, UTC, by the day each session started on."""
     periods = max(1, min(periods, HOURS_MAX_PERIODS[unit]))
-    now = datetime.now(UTC)
-    since = periods_back(now.date(), unit, periods)
-    since_dt = datetime(since.year, since.month, since.day, tzinfo=UTC)
-    month_start = datetime(now.year, now.month, 1, tzinfo=UTC)
+    today = datetime.now(UTC).date()
+    since = periods_back(today, unit, periods)
+
+    def from_day(day: date) -> dict:
+        # Up to today's end: a session can be dated ahead.
+        return {"start": {"$gte": _midnight(day), "$lt": _midnight(today + timedelta(days=1))}}
 
     total_hours, total_sessions, accounts_ever = await _totals(db, {})
-    this_month_hours, _, _ = await _totals(db, {"start": {"$gte": month_start}})
-    _, _, accounts_recent = await _totals(db, {"start": {"$gte": now - timedelta(days=30)}})
+    this_month_hours, _, _ = await _totals(db, from_day(bucket_start(today, "month")))
+    # The 30 whole days a chart of 30 days draws, so that the two agree.
+    recent_hours, _, accounts_recent = await _totals(db, from_day(periods_back(today, "day", 30)))
 
     pipeline = [
-        {"$match": {**_FINISHED, "start": {"$gte": since_dt}}},
+        {"$match": {**_FINISHED, **from_day(since)}},
         {
             "$group": {
                 "_id": {"$dateTrunc": {"date": "$start", **_BUCKET[unit]}},
@@ -201,9 +216,10 @@ async def hours(db: AsyncDatabase, unit: HoursUnit, periods: int) -> HoursReport
     buckets = [
         HoursBucket(
             period=d["_id"].date().isoformat(),
-            hours=round(float(d["hours"]), 2),
+            # The page adds these up and rounds what it shows itself.
+            hours=round(float(d["hours"]), 6),
             sessions=int(d["sessions"]),
-            accounts=len(d["accounts"]),
+            accounts=_people(d["accounts"]),
         )
         async for d in cursor
     ]
@@ -215,6 +231,7 @@ async def hours(db: AsyncDatabase, unit: HoursUnit, periods: int) -> HoursReport
         total_sessions=total_sessions,
         accounts_ever=accounts_ever,
         accounts_last_30d=accounts_recent,
+        hours_last_30d=recent_hours,
         this_month_hours=this_month_hours,
         buckets=buckets,
     )

@@ -565,8 +565,10 @@ class HoursReport:
     total_sessions: int
     # Accounts that ever logged a finished session.
     accounts_ever: int
-    # Accounts that logged one in the last 30 days.
+    # Accounts that logged one in the last 30 UTC days, today's among them,
+    # and the hours they did.
     accounts_last_30d: int
+    hours_last_30d: float
     this_month_hours: float
     # Oldest first; a bucket nothing was logged in has no row.
     buckets: list[HoursBucket]

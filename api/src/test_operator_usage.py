@@ -81,6 +81,8 @@ class TestHoursRead:
         assert body["total_hours"] == 4.0
         assert body["total_sessions"] == 4
         assert body["accounts_ever"] == 2
+        # The hours and the people of the same 30 days: not the hour of 1999.
+        assert body["hours_last_30d"] == 3.0
         assert body["accounts_last_30d"] == 2
         by_day = {b["period"]: b for b in body["buckets"]}
         assert set(by_day) == {
@@ -94,6 +96,53 @@ class TestHoursRead:
             "accounts": 2,
         }
         assert by_day[(today - timedelta(days=1)).date().isoformat()]["hours"] == 1.0
+
+    def test_the_last_30_days_are_the_30_the_chart_draws(self, operator_client, mongo):
+        """Whole UTC days, today's among them: the page's title and its chart
+        both say "the last 30 days", and say one figure."""
+        now = datetime.now(UTC)
+        first = datetime(now.year, now.month, now.day, tzinfo=UTC) - timedelta(days=29)
+        mongo.timeLogs.insert_many(
+            [
+                _session(str(ObjectId()), first, 2),
+                _session(str(ObjectId()), first - timedelta(minutes=1), 8),
+            ]
+        )
+        body = operator_client.get("/api/operator/hours?unit=day&periods=30").json()
+        assert body["hours_last_30d"] == 2.0 == sum(b["hours"] for b in body["buckets"])
+        assert body["accounts_last_30d"] == 1
+
+    def test_a_title_and_a_chart_that_add_up_to_the_same(self, operator_client, mongo):
+        """The page adds the buckets up, so what a bucket loses by rounding it
+        loses thirty times. And a session may be dated tomorrow, which is no
+        hour of the last 30 days."""
+        now = datetime.now(UTC)
+        noon = datetime(now.year, now.month, now.day, 12, tzinfo=UTC)
+        ana = str(ObjectId())
+        mongo.timeLogs.insert_many(
+            [_session(ana, noon - timedelta(days=back), 1 / 3) for back in range(30)]
+            + [_session(ana, noon + timedelta(days=1), 8)]
+        )
+        body = operator_client.get("/api/operator/hours?unit=day&periods=30").json()
+        assert body["hours_last_30d"] == 10.0
+        assert round(sum(b["hours"] for b in body["buckets"]), 2) == 10.0
+        assert len(body["buckets"]) == 30
+
+    def test_an_erased_members_hours_stay_and_are_nobodys(self, operator_client, mongo):
+        """An organisation keeps them under an id that is no account's, one
+        for each it was in."""
+        now = datetime.now(UTC)
+        mongo.timeLogs.insert_many(
+            [
+                _session(str(ObjectId()), now - timedelta(hours=2), 1),
+                _session(f"erased:{ObjectId()}", now - timedelta(hours=2), 1),
+                _session(f"erased:{ObjectId()}", now - timedelta(hours=2), 1),
+            ]
+        )
+        body = operator_client.get("/api/operator/hours?unit=month&periods=2").json()
+        assert body["hours_last_30d"] == 3.0
+        assert (body["accounts_ever"], body["accounts_last_30d"]) == (1, 1)
+        assert sum(b["accounts"] for b in body["buckets"]) == 1
 
     def test_a_week_bucket_is_named_by_its_monday(self, operator_client, mongo):
         now = datetime.now(UTC)
