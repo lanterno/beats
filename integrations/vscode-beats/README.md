@@ -19,9 +19,18 @@ One JSON POST every 30s while VS Code is focused, to
 }
 ```
 
-That's the entire payload. No file paths, no file contents, no keystrokes.
-The daemon binds the listener to `127.0.0.1` only — nothing leaves the
-machine.
+That's the entire payload: no name of an open file, no file contents, no
+keystrokes. It goes to the daemon on your own computer, which listens on
+`127.0.0.1` only.
+
+The daemon passes it on. While it is paired, the reading it sends your LifePete
+server each minute carries the workspace's full path, the branch and the
+language ([PRIVACY.md](../../PRIVACY.md), *The daemon and the editor extension*).
+`beats.privacy.sendBranch` leaves the branch out, `beats.enabled` turns the
+extension off, and *Delete all signals* in LifePete's Settings → Daemon deletes
+what was sent. The folder names and languages your sessions took from it as tags
+stay on the sessions, and what Pete, the AI coach, wrote from it stays until you
+delete his data on his page.
 
 ## Settings
 
@@ -31,7 +40,7 @@ machine.
 | `beats.daemonPort` | `37499` | Local TCP port the Beats daemon listens on. |
 | `beats.heartbeatIntervalSeconds` | `30` | Cadence in seconds (min 5). |
 | `beats.privacy.sendBranch` | `true` | Set to `false` to suppress branch names. |
-| `beats.webUrl` | `http://localhost:8080` | Base URL of your Beats web UI; the "Open Insights" command opens this. Set to your public URL for self-hosted deploys. |
+| `beats.webUrl` | `http://localhost:8080` | Base URL of your Beats web UI; the "Open Insights" command opens this. `https://lifepete.com` for an account there, or the address of your own server. |
 | `beats.statusBar.enabled` | `true` | Show a status-bar item indicating whether the daemon is connected. |
 
 ## Commands
@@ -86,8 +95,8 @@ npm run compile
 
 ```bash
 npm install
-npm run package        # produces beats-vscode-0.1.0.vsix
-code --install-extension beats-vscode-0.1.0.vsix
+npm run package        # produces beats-vscode-<version>.vsix
+code --install-extension beats-vscode-*.vsix
 ```
 
 ## Daemon listener
