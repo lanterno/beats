@@ -42,6 +42,9 @@ logger = logging.getLogger(__name__)
 async def run_due_jobs(db: AsyncDatabase) -> int:
     """Claim and run entries until nothing is due; the count handled."""
     jobs = MongoOperatorJobs(db)
+    for job in await jobs.give_up():
+        # ERROR for the reason below: nobody else will say that it did not run.
+        logger.error("operator job %s (%s) failed: %s", job["id"], job["command"], job["error"])
     handled = 0
     while (job := await jobs.claim()) is not None:
         handled += 1

@@ -13,6 +13,7 @@ before it deletes, the purge is idempotent by decision 30, and a deletion's
 hand-back takes the assignment with it (#414).
 """
 
+from collections.abc import Container
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -28,6 +29,21 @@ STALE_CLAIM = timedelta(hours=1)
 MAX_ATTEMPTS = 3
 
 
+def unfinished(now: datetime) -> dict[str, Any]:
+    """The entries whose command is still to be carried out: those queued, and
+    one claimed by a run that died, whose claim nothing ended."""
+    stale = (now - STALE_CLAIM).isoformat()
+    return {"$or": [{"state": "queued"}, {"state": "running", "claimed_at": {"$lt": stale}}]}
+
+
+def its_run_died(job: dict[str, Any], now: datetime) -> bool:
+    """Whether an entry is claimed by a run that is no more: the second half
+    of `unfinished`, of one entry already read."""
+    claimed = job.get("claimed_at")
+    died = claimed is not None and claimed < (now - STALE_CLAIM).isoformat()
+    return job.get("state") == "running" and died
+
+
 def _public(doc: dict[str, Any]) -> dict[str, Any]:
     doc["id"] = str(doc.pop("_id"))
     return doc
@@ -36,6 +52,8 @@ def _public(doc: dict[str, Any]) -> dict[str, Any]:
 class MongoOperatorJobs:
     def __init__(self, db: AsyncDatabase):
         self._col = db.operator_jobs
+        # Where a job's subject is, by its kind.
+        self._subjects = {"account": db.users, "organisation": db.organisations}
 
     async def enqueue(
         self,
@@ -77,6 +95,58 @@ class MongoOperatorJobs:
         )
         return _public(doc) if doc else None
 
+    async def failures(self, with_owner: Container[str]) -> list[dict[str, Any]]:
+        """The failed entries that still need somebody. One whose command was
+        queued for its subject again since is that entry's business; one whose
+        subject is gone, by a script, by its owner or by a run that died before
+        it said so, is nobody's; and a deletion whose organisation has an owner
+        (`with_owner`) was refused rightly, and is wanted no more."""
+        standing = []
+        async for job in self._col.find({"state": "failed"}):
+            command, subject = job.get("command"), job.get("subject_id")
+            if command == "organisation.delete" and subject in with_owner:
+                continue
+            since = {"$gt": job.get("queued_at")}
+            again = {"command": command, "subject_id": subject, "queued_at": since}
+            if await self._col.find_one(again, projection=["_id"]) is not None:
+                continue
+            if not await self._is_gone(job.get("subject_kind"), subject):
+                standing.append(_public(job))
+        return standing
+
+    async def _is_gone(self, kind: str | None, subject: str | None) -> bool:
+        """Whether a job's subject is there no more. "all", which a purge of
+        the whole platform is about, always is."""
+        subjects = self._subjects.get(kind or "")
+        if subjects is None or not ObjectId.is_valid(subject):
+            return False
+        return await subjects.find_one({"_id": ObjectId(subject)}, projection=["_id"]) is None
+
+    async def give_up(self) -> list[dict[str, Any]]:
+        """Fail each entry whose last attempt died with its run, and answer
+        them: a command that ends its run would otherwise be taken up again
+        every hour for good."""
+        now = datetime.now(UTC)
+        stale = (now - STALE_CLAIM).isoformat()
+        given_up = []
+        while doc := await self._col.find_one_and_update(
+            {
+                "state": "running",
+                "claimed_at": {"$lt": stale},
+                "attempts": {"$gte": MAX_ATTEMPTS},
+            },
+            {
+                "$set": {
+                    "state": "failed",
+                    "finished_at": now.isoformat(),
+                    "error": "Its run ended before it did, each time",
+                }
+            },
+            return_document=ReturnDocument.AFTER,
+        ):
+            given_up.append(_public(doc))
+        return given_up
+
     async def claim(self) -> dict[str, Any] | None:
         """One due entry, marked running — or None when nothing is due."""
         now = datetime.now(UTC)
@@ -85,7 +155,11 @@ class MongoOperatorJobs:
             {
                 "$or": [
                     {"state": "queued", "run_after": {"$lte": now.isoformat()}},
-                    {"state": "running", "claimed_at": {"$lt": stale}},
+                    {
+                        "state": "running",
+                        "claimed_at": {"$lt": stale},
+                        "attempts": {"$lt": MAX_ATTEMPTS},
+                    },
                 ]
             },
             {

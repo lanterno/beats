@@ -32,6 +32,7 @@ from beats.infrastructure.database_sizes import (
     collection_stats,
     counted_bytes,
 )
+from beats.infrastructure.operator_jobs import MongoOperatorJobs, its_run_died, unfinished
 from beats.infrastructure.repositories import MCP_TOKEN_DATE_FIELDS, mcp_token_works
 from beats.infrastructure.ways_in import MongoWaysIn
 from beats.operator.growth import database_growth, with_growth
@@ -222,8 +223,8 @@ class MongoOperatorReads:
             1 for org in org_ids if owners.get(org) and all(u in suspended for u in owners[org])
         )
 
-        jobs_queued = await self._db.operator_jobs.count_documents({"state": "queued"})
-        jobs_failed = await self._db.operator_jobs.count_documents({"state": "failed"})
+        jobs_queued = await self._db.operator_jobs.count_documents(unfinished(now))
+        jobs_failed = len(await MongoOperatorJobs(self._db).failures(owners))
 
         superseded_before = now - timedelta(days=SUPERSEDED_ATTENTION_DAYS)
         superseded = await self._db.org_timesheets.count_documents(
@@ -372,15 +373,11 @@ class MongoOperatorReads:
             elif all(u in suspended for u in owners[org]):
                 row("organisation_all_owners_suspended", org, None)
 
-        cursor = self._db.operator_jobs.find(
-            {"state": {"$in": ["queued", "failed"]}},
-            projection=["state", "run_after", "finished_at"],
-        )
+        for job in await MongoOperatorJobs(self._db).failures(owners):
+            row("job_failed", job["id"], _as_datetime(job.get("finished_at")))
+        cursor = self._db.operator_jobs.find(unfinished(now), projection=["run_after"])
         async for doc in cursor:
-            if doc["state"] == "failed":
-                row("job_failed", str(doc["_id"]), _as_datetime(doc.get("finished_at")))
-            else:
-                row("job_queued", str(doc["_id"]), _as_datetime(doc.get("run_after")))
+            row("job_queued", str(doc["_id"]), _as_datetime(doc.get("run_after")))
 
         for kind, collection, match, date_field in (
             (
@@ -536,7 +533,16 @@ class MongoOperatorReads:
         return await self._own_rows("operator_audit", "at", limit, where)
 
     async def jobs(self, limit: int = 200) -> list[dict]:
-        return await self._own_rows("operator_jobs", "queued_at", limit)
+        """Every job, and which need somebody as the queue has it: a failure
+        that stands, and one whose run died."""
+        now = datetime.now(UTC)
+        failures = await MongoOperatorJobs(self._db).failures(await self._owners_by_org())
+        standing = {job["id"] for job in failures}
+        rows = await self._own_rows("operator_jobs", "queued_at", limit)
+        return [
+            row | {"needs_somebody": row["id"] in standing or its_run_died(row, now)}
+            for row in rows
+        ]
 
     # ── people and hours (operator_usage.py) ─────────────────────────
 
