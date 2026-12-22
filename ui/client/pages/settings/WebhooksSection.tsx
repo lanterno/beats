@@ -1,7 +1,7 @@
 import { Plus, Trash2, Webhook } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { del, get, post } from "@/shared/api";
+import { ApiError, del, get, post } from "@/shared/api";
 import { Button, Panel } from "@/shared/ui";
 import { FIELD, HEADING, HEADING_ICON, LEAD, LIST, REMOVE, ROW } from "./styles";
 
@@ -38,8 +38,11 @@ export function WebhooksSection() {
 			setNewUrl("");
 			await loadWebhooks();
 			toast.success("Webhook added");
-		} catch {
-			toast.error("Failed to add webhook");
+		} catch (err) {
+			// A URL the API will not send to is refused in words the person can act on
+			// (docs/webhooks.md); anything else is ours.
+			const said = err instanceof ApiError && err.code?.startsWith("WEBHOOK");
+			toast.error(said ? err.message : "Failed to add webhook");
 		} finally {
 			setAdding(false);
 		}
