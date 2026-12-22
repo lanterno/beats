@@ -13,7 +13,9 @@ built, and why.
 | [subscriptions.md](subscriptions.md) | Collecting the per-seat price (#345). What to charge is decided in [docs/pricing.md](../docs/pricing.md); this is the machinery |
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
-| [marketing.md](marketing.md) | Marketing lifepete.com (#280): the channels in order of cost and readiness, measured inside PRIVACY.md's promises |
+| [backoffice.md](backoffice.md) | The back office, second version: *Today* for both halves, who stays, nine entries instead of fourteen, and the marketing and sales center in it, where Claude writes the plans and the owner answers with a press |
+| [shop-window.md](shop-window.md) | What a stranger meets on the way in, and what has to work before anybody is invited: the daemon, running your own, the first screen, the home page |
+| [marketing.md](marketing.md) | Marketing and selling LifePete (#280): whom it is for, what we say, how we go about it, where people can find it and how it is counted inside PRIVACY.md's promises. The days, targets and drafts are private |
 | [store-apps.md](store-apps.md) | Apps people find in a store and use with no account: publishing the browser extension, what comes after it and what each waits on |
 | [mcp.md](mcp.md) | The MCP server's version 2: a review of the first cut, the features worth adding (inline views), the two listings the owner has to publish, the owner's decisions of 2026-12-15 and the security each needs. The first cut, the timer on the person's word, the notes assistants leave, the changes the person approves, connecting by signing in and the billing reads are built ([docs/mcp.md](../docs/mcp.md)) |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
@@ -24,9 +26,10 @@ each had to fail to stay: **is it an organisations feature?** A control
 plane, push, an account's addresses, taking money and an identity protocol
 are none of them, and filing them under the epic was shaping each around one
 view of one feature. The control plane has since shipped in full
-([docs/backoffice.md](../docs/backoffice.md), 2026-11-14) and its file went,
-as did the five records it left undecided (decided 2026-12-08, in
-docs/backoffice.md § What it does not keep); the four others are above. Three of the epic's own items wait on one of them
+([docs/backoffice.md](../docs/backoffice.md), 2026-11-14) and its file went
+(the backoffice.md above plans a second version), as did the five records it
+left undecided (decided 2026-12-08, in docs/backoffice.md § What it does not
+keep); the four others are above. Three of the epic's own items wait on one of them
 (#341 on the addresses, #345 on the money, #351 on push), and its file
 keeps, for each of those three, the paragraph saying what stays the epic's
 when the blocker clears.
@@ -39,6 +42,15 @@ itself**: what a plan still owes is written in its own file, under a *Work*
 section, step by step. A bug or a follow-up that belongs to no plan gets a
 file of its own here. Issues already filed are cited by number; new work is
 not filed as one (decided 2026-11-04).
+
+**What does not belong here**, since the repository is public: when and where
+something is announced, targets and stop rules, drafts of posts, whom we might
+write to, and figures about lifepete.com's accounts. That half of
+[marketing.md](marketing.md) is private, and is to live in the back office
+([backoffice.md](backoffice.md)). Nor does a fault of the live product that the
+law, an attacker, an employer or a competitor could use, until it is mended: the
+entry names the fix and leaves out the fault, as [SECURITY.md](../SECURITY.md)
+asks of others. Commit subjects, which the home page shows, follow the same line.
 
 Two things that look like roadmaps and are not:
 

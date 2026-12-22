@@ -1,7 +1,8 @@
 # Apps from the stores
 
-**Blocks:** nothing. **Blocked by:** the owner's store accounts for the first step, and the
-name (below) before the listings are worth promoting.
+**Blocks:** nothing. **Blocked by:** for the first step, the owner's store accounts and
+[shop-window.md](shop-window.md) step 3 (an app says which one it is when it pairs, which cannot be added
+to rows already made); the name (below) before the listings are worth promoting.
 
 Small apps somebody finds in a store and uses at once, with no account, that make LifePete
 known (asked for on 2026-12-22, as marketing: [marketing.md](marketing.md)). The browser
@@ -35,6 +36,9 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 - [ ] Starts and stops offline while connected, if anybody misses them.
 
 ### Other stores, by cost
+
+None of these starts before the first listing shows that people use it, or that browsers from it
+connect an account. The number is in the private plan ([marketing.md](marketing.md)).
 
 - [ ] **Edge Add-ons:** the Chrome zip as it is, a free account and another form.
 - [ ] **Safari:** the same code in an Xcode wrapper. Waits on the Apple developer account (#300).

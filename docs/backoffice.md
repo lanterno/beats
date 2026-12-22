@@ -1,7 +1,9 @@
 # The control plane
 
 The operator's UI for **running the platform** (#424). Designed 2026-10-31 to
-2026-11-04 in roadmaps/backoffice.md; built 2026-11-04. What the public API
+2026-11-04 in a roadmap that went when it shipped; built 2026-11-04. The file
+now at [roadmaps/backoffice.md](../roadmaps/backoffice.md) plans its second
+version, with a marketing and sales center in it. What the public API
 enforces about an account — suspension, sign-out everywhere, the day last
 seen, per-account limits — is its own file,
 [account-controls.md](account-controls.md): a control plane can only control
@@ -273,7 +275,7 @@ has neither). The audit is written under the operator the command carries.
 
 ## Controls: the switches and the global limits
 
-Shipped 2026-11-14 (stage 2 of what was roadmaps/backoffice.md). In an
+Shipped 2026-11-14 (stage 2 of the first version's roadmap). In an
 incident or a cost spike the operator can stop one kind of work for everyone,
 and set the three write limits, without a deploy — from *Access and
 controls*, each through its own review and the runner like every mutation.
@@ -361,7 +363,7 @@ controls*, each through its own review and the runner like every mutation.
 
 ## Deploy freeze
 
-Shipped 2026-11-14 (stage 6 of what was roadmaps/backoffice.md). During an
+Shipped 2026-11-14 (stage 6 of the first version's roadmap). During an
 incident, the operator stops a merge from shipping on top of it, from
 *Releases*, through `deploy.freeze` (a required `until`, at most 7 days, and
 a reason) and `deploy.unfreeze` — the runner and the audit like every act.
@@ -703,8 +705,8 @@ cannot keep.
   (§ What it does not keep). Its chart is by day, because sign-ups are read
   by day.
 
-  **Sign-ups from one network** (shipped 2026-11-14, stage 3 of what was
-  roadmaps/backoffice.md): the hour's finished sign-ups against the median of
+  **Sign-ups from one network** (shipped 2026-11-14, stage 3 of the first
+  version's roadmap): the hour's finished sign-ups against the median of
   the same hour of the week over the last eight weeks, and the largest
   network's share of the hour, shown only at or above
   `SIGNUP_NETWORK_MIN_GROUP` (5). The API, not the page, says whether the
@@ -815,8 +817,8 @@ cannot keep.
   free cluster past the limit is not on its limits page, which is why the
   row comes at 80% rather than at the limit. A refused `dbStats` is said as
   such and raises no row.
-- **Live health** (shipped 2026-11-14, stage 4 of what was
-  roadmaps/backoffice.md), on Today, and in Capacity's instances and refused
+- **Live health** (shipped 2026-11-14, stage 4 of the first
+  version's roadmap), on Today, and in Capacity's instances and refused
   writes, through `GET /api/operator/health`: availability over the last day
   (the uptime checks)
   against the **99.5% a month target** (decided 2026-11-14: one region,
@@ -846,8 +848,8 @@ cannot keep.
   run that finds nothing writes nothing but the day's size, so the nearest
   any source holds is the day; Capacity says when the last size kept is
   older than yesterday).
-- **Releases** (shipped 2026-11-14, stage 5 of what was
-  roadmaps/backoffice.md; `GET /api/operator/releases`): when something
+- **Releases** (shipped 2026-11-14, stage 5 of the first
+  version's roadmap; `GET /api/operator/releases`): when something
   breaks, what shipped just before it. The API's last ten builds from Cloud
   Build's `builds.list` (`roles/cloudbuild.builds.viewer`, gated on
   `operator_enabled`), each with its commit and GitHub subject; the commit
@@ -877,7 +879,7 @@ cannot keep.
   the way back is to queue the command again.
 - **Privacy and compliance**: the platform-wide retention purge behind the
   typed word `all`, and **the erasure request log** (shipped 2026-11-14,
-  stage 8 of what was roadmaps/backoffice.md). A request that arrives by
+  stage 8 of the first version's roadmap). A request that arrives by
   email gets a date the day it arrives (`erasure_request.log`: the day; a
   reference the operator chose, which is a ticket number or the mail's date
   — a few capital letters at most, then digits — so neither a name nor an

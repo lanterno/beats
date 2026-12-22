@@ -56,7 +56,9 @@ organisations feature: SSO per organisation and SCIM
 the operator's control plane ([docs/backoffice.md](docs/backoffice.md), shipped
 2026-11-04 and redesigned in full by 2026-11-14 — operator routes in this API,
 mounted only by a second deployment behind IAP, which also serves a UI of its
-own; operational metadata, never user content), the
+own; operational metadata, never user content; its second version, with a
+marketing and sales center, is planned in
+[roadmaps/backoffice.md](roadmaps/backoffice.md)), the
 public status page ([docs/status-page.md](docs/status-page.md)),
 several verified addresses on an account
 ([roadmaps/account-emails.md](roadmaps/account-emails.md), built by the plan for signing
