@@ -18,22 +18,22 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/desktop-app.png" alt="The LifePete desktop app on macOS, showing the Today view: quick-start project pills, today's ring, the day's timeline, and the week, coach and body cards" width="820">
+  <img src="docs/images/web-app.webp" alt="A day job's page in LifePete's web app: a running timer, 7.5 hours over the contract, this week's hours day by day with Christmas Day taken out, and the vacation and public holidays to come" width="820">
 </p>
 
 LifePete (the codebase is called **Beats**) gives you one place for the hours you
-put in. Start a timer with one click, or let the daemon notice that you've been
-deep in a repo for twenty minutes and offer to start one for you. At the end of
-the week you know where the time went, whether the day job's hours add up, and
-when you do your best work.
+put in. Start a timer with one click in the browser, or from the terminal. At the
+end of the week you know where the time went, whether the day job's hours add up,
+and when you do your best work.
 
 ## Two ways to use it
 
 - **Hosted, at [lifepete.com](https://lifepete.com).** Sign in with a passkey,
   a code by email, Google or GitHub and start a timer; there is nothing to install or run. The
-  Mac and phone apps, the daemon and the VS Code extension pair with your account from
-  Settings. It runs this repository's `main`, and using it is what keeps the project
-  going.
+  daemon pairs with your account from Settings, and so do the browser extension and the Mac
+  and phone apps, which you build from source for now. The VS Code extension talks to the
+  daemon and needs no pairing. lifepete.com runs this repository's `main`, and using it is
+  what keeps the project going.
 - **Self-hosted.** Everything lifepete.com runs is here, under MIT. One
   `docker compose` file brings up the database, the API and the web app on a single port;
   see [Deployment](#deployment).
@@ -44,28 +44,32 @@ when you do your best work.
   and a week that tells you what the rest of it needs.
 - **Day-job contracts.** Hours as a percentage of full time, your region's public
   holidays, absences, and a running overtime balance you can trust.
-- **Flow Score.** A local daemon measures how focused a session is, from the active
-  app, idle time and context switches. Raw content never leaves your machine.
-- **Auto-timer and distraction shield.** It suggests a timer when you're clearly
-  working, and gives you a nudge when you drift during one.
+- **Flow Score.** A local daemon measures how focused a session is, from the app in front,
+  how often you switch, idle time and, on a Mac or Windows, how much you type and move the
+  mouse. The app, the idle time, the switches and the scores are what it sends, once a
+  minute, and with the editor extension also the folder's path, the git branch and the
+  language; never which keys, a window's title or what you type.
+  [PRIVACY.md](PRIVACY.md) has it all.
+- **Distraction shield.** The daemon gives you a nudge when a music, video, chat or
+  social app stays in front while a timer runs.
 - **Pete, an AI coach.** A morning brief and a chat that know your week and your flow, from the assistant the product is named for.
 - **Body data, not yet.** Fitbit and Oura connect, but nothing fetches from them yet, and
   the apps do not read HealthKit or Health Connect
-  ([roadmaps/biometric-sync.md](roadmaps/biometric-sync.md)). Chronotype detection works
-  from the daemon's flow scores.
+  ([roadmaps/biometric-sync.md](roadmaps/biometric-sync.md)).
 - **Insights.** Contribution heatmap, daily rhythm, streaks, tags derived from flow
   signals, monthly retrospectives and a year in review.
 - **Painted, not plain.** Two hours, afternoon and dusk: a sky over green hills
   behind every screen, in three densities.
-- **Yours to keep.** Sign-in with no password to lose, full JSON backup and restore, CSV export,
-  webhooks, and a privacy dashboard to audit and delete signals.
+- **Yours to keep.** Sign-in with no password to lose, a JSON backup of your projects,
+  sessions, contracts and billing that you can import again, your sessions as CSV, webhooks,
+  and a page that shows what the daemon sent and deletes it.
 
 ## Everywhere you work
 
 | Surface | What it does |
 |---------|--------------|
 | **Web app** ([`ui/`](ui/)) | The full experience: projects, contracts, insights, Pete (the coach), settings. Installable as a PWA, with an offline timer. |
-| **Desktop app** ([`companion/`](companion/)) | A native Mac window and menu bar item: the timer, flow, Pete (the coach) and body. Quick start, start the last project, stop and add to the note from any app, on keys you choose; a focus mode; and logging time you forgot. Also builds for iOS and Android. |
+| **Desktop app** ([`companion/`](companion/)) | A native Mac window and menu bar item: the timer, flow, Pete (the coach) and body. Quick start, start the last project, stop and add to the note from any app, on keys you choose; a focus mode; and logging time you forgot. Also builds for iOS and Android. Built from source for now. |
 | **Daemon** ([`daemon/`](daemon/)) | `beatsd`, which runs in the background on macOS and Linux to compute the Flow Score, plus a CLI to query it from the terminal. |
 | **Browser extension** ([`browser-extension/`](browser-extension/)) | A timer in the toolbar of Chrome or Firefox that needs no account: time stays in the browser until you connect one. Not in the stores yet. |
 | **VS Code** ([`integrations/vscode-beats/`](integrations/vscode-beats/)) | Tags flow windows with your repo, branch and language, and shows the live flow score in the status bar. |
@@ -90,7 +94,7 @@ when you do your best work.
 
 | Component | Stack |
 |-----------|-------|
-| **API** | Python 3.14, FastAPI, PyMongo (async MongoDB), Pydantic v2 |
+| **API** | Python 3.15, FastAPI, PyMongo (async MongoDB), Pydantic v2 |
 | **UI** | React 19, TypeScript, Vite, TanStack Query, Tailwind CSS v4 |
 | **Daemon** | Go, macOS/Linux signal collection, Flow Score engine |
 | **Companion** | Flutter (macOS, iOS, Android, Linux, Windows) |
@@ -102,28 +106,35 @@ when you do your best work.
 ## Getting started
 
 ```bash
-# API: needs Docker, because testcontainers starts MongoDB for you
-cd api && uv run --group dev pytest src/ -v
-cd api && just run-locally          # uvicorn on :7999
+# API: needs uv, just and Docker
+cd api && uv run --group dev pytest src/ -v       # the tests start a MongoDB of their own
+cd api && cp .env.example .env                    # settings for a run on your computer
+cd api && docker compose --profile dev up -d db   # MongoDB on :27017
+cd api && just run-locally                        # uvicorn on :7999
 
 # Web app
-cd ui && pnpm install && pnpm dev   # Vite dev server on :8080
+cd ui && pnpm install && pnpm dev                 # Vite dev server on :8080
 
 # Desktop app
 cd companion && flutter run -d macos --dart-define-from-file=config/local.json
 ```
 
 A [devcontainer](.devcontainer/devcontainer.json) is included for VS Code and GitHub
-Codespaces, with every dependency pre-installed.
+Codespaces, with what the API, the web app and the daemon need. The desktop app needs
+Flutter besides.
 
 ### The daemon
+
+[HomebrewFormula/README.md](HomebrewFormula/README.md) installs it. Name your server before
+you pair it: until `~/.config/beats/daemon.toml` does, the daemon talks to one on your own
+computer. [daemon/README.md](daemon/README.md#configuration) has the lines for lifepete.com.
 
 ```bash
 beatsd pair <code>            # pair it with your account
 beatsd run --dry-run          # see what it would send
 beatsd run
 
-beatsd status                 # paired? running? API reachable? today's flow
+beatsd status                 # paired? running? API reachable? the last hour's flow
 beatsd recent --here          # the last hour of flow in this repo
 beatsd top --here --json      # top repos, languages and apps, ready for jq
 beatsd open --here            # open Insights filtered to this repo

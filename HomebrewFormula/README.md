@@ -1,7 +1,10 @@
 # Homebrew formula
 
 This directory is the Homebrew tap for `beatsd`: it installs the daemon
-without Go, and `brew upgrade` keeps it current.
+without Go, and `brew upgrade` keeps it current. Name your server before you
+pair: [daemon/README.md](../daemon/README.md#configuration) has the four lines
+for lifepete.com, and without them the daemon talks to a server on your own
+computer.
 
 ```bash
 brew tap lanterno/beats https://github.com/lanterno/beats
@@ -33,8 +36,8 @@ exception. Homebrew looks for a tap's formulae in `Formula/`, then
 makes this repo a tap with nothing else to set up: the release workflow
 commits to `main` with the run's own token. Homebrew reads only
 the `*.rb` files here; this README and `bump.sh` are ignored. The cost is
-that tapping clones the whole repo: about 11 MB to download, some 22 MB
-on disk.
+that tapping clones the whole repo: some 27 MB to download and 55 MB on
+disk (December 2026).
 
 The formula is reviewed in pull requests like any other file. Only its
 `version` line and the four `sha256` lines are the release's to write;

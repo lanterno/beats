@@ -6,8 +6,8 @@ For your account on the hosted service — signing in, a passkey you lost, your 
 deleting your account — email ahmed.elghareeb@proton.me. To delete your account, write
 from the address on it; [PRIVACY.md](../PRIVACY.md) says how. Don't put account details in a public issue.
 
-Your data is yours to take at any time: **Settings → Data Export** downloads a full JSON
-backup or your sessions as CSV.
+Your data is yours to take at any time: **Settings → Data Export** downloads a JSON backup
+of your projects, sessions, contracts and billing, or your sessions as CSV.
 [PRIVACY.md](../PRIVACY.md) says what is stored and who can see it.
 
 ## Self-hosting and everything else

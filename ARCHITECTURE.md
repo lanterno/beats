@@ -26,7 +26,7 @@ The API is the single source of truth. The UI and wall clock are both clients th
 
 ## API (`/api`)
 
-**Stack:** Python 3.14, FastAPI, PyMongo (async MongoDB), Pydantic v2, uvicorn
+**Stack:** Python 3.15, FastAPI, PyMongo (async MongoDB), Pydantic v2, uvicorn
 
 ### Layered Architecture
 
@@ -256,7 +256,8 @@ breakdown, and `pytest` is the authority over both.
 
 - **Docker** must be running (testcontainers uses the Docker daemon)
 - First run pulls the `mongo:9` image (~200MB), subsequent runs use cache
-- No cloud database or Docker Compose needed for local development
+- The tests need no cloud database and no Docker Compose. Running the API on your computer
+  needs a MongoDB: [README.md](README.md#getting-started) has the lines
 
 ---
 

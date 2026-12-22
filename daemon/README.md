@@ -20,6 +20,9 @@ API.
 
 ## Quick start
 
+Name your server first ([Configuration](#configuration)): without a settings
+file the daemon talks to one on your own computer.
+
 ```bash
 go build -o beatsd ./cmd/beatsd
 ./beatsd pair ABC123     # exchange a 6-char code from web Settings
@@ -68,23 +71,36 @@ Each 1-minute window contains:
 - **coherence_score** — how concentrated the user was on a single app vs
   context-switching. A window in which *no* app was observed scores 0.5
   ("unknown"), not 1.0 — see the note under Platform support
-- **category_fit_score** — does the dominant app category match the running timer's project category?
+- **category_fit_score** — does the dominant app category match the running timer's project
+  category? Always 0 for now, since the daemon is not told the project yet: no score passes
+  80, or 60 on Linux
 - **idle_fraction** — share of samples where no input was detected
 - **dominant_bundle_id** + **dominant_category** — which app was most active
-- **context_switches** — count of distinct frontmost apps in the window
-- **active_project_id** — set if a timer is running on the API side
+- **context_switches** — how many times the frontmost app changed in the window
+- **active_project_id** — the running timer's project; not sent yet, for the same reason
 - **editor_repo / branch / language** — set when the VS Code extension's heartbeat covered the window
 
 No keystrokes, no mouse coordinates, no file paths beyond the workspace root.
 
 ## Configuration
 
-`~/.config/beats/daemon.toml` (created on first run with defaults):
+`~/.config/beats/daemon.toml`, which you write: nothing creates it. Without it the daemon
+talks to `http://localhost:7999` and `beatsd open` opens `http://localhost:8080`, for local
+development. For lifepete.com it holds:
 
 ```toml
 [api]
 base_url = "https://api.lifepete.com"
 
+[ui]
+base_url = "https://lifepete.com"
+```
+
+A server of your own (`compose.selfhost.yml`) has one address, and it goes in both places.
+
+Everything else is optional; these are the defaults:
+
+```toml
 [collector]
 poll_interval_sec = 5     # how often to sample
 flush_interval_sec = 60   # how often to compute + send a flow window
@@ -251,7 +267,7 @@ beatsd` picks it up with nothing done by hand.
 |---|---|
 | Flow score stuck at 0.5 cadence | `beatsd doctor` — did the Accessibility prompt appear (macOS)? On Windows, did the Raw Input row pass? |
 | Flow score is the same number every window | `beatsd doctor` — the **Desktop signal sources** row. A constant score means no app was detected, so coherence is reporting "unknown" every time. |
-| Windows: every app shows as "other" | The category map keys off the extension-less exe basename (`Code`, not `Code.exe`). Run `beatsd status` to see what the collector actually recorded, then add the name to `internal/collector/categories.go`. |
+| Windows: every app shows as "other" | The category map keys off the extension-less exe basename (`Code`, not `Code.exe`). Run `beatsd recent --json` and read `dominant_bundle_id` to see what the collector actually recorded, then add the name to `internal/collector/categories.go`. |
 | API errors on `run` | `beatsd doctor` — does the heartbeat row pass? Check `~/.config/beats/daemon.toml` `base_url`. |
 | "port in use" on startup | Another `beatsd run` is already up. `beatsd status` reports `daemon: running`. |
 | Editor context not appearing on flow windows | `beatsd doctor` confirms 37499 is bound. Check that the VS Code extension is installed and focused. |
