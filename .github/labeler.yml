@@ -15,6 +15,9 @@ companion:
 daemon:
   - changed-files:
       - any-glob-to-any-file: ["daemon/**", "HomebrewFormula/**"]
+browser-extension:
+  - changed-files:
+      - any-glob-to-any-file: ["browser-extension/**"]
 vscode:
   - changed-files:
       - any-glob-to-any-file: ["integrations/vscode-beats/**"]

@@ -19,6 +19,7 @@ body:
         - Mac app (window or menu bar)
         - Phone app (iOS or Android)
         - beatsd (the daemon or its CLI)
+        - Browser extension (Chrome or Firefox)
         - VS Code extension
         - Wall clock
         - The API itself

@@ -16,6 +16,10 @@ pre-commit:
       root: backoffice/
       glob: "*.{ts,tsx}"
       run: pnpm biome check client/
+    browser-extension-check:
+      root: browser-extension/
+      glob: "*.{ts,tsx}"
+      run: pnpm lint
     # Catches stale struct-literal alignment + import order without
     # running the whole test suite. gofmt -l prints any unformatted
     # file; if the output is non-empty, fail the commit.
@@ -59,6 +63,12 @@ pre-push:
       run: pnpm typecheck
     backoffice-test:
       root: backoffice/
+      run: pnpm test
+    browser-extension-typecheck:
+      root: browser-extension/
+      run: pnpm typecheck
+    browser-extension-test:
+      root: browser-extension/
       run: pnpm test
     # Like ui-api-types: an API-only change is what stales the operator
     # types, and it touches nothing under backoffice/.

@@ -17,6 +17,8 @@ changelog:
       labels: [companion]
     - title: Daemon
       labels: [daemon]
+    - title: Browser extension
+      labels: [browser-extension]
     - title: VS Code extension
       labels: [vscode]
     - title: Wall clock
