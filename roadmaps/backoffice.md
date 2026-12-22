@@ -1,6 +1,6 @@
 # The back office, second version
 
-**Blocks:** the first post, by step 5; nothing else. **Blocked by:** nothing for steps 1, 2 and 5;
+**Blocks:** the first post, by step 5; nothing else. **Blocked by:** nothing for step 5;
 the owner's yes to a private bucket for steps 3 and 4, and to a sentence in PRIVACY.md for step 6.
 
 Asked for by the owner on 2026-12-22: a much better back office, with a marketing and sales
@@ -27,31 +27,22 @@ or `coach/` in `api/src/beats/`.
 
 ## What is wrong with it today
 
-Measured on 2026-12-22 on two copies with made-up data, a small one and one with 164 accounts.
+Measured on 2026-12-22 on two copies with made-up data, a small one and one with 164 accounts. The
+sentences that were not true and the pages that slid sideways on a phone were mended the same day
+([docs/backoffice.md](../docs/backoffice.md) § *Deployment* and § *The pages*).
 
-- **Today can say all is well while the product is down.** Its sentence is read off the queue
-  alone (`pages/Today.tsx:48`). With the API failing almost half of its requests it still said
-  "Nothing needs you right now. Every check came back clear.", with the bad figures further down.
 - **Nothing on it says whether anybody came.** After 131 sign-ups in a month it said "One thing
   needs you. First: Organisation e00b01 has no owner.", on which the operator may act only when
   somebody there writes in.
-- **Two titles mislead.** People said "147 were here in the last 30 days" of 164, but 131 of those
-  had signed up in the same 30 days. Hours logged joins the hours of all time to the people of the
-  last 30 days.
-- **A review can say something untrue.** When its preview fails, it gives "At once" as the time for
-  an erasure that waits seven days (`pages/Review.tsx:511`). Below 1,024 px its button stands above
-  the changes it asks you to check.
 - **Rows show ids where a name is allowed and already served.** "Waiting out a window" shows a
   job's id, and never says that somebody's account is about to be erased.
 - **It can hardly be used on a phone.** The menu is a strip 2,074 px long with three entries in
-  view, one person in the list takes 99 px with the address broken over four lines, and the link
-  that cancels a job is off the screen. The phone design approved in
+  view, and the link that cancels a job is off the screen. The phone design approved in
   [docs/backoffice-mock/](../docs/backoffice-mock/) was never built.
 - **Fourteen entries need 964 px** and run off a laptop's screen. People and Accounts draw the
   same list.
 - **It asks for typing.** Seven of the 23 boxes in the reviews want a date or one of a few words.
   Slowing sign-ups, the act most likely on a busy day, takes an instant in UTC written by hand.
-- **No test opens a page in a browser**, so none of this could have been caught.
 
 Worth keeping: the title that is a sentence, a review before every act, empty states that say what
 fills them, the "Back office" mark on every page, and an accessible base (axe finds almost
@@ -104,10 +95,9 @@ RUNNING IT                            GROWING IT
   Up 99.7% · errors 0.04% · 412 ms      The plan: step 4 of 11
 ```
 
-**Running it** is the first of these that is true: a check did not answer, and which; errors over
-2% or p95 over 5 s (the alerts' own lines, `terraform/alerts.tf:105` and `:167`), a release that did
-not start, or an outage customers are being told of, in figures; something of the operator's is
-overdue, then due; "The product is running fine." **Growing it**: something went out in the last 48
+**Running it** is the sentence Today opens on already ([docs/backoffice.md](../docs/backoffice.md)
+§ *The pages*, Today), with only the operator's own rows counted as due and "The product is running
+fine." at its end. **Growing it** is the first of these that is true: something went out in the last 48
 hours, and what followed; a step waits for the owner; nothing waits, and what Claude is on.
 
 Only four kinds of queue row are the operator's to act on: a failed job, an open erasure request,
@@ -273,7 +263,7 @@ changed there when its step ships:
 
 | Under | Says today | Becomes |
 |---|---|---|
-| *Today* | Its sentence is read off the queue | Health, deploys and the status page are read first. A launch makes "is it up?" and "did anyone come?" the first two questions |
+| *Today* | One sentence, about running the product | Two, side by side. A launch makes "is it up?" and "did anyone come?" the first two questions |
 | *Work queue* | It has a page | Its rows stand on Today. A second page only makes the counts disagree |
 | *Work queue* | The badge counts every row the queue lists | It counts only the kinds that are the operator's to act on, so a row nobody can act on no longer keeps it lit |
 | *Work queue* | "Nothing is stored" about a row | Holds for the platform's rows. A plan's step is a task, so it has a state |
@@ -283,8 +273,8 @@ changed there when its step ships:
 ## What must not happen
 
 - **The center must not become the reason marketing waits**, nor eat the time.
-- "Fine", "clear" or "nothing needs you" is printed only when every read behind the sentence
-  answered in the last two minutes.
+- "Fine", "clear" or "nothing needs you" printed on a guess. The rule for it is built, and holds for
+  both halves ([docs/backoffice.md](../docs/backoffice.md) § *The pages*, Today).
 - No address and nothing typed goes into a URL; Cloud Run keeps every URL for 30 days.
 - No third value in `OperatorIdentity.role` without a gate in front of every read, and a test that
   asks each route as that role.
@@ -304,56 +294,11 @@ changed there when its step ships:
 
 ## Work
 
-In order. Each step ships on its own.
+In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
+sentences that were not true, shipped on 2026-12-22.
 
-- [ ] **1. A test that opens every page in a browser** (M). Playwright in `backoffice/e2e`.
-  `page.route("**/api/operator/**")` answers from fixtures typed with `client/shared/api/schema.ts`,
-  so CI needs no API and no database. Vite serves the pages (`webServer`, as in
-  `ui/playwright.config.ts`; `browser-extension/` serves none), and `tsconfig.json` and `biome.json`
-  take in `e2e/`, or nobody checks the fixtures' types. Every page at 360 and 1,440 px, on a quiet
-  day, a busy one with a job waiting, and an outage; it fails on sideways scrolling, anything but one
-  `h1`, a console error (but for a read the day answers with a failure) or an axe violation. What it
-  finds is mended in the same change:
-  - `Pair` (`shared/ui/index.tsx:59`) lacks `grid-cols-[minmax(0,1fr)]` and pushes two of Today's
-    panels off a 360 px phone. At 390 px the page still fits, so that width would not show it.
-  - The same in `pages/Review.tsx:359`: the review that cancels a job is 432 px wide on a 390 px
-    phone.
-  - Tables that scroll and cannot be reached by keyboard (`shared/ui/index.tsx:139`), and the empty
-    heading over the buttons on Jobs, Releases, Compliance, an account and the lookup's matches
-    (`pages/Accounts.tsx:113`), which show only after a lookup.
-
-  *Done when* it is a green job in `backoffice.yml`, and red with the fault in `Pair` put back.
-- [ ] **2. The sentences that are not true, and the headers** (S, after 1).
-  - `pages/Today.tsx:48` reads health, the deploy state and the public status before the queue.
-  - `shared/lib/usage.ts:107` and `:78`: "164 people have an account. 75 logged time last week." and
-    "3,692 hours in the last 30 days, by 111 people." The first takes `HoursBucket.accounts`, served
-    and never shown, from `/hours?unit=week&periods=2`. The second needs `last_30d_hours` in
-    `HoursReport`: `infrastructure/operator_usage.py:186` works it out and drops it. People leaves out
-    sign-ups nobody finished, by the rule `_completed_between` in `operator_reads.py` uses.
-    `usage.test.ts` and `test_operator_usage.py` pin the old words and counts; the accounts the latter
-    plants have no way in and would be left out.
-  - `pages/Review.tsx`: a dash for the time when the preview has not answered (`:511`), the changes
-    above the button on a narrow screen (`:359`), and no "hard to take back" on a suspension.
-  - `api/src/operator_server.py` sends the response headers the web app sends (`ui/firebase.json`),
-    `X-Content-Type-Options: nosniff` and this content policy, under which every page opened on
-    2026-12-22: `default-src 'none'; script-src 'self' 'sha256-…'; style-src 'self'
-    https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self';
-    base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. The hash is that of the page's one inline
-    script, worked out from the built `index.html` at start, so that an edit to it cannot break the page.
-    Google's two hosts go with shop-window.md step 8. One middleware sends all of it, registered last so
-    that it wraps refusals too.
-  - `coach/pricing.py`: a cached read costs 5% of the input price on the newest Opus and Sonnet in the
-    table (`:40`, `:44`) and 2.5% on the Fable (`:39`), not 10%, and four newer models are missing. One of
-    those costs five times as much for long prompts; the table holds one price, so it takes the higher.
-    Source: platform.claude.com/docs/en/about-claude/pricing, read 2026-12-22.
-    `test_cache_rates_follow_the_standard_multipliers` (`src/beats/test_coach.py:344`) pins 10% for every
-    model and changes with it. Until then Capacity reads the coach's cost too high, and accounts reach
-    their monthly limit early.
-
-  *Done when* the outage day opens on the failing figure, and `curl -si localhost:7998/api/operator/me`
-  shows the headers, on a refused write too (on the live address Google's sign-in answers first).
-- [ ] **3. Plan opens** (M, after 1 and the owner's yes to the bucket). The owner approves a drawing
-  first. `TestIAPVerifier` moves out of `api/src/test_operator.py` (1,033 lines) before the new route
+- [ ] **3. Plan opens** (M, after the owner's yes to the bucket). The owner approves a drawing
+  first. `TestIAPVerifier` moves out of `api/src/test_operator.py` (1,036 lines) before the new route
   joins the wall there. Then four commits:
   - `terraform/plans.tf` (bucket, versioning, lifecycle, `objectViewer` for the operator) with the one
     `env` block for `OPERATOR_PLANS_BUCKET` in `terraform/operator.tf`, where the service is, and
@@ -382,11 +327,11 @@ In order. Each step ships on its own.
   given to an older wording of the step counts no more. `later` is the one key with a meaning of its
   own, *Not this week*: it counts until the week is over, and then the step waits again. Every other
   answer takes the step off the owner's list and leaves it to Claude. The step and the answer's key go
-  in the audit, never text. `pages/Review.test.ts:451` fails for a command without an entry in
+  in the audit, never text. `pages/Review.test.ts:478` fails for a command without an entry in
   `shared/commands.ts`; this one acts where it stands, so the test names it as its exception. Its own
   tests go in a new file: `test_operator_commands.py` has 21 lines left under its ceiling. *Done when*
   an answer pressed on a phone is in the next `plan.py pull`.
-- [ ] **5. Ready for many people at once** (M, after 1). `CommandField.kind` (`shared/commands.ts:23`)
+- [ ] **5. Ready for many people at once** (M). `CommandField.kind` (`shared/commands.ts:23`)
   gains `until`, `choice` and `day`: four buttons for an end (1 hour, 4 hours, tomorrow at 09:00 by the
   device's clock, 7 days) and ready reasons, with 4 hours and the first reason already chosen, sending the
   same JSON as today. Sign-ups say *Slow or pause* (`pages/Access.tsx:117`) and offer 20, 50 and 100 an
@@ -406,15 +351,16 @@ In order. Each step ships on its own.
   share what the sender allows. *Done when* sign-ups are slowed from a phone in three presses (*Slow or
   pause*, a number, the act), with nothing typed.
 - [ ] **6. Results** (M, after its sentence in PRIVACY.md is live). `GET /api/operator/growth?since=` in
-  a new `infrastructure/operator_cohorts.py`: `operator_reads.py` has 16 lines left under its ceiling,
+  a new `infrastructure/operator_cohorts.py`: `operator_reads.py` has 21 lines left under its ceiling,
   and `operator/growth.py` already means the database's pace. One aggregation from `users`: `$convert`
-  on `created_at` first, which is text on newer rows and a date on older ones (`operator_usage.py:103`),
+  on `created_at` first, which is text on newer rows and a date on older ones (`operator_usage.py:129`),
   then `$lookup` into `timeLogs` by the id as text, over the index `(user_id, start, _id)`, with
   `entered_by` empty. No collection and no nightly roll-up. Sign-ups nobody finished are left out, by
-  the rule step 2 gives People. The members of organisations are left out (`org_members`, former ones
-  too), and the owner's own accounts by id: `OPERATOR_OWN_ACCOUNTS`, from a Terraform variable whose
-  value is in the `beats-terraform-tfvars` secret, never here. `pages/Results.tsx` takes over `/hours`,
-  with one chart that has a scale in place of `DayBars` (`shared/ui/index.tsx:283`), and a *Copy for
+  the rule People counts by (`finished`, `operator_usage.py`). So are the members of organisations
+  (`org_members`, former ones too), and the owner's own accounts by id: `OPERATOR_OWN_ACCOUNTS`, from a
+  Terraform variable whose value is in the `beats-terraform-tfvars` secret, never here.
+  `pages/Results.tsx` takes over `/hours`,
+  with one chart that has a scale in place of `DayBars` (`shared/ui/index.tsx:342`), and a *Copy for
   Claude* button that puts the week's counts on the clipboard as plain text, no group under five. The
   four counts under the table are drawn here too, and one with no rows yet is left out.
 
@@ -443,13 +389,13 @@ In order. Each step ships on its own.
   to type. Organisations gains its columns, with the organisation reads carved out of
   `operator_reads.py`. *Limits and abuse* keeps `/trust` and gains the two switch panels of
   `pages/Access.tsx`; what is left of that page becomes *Who can get in* and keeps `/access`, and the
-  links to the switches move along (`shared/lib/queue.ts:120`, `:128` and `:139`, `pages/Today.tsx:295`,
-  `shared/commands.ts:113`). The menu, the phone and ⌘K read one list, where today two are kept by hand
-  (`app/App.tsx:70`, `shared/lib/palette.ts:38`). *Done when* nine entries fit 1,280 by 800 and every old
+  links to the switches move along (`shared/lib/queue.ts:133`, `:141` and `:152`, `pages/Today.tsx:352`,
+  `shared/commands.ts:126`). The menu, the phone and ⌘K read one list, where today two are kept by hand
+  (`app/App.tsx:64`, `shared/lib/palette.ts:38`). *Done when* nine entries fit 1,280 by 800 and every old
   address lands.
 - [ ] **9. The phone** (M, after 8, and only if the owner opens it there; Plan and the sign-up review
   work on one before this). A Menu button in place of the strip, tables as cards under 640 px in the one
-  shared `Table` (`shared/ui/index.tsx:127`), a title and a skip link per page. *Done when* every act can
+  shared `Table` (`shared/ui/index.tsx:170`), a title and a skip link per page. *Done when* every act can
   be reached at 360 px without sliding a table.
 
 ### Later, each on its own sign
@@ -472,8 +418,9 @@ In order. Each step ships on its own.
 - Privacy and compliance opens with the purge; the erasure requests, which have a legal month, come
   first, as the mock has them (`pages/Compliance.tsx`).
 - `pages/Audit.tsx:115` shows `u_…` as the example id; real ids are 24 hex characters.
+- Limits saved with every box empty (`account.set_limits`) set none, and the account's page then says
+  "Limits overridden: Yes". Refused, or taken for clearing them.
 - An unknown path draws an empty page. This matters once addresses move.
-- After an act, the focus falls to the document's body and nothing is announced.
 - A coach budget of 0 for one account removes its limit instead of stopping Pete
   (`coach/usage.py`, `enforce_budget`); the form does not say so.
 - Capacity names a day years ahead to the day ("28 January 2032"); "in about five years" is enough.

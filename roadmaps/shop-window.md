@@ -1,6 +1,6 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no form and no stranger before steps 1 to 7, and no post before
+**Blocks:** [marketing.md](marketing.md): no form and no stranger before steps 3 to 7, and no post before
 the imprint of step 9, steps 10 and 11, and step 5 of [backoffice.md](backoffice.md) as well. A store
 listing may go out after step 3, and people the owner knows may be asked earlier. **Blocked by:** the
 owner's yes to a release (steps 3 and 6), to who pays from the sixth seat (step 4), to the home page's first
@@ -12,7 +12,7 @@ so most of what was found had been wrong for weeks with every test green.
 
 | Who | Steps to a first hour | Where they give up |
 |---|---|---|
-| A developer | 10 to 12 to a running timer, about a dozen more for the daemon | At `beatsd pair`: the published daemon talks to `localhost`, and neither the app nor the README says where to get it (`daemon/README.md` does) |
+| A developer | 10 to 12 to a running timer, about a dozen more for the daemon | At `beatsd pair`: the published daemon talks to `localhost` until a file names another server, and the app doesn't say where to get it |
 | Somebody who runs their own | 12, two images built from source | At the build; or at sign-in from a second device, since passkeys need https and nothing says so |
 | An employee who wants to know their overtime | 10, one of them a form with 15 inputs | On the home page, where overtime, contracts, holidays and vacation are never mentioned |
 | A small employer | About 20, across two people | At the price: nothing on the page shows what an employer sees |
@@ -51,23 +51,9 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 
 ## Work
 
-In order. Steps 1 and 2 wait for nobody.
+In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
+on 2026-12-22.
 
-- [ ] **1. What the daemon sent, shown and deleted** (S). `DELETE /api/signals/all`
-  (`api/src/beats/api/routers/signals.py:673`) takes the hourly summaries, the flow windows (drift events
-  are among them) and the waiting suggestions, and answers how many of each went, which Settings then says
-  (`DaemonPrivacySection.tsx:56`). It takes a signed-in person's session, not a device's token
-  (`DEVICE_ALLOWED_PREFIXES`, `api/src/server.py:151`). The lines above the button (`:93`) and
-  `integrations/vscode-beats/README.md` say what PRIVACY.md says the daemon sends, and that the folder
-  names and languages sessions took from the readings as tags (`derive_flow_tags`) stay on them. *Done
-  when* a test over HTTP sends a flow window, a drift event, an hourly summary and a suggestion, deletes,
-  and gets nothing from the `GET /api/signals` routes, while another account's are still there. The export
-  is no test of it: signals are in neither export (DATA.md).
-- [ ] **2. The README shows and says what is true** (S). Its picture is taken again from the web app, with
-  the account `api/scripts/e2e_session.py` makes, and the old file goes in the same commit (`README.md:21`).
-  The daemon's offer of a timer goes until step 12 (`:26`, which also says twenty minutes for eight, and
-  `:49`); the Mac and phone apps cannot be downloaded and the editor extension pairs with nothing (`:33`).
-  `daemon/README.md:82` promises a settings file that nothing writes. The repository's description likewise.
 - [ ] **3. `beatsd` reaches lifepete.com: v0.10.0** (S, the owner's word for the release).
   `daemon/internal/config/config.go:60` and `:63` default to https://api.lifepete.com and
   https://lifepete.com. `beatsd pair <code> --server <url>` writes both addresses into
@@ -84,7 +70,7 @@ In order. Steps 1 and 2 wait for nobody.
     sends or opens anything, not only `beatsd run`: each asks to pair again and names `--server`. `status`,
     `doctor`, `recent`, `top`, `stats`, `start`, `stop` and `note` use the same token, and `open` puts a
     folder's path into the address. One check before the dispatch in `cmd/beatsd/main.go` covers them all.
-  - A file that names only `[api]`, the one address `daemon/README.md` shows, takes its web address from it
+  - A file that names only `[api]`, as `daemon/README.md` had it until 2026-12-22, takes its web address from it
     (lifepete.com only for api.lifepete.com).
   - The editor extension asks the daemon's `/health` for the web address when *Open Insights* is pressed, and
     takes `beats.webUrl` only where somebody set it (`integrations/vscode-beats/package.json:66`,
@@ -178,7 +164,8 @@ In order. Steps 1 and 2 wait for nobody.
     copy of the app (`ui/vite.config.ts:103`).
   - `ui/index.html:27` to `:49` in the same change: title, description and the preview texts, which are all
     that search engines and shared links show, and an `og:image` from `docs/images/social-preview.html` with
-    the new sentence.
+    the new sentence. The repository's description on GitHub, which still promises the Mac and phone apps,
+    takes it too.
   - The stars and the commit list go, and with them the calls to GitHub and their sentences in PRIVACY.md and
     [legal/dpia-template.md](legal/dpia-template.md).
 
@@ -226,9 +213,10 @@ In order. Steps 1 and 2 wait for nobody.
 - [ ] **12. What strangers hit** (M, a reserve). First candidate: the daemon's timer offer. With no timer
   running a minute on Linux scores 0.60 at most and the offer needs 0.70
   (`daemon/internal/autotimer/suggest.go`), so it never comes; on a Mac it needs eight minutes in a row in
-  one app. `collector/loop.go:73` and `:91` pass the running project; a part nobody measured carries no
-  weight; eight of the last ten minutes, not eight in a row; `signals.py:524` falls back to the project
-  tracked last; a Start button on the web. Insights then says from which day scores read higher.
+  one app. `collector/loop.go:73` and `:91` pass the running project, and Settings → Daemon then names it among
+  what is sent, as PRIVACY.md does already; a part nobody measured carries no weight; eight of the last ten
+  minutes, not eight in a row; `signals.py:529` falls back to the project tracked last; a Start button on the
+  web. Insights then says from which day scores read higher.
 
 ### The owner's, in two consoles
 

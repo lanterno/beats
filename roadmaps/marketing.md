@@ -1,6 +1,6 @@
 # Marketing and selling LifePete
 
-**Blocks:** nothing in the code. **Blocked by:** [shop-window.md](shop-window.md), steps 1 to 7, for any form
+**Blocks:** nothing in the code. **Blocked by:** [shop-window.md](shop-window.md), steps 3 to 7, for any form
 and any stranger (a store listing needs step 3 alone, and people the owner knows may be asked earlier); the
 imprint of its step 9, its steps 10 and 11 and step 5 of [backoffice.md](backoffice.md) for a post; the name,
 for whatever can never be renamed; counsel's review (#352) and payments (#345) for organisations the owner
@@ -134,7 +134,7 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
 
 ## Work
 
-- [ ] Steps 1 to 7 of [shop-window.md](shop-window.md), then the imprint of step 9, then 10 and 11.
+- [ ] Steps 3 to 7 of [shop-window.md](shop-window.md), then the imprint of step 9, then 10 and 11.
 - [ ] The words, approved once: the sentence, a paragraph, the price, and answers with their proof to the
   questions people will ask (how AI is used, who runs it, where the data is, whether there are backups, what an
   employer sees). They live in the plan and feed every page and form.

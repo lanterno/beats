@@ -12,6 +12,7 @@ built, and why.
 | [server-push.md](server-push.md) | APNs and FCM (#298): the channel #351 waits on, and the Cloud Run shape that decides its architecture |
 | [subscriptions.md](subscriptions.md) | Collecting the per-seat price (#345). What to charge is decided in [docs/pricing.md](../docs/pricing.md); this is the machinery |
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
+| [hourly-summaries.md](hourly-summaries.md) | The daemon's hourly summaries, which nothing sends: *Where your attention went* in the companion counted from the readings instead, and then their endpoints removed |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
 | [backoffice.md](backoffice.md) | The back office, second version: *Today* for both halves, who stays, nine entries instead of fourteen, and the marketing and sales center in it, where Claude writes the plans and the owner answers with a press |
 | [shop-window.md](shop-window.md) | What a stranger meets on the way in, and what has to work before anybody is invited: the daemon, running your own, the first screen, the home page |
