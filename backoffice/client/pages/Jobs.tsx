@@ -26,6 +26,7 @@ import {
 	Page,
 	Panel,
 	Table,
+	unseen,
 } from "@/shared/ui";
 
 type Row = Record<string, unknown>;
@@ -139,7 +140,15 @@ export function Jobs() {
 					})}
 				</div>
 				<Table
-					head={[day("Queued"), "Command", "Subject", day("Runs after"), "State", "Tries", ""]}
+					head={[
+						day("Queued"),
+						"Command",
+						"Subject",
+						day("Runs after"),
+						"State",
+						"Tries",
+						unseen("Cancel it"),
+					]}
 					rows={rows.map((r) => [
 						minuteOf(r.queued_at),
 						text(r.command),

@@ -72,7 +72,7 @@ export function Palette() {
 				className="inline-flex h-8 items-center gap-2 rounded-full bg-wash px-3 text-[13px] hover:bg-wash-strong"
 			>
 				Go to, or find an account
-				<kbd className="font-heading text-ink-muted">⌘K</kbd>
+				<kbd className="font-heading">⌘K</kbd>
 			</button>
 			<dialog
 				ref={dialog}
@@ -160,8 +160,8 @@ function AddressResult({
 		<>
 			<ul>
 				{matches.map((m) => (
-					<li key={m.id} className="flex items-center gap-3 px-3 py-2 text-[14px]">
-						<span className="min-w-0 flex-1 break-all">
+					<li key={m.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-[14px]">
+						<span className="min-w-[13rem] flex-1 break-all">
 							{m.email} <Id>{m.id}</Id>
 						</span>
 						<Standing of={m} />

@@ -5,7 +5,7 @@
  * to scan.
  */
 
-import { type InputHTMLAttributes, type ReactNode, useState } from "react";
+import { type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { plainMessage } from "@/shared/lib/errors";
 import { dayOf } from "@/shared/lib/format";
@@ -54,9 +54,11 @@ export function Page({
 	);
 }
 
-/** Two panels side by side, one under the other on a narrow window. */
+/** Two panels side by side, one under the other on a narrow window. A grid
+ * without a column of its own takes its widest table's width there, and the
+ * page slides sideways: hence `grid-cols-1`, here and on every grid. */
 export function Pair({ children }: { children: ReactNode }) {
-	return <div className="grid gap-[18px] md:grid-cols-2">{children}</div>;
+	return <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2">{children}</div>;
 }
 
 export function Panel({
@@ -108,12 +110,15 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 
 type ColumnKind = "text" | "figure" | "day";
-export type Column = string | { label: string; kind: ColumnKind };
+export type Column = string | { label: string; kind: ColumnKind; unseen?: true };
 
 /** A column of amounts: right-aligned, so the digits line up. */
 export const figure = (label: string): Column => ({ label, kind: "figure" });
 /** A column of dates or times. */
 export const day = (label: string): Column => ({ label, kind: "day" });
+/** A column of links and buttons, which say themselves what they are: its
+ * heading is read out and not drawn. */
+export const unseen = (label: string): Column => ({ label, kind: "text", unseen: true });
 
 const COLUMN: Record<ColumnKind, string> = {
 	text: "",
@@ -123,6 +128,44 @@ const COLUMN: Record<ColumnKind, string> = {
 
 const kindOf = (column: Column): ColumnKind => (typeof column === "string" ? "text" : column.kind);
 const labelOf = (column: Column): string => (typeof column === "string" ? column : column.label);
+
+/**
+ * A box that scrolls what does not fit in it, by the keyboard too: while it
+ * holds more than it shows it can be focused, and says what it is. One that
+ * holds everything is no stop on the way through the page. It is the frame of
+ * what is placed inside it, so a heading that is only read out cannot widen
+ * the page from beyond the box's edge.
+ */
+export function Scroller({
+	label,
+	className,
+	children,
+}: {
+	label: string;
+	className: string;
+	children: ReactNode;
+}) {
+	const box = useRef<HTMLDivElement>(null);
+	const [scrolls, setScrolls] = useState(false);
+	useEffect(() => {
+		const el = box.current;
+		if (!el) return;
+		const measure = () =>
+			setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+		// Called once for each as it starts to watch: the box, and what is in it,
+		// which grows as rows arrive.
+		const watch = new ResizeObserver(measure);
+		watch.observe(el);
+		if (el.firstElementChild) watch.observe(el.firstElementChild);
+		return () => watch.disconnect();
+	}, []);
+	const reached = scrolls ? { tabIndex: 0, role: "group", "aria-label": label } : {};
+	return (
+		<div ref={box} className={`relative ${className}`} {...reached}>
+			{children}
+		</div>
+	);
+}
 
 export function Table({
 	head,
@@ -136,7 +179,10 @@ export function Table({
 }) {
 	if (rows.length === 0) return <>{empty}</>;
 	return (
-		<div className="overflow-x-auto pb-3">
+		<Scroller
+			label={`Table that scrolls: ${head.map(labelOf).join(", ")}`}
+			className="overflow-x-auto pb-3"
+		>
 			<table className="w-full text-[14px]">
 				<thead>
 					<tr className="text-left text-[13px] text-ink-muted">
@@ -146,7 +192,11 @@ export function Table({
 								scope="col"
 								className={`px-2.5 py-1.5 font-medium first:pl-6 last:pr-6 ${kindOf(column) === "figure" ? "text-right" : ""}`}
 							>
-								{labelOf(column)}
+								{typeof column !== "string" && column.unseen ? (
+									<span className="sr-only">{column.label}</span>
+								) : (
+									labelOf(column)
+								)}
 							</th>
 						))}
 					</tr>
@@ -168,7 +218,7 @@ export function Table({
 					))}
 				</tbody>
 			</table>
-		</div>
+		</Scroller>
 	);
 }
 
@@ -194,12 +244,15 @@ export function Id({ children }: { children: ReactNode }) {
 	return <code className="text-[13px]">{children}</code>;
 }
 
+/** Each tint is mixed with the panel's own colour and lets nothing through: a
+ * chip also stands on the sky and on a picked row, where its words would not
+ * be read against a tint alone. */
 const CHIP = {
 	quiet: "bg-wash text-ink",
-	good: "bg-leaf/15 text-leaf-ink",
-	owed: "bg-persimmon/15 text-persimmon-ink",
+	good: "bg-[color-mix(in_srgb,var(--leaf)_15%,var(--panel-solid))] text-leaf-ink",
+	owed: "bg-[color-mix(in_srgb,var(--persimmon)_15%,var(--panel-solid))] text-persimmon-ink",
 	/** Watched, or on its way out: not yours to act on, not settled either. */
-	warn: "bg-sun/20 text-sun-ink",
+	warn: "bg-[color-mix(in_srgb,var(--sun)_20%,var(--panel-solid))] text-sun-ink",
 } as const;
 
 export function Chip({
@@ -339,7 +392,7 @@ export function DayBars({
 					<summary className="link flex h-10 w-fit cursor-pointer items-center">
 						See every {each}
 					</summary>
-					<div className="-mx-6 mt-1 max-h-72 overflow-y-auto">
+					<Scroller label={`Every ${each}`} className="-mx-6 mt-1 max-h-72 overflow-y-auto">
 						<Table
 							head={[
 								day(each === "day" ? "Day" : `${each[0].toUpperCase()}${each.slice(1)} from`),
@@ -348,7 +401,7 @@ export function DayBars({
 							rows={dated.map((d) => [d.day, show(d.value)])}
 							empty={null}
 						/>
-					</div>
+					</Scroller>
 				</details>
 			) : null}
 		</figure>
@@ -360,30 +413,47 @@ export function Loading() {
 }
 
 /**
- * A failure, and what to do about it. `bare` is for one inside a panel that
- * is already on the page.
+ * A failure, and what to do about it: the whole page when its one read
+ * failed, or, `bare`, inside a panel of a page that has the rest.
  */
 export function Failed({
 	error,
 	onRetry,
+	retrying = false,
 	bare = false,
 }: {
 	error: unknown;
 	onRetry?: () => void;
+	/** It is being tried again at this moment. */
+	retrying?: boolean;
 	bare?: boolean;
 }) {
-	const body = (
+	const retry = onRetry ? (
+		<button
+			type="button"
+			disabled={retrying}
+			onClick={onRetry}
+			className={buttonClass("secondary")}
+		>
+			{retrying ? "Trying again…" : "Try again"}
+		</button>
+	) : null;
+	if (!bare) {
+		return (
+			<div role="alert">
+				<Page title="This could not be read." lead={plainMessage(error)}>
+					{retry ? <div>{retry}</div> : null}
+				</Page>
+			</div>
+		);
+	}
+	return (
 		<div role="alert" className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
 			<div className="min-w-0 flex-1">
 				<p className="text-[15px] font-bold">That didn't work.</p>
 				<p className="text-[14px] text-ink-muted">{plainMessage(error)}</p>
 			</div>
-			{onRetry ? (
-				<button type="button" onClick={onRetry} className={buttonClass("secondary")}>
-					Try again
-				</button>
-			) : null}
+			{retry}
 		</div>
 	);
-	return bare ? body : <Panel>{body}</Panel>;
 }

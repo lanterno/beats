@@ -35,7 +35,7 @@ export function People() {
 			title={peopleHeadline(data.total, data.seen_last_30d)}
 			lead="Every account, when it was made, when it was last here and how much it holds. What is inside a project or a session is the person's and is not on this page."
 		>
-			<section className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
+			<section className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
 				<Tile label="Accounts" value={whole(data.total)} />
 				<Tile label="New in the last 30 days" value={whole(data.created_last_30d)} />
 				<Tile label="Here in the last 7 days" value={whole(data.seen_last_7d)} />

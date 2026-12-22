@@ -33,7 +33,9 @@ import {
 	Pair,
 	Panel,
 	Prose,
+	Scroller,
 	Table,
+	unseen,
 } from "@/shared/ui";
 
 /** Where a request stands, in words: the status, and the days it has waited
@@ -61,7 +63,7 @@ function ErasureRequests() {
 	return (
 		<>
 			<Table
-				head={["Reference", "Received", "Deadline", "Account", "State", ""]}
+				head={["Reference", "Received", "Deadline", "Account", "State", unseen("Close it")]}
 				rows={open.map((r) => [
 					r.reference,
 					dayOf(r.received_on),
@@ -142,7 +144,7 @@ export function Compliance() {
 				title="What this back office may see"
 				note="The line between running the service and reading someone's life. It is held by construction and by a test that plants a sentinel in every right-hand thing and greps every page for it."
 			>
-				<div className="overflow-x-auto pb-3">
+				<Scroller label="What it sees, and what it never sees" className="overflow-x-auto pb-3">
 					<table className="w-full text-[14px]">
 						<thead>
 							<tr className="text-left text-[13px]">
@@ -163,7 +165,7 @@ export function Compliance() {
 							))}
 						</tbody>
 					</table>
-				</div>
+				</Scroller>
 			</Panel>
 			<Panel
 				title="Erasure requests"

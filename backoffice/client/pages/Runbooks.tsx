@@ -7,7 +7,9 @@
 
 import { Link, useParams } from "react-router";
 import { isStale, RUNBOOKS, runbook, STALE_AFTER_MONTHS } from "@/shared/runbooks";
-import { Chip, Empty, Page, Panel, Prose } from "@/shared/ui";
+import { Chip, Empty, Page, Panel } from "@/shared/ui";
+
+const ALL = { to: "/runbooks", label: "Every runbook" };
 
 function Reviewed({ on }: { on: string }) {
 	return isStale(on, new Date()) ? (
@@ -47,17 +49,15 @@ export function RunbookPage() {
 	const r = runbook(id);
 	if (!r) {
 		return (
-			<Panel>
-				<Empty title="No runbook by that name.">
-					<Link to="/runbooks" className="link">
-						See them all
-					</Link>
-				</Empty>
-			</Panel>
+			<Page title="No runbook by that name" back={ALL}>
+				<Panel>
+					<Empty title="It may have been renamed.">Pick one from the list.</Empty>
+				</Panel>
+			</Page>
 		);
 	}
 	return (
-		<Page title={r.title} lead={r.about} aside={<Reviewed on={r.reviewed_on} />}>
+		<Page title={r.title} lead={r.about} back={ALL} aside={<Reviewed on={r.reviewed_on} />}>
 			<Panel raised title="What to do">
 				<ol className="list-decimal px-6 pb-5 pl-11 text-[15px] leading-relaxed">
 					{r.steps.map((step) => (
@@ -67,11 +67,6 @@ export function RunbookPage() {
 					))}
 				</ol>
 			</Panel>
-			<Prose>
-				<Link to="/runbooks" className="link">
-					Every runbook
-				</Link>
-			</Prose>
 		</Page>
 	);
 }

@@ -31,6 +31,7 @@ import {
 	Panel,
 	Prose,
 	Table,
+	unseen,
 } from "@/shared/ui";
 
 /** The build to re-run, and where: Cloud Build's page for it has the re-run. */
@@ -152,7 +153,7 @@ export function Releases() {
 				note="Newest first. The live one is the commit the API's serving revision runs, so a revision that failed to start leaves the one before it live. One the deploy freeze held back is red in Cloud Build and was never deployed."
 			>
 				<Table
-					head={[day("Started"), "Commit", "What", "Build", ""]}
+					head={[day("Started"), "Commit", "What", "Build", unseen("More")]}
 					rows={r.builds.map((b) => [
 						minuteOf(b.created_at),
 						sha(b.sha),
@@ -190,13 +191,15 @@ export function Releases() {
 					]}
 				/>
 			</Panel>
-			<Prose>
-				A bad release is reverted on main, and the revert deploys like any other commit.{" "}
-				<Link to="/runbooks/bad-release" className="link">
-					The runbook
-				</Link>
-				.
-			</Prose>
+			<Panel title="A bad release">
+				<Prose>
+					It is reverted on main, and the revert deploys like any other commit.{" "}
+					<Link to="/runbooks/bad-release" className="link">
+						The runbook
+					</Link>
+					.
+				</Prose>
+			</Panel>
 		</Page>
 	);
 }

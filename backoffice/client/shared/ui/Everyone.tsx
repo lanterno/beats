@@ -77,7 +77,11 @@ export function Everyone({ raised = false }: { raised?: boolean }) {
 							"State",
 						]}
 						rows={sortRows(data.rows, sort).map((r) => [
-							<Link key={r.id} to={`/accounts/${r.id}`} className="link break-all">
+							<Link
+								key={r.id}
+								to={`/accounts/${r.id}`}
+								className="link inline-block min-w-[13rem] break-all"
+							>
 								{r.email}
 							</Link>,
 							dayOf(r.created_at),

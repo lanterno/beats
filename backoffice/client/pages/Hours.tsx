@@ -88,7 +88,7 @@ export function Hours() {
 			title={hoursHeadline(data.total_hours, data.accounts_last_30d)}
 			lead="What the product has tracked, across everyone, in UTC. A session counts on the day it started, once it has ended; a running timer is in no figure here."
 		>
-			<section className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
+			<section className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
 				<Tile label="Hours logged, all told" value={hoursOf(data.total_hours)} />
 				<Tile label="This month" value={hoursOf(data.this_month_hours)} note="UTC, to now" />
 				<Tile label="Sessions, all told" value={whole(data.total_sessions)} />

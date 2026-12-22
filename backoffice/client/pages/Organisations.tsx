@@ -252,7 +252,7 @@ export function Organisation() {
 			back={{ to: "/organisations", label: "All organisations" }}
 			lead={leadOf(s, deletion)}
 		>
-			<div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
+			<div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
 				<div className="flex min-w-0 flex-col gap-[18px]">
 					{ownerless ? (
 						<Panel

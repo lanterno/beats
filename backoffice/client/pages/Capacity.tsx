@@ -39,6 +39,7 @@ import {
 	Page,
 	Panel,
 	Prose,
+	Scroller,
 	Table,
 } from "@/shared/ui";
 
@@ -364,13 +365,13 @@ function SizePanel({ report }: { report: CapacityReport }) {
 					<summary className="link flex h-10 w-fit cursor-pointer items-center">
 						See every day
 					</summary>
-					<div className="-mx-6 mt-1 max-h-72 overflow-y-auto">
+					<Scroller label="Every day" className="-mx-6 mt-1 max-h-72 overflow-y-auto">
 						<Table
 							head={[day("Day"), figure("Size")]}
 							rows={[...sizes].reverse().map((s) => [s.day, formatBytes(s.storage_bytes)])}
 							empty={null}
 						/>
-					</div>
+					</Scroller>
 				</details>
 			</figure>
 		</Panel>
@@ -441,9 +442,11 @@ function CoachBars({ report, days, now }: { report: CapacityReport; days: number
 				))}
 				{shown && hovered !== null ? (
 					<div
-						className="pointer-events-none absolute -top-2 -translate-x-1/2 rounded-full bg-ink px-2.5 py-0.5 text-[12px] whitespace-nowrap text-panel-solid"
+						// As wide as two families take, and never past the chart: a phone's page
+						// would slide sideways as a bar is tapped.
+						className="pointer-events-none absolute -top-2 w-max max-w-[17rem] -translate-x-1/2 rounded-[14px] bg-ink px-2.5 py-0.5 text-center text-[12px] text-panel-solid"
 						style={{
-							left: `${Math.min(85, Math.max(15, ((hovered + 0.5) / bars.length) * 100))}%`,
+							left: `clamp(8.5rem, ${((hovered + 0.5) / bars.length) * 100}%, 100% - 8.5rem)`,
 						}}
 					>
 						{shown.day}: {dollars(shown.total)}
@@ -460,7 +463,7 @@ function CoachBars({ report, days, now }: { report: CapacityReport; days: number
 					<summary className="link flex h-10 w-fit cursor-pointer items-center">
 						See every day
 					</summary>
-					<div className="-mx-6 mt-1 max-h-72 overflow-y-auto">
+					<Scroller label="Every day" className="-mx-6 mt-1 max-h-72 overflow-y-auto">
 						<Table
 							head={[day("Day"), ...families.map((f) => figure(f.family)), figure("Total")]}
 							rows={dated.map((d) => [
@@ -470,7 +473,7 @@ function CoachBars({ report, days, now }: { report: CapacityReport; days: number
 							])}
 							empty={null}
 						/>
-					</div>
+					</Scroller>
 				</details>
 			) : null}
 		</figure>
@@ -498,7 +501,7 @@ export function Capacity() {
 		<Page title={title} lead={lead}>
 			<section
 				aria-label="Where things stand"
-				className="grid gap-[18px] sm:grid-cols-2 xl:grid-cols-4"
+				className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4"
 			>
 				<DatabaseTile report={data} stored={stored} />
 				<CoachTile report={data} now={now} />
@@ -529,7 +532,7 @@ export function Capacity() {
 				<Prose>{said}</Prose>
 			</Panel>
 
-			<div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_300px]">
+			<div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_300px]">
 				<Panel title="What takes up the room" note="Largest first.">
 					<Table
 						head={[

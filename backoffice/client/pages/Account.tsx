@@ -33,6 +33,7 @@ import {
 	Panel,
 	Prose,
 	Table,
+	unseen,
 } from "@/shared/ui";
 
 /** How much of the coach bar chart to draw: the month's shape, as the API's
@@ -190,7 +191,7 @@ export function Account() {
 			}
 		>
 			<Marks detail={data} />
-			<div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
+			<div className="grid grid-cols-1 gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
 				<div className="flex min-w-0 flex-col gap-[18px]">
 					<CoachSpend detail={data} id={id} />
 					<div className="grid grid-cols-2 gap-[18px] sm:grid-cols-4">
@@ -201,7 +202,7 @@ export function Account() {
 					</div>
 					<Panel title="Devices" note="Revoking asks the device to pair again.">
 						<Table
-							head={["Device", day("Paired"), day("Last seen"), "State", ""]}
+							head={["Device", day("Paired"), day("Last seen"), "State", unseen("Revoke it")]}
 							rows={(data.devices ?? []).map((d) => [
 								<Id key={d.device_id}>{d.device_id}</Id>,
 								dayOf(d.created_at),
@@ -234,7 +235,7 @@ export function Account() {
 						<Table
 							head={["Address", day("Proved"), day("Taken off")]}
 							rows={data.addresses.map((one) => [
-								<span key="address" className="break-all">
+								<span key="address" className="inline-block min-w-[13rem] break-all">
 									{one.address}
 								</span>,
 								one.proved_at ? dayOf(one.proved_at) : "Only typed",

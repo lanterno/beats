@@ -43,7 +43,7 @@ export function Queue() {
 			title={queueHeadline(rows, now)}
 			lead="Everything here needs you, and each one has a date and a next step. What only needs watching stays on the page it belongs to."
 		>
-			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+			<div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
 				<Panel raised>
 					<div className="flex flex-wrap gap-1 px-6 pt-4 pb-1">
 						{FILTERS.map(({ id, label }) => {

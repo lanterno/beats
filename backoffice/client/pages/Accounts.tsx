@@ -33,6 +33,7 @@ import {
 	Standing,
 	Table,
 	TextField,
+	unseen,
 } from "@/shared/ui";
 import { Everyone } from "@/shared/ui/Everyone";
 
@@ -110,9 +111,16 @@ export function Accounts() {
 				{lookup.data ? (
 					<div className="border-t border-hairline pt-2">
 						<Table
-							head={["Account", "That address", day("Created"), day("Last seen"), "State", ""]}
+							head={[
+								"Account",
+								"That address",
+								day("Created"),
+								day("Last seen"),
+								"State",
+								unseen("Open it"),
+							]}
 							rows={lookup.data.map((m) => [
-								<span key="who" className="break-all">
+								<span key="who" className="inline-block min-w-[13rem] break-all">
 									{m.email}
 								</span>,
 								<Standing key="proved" of={m} />,
