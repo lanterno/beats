@@ -590,6 +590,7 @@ class MongoOperatorReads:
                 "emails",
                 "created_at",
                 "last_seen_on",
+                "sso_provisioned",
                 "suspended_at",
                 "suspended_kind",
                 "suspended_by",
@@ -689,6 +690,9 @@ class MongoOperatorReads:
             addresses=await account_addresses.addresses_of(self._db, doc),
             created_at=_as_datetime(doc.get("created_at")),
             last_seen_on=_as_date(doc.get("last_seen_on")),
+            finished=operator_usage.finished(
+                doc, opens=bool(stored), holds=bool(projects or sessions)
+            ),
             suspended_at=_as_datetime(doc.get("suspended_at")),
             suspended_kind=doc.get("suspended_kind"),
             suspended_by=doc.get("suspended_by"),
@@ -862,19 +866,6 @@ class MongoOperatorReads:
             d = url_domain(doc.get("url", ""))
             domains[d] = domains.get(d, 0) + 1
 
-        # Signups per day, last 90 days. created_at is stored as an ISO
-        # string by the repository and as a BSON date by older rows, so the
-        # bucketing is done here rather than in a pipeline that would choke
-        # on the mixture. users is small at this platform's scale.
-        signups: dict[str, int] = {}
-        cutoff = now - timedelta(days=90)
-        async for doc in self._db.users.find({}, projection=["created_at"]):
-            created = _as_datetime(doc.get("created_at"))
-            if created is None or created < cutoff:
-                continue
-            day = created.date().isoformat()
-            signups[day] = signups.get(day, 0) + 1
-
         return AbuseReport(
             coach_spend_per_account=top_spend,
             flow_windows_per_account_today=await self._top_counts(
@@ -889,7 +880,9 @@ class MongoOperatorReads:
                 key=lambda f: -f.value,
             ),
             devices_per_account=await self._top_counts("device_registrations", {"revoked": False}),
-            signups_per_day=[DayFigure(day=d, value=float(n)) for d, n in sorted(signups.items())],
+            signups_per_day=await operator_usage.signups_per_day(
+                self._db, now - timedelta(days=90)
+            ),
             signup_wave=await self._signup_wave(now),
         )
 

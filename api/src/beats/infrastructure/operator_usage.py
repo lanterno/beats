@@ -8,8 +8,8 @@ accounts per UTC day, week or month across everyone — and the wall test in
 `test_operator.py` reads both pages with a sentinel planted on the right.
 
 A pipeline per request, as everywhere in the control plane: `users` and
-`projects` are small, and `timeLogs` is grouped once per read over an index
-on `start`.
+`projects` are small, and the hours read `timeLogs` whole, for each figure, by
+no index (200,000 sessions take about two seconds, 2026-12-22).
 """
 
 from collections import Counter
@@ -23,6 +23,7 @@ from beats.operator.reads import (
     HOURS_MAX_PERIODS,
     AccountRow,
     AccountsReport,
+    DayFigure,
     HoursBucket,
     HoursReport,
     HoursUnit,
@@ -98,21 +99,45 @@ def _doors(user: dict, has_passkey: bool) -> set[tuple[WayKind, str | None]]:
     return doors
 
 
-async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
-    """Every account, newest first, with its project and session counts.
+def finished(user: dict, *, opens: bool, holds: bool) -> bool:
+    """Whether somebody finished signing up: a way in, any sign that somebody
+    was once signed in, or anything in it. A start used to leave a row before
+    its passkey was made, and those are still there. The rule is the app's own
+    (`was_abandoned`, api/routers/auth.py), which looks at no project or
+    session because it asks about one address and not to count people."""
+    used = user.get("last_seen_on") or user.get("sso_provisioned") or user.get("suspended_at")
+    return bool(opens or user.get("emails") or used or holds)
+
+
+async def has_finished(db: AsyncDatabase, user: dict) -> bool:
+    """`finished`, of one account."""
+    if finished(user, opens=bool(user.get("identities")), holds=False):
+        return True
+    theirs = {"user_id": str(user["_id"])}
+    for collection in (db.credentials, db.projects, db.timeLogs):
+        if await collection.find_one(theirs, projection=["_id"]) is not None:
+            return True
+    return False
+
+
+async def _everyone(
+    db: AsyncDatabase,
+) -> tuple[list[AccountRow], Counter[tuple[WayKind, str | None]]]:
+    """A row for each document in `users`, and how many open through one door
+    alone, by which.
 
     `created_at` is an ISO string on rows the repository wrote and a BSON
-    date on older ones, so the sort and the counts are done here rather
-    than in a pipeline that would choke on the mixture."""
-    now = datetime.now(UTC)
-    today = now.date()
+    date on older ones, so whoever sorts or counts by it does so on these
+    rather than in a pipeline that would choke on the mixture. `users` is
+    small at this platform's scale."""
     projects = await _counts_by_user(db, "projects")
     sessions = await _counts_by_user(db, "timeLogs")
     with_passkey = set(await db.credentials.distinct("user_id"))
     only: Counter[tuple[WayKind, str | None]] = Counter()
     rows: list[AccountRow] = []
-    shown = ["email", "created_at", "last_seen_on", "suspended_at"]
-    cursor = db.users.find({}, projection=[*shown, "identities.provider", "emails.signs_in_since"])
+    shown = ["email", "created_at", "last_seen_on", "suspended_at", "sso_provisioned"]
+    addresses = ["emails.proved_at", "emails.signs_in_since"]
+    cursor = db.users.find({}, projection=[*shown, "identities.provider", *addresses])
     async for doc in cursor:
         uid = str(doc["_id"])
         doors = _doors(doc, uid in with_passkey)
@@ -127,20 +152,43 @@ async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
                 suspended=doc.get("suspended_at") is not None,
                 projects=projects.get(uid, 0),
                 sessions=sessions.get(uid, 0),
+                finished=finished(doc, opens=bool(doors), holds=uid in projects or uid in sessions),
             )
         )
+    return rows, only
+
+
+async def signups_per_day(db: AsyncDatabase, since: datetime) -> list[DayFigure]:
+    """How many made an account on each UTC day, the days nobody did left out."""
+    rows, _ = await _everyone(db)
+    days = Counter(
+        r.created_at.date().isoformat()
+        for r in rows
+        if r.finished and r.created_at and r.created_at >= since
+    )
+    return [DayFigure(day=day, value=float(n)) for day, n in sorted(days.items())]
+
+
+async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
+    """Every account, newest first, with its project and session counts, and
+    the sign-ups nobody finished among them, marked and in no count."""
+    now = datetime.now(UTC)
+    today = now.date()
+    rows, only = await _everyone(db)
     rows.sort(key=lambda r: r.created_at or datetime.min.replace(tzinfo=UTC), reverse=True)
+    people = [r for r in rows if r.finished]
     month_ago = now - timedelta(days=30)
     return AccountsReport(
-        total=len(rows),
-        created_last_30d=sum(1 for r in rows if r.created_at and r.created_at >= month_ago),
+        total=len(people),
+        unfinished=len(rows) - len(people),
+        created_last_30d=sum(1 for r in people if r.created_at and r.created_at >= month_ago),
         seen_last_7d=sum(
-            1 for r in rows if r.last_seen_on and r.last_seen_on >= today - timedelta(days=7)
+            1 for r in people if r.last_seen_on and r.last_seen_on >= today - timedelta(days=7)
         ),
         seen_last_30d=sum(
-            1 for r in rows if r.last_seen_on and r.last_seen_on >= today - timedelta(days=30)
+            1 for r in people if r.last_seen_on and r.last_seen_on >= today - timedelta(days=30)
         ),
-        suspended=sum(1 for r in rows if r.suspended),
+        suspended=sum(1 for r in people if r.suspended),
         only_door=[
             OnlyDoor(kind=kind, provider=provider, accounts=n)
             for (kind, provider), n in only.most_common()

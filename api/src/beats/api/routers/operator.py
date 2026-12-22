@@ -113,6 +113,7 @@ async def lookup_accounts(
                 created_at=detail.created_at,
                 last_seen_on=detail.last_seen_on,
                 suspended=detail.suspended_at is not None,
+                finished=detail.finished,
             )
         ]
     return await reads.find_accounts(body.email)

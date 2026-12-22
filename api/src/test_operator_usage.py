@@ -11,6 +11,7 @@ from bson import ObjectId
 
 from beats.infrastructure.operator_usage import bucket_start, periods_back
 from beats.operator.reads import HOURS_DEFAULT_PERIODS, HOURS_MAX_PERIODS
+from conftest import OPERATOR_ORIGIN
 
 
 class TestBuckets:
@@ -180,6 +181,7 @@ class TestPeopleRead:
         mongo.timeLogs.delete_many({})
         mongo.users.delete_many({})
         mongo.projects.delete_many({})
+        mongo.credentials.delete_many({})
 
     def test_newest_first_with_counts_and_the_summary(self, operator_client, mongo):
         now = datetime.now(UTC)
@@ -200,7 +202,12 @@ class TestPeopleRead:
                     "created_at": (now - timedelta(days=3)).isoformat(),
                     "last_seen_on": now.date().isoformat(),
                 },
-                {"_id": quiet, "email": "quiet@example.test"},
+                # Made and never opened since, which is still somebody's.
+                {
+                    "_id": quiet,
+                    "email": "quiet@example.test",
+                    "emails": [{"address": "quiet@example.test", "proved_at": now.isoformat()}],
+                },
             ]
         )
         mongo.projects.insert_many(
@@ -261,7 +268,6 @@ class TestPeopleRead:
         opened_by()
         body = operator_client.get("/api/operator/accounts").json()
         one = operator_client.get(f"/api/operator/accounts/{both}").json()
-        mongo.credentials.delete_many({})
         doors = {(door["kind"], door["provider"]): door["accounts"] for door in body["only_door"]}
         assert doors == {
             ("passkey", None): 1,
@@ -279,8 +285,60 @@ class TestPeopleRead:
         wave = operator_client.get("/api/operator/abuse").json()["signup_wave"]
         assert wave["completed"] == 1
 
+    def test_a_sign_up_nobody_finished_is_listed_and_is_nobody(self, operator_client, mongo):
+        """The app's own rule for one (`was_abandoned`): no way in, and never
+        used. Each other row has one sign that somebody was there."""
+        now = datetime.now(UTC)
+        today = now.date().isoformat()
+
+        def signed_up(name: str, **signs) -> str:
+            made = {"email": f"{name}@example.test", "created_at": now.isoformat()}
+            return str(mongo.users.insert_one(made | signs).inserted_id)
+
+        signed_up(
+            "proved", emails=[{"address": "proved@example.test", "proved_at": now.isoformat()}]
+        )
+        identity = {"issuer": "https://idp.example", "subject": "1", "linked_at": now.isoformat()}
+        signed_up("linked", identities=[{"provider": "google"} | identity])
+        signed_up("seen", last_seen_on=today)
+        signed_up("provider-made", sso_provisioned=True)
+        signed_up("suspended", suspended_at=now.isoformat())
+        passkey = signed_up("passkey")
+        mongo.credentials.insert_one(
+            {"user_id": passkey, "credential_id": "one", "created_at": now.isoformat()}
+        )
+        # Neither a way in nor a day, and yet something in it.
+        worked = signed_up("worked")
+        mongo.timeLogs.insert_one(_session(worked, now - timedelta(hours=3), 1))
+        planned = signed_up("planned")
+        mongo.projects.insert_one({"user_id": planned, "name": "a"})
+        signed_up("left")
+
+        body = operator_client.get("/api/operator/accounts").json()
+        assert (body["total"], body["unfinished"], body["created_last_30d"]) == (8, 1, 8)
+        assert len(body["rows"]) == 9
+        unfinished = [r["email"] for r in body["rows"] if not r["finished"]]
+        assert unfinished == ["left@example.test"]
+        # The account's own page says the same of each, and so does the lookup,
+        # by the address and by the id.
+        own = {"Origin": OPERATOR_ORIGIN}
+        for row in body["rows"]:
+            one = operator_client.get(f"/api/operator/accounts/{row['id']}").json()
+            found = [
+                operator_client.post("/api/operator/accounts/lookup", json=by, headers=own).json()
+                for by in ({"email": row["email"]}, {"id": row["id"]})
+            ]
+            said = {one["finished"], *(match["finished"] for [match] in found)}
+            assert said == {row["finished"]}, row["email"]
+        # Nor is it a sign-up on Trust and safety.
+        signups = operator_client.get("/api/operator/abuse").json()["signups_per_day"]
+        assert signups == [{"day": today, "value": 8.0}]
+
     def test_the_limit_cuts_the_rows_and_not_the_total(self, operator_client, mongo):
-        mongo.users.insert_many([{"email": f"p{i}@example.test"} for i in range(3)])
+        seen = datetime.now(UTC).date().isoformat()
+        mongo.users.insert_many(
+            [{"email": f"p{i}@example.test", "last_seen_on": seen} for i in range(3)]
+        )
         body = operator_client.get("/api/operator/accounts?limit=2").json()
         assert body["total"] == 3
         assert len(body["rows"]) == 2

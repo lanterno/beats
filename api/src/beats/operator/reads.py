@@ -210,6 +210,8 @@ class AccountMatch:
     created_at: datetime | None
     last_seen_on: date | None
     suspended: bool
+    # As on `AccountRow`.
+    finished: bool
 
 
 @dataclass(frozen=True)
@@ -259,6 +261,8 @@ class AccountDetail:
     addresses: list[AccountAddress]
     created_at: datetime | None
     last_seen_on: date | None
+    # As on `AccountRow`.
+    finished: bool
     suspended_at: datetime | None
     suspended_kind: str | None
     suspended_by: str | None
@@ -499,7 +503,9 @@ class AccountRow:
     """One account on the People page: who, since when, when last seen,
     its state, and how big — never what it holds. `last_seen_on` is the
     day, stamped at most once a day (auth/account_access.py), so it is the
-    day of the last sign-in or later, not the last request's time."""
+    day of the last sign-in or later, not the last request's time.
+    `finished` is False for a sign-up nobody finished, which is a typed
+    address and nobody's account."""
 
     id: str
     email: str
@@ -508,6 +514,7 @@ class AccountRow:
     suspended: bool
     projects: int
     sessions: int
+    finished: bool
 
 
 @dataclass(frozen=True)
@@ -524,11 +531,13 @@ class OnlyDoor:
 @dataclass(frozen=True)
 class AccountsReport:
     """Every account, newest first, under the counts the page opens on.
-    `total` is every account there is; `rows` is at most the limit asked
-    for, so the page can say when it shows fewer. Which account has which
-    only door is in no row."""
+    `total` is every account there is, and `unfinished` the sign-ups nobody
+    finished, which are in `rows` and in no other count. `rows` is at most
+    the limit asked for, so the page can say when it shows fewer. Which
+    account has which only door is in no row."""
 
     total: int
+    unfinished: int
     created_last_30d: int
     seen_last_7d: int
     seen_last_30d: int

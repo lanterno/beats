@@ -19,10 +19,19 @@ from pymongo.asynchronous.database import AsyncDatabase
 from beats.domain.addresses import KEPT_AFTER, normal_form
 from beats.domain.models import User
 from beats.domain.utils import normalize_tz
+from beats.infrastructure.operator_usage import has_finished
 from beats.infrastructure.repositories import serialize_from_document
 from beats.operator.reads import AccountAddress, AccountMatch
 
-_FIELDS = ["email", "emails", "created_at", "last_seen_on", "suspended_at"]
+_FIELDS = [
+    "email",
+    "emails",
+    "identities",
+    "created_at",
+    "last_seen_on",
+    "sso_provisioned",
+    "suspended_at",
+]
 
 
 async def _taken_off(db: AsyncDatabase, query: dict[str, str]) -> dict[str, AccountAddress]:
@@ -112,6 +121,7 @@ async def find_accounts(db: AsyncDatabase, address: str) -> list[AccountMatch]:
                 created_at=user.created_at if "created_at" in user.model_fields_set else None,
                 last_seen_on=user.last_seen_on,
                 suspended=user.suspended,
+                finished=await has_finished(db, doc),
             )
         )
     return sorted(matches, key=lambda match: (not match.proved, match.removed_at is not None))

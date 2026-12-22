@@ -462,6 +462,7 @@ class TestOperatorWall:
             "suspended",
             "projects",
             "sessions",
+            "finished",
         }
 
         hours = operator_client.get("/api/operator/hours").json()
