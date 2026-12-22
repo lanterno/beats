@@ -3,8 +3,10 @@
 	"files": {
 		"includes": [
 			"**/client/**",
+			"e2e/**",
 			"vite.config.ts",
 			"vitest.config.ts",
+			"playwright.config.ts",
 			"!**/*.css",
 			"!**/dist",
 			"!**/client/shared/api/generated.ts",

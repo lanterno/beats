@@ -1,12 +1,22 @@
 # The control plane's UI (docs/backoffice.md). Like ui.yml's quality job:
 # runs on pull requests that touch backoffice/ or api/src/ (the generated
 # types follow the operator API's schema), and on pushes that touch
-# backoffice/. No deploy job — Cloud Build ships it inside the API image.
+# backoffice/ or what serves it. No deploy job — Cloud Build ships it inside
+# the API image.
 name: Backoffice
 on:
   workflow_dispatch:
   push:
-    paths: [backoffice/**, .github/workflows/backoffice.yml]
+    paths:
+      - backoffice/**
+      # What serves the page, and the headers it has to work under
+      # (backoffice/e2e).
+      - api/src/operator_server.py
+      - api/src/beats/operator/headers.py
+      - api/src/beats/operator/settings.py
+      - api/pyproject.toml
+      - api/uv.lock
+      - .github/workflows/backoffice.yml
   pull_request:
     paths: [backoffice/**, api/src/**, .github/workflows/backoffice.yml]
 
@@ -37,4 +47,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm gen:types:check
       - run: pnpm test
-      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      # Builds the page and opens every one of its pages, served by the
+      # operator app; the API's answers are the test's own.
+      - run: pnpm e2e

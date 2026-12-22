@@ -15,7 +15,7 @@ pre-commit:
     backoffice-check:
       root: backoffice/
       glob: "*.{ts,tsx}"
-      run: pnpm biome check client/
+      run: pnpm lint
     browser-extension-check:
       root: browser-extension/
       glob: "*.{ts,tsx}"
