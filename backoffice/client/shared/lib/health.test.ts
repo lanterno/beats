@@ -7,7 +7,13 @@ const report = (fields: Record<string, unknown>) => ({
 	age_seconds: 0,
 	max_instances: 2,
 	availability_target: 0.995,
-	figures: { availability: 0.9991, error_share: 0.004, p95_latency_ms: 420, instances: 1 },
+	figures: {
+		availability: 0.9991,
+		error_share: 0.004,
+		p95_latency_ms: 420,
+		instances: 1,
+		mails_failed: 0,
+	},
 	...fields,
 });
 

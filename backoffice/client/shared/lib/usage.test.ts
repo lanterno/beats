@@ -97,6 +97,7 @@ const row = (id: string, over: Partial<AccountRow>): AccountRow => ({
 	suspended: false,
 	projects: 0,
 	sessions: 0,
+	finished: true,
 	...over,
 });
 

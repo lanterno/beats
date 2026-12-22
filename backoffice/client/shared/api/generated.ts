@@ -670,6 +670,8 @@ export interface components {
              * @default 0
              */
             email_sign_ins: number;
+            /** Finished */
+            finished: boolean;
             /** Id */
             id: string;
             /** Integrations */
@@ -749,6 +751,8 @@ export interface components {
             created_at: string | null;
             /** Email */
             email: string;
+            /** Finished */
+            finished: boolean;
             /** Id */
             id: string;
             /** Last Seen On */
@@ -768,12 +772,16 @@ export interface components {
          *     its state, and how big — never what it holds. `last_seen_on` is the
          *     day, stamped at most once a day (auth/account_access.py), so it is the
          *     day of the last sign-in or later, not the last request's time.
+         *     `finished` is False for a sign-up nobody finished, which is a typed
+         *     address and nobody's account.
          */
         AccountRow: {
             /** Created At */
             created_at: string | null;
             /** Email */
             email: string;
+            /** Finished */
+            finished: boolean;
             /** Id */
             id: string;
             /** Last Seen On */
@@ -788,9 +796,10 @@ export interface components {
         /**
          * AccountsReport
          * @description Every account, newest first, under the counts the page opens on.
-         *     `total` is every account there is; `rows` is at most the limit asked
-         *     for, so the page can say when it shows fewer. Which account has which
-         *     only door is in no row.
+         *     `total` is every account there is, and `unfinished` the sign-ups nobody
+         *     finished, which are in `rows` and in no other count. `rows` is at most
+         *     the limit asked for, so the page can say when it shows fewer. Which
+         *     account has which only door is in no row.
          */
         AccountsReport: {
             /** Created Last 30D */
@@ -807,6 +816,8 @@ export interface components {
             suspended: number;
             /** Total */
             total: number;
+            /** Unfinished */
+            unfinished: number;
         };
         /**
          * AssistantTokenSummary
@@ -910,6 +921,8 @@ export interface components {
             cache_read_tokens: number;
             /** Cache Saved Usd */
             cache_saved_usd: number;
+            /** Cache Write Tokens */
+            cache_write_tokens: number;
             /** Calls */
             calls: number;
             /** Cost Usd */
@@ -1211,8 +1224,17 @@ export interface components {
             availability: number | null;
             /** Error Share */
             error_share: number | null;
+            /** Errors */
+            errors?: number | null;
+            /** Hosts Down */
+            hosts_down?: components["schemas"]["HostDown"][];
             /** Instances */
             instances: number | null;
+            /**
+             * Mails Failed
+             * @default 0
+             */
+            mails_failed: number;
             /** P95 Latency Ms */
             p95_latency_ms: number | null;
             /** Refused Writes */
@@ -1252,6 +1274,13 @@ export interface components {
             /** Subject */
             subject: string | null;
         };
+        /** HostDown */
+        HostDown: {
+            /** Host */
+            host: string;
+            /** Places */
+            places: number;
+        };
         /**
          * HoursBucket
          * @description Hours logged across the platform in one UTC day, ISO week (Monday)
@@ -1282,6 +1311,8 @@ export interface components {
             accounts_last_30d: number;
             /** Buckets */
             buckets: components["schemas"]["HoursBucket"][];
+            /** Hours Last 30D */
+            hours_last_30d: number;
             /** Periods */
             periods: number;
             /** Since */
