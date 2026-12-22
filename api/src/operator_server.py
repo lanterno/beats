@@ -42,6 +42,7 @@ from pydantic.json_schema import models_json_schema
 from pymongo import AsyncMongoClient
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.staticfiles import StaticFiles
+from starlette.types import ASGIApp
 
 from beats.api.errors import envelope as error_envelope
 from beats.api.errors import http_exception_handler, validation_exception_handler
@@ -50,6 +51,7 @@ from beats.domain.exceptions import DomainException
 from beats.operator.commands import COMMANDS
 from beats.operator.deploy_freeze import GcsDeployFreeze
 from beats.operator.deploy_state import DeployStateCache, LiveCloudRun
+from beats.operator.headers import BrowserHeaders, content_policy
 from beats.operator.health import GoogleMonitoring, HealthCache, ProjectId
 from beats.operator.iap import IAPRejected, IAPUnavailable, IAPVerifier
 from beats.operator.releases import LiveReleases, ReleasesCache
@@ -68,6 +70,7 @@ settings = OperatorSettings()
 # Vite serves the UI, so the app runs without it only under the dev stand-in;
 # a deployment missing it is a broken image and must not start.
 STATIC_DIR = Path(__file__).resolve().parent / "beats" / "operator" / "static"
+INDEX = STATIC_DIR / "index.html"
 
 _verifier = IAPVerifier(settings.iap_audience) if settings.iap_audience else None
 
@@ -78,7 +81,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     client on the class: two apps in one process (the test suite) would
     share one, and this app's disconnect would set it to None under the
     public app's event loop."""
-    if not settings.dev_operator and not (STATIC_DIR / "index.html").exists():
+    if not settings.dev_operator and not INDEX.exists():
         raise RuntimeError(
             "beats/operator/static/index.html is missing: the image was built without "
             "the back office. Set BACKOFFICE_DEV_OPERATOR only for local development."
@@ -113,7 +116,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 
 class OperatorAPI(FastAPI):
-    """FastAPI, with each command's arguments in its schema.
+    """FastAPI, with each command's arguments in its schema, and with the
+    browser's headers round everything it answers.
 
     A command's `args` is a plain object on the wire — the runner picks the
     model by the command's name — so FastAPI's schema cannot say what any
@@ -134,6 +138,12 @@ class OperatorAPI(FastAPI):
             name: refs[(command.args_model, "validation")] for name, command in COMMANDS.items()
         }
         return schema
+
+    def build_middleware_stack(self) -> ASGIApp:
+        # Round the whole stack and not in it: what answers a crash stands
+        # outside every middleware that is added.
+        page = INDEX.read_text("utf-8") if INDEX.exists() else ""
+        return BrowserHeaders(super().build_middleware_stack(), policy=content_policy(page))
 
 
 app = OperatorAPI(
@@ -236,7 +246,7 @@ app.add_middleware(OperatorAuthMiddleware)
 # The UI: the built SPA's assets, and index.html for any path outside
 # /api/operator — the SPA's own routes. Served by this app so the browser has
 # one origin and one IAP session (docs/backoffice.md § Deployment).
-if (STATIC_DIR / "index.html").exists():
+if INDEX.exists():
     app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
@@ -244,4 +254,4 @@ if (STATIC_DIR / "index.html").exists():
         file = STATIC_DIR / path
         if path and file.is_file() and file.resolve().is_relative_to(STATIC_DIR):
             return FileResponse(file)
-        return FileResponse(STATIC_DIR / "index.html")
+        return FileResponse(INDEX)
