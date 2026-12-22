@@ -2159,13 +2159,14 @@ export interface paths {
         };
         /**
          * Get Heartbeat
-         * @description Get the last heartbeat from the wall clock device.
+         * @description The last heartbeat of the caller's own wall clock.
          */
         get: operations["get_heartbeat_api_device_heartbeat_get"];
         put?: never;
         /**
          * Post Heartbeat
-         * @description Receive a heartbeat from the wall clock device.
+         * @description Receive a heartbeat from the account's wall clock. The daemon and the
+         *     companion say hello here too, with no figures, which is no clock's.
          */
         post: operations["post_heartbeat_api_device_heartbeat_post"];
         delete?: never;
@@ -4526,7 +4527,11 @@ export interface paths {
         post?: never;
         /**
          * Delete All Signals
-         * @description Delete all signal summaries for the current user (privacy dashboard).
+         * @description Delete everything the daemon sent for the caller: its readings with the
+         *     distractions among them, the timers it offered, and the hourly summaries. No
+         *     device may (`DEVICE_REFUSED` in server.py). The folder names and languages a
+         *     session took from the readings as tags stay on the session, what the coach
+         *     wrote from them stays too, and a daemon that is still paired goes on sending.
          */
         delete: operations["delete_all_signals_api_signals_all_delete"];
         options?: never;
@@ -6167,10 +6172,18 @@ export interface components {
             /** Comment */
             comment?: string | null;
         };
-        /** DeleteSignalsResponse */
+        /**
+         * DeleteSignalsResponse
+         * @description How many of each went. A window is a reading, the daemon's minute; a
+         *     distraction it reported is stored as one too.
+         */
         DeleteSignalsResponse: {
+            /** Deleted Suggestions */
+            deleted_suggestions: number;
             /** Deleted Summaries */
             deleted_summaries: number;
+            /** Deleted Windows */
+            deleted_windows: number;
         };
         /** DeviceFavoriteProject */
         DeviceFavoriteProject: {

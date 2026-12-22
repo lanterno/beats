@@ -3385,13 +3385,24 @@
         "type": "object"
       },
       "DeleteSignalsResponse": {
+        "description": "How many of each went. A window is a reading, the daemon's minute; a\ndistraction it reported is stored as one too.",
         "properties": {
+          "deleted_suggestions": {
+            "title": "Deleted Suggestions",
+            "type": "integer"
+          },
           "deleted_summaries": {
             "title": "Deleted Summaries",
+            "type": "integer"
+          },
+          "deleted_windows": {
+            "title": "Deleted Windows",
             "type": "integer"
           }
         },
         "required": [
+          "deleted_windows",
+          "deleted_suggestions",
           "deleted_summaries"
         ],
         "title": "DeleteSignalsResponse",
@@ -15111,7 +15122,7 @@
     },
     "/api/device/heartbeat": {
       "get": {
-        "description": "Get the last heartbeat from the wall clock device.",
+        "description": "The last heartbeat of the caller's own wall clock.",
         "operationId": "get_heartbeat_api_device_heartbeat_get",
         "responses": {
           "200": {
@@ -15139,7 +15150,7 @@
         ]
       },
       "post": {
-        "description": "Receive a heartbeat from the wall clock device.",
+        "description": "Receive a heartbeat from the account's wall clock. The daemon and the\ncompanion say hello here too, with no figures, which is no clock's.",
         "operationId": "post_heartbeat_api_device_heartbeat_post",
         "requestBody": {
           "content": {
@@ -21305,7 +21316,7 @@
     },
     "/api/signals/all": {
       "delete": {
-        "description": "Delete all signal summaries for the current user (privacy dashboard).",
+        "description": "Delete everything the daemon sent for the caller: its readings with the\ndistractions among them, the timers it offered, and the hourly summaries. No\ndevice may (`DEVICE_REFUSED` in server.py). The folder names and languages a\nsession took from the readings as tags stay on the session, what the coach\nwrote from them stays too, and a daemon that is still paired goes on sending.",
         "operationId": "delete_all_signals_api_signals_all_delete",
         "responses": {
           "200": {
