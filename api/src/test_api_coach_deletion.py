@@ -59,6 +59,28 @@ class TestDeletingWhatTheCoachKept:
         assert usage["month_total_usd"] == 0.01
         assert _kept(mongo, "other-user") == EACH
 
+    def test_a_spent_budget_is_spent_after_it_too(self, client, auth_info, mongo, monkeypatch):
+        """Deleting the data once set the month's spending back to nothing."""
+        from beats.coach import gateway
+        from beats.settings import settings
+
+        def nobody():
+            raise AssertionError("the model was asked")
+
+        monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-test")
+        monkeypatch.setattr(gateway, "_get_client", nobody)
+        spent = {"user_id": auth_info["user_id"], "ts": datetime.now(UTC), "cost_usd": 10.02}
+        mongo.llm_usage.insert_one(spent)
+        headers = auth_info["headers"]
+
+        def ask() -> tuple[int, str]:
+            answer = client.post("/api/coach/brief/generate", json={}, headers=headers)
+            return answer.status_code, answer.json()["code"]
+
+        assert ask() == (429, "BUDGET_EXCEEDED")
+        assert client.delete("/api/coach/data", headers=headers).status_code == 200
+        assert ask() == (429, "BUDGET_EXCEEDED")
+
     def test_both_need_a_session(self, client, auth_info, mongo):
         _keep(mongo, auth_info["user_id"])
         assert client.delete("/api/coach/memory").status_code == 401
