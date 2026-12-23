@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+
+from bson import ObjectId
 
 from beats import platform_controls
 from beats.auth import account_access
@@ -16,6 +19,9 @@ from beats.brand import ASSISTANT_NAME
 from beats.coach.repos import LLM_USAGE_COLLECTION
 from beats.infrastructure.database import Database
 from beats.settings import settings
+
+if TYPE_CHECKING:
+    from beats.coach.gateway import GatewayResponse
 
 logger = logging.getLogger(__name__)
 
@@ -57,8 +63,8 @@ class UsageTracker:
         cache_read: int,
         cost_usd: float,
         purpose: str,
-    ) -> None:
-        await self._col.insert_one(
+    ) -> ObjectId:
+        stored = await self._col.insert_one(
             {
                 "user_id": self._user_id,
                 "model": model,
@@ -71,6 +77,27 @@ class UsageTracker:
                 "ts": datetime.now(UTC),
             }
         )
+        return stored.inserted_id
+
+    async def correct(self, row: ObjectId, usage: GatewayResponse) -> None:
+        """Put a row written before its call right, now that the answer is in."""
+        await self._col.update_one(
+            {"_id": row},
+            {
+                "$set": {
+                    "model": usage.model,
+                    "input_tokens": usage.input_tokens,
+                    "output_tokens": usage.output_tokens,
+                    "cache_creation_input_tokens": usage.cache_creation_input_tokens,
+                    "cache_read_input_tokens": usage.cache_read_input_tokens,
+                    "cost_usd": usage.cost_usd,
+                }
+            },
+        )
+
+    async def drop(self, row: ObjectId) -> None:
+        """Take back the row of a call that failed."""
+        await self._col.delete_one({"_id": row})
 
     async def forget(self) -> None:
         """Delete the person's rows, this month's not yet: the budget is summed

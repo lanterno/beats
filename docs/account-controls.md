@@ -951,7 +951,11 @@ account. `null` on a field means the global setting decides.
   global by `UsageTracker.enforce_budget` and by `GET /api/coach/usage`, so
   the SPA's usage bar and the refusal agree. Both count this month's rows of
   `llm_usage`, so those stay until the month is over when a person deletes
-  the coach's data (`DELETE /api/coach/data`), and then go by themselves.
+  the coach's data (`DELETE /api/coach/data`), and then go by themselves. A
+  call is written down before it is made and put right after it, so a month
+  can be passed only by what is under way when it is spent: three calls of an
+  account in an instance, of 600,000 bytes at most (`coach/gateway.py`). A
+  question has 4,000 characters at most (`coach/chat.py`).
 - **`webhooks_disabled`** turns an account's webhooks off at dispatch —
   registered ones fall silent — and answers 403 `WEBHOOKS_DISABLED` on
   create. On the account, not the webhook, so deleting and re-creating the

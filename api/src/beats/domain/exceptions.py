@@ -828,6 +828,23 @@ class CoachQuestionTooLong(CoachRefusal):
     code = "COACH_QUESTION_TOO_LONG"
 
 
+class CoachTooMuchToRead(CoachRefusal):
+    """A call over `MAX_REQUEST_BYTES` (coach/gateway.py), whatever fills it."""
+
+    status_code = 422
+    message = f"That is more than {ASSISTANT_NAME} can read at once. Ask about less."
+    code = "COACH_TOO_MUCH_TO_READ"
+
+
+class CoachBusy(CoachRefusal):
+    """An account that has `MAX_AT_ONCE` calls under way (coach/gateway.py).
+    425, since clients read a 409 as paused for everyone and a 429 as the budget."""
+
+    status_code = 425
+    message = f"{ASSISTANT_NAME} is still busy with what you asked before. Try again in a moment."
+    code = "COACH_BUSY"
+
+
 # Employment (docs/organisations.md, stage 3)
 class ContractManaged(DomainException):
     """The employer owns this assignment's contract: the contract, the

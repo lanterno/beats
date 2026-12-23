@@ -1,15 +1,17 @@
 """The gateway in the round: the budget invariant every call is held
-to, the cache control as the client sees it, the retry, and the
-missing key.
+to, the cache control as the client sees it, the retry, the missing
+key, and what may be on its way at once.
 
 Split out of `test_coach.py` at the size ceiling (CLAUDE.md § Conventions);
 the shared fakes and factories are `coach_fakes.py`'s.
 """
 
+import asyncio
 from typing import ClassVar
 
 import pytest
 
+from beats.coach import gateway
 from beats.coach.gateway import (
     CacheSpec,
     _estimate_cost,
@@ -18,6 +20,7 @@ from beats.coach.repos import (
     LLM_USAGE_COLLECTION,
 )
 from beats.coach.usage import BudgetExceeded, UsageTracker
+from beats.domain.exceptions import CoachBusy, CoachTooMuchToRead
 from beats.infrastructure.database import Database
 from beats.settings import settings
 
@@ -656,3 +659,110 @@ class TestGatewayRetryAndMissingKey:
             )
         # Exactly MAX_RETRIES attempts (no more, no fewer)
         assert call_count["n"] == gateway.MAX_RETRIES
+
+
+class _WaitingModel:
+    """A client whose answers wait until the test lets them come."""
+
+    def __init__(self, fails: bool = False):
+        self.messages = self
+        self.asked = 0
+        self.answer = asyncio.Event()
+        self._called = asyncio.Condition()
+        self._fails = fails
+
+    async def was_asked(self, times: int = 1) -> None:
+        async with asyncio.timeout(5), self._called:
+            await self._called.wait_for(lambda: self.asked == times)
+
+    async def create(self, **_kwargs):
+        async with self._called:
+            self.asked += 1
+            self._called.notify_all()
+        await self.answer.wait()
+        if self._fails:
+            raise RuntimeError("the model said no")
+        return TestGatewayRetryAndMissingKey._make_fake_response()
+
+
+class TestWhatIsOnItsWay:
+    """What a month that is nearly spent can still be passed by: how much one call
+    carries, how many one account has under way, and none that ends uncounted."""
+
+    @pytest.fixture(autouse=True)
+    async def _setup(self):
+        await Database.connect(settings.db_dsn, settings.db_name)
+        await Database.get_db()[LLM_USAGE_COLLECTION].delete_many({})
+        yield
+        await Database.disconnect()
+
+    @staticmethod
+    def _model(monkeypatch, **how) -> _WaitingModel:
+        model = _WaitingModel(**how)
+        monkeypatch.setattr(gateway, "_get_client", lambda: model)
+        return model
+
+    @staticmethod
+    def _ask(user_id: str = "user-1", text: str = "hi") -> asyncio.Task:
+        messages = [{"role": "user", "content": text}]
+        return asyncio.create_task(gateway.complete(user_id=user_id, system="s", messages=messages))
+
+    @staticmethod
+    async def _counted(user_id: str = "user-1") -> int:
+        return await Database.get_db()[LLM_USAGE_COLLECTION].count_documents({"user_id": user_id})
+
+    async def test_a_call_carries_so_much_and_no_more(self, monkeypatch):
+        """Counted in bytes, which a text of any script has at least as many of
+        as the model counts in it."""
+        model = self._model(monkeypatch)
+        model.answer.set()
+        half = gateway.MAX_REQUEST_BYTES // 2
+        await self._ask(text="a" * half)
+        with pytest.raises(CoachTooMuchToRead):
+            await self._ask(text="ä" * half)
+        assert model.asked == 1
+
+    async def _rows(self) -> list[dict]:
+        rows = Database.get_db()[LLM_USAGE_COLLECTION].find({"user_id": "user-1"})
+        return await rows.to_list()
+
+    async def test_a_call_whose_caller_left_is_counted(self, monkeypatch):
+        """A browser that closes the stream cancels the call. The model bills it
+        all the same, and uncounted it was a way past the month's budget."""
+        model = self._model(monkeypatch)
+        caller = self._ask()
+        await model.was_asked()
+        caller.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await caller
+        (row,) = await self._rows()
+        assert row["cost_usd"] > 0
+
+    async def test_an_answer_puts_its_row_right(self, monkeypatch):
+        model = self._model(monkeypatch)
+        model.answer.set()
+        result = await self._ask()
+        (row,) = await self._rows()
+        assert row["cost_usd"] == result.cost_usd
+        assert (row["model"], row["input_tokens"], row["output_tokens"]) == (result.model, 100, 50)
+
+    async def test_a_call_that_failed_costs_nothing(self, monkeypatch):
+        model = self._model(monkeypatch, fails=True)
+        model.answer.set()
+        with pytest.raises(RuntimeError):
+            await self._ask()
+        assert await self._rows() == []
+
+    async def test_an_account_has_only_so_many_calls_under_way(self, monkeypatch):
+        model = self._model(monkeypatch)
+        calls = [self._ask() for _ in range(gateway.MAX_AT_ONCE)]
+        await model.was_asked(gateway.MAX_AT_ONCE)
+        with pytest.raises(CoachBusy):
+            async with asyncio.timeout(5):
+                await self._ask()
+        # Somebody else is not kept waiting, nor this account once one has ended.
+        other = self._ask("user-2")
+        model.answer.set()
+        await asyncio.gather(other, *calls)
+        await self._ask()
+        assert await self._counted() == gateway.MAX_AT_ONCE + 1
