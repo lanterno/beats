@@ -2015,7 +2015,9 @@ export interface paths {
         /**
          * Delete All Coach Data
          * @description Delete ALL coach data for this user: memory, briefs,
-         *     conversations, and usage logs. Irreversible.
+         *     conversations, and usage logs. Irreversible. The current month's
+         *     usage, which the monthly budget is counted from, goes when the
+         *     month is over.
          */
         delete: operations["delete_all_coach_data_api_coach_data_delete"];
         options?: never;

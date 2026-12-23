@@ -14899,7 +14899,7 @@
     },
     "/api/coach/data": {
       "delete": {
-        "description": "Delete ALL coach data for this user: memory, briefs,\nconversations, and usage logs. Irreversible.",
+        "description": "Delete ALL coach data for this user: memory, briefs,\nconversations, and usage logs. Irreversible. The current month's\nusage, which the monthly budget is counted from, goes when the\nmonth is over.",
         "operationId": "delete_all_coach_data_api_coach_data_delete",
         "responses": {
           "200": {
