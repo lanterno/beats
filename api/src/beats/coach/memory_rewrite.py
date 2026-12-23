@@ -16,6 +16,7 @@ from beats.coach.context import UTC_TZ, build_coach_messages
 from beats.coach.gateway import complete
 from beats.coach.memory import MemoryStore
 from beats.coach.prompts import MEMORY_REWRITE_PROMPT
+from beats.coach.reads.base import printable
 from beats.coach.repos import build_repos, fmt_minutes
 from beats.domain.utils import local_date
 from beats.infrastructure.database import Database
@@ -29,7 +30,7 @@ async def _recent_data_summary(user_id: str, tz: ZoneInfo = UTC_TZ) -> str:
     end on the user's today.
     """
     repos = await build_repos(user_id)
-    project_map = {p.id: p.name for p in await repos.project.list()}
+    project_map = {p.id: printable(p).name for p in await repos.project.list()}
 
     # Seven dates, today the last of them; the filter below keeps week_ago.
     today = datetime.now(tz).date()

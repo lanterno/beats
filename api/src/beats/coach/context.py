@@ -136,9 +136,9 @@ async def build_user_context(user_id: str, repos: CoachRepos, tz: ZoneInfo = UTC
         if fs:
             parts = [f"avg {out_of_100(fs.figures.avg)}/100 across {_readings(fs.figures)}"]
             if fs.top_repo:
-                parts.append(f"most in repo {fs.top_repo}")
+                parts.append(f"most in repo {one_line(fs.top_repo)}")
             if fs.top_language:
-                parts.append(f"top language {fs.top_language}")
+                parts.append(f"top language {one_line(fs.top_language)}")
             flow_lines = ["", "### Flow (30 days, from ambient signals)", "  " + ", ".join(parts)]
     except Exception:
         logger.debug("Flow rollup unavailable for user context", exc_info=True)
@@ -266,7 +266,7 @@ async def build_day_context(
                 # whole calendar block.
                 start_raw = ev.get("start") or ""
                 end_raw = ev.get("end") or ""
-                summary = ev.get("summary", "(no title)")
+                summary = one_line(ev.get("summary") or "(no title)")
                 # A time that does not parse costs its event, not the block:
                 # the next readable event takes its place among the five.
                 try:
@@ -346,9 +346,9 @@ async def build_day_context(
                 f"(peak {out_of_100(fs.figures.peak)}/100)"
             ]
             if fs.top_repo:
-                flow_lines.append(f"  Most time in repo: {fs.top_repo}")
+                flow_lines.append(f"  Most time in repo: {one_line(fs.top_repo)}")
             if fs.top_language:
-                flow_lines.append(f"  Dominant language: {fs.top_language}")
+                flow_lines.append(f"  Dominant language: {one_line(fs.top_language)}")
             lines += ["", "### Flow today (ambient signals)", *flow_lines]
     except Exception:
         logger.debug("Flow fetch failed for day context", exc_info=True)

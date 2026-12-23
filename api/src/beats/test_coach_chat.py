@@ -463,14 +463,14 @@ class TestRecentDataSummary:
         recent_iso = recent_iso[:19]  # strip tz suffix for the helper
         beats = [_completed_beat(recent_iso, 45, project_id="p1")]
         repos = _fake_coach_repos(
-            projects=[_project("p1", "Alpha")],
+            projects=[_project("p1", "Alpha\nBeta")],
             beats=beats,
         )
         patch_repos(repos)
         out = await memory_rewrite_module._recent_data_summary("user-1")
-        # Project name must resolve (not "?") and the duration
+        # Project name must resolve (not "?"), on one line, and the duration
         # uses fmt_minutes (45m, not "0:45:00")
-        assert "Alpha (45m)" in out
+        assert "Alpha Beta (45m)" in out
         # The empty-state line must NOT appear
         assert "(No sessions in the last 7 days)" not in out
 

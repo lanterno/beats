@@ -306,7 +306,7 @@ class TestBuildDayContext:
                     "all_day": False,
                 },
                 {
-                    "summary": "Holiday",
+                    "summary": "Holiday\nat last",
                     "start": "2026-04-01",
                     "end": "2026-04-02",
                     "all_day": True,
@@ -321,8 +321,8 @@ class TestBuildDayContext:
         assert "### Calendar today" in out
         # Timed event: HH:MM–HH:MM extracted from RFC3339
         assert "  09:00–09:30 Standup" in out
-        # All-day event: "  all-day <summary>"
-        assert "  all-day Holiday" in out
+        # All-day event: "  all-day <summary>", on the one line it is given
+        assert "  all-day Holiday at last" in out
 
     async def test_calendar_reads_the_users_day_on_the_users_clock(self, monkeypatch):
         """The window asked of the calendar is the user's local day, with its

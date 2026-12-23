@@ -254,23 +254,23 @@ class TestBuildUserContext:
                 window_start=recent,
                 window_end=recent + timedelta(minutes=5),
                 flow_score=0.8,
-                editor_repo="/home/me/beats",
-                editor_language="Python",
+                editor_repo="/home/me/be\nats",
+                editor_language="Python\n3",
             ),
             FlowWindow(
                 device_id="d",
                 window_start=recent + timedelta(minutes=6),
                 window_end=recent + timedelta(minutes=11),
                 flow_score=0.6,
-                editor_repo="/home/me/beats",
-                editor_language="Python",
+                editor_repo="/home/me/be\nats",
+                editor_language="Python\n3",
             ),
         ]
         repos = _fake_coach_repos(projects=[_project("p1", "Alpha")], flow_windows=windows)
         result = await context_module.build_user_context("user-1", repos)
         assert "### Flow (30 days, from ambient signals)" in result
-        assert "repo beats" in result
-        assert "top language python" in result
+        assert "repo be ats" in result
+        assert "top language python 3" in result
 
     async def test_no_memory_renders_empty_marker(self, monkeypatch):
         """First-run users have no coach_memory document. The context
