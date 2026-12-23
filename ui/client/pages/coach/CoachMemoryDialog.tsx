@@ -22,9 +22,11 @@ import { Button, Dialog } from "@/shared/ui";
 interface CoachMemoryDialogProps {
 	open: boolean;
 	onClose: () => void;
+	/** All of the assistant's data is deleted: what the page shows of it goes too. */
+	onAllDeleted: () => void;
 }
 
-export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
+export function CoachMemoryDialog({ open, onClose, onAllDeleted }: CoachMemoryDialogProps) {
 	const { data: memory, isLoading } = useCoachMemory();
 	const rewrite = useRewriteMemory();
 	const deleteMemory = useDeleteMemory();
@@ -59,6 +61,7 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 			onSuccess: () => {
 				toast.success(`${ASSISTANT_NAME}'s memory, briefs and conversations are deleted`);
 				setConfirm(null);
+				onAllDeleted();
 				onClose();
 			},
 			onError: (err) =>

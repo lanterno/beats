@@ -199,7 +199,11 @@ function CoachChat() {
 					)}
 				</div>
 			</Panel>
-			<CoachMemoryDialog open={memoryOpen} onClose={() => setMemoryOpen(false)} />
+			<CoachMemoryDialog
+				open={memoryOpen}
+				onClose={() => setMemoryOpen(false)}
+				onAllDeleted={reset}
+			/>
 		</div>
 	);
 }

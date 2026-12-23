@@ -32,23 +32,25 @@ describe("CoachMemoryDialog", () => {
 	afterEach(cleanup);
 
 	it("renders nothing when closed", () => {
-		const { container } = render(<CoachMemoryDialog open={false} onClose={() => {}} />);
+		const { container } = render(
+			<CoachMemoryDialog open={false} onClose={() => {}} onAllDeleted={() => {}} />,
+		);
 		expect(container).toBeEmptyDOMElement();
 	});
 
 	it("shows the stored memory content", () => {
-		render(<CoachMemoryDialog open onClose={() => {}} />);
+		render(<CoachMemoryDialog open onClose={() => {}} onAllDeleted={() => {}} />);
 		expect(screen.getByText("You focus best in the morning.")).toBeInTheDocument();
 	});
 
 	it("rewrites memory from recent activity", async () => {
-		render(<CoachMemoryDialog open onClose={() => {}} />);
+		render(<CoachMemoryDialog open onClose={() => {}} onAllDeleted={() => {}} />);
 		await userEvent.click(screen.getByRole("button", { name: /Rewrite from recent activity/ }));
 		expect(rewriteMutate).toHaveBeenCalledTimes(1);
 	});
 
 	it("requires confirmation before deleting memory", async () => {
-		render(<CoachMemoryDialog open onClose={() => {}} />);
+		render(<CoachMemoryDialog open onClose={() => {}} onAllDeleted={() => {}} />);
 		await userEvent.click(screen.getByRole("button", { name: /Delete memory/ }));
 		// Not deleted yet — a confirm step appears first.
 		expect(deleteMemoryMutate).not.toHaveBeenCalled();
@@ -57,7 +59,7 @@ describe("CoachMemoryDialog", () => {
 	});
 
 	it("requires confirmation before wiping all of the assistant's data", async () => {
-		render(<CoachMemoryDialog open onClose={() => {}} />);
+		render(<CoachMemoryDialog open onClose={() => {}} onAllDeleted={() => {}} />);
 		await userEvent.click(screen.getByRole("button", { name: /Delete all of .+data/ }));
 		expect(deleteAllMutate).not.toHaveBeenCalled();
 		await userEvent.click(screen.getByRole("button", { name: "Delete everything" }));
@@ -66,7 +68,7 @@ describe("CoachMemoryDialog", () => {
 
 	it("disables Delete memory when there is no memory yet", () => {
 		useCoachMemoryMock.mockReturnValue({ data: { content: null }, isLoading: false });
-		render(<CoachMemoryDialog open onClose={() => {}} />);
+		render(<CoachMemoryDialog open onClose={() => {}} onAllDeleted={() => {}} />);
 		expect(screen.getByRole("button", { name: /Delete memory/ })).toBeDisabled();
 	});
 });

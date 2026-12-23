@@ -105,6 +105,8 @@ export function useCoachChat() {
 	const [loadingHistory, setLoadingHistory] = useState(true);
 	const abortRef = useRef<AbortController | null>(null);
 	const historyLoadedRef = useRef(false);
+	// The person started over: a history still on its way is not put back.
+	const startedOverRef = useRef(false);
 
 	// Restore the most recent conversation once on mount so the thread survives
 	// a reload/navigation instead of starting empty every time.
@@ -115,7 +117,7 @@ export function useCoachChat() {
 		(async () => {
 			try {
 				const history = await fetchChatHistory();
-				if (cancelled) return;
+				if (cancelled || startedOverRef.current) return;
 				const { messages, conversationId } = restoreConversation(history);
 				if (messages.length > 0) {
 					setState((prev) =>
@@ -311,6 +313,7 @@ export function useCoachChat() {
 	}, []);
 
 	const reset = useCallback(() => {
+		startedOverRef.current = true;
 		abortRef.current?.abort();
 		setState({
 			messages: [],
