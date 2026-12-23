@@ -4,7 +4,7 @@
  * question longer than the API takes: it is not sent, and not cut either.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -80,6 +80,23 @@ describe("Coach", () => {
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(box).toHaveValue("");
 		expect(box).not.toHaveAccessibleDescription();
+		await waitFor(() => expect(screen.getByTitle("Send")).toBeInTheDocument());
+	});
+
+	it.each([
+		["as most browsers mark it", { isComposing: true }],
+		["as Safari does", { keyCode: 229 }],
+	])("sends nothing on the Enter that takes a word from an input method, %s", async (_, key) => {
+		const send = vi.fn().mockResolvedValue(new Response("data: [DONE]\n\n"));
+		vi.stubGlobal("fetch", send);
+		await open();
+		const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+		await userEvent.type(box, "先週のじかん");
+		fireEvent.keyDown(box, { key: "Enter", ...key });
+		expect(send).not.toHaveBeenCalled();
+		expect(box).toHaveValue("先週のじかん");
+		fireEvent.keyDown(box, { key: "Enter" });
+		expect(send).toHaveBeenCalledTimes(1);
 		await waitFor(() => expect(screen.getByTitle("Send")).toBeInTheDocument());
 	});
 

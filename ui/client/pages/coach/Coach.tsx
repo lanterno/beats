@@ -68,7 +68,10 @@ function CoachChat() {
 
 	const handleKeyDown = useCallback(
 		(e: React.KeyboardEvent) => {
-			if (e.key === "Enter" && !e.shiftKey) {
+			// The Enter that takes a word from an input method is not one that sends. Safari has
+			// ended the composition by then, and marks the key with 229 alone.
+			const composing = e.nativeEvent.isComposing || e.keyCode === 229;
+			if (e.key === "Enter" && !e.shiftKey && !composing) {
 				e.preventDefault();
 				handleSend();
 			}
