@@ -46,6 +46,9 @@ COACH_MEMORY_COLLECTION = "coach_memory"
 DAILY_BRIEFS_COLLECTION = "daily_briefs"
 COACH_CONVERSATIONS_COLLECTION = "coach_conversations"
 LLM_USAGE_COLLECTION = "llm_usage"
+# The evening review, taken out on 2026-07-30: its questions, and what the person
+# answered. Nothing writes or reads it since, but a deletion still has to take it.
+REVIEW_ANSWERS_COLLECTION = "review_answers"
 
 
 class ProjectPlaces:

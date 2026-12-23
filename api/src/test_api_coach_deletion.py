@@ -8,7 +8,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-COLLECTIONS = ("coach_memory", "daily_briefs", "coach_conversations", "llm_usage")
+COLLECTIONS = (
+    "coach_memory",
+    "daily_briefs",
+    "coach_conversations",
+    "review_answers",
+    "llm_usage",
+)
 EACH = dict.fromkeys(COLLECTIONS, 1)
 NONE = dict.fromkeys(COLLECTIONS, 0)
 
@@ -27,6 +33,8 @@ def _keep(mongo, user_id: str) -> None:
     mongo.daily_briefs.insert_one(mine | {"date": "2026-04-01", "body": "morning"})
     turn = {"conversation_id": "c-1", "role": "user", "content": "hi", "created_at": now}
     mongo.coach_conversations.insert_one(mine | turn)
+    answers = [{"text": "The parser."}, None, None]
+    mongo.review_answers.insert_one(mine | {"date": "2026-07-01", "answers": answers})
     mongo.llm_usage.insert_one(mine | {"ts": now, "purpose": "chat", "cost_usd": 0.01})
 
 

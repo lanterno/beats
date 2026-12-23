@@ -24,6 +24,7 @@ from beats.coach.repos import (
     COACH_CONVERSATIONS_COLLECTION,
     COACH_MEMORY_COLLECTION,
     DAILY_BRIEFS_COLLECTION,
+    REVIEW_ANSWERS_COLLECTION,
     build_nudge_repos,
 )
 from beats.coach.usage import BudgetExceeded, UsageTracker, budget_message
@@ -378,6 +379,7 @@ async def delete_all_coach_data(user_id: CurrentUserId):
         COACH_MEMORY_COLLECTION,
         DAILY_BRIEFS_COLLECTION,
         COACH_CONVERSATIONS_COLLECTION,
+        REVIEW_ANSWERS_COLLECTION,
     ]:
         await db[col_name].delete_many({"user_id": user_id})
     await UsageTracker(user_id).forget()

@@ -260,6 +260,9 @@ None of these is scoped by `user_id` (docs/organisations.md):
 - **Coach memory**: long-running facts the coach has been told to remember
 - **Daily briefs** (`daily_briefs`): each day's brief, with your rating if you gave one
 - **Coach chat history**: every prompt and reply, with timestamps
+- **Evening reviews** (`review_answers`): the questions the coach asked about your day until
+  July 2026, and your answers. Nothing reads them any more. They go when you delete the
+  coach's data, or your account
 - **Coach usage** (`llm_usage`): each call to the AI, with its model, tokens, cost, what it
   was for and when, never its words. When you delete the coach's data, this month's stays
   until the month is over, because the monthly budget is counted from it
