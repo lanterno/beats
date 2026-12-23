@@ -152,13 +152,17 @@ export function useDeleteMemory() {
 }
 
 /**
- * Wipe all coach data. Invalidates the entire coach query tree so memory and
- * briefs refetch as empty, and usage as this month's alone.
+ * Wipe all coach data. What is on the page refetches: memory and briefs as
+ * empty, usage as this month's alone. The rest leaves the cache, or the next
+ * page to read it would draw what was deleted until the API has answered.
  */
 export function useDeleteCoachData() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: () => deleteCoachData(),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: coachKeys.all }),
+		onSuccess: () => {
+			queryClient.removeQueries({ queryKey: coachKeys.all, type: "inactive" });
+			return queryClient.invalidateQueries({ queryKey: coachKeys.all });
+		},
 	});
 }
