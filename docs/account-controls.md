@@ -949,7 +949,9 @@ account. `null` on a field means the global setting decides.
   middleware filled on the way in.
 - **The coach's ceiling** (`coach_monthly_budget_usd`) is read before the
   global by `UsageTracker.enforce_budget` and by `GET /api/coach/usage`, so
-  the SPA's usage bar and the refusal agree.
+  the SPA's usage bar and the refusal agree. Both count this month's rows of
+  `llm_usage`, so those stay until the month is over when a person deletes
+  the coach's data (`DELETE /api/coach/data`), and then go by themselves.
 - **`webhooks_disabled`** turns an account's webhooks off at dispatch —
   registered ones fall silent — and answers 403 `WEBHOOKS_DISABLED` on
   create. On the account, not the webhook, so deleting and re-creating the

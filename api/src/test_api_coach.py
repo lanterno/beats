@@ -437,7 +437,8 @@ class TestCoachDeleteAndChatSse:
     1. DELETE /api/coach/memory — destructive (drops the per-user
        coach personality)
     2. DELETE /api/coach/data — IRREVERSIBLE bulk delete across
-       four collections (memory + briefs + conversations + usage)
+       four collections (memory + briefs + conversations + usage),
+       but for the usage of the current month
     3. /api/coach/chat SSE — the streaming endpoint's three
        branches: happy-path event emission, BudgetExceeded → SSE
        error event with code=429, generic Exception → 502 event
@@ -551,12 +552,27 @@ class TestCoachDeleteAndChatSse:
         """DELETE /data is the "factory reset" — it MUST wipe all
         four coach collections (memory + briefs + conversations +
         usage) for the requesting user. Pin all four so a refactor
-        that skips one (e.g. forgets the new usage logs) is caught."""
+        that skips one (e.g. forgets the new usage logs) is caught.
+        The month the budget is counted from stays until it renews."""
         self._seed_all_coach_data(auth_info["user_id"])
+        sync, db = self._db()
+        db.llm_usage.insert_one(
+            {
+                "user_id": auth_info["user_id"],
+                "ts": datetime.now(UTC) - timedelta(days=40),
+                "cost_usd": 5.0,
+            }
+        )
+        sync.close()
 
         # Sanity: all four non-zero before the delete
         before = self._count_user_data(auth_info["user_id"])
-        assert all(c == 1 for c in before.values()), before
+        assert before == {
+            "coach_memory": 1,
+            "daily_briefs": 1,
+            "coach_conversations": 1,
+            "llm_usage": 2,
+        }
 
         resp = client.delete("/api/coach/data", headers=auth_info["headers"])
         assert resp.status_code == 200
@@ -564,9 +580,16 @@ class TestCoachDeleteAndChatSse:
         assert body["status"] == "ok"
         assert "all coach data" in body["deleted"]
 
-        # All four collections empty for this user
+        # Nothing is left for this user but what this month cost
         after = self._count_user_data(auth_info["user_id"])
-        assert all(c == 0 for c in after.values()), after
+        assert after == {
+            "coach_memory": 0,
+            "daily_briefs": 0,
+            "coach_conversations": 0,
+            "llm_usage": 1,
+        }
+        usage = client.get("/api/coach/usage", headers=auth_info["headers"]).json()
+        assert usage["month_total_usd"] == 0.01
 
     def test_delete_data_does_not_touch_other_users(self, client, auth_info):
         """Cross-user safety — DELETE /data scopes to user_id.

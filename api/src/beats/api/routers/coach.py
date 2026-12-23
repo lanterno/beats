@@ -24,7 +24,6 @@ from beats.coach.repos import (
     COACH_CONVERSATIONS_COLLECTION,
     COACH_MEMORY_COLLECTION,
     DAILY_BRIEFS_COLLECTION,
-    LLM_USAGE_COLLECTION,
     build_nudge_repos,
 )
 from beats.coach.usage import BudgetExceeded, UsageTracker, budget_message
@@ -371,16 +370,18 @@ async def delete_memory(user_id: CurrentUserId):
 @router.delete("/data")
 async def delete_all_coach_data(user_id: CurrentUserId):
     """Delete ALL coach data for this user: memory, briefs,
-    conversations, and usage logs. Irreversible."""
+    conversations, and usage logs. Irreversible. The current month's
+    usage, which the monthly budget is counted from, goes when the
+    month is over."""
     db = Database.get_db()
     for col_name in [
         COACH_MEMORY_COLLECTION,
         DAILY_BRIEFS_COLLECTION,
         COACH_CONVERSATIONS_COLLECTION,
-        LLM_USAGE_COLLECTION,
     ]:
         await db[col_name].delete_many({"user_id": user_id})
-    return {"status": "ok", "deleted": "all coach data"}
+    await UsageTracker(user_id).forget()
+    return {"status": "ok", "deleted": "all coach data but this month's usage"}
 
 
 @router.post("/memory/rewrite", response_model=MemoryResponse)

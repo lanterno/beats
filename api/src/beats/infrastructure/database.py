@@ -216,6 +216,9 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # 48 hours, by the TTL on `expires_at`; one row per hour and network.
     await db.signup_network_counts.create_index("expires_at", expireAfterSeconds=0)
     await db.signup_network_counts.create_index([("hour", 1), ("key", 1)], unique=True)
+    # What a person's calls to the coach cost this month, once they delete its data:
+    # it goes when their budget renews (UsageTracker.forget). No other row has the field.
+    await db.llm_usage.create_index("expires_at", expireAfterSeconds=0)
     # The database's size a day, kept by the job runner for Capacity's pace
     # (infrastructure/database_sizes.py): SIZE_KEEP_DAYS, by the TTL on
     # `expires_at`. Keyed on the day as its _id, so it needs no other index.

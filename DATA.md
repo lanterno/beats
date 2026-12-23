@@ -261,7 +261,8 @@ None of these is scoped by `user_id` (docs/organisations.md):
 - **Daily briefs** (`daily_briefs`): each day's brief, with your rating if you gave one
 - **Coach chat history**: every prompt and reply, with timestamps
 - **Coach usage** (`llm_usage`): each call to the AI, with its model, tokens, cost, what it
-  was for and when, never its words
+  was for and when, never its words. When you delete the coach's data, this month's stays
+  until the month is over, because the monthly budget is counted from it
 
 Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/) at the time of the request. Replies and the prompts that produced them are stored in the database.
 
@@ -416,7 +417,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 
 ## Retention
 
-Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, a connected assistant and what it holds at the end of the lifetime you chose, what an assistant asked you to approve, three days after it asked, the record of what assistants changed, after 90 days, and an address taken off your account, after 30 days.
+Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, a connected assistant and what it holds at the end of the lifetime you chose, what an assistant asked you to approve, three days after it asked, the record of what assistants changed, after 90 days, an address taken off your account, after 30 days, and, once you delete the coach's data, that month's coach usage, when the month is over.
 
 **One bounded exception, for an organisation's working-time record.** An
 organisation keeps the hours on its own projects for a retention period —

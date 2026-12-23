@@ -163,6 +163,8 @@ The **enforce-before-spend** order is invariant — `TestGatewayBudgetInvariant`
 
 `UsageTracker.month_spend()` filters `ts >= month_start`, so the budget resets on the 1st automatically. Per-user filter scopes spending — A's spend never affects B.
 
+`DELETE /api/coach/data` deletes a person's rows of earlier months at once, and this month's when it is over (`UsageTracker.forget`, a TTL on `expires_at`): the budget is counted from them until then.
+
 ## Per-purpose cost buckets
 
 Every `gateway.complete()` / `stream()` call carries a `purpose` tag persisted on the `llm_usage` row:

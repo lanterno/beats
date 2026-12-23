@@ -20,6 +20,13 @@ from beats.settings import settings
 logger = logging.getLogger(__name__)
 
 
+def _month(now: datetime) -> tuple[datetime, datetime]:
+    """The month the budget is counted over at `now`: where it starts, in UTC,
+    and where the next one does, which is when the budget renews."""
+    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return start, (start + timedelta(days=32)).replace(day=1)
+
+
 def budget_message(spent: float, limit: float) -> str:
     """What a client is told when the month's budget is spent."""
     return (
@@ -65,9 +72,19 @@ class UsageTracker:
             }
         )
 
+    async def forget(self) -> None:
+        """Delete the person's rows, this month's not yet: the budget is summed
+        from them, so they stay until it renews and then go by the TTL on
+        `expires_at`."""
+        start, renews = _month(datetime.now(UTC))
+        await self._col.delete_many({"user_id": self._user_id, "ts": {"$lt": start}})
+        await self._col.update_many(
+            {"user_id": self._user_id, "ts": {"$gte": start, "$lt": renews}},
+            {"$set": {"expires_at": renews}},
+        )
+
     async def month_spend(self) -> float:
-        now = datetime.now(UTC)
-        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        month_start, _ = _month(datetime.now(UTC))
         pipeline = [
             {"$match": {"user_id": self._user_id, "ts": {"$gte": month_start}}},
             {"$group": {"_id": None, "total": {"$sum": "$cost_usd"}}},

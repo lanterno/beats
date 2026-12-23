@@ -120,6 +120,38 @@ class TestUsageTracker:
         assert abs(spent - 1.50) < 1e-9
         assert spent < 100.0  # last-month row was NOT counted
 
+    async def test_forgetting_leaves_the_month_that_is_counted(self):
+        """What a deletion keeps is exactly what the budget is summed from: the
+        month's rows, its first instant's among them, until the month is over."""
+        now = datetime.now(UTC)
+        start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        renews = (start + timedelta(days=32)).replace(day=1)
+        rows = Database.get_db()[LLM_USAGE_COLLECTION]
+        await rows.insert_many(
+            [
+                {"user_id": user, "ts": ts, "cost_usd": cost}
+                for user, ts, cost in (
+                    ("user-1", start - timedelta(milliseconds=1), 100.0),
+                    ("user-1", start, 2.0),
+                    ("user-1", now, 0.5),
+                    ("user-2", start - timedelta(milliseconds=1), 7.0),
+                    ("user-2", now, 3.0),
+                )
+            ]
+        )
+        tracker = UsageTracker("user-1")
+        await tracker.forget()
+
+        assert await tracker.month_spend() == 2.5
+        kept = await rows.find({"user_id": "user-1"}).sort("ts", 1).to_list()
+        until = renews.replace(tzinfo=None)  # as this client reads a date back
+        assert [(r["cost_usd"], r["expires_at"]) for r in kept] == [(2.0, until), (0.5, until)]
+        # A call made afterwards is an ordinary row, and nobody else's is touched.
+        await self._record(tracker, 1.0)
+        assert await tracker.month_spend() == 3.5
+        assert await rows.count_documents({"expires_at": {"$exists": True}}) == 2
+        assert await rows.count_documents({"user_id": "user-2"}) == 2
+
     async def test_month_spend_isolates_users(self):
         """Per-user filter must work — UserA's spend doesn't bleed
         into UserB's enforce_budget."""
