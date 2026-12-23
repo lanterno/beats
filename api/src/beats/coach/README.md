@@ -219,12 +219,13 @@ Every collection name is a constant in `repos.py`:
 
 ## Test layout
 
-Two test files cover this directory:
+[api/CLAUDE.md](../../../CLAUDE.md) § *Testing* says what each file covers:
 
-- **`src/beats/test_coach.py`** — module-level tests with mocked LLM. Covers fmt_minutes, MemoryStore, UsageTracker (incl. budget invariants), brief, the chat tool-use loop with fake gateway responses, the tools dispatch, the context builders (the contract section runs the real `ContractService` over in-memory stores on a fixed clock), `describe_balance`'s parity with the SPA, and the gateway integration (cache-control + budget).
-- **`src/test_api.py::TestCoachEndpoints` + `TestCoachRouterGapFill`** — HTTP-level tests against the real API client. Covers the auth wall, the `/chat/history` pagination, the `/usage` aggregation shape, and the `BUDGET_EXCEEDED` 429 envelope across `/brief` and `/memory/rewrite`.
+- **`src/beats/test_coach*.py`** — module-level tests against a scripted model, one file per surface: usage and cost, the gateway, briefs, memory, the chat's tool-use loop, the tools, the context builders and the nudges. What they share is in `coach_fakes.py`.
+- **`src/test_api_coach.py`** — over HTTP: the auth wall, the `/chat/history` pagination, the `/usage` aggregation shape, the chat's event stream, and the `BUDGET_EXCEEDED` 429 envelope across `/brief` and `/memory/rewrite`.
+- **`src/test_api_coach_deletion.py`** — over HTTP too: what `DELETE /memory` and `DELETE /data` take, whose, and what stays of the month.
 
-Both files use the same `_FakeCoachRepos` / fake-Anthropic-client pattern. No test ever spends real LLM tokens.
+No test ever spends real LLM tokens.
 
 ## Configuration
 
