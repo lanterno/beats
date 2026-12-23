@@ -587,7 +587,9 @@ class _CoachScreenState extends State<CoachScreen> {
                   if (event is KeyDownEvent &&
                       (event.logicalKey == LogicalKeyboardKey.enter ||
                           event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-                      !HardwareKeyboard.instance.isShiftPressed) {
+                      !HardwareKeyboard.instance.isShiftPressed &&
+                      // An input method has a word open: this Enter takes it.
+                      _input.value.composing.isCollapsed) {
                     _send();
                     return KeyEventResult.handled;
                   }

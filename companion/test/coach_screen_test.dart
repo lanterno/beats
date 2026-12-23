@@ -80,4 +80,21 @@ void main() {
     expect(_typed(tester), isEmpty);
     expect(api.asked.last == longest, isTrue);
   });
+
+  testWidgets('the Enter that takes a word from an input method sends nothing', (tester) async {
+    final api = await _open(tester);
+    Future<void> enterAfter(TextEditingValue typed) async {
+      await tester.showKeyboard(_box);
+      tester.testTextInput.updateEditingValue(typed);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+    }
+
+    await enterAfter(const TextEditingValue(text: '先週のじかん', composing: TextRange(start: 3, end: 6)));
+    expect(api.asked, isEmpty);
+    // A word begun and deleted again: the Mac leaves it open, and empty.
+    await enterAfter(const TextEditingValue(text: '先週の時間', composing: TextRange(start: 5, end: 5)));
+    expect(api.asked, ['先週の時間']);
+  });
 }
