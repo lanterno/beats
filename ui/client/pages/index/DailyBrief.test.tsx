@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/shared/api";
 import { DailyBrief } from "./DailyBrief";
 
 const generateMutate = vi.fn();
@@ -8,13 +9,14 @@ const feedbackMutate = vi.fn();
 const useCoachBriefMock = vi.fn();
 const useCoachBriefHistoryMock = vi.fn();
 
+const useGenerateBriefMock = vi.fn((): object => ({ mutate: generateMutate, isPending: false }));
 const useCoachStatusMock = vi.fn(() => ({ configured: true }));
 
 vi.mock("@/entities/coach", () => ({
 	useCoachStatus: () => useCoachStatusMock(),
 	useCoachBrief: () => useCoachBriefMock(),
 	useCoachBriefHistory: () => useCoachBriefHistoryMock(),
-	useGenerateBrief: () => ({ mutate: generateMutate, isPending: false }),
+	useGenerateBrief: () => useGenerateBriefMock(),
 	useBriefFeedback: () => ({ mutate: feedbackMutate, isPending: false, isError: false }),
 }));
 
@@ -39,6 +41,13 @@ describe("DailyBrief history", () => {
 	it("shows today's brief by default", () => {
 		render(<DailyBrief />);
 		expect(screen.getByText("today body")).toBeInTheDocument();
+	});
+
+	it("says why a brief was not written", () => {
+		const why = "The month's budget is spent.";
+		useGenerateBriefMock.mockReturnValueOnce({ isError: true, error: new ApiError(429, why) });
+		render(<DailyBrief />);
+		expect(screen.getByRole("alert")).toHaveTextContent(why);
 	});
 
 	it("is left out on a server without the coach", () => {

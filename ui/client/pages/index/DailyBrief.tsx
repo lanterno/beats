@@ -17,6 +17,7 @@ import {
 	useCoachStatus,
 	useGenerateBrief,
 } from "@/entities/coach";
+import { describeError } from "@/shared/api";
 import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Panel, Pete, type PeteMood } from "@/shared/ui";
@@ -113,6 +114,12 @@ export function DailyBrief() {
 							{generate.isPending ? "Writing…" : "Write it now"}
 						</button>
 					</div>
+				)}
+
+				{generate.isError && (
+					<p role="alert" className="mt-2 text-xs font-medium text-destructive-ink">
+						{describeError(generate.error, `${ASSISTANT_NAME} couldn't write it just now.`)}
+					</p>
 				)}
 
 				{history && history.length > 1 && (
