@@ -104,9 +104,15 @@ data: {"type": "done", "conversation_id": "c-abc123"}
 
 | Code | When | Source |
 |------|------|--------|
+| 409 | The coach is paused for everyone | `CoachPaused` |
+| 422 | A question over `MAX_QUESTION_LENGTH`, or a call over `MAX_REQUEST_BYTES` | `CoachQuestionTooLong`, `CoachTooMuchToRead` |
+| 425 | The account has `MAX_AT_ONCE` calls under way | `CoachBusy` |
 | 429 | User over monthly LLM budget | `BudgetExceeded` raised inside the stream |
 | 502 | Tool-loop exhausted (MAX_TOOL_TURNS rounds without text) | `chat.py` cap |
 | 502 | Generic LLM/network failure inside the stream | catch-all |
+| 503 | No `ANTHROPIC_API_KEY` | `CoachNotConfigured` |
+
+The refusals, all but the budget's, are one kind, `CoachRefusal` (`domain/exceptions.py`): each has a sentence of its own, which the chat shows as it is.
 
 The router-level (non-streaming) endpoints use the same shapes via the unified `{detail, code, fields?}` envelope. `BUDGET_EXCEEDED` appears as a string code there; in the streaming path it's the int 429 on the SSE event.
 
@@ -116,7 +122,9 @@ The router-level (non-streaming) endpoints use the same shapes via the unified `
 
 `TOOL_RESULT_DISPLAY_LIMIT = 500` truncates the SSE event for the UI's tool-result chip but the LLM sees the full output in the next round's messages — a long `search_beats` result over a multi-month workspace shows the user a snippet but feeds the model the complete context.
 
-`MAX_HISTORY_TURNS = 20` caps how many prior messages we load into context per chat turn. Older turns are persisted in `coach_conversations` but not re-fed to the model; the weekly memory rewrite is the long-term memory mechanism.
+`MAX_QUESTION_LENGTH = 4000` caps one question, in characters. The web app and the companion say so beside the box and keep the text. One that comes all the same is refused before anything is stored or sent, as an event in the stream and not as a 422, for which the companion says that Pete can't be reached.
+
+`MAX_HISTORY_TURNS = 20` caps how many prior messages we load into context per chat turn, a question from before it had a maximum cut to it. Older turns are persisted in `coach_conversations` but not re-fed to the model; the weekly memory rewrite is the long-term memory mechanism.
 
 ## Cache control
 
@@ -133,16 +141,9 @@ CacheSpec(
 )
 ```
 
-`build_coach_messages` produces this default. Anthropic's API uses each marker as a cache read pointer; the rates are:
+`build_coach_messages` produces this default. Anthropic's API uses each marker as a cache read pointer. Writing a block to the cache costs 1.25 times its input price once, and reading it a tenth or less (`pricing.py`, by model).
 
-| Token type | $/M tokens |
-|------------|-----------|
-| Input (uncached) | $3.00 |
-| Output | $15.00 |
-| Cache write | $3.75 (one-time per cache block) |
-| Cache read | $0.30 (every subsequent hit) |
-
-A typical chat turn after the cache warms up: ~5K input total, of which ~4K cache-read at $0.30/M and ~1K fresh input at $3.00/M. **Cache disabled** would mean billing all 5K at the full $3/M rate — ~3× cost increase, silent (no crash).
+A typical chat turn after the cache warms up sends ~5K input, of which ~4K are read from the cache and ~1K is fresh. **Cache disabled** would mean billing all 5K at the full input price — over three times the input's cost, silent (no crash).
 
 The integration is end-to-end-tested: `TestApplyCacheControl` covers the helper directly; `TestGatewayCacheControlIntegration` pins the wiring between the helper, the Anthropic call, and the persisted `llm_usage` row.
 
@@ -152,12 +153,16 @@ Per-user monthly cap (`settings.coach_monthly_budget_usd`, default `$10`).
 
 Flow on every gateway call:
 
-1. `tracker = UsageTracker(user_id)`
-2. `await tracker.enforce_budget()` — raises `BudgetExceeded` if `month_spend() >= limit`
-3. (only if budget passes) `await client.messages.create(...)`
-4. `await tracker.record(model, input_tokens, output_tokens, cache_creation, cache_read, cost_usd, purpose)`
+1. `CoachBusy` if the account has `MAX_AT_ONCE` calls under way in this process
+2. `tracker = UsageTracker(user_id)`
+3. `await tracker.enforce_budget()` — raises `BudgetExceeded` if `month_spend() >= limit`
+4. `CoachTooMuchToRead` if the system prompt and the messages are over `MAX_REQUEST_BYTES`, whatever fills them
+5. `await tracker.record(...)` at the most the call should cost, by its size and `max_tokens`
+6. `await client.messages.create(...)`, then `tracker.correct` with what it did cost, or `tracker.drop` if it failed. A call whose caller goes away, as a closed browser does, keeps the row as it was written: the model bills it all the same
 
 The **enforce-before-spend** order is invariant — `TestGatewayBudgetInvariant` pins this. A regression that swapped the two would silently overspend with no error to surface.
+
+So a month can be passed by the calls already under way when it is spent, a few of a bounded size, each counted (`TestWhatIsOnItsWay`).
 
 `coach_monthly_budget_usd <= 0` disables enforcement (the documented "no-cap" deploy mode for self-hosts that haven't configured the limit).
 
@@ -232,20 +237,23 @@ No test ever spends real LLM tokens.
 
 | Setting | Default | Effect |
 |---------|---------|--------|
-| `settings.coach_model` | `claude-opus-4-5` | The Anthropic model id used for every call |
+| `settings.coach_model` | `settings.py` | The Anthropic model id used for every call |
 | `settings.coach_monthly_budget_usd` | `10.0` | Per-user monthly cap; `<= 0` disables enforcement |
 | `settings.anthropic_api_key` | (env) | Required; `gateway._get_client` raises if missing |
 
 Constants (in source):
 
-| Module:line | Constant | Value | Why |
-|-------------|----------|-------|-----|
-| `chat.py:36` | `MAX_HISTORY_TURNS` | 20 | Recent-context window size per chat turn |
-| `chat.py:37` | `TOOL_RESULT_DISPLAY_LIMIT` | 500 | UI-side truncation; LLM still sees full text |
-| `chat.py:48` | `MAX_TOOL_TURNS` | 8 | Per-turn LLM-call ceiling |
-| `gateway.py:29-32` | `SONNET_*_PER_MTOK` | 3.0 / 15.0 / 3.75 / 0.30 | Anthropic's published prices |
-| `gateway.py:34` | `MAX_RETRIES` | 3 | Retry on 429/500/502/503/529 |
-| `gateway.py:35` | `BASE_DELAY_S` | 1.0 | Exponential backoff base + jitter |
+| Module | Constant | Value | Why |
+|--------|----------|-------|-----|
+| `chat.py` | `MAX_QUESTION_LENGTH` | 4,000 | Characters one question may have |
+| `chat.py` | `MAX_HISTORY_TURNS` | 20 | Recent-context window size per chat turn |
+| `chat.py` | `TOOL_RESULT_DISPLAY_LIMIT` | 500 | UI-side truncation; LLM still sees full text |
+| `chat.py` | `MAX_TOOL_TURNS` | 8 | Per-turn LLM-call ceiling |
+| `gateway.py` | `MAX_REQUEST_BYTES` | 600,000 | What one call may carry |
+| `gateway.py` | `MAX_AT_ONCE` | 3 | Calls one account may have under way in a process |
+| `gateway.py` | `MAX_RETRIES` | 3 | Retry on 429/500/502/503/529 |
+| `gateway.py` | `BASE_DELAY_S` | 1.0 | Exponential backoff base + jitter |
+| `pricing.py` | `MODEL_PRICING` | by model | Anthropic's published prices |
 
 ## Conventions
 
