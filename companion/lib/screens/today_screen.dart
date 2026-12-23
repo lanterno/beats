@@ -1185,7 +1185,7 @@ class _SuggestionBanner extends StatelessWidget {
   }
 }
 
-/// "You were away 14:02–14:26 while Resilio ran": keep it, or take it off.
+/// "You were away 14:02–14:26 while Acme ran": keep it, or take it off.
 class _AwayBanner extends StatelessWidget {
   final AwayAsk ask;
   final IdleWatcher idle;
