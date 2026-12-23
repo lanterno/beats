@@ -254,7 +254,7 @@ function MessageBubble({ message, streaming }: { message: ChatMessage; streaming
 					isUser ? "bg-sidebar-accent" : "bg-secondary",
 				)}
 			>
-				<div className="whitespace-pre-wrap">{message.content}</div>
+				<div className="whitespace-pre-wrap wrap-anywhere">{message.content}</div>
 
 				{message.toolCalls && message.toolCalls.length > 0 && (
 					<div className="mt-2 space-y-1 border-t border-border pt-2">
