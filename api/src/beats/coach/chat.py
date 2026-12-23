@@ -25,6 +25,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from anthropic.types import TextBlock, ToolUseBlock
+from bson import ObjectId
 
 from beats.coach.context import UTC_TZ, build_coach_messages
 from beats.coach.gateway import complete
@@ -71,7 +72,7 @@ async def _persist_message(
     role: str,
     content: str,
     tool_calls: list[dict] | None = None,
-) -> None:
+) -> ObjectId:
     db = Database.get_db()
     doc: dict[str, Any] = {
         "user_id": user_id,
@@ -82,7 +83,13 @@ async def _persist_message(
     }
     if tool_calls:
         doc["tool_calls"] = tool_calls
-    await db[COACH_CONVERSATIONS_COLLECTION].insert_one(doc)
+    stored = await db[COACH_CONVERSATIONS_COLLECTION].insert_one(doc)
+    return stored.inserted_id
+
+
+async def _is_kept(message_id: ObjectId) -> bool:
+    db = Database.get_db()
+    return await db[COACH_CONVERSATIONS_COLLECTION].find_one({"_id": message_id}) is not None
 
 
 async def handle_chat_turn(
@@ -106,12 +113,13 @@ async def handle_chat_turn(
     """
     conv_id = conversation_id or str(uuid.uuid4())
     history = await _load_history(user_id, conv_id)
+    # Stored before anything is read to answer it: a deletion from here on
+    # (`DELETE /api/coach/data`) takes it, and then the reply is not kept either.
+    question = await _persist_message(user_id, conv_id, "user", message)
 
     system, all_messages, spec = await build_coach_messages(
         user_id, message, history=history, tz=tz
     )
-
-    await _persist_message(user_id, conv_id, "user", message)
 
     # Build tool context once for the entire turn
     repos = await build_repos(user_id)
@@ -163,9 +171,10 @@ async def handle_chat_turn(
             full_text = "".join(text_parts)
             if not full_text and not tool_calls_made:
                 logger.warning("LLM returned empty content for user=%s", user_id)
-            await _persist_message(
-                user_id, conv_id, "assistant", full_text, tool_calls_made or None
-            )
+            if await _is_kept(question):
+                await _persist_message(
+                    user_id, conv_id, "assistant", full_text, tool_calls_made or None
+                )
             yield {"type": "done", "conversation_id": conv_id}
             return
 

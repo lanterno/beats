@@ -127,6 +127,29 @@ class TestHandleChatTurn:
         assistant = next(r for r in rows if r["role"] == "assistant")
         assert assistant["content"] == "reply"
 
+    @pytest.mark.parametrize("meanwhile", ["build_coach_messages", "complete"])
+    async def test_nothing_of_a_turn_is_kept_once_the_data_is_deleted(
+        self, monkeypatch, patch_complete, meanwhile
+    ):
+        """The person deletes the coach's data (`DELETE /api/coach/data`) while
+        the context is read or the reply is written. What the turn stored after
+        that would come back with the page, drawn from what is gone."""
+        rows = Database.get_db()[COACH_CONVERSATIONS_COLLECTION]
+        patch_complete[0].append(_resp([TextBlock(type="text", text="reply", citations=None)]))
+        ordinary = getattr(chat_module, meanwhile)
+
+        async def deleted_meanwhile(*args, **kwargs):
+            await rows.delete_many({"user_id": "user-1"})
+            return await ordinary(*args, **kwargs)
+
+        monkeypatch.setattr(chat_module, meanwhile, deleted_meanwhile)
+        events = await self._drain(
+            chat_module.handle_chat_turn(user_id="user-1", message="hi", conversation_id="c-1")
+        )
+
+        assert events[-1] == {"type": "done", "conversation_id": "c-1"}
+        assert await rows.count_documents({}) == 0
+
     async def test_auto_generates_conversation_id_when_omitted(self, patch_complete):
         """Locks the conversation_id contract — caller can pass None
         and chat.py mints a uuid that flows through to the done event
