@@ -38,7 +38,7 @@ from pydantic import TypeAdapter
 from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.brand import ASSISTANT_NAME
-from beats.domain.exceptions import DomainException
+from beats.domain.exceptions import CoachRefusal, DomainException
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +236,7 @@ def clear() -> None:
 # ── the refusals ─────────────────────────────────────────────────────
 
 
-class CoachPaused(DomainException):
+class CoachPaused(CoachRefusal):
     status_code = 409
     code = "COACH_PAUSED"
     message = f"{ASSISTANT_NAME} is paused for everyone at the moment. Try again later."

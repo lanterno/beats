@@ -9,13 +9,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from beats.api.dependencies import CurrentUserId, TimezoneDep
 from beats.brand import ASSISTANT_NAME
 from beats.coach import gateway
 from beats.coach.brief import generate_brief, get_brief, list_briefs
-from beats.coach.chat import handle_chat_turn
+from beats.coach.chat import MAX_QUESTION_LENGTH, handle_chat_turn
 from beats.coach.feedback import BriefRating, set_brief_feedback
 from beats.coach.memory import MemoryStore
 from beats.coach.memory_rewrite import rewrite_coach_memory
@@ -28,9 +28,8 @@ from beats.coach.repos import (
     build_nudge_repos,
 )
 from beats.coach.usage import BudgetExceeded, UsageTracker, budget_message
-from beats.domain.exceptions import CoachNotConfigured
+from beats.domain.exceptions import CoachRefusal
 from beats.infrastructure.database import Database
-from beats.platform_controls import CoachPaused
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +77,9 @@ class UsageSummaryResponse(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str
+    # Named here and refused in the stream (`handle_chat_turn`): the companion
+    # shows an event's sentence, and takes a 422 for a server it can't reach.
+    message: str = Field(json_schema_extra={"maxLength": MAX_QUESTION_LENGTH})
     conversation_id: str | None = None
 
 
@@ -179,7 +180,7 @@ async def trigger_brief_generation(
 
     try:
         doc = await generate_brief(user_id, target_date=target, tz=tz)
-    except CoachNotConfigured, CoachPaused:
+    except CoachRefusal:
         raise
     except BudgetExceeded as exc:
         # Distinct from the generic RATE_LIMITED — clients should surface
@@ -249,19 +250,16 @@ async def coach_chat(
         try:
             async for event in event_stream:
                 yield f"data: {json.dumps(event)}\n\n"
-        except CoachNotConfigured as exc:
-            error = {"type": "error", "error": exc.message, "code": 503}
+        except CoachRefusal as exc:
+            # The status has gone once the stream began; the refusal rides
+            # as an event, with its sentence and its status as code.
+            error = {"type": "error", "error": exc.message, "code": exc.status_code}
             yield f"data: {json.dumps(error)}\n\n"
         except BudgetExceeded as exc:
             # Built from the figures, never str(exc): an exception's text is
             # not something to hand a client.
             message = budget_message(exc.spent, exc.limit)
             error = {"type": "error", "error": message, "code": 429}
-            yield f"data: {json.dumps(error)}\n\n"
-        except CoachPaused as exc:
-            # The status has gone once the stream began; the refusal rides
-            # as an event, with its fixed sentence and its status as code.
-            error = {"type": "error", "error": exc.message, "code": exc.status_code}
             yield f"data: {json.dumps(error)}\n\n"
         except Exception:
             logger.exception("Chat stream failed for user=%s", user_id)
@@ -391,7 +389,7 @@ async def rewrite_memory(user_id: CurrentUserId, tz: TimezoneDep):
     """Trigger the coach to rewrite its memory from the last 7 days."""
     try:
         content = await rewrite_coach_memory(user_id, tz=tz)
-    except CoachNotConfigured, CoachPaused:
+    except CoachRefusal:
         raise
     except BudgetExceeded as exc:
         # Match the brief branch: explicit BUDGET_EXCEEDED

@@ -804,7 +804,13 @@ class RetentionBelowFloor(DomainException):
         super().__init__(f"The working-time record must be kept at least {floor} years for {where}")
 
 
-class CoachNotConfigured(DomainException):
+class CoachRefusal(DomainException):
+    """The coach answering for himself instead of asking the model. His routes
+    pass each one on as it is; in the chat, where the status has gone once the
+    stream began, it is an event with its message and its status."""
+
+
+class CoachNotConfigured(CoachRefusal):
     """The coach needs an Anthropic API key and this deployment has none.
     Every route that would call the model answers this instead of trying,
     and `GET /api/coach/status` says so up front, so a client can leave the
@@ -813,6 +819,13 @@ class CoachNotConfigured(DomainException):
     status_code = 503
     message = f"{ASSISTANT_NAME} is not set up on this server: no ANTHROPIC_API_KEY is configured"
     code = "COACH_NOT_CONFIGURED"
+
+
+class CoachQuestionTooLong(CoachRefusal):
+    """A question over `MAX_QUESTION_LENGTH` (coach/chat.py)."""
+
+    status_code = 422
+    code = "COACH_QUESTION_TOO_LONG"
 
 
 # Employment (docs/organisations.md, stage 3)

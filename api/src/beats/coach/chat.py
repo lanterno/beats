@@ -31,11 +31,15 @@ from beats.coach.context import UTC_TZ, build_coach_messages
 from beats.coach.gateway import complete
 from beats.coach.repos import COACH_CONVERSATIONS_COLLECTION, build_repos
 from beats.coach.tools import TOOL_SCHEMAS, ToolInputError, execute_tool
+from beats.domain.exceptions import CoachQuestionTooLong
 from beats.infrastructure.database import Database
 
 logger = logging.getLogger(__name__)
 
 MAX_HISTORY_TURNS = 20
+# The longest question, in characters: about two pages. The latest
+# MAX_HISTORY_TURNS messages go to the model again with each new one.
+MAX_QUESTION_LENGTH = 4000
 TOOL_RESULT_DISPLAY_LIMIT = 500
 
 # Hard ceiling on tool-use rounds in a single chat turn. Each round
@@ -63,7 +67,14 @@ async def _load_history(user_id: str, conversation_id: str) -> list[dict[str, An
     )
     rows = await cursor.to_list(MAX_HISTORY_TURNS)
     rows.reverse()
-    return [{"role": r["role"], "content": r["content"]} for r in rows]
+    # A question from before it had a maximum goes along cut to it.
+    return [
+        {
+            "role": r["role"],
+            "content": r["content"][:MAX_QUESTION_LENGTH] if r["role"] == "user" else r["content"],
+        }
+        for r in rows
+    ]
 
 
 async def _persist_message(
@@ -111,6 +122,12 @@ async def handle_chat_turn(
       - {"type": "tool_result", "name": "...", "result": "..."}
       - {"type": "done", "conversation_id": "..."}
     """
+    too_many = len(message) - MAX_QUESTION_LENGTH
+    if too_many > 0:
+        raise CoachQuestionTooLong(
+            f"A question has {MAX_QUESTION_LENGTH:,} characters at most. "
+            f"This one has {too_many:,} too many."
+        )
     conv_id = conversation_id or str(uuid.uuid4())
     history = await _load_history(user_id, conv_id)
     # Stored before anything is read to answer it: a deletion from here on

@@ -6,6 +6,7 @@ harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s. Deleting
 what the coach kept is `test_api_coach_deletion.py`'s.
 """
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -464,6 +465,23 @@ class TestCoachChatSse:
         assert 'data: {"type": "text", "text": "hello"}' in body
         assert '"conversation_id": "c-abc"' in body
         assert body.rstrip().endswith("data: [DONE]")
+
+    def test_a_question_too_long_is_refused_in_the_stream(self, client, auth_headers):
+        """As an event and not as a 422, for which the released apps would say
+        that Pete could not be reached."""
+        from beats.coach.chat import MAX_QUESTION_LENGTH
+
+        question = {"message": "a" * (MAX_QUESTION_LENGTH + 2)}
+        resp = client.post("/api/coach/chat", json=question, headers=auth_headers)
+        assert resp.status_code == 200
+        event, end = resp.text.strip().split("\n\n")
+        assert json.loads(event.removeprefix("data: ")) == {
+            "type": "error",
+            "error": f"A question has {MAX_QUESTION_LENGTH:,} characters at most. "
+            "This one has 2 too many.",
+            "code": 422,
+        }
+        assert end == "data: [DONE]"
 
     def test_chat_sse_emits_budget_exceeded_envelope(self, client, auth_headers, monkeypatch):
         """When BudgetExceeded fires inside the stream, the SSE

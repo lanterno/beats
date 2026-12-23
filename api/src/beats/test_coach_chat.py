@@ -26,6 +26,7 @@ from beats.coach_fakes import (
     _project,
     _resp,
 )
+from beats.domain.exceptions import CoachQuestionTooLong
 from beats.infrastructure.database import Database
 from beats.settings import settings
 
@@ -149,6 +150,40 @@ class TestHandleChatTurn:
 
         assert events[-1] == {"type": "done", "conversation_id": "c-1"}
         assert await rows.count_documents({}) == 0
+
+    async def test_one_character_over_the_longest_question_is_refused(self, patch_complete):
+        """Before anything is stored or asked. A question's price grows with its
+        length, and it is paid again with each that follows it."""
+        responses, calls = patch_complete
+        responses.append(_resp([TextBlock(type="text", text="ok", citations=None)]))
+        longest = "a" * chat_module.MAX_QUESTION_LENGTH
+
+        with pytest.raises(CoachQuestionTooLong, match="1 too many"):
+            await self._drain(chat_module.handle_chat_turn(user_id="user-1", message=longest + "a"))
+        rows = Database.get_db()[COACH_CONVERSATIONS_COLLECTION]
+        assert (len(calls), await rows.count_documents({})) == (0, 0)
+
+        await self._drain(chat_module.handle_chat_turn(user_id="user-1", message=longest))
+        assert (len(calls), await rows.count_documents({})) == (1, 2)
+
+    async def test_a_question_from_before_the_maximum_goes_along_cut(self, patch_complete):
+        """Pete's own answers are bounded already, and go along whole."""
+        responses, calls = patch_complete
+        responses.append(_resp([TextBlock(type="text", text="ok", citations=None)]))
+        longest = chat_module.MAX_QUESTION_LENGTH
+        old = {"user_id": "user-1", "conversation_id": "c-1", "content": "a" * 3 * longest}
+        await Database.get_db()[COACH_CONVERSATIONS_COLLECTION].insert_many(
+            [
+                old | {"role": role, "created_at": datetime(2026, 7, 1, 9, minute, tzinfo=UTC)}
+                for minute, role in enumerate(("user", "assistant"))
+            ]
+        )
+
+        await self._drain(
+            chat_module.handle_chat_turn(user_id="user-1", message="hi", conversation_id="c-1")
+        )
+        sent = [(m["role"], len(m["content"])) for m in calls[0]["messages"]]
+        assert sent == [("user", longest), ("assistant", 3 * longest), ("user", 2)]
 
     async def test_auto_generates_conversation_id_when_omitted(self, patch_complete):
         """Locks the conversation_id contract — caller can pass None
