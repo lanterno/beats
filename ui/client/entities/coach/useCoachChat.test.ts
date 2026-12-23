@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatHistoryMessage } from "./api/coachApi";
-import { chatFailure, useCoachChat } from "./useCoachChat";
+import { chatFailure, MAX_QUESTION_LENGTH, useCoachChat } from "./useCoachChat";
 
 const fetchChatHistoryMock = vi.fn();
 
@@ -141,6 +142,14 @@ describe("useCoachChat sending", () => {
 			failure: "unavailable",
 		});
 	});
+});
+
+it("takes a question as long as the API and the companion do", () => {
+	const api = JSON.parse(readFileSync("client/shared/api/openapi.json", "utf8"));
+	expect(MAX_QUESTION_LENGTH).toBe(api.components.schemas.ChatRequest.properties.message.maxLength);
+	// Here, since the companion's own tests don't run for a change outside it.
+	const app = readFileSync("../companion/lib/services/coach_story.dart", "utf8");
+	expect(app).toContain(`const maxQuestionLength = ${MAX_QUESTION_LENGTH};`);
 });
 
 describe("chatFailure", () => {

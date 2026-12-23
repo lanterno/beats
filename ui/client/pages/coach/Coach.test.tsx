@@ -1,6 +1,7 @@
 /**
  * The page once all of the assistant's data is deleted: the conversation on it
- * is part of that data, and stayed beside the message that it was gone.
+ * is part of that data, and stayed beside the message that it was gone. And a
+ * question longer than the API takes: it is not sent, and not cut either.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -13,6 +14,7 @@ vi.mock("@/shared/api", async () => {
 	return { ...actual, get, del };
 });
 
+import { MAX_QUESTION_LENGTH } from "@/entities/coach";
 import { ApiError } from "@/shared/api";
 import Coach from "./Coach";
 
@@ -52,6 +54,33 @@ describe("Coach", () => {
 		cleanup();
 		vi.clearAllMocks();
 		vi.unstubAllGlobals();
+	});
+
+	it("keeps a question that is too long, and says by how much", async () => {
+		const send = vi.fn().mockResolvedValue(new Response("data: [DONE]\n\n"));
+		vi.stubGlobal("fetch", send);
+		await open();
+		const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+		const ask = async (text: string) => {
+			await userEvent.clear(box);
+			await userEvent.click(box);
+			await userEvent.paste(text);
+			await userEvent.keyboard("{Enter}");
+		};
+		const most = `At most ${MAX_QUESTION_LENGTH.toLocaleString("en-US")} characters.`;
+		await ask("a".repeat(MAX_QUESTION_LENGTH + 1_234));
+		expect(box.value).toHaveLength(MAX_QUESTION_LENGTH + 1_234);
+		expect(box).toHaveAccessibleDescription(`${most} This is 1,234 too many.`);
+		// The count is not in what is announced: it changes with every key.
+		expect(screen.getByRole("alert").textContent).toBe(most);
+		expect(screen.getByTitle("Send")).toBeDisabled();
+		expect(send).not.toHaveBeenCalled();
+
+		await ask("🙂".repeat(MAX_QUESTION_LENGTH));
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(box).toHaveValue("");
+		expect(box).not.toHaveAccessibleDescription();
+		await waitFor(() => expect(screen.getByTitle("Send")).toBeInTheDocument());
 	});
 
 	it("empties the conversation with the data", async () => {

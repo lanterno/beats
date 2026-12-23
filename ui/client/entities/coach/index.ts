@@ -25,4 +25,4 @@ export {
 	useNudgeNotifications,
 	useNudgeSwitches,
 } from "./model";
-export { type ChatMessage, useCoachChat } from "./useCoachChat";
+export { type ChatMessage, MAX_QUESTION_LENGTH, useCoachChat } from "./useCoachChat";

@@ -18,6 +18,9 @@ import { type ChatHistoryMessage, type ChatSSEEvent, fetchChatHistory } from "./
 // every other call went to the right place.
 const API_URL = config.apiBaseUrl;
 
+/** The longest question the API takes, in characters (`MAX_QUESTION_LENGTH`, coach/chat.py). */
+export const MAX_QUESTION_LENGTH = 4000;
+
 export interface ChatMessage {
 	id: string;
 	role: "user" | "assistant";

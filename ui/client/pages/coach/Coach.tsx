@@ -4,7 +4,12 @@
 
 import { Brain, Loader2, RotateCcw, Send, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type ChatMessage, useCoachChat, useCoachStatus } from "@/entities/coach";
+import {
+	type ChatMessage,
+	MAX_QUESTION_LENGTH,
+	useCoachChat,
+	useCoachStatus,
+} from "@/entities/coach";
 import { ASSISTANT_NAME } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Button, Panel, Pete } from "@/shared/ui";
@@ -50,13 +55,16 @@ function CoachChat() {
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLTextAreaElement>(null);
 	const lastRole = messages[messages.length - 1]?.role;
+	// Characters over what a question may have, if any, an emoji counted as one like the API does.
+	// Such a question is kept, not cut.
+	const tooMany = Math.max(0, [...input.trim()].length - MAX_QUESTION_LENGTH);
 
 	const handleSend = useCallback(() => {
 		const text = input.trim();
-		if (!text || streaming) return;
+		if (!text || tooMany || streaming) return;
 		setInput("");
 		sendMessage(text);
-	}, [input, streaming, sendMessage]);
+	}, [input, tooMany, streaming, sendMessage]);
 
 	const handleKeyDown = useCallback(
 		(e: React.KeyboardEvent) => {
@@ -169,9 +177,13 @@ function CoachChat() {
 						onChange={(e) => setInput(e.target.value)}
 						onKeyDown={handleKeyDown}
 						placeholder={`Ask ${ASSISTANT_NAME}…`}
+						aria-invalid={tooMany ? true : undefined}
+						aria-describedby={tooMany ? "question-too-long" : undefined}
 						rows={1}
 						className={cn(
 							"flex-1 min-w-0 resize-none rounded-[1.25rem] bg-secondary px-3.5 py-2.5",
+							// Five lines, or it could only be shortened through a slit of one.
+							tooMany > 0 && "field-sizing-content max-h-32",
 							"text-sm text-foreground placeholder:text-muted-foreground",
 							"focus:outline-hidden focus:ring-[3px] focus:ring-accent",
 						)}
@@ -190,7 +202,7 @@ function CoachChat() {
 						<Button
 							size="icon"
 							onClick={handleSend}
-							disabled={!input.trim()}
+							disabled={!input.trim() || tooMany > 0}
 							className="shrink-0"
 							title="Send"
 						>
@@ -198,6 +210,15 @@ function CoachChat() {
 						</Button>
 					)}
 				</div>
+				{tooMany > 0 && (
+					<p id="question-too-long" className="px-3.5 pt-1.5 text-xs text-destructive-ink">
+						{/* Said once when it appears; the count beside it moves with every key. */}
+						<span role="alert">
+							At most {MAX_QUESTION_LENGTH.toLocaleString("en-US")} characters.
+						</span>{" "}
+						This is {tooMany.toLocaleString("en-US")} too many.
+					</p>
+				)}
 			</Panel>
 			<CoachMemoryDialog
 				open={memoryOpen}
