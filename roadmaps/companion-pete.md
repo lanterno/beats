@@ -23,3 +23,7 @@ where the section itself sends people. Opening another section and coming back r
   the three again within the rules above, and the dialog with the memory, if it is open, shows the new one.
   *Done when* a widget test brings the app back over changed answers, an empty conversation among them, and
   finds only the new ones, and over a network that fails finds the old ones.
+- [ ] **2. The date beside *Pete's morning brief*** (S). At text sizes from 130 % it runs off a phone 360 px
+  wide on some days (`coach_screen.dart`, the row under the brief's `Panel`). In place of the `Spacer` and the
+  date's `Text`: `Expanded(child: Text(…, textAlign: TextAlign.end, overflow: TextOverflow.ellipsis))`, which
+  was tried and cuts nothing at 100 %. `Flexible` beside the `Spacer` cuts it at every size.
