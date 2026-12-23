@@ -152,8 +152,8 @@ export function useDeleteMemory() {
 }
 
 /**
- * Wipe all coach data. Invalidates the entire coach query tree so memory,
- * briefs, reviews, and usage all refetch as empty.
+ * Wipe all coach data. Invalidates the entire coach query tree so memory and
+ * briefs refetch as empty, and usage as this month's alone.
  */
 export function useDeleteCoachData() {
 	const queryClient = useQueryClient();

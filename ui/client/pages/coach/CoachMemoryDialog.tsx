@@ -57,7 +57,7 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 	const handleDeleteAll = () => {
 		deleteAll.mutate(undefined, {
 			onSuccess: () => {
-				toast.success(`Everything ${ASSISTANT_NAME} kept is deleted`);
+				toast.success(`${ASSISTANT_NAME}'s memory, briefs and conversations are deleted`);
 				setConfirm(null);
 				onClose();
 			},
@@ -95,8 +95,8 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 					</>
 				) : (
 					<p className="text-sm text-muted-foreground py-4 text-center">
-						{ASSISTANT_NAME} hasn't built any memory yet. It grows from your sessions, briefs, and
-						reviews over time.
+						{ASSISTANT_NAME} hasn't built any memory yet. It grows from your sessions and briefs
+						over time.
 					</p>
 				)}
 			</div>
@@ -151,8 +151,10 @@ export function CoachMemoryDialog({ open, onClose }: CoachMemoryDialogProps) {
 							<TriangleAlert className="w-4 h-4 text-destructive-ink shrink-0 mt-0.5" />
 							<div className="flex-1">
 								<p className="text-sm text-foreground">
-									Delete everything {ASSISTANT_NAME} has kept — memory, briefs, reviews,
-									conversations, and usage. This cannot be undone.
+									Delete everything {ASSISTANT_NAME} has kept: memory, briefs and conversations.
+									This cannot be undone. One thing stays until the 1st: what {ASSISTANT_NAME} cost
+									this month, because the monthly budget is counted from it. It holds none of your
+									words.
 								</p>
 								<div className="flex flex-wrap items-center gap-2 mt-2.5">
 									<Button

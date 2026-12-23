@@ -95,7 +95,8 @@ export async function deleteMemory(): Promise<void> {
 }
 
 /**
- * Wipe ALL coach data (memory, briefs, reviews, conversations, usage).
+ * Wipe ALL coach data (memory, briefs, conversations, usage). This month's
+ * usage goes when the month is over, since the budget is counted from it.
  * Irreversible — the UI must confirm before calling this.
  */
 export async function deleteCoachData(): Promise<void> {
