@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -45,6 +46,7 @@ class _CoachScreenState extends State<CoachScreen> {
   bool _streaming = false;
   bool _chatForbidden = false;
   final _input = TextEditingController();
+  String? _tooLong;
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
 
@@ -54,6 +56,14 @@ class _CoachScreenState extends State<CoachScreen> {
     _loadBrief();
     _restoreChat();
     _loadMemory();
+    _input.addListener(() {
+      final said = questionTooLong(_input.text);
+      // Told once, when it appears: the count moves with every key. Android reads the line itself.
+      if (_tooLong == null && said != null && MediaQuery.supportsAnnounceOf(context)) {
+        SemanticsService.sendAnnouncement(View.of(context), said, Directionality.of(context));
+      }
+      if (said != _tooLong) setState(() => _tooLong = said);
+    });
   }
 
   Future<void> _loadMemory() async {
@@ -184,8 +194,8 @@ class _CoachScreenState extends State<CoachScreen> {
 
   Future<void> _send([String? text]) async {
     final message = (text ?? _input.text).trim();
-    if (message.isEmpty || _streaming) return;
-    _input.clear();
+    if (message.isEmpty || _streaming || questionTooLong(message) != null) return;
+    if (text == null) _input.clear(); // a suggestion leaves what is typed where it is
     setState(() {
       _messages.add(ChatMessage(fromUser: true, text: message));
       _lastError = null;
@@ -564,7 +574,7 @@ class _CoachScreenState extends State<CoachScreen> {
         ),
         Container(
           margin: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-          padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+          padding: EdgeInsets.fromLTRB(16, 4, 6, _tooLong == null ? 4 : 10),
           decoration: BoxDecoration(
             color: p.panel.withValues(alpha: 1),
             borderRadius: BorderRadius.circular(24),
@@ -591,21 +601,26 @@ class _CoachScreenState extends State<CoachScreen> {
                   maxLines: 4,
                   keyboardType: TextInputType.multiline,
                   style: SkyType.body(15).copyWith(color: p.ink),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Ask $assistantName…',
+                    errorText: _tooLong,
+                    errorMaxLines: 3,
+                    errorStyle: SkyType.body(12).copyWith(color: p.persimmonInk),
                     filled: false,
                     border: InputBorder.none,
                     focusedBorder: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     disabledBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
               ),
             ),
             IconButton(
               tooltip: 'Send',
-              onPressed: _streaming ? null : _send,
+              onPressed: _streaming || _tooLong != null ? null : _send,
               icon: Icon(Icons.arrow_upward_rounded, color: p.onSun),
               style: IconButton.styleFrom(
                 backgroundColor: p.sun,

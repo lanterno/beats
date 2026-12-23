@@ -3,6 +3,8 @@
 /// stands, and the coach's streamed reply folded into one chat bubble.
 library;
 
+import 'package:intl/intl.dart';
+
 import '../state/week_controller.dart';
 import '../brand.dart';
 import '../ui/pete.dart' show PeteMood;
@@ -179,6 +181,19 @@ WeekStanding? standingFor(ProjectWeek w, DateTime now) {
 // ── Chat ───────────────────────────────────────────────────────────────
 
 const budgetReachedMessage = '$assistantName has used up this month\'s budget.';
+
+/// The longest question the server takes, in characters (`MAX_QUESTION_LENGTH`,
+/// coach/chat.py).
+const maxQuestionLength = 4000;
+
+/// What the box says of a question too long to send, null if it fits, in the
+/// web app's words (`Coach.tsx`). An emoji counts as one, like the server does.
+String? questionTooLong(String text) {
+  final tooMany = text.trim().runes.length - maxQuestionLength;
+  if (tooMany <= 0) return null;
+  final number = NumberFormat.decimalPattern('en_US');
+  return 'At most ${number.format(maxQuestionLength)} characters. This is ${number.format(tooMany)} too many.';
+}
 
 /// The coach's reply as it streams in.
 class ChatReply {
