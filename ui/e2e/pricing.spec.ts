@@ -17,6 +17,9 @@ test.describe("Pricing on the marketing page", () => {
 		// before it is ever charged.
 		await expect(pricing.locator("s", { hasText: "€8" })).toBeVisible();
 		await expect(pricing.getByText("Free during beta")).toBeVisible();
-		await expect(pricing.getByText("free up to 5 seats", { exact: false })).toBeVisible();
+		// Who pays it: nobody up to five, and from the sixth everybody.
+		await expect(pricing.getByText("Free for up to five people")).toContainText(
+			"for each person, the first five too",
+		);
 	});
 });

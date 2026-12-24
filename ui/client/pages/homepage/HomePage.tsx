@@ -238,7 +238,7 @@ function DaemonStatusCard() {
 				))}
 			</div>
 			<figcaption className="homepage-daemon-caption">
-				beatsd offered this beat after eight minutes of VS Code flow; one click started it.
+				beatsd offered a timer after eight minutes of focus in VS Code, and a person started it.
 			</figcaption>
 		</figure>
 	);
@@ -383,7 +383,7 @@ function DaemonMock() {
 				{"\n"}
 				{"  "}duration <span className="homepage-term-num">00:38:12</span>
 				{"\n"}
-				{"  "}started <span className="homepage-term-mut">11:42 (auto · vscode)</span>
+				{"  "}started <span className="homepage-term-mut">11:42</span>
 				{"\n"}
 				{"  "}last commit <span className="homepage-term-mut">2m ago</span>
 				{"\n"}
@@ -623,7 +623,7 @@ function WhyBeats() {
 				<Contrast
 					label="vs. a timer"
 					title="Better than a timer — because flow doesn't pause to start one."
-					proof="beatsd notices eight minutes of flow in your editor and offers the timer. One click, no toggl-style ritual."
+					proof="On Mac and Windows, the daemon can tell when you've been focused on one of your projects for eight minutes, and offers a timer for it. It never starts one by itself."
 				/>
 				<Contrast
 					label="vs. surveillance"
@@ -867,15 +867,17 @@ function PricingSection() {
 		<section id="pricing" className="homepage-pricing" aria-label="Pricing">
 			<div className="homepage-section-head">
 				<p className="homepage-section-eyebrow">Pricing</p>
-				<h2 className="homepage-section-title">Free while in beta — and here's the price tag.</h2>
+				<h2 className="homepage-section-title">
+					Free during the beta, and this is the price after it.
+				</h2>
 			</div>
 			<div className="homepage-pricing-grid">
 				<div className="homepage-price-card">
 					<h3 className="homepage-contrast-title">Personal</h3>
 					<p className="homepage-price-figure">Free</p>
 					<p className="homepage-contrast-proof">
-						Your projects, your timeline, every surface. Joining or leaving an organisation never
-						changes your own plan.
+						Everything the app does for one person, also after the beta. Joining or leaving an
+						organisation never costs you anything.
 					</p>
 				</div>
 				<div className="homepage-price-card">
@@ -885,10 +887,16 @@ function PricingSection() {
 						<span className="homepage-price-beta">Free during beta</span>
 					</p>
 					<p className="homepage-contrast-proof">
-						€8 per seat a month billed annually (€10 monthly) once the beta ends, with notice first
-						— and free up to 5 seats, always. A seat is an active member on a project; viewers, like
-						a works council seat or an accountant, are free. Single sign-on is included, not an
-						enterprise upsell.
+						Free for up to five people on your projects; from the sixth on, €8 a month for each
+						person, the first five too.
+					</p>
+					<p className="homepage-contrast-proof">
+						That is with a yearly bill; with a monthly one it is €10. Nobody pays before the beta
+						ends, and you are told in advance. Whoever only reads the hours, like an accountant or a
+						works council, is always free.
+					</p>
+					<p className="homepage-contrast-proof">
+						Everybody signs in with a passkey, a code by email, Google or GitHub.
 					</p>
 				</div>
 			</div>
