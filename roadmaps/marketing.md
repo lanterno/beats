@@ -1,6 +1,6 @@
 # Marketing and selling LifePete
 
-**Blocks:** nothing in the code. **Blocked by:** [shop-window.md](shop-window.md), steps 6 and 7, for any form
+**Blocks:** nothing in the code. **Blocked by:** [shop-window.md](shop-window.md), step 7, for any form
 and any stranger (a store listing needs step 3, Chrome's the imprint of step 9 too, and people the owner knows
 may be asked earlier); the imprint of its step 9, its steps 10 and 11 and step 5 of
 [backoffice.md](backoffice.md) for a post; counsel's review (#352)

@@ -1,10 +1,10 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no form and no stranger before steps 6 and 7, and no post before
+**Blocks:** [marketing.md](marketing.md): no form and no stranger before step 7, and no post before
 the imprint of step 9, steps 10 and 11, and step 5 of [backoffice.md](backoffice.md) as well. A store
 listing may go out after step 3, Chrome's only after that imprint too, and people the owner knows may be
-asked earlier. **Blocked by:** the owner's yes to the release of step 6 (step 3's they gave on 2026-12-24) and to
-the tap (step 11).
+asked earlier. **Blocked by:** the owner's yes to the tap
+(step 11).
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
 them, the rest mostly by reading the code and the documents. The code is well tested; the way in is not,
@@ -13,7 +13,7 @@ so most of what was found had been wrong for weeks with every test green.
 | Who | Steps to a first hour | Where they give up |
 |---|---|---|
 | A developer | 10 to 12 to a running timer, about a dozen more for the daemon | At `beatsd pair`: the published daemon talks to `localhost` until a file names another server, and the app doesn't say where to get it |
-| Somebody who runs their own | 12, two images built from source | At the build; or at sign-in from a second device, since passkeys need https and nothing says so |
+| Somebody who runs their own | 12, two images built from source (5 commands since v0.11.0) | At the build; or at sign-in from a second device, since passkeys need https and nothing said so |
 | An employee who wants to know their overtime | 10, one of them a form with 15 inputs | On the home page, where overtime, contracts, holidays and vacation are never mentioned |
 | A small employer | About 20, across two people | At the price: nothing on the page shows what an employer sees |
 | For comparison, the browser extension | 4 | In no store yet |
@@ -53,28 +53,9 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
 on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, plainer words, and
-step 5, a first screen that starts a timer, and step 8, typefaces of our own, on 2026-12-24.
+step 5, a first screen that starts a timer, step 6, v0.11.0 with images to run your own, and step 8,
+typefaces of our own, on 2026-12-24.
 
-- [ ] **6. Running your own means pulling, not building: v0.11.0** (M, after 3).
-  - A workflow on `v*` tags builds `api/Dockerfile` and `ui/Dockerfile` for amd64 and arm64 and pushes them
-    to GitHub's registry, ending with an anonymous pull. Let the workflow make the first push: an image
-    first pushed by hand starts private.
-  - `compose.selfhost.yml` names those images, with one `.env` beside it and a script that makes the
-    secrets; building moves to an override file. The root `.gitignore` takes `.env` in the same commit,
-    since only `api/` and `ui/` ignore theirs today. `settings.py` refuses the example's `JWT_SECRET`
-    unless the origin is localhost.
-  - On a plain-http page `SignInForm.tsx:58` says that passkeys need https and a host name, instead of
-    blaming the browser. A self-hosted build opens on sign-in, not on our price list
-    (`ui/client/app/App.tsx:99`); it is the one whose `config.apiBaseUrl` is empty
-    (`ui/client/shared/config/index.ts`), and the web app has no other sign of it.
-  - README, near the top: the commands, https or localhost, a recipe with a host name (a browser makes no
-    passkey for an IP address), and the processors MongoDB 9 needs (no Raspberry Pi 4).
-  - The release has notes of its own for the server; v0.9.x holds only the daemon and the editor extension.
-    They speak first to those who run a server already: `api/.env` moves beside the compose file, and a
-    server that kept the example's `JWT_SECRET` does not start until it is changed, which signs everybody
-    out and ends every pairing.
-
-  *Done when* the README's commands, copied as they stand onto an empty machine, end at a running timer.
 - [ ] **7. The home page from what works in a browser** (M, after the owner's choice of its first
   sentence). In this order: the balance, clients, your assistant, what an employer can and cannot see,
   running it yourself, the price, who makes it. Then the daemon and the editor "for developers", with the
@@ -143,7 +124,7 @@ step 5, a first screen that starts a timer, and step 8, typefaces of our own, on
 - [ ] **The end-to-end tests run by themselves** (S). `ui/e2e` runs in no workflow, so a new account's first
   minute (`first-timer.spec.ts`) is only checked by hand. A job of its own with the API and a Mongo beside it,
   outside the deploy.
-- [ ] **10. The shop window is watched every day** (S, after steps 6 and 7, the imprint and the sitemap of
+- [ ] **10. The shop window is watched every day** (S, after step 7, the imprint and the sitemap of
   step 9, and the redirect of www below; before that it is red every day). A scheduled workflow walks in as
   a stranger: the newest `v*` release downloads, runs and names lifepete.com; Latest is a `v*` tag and
   newer than the newest advisory; the images pull and answer `/health`; www redirects; the preview picture
