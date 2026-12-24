@@ -5429,6 +5429,15 @@
         "title": "LedgerWeek",
         "type": "object"
       },
+      "Link": {
+        "enum": [
+          "account",
+          "german",
+          "phone"
+        ],
+        "title": "Link",
+        "type": "string"
+      },
       "LinkedIdentityInfo": {
         "description": "An identity at a provider that signs into this account.",
         "properties": {
@@ -9101,6 +9110,31 @@
           "setup"
         ],
         "title": "SetupResponse",
+        "type": "object"
+      },
+      "SheetLanguage": {
+        "description": "The language the sheet was read in.",
+        "enum": [
+          "en",
+          "de"
+        ],
+        "title": "SheetLanguage",
+        "type": "string"
+      },
+      "SheetPressRequest": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/SheetLanguage"
+          },
+          "link": {
+            "$ref": "#/components/schemas/Link"
+          }
+        },
+        "required": [
+          "link",
+          "language"
+        ],
+        "title": "SheetPressRequest",
         "type": "object"
       },
       "SignOutEverywhereRequest": {
@@ -21644,6 +21678,40 @@
         "summary": "Read Report",
         "tags": [
           "Reports"
+        ]
+      }
+    },
+    "/api/sheet-presses": {
+      "post": {
+        "operationId": "pressed_api_sheet_presses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetPressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pressed",
+        "tags": [
+          "public"
         ]
       }
     },

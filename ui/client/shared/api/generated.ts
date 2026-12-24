@@ -4557,6 +4557,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sheet-presses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pressed */
+        post: operations["pressed_api_sheet_presses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/signals/all": {
         parameters: {
             query?: never;
@@ -7062,6 +7079,11 @@ export interface components {
             worked: number;
         };
         /**
+         * Link
+         * @enum {string}
+         */
+        Link: "account" | "german" | "phone";
+        /**
          * LinkedIdentityInfo
          * @description An identity at a provider that signs into this account.
          */
@@ -8574,6 +8596,17 @@ export interface components {
             setup: string;
             /** Uri */
             uri: string;
+        };
+        /**
+         * SheetLanguage
+         * @description The language the sheet was read in.
+         * @enum {string}
+         */
+        SheetLanguage: "en" | "de";
+        /** SheetPressRequest */
+        SheetPressRequest: {
+            language: components["schemas"]["SheetLanguage"];
+            link: components["schemas"]["Link"];
         };
         /** SignOutEverywhereRequest */
         SignOutEverywhereRequest: {
@@ -16972,6 +17005,37 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pressed_api_sheet_presses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetPressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
