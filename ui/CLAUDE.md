@@ -153,7 +153,9 @@ kinds, *Start the clock*; a day job is asked its hours, country and region too, 
 projects there are, each with its play button. A member of an organisation without a project
 reads first that an admin gives them one. The score, the brief and the week wait for finished
 sessions on three days (`newcomer.ts`), since the score would grade the days before the
-account existed. `e2e/first-timer.spec.ts` goes through it.
+account existed. `e2e/first-timer.spec.ts` goes through it. For two weeks after the first session, once one is
+finished, `HeardOf` asks in one line where the person heard of the product, on lifepete.com alone and not where
+the browser asks not to be tracked; that it was answered or skipped is kept in this browser, never on the account.
 
 ## The project page
 

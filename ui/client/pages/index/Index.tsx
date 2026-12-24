@@ -13,8 +13,9 @@ import { Button } from "@/shared/ui";
 import { DailyBrief } from "./DailyBrief";
 import { FirstRun } from "./FirstRun";
 import { FlowHeadline } from "./FlowHeadline";
+import { HeardOf } from "./HeardOf";
 import { Inbox } from "./Inbox";
-import { hasEnoughForFigures } from "./newcomer";
+import { hasEnoughForFigures, hasJustBegun } from "./newcomer";
 import { ProductivityScore } from "./ProductivityScore";
 import { ProjectPulseList } from "./ProjectPulseList";
 import { QuickLog } from "./QuickLog";
@@ -101,6 +102,8 @@ export default function Index() {
 			) : (
 				<Inbox />
 			)}
+
+			{beats.data && hasJustBegun(beats.data, new Date()) && <HeardOf />}
 
 			<div className="mt-5">
 				<FlowHeadline />

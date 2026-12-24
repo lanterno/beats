@@ -38,7 +38,8 @@ const FIRST_PATH = window.location.pathname;
 let loaded = false;
 let departed = false;
 
-function visitorDeclined(): boolean {
+/** Do Not Track or Global Privacy Control. PRIVACY.md says what stays away for it. */
+export function visitorDeclined(): boolean {
 	const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
 	return nav.globalPrivacyControl === true || nav.doNotTrack === "1";
 }

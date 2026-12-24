@@ -21,6 +21,11 @@ test.beforeEach(async ({ page }) => {
 		},
 	});
 	test.skip(!!CATCHER, "a code comes first: signing-up.spec.ts has that way");
+	// An address of its own, as another person has: five sign-ups a minute come from one.
+	const address = `10.${[16, 8, 0].map((bits) => (Date.now() >> bits) & 255).join(".")}`;
+	await page.route("**/api/auth/**", (route) =>
+		route.continue({ headers: { ...route.request().headers(), "x-forwarded-for": address } }),
+	);
 	await page.goto("/sign-in");
 	await page.getByRole("button", { name: "Create an account" }).click();
 	await page.getByLabel("Email").fill(`e2e-first-${Date.now()}@example.com`);
@@ -53,6 +58,14 @@ for (const width of [390, 1440]) {
 			await expect(main.getByRole("heading", { name: "Projects" })).toBeVisible();
 			await page.waitForLoadState("networkidle");
 			expect(scored).toEqual([]);
+
+			// Asked once a session is finished, and once only.
+			await main.getByRole("button", { name: "A friend" }).click();
+			await expect(main.getByText("Thank you, that helps.")).toBeVisible();
+			await page.reload();
+			await expect(main.getByRole("heading", { name: "Projects" })).toBeVisible();
+			await expect(main.getByText(/Where did you hear of/)).toHaveCount(0);
+
 			if (width === 390) await page.getByRole("button", { name: "Open menu" }).click();
 			await expect(
 				page.getByRole("button", { name: "Start", exact: true }).filter({ visible: true }),
@@ -79,7 +92,10 @@ test("a day job starts with a balance that knows its canton, and switching is on
 	await page.getByRole("button", { name: "New project" }).first().click();
 	await page.getByLabel("Name").fill("Side thing");
 	await page.getByRole("button", { name: "Create project" }).click();
+	// The page says so before the API does, and leaving it now would cancel the write.
+	const switched = page.waitForResponse((r) => r.url().includes("/switch") && r.ok());
 	await main.getByRole("button", { name: "Switch the timer to Side thing" }).click();
+	await switched;
 	await expect(main.getByRole("button", { name: "Stop the timer on Side thing" })).toBeVisible();
 	await page.goto("/app");
 	await expect(main.getByRole("button", { name: "Stop the timer on Side thing" })).toBeVisible();
