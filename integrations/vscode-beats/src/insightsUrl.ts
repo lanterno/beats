@@ -26,9 +26,11 @@ export interface InsightsFilter {
  *
  * - `base` is normalized: trailing slash stripped so the result is
  *   always `<base>/insights` not `<base>//insights`.
+ * - The filter goes behind the `#`, which the browser sends to nobody:
+ *   a folder's path is not for whoever delivers the page.
  * - Filter values are encoded via URLSearchParams so paths with
  *   spaces / `&` / `=` round-trip into the URL safely. Same encoding
- *   the web client uses when serializing into the search string.
+ *   the web client uses when writing them.
  * - Param order is alphabetical (URLSearchParams preserves insertion
  *   order, so we set them in alphabetical key order). Two consecutive
  *   runs produce byte-identical URLs — matters for clipboard diffs
@@ -41,5 +43,5 @@ export function buildInsightsUrl(base: string, filter: InsightsFilter = {}): str
 	if (filter.language) params.set("language", filter.language);
 	if (filter.repo) params.set("repo", filter.repo);
 	const q = params.toString();
-	return q ? `${trimmed}/insights?${q}` : `${trimmed}/insights`;
+	return q ? `${trimmed}/insights#${q}` : `${trimmed}/insights`;
 }

@@ -20,7 +20,7 @@ describe("buildInsightsUrl", () => {
 	it("appends ?repo=<encoded path> when a workspace is open", () => {
 		assert.equal(
 			buildInsightsUrl("http://localhost:8080", { repo: "/Users/me/code/beats" }),
-			"http://localhost:8080/insights?repo=%2FUsers%2Fme%2Fcode%2Fbeats",
+			"http://localhost:8080/insights#repo=%2FUsers%2Fme%2Fcode%2Fbeats",
 		);
 	});
 
@@ -33,7 +33,7 @@ describe("buildInsightsUrl", () => {
 		);
 		assert.equal(
 			buildInsightsUrl("https://beats.example.com/", { repo: "/code/x" }),
-			"https://beats.example.com/insights?repo=%2Fcode%2Fx",
+			"https://beats.example.com/insights#repo=%2Fcode%2Fx",
 		);
 	});
 
@@ -58,19 +58,22 @@ describe("buildInsightsUrl", () => {
 		});
 		const parsed = new URL(url);
 		assert.equal(parsed.pathname, "/insights");
-		assert.equal(parsed.searchParams.get("repo"), "/Users/me/My Code/x&y=z");
+		assert.equal(new URLSearchParams(parsed.hash.slice(1)).get("repo"), "/Users/me/My Code/x&y=z");
 	});
 
 	it("appends ?language=<id> when only language is set", () => {
 		const url = buildInsightsUrl("http://localhost:8080", { language: "go" });
-		assert.equal(new URL(url).searchParams.get("language"), "go");
+		assert.equal(new URLSearchParams(new URL(url).hash.slice(1)).get("language"), "go");
 	});
 
 	it("appends ?bundle=<id> when only bundle is set", () => {
 		const url = buildInsightsUrl("http://localhost:8080", {
 			bundle: "com.microsoft.VSCode",
 		});
-		assert.equal(new URL(url).searchParams.get("bundle"), "com.microsoft.VSCode");
+		assert.equal(
+			new URLSearchParams(new URL(url).hash.slice(1)).get("bundle"),
+			"com.microsoft.VSCode",
+		);
 	});
 
 	it("composes all three axes in the URL", () => {
@@ -79,7 +82,7 @@ describe("buildInsightsUrl", () => {
 			language: "go",
 			bundle: "com.microsoft.VSCode",
 		});
-		const params = new URL(url).searchParams;
+		const params = new URLSearchParams(new URL(url).hash.slice(1));
 		assert.equal(params.get("repo"), "/Users/me/code/beats");
 		assert.equal(params.get("language"), "go");
 		assert.equal(params.get("bundle"), "com.microsoft.VSCode");
@@ -94,6 +97,6 @@ describe("buildInsightsUrl", () => {
 			language: "l",
 			bundle: "b",
 		});
-		assert.equal(url, "http://localhost:8080/insights?bundle=b&language=l&repo=r");
+		assert.equal(url, "http://localhost:8080/insights#bundle=b&language=l&repo=r");
 	});
 });
