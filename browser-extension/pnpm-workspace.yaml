@@ -1,3 +1,9 @@
 # pnpm settings (not package.json's "pnpm" field, which pnpm 11+ no longer reads).
 # The release-age cooldown is pnpm's default and stays on, as in ui/.
 packages: []
+
+# Security pins below web-ext, Mozilla's linter: nothing here is in the extension.
+# domutils is not pinned: its fix is in 4, and the linter's css-select 5 calls 3.
+overrides:
+  "css-what@>=3.0.0 <8.1.0": ">=8.1.0 <9"
+  "minimatch@>=7.0.0 <11.0.8": ">=11.0.8 <12"
