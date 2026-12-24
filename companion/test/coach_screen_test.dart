@@ -81,6 +81,14 @@ void main() {
     expect(api.asked.last == longest, isTrue);
   });
 
+  testWidgets('he says that he is an AI and can be wrong, once there is a conversation too', (tester) async {
+    await _open(tester);
+    await tester.tap(find.text("How's my week going?"));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Hi, I'm"), findsNothing);
+    expect(find.textContaining('is an AI and can be wrong'), findsOneWidget);
+  });
+
   testWidgets('the Enter that takes a word from an input method sends nothing', (tester) async {
     final api = await _open(tester);
     Future<void> enterAfter(TextEditingValue typed) async {

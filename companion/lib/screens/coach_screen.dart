@@ -274,7 +274,9 @@ class _CoachScreenState extends State<CoachScreen> {
                   const SizedBox(height: 18),
                   _weekPanel(context),
                 ]);
-                final chat = SizedBox(height: 640, child: _chatPanel(context));
+                // Taller with large text, or what stands around the conversation leaves it no room.
+                final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
+                final chat = SizedBox(height: 640 * scale.clamp(1.0, 2.0), child: _chatPanel(context));
                 if (box.maxWidth < 860) {
                   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     left,
@@ -526,8 +528,8 @@ class _CoachScreenState extends State<CoachScreen> {
                       const Pete(crop: PeteCrop.figure, size: 120),
                       const SizedBox(height: 14),
                       Text(
-                        'Hi, I\'m $assistantName. Ask me about your time: your week, your focus, '
-                        'what to do next.',
+                        'Hi, I\'m $assistantName, an AI. Ask me about your time: your week, your '
+                        'focus, what to do next. I can be wrong.',
                         textAlign: TextAlign.center,
                         style: SkyType.body(14).copyWith(color: p.inkMuted),
                       ),
@@ -573,7 +575,7 @@ class _CoachScreenState extends State<CoachScreen> {
           ]),
         ),
         Container(
-          margin: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 6),
           padding: EdgeInsets.fromLTRB(16, 4, 6, _tooLong == null ? 4 : 10),
           decoration: BoxDecoration(
             color: p.panel.withValues(alpha: 1),
@@ -631,6 +633,13 @@ class _CoachScreenState extends State<CoachScreen> {
               ),
             ),
           ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(30, 0, 18, 12),
+          child: Text(
+            '$assistantName is an AI and can be wrong. Check what matters.',
+            style: SkyType.body(12).copyWith(color: p.inkMuted),
+          ),
         ),
       ]),
     );
