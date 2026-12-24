@@ -8,6 +8,7 @@
 import type {
 	AccountRow,
 	AccountsReport,
+	HeardOf,
 	HoursBucket,
 	HoursReport,
 	HoursUnit,
@@ -165,4 +166,27 @@ export function everyoneNote({
 export function doorName({ kind, provider }: Pick<OnlyDoor, "kind" | "provider">): string {
 	if (kind === "passkey") return "Passkeys";
 	return kind === "address" ? "Codes by email" : `Single sign-on: ${provider}`;
+}
+
+/** The API's places (domain/heard_of.py) as a reader says them. */
+const PLACES: Record<string, string> = {
+	friend: "a friend",
+	work: "work",
+	search: "a search",
+	assistant: "an AI assistant",
+	forum: "a forum or social network",
+	article: "an article or video",
+	github: "GitHub",
+	store: "an app store",
+	elsewhere: "somewhere else",
+};
+
+/** A line a week, in the API's order: newest first, the place most named leading. */
+export function heardByWeek(rows: readonly HeardOf[]): { week: string; said: string }[] {
+	const weeks = new Map<string, string[]>();
+	for (const row of rows) {
+		const said = `${whole(row.people)} ${PLACES[row.place] ?? row.place}`;
+		weeks.set(row.week, [...(weeks.get(row.week) ?? []), said]);
+	}
+	return [...weeks].map(([week, said]) => ({ week, said: said.join(", ") }));
 }
