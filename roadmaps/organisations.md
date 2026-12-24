@@ -328,19 +328,6 @@ end before the month starts (one query, on the same stamp) and judge the
 first day against it; test the boundary in `src/beats/test_compliance.py`.
 Found 2026-12-08 (#352).
 
-### Retention floors are missing for Switzerland, Portugal and Denmark
-Labels: api, bug
-Where: api/src/beats/domain/retention.py:32 (`RETENTION_FLOOR_YEARS`)
-The three fall to the default of four years, and each asks for five: Switzerland's ArGV 1
-art. 73(2), Portugal's Código do Trabalho art. 202, Denmark's working-time act § 4 b(3). The
-Swiss years begin when a record stops being valid, and the Danish ones when the period for
-averaging the week (four months) has ended. Both are later than the entry's own day, which is what
-the product counts from, so a floor of six is the simple safe value there. For a country the table
-does not know, the purge should refuse to run rather than assume four. No purge is run for an
-organisation in one of the three before this. Correct the docstring, decision 30 and
-legal/dpia-template.md § 3, which list the floors and say what an unknown country gets, and test all
-three. Found 2026-12-22.
-
 ### Whether a month that owes no hours stores a balance
 Labels: api, decision
 Where: api/src/beats/domain/employment.py:670 (`_freeze`), api/src/beats/domain/models_organisations.py:367 (`FrozenMonth`)

@@ -246,6 +246,31 @@ class TestRetention:
         assert kept.years == 10
         assert not any(kept.counts.values()), "a five-year-old Polish record is still owed"
 
+    @pytest.mark.parametrize(("country", "floor"), [("PT", 5), ("CH", 6), ("DK", 6)])
+    def test_five_years_from_a_later_day_is_a_floor_of_six(
+        self, client, auth_headers, country, floor
+    ):
+        """An organisation that set nothing keeps its country's floor, though
+        the default is shorter."""
+        org = _create_org(client, auth_headers, name=country, holiday_country=country)
+        refused = self._settings(
+            client, auth_headers, org, holiday_country=country, retention_years=floor - 1
+        )
+        assert refused.status_code == 409, refused.text
+        assert self._counts(self._purge(), org["id"]).years == floor
+
+    def test_a_country_whose_period_is_not_written_down_is_left_alone(self, client, auth_headers):
+        org = _create_org(client, auth_headers, name="Milano", holiday_country="IT")
+        member = _new_user()
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        project = _org_project(client, auth_headers, org["id"])
+        _assign(client, auth_headers, org["id"], project["id"], member_id)
+        _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+
+        mine = self._counts(self._purge(apply=True, today=date(2046, 3, 4)), org["id"])
+        assert mine.left_alone
+        assert _db().timeLogs.count_documents({"organisation_id": org["id"]}) == 1
+
     def test_a_spent_tombstone_goes_and_an_owed_one_stays(self, client, auth_headers):
         """#408: erasure keeps a former member's name, address and contract
         under a tombstone so the record still groups their rows. The purge

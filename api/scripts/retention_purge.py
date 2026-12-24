@@ -33,6 +33,9 @@ async def run(apply: bool) -> int:
     mode = "purged" if report.applied else "would purge (dry run; pass --apply)"
     print(f"{mode}, as of {report.today}:")
     for org in report.organisations:
+        if org.left_alone:
+            print(f"  {org.name}: left alone, its country's period is not in the table")
+            continue
         touched = {k: v for k, v in org.counts.items() if v}
         line = ", ".join(f"{k} {v}" for k, v in sorted(touched.items())) or "nothing expired"
         print(f"  {org.name} ({org.years}y, before {org.cutoff}): {line}")

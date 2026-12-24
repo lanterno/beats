@@ -20,10 +20,16 @@ Spain keeps the register four years (art. 34.9 ET); Germany two
 (§16(2) ArbZG — the June 2026 reform draft keeps the figure); France and
 Austria one; the Netherlands 52 weeks, rounded up to a year here; Poland
 holds working-time records in the employee file for ten years after the
-employment. A country this table does not know — and an organisation
-without one — takes the strictest common floor, Spain's four years, so a
-gap in the table can never allow deleting below a law we simply had not
-written down. The CNIL treats five years as a ceiling for time-clock data,
+employment. Portugal keeps them five years. Switzerland and Denmark ask for
+five too, but count from later than the record's own day: the Swiss years
+from when a record stops being valid, the Danish ones from the end of the
+four months a week is averaged over. This counts from the record's day, so
+their floor is six, which covers both.
+
+An organisation without a country takes four years, and so does the setting
+of one whose country is not in the table; but the purge leaves the second
+alone (`retention_floor_known`), since four years may be less than a law
+nobody here has written down. The CNIL treats five years as a ceiling for time-clock data,
 which is a reason to keep the default at the floor, not above it.
 """
 
@@ -35,6 +41,9 @@ RETENTION_FLOOR_YEARS: dict[str, int] = {
     "FR": 1,  # Code du travail art. D3171-16
     "AT": 1,  # §26 AZG
     "NL": 1,  # Arbeidstijdenwet: 52 weeks
+    "PT": 5,  # Código do Trabalho art. 202
+    "CH": 6,  # ArGV 1 art. 73(2): five years, from the end of the record's validity
+    "DK": 6,  # Working-time act § 4 b(3): five, from the end of the averaging period
     "PL": 10,  # Kodeks pracy: the employee file, employment + 10 years
 }
 
@@ -46,6 +55,12 @@ def retention_floor(country: str | None) -> int:
     if country is None:
         return DEFAULT_RETENTION_YEARS
     return RETENTION_FLOOR_YEARS.get(country.upper(), DEFAULT_RETENTION_YEARS)
+
+
+def retention_floor_known(country: str | None) -> bool:
+    """Whether a purge may trust the floor: no country named, or one in the
+    table. Any other country's law has yet to be read."""
+    return country is None or country.upper() in RETENTION_FLOOR_YEARS
 
 
 def retention_years(stored: int | None) -> int:

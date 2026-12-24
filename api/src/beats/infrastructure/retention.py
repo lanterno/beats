@@ -22,6 +22,10 @@ country's floor, whichever keeps longer — is handled by whose it is:
   the most personal data erasure leaves, and a period that never reached
   them would not be a period at all (#408).
 
+An organisation in a country whose period is not in the table
+(`RETENTION_FLOOR_YEARS`) is left alone and reported as such: the default is
+a guess there, and a purge cannot be taken back.
+
 The purge is run by the operator (`scripts/retention_purge.py`), dry by
 default, and is itself an audit event per organisation — counts and the
 cutoff, no data. Nothing schedules it: during the beta nothing
@@ -41,6 +45,7 @@ from beats.domain.retention import (
     DEFAULT_RETENTION_YEARS,
     effective_retention_years,
     retention_cutoff,
+    retention_floor_known,
 )
 from beats.infrastructure.organisations import member_row_collections, record_org_audit
 
@@ -53,6 +58,7 @@ class OrganisationPurge(NamedTuple):
     years: int
     cutoff: date
     counts: dict[str, int]  # action -> rows
+    left_alone: bool = False  # its country's period is not written down here
 
 
 class PurgeReport(NamedTuple):
@@ -95,6 +101,11 @@ async def purge_expired_records(
         org_id = str(org["_id"])
         years = effective_retention_years(org.get("retention_years"), org.get("holiday_country"))
         cutoff = retention_cutoff(today, years)
+        if not retention_floor_known(org.get("holiday_country")):
+            report.append(
+                OrganisationPurge(org_id, org.get("name", "?"), years, cutoff, {}, left_alone=True)
+            )
+            continue
         # Beats store `start` as BSON datetimes (the beat repository's
         # dump_mode is "python"); absences, adjustments, timesheet months
         # and audit instants are ISO strings. Each gets the type it compares.

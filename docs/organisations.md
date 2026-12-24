@@ -672,10 +672,12 @@ what only matters past a handful of people. Decisions 21–30:
     person.** An organisation keeps its working-time record for
     `retention_years`, refused below the floor of its country (409
     `RETENTION_BELOW_FLOOR`: Spain's art. 34.9 ET gives 4, Germany 2,
-    France, Austria and the Netherlands 1, Poland 10; a country the table
-    does not know gets 4, so a gap can never permit deleting below a law we
-    had not written down). The default is 4 years from the record's date —
-    the strictest common floor, inside the CNIL's 5-year ceiling for
+    France, Austria and the Netherlands 1, Portugal 5, Poland 10. Switzerland
+    and Denmark ask for 5 counted from later than the record's own day, so
+    their floor is 6). An organisation without a country, or in one the table
+    does not know, may set 4 or more; the purge leaves the second alone until
+    its country's period is written down. The default is 4 years from the record's date —
+    Spain's floor, inside the CNIL's 5-year ceiling for
     time-clock data. The period applies to the organisation's record — the
     stamped entries and absences, the frozen months, the contract and
     adjustments behind a balance it read, and tombstoned ex-member rows —

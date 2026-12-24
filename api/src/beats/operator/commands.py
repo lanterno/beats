@@ -739,7 +739,8 @@ class RetentionPurge:
     async def describe(self, ctx: CommandContext, args: Any) -> dict[str, Any]:
         """The dry run, summed: rows past their period that would go, and
         living members' rows that would lose the stamp and stay theirs. An
-        organisation with nothing past its period is read, not touched."""
+        organisation with nothing past its period is read, not touched, and
+        one in a country whose period is not written down is left alone."""
         from beats.infrastructure.retention import purge_expired_records
 
         report = await purge_expired_records(
@@ -753,7 +754,8 @@ class RetentionPurge:
             "rows_unstamped": sum(
                 n for c in counts for k, n in c.items() if k.endswith("_unstamped")
             ),
-            "cutoff": one.cutoff.isoformat() if one else None,
+            "cutoff": one.cutoff.isoformat() if one and not one.left_alone else None,
+            "left_alone": sum(1 for o in report.organisations if o.left_alone),
         }
 
     async def execute(self, ctx: CommandContext, args: Any) -> dict[str, Any]:
