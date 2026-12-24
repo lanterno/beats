@@ -6192,6 +6192,146 @@
         "title": "MergeProjectRequest",
         "type": "object"
       },
+      "MonthSheetResponse": {
+        "properties": {
+          "absence_days": {
+            "title": "Absence Days",
+            "type": "number"
+          },
+          "adjusted": {
+            "title": "Adjusted",
+            "type": "number"
+          },
+          "brought_forward": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brought Forward"
+          },
+          "carried_forward": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carried Forward"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/SheetDayResponse"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "holidays": {
+            "title": "Holidays",
+            "type": "integer"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "worked": {
+            "title": "Worked",
+            "type": "number"
+          }
+        },
+        "required": [
+          "project_id",
+          "project",
+          "organisation",
+          "user_id",
+          "person",
+          "timezone",
+          "month",
+          "first",
+          "last",
+          "brought_forward",
+          "expected",
+          "worked",
+          "adjusted",
+          "holidays",
+          "absence_days",
+          "carried_forward",
+          "days"
+        ],
+        "title": "MonthSheetResponse",
+        "type": "object"
+      },
       "MonthlyTotalsResponse": {
         "description": "Response schema for monthly totals.",
         "properties": {
@@ -9110,6 +9250,160 @@
           "setup"
         ],
         "title": "SetupResponse",
+        "type": "object"
+      },
+      "SheetBreakResponse": {
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "SheetBreakResponse",
+        "type": "object"
+      },
+      "SheetDayResponse": {
+        "description": "One day: when it was worked, what it owed and where the balance stood\nat its end. A figure the day has no expectation for is null.",
+        "properties": {
+          "absence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbsenceType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted"
+          },
+          "adjustment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdjustmentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "breaks": {
+            "items": {
+              "$ref": "#/components/schemas/SheetBreakResponse"
+            },
+            "title": "Breaks",
+            "type": "array"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "first_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Start"
+          },
+          "half_day": {
+            "title": "Half Day",
+            "type": "boolean"
+          },
+          "holiday": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday"
+          },
+          "last_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last End"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "worked": {
+            "title": "Worked",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "first_start",
+          "last_end",
+          "running",
+          "breaks",
+          "holiday",
+          "absence",
+          "half_day",
+          "expected",
+          "worked",
+          "adjustment",
+          "adjusted",
+          "balance"
+        ],
+        "title": "SheetDayResponse",
         "type": "object"
       },
       "SheetLanguage": {
@@ -19221,6 +19515,70 @@
         ]
       }
     },
+    "/api/organisations/{organisation_id}/record/sheets": {
+      "get": {
+        "description": "The month to print: a sheet per project and person of `/record`, for\nthe same readers, through yesterday in the organisation's timezone. Each\nday has its first start, last end and breaks, what a contract owed, and\nthe balance at its end, so the last day of a month that is over closes on\nthe figure its approval stores. No balance where `/record` has none.\nSomebody who was not on the project that month and has nothing in it gets\nno sheet.",
+        "operationId": "read_record_sheets_api_organisations__organisation_id__record_sheets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The month wanted, as YYYY-MM.",
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "examples": [
+                "2026-09"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MonthSheetResponse"
+                  },
+                  "title": "Response Read Record Sheets Api Organisations  Organisation Id  Record Sheets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Record Sheets",
+        "tags": [
+          "Employment"
+        ]
+      }
+    },
     "/api/organisations/{organisation_id}/requests": {
       "get": {
         "description": "The join requests waiting on an invite link with an approval step,\neach with the role approving it would grant. Admins.",
@@ -19916,6 +20274,70 @@
           }
         },
         "summary": "Read Visible Csv",
+        "tags": [
+          "Employment"
+        ]
+      }
+    },
+    "/api/organisations/{organisation_id}/visible/sheets": {
+      "get": {
+        "description": "`/record/sheets` narrowed to the caller, as `/visible` is `/record`:\nthe sheets the organisation can print about them. Members and former\nmembers.",
+        "operationId": "read_visible_sheets_api_organisations__organisation_id__visible_sheets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The month wanted, as YYYY-MM.",
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "examples": [
+                "2026-09"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MonthSheetResponse"
+                  },
+                  "title": "Response Read Visible Sheets Api Organisations  Organisation Id  Visible Sheets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Visible Sheets",
         "tags": [
           "Employment"
         ]
@@ -21164,6 +21586,84 @@
           }
         },
         "summary": "Get Ledger",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/projects/{project_id}/month-sheet": {
+      "get": {
+        "description": "The same month as `/timesheet.csv`, figure for figure and refused\nalike, to be shown and printed: each day also has its first start, its\nlast end and every break with its start and end. A break is a gap of a\nminute or more between two entries; on an organisation's project, the\ncaller's time on that organisation's other projects is none.",
+        "operationId": "get_month_sheet_api_projects__project_id__month_sheet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The month wanted, as YYYY-MM.",
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "examples": [
+                "2026-09"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          },
+          {
+            "description": "IANA timezone name (e.g. America/New_York). Defaults to UTC.",
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA timezone name (e.g. America/New_York). Defaults to UTC.",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthSheetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Month Sheet",
         "tags": [
           "Projects"
         ]

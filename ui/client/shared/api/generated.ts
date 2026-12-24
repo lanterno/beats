@@ -3706,6 +3706,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organisations/{organisation_id}/record/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Record Sheets
+         * @description The month to print: a sheet per project and person of `/record`, for
+         *     the same readers, through yesterday in the organisation's timezone. Each
+         *     day has its first start, last end and breaks, what a contract owed, and
+         *     the balance at its end, so the last day of a month that is over closes on
+         *     the figure its approval stores. No balance where `/record` has none.
+         *     Somebody who was not on the project that month and has nothing in it gets
+         *     no sheet.
+         */
+        get: operations["read_record_sheets_api_organisations__organisation_id__record_sheets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organisations/{organisation_id}/requests": {
         parameters: {
             query?: never;
@@ -3912,6 +3938,28 @@ export interface paths {
          *     (#415). A `tz` the caller still sends is ignored.
          */
         get: operations["read_visible_csv_api_organisations__organisation_id__visible_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organisations/{organisation_id}/visible/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Visible Sheets
+         * @description `/record/sheets` narrowed to the caller, as `/visible` is `/record`:
+         *     the sheets the organisation can print about them. Members and former
+         *     members.
+         */
+        get: operations["read_visible_sheets_api_organisations__organisation_id__visible_sheets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4338,6 +4386,30 @@ export interface paths {
          *     goal and its hours and nulls for the rest.
          */
         get: operations["get_ledger_api_projects__project_id__ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/month-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Month Sheet
+         * @description The same month as `/timesheet.csv`, figure for figure and refused
+         *     alike, to be shown and printed: each day also has its first start, its
+         *     last end and every break with its start and end. A break is a gap of a
+         *     minute or more between two entries; on an organisation's project, the
+         *     caller's time on that organisation's other projects is none.
+         */
+        get: operations["get_month_sheet_api_projects__project_id__month_sheet_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7378,6 +7450,49 @@ export interface components {
             /** Into */
             into: string;
         };
+        /** MonthSheetResponse */
+        MonthSheetResponse: {
+            /** Absence Days */
+            absence_days: number;
+            /** Adjusted */
+            adjusted: number;
+            /** Brought Forward */
+            brought_forward: number | null;
+            /** Carried Forward */
+            carried_forward: number | null;
+            /** Days */
+            days: components["schemas"]["SheetDayResponse"][];
+            /** Expected */
+            expected: number | null;
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /** Holidays */
+            holidays: number;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Month */
+            month: string;
+            /** Organisation */
+            organisation: string | null;
+            /** Person */
+            person: string | null;
+            /** Project */
+            project: string;
+            /** Project Id */
+            project_id: string;
+            /** Timezone */
+            timezone: string;
+            /** User Id */
+            user_id: string | null;
+            /** Worked */
+            worked: number;
+        };
         /**
          * MonthlyTotalsResponse
          * @description Response schema for monthly totals.
@@ -8596,6 +8711,53 @@ export interface components {
             setup: string;
             /** Uri */
             uri: string;
+        };
+        /** SheetBreakResponse */
+        SheetBreakResponse: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /**
+         * SheetDayResponse
+         * @description One day: when it was worked, what it owed and where the balance stood
+         *     at its end. A figure the day has no expectation for is null.
+         */
+        SheetDayResponse: {
+            absence: components["schemas"]["AbsenceType"] | null;
+            /** Adjusted */
+            adjusted: number | null;
+            adjustment: components["schemas"]["AdjustmentKind"] | null;
+            /** Balance */
+            balance: number | null;
+            /** Breaks */
+            breaks: components["schemas"]["SheetBreakResponse"][];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Expected */
+            expected: number | null;
+            /** First Start */
+            first_start: string | null;
+            /** Half Day */
+            half_day: boolean;
+            /** Holiday */
+            holiday: string | null;
+            /** Last End */
+            last_end: string | null;
+            /** Running */
+            running: boolean;
+            /** Worked */
+            worked: number;
         };
         /**
          * SheetLanguage
@@ -15324,6 +15486,47 @@ export interface operations {
             };
         };
     };
+    read_record_sheets_api_organisations__organisation_id__record_sheets_get: {
+        parameters: {
+            query: {
+                /** @description The month wanted, as YYYY-MM. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthSheetResponse"][];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_requests_api_organisations__organisation_id__requests_get: {
         parameters: {
             query?: never;
@@ -15795,6 +15998,47 @@ export interface operations {
                 };
                 content: {
                     "text/csv": unknown;
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_visible_sheets_api_organisations__organisation_id__visible_sheets_get: {
+        parameters: {
+            query: {
+                /** @description The month wanted, as YYYY-MM. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthSheetResponse"][];
                 };
             };
             /** @description Not found */
@@ -16638,6 +16882,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ledger"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_month_sheet_api_projects__project_id__month_sheet_get: {
+        parameters: {
+            query: {
+                /** @description The month wanted, as YYYY-MM. */
+                month: string;
+                /** @description IANA timezone name (e.g. America/New_York). Defaults to UTC. */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthSheetResponse"];
                 };
             };
             /** @description Not found */
