@@ -2570,6 +2570,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/heard-of": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Heard */
+        post: operations["heard_api_heard_of_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/intelligence/digests": {
         parameters: {
             query?: never;
@@ -6644,6 +6661,10 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HeardOfRequest */
+        HeardOfRequest: {
+            place: components["schemas"]["Place"];
+        };
         /**
          * HeatmapDayResponse
          * @description Response schema for a single day in the contribution heatmap.
@@ -7649,6 +7670,11 @@ export interface components {
          * @enum {string}
          */
         PeteMood: "happy" | "thinking" | "joy" | "worried" | "sleepy";
+        /**
+         * Place
+         * @enum {string}
+         */
+        Place: "friend" | "work" | "search" | "assistant" | "forum" | "article" | "github" | "store" | "elsewhere";
         /** PlanAskedInfo */
         PlanAskedInfo: {
             /** Targets */
@@ -13101,6 +13127,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    heard_api_heard_of_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeardOfRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

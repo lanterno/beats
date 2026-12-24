@@ -4565,6 +4565,18 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HeardOfRequest": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          }
+        },
+        "required": [
+          "place"
+        ],
+        "title": "HeardOfRequest",
+        "type": "object"
+      },
       "HeatmapDayResponse": {
         "description": "Response schema for a single day in the contribution heatmap.",
         "properties": {
@@ -6978,6 +6990,21 @@
           "sleepy"
         ],
         "title": "PeteMood",
+        "type": "string"
+      },
+      "Place": {
+        "enum": [
+          "friend",
+          "work",
+          "search",
+          "assistant",
+          "forum",
+          "article",
+          "github",
+          "store",
+          "elsewhere"
+        ],
+        "title": "Place",
         "type": "string"
       },
       "PlanAskedInfo": {
@@ -15979,6 +16006,40 @@
         "summary": "Github Status",
         "tags": [
           "github"
+        ]
+      }
+    },
+    "/api/heard-of": {
+      "post": {
+        "operationId": "heard_api_heard_of_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeardOfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Heard",
+        "tags": [
+          "account"
         ]
       }
     },
