@@ -2,8 +2,7 @@
 
 **Blocks:** nothing. **Due by 2027-02-01**, and waiting for nothing else here: the trader's question, first in *Work*.
 **Blocked by:** for the browser extension, the owner's store accounts and [shop-window.md](shop-window.md), step 3
-(an app says which one it is when it pairs, which cannot be added to rows already made), and for Chrome's store the
-imprint of its step 9 too.
+(an app says which one it is when it pairs, which cannot be added to rows already made).
 
 Small apps somebody finds in a store and uses at once, with no account, that make LifePete
 known (asked for on 2026-12-22, as marketing: [marketing.md](marketing.md)). The browser
@@ -40,8 +39,7 @@ Then:
   account (a one-time fee, and two-step verification on), an
   [addons.mozilla.org](https://addons.mozilla.org/developers/) one, and one for
   [Edge Add-ons](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/create-dev-account)
-  (free). Chrome shows a trader's name, address and phone number on the listing, so it comes after the imprint
-  ([shop-window.md](shop-window.md), step 9), and it never lets the account's e-mail address change.
+  (free). Chrome shows a trader's name, address and phone number on the listing, and it never lets the account's e-mail address change.
 - [ ] **Owner:** try both builds by hand, above all Connect: the browser's own permission question
   is the one thing no test here has seen.
 - [ ] **Owner:** submit them, Firefox first, from `pnpm package` and `browser-extension/store/listing.md`.

@@ -1,7 +1,7 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no post before the imprint of step 9, steps 10 and 11, and step 5 of
-[backoffice.md](backoffice.md). Chrome's store listing waits for that imprint too. **Blocked by:** the owner's
+**Blocks:** [marketing.md](marketing.md): no post before steps 10 and 11, and step 5 of
+[backoffice.md](backoffice.md). **Blocked by:** the owner's
 yes to the tap (step 11).
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
@@ -59,16 +59,9 @@ typefaces of our own, on 2026-12-24, and with them step 7, a home page of what w
   website*). Behind a `#` the browser keeps it to itself. The links already sent go on working. The same goes
   for the filters of Insights, a folder's full path among them, which the editor extension, `beatsd open` and
   the companion put in the address too. Then that sentence of PRIVACY.md goes, and [legal/dpa.md](legal/dpa.md)'s with it.
-- [ ] **9. Pages beside the app** (M). `scripts/gen_pages.py`, on the pattern of `gen_privacy.py`, writes
-  static pages and a real `sitemap.xml` in the `deploy` job of `.github/workflows/ui.yml`, not into
-  `ui/public/`. What lies there is built into everybody's own copy (`ui/Dockerfile`), and a copy must carry
-  neither our imprint nor our visitor counter (PRIVACY.md, *The website*). The imprint's name and address come
-  from repository secrets, so they are in no commit and in no log: GitHub prints a variable's value in the
-  job's log, and ours are public. The service worker lets every address that ends in `.html` or `.xml` through
-  (`ui/vite.config.ts:107`; it knows only `privacy.html` today), and `scripts/gen_pages.py` joins the `paths`
-  that start the workflow. The home page and the sign-in page link to the imprint, on lifepete.com alone. The
-  first pages:
-  - An imprint, before the first post.
+- [ ] **9. Pages beside the app** (M). The imprint and `sitemap.xml` are live since 2026-12-24, written by
+  `scripts/gen_pages.py` in the `deploy` job (CLAUDE.md, *The imprint*), and the next pages go the same way,
+  each into the sitemap's list too:
   - How to connect an assistant, which the assistants' directory asks for ([mcp.md](mcp.md), *Listings*).
   - A month sheet with no account, in German and in English (M of its own): start, end
     and breaks of each day, the holidays of the canton from the calendars the product already uses (the German
@@ -98,14 +91,13 @@ typefaces of our own, on 2026-12-24, and with them step 7, a home page of what w
       month is still there after the browser restarts, the backup file brings it back, and it prints.
   - How an overtime balance is counted.
 
-  PRIVACY.md first, if a page is to carry the home page's counter. *Done when* the imprint opens from the home
-  page's footer in a browser that has been there before, `sitemap.xml` is XML, and a self-hosted build holds
-  none of these pages.
+  PRIVACY.md first, if a page is to carry the home page's counter. *Done when* each page opens in a browser that
+  has been there before, and a self-hosted build holds none of them.
 - [ ] **The end-to-end tests run by themselves** (S). `ui/e2e` runs in no workflow, so a new account's first
   minute (`first-timer.spec.ts`) is only checked by hand. A job of its own with the API and a Mongo beside it,
   outside the deploy.
-- [ ] **10. The shop window is watched every day** (S, after the imprint and the sitemap of
-  step 9, and the redirect of www below; before that it is red every day). A scheduled workflow walks in as
+- [ ] **10. The shop window is watched every day** (S, after the redirect of www below;
+  before that it is red every day). A scheduled workflow walks in as
   a stranger: the newest `v*` release downloads, runs and names lifepete.com; Latest is a `v*` tag and
   newer than the newest advisory; the images pull and answer `/health`; www redirects; the preview picture
   is a picture and the sitemap is XML; the home page calls no host off a short list. *Done when* it is

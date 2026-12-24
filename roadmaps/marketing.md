@@ -1,7 +1,7 @@
 # Marketing and selling LifePete
 
-**Blocks:** nothing in the code. **Blocked by:** for a post, the imprint of step 9 of
-[shop-window.md](shop-window.md) (Chrome's store listing needs it too), its steps 10 and 11, and step 5 of
+**Blocks:** nothing in the code. **Blocked by:** for a post, steps 10 and 11 of
+[shop-window.md](shop-window.md), and step 5 of
 [backoffice.md](backoffice.md); for organisations the owner does not know, counsel's review (#352) and
 payments (#345).
 
@@ -80,7 +80,7 @@ a crowd and goes once.
 
 | | Needs | Notes |
 |---|---|---|
-| The browsers' stores: Firefox, Edge, Chrome | the owner's accounts, an app that says which one it is when it pairs (shop-window.md, step 3), and for Chrome the imprint (step 9) | The extension is a timer with no account. A listing brings few people by itself; it is a place to link to ([store-apps.md](store-apps.md)) |
+| The browsers' stores: Firefox, Edge, Chrome | the owner's accounts, an app that says which one it is when it pairs (shop-window.md, step 3) | The extension is a timer with no account. A listing brings few people by itself; it is a place to link to ([store-apps.md](store-apps.md)) |
 | Newsletters and directories that take a form | images to pull, pictures, a tagged release | Slow queues and no crowd, so they are the right first readers |
 | Communities of people who run their own software | the same, and the paragraph on AI | One at a time, in the owner's words |
 | Lists on GitHub that people browse | a release more than four months old, documentation that works | Some accept no text by an AI |
@@ -150,7 +150,7 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
 
 ## Work
 
-- [ ] The imprint of step 9 of [shop-window.md](shop-window.md), then its steps 10 and 11.
+- [ ] Steps 10 and 11 of [shop-window.md](shop-window.md).
 - [ ] The words, approved once: the sentence, a paragraph, the price, and answers with their proof to the
   questions people will ask (how AI is used, who runs it, where the data is, whether there are backups, what an
   employer sees). They live in the plan and feed every page and form.
