@@ -21,5 +21,6 @@ test.describe("Pricing on the marketing page", () => {
 		await expect(pricing.getByText("Free for up to five people")).toContainText(
 			"for each person, the first five too",
 		);
+		await expect(pricing.getByText("Everybody who has joined counts")).toBeVisible();
 	});
 });

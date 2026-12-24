@@ -435,13 +435,13 @@ function PricingSection() {
 						<span className="homepage-price-beta">Free during beta</span>
 					</p>
 					<p className="homepage-card-text">
-						Free for up to five people on your projects; from the sixth on, €8 a month for each
-						person, the first five too.
+						Free for up to five people; from the sixth on, €8 a month for each person, the first
+						five too.
 					</p>
 					<p className="homepage-card-text">
 						That is with a yearly bill; with a monthly one it is €10. Nobody pays before the beta
-						ends, and you are told in advance. Whoever only reads the hours, like an accountant or a
-						works council, is always free.
+						ends, and you are told in advance. Everybody who has joined counts, whatever they do in
+						it.
 					</p>
 					<p className="homepage-card-text">
 						Everybody signs in with a passkey, a code by email, Google or GitHub.
