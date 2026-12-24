@@ -83,7 +83,6 @@ only names the same places as the visitor counts.
 | The extension's timer as a page with no account (M). `tracker/keeper.ts` takes its storage, clock and network as arguments; two open tabs need one writer | People leave at sign-up |
 | German, from signing in to the monthly sheet (L) | The count on step 9's month sheet, or organisations that say the language stopped them |
 | A break in a logged session, an importer from Clockify and Harvest (M each) | Whoever stays asks for it: employees for the first, people with clients for the second. |
-| A Pause button that stops the timer and offers to go on, in the web app, the companion and the extension (S). The gap it leaves is the break | Next: the month to print is there and shows breaks ([docs/work-contracts.md](../docs/work-contracts.md)) |
 | Staying signed in for 30 days on one's own computer (S), where what matters goes on asking for a fresh sign-in. A session token lives for an hour today, unless an open tab renews it (`SESSION_TTL` in `api/src/beats/auth/session.py`), and [docs/account-controls.md](../docs/account-controls.md), *Logout, and sid*, is built on that | The owner's yes |
 | A script that turns a Traggo database into our own backup file, and a page that says how (M). Its maintainer archived it in November 2026. Its code is GPL, so read its data model only | People who run their own ask for it, or a post to them is agreed |
 | An expiry for the daemon's readings, about 65 MB a person and year (S) | The database past half its limit |
