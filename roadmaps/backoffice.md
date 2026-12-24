@@ -214,7 +214,7 @@ plan, or a change to one, in the chat.
 ### Sales
 
 Selling is a bet like the others, with its steps. Organisations gains what the price is counted in:
-seats (counted as [docs/pricing.md](../docs/pricing.md) defines one, people and not assignments),
+seats (counted as [docs/pricing.md](../docs/pricing.md) defines one, everybody who has joined),
 past the free ones or not, how many months are approved, and the day of the last act in its log.
 Those are counts and days from `org_members`, `org_assignments`, `org_timesheets` and `org_audit`,
 **never an entry**, and [legal/dpa.md](legal/dpa.md) § 2 names each read before it ships. Whom one

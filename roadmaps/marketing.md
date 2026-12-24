@@ -214,7 +214,8 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
   address. The repository, the binary and the database stay `beats` (CLAUDE.md, *The product name*).
 - **The first sentence** of the home page (2026-12-24): the one above. It speaks to somebody who keeps their own
   hours, and says nothing about a bill.
-- **From the sixth seat everybody pays** (2026-12-24, [docs/pricing.md](../docs/pricing.md)).
+- **From the sixth seat everybody pays, and everybody who has joined is a seat** (2026-12-24,
+  [docs/pricing.md](../docs/pricing.md)): no word may say that whoever only reads is free.
 
 ## Still the owner's
 

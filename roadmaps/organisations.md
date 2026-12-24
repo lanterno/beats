@@ -206,9 +206,8 @@ and dunning are not an organisations feature. The beta ends by 2027-06-30
 (decided 2026-12-08), and collecting has to work by then.
 
 What is this epic's, and is written into that file rather than built here:
-a seat today is counted off `org_members` and `org_assignments`, but a past
-period is not — a rejoin or a reassignment reopens the same document, a
-membership keeps only its current role, and `org_audit` can lose an event —
+a seat today is counted off `org_members`, but a past period is not — a
+rejoin reopens the same document, and `org_audit` can lose an event —
 so billing a period needs seat history of its own; an organisation that
 does not pay goes **read-only, never deleted**, because its working-time
 record is a legal one; and no billing state may ever refuse a person their

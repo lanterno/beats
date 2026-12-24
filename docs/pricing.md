@@ -30,17 +30,17 @@ built — see *What this does not decide*, below.
 
 ## What a seat is
 
-A seat is an **active member with a project assignment** — someone whose hours
-the organisation reads, or who runs the organisation. Specifically:
+A seat is an **active member of the organisation**, whatever their role and
+whether or not they are on a project: owners, admins, managers, members and
+viewers alike (decided by the owner 2026-12-24, "for now, for simplicity").
+Until that day this file left out viewers, an accountant or a works council,
+and whoever was on no project.
 
-- Owners, admins, managers and members with an active assignment count.
-- **Viewers are free**: an accountant or a works council seat reads the record
-  and changes nothing; charging for oversight is off-brand.
-- **Contractors count when assigned.** The organisation reads their hours; the
-  record is what it pays for.
+- One rule, and the organisation's own list of members is the count: nobody
+  has to work out who is paid for.
 - Invited-but-not-joined, pending join requests, and members who left or were
-  removed do not count. A seat begins when the assignment does — billing on
-  approval, never on invitation.
+  removed do not count. A seat begins when somebody joins, never with the
+  invitation.
 
 ## The beta
 

@@ -90,20 +90,17 @@ epic that priced it.
 [docs/pricing.md § What a seat is](../docs/pricing.md#what-a-seat-is)
 defines a seat. Two things that definition implies for the code:
 
-- the count at this moment is derived from `org_members` and
-  `org_assignments`; the count over a past period is not. Each keeps one
-  document per member, or per member and project, reopened in place
+- the count at this moment is the active rows of `org_members`; the count
+  over a past period is not in them. Each keeps one document per member,
+  reopened in place
   ([docs/organisations.md § Data model](../docs/organisations.md#data-model)):
-  rejoining or reassigning overwrites `joined_at` or `assigned_at` and
-  clears `left_at` or `ended_at`, and a role change — which decides
-  whether a viewer is free — is stored with no date. The history is only
+  rejoining overwrites `joined_at` and clears `left_at`. The history is only
   in `org_audit`, written after each change rather than with it, so a
   crash between the two loses the event. Billing a period needs history
   of its own — seat intervals written with the change, or the count
   pushed to the provider as it moves — not those dates;
-- **a seat begins at the assignment, never at the invitation** — at
-  `assigned_at`, and on a connected project never at `shared_from`, which
-  a connect may set in the past. The competitors' fine print is where
+- **a seat begins when somebody joins, never at the invitation** — at
+  `joined_at`. The competitors' fine print is where
   `docs/pricing.md` chose to differ, so the implementation is where that
   promise is kept or quietly lost.
 

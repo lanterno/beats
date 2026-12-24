@@ -128,8 +128,6 @@ typefaces of our own, on 2026-12-24, and with them step 7, a home page of what w
 - [ ] Cloudflare: www.lifepete.com redirected (it does not resolve today), and hello@lifepete.com forwarded,
   after a sentence each in PRIVACY.md and [legal/dpa.md](legal/dpa.md). Then `contact_email` in
   `shared/brand.json` and `scripts/gen_brand.py`.
-- [ ] Is somebody who only runs an organisation, on none of its projects, a seat that is paid for?
-  [docs/pricing.md](../docs/pricing.md) says both, and the home page counts people on projects.
 - [ ] Back office: a new status line. The public page still shows the first test post.
 
 ### Later, each on its own sign
