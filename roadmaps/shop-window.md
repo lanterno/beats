@@ -96,12 +96,8 @@ typefaces of our own, on 2026-12-24, and with them step 7, a home page of what w
 - [ ] **The end-to-end tests run by themselves** (S). `ui/e2e` runs in no workflow, so a new account's first
   minute (`first-timer.spec.ts`) is only checked by hand. A job of its own with the API and a Mongo beside it,
   outside the deploy.
-- [ ] **10. The shop window is watched every day** (S, after the redirect of www below;
-  before that it is red every day). A scheduled workflow walks in as
-  a stranger: the newest `v*` release downloads, runs and names lifepete.com; Latest is a `v*` tag and
-  newer than the newest advisory; the images pull and answer `/health`; www redirects; the preview picture
-  is a picture and the sitemap is XML; the home page calls no host off a short list. *Done when* it is
-  green against the live site and the newest release, and red pointed at v0.9.1.
+- [ ] **10. The shop window is watched every day.** Built (CLAUDE.md, *The shop window*), and red until the
+  redirect of www below. *Done when* it is green against the live site and the newest release.
 - [ ] **11. One tap: "Where did you hear of LifePete?"** (M, after its sentence in PRIVACY.md and the
   owner's yes). A line on the signed-in home page once a first session is finished, never a dialog: a fixed
   list and Skip. It adds one to that week's count and touches nothing on the account. Not shown under Do Not

@@ -200,6 +200,12 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
     FORWARDED_ALLOW_IPS=127.0.0.1 uv run uvicorn --app-dir src server:app --port 7999 --no-proxy-headers &
   cd ui && DB_DSN=mongodb://localhost:27019 DB_NAME=beats_dev JWT_SECRET=<same> pnpm e2e
   ```
+- **The shop window** is what a stranger meets, looked at from outside once a day by
+  `.github/workflows/shop-window.yml`: `scripts/shop_window.py` (the newest release, the
+  daemon in it, the advisories it must have the fixes of, www, the preview picture, the pages
+  in the sitemap and the imprint), `ui/scripts/home-hosts.mjs` (the live home page asks no host off
+  its list; PRIVACY.md comes before a new one) and the README's commands for a copy of one's own. By
+  hand, `gh workflow run shop-window.yml -f tag=v0.9.1` must come out red.
 - **The back office's pages** are opened by `backoffice/e2e/` (Playwright, in CI): every
   route on three made-up days, a quiet one, a busy one and one with the database away, at
   360 and 1,440 px. The built page is served by `operator_server` with its headers, and the

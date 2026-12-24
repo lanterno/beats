@@ -1,0 +1,79 @@
+name: Shop Window
+# Every day, what a stranger meets: the newest release, the images and the live site, from
+# outside and with no account. Tests watch the code; this watches what people are handed,
+# which can break with every test green, and with nobody pushing anything.
+#
+# A red run is mailed by GitHub to whoever last changed the schedule. Each run pulls the
+# two images and downloads the daemon once, so one a day of those counts is ours.
+#
+# By hand it can look at another release: v0.9.1 must come out red.
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Another release than Latest, such as v0.9.1
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  outside:
+    name: The release and the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: python3 scripts/shop_window.py ${TAG:+"$TAG"}
+        env:
+          TAG: ${{ inputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  home:
+    name: Whom the home page asks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          package_json_file: ui/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/home-hosts.mjs
+
+  own:
+    name: A copy of one's own
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The README's own commands, and no checkout: a stranger has none.
+      - name: Download, pull and start
+        run: |
+          from="https://github.com/$GITHUB_REPOSITORY/releases/${TAG:+download/$TAG}"
+          [ -n "$TAG" ] || from="${from}latest/download"
+          curl -fLO "$from/compose.yml"
+          curl -fLO "$from/setup.sh"
+          sh setup.sh
+          if [ -n "$TAG" ]; then echo "BEATS_VERSION=${TAG#v}" >> .env; fi
+          docker compose pull --quiet
+          docker compose up -d --wait --wait-timeout 180
+          curl -fsS --retry 10 --retry-all-errors http://localhost:6008/health
+          curl -fsS http://localhost:6008/ | grep -q '<div id="root">'
+        env:
+          TAG: ${{ inputs.tag }}
+
+      - name: What it said
+        if: failure()
+        run: if [ -f compose.yml ]; then docker compose logs --tail 100; fi
