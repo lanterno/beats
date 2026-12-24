@@ -1,12 +1,13 @@
 <!doctype html>
-<!-- The repository's social preview (Settings → General → Social preview).
-     Render to social-preview.png at 1280×640:
-     "Google Chrome" --headless --hide-scrollbars --window-size=1280,640 \
-       --screenshot=social-preview.png social-preview.html -->
+<!-- What a shared link to lifepete.com shows, and the repository's social preview
+     (Settings → General → Social preview, uploaded by hand). `node scripts/home-pictures.mjs
+     preview` in ui/ draws it into social-preview.png here and ui/public/social-preview.jpg. -->
 <html>
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@500;700&display=block">
+<link rel="stylesheet" href="../../ui/node_modules/@fontsource/m-plus-rounded-1c/latin-700.css">
+<link rel="stylesheet" href="../../ui/node_modules/@fontsource/m-plus-rounded-1c/latin-800.css">
+<link rel="stylesheet" href="../../ui/node_modules/@fontsource/zen-maru-gothic/latin-700.css">
 <style>
   html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
   body {
@@ -48,9 +49,9 @@
     </svg>
     <div>
       <h1>LifePete</h1>
-      <p>Time tracking that knows when you're in flow.</p>
+      <p>Know where your hours went,<br>and whether you are owed any.</p>
     </div>
   </div>
-  <div class="foot">lifepete.com <span>· open source, MIT · web · Mac · phone · VS Code</span></div>
+  <div class="foot">lifepete.com <span>· free for one person · open source</span></div>
 </body>
 </html>

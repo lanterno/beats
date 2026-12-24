@@ -108,8 +108,7 @@
   address and the page's address, and never a record. Every
   page of the web app fetches the public status file from Google Cloud
   Storage once a minute, which shows Google the same address, and the signed-out home page counts visits
-  with Cloudflare Web Analytics and asks GitHub's API for the project's
-  figures. The host logs every request (IP address, full URL, user
+  with Cloudflare Web Analytics. The host logs every request (IP address, full URL, user
   agent) for 30 days (PRIVACY.md, Logs).
 - **Retention**: the organisation's own setting, counted from each
   record's date and never below the floor of its country (section 3):
