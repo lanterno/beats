@@ -61,6 +61,7 @@ from beats.operator.reads import (
     DeviceSummary,
     DomainFigure,
     ErasureRequestState,
+    HeardOf,
     HoursReport,
     HoursUnit,
     MembershipSummary,
@@ -551,6 +552,9 @@ class MongoOperatorReads:
 
     async def hours(self, unit: HoursUnit, periods: int) -> HoursReport:
         return await operator_usage.hours(self._db, unit, periods)
+
+    async def heard_of(self) -> list[HeardOf]:
+        return await operator_usage.heard_of(self._db)
 
     # ── accounts ────────────────────────────────────────────────────
 

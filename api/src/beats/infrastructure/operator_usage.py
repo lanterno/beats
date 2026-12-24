@@ -24,6 +24,7 @@ from beats.operator.reads import (
     AccountRow,
     AccountsReport,
     DayFigure,
+    HeardOf,
     HoursBucket,
     HoursReport,
     HoursUnit,
@@ -283,3 +284,12 @@ async def hours(db: AsyncDatabase, unit: HoursUnit, periods: int) -> HoursReport
         this_month_hours=this_month_hours,
         buckets=buckets,
     )
+
+
+async def heard_of(db: AsyncDatabase) -> list[HeardOf]:
+    """Newest week first, and in a week the place most people named."""
+    cursor = db.heard_of.find({}).sort([("week", -1), ("people", -1), ("place", 1)])
+    return [
+        HeardOf(week=doc["week"], place=doc["place"], people=int(doc["people"]))
+        async for doc in cursor
+    ]

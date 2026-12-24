@@ -585,6 +585,16 @@ class HoursReport:
     buckets: list[HoursBucket]
 
 
+@dataclass(frozen=True)
+class HeardOf:
+    """How many people named one place, in the week that begins on `week`, a
+    Monday. Who they were is kept nowhere (infrastructure/heard_of.py)."""
+
+    week: str
+    place: str
+    people: int
+
+
 class OperatorReads(Protocol):
     """The aggregates the operator's pages read, and nothing else."""
 
@@ -606,3 +616,4 @@ class OperatorReads(Protocol):
     async def capacity(self) -> CapacityReport: ...
     async def accounts(self, limit: int = 500) -> AccountsReport: ...
     async def hours(self, unit: HoursUnit, periods: int) -> HoursReport: ...
+    async def heard_of(self) -> list[HeardOf]: ...

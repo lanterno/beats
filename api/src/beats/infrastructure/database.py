@@ -223,6 +223,9 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     # (infrastructure/database_sizes.py): SIZE_KEEP_DAYS, by the TTL on
     # `expires_at`. Keyed on the day as its _id, so it needs no other index.
     await db.database_sizes.create_index("expires_at", expireAfterSeconds=0)
+    # Where people heard of the product, a number per week and place
+    # (infrastructure/heard_of.py): KEPT, by the TTL on `expires_at`.
+    await db.heard_of.create_index("expires_at", expireAfterSeconds=0)
 
 
 async def _drop_index(collection: AsyncCollection, name: str) -> None:

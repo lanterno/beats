@@ -35,6 +35,7 @@ from beats.operator.reads import (
     ControlState,
     DayFigure,
     ErasureRequestState,
+    HeardOf,
     HoursReport,
     HoursUnit,
     OrganisationDetail,
@@ -144,6 +145,14 @@ async def hours(
     buckets of a day, a week or a month ending on today's, UTC, as many as
     asked for within the unit's bound. A running timer is in no figure."""
     return await reads.hours(unit, periods or HOURS_DEFAULT_PERIODS[unit])
+
+
+@router.get("/heard-of", response_model=list[HeardOf])
+async def heard_of(operator: CurrentOperator, reads: OperatorReadsDep) -> list[HeardOf]:
+    """Where people said they heard of the product, a number per week and
+    place, newest week first. The answers are kept as these numbers, so
+    there is no account to show."""
+    return await reads.heard_of()
 
 
 @router.get("/accounts/{user_id}", response_model=AccountDetail)

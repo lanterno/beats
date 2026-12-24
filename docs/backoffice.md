@@ -739,7 +739,10 @@ cannot keep.
   signed up in it. A sign-up nobody finished is in the list, marked, and in no
   count: starting one used to leave a row before its passkey was made. It is one
   by the sign-up door's own rule (`was_abandoned` in `routers/auth.py`: no way in,
-  and never used) and with nothing in it. Under them it says how many accounts have **only one way in**, per
+  and never used) and with nothing in it. Under them stands **where they heard of it** (`GET /api/operator/heard-of`,
+  2026-12-24): how many people named each place in a week, by one tap after a first finished
+  session. The answers are kept as those numbers alone (`infrastructure/heard_of.py`), so there is
+  no account to show. Under that it says how many accounts have **only one way in**, per
   door (2026-12-16): passkeys, the addresses that sign in, and each provider. That is
   whom switching the door off would shut out, so it is read before anybody does. A
   total alone: no row says it, and an account's page says only how many passkeys,
