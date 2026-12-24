@@ -24,7 +24,7 @@ PLACE_LENGTH = 4096
 
 HOW_TO_SET = (
     "The person can add it on the project's page, in its settings: the directory under "
-    "Autostart paths, or the GitHub repository."
+    "Folders on your computer, or the GitHub repository."
 )
 
 
