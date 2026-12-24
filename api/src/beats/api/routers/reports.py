@@ -24,7 +24,7 @@ no session, so the rules it follows are worth stating in one place
   log records every request's full URL and the project's `_Default` bucket
   keeps it 30 days, so a token in the path is a live report link sitting in
   the logs for anyone who can read them (#376). Headers are not logged. The
-  link people share is unchanged — it is `/r/<token>` on the web app, which
+  link people share is `/r#<token>` on the web app, which
   reads the token out of its own URL and puts it here.
 """
 
