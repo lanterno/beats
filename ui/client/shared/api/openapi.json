@@ -4217,6 +4217,17 @@
             "title": "Idle Fraction",
             "type": "number"
           },
+          "scoring_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Version"
+          },
           "window_end": {
             "format": "date-time",
             "title": "Window End",
@@ -7322,6 +7333,19 @@
             "minimum": 0.0,
             "title": "Idle Fraction",
             "type": "number"
+          },
+          "scoring_version": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Version"
           },
           "window_end": {
             "format": "date-time",
@@ -22685,7 +22709,7 @@
     },
     "/api/signals/pending-suggestions": {
       "get": {
-        "description": "Return auto-timer suggestions emitted in the last `since` window.\n\nSee [post] /suggest-timer for the write side. This endpoint is the\ncompanion-side read surface \u2014 same shape and semantics as\n`/recent-drift`. Newest-first, capped at 100.",
+        "description": "Return auto-timer suggestions emitted in the last `since` window.\n\nSee [post] /suggest-timer for the write side. This endpoint is the\ncompanion-side read surface \u2014 same shape and semantics as\n`/recent-drift`. Newest-first, capped at 100. One from before the last\nsession began is answered, whichever app started the timer, and left out.",
         "operationId": "get_pending_suggestions_api_signals_pending_suggestions_get",
         "parameters": [
           {
@@ -22811,7 +22835,7 @@
     },
     "/api/signals/suggest-timer": {
       "post": {
-        "description": "Check if a timer should be auto-started based on flow state.\n\nCalled by the daemon when Flow Score >= 0.7 for 8+ consecutive minutes.\n\nMatching priority:\n1. editor_repo against project.autostart_repos \u2014 if the user's\n   editor heartbeat carries a workspace path that one project\n   claims as its autostart_repo, or one inside it, that's the\n   most-specific match (domain/project_places.py).\n   Disambiguates two coding projects with the same category.\n2. dominant_category against project.category \u2014 fallback when\n   the editor_repo is empty (no editor active) or no project\n   claims it.\n\nOn a positive match the suggestion is also persisted via\n`pending_repo.create` so the companion's notification poller can\npick it up via `GET /api/signals/pending-suggestions` and fire\n`notifyAutoTimerSuggestion` for users whose desktop daemon isn't\nthe OS notifier (mobile, headless servers, etc.).\n\nPreviously only matched by category, so two same-category\nprojects couldn't be disambiguated and the docstring's mention\nof autostart_repos didn't reflect the implementation.",
+        "description": "Check if a timer should be auto-started based on flow state.\n\nCalled by the daemon when Flow Score >= 0.7 in eight of the last ten minutes.\n\nMatching priority:\n1. editor_repo against project.autostart_repos \u2014 if the user's\n   editor heartbeat carries a workspace path that one project\n   claims as its autostart_repo, or one inside it, that's the\n   most-specific match (domain/project_places.py).\n   Disambiguates two coding projects with the same category.\n2. dominant_category against project.category \u2014 fallback when\n   the editor_repo is empty (no editor active) or no project\n   claims it.\n3. the project tracked last, while the app in front is one people\n   work in. Most projects have neither paths nor a category, and\n   without this nobody who set up neither was ever offered a timer.\n\nOn a positive match the suggestion is also persisted via\n`pending_repo.create` so the companion's notification poller can\npick it up via `GET /api/signals/pending-suggestions` and fire\n`notifyAutoTimerSuggestion` for users whose desktop daemon isn't\nthe OS notifier (mobile, headless servers, etc.).\n\nPreviously only matched by category, so two same-category\nprojects couldn't be disambiguated and the docstring's mention\nof autostart_repos didn't reflect the implementation.",
         "operationId": "suggest_timer_api_signals_suggest_timer_post",
         "requestBody": {
           "content": {

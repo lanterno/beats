@@ -4796,7 +4796,8 @@ export interface paths {
          *
          *     See [post] /suggest-timer for the write side. This endpoint is the
          *     companion-side read surface — same shape and semantics as
-         *     `/recent-drift`. Newest-first, capped at 100.
+         *     `/recent-drift`. Newest-first, capped at 100. One from before the last
+         *     session began is answered, whichever app started the timer, and left out.
          */
         get: operations["get_pending_suggestions_api_signals_pending_suggestions_get"];
         put?: never;
@@ -4846,7 +4847,7 @@ export interface paths {
          * Suggest Timer
          * @description Check if a timer should be auto-started based on flow state.
          *
-         *     Called by the daemon when Flow Score >= 0.7 for 8+ consecutive minutes.
+         *     Called by the daemon when Flow Score >= 0.7 in eight of the last ten minutes.
          *
          *     Matching priority:
          *     1. editor_repo against project.autostart_repos — if the user's
@@ -4857,6 +4858,9 @@ export interface paths {
          *     2. dominant_category against project.category — fallback when
          *        the editor_repo is empty (no editor active) or no project
          *        claims it.
+         *     3. the project tracked last, while the app in front is one people
+         *        work in. Most projects have neither paths nor a category, and
+         *        without this nobody who set up neither was ever offered a timer.
          *
          *     On a positive match the suggestion is also persisted via
          *     `pending_repo.create` so the companion's notification poller can
@@ -6633,6 +6637,8 @@ export interface components {
             id: string;
             /** Idle Fraction */
             idle_fraction: number;
+            /** Scoring Version */
+            scoring_version?: number | null;
             /**
              * Window End
              * Format: date-time
@@ -7878,6 +7884,8 @@ export interface components {
             flow_score: number;
             /** Idle Fraction */
             idle_fraction: number;
+            /** Scoring Version */
+            scoring_version?: number | null;
             /**
              * Window End
              * Format: date-time
