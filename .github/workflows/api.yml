@@ -1,9 +1,9 @@
 name: API
 on:
   push:
-    paths: [api/**, .github/workflows/api.yml]
+    paths: [api/**, site/docs/mcp.json, .github/workflows/api.yml]
   pull_request:
-    paths: [api/**, .github/workflows/api.yml]
+    paths: [api/**, site/docs/mcp.json, .github/workflows/api.yml]
 
 # Read the code, nothing more; a job that needs a write asks for it itself.
 permissions:
@@ -23,6 +23,10 @@ jobs:
       - run: uv run ruff check src/
       - run: uv run ruff format --check src/
       - run: uv run ty check src/
+      # The MCP server's reference on lifepete.com lists what the code offers.
+      - run: uv run python scripts/dump_mcp.py ../site/docs/mcp.json && git diff --exit-code ../site/docs/mcp.json
+        env:
+          BEATS_ENV_FILE: .env.test
 
   test:
     name: Test
