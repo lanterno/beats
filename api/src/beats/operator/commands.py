@@ -265,7 +265,9 @@ class SignOutEverywhere(_AccountCommand):
 
 
 class SetLimitsArgs(AccountArgs):
-    coach_monthly_budget_usd: float | None = None
+    """`coach_monthly_budget_usd` of 0 is no limit, as `enforce_budget` reads it."""
+
+    coach_monthly_budget_usd: float | None = Field(default=None, ge=0)
     writes_per_minute_beats: int | None = Field(default=None, ge=1)
     writes_per_minute_signals: int | None = Field(default=None, ge=1)
     imports_per_hour: int | None = Field(default=None, ge=1)
@@ -282,6 +284,9 @@ async def _limits_state(ctx: CommandContext, user_id: str) -> dict[str, Any]:
 
 
 class SetLimits(_AccountCommand):
+    """The whole set at once. One that sets nothing clears what was there:
+    kept, it would read as an account whose limits are overridden."""
+
     name = "account.set_limits"
     args_model = SetLimitsArgs
 
@@ -289,6 +294,9 @@ class SetLimits(_AccountCommand):
         return await _limits_state(ctx, args.user_id)
 
     async def execute(self, ctx: CommandContext, args: SetLimitsArgs) -> dict[str, Any]:
+        if not args.model_dump(exclude={"user_id"}, exclude_defaults=True):
+            await ctx.accounts.clear_limits(args.user_id)
+            return await _limits_state(ctx, args.user_id)
         await ctx.accounts.set_limits(
             AccountLimits(
                 user_id=args.user_id,

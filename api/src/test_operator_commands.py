@@ -103,6 +103,14 @@ class TestOperatorCommands:
         assert doc["writes_per_minute_beats"] == 5
         assert doc["webhooks_disabled"] is True
         assert doc["set_by"] == OPERATOR_SUB
+        # A set with nothing in it clears them, and is no override of its own.
+        emptied = self._run(
+            operator_client,
+            "account.set_limits",
+            {"user_id": user_id, "webhooks_disabled": False},
+        )
+        assert emptied.status_code == 200, emptied.text
+        assert mongo.account_limits.find_one({"user_id": user_id}) is None
         assert (
             self._run(operator_client, "account.clear_limits", {"user_id": user_id}).status_code
             == 200
