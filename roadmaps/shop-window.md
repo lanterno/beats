@@ -3,9 +3,8 @@
 **Blocks:** [marketing.md](marketing.md): no form and no stranger before steps 3 to 7, and no post before
 the imprint of step 9, steps 10 and 11, and step 5 of [backoffice.md](backoffice.md) as well. A store
 listing may go out after step 3, Chrome's only after that imprint too, and people the owner knows may be
-asked earlier. **Blocked by:** the owner's yes to a release (steps 3 and 6), to who pays from the sixth seat
-(step 4), to the home page's first sentence (step 7), to an address that may be public and to the name (both
-step 9, the name for its month sheet), and to the tap (step 11).
+asked earlier. **Blocked by:** the owner's yes to the release of step 6 (step 3's they gave on 2026-12-24) and to
+the tap (step 11).
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
 them, the rest mostly by reading the code and the documents. The code is well tested; the way in is not,
@@ -98,9 +97,9 @@ on 2026-12-22.
 - [ ] **4. Plainer words** (S, one commit per surface).
   - The price in one plain sentence (`HomePage.tsx:884` to `:891`), with
     [docs/pricing.md](../docs/pricing.md), [subscriptions.md](subscriptions.md) (*What exists*) and
-    `ui/e2e/pricing.spec.ts`, which pin the present one. Who pays from the sixth seat is the owner's to
-    say first, and whether somebody who only runs the organisation is one: the home page counts people
-    on a project, docs/pricing.md also them. The card names the ways to sign in that work today; an
+    `ui/e2e/pricing.spec.ts`, which pin the present one. From the sixth seat everybody pays, the first
+    five too. Whether somebody who only runs the organisation is a seat is the owner's to say first: the home
+    page counts people on a project, docs/pricing.md also them. The card names the ways to sign in that work today; an
     organisation's own provider joins it with #342.
   - The comparison with a timer names no other product (`HomePage.tsx:626`).
   - The project form says of autostart paths what the daemon does with them: it offers a timer there, and
@@ -192,7 +191,7 @@ on 2026-12-22.
   first pages:
   - An imprint, before the first post.
   - How to connect an assistant, which the assistants' directory asks for ([mcp.md](mcp.md), *Listings*).
-  - A month sheet with no account, in German and in English (M of its own, after the name is settled): start, end
+  - A month sheet with no account, in German and in English (M of its own): start, end
     and breaks of each day, the holidays of the canton from the calendars the product already uses (the German
     states later), the hours owed, and the balance carried on from month to month, kept in that browser, with a
     print style.

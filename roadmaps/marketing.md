@@ -3,7 +3,7 @@
 **Blocks:** nothing in the code. **Blocked by:** [shop-window.md](shop-window.md), steps 3 to 7, for any form
 and any stranger (a store listing needs step 3, Chrome's the imprint of step 9 too, and people the owner knows
 may be asked earlier); the imprint of its step 9, its steps 10 and 11 and step 5 of
-[backoffice.md](backoffice.md) for a post; the name, for whatever can never be renamed; counsel's review (#352)
+[backoffice.md](backoffice.md) for a post; counsel's review (#352)
 and payments (#345) for organisations the owner does not know.
 
 Written on 2026-12-08 for #280, and rewritten on 2026-12-22 after nine pieces of research and a walk
@@ -26,8 +26,7 @@ will have its own (*Still the owner's*):
 
 It is about the part that works in any browser today: a contract with its percentage, its region's public
 holidays, its days off and a balance that says every day whether you are ahead or behind. The first screen
-says that, and the flow score moves down to a section for developers. (The sentence is the owner's to
-confirm.)
+says that, and the flow score moves down to a section for developers.
 
 Who would pay and who would use it are not the same people, so each has a place of its own:
 
@@ -82,13 +81,13 @@ a crowd and goes once.
 
 | | Needs | Notes |
 |---|---|---|
-| The browsers' stores: Firefox, Edge, Chrome | the owner's accounts, an app that says which one it is when it pairs (shop-window.md, step 3), an id that fits any name, and for Chrome the imprint (step 9) | The extension is a timer with no account. A listing brings few people by itself; it is a place to link to ([store-apps.md](store-apps.md)) |
+| The browsers' stores: Firefox, Edge, Chrome | the owner's accounts, an app that says which one it is when it pairs (shop-window.md, step 3), and for Chrome the imprint (step 9) | The extension is a timer with no account. A listing brings few people by itself; it is a place to link to ([store-apps.md](store-apps.md)) |
 | Newsletters and directories that take a form | images to pull, pictures, a tagged release | Slow queues and no crowd, so they are the right first readers |
 | Communities of people who run their own software | the same, and the paragraph on AI | One at a time, in the owner's words |
 | Lists on GitHub that people browse | a release more than four months old, documentation that works | Some accept no text by an AI |
-| A month sheet of our own, with no account | the name, since what people keep there belongs to one web address; shop-window.md, step 9 | In German and in English, for people who keep a sheet today. Beside it, what a balance is and how it is counted. Results over a year, not a week |
-| The editor's marketplaces | the name, the owner's word | Decided 2026-12-08: later. Publishing needs no stored token any more, so the note in `release-vscode.yml` is out of date |
-| Assistants' directories | the name, and a short public page on connecting an assistant (shop-window.md, step 9) | Late: the one we counted holds some 26,000 connectors, and a listing takes hours of the owner's. Its short name is permanent ([mcp.md](mcp.md), *Listings*) |
+| A month sheet of our own, with no account | shop-window.md, step 9 | In German and in English, for people who keep a sheet today. Beside it, what a balance is and how it is counted. Results over a year, not a week |
+| The editor's marketplaces | the owner's word | Decided 2026-12-08: later. Publishing needs no stored token any more, so the note in `release-vscode.yml` is out of date |
+| Assistants' directories | a short public page on connecting an assistant (shop-window.md, step 9) | Late: the one we counted holds some 26,000 connectors, and a listing takes hours of the owner's. Its short name is permanent ([mcp.md](mcp.md), *Listings*) |
 | The phone stores | for Google Play a closed test of the new app's own (12 testers, 14 days), since #289 and #290 are about today's app and wait; #300 for Apple | Not with today's app, which opens on a pairing code. A small app of its own that needs no account ([store-apps.md](store-apps.md)), once people ask for one |
 | Launch sites | something to download and open | The best known allows a launch every two months for one root domain, not one for ever |
 
@@ -188,13 +187,12 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
 - [ ] The pilot: a rehearsal first, a whole month on a local copy with made-up people, recorded in a phone's
   browser too; the corrections an employer would look for ([organisations.md](organisations.md)); and the
   interim papers read again against the code.
-- [ ] When the name is settled, and after all of the above: the assistants' directory and the MCP Registry.
+- [ ] After all of the above: the assistants' directory and the MCP Registry.
 - [ ] When the owner says so: the editor's marketplaces.
 - [ ] The phone stores, as [store-apps.md](store-apps.md) says.
-- [ ] Four sentences in other files still follow the first order:
+- [ ] Three sentences in other files still follow the first order:
   - [organisations.md](organisations.md), row 345, starts payments now. They start after the pilot, if it shows
     the need.
-  - [mcp.md](mcp.md), *Listings*, has the listings wait for signing in alone. They wait for the name too.
   - [docs/pricing.md](../docs/pricing.md), *The model*, calls working-time law the sales story. The bill comes
     first.
   - [backoffice.md](backoffice.md), *What Results says*, counts one German link. The month sheet has three links,
@@ -212,17 +210,17 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
 - **Apps people find in a store and use with no account** (2026-12-22): yes, as marketing
   ([store-apps.md](store-apps.md)).
 
+- **The name stays LifePete** (2026-12-24). The owner had been weighing a new one since 2026-12-08. So nothing
+  waits for it any more: the short name in the assistants' directory, an entry in the MCP Registry and the editor
+  extension's id, none of which can be changed later, and the month sheet, which a browser keeps under one web
+  address. The repository, the binary and the database stay `beats` (CLAUDE.md, *The product name*).
+- **The first sentence** of the home page (2026-12-24): the one above. It speaks to somebody who keeps their own
+  hours, and says nothing about a bill.
+- **From the sixth seat everybody pays** (2026-12-24, [docs/pricing.md](../docs/pricing.md)).
+
 ## Still the owner's
 
-- **The first sentence**, above. It speaks to somebody who keeps their own hours, and says nothing about a bill.
-  A page for employers gets one of its own.
-- **The name.** The product is LifePete; the repository, the binary and the database are `beats` (CLAUDE.md,
-  *The product name*). The owner was weighing a new one on 2026-12-08. Most things can be renamed from
-  `shared/brand.json`. What cannot: the short name in the assistants' directory, an entry in the MCP Registry
-  and the editor extension's id (`lanterno.beats-vscode` today), so these three wait for the name. So does the
-  month sheet with no account, since a browser keeps what somebody entered under one web address. The browsers'
-  stores do not wait ([store-apps.md](store-apps.md)). A rename after people know the product costs weeks.
-- **Who pays from the sixth seat**, everybody or only those above five. docs/pricing.md does not say.
+- **The first sentence of a page for employers.**
 - **Whether pilots may sign interim papers, and in whose name**, since the company does not exist yet.
   legal/README.md says a customer may be given them, marked as such; #352,
   [organisations.md](organisations.md) and [docs/organisations.md](../docs/organisations.md) say nothing goes

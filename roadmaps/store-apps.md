@@ -3,7 +3,7 @@
 **Blocks:** nothing. **Due by 2027-02-01**, and waiting for nothing else here: the trader's question, first in *Work*.
 **Blocked by:** for the browser extension, the owner's store accounts and [shop-window.md](shop-window.md), step 3
 (an app says which one it is when it pairs, which cannot be added to rows already made), and for Chrome's store the
-imprint of its step 9 too; the name (below) before the listings are worth promoting.
+imprint of its step 9 too.
 
 Small apps somebody finds in a store and uses at once, with no account, that make LifePete
 known (asked for on 2026-12-22, as marketing: [marketing.md](marketing.md)). The browser
@@ -22,11 +22,8 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 
 ### Publish the browser extension
 
-The first two before the first upload, the third in it or in the first update:
+The first before the first upload, the second in it or in the first update:
 
-- [ ] **An id that fits any name**: a random one in braces, which Firefox takes as well as one in the form of an
-  address, in place of `timer@lifepete.com` (`browser-extension/src/manifest.ts`). Firefox never lets it change
-  afterwards.
 - [ ] **A title that says what it is before whose it is** (`name` in the same file; Firefox and Edge take 45
   characters, Chrome 75). Ours begins with the brand, which nobody knows yet. It may help, and it costs nothing.
 - [ ] **Correcting and looking back** (M), all of it pressed and never typed: a timer left on overnight can be ended
@@ -84,8 +81,7 @@ is the same file.
   of [shop-window.md](shop-window.md), step 9, ask for it. A desktop app with no account is left out: on a
   computer the extension is that.
 
-## Still the owner's
+## Decided
 
-- **The name.** The product may get a new one ([marketing.md](marketing.md), *Still the owner's*). It
-  is stamped into the extension from `shared/brand.json` and all three stores let a listing change its
-  name, so publishing need not wait. Promoting it should. Its id in Firefox is the exception (*Work*).
+- **The name stays LifePete** (2026-12-24, [marketing.md](marketing.md), *Decided*), so the listings can be
+  promoted, and the extension keeps the id `timer@lifepete.com`, which Firefox never lets change.

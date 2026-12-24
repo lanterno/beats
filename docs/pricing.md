@@ -16,7 +16,9 @@ built — see *What this does not decide*, below.
 - **An organisation pays €8 per seat per month billed annually, €10 billed
   monthly.** Priced in euros: the sales story is EU working-time law.
 - **Free up to 5 seats.** A small team, a pilot, or a works council evaluating
-  the product starts without procurement.
+  the product starts without procurement. From the sixth seat **every seat is
+  paid**, the first five too: six seats cost six (decided by the owner
+  2026-12-24).
 - **Single sign-on is included in the paid tier.** Most of the market parks
   SSO in its top tier; for a product whose pitch is privacy and compliance,
   charging extra for secure sign-in would undercut the story it sells.
