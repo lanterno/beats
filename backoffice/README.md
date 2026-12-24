@@ -54,7 +54,7 @@ be read on a day when everything can. `acts.spec.ts` presses what the pages
 offer: an act from its review, a lookup. A new route fails it
 until it is listed there, and a new read of the API until each day answers it.
 The page is served with the headers it has in production and drawn in its own
-typefaces, which the test hands it from `@fontsource` in Google's place. In CI it
+typefaces, which come with the build; whatever it asks another host for fails. In CI it
 is the last step of the Backoffice workflow, which no deploy waits for.
 
 ## Layout

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react-swc";
@@ -46,6 +47,21 @@ export default defineConfig(() => ({
 	},
 	plugins: [
 		react(),
+		// The typefaces' licence travels with every copy of them.
+		{
+			name: "font-licenses",
+			generateBundle() {
+				for (const font of ["m-plus-rounded-1c", "zen-maru-gothic"]) {
+					this.emitFile({
+						type: "asset",
+						fileName: `assets/${font}-OFL.txt`,
+						source: readFileSync(
+							path.resolve(__dirname, `node_modules/@fontsource/${font}/LICENSE`),
+						),
+					});
+				}
+			},
+		},
 		{
 			name: "app-name",
 			transformIndexHtml: {
