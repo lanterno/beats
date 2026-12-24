@@ -156,8 +156,7 @@ on an empty machine. What to press on the day is the runbook *Many people come a
 - [ ] The extension in the browsers' stores ([store-apps.md](store-apps.md), *Work*).
 - [ ] The quiet forms, then the communities, then the lists, each when its row above is met.
 - [ ] The pilot: a rehearsal first, a whole month on a local copy with made-up people, recorded in a phone's
-  browser too; the corrections an employer would look for ([organisations.md](organisations.md)); and the
-  interim papers read again against the code.
+  browser too, and the corrections an employer would look for ([organisations.md](organisations.md)).
 - [ ] After all of the above: the assistants' directory and the MCP Registry.
 - [ ] When the owner says so: the editor's marketplaces.
 - [ ] The phone stores, as [store-apps.md](store-apps.md) says.

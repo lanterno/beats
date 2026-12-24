@@ -75,7 +75,10 @@
   and workouts, though no LifePete app or integration fills it yet. The
   phone and Mac apps keep an offline copy on the device (the last 14
   days of sessions with their notes, each day job's weeks and balance),
-  deleted on unpairing (PRIVACY.md, The apps).
+  deleted on unpairing (PRIVACY.md, The apps); a browser extension
+  connected to an account keeps what it shows, today's sessions and the
+  week's totals, until it is disconnected (PRIVACY.md, The browser
+  extension).
 - **Data subjects**: [employees / contractors assigned to projects]; those
   who run the organisation (owners, admins, managers, viewers), who may
   hold no assignment; former members, those who deleted their account
@@ -103,7 +106,14 @@
   (docs/organisations.md, decision 15). Because those sessions are also
   the record, the DPA treats Anthropic as a sub-processor, with the
   transfer to the US on the standard contractual clauses in its terms
-  *(interim; for counsel)*. The web app's pages pass through Cloudflare and
+  *(interim; for counsel)*. A member can also connect an AI assistant of
+  their own from outside LifePete, which then reads the same on their
+  behalf: their entries on the organisation's projects with their notes,
+  their contract, balance, timesheets and absence requests there, and
+  never another member's. That goes to the assistant's provider under the
+  member's own agreement with it, not LifePete's. The organisation has no
+  switch for it and LifePete does not tell it (docs/organisations.md,
+  decision 37) *(interim; for counsel)*. The web app's pages pass through Cloudflare and
   Google's Firebase Hosting, with Fastly's network, which see a member's IP
   address and the page's address, and never a record. Every
   page of the web app fetches the public status file from Google Cloud
@@ -177,6 +187,7 @@
 | Function creep: the record becomes behaviour monitoring | The classic risk of time tracking | The daemon's readings are stored under the person's account, where no organisation read reaches. The tags derived from them (repository and language names) sit on the entry itself, but the organisation's read returns only start, end, duration and note, and an entry kept after erasure loses them. The employer's read of the record is one narrow code path; open source makes the claim checkable; AI-Act art. 5(1)(f) emotion inference is structurally impossible on employer-visible data |
 | A member's personal life leaks through a note | Possible, self-inflicted | The session editor and the Mac app's quick note say "[organisation] can read this note", following the project picked; `beatsd note` says so after writing one; the request for time off says "Whoever decides it reads this note: an owner, an admin or your team's manager. The organisation's record never shows it."; a contract term's note and the company holidays, which deciders read with the contract, say "[organisation] can read this note" and "[organisation] can read these names". Any surface that brings back a note input ships with the same marker (docs/organisations.md, decision 1) |
 | The organisation opens a member's account through a mailbox or a Google or GitHub account it runs | Low / high | An address or a Google or GitHub account signs in only if the member made the account with it or allowed it. The screen that allows an address warns of a mailbox an employer runs. An authenticator app holds it off for a week at most unless the member acts. LifePete can't tell the organisation from the member. [The organisation's rule that nobody signs in as a member.] *(interim; for counsel)* |
+| The record reaches an AI provider the organisation did not choose | [org-specific] | Only by the member's own act, for the member's own rows, and never through an organisation's route. An assistant is connected on a page that names it and says what it will read, can be limited to some projects, and can be revoked at once. It writes a past entry or a day off only after the member approves it in the app. [The organisation's rule on assistants and its projects.] *(interim; for counsel)* |
 | Access beyond need inside the organisation | [org-specific] | Roles: managers scoped to their teams; viewers read-only; money (when it exists) read by owners and admins only, a capability of their role rather than a permission of its own (#340); [the organisation's own role assignments here] |
 | Record manipulation before an inspection | Low | Frozen months, reasoned reopens, and an audit log of acts inside the organisation. Not covered: a month not yet approved, which the member can change without a trace while they are a member (docs/organisations.md, decision 19), and a decider approving their own timesheet or absence request (decision 33). [How promptly the organisation approves each month.] |
 | Unlawful retention beyond the statutory period | [org-specific] | A retention period is refused below the floor of the organisation's country, the one holiday country in its settings (Spain 4 years, Germany 2, France and the Netherlands 1, Austria 1 (§26 AZG names no retention period; the year is the limitation period for administrative penalties *(interim; for counsel)*), Portugal 5, Poland 10, Switzerland and Denmark 6, since each asks for five years from later than the record's own date; an unset country gets 4, and so does the setting in a country not listed here, whose records the purge leaves alone until its period is known). Every floor is counted from each record's own date, but art. 94 pkt 9b Kodeks pracy counts Poland's ten years from the end of the calendar year in which the employment ended, which can be later: an organisation in Poland sets a period long enough to cover its longest employment [the period chosen, and why]. A period never set is four years or the floor, whichever is longer. Expiry removes the organisation's record, not the person: a living member's entries and absences lose the stamp and are theirs alone. What is deleted is what existed only for the record: a deleted account's rows under its tombstone, then its membership (name, email) and assignment (contract) once none of those rows is left; timesheets for months wholly before the cutoff, frozen figures with them; decided absence requests dated before it; and audit events older than it. The purge is an act the operator starts, for one organisation or all, from the control plane (carried out a day later, so it can be cancelled) or from a script. It is recorded in the organisation's audit log as LifePete's act, with counts and the cutoff and no data. Nothing schedules it, so nothing deletes on its own |

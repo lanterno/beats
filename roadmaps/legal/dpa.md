@@ -38,7 +38,8 @@ confirmed).
 **Deliberately outside this agreement** because the processor never
 makes it available to the controller: everything else in a member's
 account. The member's personal projects, flow scores, biometrics,
-calendar, coach history and tags are processed for the **member, as their
+calendar, coach history, tags, and what their own assistants noted or
+asked for are processed for the **member, as their
 own controller**, not for the organisation, and no setting of the
 organisation changes that. This is the product's main privacy property,
 and it narrows the controller's risk. The controller does not use a
@@ -157,6 +158,20 @@ account *(interim; for counsel)*.
     duration on a stop, sent to an address the member chose (PRIVACY.md §
     Integrations). The processor engages no one there; the member sends
     their own entries where they choose *(interim; for counsel)*.
+  - Not a sub-processor either, and disclosed for the same reason: an
+    assistant outside LifePete that the member connects to their account
+    (claude.ai, Claude Code, an editor's). When the member uses it, it reads
+    the member's own entries, those on the organisation's projects with
+    their notes included, the contract, balance, absences, timesheets and
+    absence requests the member has there, and the names of the project and
+    the organisation; never another member's, whatever the member's role. It
+    goes to the assistant's provider under the member's own agreement with
+    it, which may be in any country. The member can limit an assistant to
+    some projects. The controller has no switch for it and is not told of
+    it, by this product or its audit log (docs/organisations.md, decision
+    37; PRIVACY.md § Outside assistants). The processor engages no one there
+    *(interim; for counsel)*. A controller that does not want this of its
+    record says so in its own rules for its members.
 - Assistance with data-subject rights: a member reads the controller's
   record of them a month at a time on the "What [Organisation] can see"
   page (the record's own read narrowed to them, with a CSV), reads their

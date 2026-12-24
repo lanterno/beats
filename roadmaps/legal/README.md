@@ -62,13 +62,11 @@ Every claim in the works-council sheet is meant to be checkable against the
 running product and the open source. That is the point of it, and it is only
 true while the claims match what the code does, so the documents are re-read
 whenever a decision changes what an organisation sees, reads or keeps. They
-were last re-read against the code on 2026-12-08, through decision 36 of
+were last re-read against the code on 2026-12-24, through decision 37 of
 [docs/organisations.md](../../docs/organisations.md) and the operator's
-control plane ([docs/backoffice.md](../../docs/backoffice.md)), with two
-changes decided that day and built the same day: a member reads the audit-log
-entries about them, and a balance adjustment the employer enters never
-replaces the member's own. Until both have shipped, the documents say more
-than the product does.
+control plane ([docs/backoffice.md](../../docs/backoffice.md)). That reading
+added the assistants a member connects from outside LifePete, the month to
+print and the browser extension.
 
 ## If you are editing these
 

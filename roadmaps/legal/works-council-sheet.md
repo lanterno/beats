@@ -1,7 +1,7 @@
 # What LifePete records — one page for the works council
 
 > **Interim version** (#352), not reviewed by a lawyer; a customer receives
-> it with that said. Product facts re-read against the code 2026-12-08.
+> it with that said. Product facts re-read against the code 2026-12-24.
 > Every claim below is checkable against the running product and the open
 > source code, which is the point of it.
 
@@ -27,7 +27,10 @@ timesheet's status and history, who acted at each step and any reason given,
 and the figures frozen when it is approved; a request for a day off, with
 the note addressed to whoever decides it; and, derived from the entries on
 every read, each day's first start, last end, breaks and total on each
-project, and the day's compliance warnings. Of each member: the name and
+project, and the day's compliance warnings. A month can be printed, a sheet
+per project and person: the same days, with the public holiday or day off and
+the hours the contract asked for, and where the balance is shown, any
+adjustment made that day and the balance at the day's end. Of each member: the name and
 email address they joined under and whether the address is confirmed, their role and teams, the day they
 joined, and which of its projects they are on and since when. Of people who
 are not members yet, to admins: the name and address of anyone who asks to
@@ -37,8 +40,9 @@ organisation, and when. That is the entire list.
 Inside the organisation, owners and admins read all of it. A manager reads
 the same for the members of their teams only, and not the audit log. A
 viewer reads everyone's entries, absences, balances, timesheets and
-compliance figures, but no contract's terms beyond the opening balance that
-is one of a balance's four figures, no request and no audit log. Managers
+compliance figures, but of a contract only what a balance is made of (the
+opening balance, and on a printed month each day's expected hours, holiday and
+adjustment), no request and no audit log. Managers
 and viewers also see every team and who is in it.
 Any member can read the others' names, addresses, roles and joining days,
 and the audit-log entries about themselves.
@@ -61,6 +65,10 @@ and the audit-log entries about themselves.
   while a timer runs on the employer's project, and never crosses; no admin
   setting changes this.
 - Personal projects, or that they exist.
+- Whether an employee uses an AI assistant of their own, the notes one left
+  for them, or what one asked them to approve. An entry the employee had an
+  assistant start or stop, or approved at its asking, is on the record as
+  theirs, like any other.
 
 One thing is the employee's to choose. An email address can open a LifePete
 account with a code sent to it, and a Google or GitHub account can open one
@@ -68,6 +76,15 @@ too, if the employee made the account that way or allowed it. Whoever runs that
 mailbox or that Google or GitHub account could then sign in as them and see
 everything, so it should not be a work one. An authenticator app on the account
 only holds this off.
+
+A second thing is theirs to choose, and an employer should know of it. An
+employee can let an AI assistant they use outside LifePete (Claude, an
+editor's assistant) read their own hours, those on the employer's projects
+with their notes included, and their contract, balance and timesheets there.
+It never reads another member's, whatever the employee's role. What it reads
+goes to the company behind that assistant, under the employee's own account
+there. The employee can leave the employer's projects out. The employer has no
+switch for it, and LifePete does not tell it.
 
 Every employee can open **"What _[employer]_ sees"** at any time (the
 Timesheets tab, *See the actual data*): it is the employer's own read of
@@ -88,8 +105,9 @@ data, not a description of it.
 4. Nothing is retroactive without consent — connecting an existing project
    shares its entries and absences only from a day the employee chooses.
    A contract on it crosses whole: every term back to its start, the
-   opening balance, and its balance adjustments as one sum. Its running
-   balance is withheld as long as any entry or absence on the project was
+   opening balance, and its balance adjustments, as one sum and, on a printed
+   month, by day. Its running
+   balance and those daily figures are withheld as long as any entry or absence on the project was
    kept back.
 
 ## Why this satisfies the law — and the council

@@ -249,10 +249,9 @@ anyone relies on them. Nothing there reaches a customer first.
 **The owner has said this one matters (2026-10-31)** and will take it up
 themselves; it is not waiting on a customer to ask. Re-read the three
 against `docs/organisations.md` whenever a decision changes what an
-organisation sees — they were last aligned for decision 32, and the fixes
-of 2026-10-31 moved what a connect keeps back (#404) and what retention
-reaches (#408), both of which the works-council sheet speaks to. Its whole
-point is that every sentence in it can be checked.
+organisation sees — they were last aligned for decision 37 on 2026-12-24. The
+whole point of the works-council sheet is that every sentence in it can be
+checked.
 
 ## Related, outside the epic
 
