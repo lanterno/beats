@@ -1,0 +1,87 @@
+import { expect, test } from "@playwright/test";
+import { CATCHER } from "./mail";
+
+/**
+ * A stranger's first minute: a new account, one name, one press, and the clock runs, with
+ * nothing on the page that judges a week nobody has worked yet.
+ */
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeEach(async ({ page }) => {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("WebAuthn.enable");
+	await cdp.send("WebAuthn.addVirtualAuthenticator", {
+		options: {
+			protocol: "ctap2",
+			transport: "internal",
+			hasResidentKey: true,
+			hasUserVerification: true,
+			isUserVerified: true,
+			automaticPresenceSimulation: true,
+		},
+	});
+	test.skip(!!CATCHER, "a code comes first: signing-up.spec.ts has that way");
+	await page.goto("/sign-in");
+	await page.getByRole("button", { name: "Create an account" }).click();
+	await page.getByLabel("Email").fill(`e2e-first-${Date.now()}@example.com`);
+	await page.getByRole("button", { name: "Continue", exact: true }).click();
+	await page.getByRole("button", { name: "Set up a passkey" }).click();
+	await expect(page.getByLabel("What are you working on?")).toBeVisible();
+});
+
+for (const width of [390, 1440]) {
+	test.describe(`at ${width} px`, () => {
+		test.use({ viewport: { width, height: 844 } });
+
+		test("a new account runs a timer after one name and one press", async ({ page }) => {
+			const scored: string[] = [];
+			page.on("request", (r) => r.url().includes("/intelligence/score") && scored.push(r.url()));
+			await page.getByLabel("What are you working on?").fill("Garden shed");
+			await page.getByRole("button", { name: "Start the clock" }).click();
+
+			await expect(page.getByRole("button", { name: "Stop the timer on Garden shed" })).toHaveCount(
+				// The sidebar's row and the page's; on a phone the sidebar is a drawer.
+				width === 390 ? 1 : 2,
+			);
+
+			// Stopped, the project stays picked: Start goes on with it.
+			const main = page.getByRole("main");
+			await main.getByRole("button", { name: "Stop the timer on Garden shed" }).click();
+			await expect(
+				main.getByRole("button", { name: "Start the timer on Garden shed" }),
+			).toBeVisible();
+			await expect(main.getByRole("heading", { name: "Projects" })).toBeVisible();
+			await page.waitForLoadState("networkidle");
+			expect(scored).toEqual([]);
+			if (width === 390) await page.getByRole("button", { name: "Open menu" }).click();
+			await expect(
+				page.getByRole("button", { name: "Start", exact: true }).filter({ visible: true }),
+			).toBeEnabled();
+		});
+	});
+}
+
+test("a day job starts with a balance that knows its canton, and switching is one press", async ({
+	page,
+}) => {
+	await page.getByLabel("What are you working on?").fill("Acme");
+	await page.getByText("Day job", { exact: true }).click();
+	await page.getByLabel("Hours you owe a week").fill("42");
+	await page.getByLabel("Public holidays of").selectOption("CH");
+	await page.getByLabel("Canton, state or region").selectOption("TI");
+	await page.getByRole("button", { name: "Start the clock" }).click();
+	const main = page.getByRole("main");
+	await expect(main.getByRole("button", { name: "Stop the timer on Acme" })).toBeVisible();
+
+	await main.getByRole("button", { name: "Acme", exact: false }).first().click();
+	await expect(page.getByText("Day job · 42 h/week · CH-TI")).toBeVisible();
+
+	await page.getByRole("button", { name: "New project" }).first().click();
+	await page.getByLabel("Name").fill("Side thing");
+	await page.getByRole("button", { name: "Create project" }).click();
+	await main.getByRole("button", { name: "Switch the timer to Side thing" }).click();
+	await expect(main.getByRole("button", { name: "Stop the timer on Side thing" })).toBeVisible();
+	await page.goto("/app");
+	await expect(main.getByRole("button", { name: "Stop the timer on Side thing" })).toBeVisible();
+	await expect(main.getByRole("button", { name: "Switch the timer to Acme" })).toBeVisible();
+});

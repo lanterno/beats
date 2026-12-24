@@ -15,6 +15,7 @@ export {
 } from "./ProjectForm";
 export { ProjectPicker, type ProjectPickerProps } from "./ProjectPicker";
 export {
+	firstDayJobWrite,
 	type ProjectFormErrors,
 	projectWriteFromForm,
 } from "./projectFormWire";

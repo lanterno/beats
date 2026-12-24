@@ -6,7 +6,14 @@
 import type { ApiContract, ApiProjectKind } from "@/shared/api";
 import { ApiError, apiFieldErrors } from "@/shared/api";
 import type { Contract, ContractFrameErrors, TermFieldErrors } from "../model";
-import { contractFieldErrors, contractFromForm, termFromForm, toApiContract } from "../model";
+import {
+	contractFieldErrors,
+	contractFrameDefaults,
+	contractFromForm,
+	termFormDefaults,
+	termFromForm,
+	toApiContract,
+} from "../model";
 import type { ProjectFormValues } from "./ProjectForm";
 
 /**
@@ -42,6 +49,33 @@ export function projectWriteFromForm(
 	return {
 		kind: "day_job",
 		contract: toApiContract(contractFromForm(values.contract, terms, kept)),
+	};
+}
+
+/**
+ * A day job from the three things its first screen asks: the hours the week owes, counted
+ * from today, and whose public holidays shorten it. The rest of a contract (a percentage, an
+ * opening balance, vacation) is added on the project's page.
+ */
+export function firstDayJobWrite(answers: {
+	weeklyHours: number;
+	holidayCountry: string;
+	holidaySubdivision: string;
+}): { kind: ApiProjectKind; contract: ApiContract } {
+	const term = termFormDefaults(undefined, {
+		scheduleType: "custom",
+		weeklyHours: String(answers.weeklyHours),
+	});
+	const frame = {
+		...contractFrameDefaults(),
+		holidayCountry: answers.holidayCountry,
+		holidaySubdivision: answers.holidaySubdivision,
+	};
+	return {
+		kind: "day_job",
+		contract: toApiContract(
+			contractFromForm(frame, [termFromForm(term)], { companyHolidays: [], holidaysNotGiven: [] }),
+		),
 	};
 }
 
