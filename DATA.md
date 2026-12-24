@@ -462,6 +462,12 @@ for it), the absence type and half-day flag (never the absence's note), and the 
 An outside assistant you connected can read the same sheet through `/api/mcp`, with
 `day off` in place of the absence type.
 
+The same month as a sheet to print comes from `GET /api/projects/{id}/month-sheet?month=`:
+those figures, with each day's first start, last end and breaks. An organisation reads such a
+sheet for each member and project of its record (`GET /api/organisations/{id}/record/sheets`),
+and a member the ones about them (`/visible/sheets`). Nothing of it is stored: it is worked
+out from the sessions, absences, adjustments and contract each time.
+
 Plans, webhooks, signals, biometrics and coach history are in neither export; they stay in the
 database until deleted. Nor are an authenticator app and its recovery codes, which would be
 somebody's way past it in a file, connected assistants, what assistants asked you to approve and
