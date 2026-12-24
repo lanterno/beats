@@ -53,7 +53,7 @@ write to, and figures about lifepete.com's accounts. That half of
 ([backoffice.md](backoffice.md)). Nor does a fault of the live product that the
 law, an attacker, an employer or a competitor could use, until it is mended: the
 entry names the fix and leaves out the fault, as [SECURITY.md](../SECURITY.md)
-asks of others. Commit subjects, which the home page shows, follow the same line.
+asks of others. Commit subjects follow the same line.
 
 Two things that look like roadmaps and are not:
 

@@ -1,10 +1,9 @@
 # Marketing and selling LifePete
 
-**Blocks:** nothing in the code. **Blocked by:** [shop-window.md](shop-window.md), step 7, for any form
-and any stranger (a store listing needs step 3, Chrome's the imprint of step 9 too, and people the owner knows
-may be asked earlier); the imprint of its step 9, its steps 10 and 11 and step 5 of
-[backoffice.md](backoffice.md) for a post; counsel's review (#352)
-and payments (#345) for organisations the owner does not know.
+**Blocks:** nothing in the code. **Blocked by:** for a post, the imprint of step 9 of
+[shop-window.md](shop-window.md) (Chrome's store listing needs it too), its steps 10 and 11, and step 5 of
+[backoffice.md](backoffice.md); for organisations the owner does not know, counsel's review (#352) and
+payments (#345).
 
 Written on 2026-12-08 for #280, and rewritten on 2026-12-22 after nine pieces of research and a walk
 through the product as a stranger. Three things in the first version did not hold: that everything
@@ -173,9 +172,8 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
   - *Done when* a day job's printed month and its CSV agree for a month with a holiday, half a day off and a
     balance adjustment, and when an organisation's print, its approved month and the member's own sheet show the
     same balance in each month of a year.
-- [ ] A made-up organisation of eight people to look at (S): the seed that step 7 of
-  [shop-window.md](shop-window.md) needs for its pictures, with contracts, clients, days off and one approved
-  month. It lives on a local copy, and nobody gets a sign-in to it.
+- [ ] A made-up organisation of eight people to look at (S): with contracts, clients, days
+  off and one approved month, made through the API as `ui/scripts/home-pictures.mjs` makes its people. It lives on a local copy, and nobody gets a sign-in to it.
 - [ ] A spreadsheet that turns an organisation's month into lines for a bill (S). It takes the file that the record
   page downloads (`record_csv` in `api/src/beats/domain/employment.py`) and a rate per project, and gives a line per
   project and person with the hours and the amount. The rates stay in the spreadsheet and never reach LifePete. The

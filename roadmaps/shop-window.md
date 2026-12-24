@@ -1,10 +1,8 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no form and no stranger before step 7, and no post before
-the imprint of step 9, steps 10 and 11, and step 5 of [backoffice.md](backoffice.md) as well. A store
-listing may go out after step 3, Chrome's only after that imprint too, and people the owner knows may be
-asked earlier. **Blocked by:** the owner's yes to the tap
-(step 11).
+**Blocks:** [marketing.md](marketing.md): no post before the imprint of step 9, steps 10 and 11, and step 5 of
+[backoffice.md](backoffice.md). Chrome's store listing waits for that imprint too. **Blocked by:** the owner's
+yes to the tap (step 11).
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
 them, the rest mostly by reading the code and the documents. The code is well tested; the way in is not,
@@ -18,11 +16,11 @@ so most of what was found had been wrong for weeks with every test green.
 | A small employer | About 20, across two people | At the price: nothing on the page shows what an employer sees |
 | For comparison, the browser extension | 4 | In no store yet |
 
-What already works in any browser, and is hardly told: a day job's contract with its overtime
+What already worked in any browser, and was hardly told: a day job's contract with its overtime
 balance, regional holidays and vacation ([docs/work-contracts.md](../docs/work-contracts.md)); what
 each client owes ([docs/billing.md](../docs/billing.md)); the assistant connection
 ([docs/mcp.md](../docs/mcp.md)); and an employer's record with its four rules
-([docs/organisations.md](../docs/organisations.md)). The home page tells of a daemon first.
+([docs/organisations.md](../docs/organisations.md)). The home page told of a daemon first.
 
 Sizes are Claude's work: S is one short session, M a long one, L several.
 
@@ -54,26 +52,8 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
 on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, plainer words, and
 step 5, a first screen that starts a timer, step 6, v0.11.0 with images to run your own, and step 8,
-typefaces of our own, on 2026-12-24.
+typefaces of our own, on 2026-12-24, and with them step 7, a home page of what works in a browser.
 
-- [ ] **7. The home page from what works in a browser** (M, after the owner's choice of its first
-  sentence). In this order: the balance, clients, your assistant, what an employer can and cannot see,
-  running it yourself, the price, who makes it. Then the daemon and the editor "for developers", with the
-  lines to paste; phone and Mac "in testing"; the wall clock in the README only.
-  - Three real pictures of a made-up account, taken by a script, replace the six drawings (the card beside
-    the title, `HomePage.tsx:207`, is the sixth). The account needs a seed of its own, with a contract,
-    clients and a team: `api/scripts/e2e_session.py` has neither contract nor team.
-  - Pictures are `.webp` and the preview a `.jpg`: the service worker stores every `.png` on each installed
-    copy of the app (`ui/vite.config.ts:103`).
-  - `ui/index.html:27` to `:49` in the same change: title, description and the preview texts, which are all
-    that search engines and shared links show, and an `og:image` from `docs/images/social-preview.html` with
-    the new sentence. The repository's description on GitHub, which still promises the Mac and phone apps,
-    takes it too.
-  - At 360 px the bar at the top breaks the name in two; without the stars it has the room.
-  - The stars and the commit list go, and with them the calls to GitHub and their sentences in PRIVACY.md and
-    [legal/dpia-template.md](legal/dpia-template.md).
-
-  *Done when* every claim has a line a stranger can run or a picture.
 - [ ] **A report link's secret stays in the browser** (S). A report link and an invitation carry
   it in the page's address, which Cloudflare and Firebase see as they deliver the page (PRIVACY.md, *The
   website*). Behind a `#` the browser keeps it to itself. The links already sent go on working. The same goes
@@ -124,7 +104,7 @@ typefaces of our own, on 2026-12-24.
 - [ ] **The end-to-end tests run by themselves** (S). `ui/e2e` runs in no workflow, so a new account's first
   minute (`first-timer.spec.ts`) is only checked by hand. A job of its own with the API and a Mongo beside it,
   outside the deploy.
-- [ ] **10. The shop window is watched every day** (S, after step 7, the imprint and the sitemap of
+- [ ] **10. The shop window is watched every day** (S, after the imprint and the sitemap of
   step 9, and the redirect of www below; before that it is red every day). A scheduled workflow walks in as
   a stranger: the newest `v*` release downloads, runs and names lifepete.com; Latest is a `v*` tag and
   newer than the newest advisory; the images pull and answer `/health`; www redirects; the preview picture
