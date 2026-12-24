@@ -12,7 +12,7 @@ before those two come before the first pilot team
 |---|------|-----------|------------|
 | 340 | Money behind the organisation's own roles | No organisation-side money exists to guard | Organisation-side money is designed |
 | 341 | Verified email domains for joining | Nothing any more: lifepete.com sends mail since 2026-12-17, so an address can be proved there | Somebody asks for it |
-| 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | Now, unless the owner would rather hear from a pilot team first ([marketing.md](marketing.md), *Selling to organisations*): payment has to work by 2027-06-30, when the beta ends at the latest |
+| 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | After the pilot, if that shows somebody would pay ([marketing.md](marketing.md), *Selling to organisations*): payment has to work by 2027-06-30, when the beta ends at the latest |
 | 351 | Telling people what is missing or waiting | No channel: server push is #298 ([server-push.md](server-push.md)) | #298 ships |
 | 352 | DPA, works-council sheet, DPIA template | Counsel review | The owner takes it up — **they have said it matters** |
 

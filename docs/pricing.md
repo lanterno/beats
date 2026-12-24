@@ -14,7 +14,9 @@ built — see *What this does not decide*, below.
 - **Personal use is free.** Joining or leaving an organisation never changes
   the person's plan — the epic fixed that before any price existed.
 - **An organisation pays €8 per seat per month billed annually, €10 billed
-  monthly.** Priced in euros: the sales story is EU working-time law.
+  monthly.** Priced in euros, for small firms that sell their hours and
+  already pay for such a tool: the bill that comes out of the hours is the sales story, and
+  the EU's working-time rules come after it.
 - **Free up to 5 seats.** A small team, a pilot, or a works council evaluating
   the product starts without procurement. From the sixth seat **every seat is
   paid**, the first five too: six seats cost six (decided by the owner

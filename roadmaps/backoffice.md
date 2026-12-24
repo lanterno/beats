@@ -121,8 +121,8 @@ came after it began. Neither is a group, so both are shown from one up.
 - Under the table, each from five people up: what people tapped for *Where did you hear of
   LifePete?* ([shop-window.md](shop-window.md), step 11), how many accounts paired each of our apps
   (step 3 there), and how many who logged time in the last four weeks have a day job or do freelance
-  work. Beside them stand the presses on the German link (step 9 there), from one up: they come from
-  visitors and no accounts, and nothing else shows them. Each has its sentence in PRIVACY.md first.
+  work. Beside them stand the presses on the month sheet's three links, each in
+  two languages (step 9 there), from one up: they come from visitors and no accounts, and nothing else shows them. Each has its sentence in PRIVACY.md first.
 - Charts get a scale, and weeks where days would be too thin. A sign-up is never tied to a channel,
   and the page says so.
 

@@ -187,13 +187,6 @@ on an empty machine. What to press on the day is the runbook *Many people come a
 - [ ] After all of the above: the assistants' directory and the MCP Registry.
 - [ ] When the owner says so: the editor's marketplaces.
 - [ ] The phone stores, as [store-apps.md](store-apps.md) says.
-- [ ] Three sentences in other files still follow the first order:
-  - [organisations.md](organisations.md), row 345, starts payments now. They start after the pilot, if it shows
-    the need.
-  - [docs/pricing.md](../docs/pricing.md), *The model*, calls working-time law the sales story. The bill comes
-    first.
-  - [backoffice.md](backoffice.md), *What Results says*, counts one German link. The month sheet has three links,
-    in two languages.
 
 ## Decided
 
