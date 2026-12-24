@@ -126,6 +126,23 @@ flash, and repeats the keys and the dusk sky's hex — change them in both place
 - Under `prefers-reduced-motion` nothing moves: the clouds stop, and every animation
   and transition jumps to its end state.
 
+## The timer and the first screen
+
+`useTimer` lives once, in `Layout`; calling it again would be a second clock. A page reaches
+the timer with `useTimerControls` (`features/timer`), which `Layout` hands down through
+`<Outlet context>`, and draws `ProjectTimerButton`: it starts a project's timer, switches to
+it while another runs, in one write (`/api/projects/{id}/switch`), or stops it. A refused
+write is followed by a read of what runs, shown by hand, since a polled status that has not
+changed sets nothing; writes go one after another. A
+stop keeps the project picked; `Layout` drops a pick that is gone and picks an only project.
+
+The home page (`pages/index`) of an account with no session is `FirstRun`: one name, three
+kinds, *Start the clock*; a day job is asked its hours, country and region too, or the
+projects there are, each with its play button. A member of an organisation without a project
+reads first that an admin gives them one. The score, the brief and the week wait for finished
+sessions on three days (`newcomer.ts`), since the score would grade the days before the
+account existed. `e2e/first-timer.spec.ts` goes through it.
+
 ## The project page
 
 `pages/project-details` answers "where do I stand?" in its first screen

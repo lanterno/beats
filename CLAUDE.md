@@ -112,7 +112,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2838 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2841 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -153,7 +153,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2838 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2841 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -176,8 +176,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1262 of them across 151 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
-- **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 43 of them, last
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1280 of them across 154 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 46 of them, last
   run green against a real API + Mongo. They need the API on :7999 and a
   MongoDB behind it; the dev server starts itself. A `setup` project
   mints a session with `api/scripts/e2e_session.py` and plants it in
@@ -185,7 +185,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   `signing-up.spec.ts`, which signs up and in through Chromium's virtual
   authenticator, and with a code from the mail when the API sends to the catcher of
   `api/compose.yml` and `MAIL_CATCHER=http://localhost:8026` is set, and
-  `email-sign-in.spec.ts`, which needs that and `EMAIL_SIGN_IN=true`. The same script seeds a project, three tagged sessions and a week of flow windows,
+  `email-sign-in.spec.ts`, which needs that and `EMAIL_SIGN_IN=true`, and
+  `first-timer.spec.ts`, which makes accounts as the first does and skips itself with `MAIL_CATCHER`. The same script seeds a project, three tagged sessions and a week of flow windows,
   a client billed for a freelance project with two sessions this month, and a
   billing budget on each (40 h a month on the client; €200.00 in total on the
   project, which those sessions leave near its limit), because several
@@ -573,7 +574,7 @@ changing anything both ends share.
 
 | Prefix | Purpose |
 |--------|---------|
-| `/api/projects` | Projects CRUD (with `kind` and `contract`), timer start/stop, git activity; `/{id}/total/` (hours per local month in `tz`, a running timer up to now); `/{id}/ledger` (any kind: N weeks newest first, the goal and hours per week, and on a day job the adjusted expectation, each week's closing balance and today's with its terms); on a day job `/{id}/contract` (replace), `/{id}/contract/week` (the week, and today's balance with the terms that make it), `/{id}/holidays`, `/{id}/absences`, `/{id}/adjustments` (POST, DELETE: balance adjustments), `/{id}/vacation` (one year of the vacation entitlement, in days), `/{id}/timesheet.csv?month=` (a month, a row per finished day, as CSV) |
+| `/api/projects` | Projects CRUD (with `kind` and `contract`), timer start/stop and `/{id}/switch` (whatever runs is stopped and this one started at the same instant, `time`), git activity; `/{id}/total/` (hours per local month in `tz`, a running timer up to now); `/{id}/ledger` (any kind: N weeks newest first, the goal and hours per week, and on a day job the adjusted expectation, each week's closing balance and today's with its terms); on a day job `/{id}/contract` (replace), `/{id}/contract/week` (the week, and today's balance with the terms that make it), `/{id}/holidays`, `/{id}/absences`, `/{id}/adjustments` (POST, DELETE: balance adjustments), `/{id}/vacation` (one year of the vacation entitlement, in days), `/{id}/timesheet.csv?month=` (a month, a row per finished day, as CSV) |
 | `/api/beats` | Sessions CRUD; the list takes a `project_id` and a `date_filter`, a day in `tz` (default UTC) |
 | `/api/timer` | Timer status |
 | `/api/clients` | Clients you bill: CRUD, archive and unarchive; one currency each and dated default rates (`rate_minor`, minor units an hour). `PUT` takes `tz` and `rewrite_past`. `/{id}/links` (GET, POST, DELETE `/{id}/links/{link_id}`): the report links a client reads its own hours through. No device token |

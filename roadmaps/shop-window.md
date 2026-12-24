@@ -1,6 +1,6 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no form and no stranger before steps 3 to 7, and no post before
+**Blocks:** [marketing.md](marketing.md): no form and no stranger before steps 6 and 7, and no post before
 the imprint of step 9, steps 10 and 11, and step 5 of [backoffice.md](backoffice.md) as well. A store
 listing may go out after step 3, Chrome's only after that imprint too, and people the owner knows may be
 asked earlier. **Blocked by:** the owner's yes to the release of step 6 (step 3's they gave on 2026-12-24) and to
@@ -52,34 +52,9 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 ## Work
 
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
-on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, with step 4, plainer words, on
-2026-12-24.
+on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, plainer words, and
+step 5, a first screen that starts a timer, on 2026-12-24.
 
-- [ ] **5. A first screen that starts a timer** (M). A new account is graded 17 in a red ring before it
-  has tracked anything (`domain/intelligence/scoring.py`, `ProductivityScore.tsx:22`), and Start stays
-  disabled after the first project is made until it is picked in the sidebar. New
-  `ui/client/pages/index/FirstRun.tsx`, shown while the account has no session (read from `useAllBeats()`,
-  which the sidebar has loaded): "What are you working on?", one name, three kinds, *Start the clock*.
-  - Whoever has projects already sees those with a play button and not the question. An organisation's new
-    member has none yet: joining gives no project, an admin assigns one afterwards
-    (`domain/organisations.py:699`, `:841`). Whoever belongs to an organisation or has an invitation waiting,
-    and has no project, reads first that an admin there gives them one, with the question below it for time of
-    their own. Otherwise they would make a private project, and their team would never see the hours.
-  - A day job asks three things more: the hours in a full week; the country, filled in from the browser's
-    time zone (a small table, since nothing here maps one to the other); and the canton or state where the
-    country has them (`/api/meta/holiday-regions`). A time zone never tells those, and the balance needs
-    them: on weekdays in 2027 Switzerland alone has 2 holidays, Zurich 5 and Ticino 10.
-  - No score, brief or empty week until there are finished sessions on three days. The score counts finished
-    sessions only, so otherwise the red 17 is back the moment the first timer runs.
-  - `useTimer.ts:195` keeps the project after a stop, and `:117` when the timer is stopped elsewhere. Each
-    project gets a play button; while another timer runs it switches, through a route over
-    `TimerActions.switch` (`api/timer_actions.py:40`), which only the assistants reach today, since the API
-    refuses a second start. Pages reach the timer through `<Outlet context>`: `useTimer()` lives once, in
-    `Layout.tsx:32`, and a second call would be a second clock.
-
-  *Done when* an end-to-end test goes from a new account to a running timer with one name and one press,
-  with no score beside it, at 390 and 1,440 px. `ui/e2e` runs in no workflow, so it is run by hand or gets
-  one.
 - [ ] **6. Running your own means pulling, not building: v0.11.0** (M, after 3).
   - A workflow on `v*` tags builds `api/Dockerfile` and `ui/Dockerfile` for amd64 and arm64 and pushes them
     to GitHub's registry, ending with an anonymous pull. Let the workflow make the first push: an image
@@ -174,6 +149,9 @@ on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, with step
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* the imprint opens from the home
   page's footer in a browser that has been there before, `sitemap.xml` is XML, and a self-hosted build holds
   none of these pages.
+- [ ] **The end-to-end tests run by themselves** (S). `ui/e2e` runs in no workflow, so a new account's first
+  minute (`first-timer.spec.ts`) is only checked by hand. A job of its own with the API and a Mongo beside it,
+  outside the deploy.
 - [ ] **10. The shop window is watched every day** (S, after steps 6 to 8, the imprint and the sitemap of
   step 9, and the redirect of www below; before that it is red every day). A scheduled workflow walks in as
   a stranger: the newest `v*` release downloads, runs and names lifepete.com; Latest is a `v*` tag and
