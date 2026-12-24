@@ -4,6 +4,7 @@
 // starting a second one.
 
 import 'package:beats_companion/services/api_client.dart';
+import 'package:beats_companion/services/paused_timer.dart';
 import 'package:beats_companion/state/timer_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -120,6 +121,38 @@ void main() {
     expect(stopped?.length, const Duration(hours: 1, minutes: 24));
     expect(timer.lastStopped?.project.name, 'Northwind');
     timer.dispose();
+  });
+
+  test('a pause is a stop to go on from, also after the app was closed', () async {
+    final api = FakeApi();
+    final timer = TimerController(api);
+    await timer.refresh();
+    await timer.startProject(timer.projectById('p1')!);
+    await timer.pause();
+    expect(api.calls.last, startsWith('stop'));
+    expect(timer.running, isFalse);
+    expect(timer.paused?.$1.id, 'p1');
+    timer.dispose();
+
+    final reopened = TimerController(api)..start();
+    await pumpEventQueue();
+    expect(reopened.paused?.$1.id, 'p1');
+
+    // Started on another device: the pause is over, and stays so.
+    api.status = {'isBeating': true, 'project': api.projects[1], 'since': '2026-10-14T12:00:00Z'};
+    await reopened.refresh();
+    api.status = {'isBeating': false};
+    await reopened.refresh();
+    expect(reopened.paused, isNull);
+    await pumpEventQueue();
+    expect(await PausedTimer.load(), isNull);
+    reopened.dispose();
+  });
+
+  test('a pause from an earlier day has become a stop', () {
+    final pause = PausedTimer('p1', DateTime(2026, 10, 14, 18));
+    expect(pause.standsOn(DateTime(2026, 10, 14, 23, 59)), isTrue);
+    expect(pause.standsOn(DateTime(2026, 10, 15)), isFalse);
   });
 
   test('undoStop reopens the same session from its original start', () async {

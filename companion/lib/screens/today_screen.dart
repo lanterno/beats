@@ -439,17 +439,22 @@ class _TodayScreenState extends State<TodayScreen> {
         ),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: _HalfPill(label: 'Switch', onPressed: widget.onFind ?? _pickProject)),
+          Expanded(child: _HalfPill(label: 'Pause', onPressed: () => TimerActions.pause(context, timer))),
           const SizedBox(width: 10),
-          Expanded(child: _HalfPill(label: 'Started earlier?', onPressed: _startedEarlier)),
+          Expanded(child: _HalfPill(label: 'Switch', onPressed: widget.onFind ?? _pickProject)),
         ]),
+        const SizedBox(height: 4),
+        Center(child: LinkButton(label: 'Started earlier?', onPressed: _startedEarlier)),
       ]);
     } else {
       final stopped = timer.lastStopped;
       final fresh = stopped != null && DateTime.now().difference(stopped.at) < const Duration(minutes: 10);
       final projects = timer.recentFirst.take(3).toList();
       below = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (fresh) ...[
+        if (timer.paused case (final project, final at)?) ...[
+          _PausedRow(project: project, at: at, onGoOn: () => TimerActions.start(context, timer, project)),
+          const SizedBox(height: 12),
+        ] else if (fresh) ...[
           Container(
             padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
             decoration: BoxDecoration(color: p.leaf.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
@@ -581,6 +586,12 @@ class _TodayScreenState extends State<TodayScreen> {
           large: true,
           onPressed: () => TimerActions.stop(context, timer),
         ),
+        SkyButton(
+          label: 'Pause',
+          icon: Icons.pause_rounded,
+          large: true,
+          onPressed: () => TimerActions.pause(context, timer),
+        ),
         SkyButton(label: 'Switch project', large: true, onPressed: _pickProject),
         LinkButton(label: 'Started earlier?', onPressed: _startedEarlier),
       ]),
@@ -608,7 +619,10 @@ class _TodayScreenState extends State<TodayScreen> {
     final fresh = stopped != null && DateTime.now().difference(stopped.at) < const Duration(minutes: 10);
     final projects = timer.recentFirst.take(5).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (fresh) ...[
+      if (timer.paused case (final project, final at)?) ...[
+        _PausedRow(project: project, at: at, onGoOn: () => TimerActions.start(context, timer, project)),
+        const SizedBox(height: 16),
+      ] else if (fresh) ...[
         Container(
           padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
           decoration: BoxDecoration(
@@ -1061,6 +1075,33 @@ class _TodayScreenState extends State<TodayScreen> {
 
 /// A secondary pill sharing a row with another on a phone: its label gives
 /// way (ellipsis) on a narrow screen rather than overflowing.
+/// The timer was paused: since when, and the way on.
+class _PausedRow extends StatelessWidget {
+  final Project project;
+  final DateTime at;
+  final VoidCallback onGoOn;
+  const _PausedRow({required this.project, required this.at, required this.onGoOn});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.sky;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(color: p.wash, borderRadius: BorderRadius.circular(26)),
+      child: Row(children: [
+        Icon(Icons.pause_rounded, size: 18, color: p.inkMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('${project.name}, paused at ${formatTimeOfDay(at)}',
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: SkyType.body(14).copyWith(color: p.ink)),
+        ),
+        const SizedBox(width: 8),
+        SkyButton(label: 'Go on', icon: Icons.play_arrow_rounded, kind: SkyButtonKind.primary, onPressed: onGoOn),
+      ]),
+    );
+  }
+}
+
 class _HalfPill extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;

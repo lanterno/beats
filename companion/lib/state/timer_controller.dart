@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 
 import '../services/api_client.dart';
 import '../services/offline_api.dart';
+import '../services/paused_timer.dart';
 import '../services/recent_projects.dart';
 import '../services/sync_story.dart';
 import '../ui/kit.dart';
@@ -150,6 +151,22 @@ class TimerController extends ChangeNotifier {
   Project? current;
   DateTime? since;
   StoppedSession? lastStopped;
+  PausedTimer? _paused;
+
+  /// The pause to go on from, with its project: today's, while nothing runs.
+  (Project, DateTime)? get paused {
+    final pause = _paused;
+    if (pause == null || running || !pause.standsOn(DateTime.now())) return null;
+    final project = projectById(pause.projectId);
+    return project == null || project.archived ? null : (project, pause.at);
+  }
+
+  /// It went on, here or on another device.
+  void _forgetPause() {
+    if (_paused == null) return;
+    _paused = null;
+    unawaited(PausedTimer.keep(null));
+  }
 
   /// The project of the session running, or else of the last one, as the
   /// API last said: whichever device or surface tracked it.
@@ -194,6 +211,8 @@ class TimerController extends ChangeNotifier {
 
   Future<void> _loadRecents() async {
     recentIds = await _recents.load();
+    if (!running) _paused ??= await PausedTimer.load();
+    if (_disposed) return;
     notifyListeners();
   }
 
@@ -208,6 +227,7 @@ class TimerController extends ChangeNotifier {
         current = projectById(p?['id'] as String?) ?? (p != null ? Project.fromJson(p) : null);
         since = DateTime.tryParse(status['since'] as String)?.toUtc();
         lastProjectId = current?.id;
+        _forgetPause();
       } else {
         current = null;
         since = null;
@@ -242,6 +262,7 @@ class TimerController extends ChangeNotifier {
     current = project;
     since = start;
     lastStopped = null;
+    _forgetPause();
     _syncTicker();
     notifyListeners();
     try {
@@ -278,6 +299,18 @@ class TimerController extends ChangeNotifier {
     }
   }
 
+  /// Stops the running timer and remembers that it was to go on ([paused]).
+  Future<StoppedSession?> pause() async {
+    final at = DateTime.now().toUtc();
+    final stopped = await stop(at: at);
+    if (stopped == null) return null;
+    final pause = PausedTimer(stopped.project.id, at);
+    _paused = pause;
+    notifyListeners();
+    await PausedTimer.keep(pause);
+    return stopped;
+  }
+
   /// Stops whatever runs at [at] and starts [project] from the same moment,
   /// so no minute is lost or counted twice.
   Future<void> switchTo(Project project, {DateTime? at}) async {
@@ -292,6 +325,7 @@ class TimerController extends ChangeNotifier {
     final s = lastStopped;
     if (s == null || running) return;
     lastStopped = null;
+    _forgetPause();
     notifyListeners();
     try {
       final queued = s.beat['queued'];

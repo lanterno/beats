@@ -23,6 +23,16 @@ class TimerActions {
     }
   }
 
+  /// Stops, and leaves the screen offering to go on.
+  static Future<void> pause(BuildContext context, TimerController timer) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await timer.pause();
+    } catch (e) {
+      _fail(messenger, 'Couldn\'t pause the timer', e);
+    }
+  }
+
   static Future<void> undo(ScaffoldMessengerState messenger, TimerController timer) async {
     try {
       await timer.undoStop();
