@@ -3313,13 +3313,14 @@ export interface paths {
         /**
          * Read Compliance Csv
          * @description The compliance record (docs/organisations.md, stage 3): per member,
-         *     per day — first start, last end, breaks, total, and the warnings a
-         *     working-time authority would raise (a day over 10 hours, rest under 11,
-         *     taken over every project the member is on). Whoever reads the record.
+         *     per day — first start, last end, total, every break, the week's total,
+         *     and the warnings a working-time authority would raise, at the limits of
+         *     the organisation's holiday country and taken over every project the
+         *     member is on. Whoever reads the record.
          *
-         *     The day a late entry falls on moves the 10-hour and 11-hour-rest
-         *     warnings, so it is the organisation's timezone that decides it, never
-         *     the caller's (#415). A `tz` the caller still sends is ignored.
+         *     The day a late entry falls on moves the warnings, so it is the
+         *     organisation's timezone that decides it, never the caller's (#415). A `tz` the
+         *     caller still sends is ignored.
          */
         get: operations["read_compliance_csv_api_organisations__organisation_id__compliance_csv_get"];
         put?: never;

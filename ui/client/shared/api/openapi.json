@@ -18291,7 +18291,7 @@
     },
     "/api/organisations/{organisation_id}/compliance.csv": {
       "get": {
-        "description": "The compliance record (docs/organisations.md, stage 3): per member,\nper day \u2014 first start, last end, breaks, total, and the warnings a\nworking-time authority would raise (a day over 10 hours, rest under 11,\ntaken over every project the member is on). Whoever reads the record.\n\nThe day a late entry falls on moves the 10-hour and 11-hour-rest\nwarnings, so it is the organisation's timezone that decides it, never\nthe caller's (#415). A `tz` the caller still sends is ignored.",
+        "description": "The compliance record (docs/organisations.md, stage 3): per member,\nper day \u2014 first start, last end, total, every break, the week's total,\nand the warnings a working-time authority would raise, at the limits of\nthe organisation's holiday country and taken over every project the\nmember is on. Whoever reads the record.\n\nThe day a late entry falls on moves the warnings, so it is the\norganisation's timezone that decides it, never the caller's (#415). A `tz` the\ncaller still sends is ignored.",
         "operationId": "read_compliance_csv_api_organisations__organisation_id__compliance_csv_get",
         "parameters": [
           {
