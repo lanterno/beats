@@ -102,9 +102,9 @@ data, not a description of it.
   employer's country, judged over the member's whole day on the employer's
   projects and derived on every read).
 - **BAG 1 ABR 22/21 (2022)**: German employers must already record working
-  time; the works council co-determines **how**. Germany's reform
-  (electronic recording) is still a ministry draft as of October 2026; it
-  keeps the two-year retention of §16(2) ArbZG. LifePete records
+  time; the works council co-determines **how**. Germany plans a
+  duty to record it electronically in this parliament and has set no date.
+  Records are kept two years (§16(2) ArbZG). LifePete records
   electronically, by a running timer or by hand; nothing forces an entry to
   be made on the day, and the record does not show when an entry was
   written. Only approving a month stops further changes.

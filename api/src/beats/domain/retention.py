@@ -17,8 +17,8 @@ honours, and a record can outlive its period until the purge is next run.
 
 The floors are the working-time statutes' own, verified October 2026:
 Spain keeps the register four years (art. 34.9 ET); Germany two
-(§16(2) ArbZG — the June 2026 reform draft keeps the figure); France and
-Austria one; the Netherlands 52 weeks, rounded up to a year here; Poland
+(§16(2) ArbZG; it plans a duty to record electronically, with no date set);
+France and Austria one; the Netherlands 52 weeks, rounded up to a year here; Poland
 holds working-time records in the employee file for ten years after the
 employment. Portugal keeps them five years. Switzerland and Denmark ask for
 five too, but count from later than the record's own day: the Swiss years

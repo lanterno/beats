@@ -334,15 +334,6 @@ it what a later change to the contract, or to an adjustment dated before the cut
 figure, and write the rule into decision 16. Test a purge with a contract older than the rows that
 expire. No purge is run for an organisation with such a contract before this. Found 2026-12-22.
 
-### Say where Germany's plans for recording hours stand
-Labels: docs
-Where: api/src/beats/domain/retention.py:20, api/src/beats/domain/employment.py:846,
-docs/organisations.md (decision 26), roadmaps/legal/works-council-sheet.md (*BAG 1 ABR 22/21*)
-All four cite a draft of June 2026 that is known only through law firms; the cabinet's bill of 18
-November 2026 holds no duty to record. Say instead that Germany plans an electronic duty in this
-parliament and has set no date. The sheet is corrected before a pilot gets it. Found 2026-12-22
-(#352).
-
 ### The record sends what its page shows
 Labels: api, ui, enhancement
 Where: api/src/beats/api/schemas_organisations.py:190 (`RecordEntryResponse`),
