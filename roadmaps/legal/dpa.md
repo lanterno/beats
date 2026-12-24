@@ -122,13 +122,20 @@ account *(interim; for counsel)*.
     over the limit and an erasure — PRIVACY.md § Logs)
   - MongoDB Atlas on Google Cloud (the database, europe-west1 —
     api/README.md § Infrastructure)
-  - Google Firebase (web app hosting), and Google Fonts, from which the
-    web app and the apps take their typefaces, seeing a member's IP
-    address (PRIVACY.md § The website)
+  - Google Firebase (web app hosting; it delivers through the network of
+    Fastly, US, its own sub-processor), and Cloudflare (US), through which
+    every page of the web app passes first. Both see a member's IP address
+    and the page's address, which can hold the organisation's or a
+    project's id, an invitation's secret, or what the member filters their
+    own pages by, such as a folder's path, but never a record: that
+    travels between the browser and the API, which neither is in front of
+    (PRIVACY.md § The website)
+  - Google Fonts, from which the web app and the apps take their
+    typefaces, seeing a member's IP address (PRIVACY.md § The website)
   - Proton (the operator's mail, Switzerland): requests about an
     organisation with no owner, and erasure requests, arrive at the
     address PRIVACY.md names
-  - Cloudflare (sends the service's mail, US): a member's email address,
+  - Cloudflare again (sends the service's mail, US): a member's email address,
     the text of a code or a security notice, and for 31 days a record of
     each mail (address, subject, time and whether it arrived). An address
     that bounced or complained stays on its suppression list for a day, a
@@ -252,8 +259,9 @@ account *(interim; for counsel)*.
   as giving adequate protection (Decision 2000/518/EC), so a controller
   in the EU makes no restricted transfer by engaging the processor, and
   Swiss law treats the EEA as adequate for a controller in Switzerland.
-- Not bound to the EEA: Anthropic (US); Cloudflare (US); Cloud Logging's `global` buckets
-  and Firebase Hosting, which may store and process data anywhere Google
+- Not bound to the EEA: Anthropic (US); Cloudflare (US), for the mail and
+  the web app's pages; Cloud Logging's `global` buckets
+  and Firebase Hosting, with Fastly's network, which may store and process data anywhere Google
   has facilities; and Google Fonts, from which every page of the web app
   takes its typefaces (PRIVACY.md § The website). For each, the processor
   relies on the standard contractual clauses in that provider's own data

@@ -12,7 +12,7 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 |----------|----------------------------------------------------------------------------|--------------------------------------------------------------------------|------------------------------------------------------|
 | API      | Google Cloud Run                                                           | A container in the stack                                                 | Stateless — request handling only                    |
 | Database | External MongoDB cluster, reached by the connection string Terraform takes | MongoDB container, `beats-mongo-data` volume, not published outside the stack | Every collection listed below                   |
-| Web app  | Firebase Hosting                                                           | nginx in the same stack, one origin with the API                         | Static assets only                                   |
+| Web app  | Firebase Hosting, behind Cloudflare's proxy                                | nginx in the same stack, one origin with the API                         | Static assets only                                   |
 | Secrets  | GCP Secret Manager                                                         | `api/.env` and the environment on the host                               | OAuth client secrets, Anthropic API key, infra creds |
 | Logs     | Google Cloud Logging                                                       | Container logs (`just logs`)                                             | Request logs (no request bodies)                     |
 | Mail     | Cloudflare Email Sending | The server `MAIL_SMTP_URL` names; without one no mail is sent | Each mail's address, subject, time and whether it arrived, for 31 days; the addresses it no longer writes to, for a day, a week or until the operator takes them off |
@@ -105,7 +105,7 @@ No passwords are stored — Beats does not have a password login path.
 ### Work data
 
 - **Projects**: name, description, colour, category, archive flag, GitHub repo, the local
-  repo paths that auto-start the timer, the personal weekly goal (`weekly_goal`,
+  folders in which the daemon offers a timer for it (`autostart_repos`), the personal weekly goal (`weekly_goal`,
   `goal_type`, `goal_overrides`), and a `kind` — `day_job`, `freelance` or
   `side_project`. A day job may also carry a **contract**: `terms[]`, each with
   `effective_from`, `schedule_type`, `full_time_hours`, `percentage`, `weekly_hours` and
@@ -121,7 +121,7 @@ No passwords are stored — Beats does not have a password login path.
   `weekly_goal` is cleared at startup: the contract is the goal. An **organisation's**
   project (docs/organisations.md) has `organisation_id` instead of `user_id` and only
   the organisation's fields — name, description, colour, archive flag, kind, GitHub repo,
-  category; the goal, the auto-start paths and the contract live on each member's
+  category; the goal, those folders and the contract live on each member's
   assignment, below.
 - **Absences**: one document per day off on a day-job project — `user_id`, `project_id`,
   `date`, `half_day`, `type` (`vacation`, `sick`, `other`), `note`, and on an

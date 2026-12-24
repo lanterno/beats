@@ -103,7 +103,10 @@
   (docs/organisations.md, decision 15). Because those sessions are also
   the record, the DPA treats Anthropic as a sub-processor, with the
   transfer to the US on the standard contractual clauses in its terms
-  *(interim; for counsel)*. The web app loads its two typefaces from Google Fonts, so
+  *(interim; for counsel)*. The web app's pages pass through Cloudflare and
+  Google's Firebase Hosting, with Fastly's network, which see a member's IP
+  address and the page's address, and never a record. The web app loads its
+  two typefaces from Google Fonts, so
   Google receives a member's IP address whenever their browser fetches
   them: the first time they open it, and again once its cached copy has
   run out; the phone and Mac apps fetch the same typefaces from Google

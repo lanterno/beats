@@ -333,7 +333,8 @@ npx firebase-tools deploy --only hosting
 
 - **API Domain**: `api.lifepete.com` → the CNAME Terraform manages in Cloudflare.
 - **UI Domain**: `lifepete.com` → Firebase Hosting's, not Terraform's. Set up
-  with the site, in the Firebase console.
+  with the site, in the Firebase console, and proxied by Cloudflare, which
+  PRIVACY.md (*The website*) says: a change to that is a change there too.
 
 See the Cloudflare DNS Management section below for the one record this
 configuration owns.
