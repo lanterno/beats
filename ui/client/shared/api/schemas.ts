@@ -657,6 +657,8 @@ export const FlowWindowSchema = z.object({
 	dominant_bundle_id: z.string(),
 	dominant_category: z.string(),
 	context_switches: z.number(),
+	// Which formula made the score. Null from a daemon before 0.12, absent from an older API.
+	scoring_version: z.number().nullable().optional(),
 	active_project_id: z.string().nullable(),
 	editor_repo: z.string().nullable().optional(),
 	editor_branch: z.string().nullable().optional(),

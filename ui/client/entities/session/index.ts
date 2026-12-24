@@ -9,7 +9,7 @@
  */
 
 // API layer
-export type { DriftEvent } from "./api";
+export type { DriftEvent, TimerOffer } from "./api";
 export {
 	fetchBeats,
 	sessionKeys,
@@ -30,6 +30,7 @@ export {
 	useSessions,
 	useStreaks,
 	useThisWeekSessions,
+	useTimerOffers,
 	useTodaySessions,
 	useUpdateSession,
 	useWeeklyFlowTrend,

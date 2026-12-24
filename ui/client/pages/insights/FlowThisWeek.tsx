@@ -7,7 +7,8 @@
  */
 import { useMemo } from "react";
 import { useFlowWindowsLastDays } from "@/entities/session";
-import { aggregateFlowByDay } from "@/shared/lib";
+import type { FlowWindow } from "@/shared/api";
+import { aggregateFlowByDay, parseUtcIso } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { FOOTNOTE, LABEL, META } from "./styles";
 
@@ -70,6 +71,7 @@ export function FlowThisWeek({
 
 	const peakIdx = buckets.reduce((best, cur, i, arr) => (cur.avg > arr[best].avg ? i : best), 0);
 	const peak = buckets[peakIdx];
+	const higherSince = scaleMovedOn(windows ?? []);
 
 	return (
 		<Panel padding="px-6 py-[22px]" className="space-y-3">
@@ -114,8 +116,32 @@ export function FlowThisWeek({
 					{Math.round(peak.avg * 100)}/100.
 				</p>
 			)}
+			{higherSince && (
+				<p className={FOOTNOTE}>
+					Scores read higher from {formatDate(higherSince)} on: the daemon was updated and no longer
+					counts what it can't measure. The days before are on the old scale.
+				</p>
+			)}
 		</Panel>
 	);
+}
+
+/**
+ * The local day from which the daemon scored by its newer formula, when readings from
+ * before it are drawn beside them; null when all the days shown are on one scale. A
+ * distraction is no reading and carries no version either way.
+ */
+export function scaleMovedOn(windows: FlowWindow[]): string | null {
+	const readings = windows.filter((w) => w.dominant_category !== "drift");
+	const starts = (newer: boolean) =>
+		readings
+			.filter((w) => (w.scoring_version ?? 1) >= 2 === newer)
+			.map((w) => parseUtcIso(w.window_start).getTime());
+	const newer = starts(true);
+	const older = starts(false);
+	if (newer.length === 0 || older.length === 0) return null;
+	const moved = Math.min(...newer);
+	return Math.min(...older) < moved ? dateKey(new Date(moved)) : null;
 }
 
 function dateKey(d: Date): string {

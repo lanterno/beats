@@ -127,10 +127,11 @@ export function DaemonPrivacySection() {
 			<Panel padding="p-5" className="space-y-4">
 				<p className={LEAD}>
 					When you pair it, your computer's name. Then once a minute: which app was in front and its
-					category, how much of the minute was idle, how often you switched apps, and your scores.
-					With the editor extension also the open folder's full path, the git branch and the
-					language. While a timer runs, also which music, video, chat or social app stayed in front,
-					and for how long. Never a window's title, what you type or what is on your screen.
+					category, how much of the minute was idle, how often you switched apps, your scores and,
+					while a timer runs, its project. With the editor extension also the open folder's full
+					path, the git branch and the language. While a timer runs, also which music, video, chat
+					or social app stayed in front, and for how long. Never a window's title, what you type or
+					what is on your screen.
 				</p>
 
 				{readings ? (

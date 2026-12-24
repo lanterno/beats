@@ -162,6 +162,12 @@ account existed. `e2e/first-timer.spec.ts` goes through it. For two weeks after 
 finished, `HeardOf` asks in one line where the person heard of the product, on lifepete.com alone and not where
 the browser asks not to be tracked; that it was answered or skipped is kept in this browser, never on the account.
 
+While no timer runs, the Inbox on that page asks once a minute for the timers the daemon found
+worth offering (`useTimerOffers`, daemon/README.md § *The timer offer*) and shows the newest
+with a button that starts it. An answered one is remembered in this browser; the API drops
+those from before the last session began. `FlowThisWeek` says from which day scores read
+higher while the days it draws hold both of the daemon's formulas (`scoring_version`).
+
 ## The project page
 
 `pages/project-details` answers "where do I stand?" in its first screen

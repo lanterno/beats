@@ -34,6 +34,7 @@ import {
 	fetchGaps,
 	fetchHeatmap,
 	fetchRecentDrift,
+	fetchTimerOffers,
 	updateBeat,
 } from "./sessionApi";
 
@@ -392,6 +393,21 @@ export function useFlowWindowsLastDays(days = 7, filter: FlowFilter = {}) {
 		],
 		queryFn: (): Promise<FlowWindow[]> => fetchFlowWindows(startIso, endIso, filter),
 		staleTime: 5 * 60_000,
+	});
+}
+
+/**
+ * The daemon's timer offers, asked for once a minute, as often as it has anything new.
+ * Pass false while a timer runs: there is nothing to offer then.
+ */
+export function useTimerOffers(enabled: boolean) {
+	return useQuery({
+		queryKey: [...sessionKeys.all, "timer-offers"],
+		queryFn: fetchTimerOffers,
+		enabled,
+		refetchInterval: 60_000,
+		refetchOnWindowFocus: true,
+		staleTime: 0,
 	});
 }
 

@@ -3,6 +3,7 @@
  * Low-level API calls for sessions (beats) and analytics.
  */
 
+import { z } from "zod";
 import type {
 	ApiBeat,
 	FlowWindow,
@@ -161,4 +162,29 @@ export async function fetchFlowWindowsSummary(
 	if (options.bundleId) params.set("bundle_id", options.bundleId);
 	const data = await get<unknown>(`/api/signals/flow-windows/summary?${params.toString()}`);
 	return parseApiResponse(FlowWindowSummarySchema, data);
+}
+
+/** A timer the daemon found worth offering, from the last half hour. */
+export interface TimerOffer {
+	id: string;
+	project_id: string;
+	project_name: string;
+	suggested_at: string;
+}
+
+const TimerOffersSchema = z.object({
+	suggestions: z.array(
+		z.object({
+			id: z.string(),
+			project_id: z.string(),
+			project_name: z.string(),
+			suggested_at: z.string(),
+		}),
+	),
+});
+
+/** Newest first. The API leaves out those from before the last session began. */
+export async function fetchTimerOffers(): Promise<TimerOffer[]> {
+	const data = await get<unknown>("/api/signals/pending-suggestions");
+	return parseApiResponse(TimerOffersSchema, data).suggestions;
 }

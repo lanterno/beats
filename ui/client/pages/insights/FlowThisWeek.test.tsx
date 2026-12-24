@@ -14,7 +14,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlowWindow } from "@/shared/api";
-import { FlowThisWeek } from "./FlowThisWeek";
+import { FlowThisWeek, scaleMovedOn } from "./FlowThisWeek";
 
 vi.mock("@/entities/session", () => ({
 	useFlowWindowsLastDays: vi.fn(),
@@ -57,6 +57,23 @@ function setWindows(windows: FlowWindow[] | undefined, isLoading = false) {
 
 beforeEach(() => {
 	setWindows(undefined);
+});
+
+describe("scaleMovedOn", () => {
+	const on = (day: string, scoring_version?: number, dominant_category = "coding") =>
+		makeWindow({ window_start: `${day}T12:00:00Z`, scoring_version, dominant_category });
+
+	it("names the first day of the newer scores beside older ones", () => {
+		expect(scaleMovedOn([on("2026-04-29", 2), on("2026-04-27"), on("2026-04-28", 2)])).toBe(
+			"2026-04-28",
+		);
+	});
+
+	it("says nothing where all the days are on one scale", () => {
+		expect(scaleMovedOn([on("2026-04-27"), on("2026-04-28")])).toBeNull();
+		expect(scaleMovedOn([on("2026-04-27", 2), on("2026-04-28", 2)])).toBeNull();
+		expect(scaleMovedOn([on("2026-04-26", undefined, "drift"), on("2026-04-27", 2)])).toBeNull();
+	});
 });
 
 describe("FlowThisWeek", () => {

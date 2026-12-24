@@ -7,11 +7,18 @@ import { Inbox } from "./Inbox";
 const mutate = vi.fn();
 const useInboxMock = vi.fn();
 const waiting = vi.fn();
+const offers = vi.fn();
+const timer = { runningProjectId: null as string | null, play: vi.fn(), stop: vi.fn() };
 
 vi.mock("@/entities/intelligence", () => ({
 	useInbox: () => useInboxMock(),
 	useDismissInboxItem: () => ({ mutate }),
 }));
+
+vi.mock("@/entities/session", () => ({
+	useTimerOffers: (enabled: boolean) => ({ data: enabled ? offers() : undefined }),
+}));
+vi.mock("@/features/timer", () => ({ useTimerControls: () => timer }));
 
 vi.mock("@/entities/assistant-request", async () => ({
 	...(await vi.importActual<object>("@/entities/assistant-request")),
@@ -37,6 +44,51 @@ describe("Inbox", () => {
 		mutate.mockReset();
 		useInboxMock.mockReset();
 		waiting.mockReset();
+		offers.mockReset();
+		timer.runningProjectId = null;
+		timer.play.mockReset().mockResolvedValue(true);
+		localStorage.clear();
+	});
+
+	describe("a timer the daemon offers", () => {
+		beforeEach(() => {
+			useInboxMock.mockReturnValue({ data: { items: [] }, isLoading: false });
+			offers.mockReturnValue([
+				{ id: "o1", project_id: "p1", project_name: "Alpha", suggested_at: "2026-12-24T10:00:00Z" },
+			]);
+		});
+
+		it("starts in one press, and is then answered", async () => {
+			renderInbox();
+			await userEvent.click(screen.getByRole("button", { name: /Start the timer/ }));
+			expect(timer.play).toHaveBeenCalledWith("p1");
+			expect(screen.queryByText("Working on Alpha?")).toBeNull();
+		});
+
+		it("stays when the timer could not be started", async () => {
+			timer.play.mockResolvedValue(false);
+			renderInbox();
+			await userEvent.click(screen.getByRole("button", { name: /Start the timer/ }));
+			expect(screen.getByText("Working on Alpha?")).toBeInTheDocument();
+		});
+
+		it("stays dismissed after a reload, and the next offer shows", async () => {
+			renderInbox();
+			await userEvent.click(screen.getByRole("button", { name: /Dismiss the timer offer/ }));
+			cleanup();
+			expect(renderInbox().container).toBeEmptyDOMElement();
+			cleanup();
+			offers.mockReturnValue([
+				{ id: "o2", project_id: "p1", project_name: "Alpha", suggested_at: "2026-12-24T12:00:00Z" },
+			]);
+			renderInbox();
+			expect(screen.getByText("Working on Alpha?")).toBeInTheDocument();
+		});
+
+		it("is not made while a timer runs", () => {
+			timer.runningProjectId = "p2";
+			expect(renderInbox().container).toBeEmptyDOMElement();
+		});
 	});
 
 	it("dismisses any inbox kind by its full server id", async () => {
