@@ -180,6 +180,29 @@ class TestStopNamesItsTimer:
         assert resp.json()["end"].startswith("2026-04-16T10:30:00")
         assert self._running(client, auth_headers)["isBeating"] is False
 
+    def test_a_switch_ends_one_and_starts_the_other_at_the_same_moment(self, client, auth_headers):
+        northwind = self._project(client, auth_headers, "Northwind")
+        kite = self._project(client, auth_headers, "Studio Kite")
+        self._start(client, auth_headers, northwind, "2026-04-16T09:00:00Z")
+
+        def switch(at: str):
+            return client.post(
+                f"/api/projects/{kite}/switch", json={"time": at}, headers=auth_headers
+            )
+
+        # Before the running session began, nothing is stopped or started.
+        assert switch("2026-04-16T08:00:00Z").status_code == 400
+        assert self._running(client, auth_headers)["project"]["id"] == northwind
+
+        body = switch("2026-04-16T10:30:00Z").json()
+        assert body["changed"] is True
+        assert body["stopped"]["project_id"] == northwind
+        assert body["stopped"]["end"] == body["running"]["start"] == "2026-04-16T10:30:00Z"
+        assert self._running(client, auth_headers)["project"]["id"] == kite
+
+        again = switch("2026-04-16T11:00:00Z").json()
+        assert (again["changed"], again["stopped"]) == (False, None)
+
     def test_a_timer_switched_elsewhere_keeps_running(self, client, auth_headers):
         northwind = self._project(client, auth_headers, "Northwind")
         kite = self._project(client, auth_headers, "Studio Kite")

@@ -206,6 +206,12 @@ class TestTimerServiceSwitch:
         assert switch.stopped.end == switch.running.start
         assert await svc.beat_repo.get_active() == switch.running
 
+    async def test_one_made_offline_lands_when_it_was_made(self):
+        svc = self._service(self._running())
+        made = datetime.now(UTC) - timedelta(minutes=20)
+        switch = await svc.switch_timer("p2", made)
+        assert (switch.stopped.end, switch.running.start) == (made, made)
+
     async def test_with_nothing_running_it_starts(self):
         switch = await self._service().switch_timer("p2")
         assert switch.changed

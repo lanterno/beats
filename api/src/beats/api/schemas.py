@@ -67,6 +67,7 @@ from beats.api.schemas_organisations import (
 from beats.domain.models import (
     AbsenceType,
     AdjustmentKind,
+    Beat,
     Contract,
     ExpectedBeat,
     GoalType,
@@ -90,6 +91,16 @@ class StopTimerRequest(RecordTimeRequest):
     runs, as ever."""
 
     expected: ExpectedBeat | None = None
+
+
+class TimerSwitchResponse(BaseModel):
+    """What a switch of the timer did: the session now running (null when the
+    start failed after the stop), the one it ended, if any, and whether
+    anything changed at all."""
+
+    running: Beat | None
+    stopped: Beat | None
+    changed: bool
 
 
 class CreateProjectRequest(BaseModel):

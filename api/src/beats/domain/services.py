@@ -318,10 +318,10 @@ class TimerService:
                 raise
             raise await already_running(active, self.project_repo) from None
 
-    async def switch_timer(self, project_id: str) -> TimerSwitch:
+    async def switch_timer(self, project_id: str, at: datetime | None = None) -> TimerSwitch:
         """Move the running timer to another project: stop the session that is
-        open and start one on `project_id` at the same instant. With none open
-        it starts; already on that project, it changes nothing.
+        open and start one on `project_id` at the same instant, `at` or now.
+        With none open it starts; already on that project, it changes nothing.
 
         Everything that can refuse the start is asked before the stop, so a
         refusal leaves the timer running as it was. A start that fails after
@@ -335,15 +335,15 @@ class TimerService:
             TimerAlreadyRunning: If the open session is on a project the
                 caller cannot read, which is not theirs to stop from here; or
                 if it was stopped from elsewhere and another start landed first.
-            InvalidEndTime: If the open session starts later than now.
+            InvalidEndTime: If the open session starts later than that instant.
             TimerChanged: If another session replaced the open one meanwhile.
         """
         project = await self.project_repo.get_by_id(project_id)
         active = await self.beat_repo.get_active()
         if active is not None and active.project_id == project_id:
             return TimerSwitch(running=active, stopped=None, changed=False)
-        now = datetime.now(UTC)
-        await refuse_locked(self.locks, project, now)
+        instant = at or datetime.now(UTC)
+        await refuse_locked(self.locks, project, instant)
         stopped: Beat | None = None
         if active is not None:
             try:
@@ -352,7 +352,8 @@ class TimerService:
                 raise await already_running(active, self.project_repo) from None
             try:
                 stopped = await self.stop_timer(
-                    now, expected=ExpectedBeat(project_id=active.project_id, start=active.start)
+                    instant,
+                    expected=ExpectedBeat(project_id=active.project_id, start=active.start),
                 )
             except NoActiveTimer:
                 # Stopped from somewhere else since it was read: nothing is in
@@ -360,7 +361,7 @@ class TimerService:
                 stopped = None
         running: Beat | None = None
         try:
-            running = await self._open(project_id, project, now)
+            running = await self._open(project_id, project, instant)
         except Exception as exc:
             if stopped is None:
                 raise

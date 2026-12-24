@@ -24,6 +24,7 @@ from beats.api.schemas import (
     ProjectsListItemResponse,
     RecordTimeRequest,
     StopTimerRequest,
+    TimerSwitchResponse,
     UpdateProjectRequest,
 )
 from beats.api.timer_actions import TimerActionsDep
@@ -441,6 +442,20 @@ async def start_project_timer(
     """Start a timer for a project."""
     beat = await timer.start(project_id, time_validator.time)
     return beat.model_dump()
+
+
+@router.post("/{project_id}/switch", response_model=TimerSwitchResponse)
+async def switch_project_timer(
+    project_id: str,
+    time_validator: RecordTimeRequest,
+    timer: TimerActionsDep,
+):
+    """Move the timer to a project: whatever runs is stopped and this one
+    started at the same instant. With nothing running it starts; already on
+    this project, it changes nothing. `running` is null when only the stop
+    could be made, which the caller has to say."""
+    switch = await timer.switch(project_id, time_validator.time)
+    return switch._asdict()
 
 
 @router.post("/stop")

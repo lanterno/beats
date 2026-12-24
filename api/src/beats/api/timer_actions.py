@@ -37,10 +37,10 @@ class TimerActions:
         await self._announce("timer.stop", beat)
         return beat
 
-    async def switch(self, project_id: str) -> TimerSwitch:
+    async def switch(self, project_id: str, at: datetime | None = None) -> TimerSwitch:
         """A switch is heard as the stop and the start it is, or as the stop
         alone when the start failed after it."""
-        switch = await self._service.switch_timer(project_id)
+        switch = await self._service.switch_timer(project_id, at)
         if switch.stopped is not None:
             await self._announce("timer.stop", switch.stopped)
         if switch.changed and switch.running is not None:
