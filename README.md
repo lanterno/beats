@@ -34,9 +34,26 @@ and when you do your best work.
   and phone apps, which you build from source for now. The VS Code extension talks to the
   daemon and needs no pairing. lifepete.com runs this repository's `main`, and using it is
   what keeps the project going.
-- **Self-hosted.** Everything lifepete.com runs is here, under MIT. One
-  `docker compose` file brings up the database, the API and the web app on a single port;
-  see [Deployment](#deployment).
+- **Self-hosted.** Everything lifepete.com runs is here, under MIT, and [runs on a machine of
+  yours](#run-your-own).
+
+## Run your own
+
+With Docker, on amd64 or arm64:
+
+```bash
+mkdir lifepete && cd lifepete
+curl -fLO https://github.com/lanterno/beats/releases/latest/download/compose.yml
+curl -fLO https://github.com/lanterno/beats/releases/latest/download/setup.sh
+sh setup.sh
+docker compose up -d
+```
+
+Then open <http://localhost:6008> and create your account. That is for the computer it runs
+on. People sign in with passkeys, which need https and a host name anywhere else, never an
+IP address: `sh setup.sh https://time.example.com`, with a proxy such as Caddy in front.
+MongoDB 9 needs a processor with AVX, or ARMv8.2-A on arm64, so a Raspberry Pi 4 can't run
+it. [docs/self-hosting.md](docs/self-hosting.md) has the recipe, updates and backups.
 
 ## Highlights
 
@@ -155,7 +172,7 @@ integrations/vscode-beats/    VS Code extension
 wall-clock/                   ESP32 firmware
 shared/                       Data shared across surfaces: app labels, brand name, logo
 scripts/                      Codegen that stamps shared/ into each surface
-compose.selfhost.yml          Self-hosted stack (Mongo + API + SPA on one port)
+compose.selfhost.yml          Self-hosted stack (Mongo + API + SPA on one port); selfhost/ has its setup script
 justfile                      Stack verbs (build, up, health, logs, backup) and the test sweep
 terraform/                    Google Cloud infrastructure (lifepete.com)
 docs/                         Design notes
@@ -179,24 +196,9 @@ the same checks on every pull request.
 
 ## Deployment
 
-**Self-hosted.** `compose.selfhost.yml` runs MongoDB, the API, and an nginx that serves
-the SPA and proxies `/api`, all on one port (`http://localhost:6008`). Copy
-`api/.env.example` to `api/.env` and set its secrets, then name the database password
-and the host the browser sees; the stack refuses to start without them:
-
-```bash
-export BEATS_DB_PASSWORD=<a long random string>
-export BEATS_RP_ID=localhost BEATS_ORIGIN=http://localhost:6008
-just build          # build the images
-just up-detached    # start Mongo, the API and the SPA
-just health         # check the API through the same nginx a browser uses
-just logs           # follow all three
-just backup <dir>   # mongodump into <dir>
-```
-
-The host in `BEATS_ORIGIN` is also where an assistant such as Claude Code signs in, which
-needs it to be https or `localhost`; over plain http it takes a token from Settings
-([docs/mcp.md](docs/mcp.md#connecting-an-assistant)).
+**Self-hosted.** The commands are [near the top](#run-your-own), and
+[docs/self-hosting.md](docs/self-hosting.md) has the rest: a host name, settings, updates
+and backups.
 
 **lifepete.com** runs on Google Cloud: the API on Cloud Run, built by Cloud Build with
 Terraform owning its config, and the SPA on Firebase Hosting, shipped from

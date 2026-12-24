@@ -112,7 +112,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 2841 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 2842 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -153,7 +153,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (2841 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (2842 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -176,7 +176,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1282 of them across 154 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1283 of them across 154 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 46 of them, last
   run green against a real API + Mongo. They need the API on :7999 and a
   MongoDB behind it; the dev server starts itself. A `setup` project
@@ -499,16 +499,23 @@ your own — connects through single sign-on or an integration.
 
 ### Self-hosted
 
-`compose.selfhost.yml` is for anyone running LifePete themselves: Mongo and the API
-on an internal network, plus an nginx that serves the built SPA and proxies `/api`,
-on **one** published port, 6008. The root `justfile` wraps it (`up-detached`,
-`down`, `build`, `health`, `logs`, `backup`, `restore`). `BEATS_DB_PASSWORD`,
-`BEATS_RP_ID` and `BEATS_ORIGIN` are required; the rest comes from `api/.env`,
-except `FORWARDED_ALLOW_IPS`, which the file sets to nginx's fixed address on its
-pinned network, and `API_ORIGIN`, which it sets to `BEATS_ORIGIN`. nginx also
+`compose.selfhost.yml` is for anyone running LifePete themselves
+([docs/self-hosting.md](docs/self-hosting.md)): Mongo and the API on an internal network,
+plus an nginx that serves the built SPA and proxies `/api`, on **one** published port, 6008.
+Its two images are built and pushed to GitHub's registry by a `v*` tag
+(`.github/workflows/release-images.yml`), and the release carries the file as `compose.yml`
+beside `selfhost/setup.sh`, which writes the `.env` with the secrets. So a `v*` tag releases
+the server too, and what is on `main` reaches nobody's own copy before one. `just build` adds
+`compose.build.yml` and builds them from the checkout; the root `justfile` wraps the rest
+(`pull`, `up-detached`, `down`, `health`, `logs`, `backup`, `restore`). `JWT_SECRET`,
+`BEATS_DB_PASSWORD`, `BEATS_RP_ID` and `BEATS_ORIGIN` are required, and the API reads the same
+`.env`, except `FORWARDED_ALLOW_IPS`, which the file sets to nginx's fixed address on its
+pinned network, and `API_ORIGIN`, which it sets to `BEATS_ORIGIN`. The API refuses to start
+with the `JWT_SECRET` of `api/.env.example` anywhere but at `localhost`. nginx also
 proxies `/.well-known/oauth-*`, where an assistant that signs in starts. The SPA and
 the API share one origin, so it needs no CORS entry: `ui/Dockerfile` builds with
-`VITE_API_URL=""` and fails the build if the bundle still names `localhost:7999`.
+`VITE_API_URL=""` and fails the build if the bundle still names `localhost:7999`. That build
+opens `/` on signing in, not on the home page.
 
 ### Single sign-on (OpenID Connect)
 

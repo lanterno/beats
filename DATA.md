@@ -13,7 +13,7 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
 | API      | Google Cloud Run                                                           | A container in the stack                                                 | Stateless — request handling only                    |
 | Database | External MongoDB cluster, reached by the connection string Terraform takes | MongoDB container, `beats-mongo-data` volume, not published outside the stack | Every collection listed below                   |
 | Web app  | Firebase Hosting, behind Cloudflare's proxy                                | nginx in the same stack, one origin with the API                         | Static assets only                                   |
-| Secrets  | GCP Secret Manager                                                         | `api/.env` and the environment on the host                               | OAuth client secrets, Anthropic API key, infra creds |
+| Secrets  | GCP Secret Manager                                                         | `.env` beside the compose file                                           | OAuth client secrets, Anthropic API key, infra creds |
 | Logs     | Google Cloud Logging                                                       | Container logs (`just logs`)                                             | Request logs (no request bodies)                     |
 | Mail     | Cloudflare Email Sending | The server `MAIL_SMTP_URL` names; without one no mail is sent | Each mail's address, subject, time and whether it arrived, for 31 days; the addresses it no longer writes to, for a day, a week or until the operator takes them off |
 | Status   | A public JSON file in Google Cloud Storage (`<project>-status/status.json`) | None: the route and the banner only exist where `VITE_STATUS_URL` is set | The current state, a message, what is affected, the last twenty posts; nothing about a person |
@@ -413,7 +413,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 ## Encryption
 
 - **In transit**: on lifepete.com, HTTPS to the API and TLS to the MongoDB cluster. Self-hosted, the API reaches MongoDB over the stack's internal Docker network without TLS; the database is not published outside the stack.
-- **At rest**: on lifepete.com, the MongoDB cluster's encryption at rest and GCP's for Secret Manager. Self-hosted, only what the host's disk provides: LifePete does not encrypt the Mongo volume or `api/.env`.
+- **At rest**: on lifepete.com, the MongoDB cluster's encryption at rest and GCP's for Secret Manager. Self-hosted, only what the host's disk provides: LifePete does not encrypt the Mongo volume or `.env`.
 - **Application-level encryption**: the secret of an authenticator app is encrypted a second time (AES-GCM) under a key that is not in the database (`SECOND_FACTOR_KEY`). Nothing else is: Beats does not currently apply a second encryption layer to integration tokens beyond what MongoDB provides. If you need that, do not connect integrations.
 
 ## Retention
