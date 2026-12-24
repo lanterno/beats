@@ -1,6 +1,7 @@
 # The listings
 
-What each store is told. The name and the short description come from the manifest
+What each store is told. Edge Add-ons takes the Chrome zip, the Chrome column of the pictures and
+the Chrome answers below; the text never names a browser, so it is the same for all three. The name and the short description come from the manifest
 (`src/manifest.ts`). A change to what the extension stores or sends changes the answers here,
 [PRIVACY.md](../../PRIVACY.md) (*The browser extension*) and, for Firefox, the manifest's
 `data_collection_permissions`, in one commit.
@@ -14,7 +15,8 @@ What each store is told. The name and the short description come from the manife
 >
 > • No account. Install it and it works.
 > • Your time stays in your browser. Nothing is sent anywhere.
-> • Today's sessions and the week, at a glance.
+> • Today's sessions, and this week beside the last with the hours of each project.
+> • Left it running overnight? It says so, and you slide the end to when you stopped.
 > • Alt+Shift+T starts the last project or stops the timer. You can change the keys.
 > • Download everything as a CSV whenever you like.
 > • Light and dark, as your system is.
@@ -37,9 +39,9 @@ What each store is told. The name and the short description come from the manife
 
 `pnpm build && pnpm store-images` takes them again.
 
-## Both
+## All three
 
-- **Category:** Chrome: *Productivity → Workflow & Planning*. Firefox: the nearest it offers.
+- **Category:** Chrome: *Productivity → Workflow & Planning*. Edge: *Productivity*. Firefox: the nearest it offers.
 - **Website:** https://lifepete.com
 - **Support:** https://github.com/lanterno/beats/issues
 - **Privacy policy:** https://lifepete.com/privacy.html

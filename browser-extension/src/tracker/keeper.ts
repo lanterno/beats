@@ -12,6 +12,7 @@ import {
 	addProject,
 	deleteSession,
 	EMPTY,
+	endSession,
 	type LocalData,
 	localView,
 	Refusal,
@@ -138,7 +139,9 @@ export function createKeeper(world: World) {
 				case "start":
 					return start(data, ask.projectId, at, world.newId());
 				case "stop":
-					return stop(data, at, world.newId());
+					return stop(data, Math.min(ask.at ?? at, at), world.newId());
+				case "discard":
+					return { ...data, running: null };
 				case "add-project": {
 					const added = addProject(data, ask.name, world.newId());
 					return ask.start ? start(added.data, added.id, at, world.newId()) : added.data;
@@ -149,6 +152,8 @@ export function createKeeper(world: World) {
 					return removeProject(data, ask.id);
 				case "delete-session":
 					return deleteSession(data, ask.id);
+				case "end-session":
+					return endSession(data, ask.id, ask.end);
 				default:
 					return data;
 			}
@@ -176,7 +181,7 @@ export function createKeeper(world: World) {
 				return startOn(ask.projectId);
 			case "stop":
 				if (!view?.running) return;
-				await api.stop(view.running, at);
+				await api.stop(view.running, Math.min(ask.at ?? at, at));
 				return running(null);
 			case "add-project": {
 				const { id } = await api.createProject(ask.name.trim());
@@ -187,6 +192,9 @@ export function createKeeper(world: World) {
 			case "rename-project":
 			case "remove-project":
 				throw new Refusal("Change this project in the web app.");
+			case "discard":
+			case "end-session":
+				throw new Refusal("Change this session in the web app.");
 		}
 	}
 

@@ -10,12 +10,17 @@ export type Ask =
 	/** Read everything again. */
 	| { type: "refresh" }
 	| { type: "start"; projectId: string }
-	| { type: "stop" }
+	/** With `at`, as of that earlier instant. */
+	| { type: "stop"; at?: number }
+	/** Throw the running timer away. */
+	| { type: "discard" }
 	/** With `start`, the timer goes onto the new project at once. */
 	| { type: "add-project"; name: string; start: boolean }
 	| { type: "rename-project"; id: string; name: string }
 	| { type: "remove-project"; id: string }
 	| { type: "delete-session"; id: string }
+	/** The session ended earlier than the timer was stopped. */
+	| { type: "end-session"; id: string; end: number }
 	| { type: "connect"; token: string; deviceId: string }
 	| { type: "disconnect" }
 	/** A project kept here now has its place in the account. */

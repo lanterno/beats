@@ -34,6 +34,9 @@ export interface View {
 	running: Running | null;
 	/** Today's finished sessions, newest first. */
 	today: Session[];
+	/** Every finished session of this week and the last, newest first. Only of time
+	 * kept in this browser: an account is asked for today's alone. */
+	sessions?: Session[];
 	/** Finished minutes per local day, this week's days at least. */
 	days: Record<string, number>;
 	/** What "start the last one" starts. */

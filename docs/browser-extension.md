@@ -1,6 +1,6 @@
 # The browser extension
 
-> A timer in the toolbar of Chrome and Firefox for somebody who has never heard of
+> A timer in the toolbar of Chrome, Edge and Firefox for somebody who has never heard of
 > LifePete. It works from the first click, with no account. Whoever wants their time on
 > another device connects one, and brings in what they have tracked so far.
 
@@ -74,13 +74,19 @@ build, test and publish it.
     colours are copied from `ui/client/global.css`, as the companion's are.
 
 14. **Only a project has a name to type.** No notes, tags or descriptions, as everywhere else in
-    the product.
+    the product. A forgotten timer is put right by sliding its end back, never by writing a time,
+    and only ever earlier: later would be time nobody measured. After twelve hours the popup says
+    that the timer is still on.
 
 15. **The Firefox build says what it sends** in `data_collection_permissions`: nothing required,
     two kinds optional, asked for in the same question as the API's address. That consent is in
     Firefox from 140, which is why nothing older is supported.
 
-16. **A connected browser asks for today's sessions and this week's hours, and no other day's.**
+16. **Correcting and looking back are for time kept in the browser.** This week stands beside the
+    last, with the hours of each project, and a day opens to its sessions. A connected browser
+    knows only what the next decision lets it ask for, so it has none of the three.
+
+17. **A connected browser asks for today's sessions and this week's hours, and no other day's.**
     With the projects and the timer they are the four things PRIVACY.md names. The API cuts the
     day and the week to the person's own timezone (`date_filter` and `tz` on `GET /api/beats/`,
     `week_of` on the heatmap), because a day of UTC or a whole year would bring others along. The

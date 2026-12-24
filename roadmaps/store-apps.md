@@ -21,20 +21,6 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 
 ### Publish the browser extension
 
-The first before the first upload, the second in it or in the first update:
-
-- [ ] **A title that says what it is before whose it is** (`name` in the same file; Firefox and Edge take 45
-  characters, Chrome 75). Ours begins with the brand, which nobody knows yet. It may help, and it costs nothing.
-- [ ] **Correcting and looking back** (M), all of it pressed and never typed: a timer left on overnight can be ended
-  earlier or deleted the next day; a timer that has run for twelve hours says so; last week stands beside this
-  one, with hours per project; an earlier day opens to its sessions. First for the timer with no account
-  (`localView` in `browser-extension/src/tracker/local.ts`). A connected browser shows only today's sessions and
-  the week's totals (`accountView` in `account.ts` there), so it comes later, after its sentence in PRIVACY.md. The
-  listing's text and pictures change in the same commit (`browser-extension/store/listing.md`,
-  `pnpm store-images`).
-
-Then:
-
 - [ ] **Owner:** a [Chrome Web Store](https://chrome.google.com/webstore/devconsole) developer
   account (a one-time fee, and two-step verification on), an
   [addons.mozilla.org](https://addons.mozilla.org/developers/) one, and one for
@@ -43,10 +29,7 @@ Then:
 - [ ] **Owner:** try both builds by hand, above all Connect: the browser's own permission question
   is the one thing no test here has seen.
 - [ ] **Owner:** submit them, Firefox first, from `pnpm package` and `browser-extension/store/listing.md`.
-  Edge takes the Chrome zip as it is, with a text that does not say Chrome. Before that upload the extension
-  learns to say Edge when it pairs (`browserName` in `browser-extension/src/lib/browser.ts` knows only Firefox
-  and Chrome), PRIVACY.md names Edge too, and `listing.md` and *Publishing a version* in the extension's README,
-  which know two stores, get a third. PRIVACY.md's section has to be live on lifepete.com before any upload,
+  Edge takes the Chrome zip as it is. PRIVACY.md's section has to be live on lifepete.com before any upload,
   since every listing links to it.
 - [ ] Once they are listed: links from the home page and the README (which says "not in the stores
   yet"), and Settings → Daemon naming the extension. That tab's text speaks only of `beatsd` and the
@@ -55,6 +38,8 @@ Then:
 
 ### Then, in the extension
 
+- [ ] Correcting and looking back in a connected browser too. It shows today's sessions and the week's totals
+  alone (`accountView` in `browser-extension/src/tracker/account.ts`), so PRIVACY.md gets its sentence first.
 - [ ] "Started earlier": moving a running timer's start, for the one everybody forgets.
   `PUT /api/beats/` takes it; `/api/timer/status` does not give the running session's id.
 - [ ] Connecting without typing a code: a page of the web app that hands the code over. The permission this

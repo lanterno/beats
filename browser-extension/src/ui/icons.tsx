@@ -20,6 +20,15 @@ const PATHS = {
 	play: <path d="M5 3.2v9.6a.8.8 0 0 0 1.2.7l7.7-4.8a.8.8 0 0 0 0-1.4L6.2 2.5A.8.8 0 0 0 5 3.2Z" />,
 	stop: <rect x="3.5" y="3.5" width="9" height="9" rx="2" />,
 	close: <path d="m4.5 4.5 7 7m0-7-7 7" fill="none" stroke="currentColor" strokeWidth="1.8" />,
+	edit: (
+		<path
+			d="m3 13 .6-2.8 7.2-7.2a1.4 1.4 0 0 1 2 0l.2.2a1.4 1.4 0 0 1 0 2L5.8 12.4Z"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.5"
+			strokeLinejoin="round"
+		/>
+	),
 	plus: <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.8" />,
 	settings: (
 		<path

@@ -85,8 +85,8 @@ const pictures: Picture[] = [
 		file: "2-week.png",
 		size: [1280, 800],
 		scheme: "dark",
-		title: "Today and the week, at a glance",
-		text: "Every project, every session and seven days, light or dark as your system is.",
+		title: "This week beside the last",
+		text: "The hours of each project, and every day a click away. Left the timer on? End it earlier.",
 		image: [dark.popup, 380],
 	},
 	{

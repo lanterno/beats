@@ -2,14 +2,18 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { APP_NAME } from "../brand.ts";
 import { WEB_URL } from "../config.ts";
 import { ask, useNow, useStored } from "../lib/browser.ts";
-import { clock, duration, minutesBetween, timeOfDay } from "../lib/time.ts";
+import { clock, duration, minutesBetween, timeFrom } from "../lib/time.ts";
 import type { Ask } from "../messages.ts";
 import type { Project, View } from "../tracker/types.ts";
 import { BrandMark, Icon } from "../ui/icons.tsx";
+import { EndedAt } from "./EndedAt.tsx";
 import { NewProject } from "./NewProject.tsx";
 import { Projects } from "./Projects.tsx";
 import { Today } from "./Today.tsx";
 import { Week } from "./Week.tsx";
+
+/** So long that a timer was most likely forgotten: twelve hours. */
+const LEFT_ON = 12 * 3_600_000;
 
 /** Ask for a change. False when it was refused, which the popup then says. */
 export type Act = (message: Ask) => Promise<boolean>;
@@ -83,9 +87,12 @@ function Tracker({ view, act, busy }: { view: View; act: Act; busy: boolean }) {
 	return (
 		<>
 			<Timer view={view} projects={projects} now={now} act={act} busy={busy} />
+			{view.mode === "local" && view.running && now - view.running.start >= LEFT_ON && (
+				<LeftOn start={view.running.start} now={now} act={act} busy={busy} />
+			)}
 			<Projects view={view} act={act} busy={busy} />
 			<Today view={view} projects={projects} now={now} act={act} busy={busy} />
-			<Week view={view} now={now} />
+			<Week view={view} projects={projects} now={now} act={act} busy={busy} />
 		</>
 	);
 }
@@ -113,7 +120,9 @@ function Timer({ view, projects, now, act, busy }: TimerProps) {
 				<div className={running ? "figures clock" : "figures clock soft"} role="timer">
 					{clock(running ? now - running.start : 0)}
 				</div>
-				<p className="soft">{running ? `since ${timeOfDay(running.start)}` : "nothing running"}</p>
+				<p className="soft">
+					{running ? `since ${timeFrom(now, running.start)}` : "nothing running"}
+				</p>
 			</div>
 			{running ? (
 				<button
@@ -136,6 +145,49 @@ function Timer({ view, projects, now, act, busy }: TimerProps) {
 						<Icon name="play" /> Start
 					</button>
 				)
+			)}
+		</section>
+	);
+}
+
+/** Said of a timer nobody has stopped all day, with what most likely puts it right. */
+function LeftOn({
+	start,
+	now,
+	act,
+	busy,
+}: {
+	start: number;
+	now: number;
+	act: Act;
+	busy: boolean;
+}) {
+	// The latest it can have ended is when this was opened, or the slider would move.
+	const [opened, setOpened] = useState<number | null>(null);
+	return (
+		<section className="panel" aria-label="Left on?">
+			<div className="heading">
+				<span>On for {duration(minutesBetween(start, now))}. Did you forget it?</span>
+				{opened === null && (
+					<button type="button" className="link" onClick={() => setOpened(now)}>
+						Correct it
+					</button>
+				)}
+			</div>
+			{opened !== null && (
+				<EndedAt start={start} end={opened} busy={busy} onSave={(at) => act({ type: "stop", at })}>
+					<button
+						type="button"
+						className="link danger"
+						disabled={busy}
+						onClick={() => act({ type: "discard" })}
+					>
+						Delete it
+					</button>
+					<button type="button" className="link" onClick={() => setOpened(null)}>
+						It is right
+					</button>
+				</EndedAt>
 			)}
 		</section>
 	);

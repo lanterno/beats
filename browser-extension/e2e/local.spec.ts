@@ -44,6 +44,48 @@ test("switches with one click, and says what it will not do", async ({ extension
 	await expect(popup.getByRole("alert")).toContainText("already have a project");
 });
 
+test("puts right a timer left on overnight, and opens an earlier day", async ({ extension }) => {
+	const popup = await extension.open("popup");
+	// Noon, so that no run of this test is near a change of day.
+	const noon = new Date().setHours(12, 0, 0, 0);
+	const hour = 3_600_000;
+	const monday = noon - ((new Date(noon).getDay() + 6) % 7) * 24 * hour;
+	await popup.evaluate(
+		([from, lastWeek, h]) =>
+			chrome.storage.local.set({
+				local: {
+					projects: [{ id: "p", name: "Writing", color: "#3e8e50", archived: false }],
+					sessions: [{ id: "s", projectId: "p", start: lastWeek, end: lastWeek + 3 * h }],
+					running: { projectId: "p", start: from },
+				},
+			}),
+		[Date.now() - 16 * hour, monday - 7 * 24 * hour, hour] as const,
+	);
+	await popup.reload();
+
+	const left = popup.getByRole("region", { name: "Left on?" });
+	await expect(left).toContainText("On for 16h");
+	await left.getByRole("button", { name: "Correct it" }).click();
+	await left.getByRole("slider", { name: "Ended at" }).press("Home");
+	for (let i = 0; i < 11; i++) await left.getByRole("slider").press("ArrowRight");
+	await left.getByRole("button", { name: "Save" }).click();
+	await expect(left).toBeHidden();
+	await expect(popup.getByRole("region", { name: "Timer" })).toContainText("nothing running");
+
+	const weeks = popup.getByRole("region", { name: "Weeks" });
+	await weeks.getByRole("button", { name: /^Last week/ }).click();
+	await expect(weeks.getByRole("list", { name: "Hours per project" })).toContainText("Writing");
+	await weeks.getByRole("button", { name: "Monday: 3h" }).click();
+	await weeks.getByRole("button", { name: /^Change Writing/ }).click();
+	await weeks.getByRole("slider", { name: "Ended at" }).press("ArrowLeft");
+	await weeks.getByRole("button", { name: "Save" }).click();
+	await expect(weeks).toContainText("2h 59m");
+	await weeks.getByRole("button", { name: /^Change Writing/ }).click();
+	await weeks.getByRole("button", { name: "Delete" }).click();
+	await weeks.getByRole("button", { name: "Delete" }).click();
+	await expect(weeks.getByRole("button", { name: "Monday: 0m" })).toBeDisabled();
+});
+
 test("gives the sessions back as a file, and deletes them when told", async ({ extension }) => {
 	const popup = await extension.open("popup");
 	await popup.getByLabel("Project name").fill("Writing");

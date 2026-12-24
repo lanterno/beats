@@ -19,10 +19,10 @@ export function startOfDay(at: number, offset = 0): number {
 	return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime();
 }
 
-/** The seven days of the week `at` is in, Monday first. */
-export function weekOf(at: number): string[] {
+/** The seven days of the week `at` is in, or of one `back` before it, Monday first. */
+export function weekOf(at: number, back = 0): string[] {
 	const sinceMonday = (new Date(at).getDay() + 6) % 7;
-	return Array.from({ length: 7 }, (_, i) => dayOf(startOfDay(at, i - sinceMonday)));
+	return Array.from({ length: 7 }, (_, i) => dayOf(startOfDay(at, i - sinceMonday - 7 * back)));
 }
 
 export function minutesBetween(start: number, end: number): number {
@@ -55,6 +55,12 @@ export function badge(ms: number): string {
 /** The time of day, as the person's own locale writes it. */
 export function timeOfDay(at: number): string {
 	return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+/** The time of day, seen `from` another instant: with its weekday when that is another day. */
+export function timeFrom(from: number, at: number): string {
+	if (dayOf(from) === dayOf(at)) return timeOfDay(at);
+	return `${new Date(at).toLocaleDateString([], { weekday: "short" })} ${timeOfDay(at)}`;
 }
 
 /** An instant the API sent. It writes UTC, sometimes without saying so. */

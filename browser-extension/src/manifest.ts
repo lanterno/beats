@@ -36,7 +36,9 @@ export function manifest({ target, version, apiUrl, granted }: ManifestOptions) 
 	};
 	return {
 		manifest_version: 3,
-		name: `${APP_NAME}: time tracker`,
+		// What it is before whose it is, which nobody in a store knows yet. Firefox
+		// and Edge take 45 characters.
+		name: `Time tracker for work hours: ${APP_NAME}`,
 		short_name: APP_NAME,
 		version,
 		description: "A one-click timer for what you work on. No account needed.",

@@ -223,6 +223,71 @@ button.row:hover:not(:disabled) .go,
 	background: var(--accent);
 }
 
+.week button {
+	display: grid;
+	justify-items: center;
+	gap: 3px;
+	width: 100%;
+	padding: 0;
+	border-radius: 7px;
+}
+
+.week button:disabled {
+	opacity: 1;
+	cursor: default;
+}
+
+.week button[aria-expanded="true"] .bar,
+.week button:hover:not(:disabled) .bar {
+	background: var(--wash-strong);
+}
+
+.weeks {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 4px;
+	margin: 0 -6px;
+	padding: 3px;
+	border-radius: 999px;
+	background: var(--wash);
+}
+
+.weeks button {
+	min-height: 28px;
+	padding: 0 10px;
+	border-radius: 999px;
+	color: var(--ink-soft);
+}
+
+.weeks button[aria-pressed="true"] {
+	background: var(--panel);
+	color: var(--ink);
+	font-weight: 700;
+}
+
+.opened {
+	margin-top: 8px;
+}
+
+.row.slim {
+	min-height: 28px;
+}
+
+.ended {
+	padding: 2px 8px 8px;
+}
+
+.ended input {
+	width: 100%;
+	margin: 6px 0;
+	accent-color: var(--accent);
+}
+
+.choices {
+	display: flex;
+	gap: 16px;
+}
+
 .unseen {
 	position: absolute;
 	width: 1px;

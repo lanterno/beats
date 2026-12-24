@@ -3,7 +3,7 @@
  * plain functions from one state to the next. `background.ts` keeps the state
  * in the browser's storage and is the only writer.
  */
-import { dayOf, minutesBetween } from "../lib/time.ts";
+import { dayOf, minutesBetween, weekOf } from "../lib/time.ts";
 import { nextColor } from "./colors.ts";
 import type { Running, Session, View } from "./types.ts";
 
@@ -103,6 +103,17 @@ export function deleteSession(data: LocalData, id: string): LocalData {
 	return { ...data, sessions: data.sessions.filter((s) => s.id !== id) };
 }
 
+/** Ended earlier than it says, for a timer that was left on. Never later: that
+ * would be time nobody measured. */
+export function endSession(data: LocalData, id: string, end: number): LocalData {
+	const session = data.sessions.find((s) => s.id === id);
+	if (!session) throw new Refusal("That session is no longer here.");
+	if (end <= session.start || end > session.end) {
+		throw new Refusal("A session can only end earlier than it does, and after it began.");
+	}
+	return { ...data, sessions: data.sessions.map((s) => (s === session ? { ...s, end } : s)) };
+}
+
 /** Finished minutes per local day. */
 export function minutesPerDay(sessions: Session[]): Record<string, number> {
 	const days: Record<string, number> = {};
@@ -123,15 +134,17 @@ function lastProject(data: LocalData): string | null {
 
 export function localView(data: LocalData, now: number): Omit<View, "notice"> {
 	const today = dayOf(now);
-	// Two weeks hold this week whatever day it is, and a popup left open over
-	// midnight on Sunday the next.
-	const recent = data.sessions.filter((s) => s.start > now - 14 * 86_400_000);
+	const from = weekOf(now, 1)[0] ?? today;
+	const recent = data.sessions
+		.filter((s) => dayOf(s.start) >= from)
+		.toSorted((a, b) => b.start - a.start);
 	return {
 		mode: "local",
 		projects: data.projects.map(({ id, name, color }) => ({ id, name, color, organisation: null })),
 		offered: data.projects.filter((p) => !p.archived).map((p) => p.id),
 		running: data.running,
-		today: recent.filter((s) => dayOf(s.start) === today).toSorted((a, b) => b.start - a.start),
+		today: recent.filter((s) => dayOf(s.start) === today),
+		sessions: recent,
 		days: minutesPerDay(recent),
 		last: lastProject(data),
 		asOf: now,

@@ -1,6 +1,6 @@
 # Browser extension
 
-A timer in the toolbar of Chrome and Firefox. It needs no account: projects and sessions
+A timer in the toolbar of Chrome, Edge and Firefox. It needs no account: projects and sessions
 stay in the browser. Whoever wants their time elsewhere can connect a LifePete account, and
 the same popup then runs the account's timer. The decisions are in
 [docs/browser-extension.md](../docs/browser-extension.md).
@@ -15,7 +15,7 @@ npx pnpm@12.30.1 install --frozen-lockfile
 npx pnpm@12.30.1 build          # dist/chrome and dist/firefox
 ```
 
-There is one source for both browsers; only `manifest.json` and a constant differ
+There is one source for every browser, and Edge runs the Chrome build; only `manifest.json` and a constant differ
 (`src/manifest.ts`, `vite.config.ts`). React and the two typefaces are the only code and data
 that are not in `src/`, and both come from npm.
 
@@ -73,7 +73,7 @@ store/                 The listing's text and pictures (pnpm store-images takes 
 
 ## Publishing a version
 
-1. Raise `version` in `package.json`: neither store takes the same one twice.
+1. Raise `version` in `package.json`: no store takes the same one twice.
 2. Commit, then `pnpm package`. It writes `packages/chrome-<version>.zip`,
    `packages/firefox-<version>.zip` and `packages/source-<version>.zip`, and refuses a build
    pointed at another server.
@@ -82,6 +82,8 @@ store/                 The listing's text and pictures (pnpm store-images takes 
 4. **Firefox Add-ons:** upload the Firefox zip at
    [addons.mozilla.org](https://addons.mozilla.org/developers/), and the source zip when it asks
    for source code, which it does because the code is bundled.
+5. **Edge Add-ons:** upload the same Chrome zip in
+   [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/).
 
-The listing's text, the pictures and the answers to both stores' questions are in
+The listing's text, the pictures and the answers to the stores' questions are in
 [store/listing.md](store/listing.md).

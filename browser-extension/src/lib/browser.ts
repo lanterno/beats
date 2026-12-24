@@ -46,6 +46,8 @@ export async function browserName(): Promise<string> {
 		cros: "ChromeOS",
 	};
 	const { os } = await chrome.runtime.getPlatformInfo();
-	const browser = TARGET === "firefox" ? "Firefox" : "Chrome";
+	// Edge runs the Chrome build, and says so in its user agent alone.
+	const chromium = /\bEdg\//.test(navigator.userAgent) ? "Edge" : "Chrome";
+	const browser = TARGET === "firefox" ? "Firefox" : chromium;
 	return names[os] ? `${browser} on ${names[os]}` : browser;
 }
