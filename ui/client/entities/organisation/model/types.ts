@@ -162,7 +162,6 @@ export interface OrgProjectInput {
 
 /** One finished entry as the organisation reads it. */
 export interface RecordEntry {
-	id: string;
 	day: string; // YYYY-MM-DD, the local day it started on
 	start: string; // ISO datetime
 	end: string; // ISO datetime

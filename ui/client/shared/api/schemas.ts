@@ -952,7 +952,6 @@ export type ApiOrgProject = z.infer<typeof ApiOrgProjectSchema>;
 export const ApiOrgProjectListSchema = z.array(ApiOrgProjectSchema);
 
 const RecordEntrySchema = z.object({
-	id: z.string(),
 	day: z.string(),
 	start: z.string(),
 	end: z.string(),

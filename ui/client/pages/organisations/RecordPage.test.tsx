@@ -27,7 +27,6 @@ const RECORD: OrgRecord = {
 					hours: 12.5,
 					entries: [
 						{
-							id: "e1",
 							day: "2026-10-02",
 							start: "2026-10-02T08:00:00Z",
 							end: "2026-10-02T12:30:00Z",
@@ -35,7 +34,6 @@ const RECORD: OrgRecord = {
 							note: "Month end",
 						},
 						{
-							id: "e2",
 							day: "2026-10-03",
 							start: "2026-10-03T07:00:00Z",
 							end: "2026-10-03T15:00:00Z",

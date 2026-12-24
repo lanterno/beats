@@ -205,7 +205,6 @@ export function toApiOrgProjectInput(input: OrgProjectInput) {
 
 function toEntry(api: ApiRecordEntry): RecordEntry {
 	return {
-		id: api.id,
 		day: api.day,
 		start: api.start,
 		end: api.end,

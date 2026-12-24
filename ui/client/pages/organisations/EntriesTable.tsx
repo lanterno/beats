@@ -48,7 +48,7 @@ export function EntriesTable({ entries, label }: EntriesTableProps) {
 				</thead>
 				<tbody className="divide-y divide-border">
 					{entries.map((entry) => (
-						<tr key={entry.id}>
+						<tr key={`${entry.start} ${entry.end}`}>
 							<td className={`${TD} whitespace-nowrap font-medium text-foreground`}>
 								{formatDateOnly(entry.day)}
 							</td>
