@@ -13,6 +13,7 @@ import type {
 	HoursReport,
 	HoursUnit,
 	OnlyDoor,
+	SheetPresses,
 } from "@/shared/api/schema";
 import { whole } from "./format";
 
@@ -181,12 +182,26 @@ const PLACES: Record<string, string> = {
 	elsewhere: "somewhere else",
 };
 
-/** A line a week, in the API's order: newest first, the place most named leading. */
-export function heardByWeek(rows: readonly HeardOf[]): { week: string; said: string }[] {
+/** A line a week, in the API's order: newest first, the largest leading. */
+function byWeek<T extends { week: string }>(rows: readonly T[], say: (row: T) => string) {
 	const weeks = new Map<string, string[]>();
-	for (const row of rows) {
-		const said = `${whole(row.people)} ${PLACES[row.place] ?? row.place}`;
-		weeks.set(row.week, [...(weeks.get(row.week) ?? []), said]);
-	}
+	for (const row of rows) weeks.set(row.week, [...(weeks.get(row.week) ?? []), say(row)]);
 	return [...weeks].map(([week, said]) => ({ week, said: said.join(", ") }));
 }
+
+export const heardByWeek = (rows: readonly HeardOf[]) =>
+	byWeek(rows, (row) => `${whole(row.people)} ${PLACES[row.place] ?? row.place}`);
+
+/** The month sheet's links and languages (domain/presses.py). */
+const LINKS: Record<string, string> = {
+	account: "to an account",
+	german: "want it in German",
+	phone: "want it on a phone",
+};
+const SHEETS: Record<string, string> = { de: "German", en: "English" };
+
+export const pressedByWeek = (rows: readonly SheetPresses[]) =>
+	byWeek(rows, ({ presses, link, language }) => {
+		const sheet = SHEETS[language] ?? language;
+		return `${whole(presses)} ${LINKS[link] ?? link} (${sheet} sheet)`;
+	});

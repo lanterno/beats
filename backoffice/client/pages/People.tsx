@@ -14,9 +14,15 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { get } from "@/shared/api/client";
-import type { HeardOf, HoursReport } from "@/shared/api/schema";
+import type { HeardOf, HoursReport, SheetPresses } from "@/shared/api/schema";
 import { whole } from "@/shared/lib/format";
-import { doorName, heardByWeek, loggedLastWeek, peopleHeadline } from "@/shared/lib/usage";
+import {
+	doorName,
+	heardByWeek,
+	loggedLastWeek,
+	peopleHeadline,
+	pressedByWeek,
+} from "@/shared/lib/usage";
 import { Empty, Failed, figure, Loading, Page, Panel, Table } from "@/shared/ui";
 import { Everyone, useEveryone } from "@/shared/ui/Everyone";
 
@@ -39,6 +45,10 @@ export function People() {
 	const heard = useQuery({
 		queryKey: ["heard-of"],
 		queryFn: () => get<HeardOf[]>("/api/operator/heard-of"),
+	});
+	const presses = useQuery({
+		queryKey: ["sheet-presses"],
+		queryFn: () => get<SheetPresses[]>("/api/operator/sheet-presses"),
 	});
 	if (error) return <Failed error={error} onRetry={() => refetch()} />;
 	if (!data) return <Loading />;
@@ -66,6 +76,20 @@ export function People() {
 						head={["Week of", "Answers"]}
 						rows={heardByWeek(heard.data ?? []).map((one) => [one.week, one.said])}
 						empty={<Empty title={heard.data ? "Nobody has answered yet." : "Reading…"} />}
+					/>
+				)}
+			</Panel>
+			<Panel
+				title="What the month sheet's readers want"
+				note="Presses on the three links under the public month sheet, by week. They come from visitors with no account, and nothing about them is kept."
+			>
+				{presses.error ? (
+					<Failed error={presses.error} onRetry={() => presses.refetch()} />
+				) : (
+					<Table
+						head={["Week of", "Presses"]}
+						rows={pressedByWeek(presses.data ?? []).map((one) => [one.week, one.said])}
+						empty={<Empty title={presses.data ? "Nobody has pressed one yet." : "Reading…"} />}
 					/>
 				)}
 			</Panel>

@@ -15,6 +15,7 @@ export type OrgAuditRow = components["schemas"]["OrgAuditRow"];
 export type AbuseReport = components["schemas"]["AbuseReport"];
 /** How many people named one place in a week; who they were is kept nowhere. */
 export type HeardOf = components["schemas"]["HeardOf"];
+export type SheetPresses = components["schemas"]["SheetPresses"];
 /** A day and a figure: signups a day, one account's coach cost a day. */
 export type DayFigure = components["schemas"]["DayFigure"];
 export type CapacityReport = components["schemas"]["CapacityReport"];

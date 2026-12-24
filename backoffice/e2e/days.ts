@@ -267,6 +267,7 @@ export const quiet: Day = {
 		"/api/operator/audit": [],
 		"/api/operator/erasure-requests": [],
 		"/api/operator/heard-of": [],
+		"/api/operator/sheet-presses": [],
 		"/api/operator/accounts": {
 			total: 1,
 			unfinished: 0,
@@ -516,6 +517,10 @@ export const busy: Day = {
 			{ week: "2026-12-14", place: "friend", people: 3 },
 			{ week: "2026-12-07", place: "assistant", people: 1 },
 		],
+		"/api/operator/sheet-presses": [
+			{ week: "2026-12-14", link: "phone", language: "de", presses: 9 },
+			{ week: "2026-12-14", link: "account", language: "en", presses: 2 },
+		],
 		"/api/operator/accounts": {
 			total: 164,
 			unfinished: 12,
@@ -756,6 +761,7 @@ export const outage: Day = {
 		"/api/operator/audit": AWAY,
 		"/api/operator/erasure-requests": AWAY,
 		"/api/operator/heard-of": AWAY,
+		"/api/operator/sheet-presses": AWAY,
 		"/api/operator/accounts": AWAY,
 		"/api/operator/accounts/{user_id}": AWAY,
 		"/api/operator/accounts/{user_id}/audit": AWAY,
