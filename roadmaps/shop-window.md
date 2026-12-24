@@ -51,7 +51,8 @@ In order. Steps 1 and 2, the button that deletes what the daemon sent and what t
 on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, plainer words, and
 step 5, a first screen that starts a timer, step 6, v0.11.0 with images to run your own, and step 8,
 typefaces of our own, on 2026-12-24, and with them step 10, the daily look from outside (CLAUDE.md, *The shop
-window*), step 7, a home page of what works in a browser, and
+window*), step 7, a home page of what works in a browser, step 12, a timer offer that comes
+(daemon/README.md, *The timer offer*; on people's machines with the next `beatsd`), and
 step 11, the one tap that asks where somebody heard of LifePete (PRIVACY.md). It is taken out again if it
 only names the same places as the visitor counts.
 
@@ -66,13 +67,6 @@ only names the same places as the visitor counts.
 
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* each page opens in a browser that
   has been there before, and a self-hosted build holds none of them.
-- [ ] **12. What strangers hit** (M, a reserve). First candidate: the daemon's timer offer. With no timer
-  running a minute on Linux scores 0.60 at most and the offer needs 0.70
-  (`daemon/internal/autotimer/suggest.go`), so it never comes; on a Mac it needs eight minutes in a row in
-  one app. `collector/loop.go:73` and `:91` pass the running project, and Settings → Daemon then names it among
-  what is sent, as PRIVACY.md does already; a part nobody measured carries no weight; eight of the last ten
-  minutes, not eight in a row; `signals.py:529` falls back to the project tracked last; a Start button on the
-  web. Insights then says from which day scores read higher.
 
 ### The owner's
 
