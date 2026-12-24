@@ -8,11 +8,8 @@ import (
 
 func TestDefaultConfig(t *testing.T) {
 	cfg := DefaultConfig()
-	if cfg.API.BaseURL != "http://localhost:7999" {
-		t.Errorf("expected default api.base_url http://localhost:7999, got %s", cfg.API.BaseURL)
-	}
-	if cfg.UI.BaseURL != "http://localhost:8080" {
-		t.Errorf("expected default ui.base_url http://localhost:8080, got %s", cfg.UI.BaseURL)
+	if cfg.API.BaseURL != HostedAPI || cfg.UI.BaseURL != HostedWeb || cfg.API.Named {
+		t.Errorf("expected lifepete.com, named by nobody, got %+v %+v", cfg.API, cfg.UI)
 	}
 }
 
@@ -21,8 +18,8 @@ func TestLoadFromMissingFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected nil error for missing file, got %v", err)
 	}
-	if cfg.API.BaseURL != "http://localhost:7999" {
-		t.Errorf("expected default base_url, got %s", cfg.API.BaseURL)
+	if cfg.API.BaseURL != HostedAPI || cfg.API.Named {
+		t.Errorf("expected the default address, named by nobody, got %+v", cfg.API)
 	}
 }
 

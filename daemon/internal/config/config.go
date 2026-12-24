@@ -20,6 +20,10 @@ type Config struct {
 type APIConfig struct {
 	BaseURL     string `toml:"base_url"`
 	DeviceToken string `toml:"-"` // Set at runtime from keychain, not config file
+	// Named reports whether the file says BaseURL, rather than the default.
+	// `beatsd pair` writes it, so a stored token beside an unnamed server was
+	// paired before v0.10.0, with some server this version cannot know.
+	Named bool `toml:"-"`
 }
 
 // UIConfig holds the web UI URL — used by `beatsd open` to deep-link
@@ -53,14 +57,14 @@ type ScoringConfig struct {
 	IdleThresholdSec float64 `toml:"idle_threshold_sec"` // default 30
 }
 
-// DefaultConfig returns a Config with sensible defaults for local development.
+// DefaultConfig returns a Config that talks to lifepete.com.
 func DefaultConfig() *Config {
 	return &Config{
 		API: APIConfig{
-			BaseURL: "http://localhost:7999",
+			BaseURL: HostedAPI,
 		},
 		UI: UIConfig{
-			BaseURL: "http://localhost:8080",
+			BaseURL: HostedWeb,
 		},
 		Collector: CollectorConfig{
 			PollIntervalSec:  5,
@@ -93,6 +97,7 @@ func Load() (*Config, error) {
 // LoadFrom reads config from a specific path.
 func LoadFrom(path string) (*Config, error) {
 	cfg := DefaultConfig()
+	hosted := *cfg
 
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -102,8 +107,16 @@ func LoadFrom(path string) (*Config, error) {
 		return nil, err
 	}
 
+	cfg.API.BaseURL, cfg.UI.BaseURL = "", ""
 	if err := toml.Unmarshal(data, cfg); err != nil {
 		return nil, err
+	}
+	cfg.API.Named = cfg.API.BaseURL != ""
+	if !cfg.API.Named {
+		cfg.API.BaseURL = hosted.API.BaseURL
+	}
+	if cfg.UI.BaseURL == "" {
+		_, cfg.UI.BaseURL = Addresses(cfg.API.BaseURL)
 	}
 
 	return cfg, nil

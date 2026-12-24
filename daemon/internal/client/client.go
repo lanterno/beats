@@ -287,7 +287,7 @@ func (c *Client) SetBeatNote(ctx context.Context, b Beat, note string) error {
 // ExchangePairCode exchanges a pairing code for a device token.
 // This endpoint is public and does not require authentication.
 func (c *Client) ExchangePairCode(ctx context.Context, code, deviceName string) (*PairExchangeResponse, error) {
-	body := map[string]string{"code": code}
+	body := map[string]string{"code": code, "app": "beatsd"}
 	if deviceName != "" {
 		body["device_name"] = deviceName
 	}

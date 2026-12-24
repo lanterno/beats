@@ -41,7 +41,7 @@ func postHeartbeat(t *testing.T, port int, hb Heartbeat) *http.Response {
 }
 
 func TestListener_AcceptsAndExposesHeartbeat(t *testing.T) {
-	listener := New("test-version")
+	listener := New("test-version", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -77,7 +77,7 @@ func TestListener_AcceptsAndExposesHeartbeat(t *testing.T) {
 }
 
 func TestListener_RejectsNonPost(t *testing.T) {
-	listener := New("test-version")
+	listener := New("test-version", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	port := freePort(t)
@@ -97,7 +97,7 @@ func TestListener_RejectsNonPost(t *testing.T) {
 }
 
 func TestListener_RejectsBadJSON(t *testing.T) {
-	listener := New("test-version")
+	listener := New("test-version", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	port := freePort(t)
@@ -121,7 +121,7 @@ func TestListener_RejectsBadJSON(t *testing.T) {
 }
 
 func TestListener_RejectsMissingEditor(t *testing.T) {
-	listener := New("test-version")
+	listener := New("test-version", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	port := freePort(t)
@@ -138,7 +138,7 @@ func TestListener_RejectsMissingEditor(t *testing.T) {
 }
 
 func TestListener_LatestPicksMostRecentEditor(t *testing.T) {
-	listener := New("test-version")
+	listener := New("test-version", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	port := freePort(t)
@@ -163,7 +163,7 @@ func TestListener_LatestPicksMostRecentEditor(t *testing.T) {
 }
 
 func TestListener_StaleEntriesAreSkipped(t *testing.T) {
-	listener := New("test-version")
+	listener := New("test-version", "https://web.example")
 	// Build the heartbeat directly so we can predate ReceivedAt past
 	// MaxStaleness without sleeping for 90s.
 	listener.heartbeats["vscode"] = Heartbeat{
@@ -180,7 +180,7 @@ func TestListener_StaleEntriesAreSkipped(t *testing.T) {
 }
 
 func TestListener_HealthEndpointReportsStatus(t *testing.T) {
-	listener := New("v1.2.3-test")
+	listener := New("v1.2.3-test", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -215,6 +215,9 @@ func TestListener_HealthEndpointReportsStatus(t *testing.T) {
 	if got.Version != "v1.2.3-test" {
 		t.Errorf("expected version 'v1.2.3-test' verbatim, got %q", got.Version)
 	}
+	if got.WebURL != "https://web.example" {
+		t.Errorf("expected the web app's address, got %q", got.WebURL)
+	}
 	if got.UptimeSec < 0 {
 		t.Errorf("uptime should be non-negative, got %d", got.UptimeSec)
 	}
@@ -230,7 +233,7 @@ func TestListener_HealthEndpointReportsStatus(t *testing.T) {
 }
 
 func TestListener_HealthReportsRecordedWindowEmissions(t *testing.T) {
-	listener := New("test")
+	listener := New("test", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -265,7 +268,7 @@ func TestListener_HealthReportsWindowsDropped(t *testing.T) {
 	// Locks the symmetric counter in: a user looking at /health
 	// who sees emitted=42, dropped=15 knows their flow data is
 	// being computed but not fully reaching the API.
-	listener := New("test")
+	listener := New("test", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -299,7 +302,7 @@ func TestListener_HealthReportsWindowsDropped(t *testing.T) {
 }
 
 func TestListener_SummaryReturnsFetcherBytesVerbatim(t *testing.T) {
-	listener := New("test")
+	listener := New("test", "https://web.example")
 	listener.SetSummaryFetcher(func(_ context.Context) ([]byte, error) {
 		// Fixture body — keep it identifiable so we can assert
 		// pass-through without parsing.
@@ -336,7 +339,7 @@ func TestListener_SummaryReturns503WhenNoFetcherWired(t *testing.T) {
 	// fails to authenticate (or runs in dry-mode) might not call
 	// SetSummaryFetcher. The endpoint should 503 cleanly so the
 	// editor can keep its UI in the offline state rather than 500'ing.
-	listener := New("test")
+	listener := New("test", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	port := freePort(t)
@@ -360,7 +363,7 @@ func TestListener_SummaryReturns502OnFetcherError(t *testing.T) {
 	// the daemon proxy translates to 502 (upstream gateway problem)
 	// instead of 500. The editor's status bar should treat that as
 	// "connected but no data" rather than "daemon dead".
-	listener := New("test")
+	listener := New("test", "https://web.example")
 	listener.SetSummaryFetcher(func(_ context.Context) ([]byte, error) {
 		return nil, errors.New("upstream is on fire")
 	})
@@ -383,7 +386,7 @@ func TestListener_SummaryReturns502OnFetcherError(t *testing.T) {
 }
 
 func TestListener_SummaryRejectsNonGet(t *testing.T) {
-	listener := New("test")
+	listener := New("test", "https://web.example")
 	listener.SetSummaryFetcher(func(_ context.Context) ([]byte, error) {
 		return []byte(`{}`), nil
 	})
@@ -412,7 +415,7 @@ func TestListener_SummaryRejectsNonGet(t *testing.T) {
 func TestListener_HealthRejectsNonGet(t *testing.T) {
 	// Method-allowed for /health is GET only — POST should 405.
 	// Mirror the same hygiene as /heartbeat which is POST-only.
-	listener := New("test-version")
+	listener := New("test-version", "https://web.example")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

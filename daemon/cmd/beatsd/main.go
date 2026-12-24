@@ -3,6 +3,7 @@
 // Usage:
 //
 //	beatsd pair <code>    Exchange a pairing code for a device token
+//	    --server <url>    a server of your own, in place of lifepete.com
 //	beatsd run            Start the signal collector daemon
 //	beatsd version        Print version info
 package main
@@ -104,13 +105,28 @@ func run(args []string) int {
 		return 1
 	}
 
-	switch args[0] {
-	case "pair":
-		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "usage: beatsd pair <code>")
+	// A dry run sends nothing, so it needs no server.
+	if usesServer(args[0]) && !(args[0] == "run" && dryRun) {
+		if err := checkServerKnown(cfg, args[0]); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			return 1
 		}
-		code := args[1]
+	}
+
+	switch args[0] {
+	case "pair":
+		target, err := parsePairArgs(args[1:], cfg)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n%s\n", err, pairUsage)
+			return 1
+		}
+		// Before the code is spent: a file that can't take the address would
+		// leave a token nobody knows the server of.
+		edit, err := config.PlanServer(config.ConfigPath(), target.API, target.Web)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
 		deviceName, _ := os.Hostname()
 
 		// Heads-up if we're about to overwrite an existing pairing.
@@ -125,10 +141,21 @@ func run(args []string) int {
 				maskToken(existing))
 		}
 
-		c := client.New(cfg.API.BaseURL, "")
-		deviceID, err := pair.Run(ctx, c, code, deviceName)
+		fmt.Printf("Pairing with %s\n", target.API)
+		c := client.New(target.API, "")
+		deviceID, err := pair.Run(ctx, c, target.Code, deviceName)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "pairing failed: %v\n", err)
+			if target.FromFile {
+				fmt.Fprintf(os.Stderr, "The address is the one in %s. For another: beatsd pair <code> --server <url>\n",
+					config.ConfigPath())
+			}
+			return 1
+		}
+		if err := edit.Write(); err != nil {
+			// The token belongs to a server the file does not name.
+			_ = pair.DeleteToken()
+			fmt.Fprintf(os.Stderr, "pairing undone, its server's address can't be saved: %v\n", err)
 			return 1
 		}
 		fmt.Printf("Paired successfully. Device ID: %s\n", deviceID)
@@ -173,7 +200,7 @@ func run(args []string) int {
 		// the VS Code extension and exposes the most recent one to the
 		// collector via Latest(). Failure to bind (e.g. port already in use)
 		// is non-fatal: the collector keeps working without editor context.
-		editorListener := editor.New(version)
+		editorListener := editor.New(version, cfg.UI.BaseURL)
 		// Wire a SummaryFetcher so editor extensions can probe today's
 		// flow stats via the loopback listener without standing up
 		// their own auth. Returns the API response bytes verbatim.
@@ -741,7 +768,9 @@ func writeUsage(out *os.File) {
 	fmt.Fprintln(out, `Usage: beatsd <command> [flags]
 
 Commands:
-  pair <code>   Exchange a pairing code for a device token
+  pair <code>   Exchange a pairing code for a device token, with lifepete.com
+                  --server URL     pair with a server of your own instead
+                  --web URL        its web app, where that has another address
   run           Start the signal collector daemon
                   --dry-run        print computed flow windows without posting to the API
   doctor        Check pairing, API reachability, Accessibility permission, ports

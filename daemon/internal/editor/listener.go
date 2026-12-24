@@ -59,6 +59,7 @@ type Listener struct {
 	server         *http.Server
 	startedAt      time.Time
 	version        string
+	webURL         string
 	summaryFetcher SummaryFetcher
 	windowsEmitted atomic.Int64 // updated by RecordWindowEmitted; surfaced on /health
 	windowsDropped atomic.Int64 // updated by RecordWindowDropped; surfaced on /health
@@ -68,12 +69,14 @@ type Listener struct {
 // from any goroutine to read the most recent fresh heartbeat. The
 // `version` string is surfaced verbatim on /health so editor UX can
 // show e.g. "Beats: connected (v1.2.3)" — pass an empty string when
-// the version isn't known.
-func New(version string) *Listener {
+// the version isn't known. `webURL` is where the web app is, for the
+// editor's "Open Insights".
+func New(version, webURL string) *Listener {
 	return &Listener{
 		heartbeats: make(map[string]Heartbeat),
 		startedAt:  time.Now(),
 		version:    version,
+		webURL:     webURL,
 	}
 }
 
@@ -212,6 +215,7 @@ type HealthResponse struct {
 	EditorCount    int    `json:"editor_count"`
 	WindowsEmitted int64  `json:"windows_emitted"`
 	WindowsDropped int64  `json:"windows_dropped"`
+	WebURL         string `json:"web_url"`
 }
 
 // handleHealth serves a tiny status snapshot so editor extensions can
@@ -235,6 +239,7 @@ func (l *Listener) handleHealth(w http.ResponseWriter, r *http.Request) {
 		EditorCount:    len(l.All()),
 		WindowsEmitted: l.windowsEmitted.Load(),
 		WindowsDropped: l.windowsDropped.Load(),
+		WebURL:         l.webURL,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)

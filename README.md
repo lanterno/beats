@@ -125,12 +125,12 @@ Flutter besides.
 
 ### The daemon
 
-[HomebrewFormula/README.md](HomebrewFormula/README.md) installs it. Name your server before
-you pair it: until `~/.config/beats/daemon.toml` does, the daemon talks to one on your own
-computer. [daemon/README.md](daemon/README.md#configuration) has the lines for lifepete.com.
+[HomebrewFormula/README.md](HomebrewFormula/README.md) installs it. Up to v0.9.1 it has to be
+told its server in a file first: [daemon/README.md](daemon/README.md#configuration) has the lines.
 
 ```bash
-beatsd pair <code>            # pair it with your account
+beatsd pair <code>            # pair it with your account at lifepete.com
+beatsd pair <code> --server https://beats.example.com    # or on your own server
 beatsd run --dry-run          # see what it would send
 beatsd run
 

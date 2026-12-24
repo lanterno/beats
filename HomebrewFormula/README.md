@@ -1,10 +1,10 @@
 # Homebrew formula
 
 This directory is the Homebrew tap for `beatsd`: it installs the daemon
-without Go, and `brew upgrade` keeps it current. Name your server before you
-pair: [daemon/README.md](../daemon/README.md#configuration) has the four lines
-for lifepete.com, and without them the daemon talks to a server on your own
-computer.
+without Go, and `brew upgrade` keeps it current. It pairs with lifepete.com, and
+with a server of your own when you add `--server <url>`. Up to v0.9.1 it did
+neither: [daemon/README.md](../daemon/README.md#configuration) has the lines to
+write yourself.
 
 ```bash
 brew tap lanterno/beats https://github.com/lanterno/beats

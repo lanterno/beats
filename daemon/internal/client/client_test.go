@@ -28,6 +28,9 @@ func TestExchangePairCodeSuccess(t *testing.T) {
 		if body["code"] != "ABC123" {
 			t.Errorf("expected code ABC123, got %s", body["code"])
 		}
+		if body["app"] != "beatsd" {
+			t.Errorf("expected to say which app pairs, got %q", body["app"])
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(PairExchangeResponse{

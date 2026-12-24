@@ -20,15 +20,16 @@ API.
 
 ## Quick start
 
-Name your server first ([Configuration](#configuration)): without a settings
-file the daemon talks to one on your own computer.
-
 ```bash
 go build -o beatsd ./cmd/beatsd
-./beatsd pair ABC123     # exchange a 6-char code from web Settings
+./beatsd pair ABC123     # a 6-char code from Settings → Daemon at lifepete.com
 ./beatsd doctor          # verify every prerequisite
 ./beatsd run             # foreground; ^C to stop
 ```
+
+A server of your own is named when you pair: `beatsd pair ABC123 --server
+https://beats.example.com`. Up to v0.9.1 it was named in a file first
+([Configuration](#configuration)).
 
 For background use, install with [Homebrew](../HomebrewFormula/README.md) —
 this repo is the tap — and run it as a service:
@@ -44,14 +45,14 @@ brew services start beatsd
 
 | Command | What it does |
 |---|---|
-| `beatsd pair <code>` | Exchange a pairing code (from the web UI's Settings → Daemon page) for a device token, stored in the OS keychain. |
+| `beatsd pair <code> [--server URL] [--web URL]` | Exchange a pairing code (from the web UI's Settings → Daemon page) for a device token, stored in the OS keychain, and write the server's addresses into `daemon.toml`. Without `--server` it pairs with the server the file names, else with lifepete.com. `--web` names the web app where it has another address, as in local work: `--server http://localhost:7999 --web http://localhost:8080`. |
 | `beatsd run` | Start the collector loop. Polls desktop state every 5 s, flushes a flow window every 60 s. |
 | `beatsd doctor [--json]` | Diagnostics — checks pairing, API reachability, editor-listener port, Accessibility permission, and (informational) flow-data flow ("N windows · avg X (last hour)"). The editor-port check passes whether the port is free OR is already held by *our own* `beatsd run` (probed via the `/health` JSON endpoint), so running `doctor` on a healthy install no longer misreports a conflict — it only flags a port held by something else. The flow check never fails the command since a freshly-paired daemon has zero windows; it just surfaces the count so you can spot a daemon that's paired but not collecting. Exit 1 on any other failure, suitable for `beatsd doctor && beatsd run` startup scripts. With `--json` emits the report as a JSON object — `{all_passed: bool, checks: [{name, ok, detail, error?}, ...]}` — for monitoring scripts; the canonical guard pattern is `beatsd doctor --json \| jq -e '.all_passed'`, which propagates the same exit-1-on-failure semantics. |
 | `beatsd status [--json]` | Snapshot of right-now state — pair, daemon-running probe (with this-process emitted-window count + uptime when reachable), current timer state from the API, and a one-line flow summary for the last hour ("N windows · avg X · peak Y") so you can confirm at a glance the flow pipeline is producing results. When the daemon's been up for ≥90s with zero windows emitted, an additional warning line flags the canonical "Accessibility permission revoked mid-session" pattern — same diagnostic the VS Code extension's tooltip surfaces, kept in lockstep so both surfaces flag the condition at the same moment. A non-zero `windows_dropped` count surfaces a separate warning ("⚠ N windows dropped — check API reachability") so a producing-but-not-landing pipeline gets flagged distinctly from a producing-nothing one. With `--json` emits a stable-shape JSON object — `{paired, daemon: {…}, api: {…}, timer: {…}, flow: {…}}` — so jq scripts and the companion's status widget don't have to guard against missing keys; the same exit-1-on-failure semantics apply, so `beatsd status --json \| jq -e '.paired and .api.reachable'` is a clean health predicate. |
 | `beatsd recent [--minutes N] [--repo P \| --here] [--language L] [--bundle B] [--json]` | Print the last hour (default) of flow windows in a small terminal-friendly table — time, score, dominant app, repo. Optional filters mirror the web Insights chips: `--repo` matches the editor workspace path, `--language` matches a VS Code language id, `--bundle` matches a macOS bundle id. Filters AND-compose. `--here` is shorthand for `--repo $(git rev-parse --show-toplevel)` — useful from any subdir of a paired workspace; mutually exclusive with `--repo`. `--json` emits the raw windows as a JSON array instead of the table, intended for shell scripting (`beatsd recent --language go --json \| jq '.[] \| select(.flow_score > 0.7)'`). Useful for "what was the daemon seeing the last hour, on this repo / in Go / inside Xcode?" without opening the web UI. |
 | `beatsd top [--minutes N] [--repo P \| --here] [--language L] [--bundle B] [--limit N] [--json]` | Print top-N leaderboards by repo / language / app for the recent window — terminal mirror of the FlowByRepo / FlowByLanguage / FlowByApp cards on the web Insights page. Each row shows the bucket label, average flow score (out of 100), and tracked minutes (count of 1-minute windows). Sorted by minutes, ties broken by avg score so higher-quality buckets surface first. `--limit` overrides the default cap of 5 rows per axis (e.g. `--limit 10`); positive integers only. The same filter flags as `recent` / `stats` (including `--here`) narrow the slice the leaderboards are computed from — `beatsd top --language go` answers "in my Go time, which repos and apps win?". `--json` emits the three leaderboards as a single object (`{by_repo: [...], by_language: [...], by_app: [...]}`) for piping into jq — JSON output uses raw bundle ids on the by_app axis instead of the human "coding" / "browser" category labels the table uses. |
 | `beatsd stats [--minutes N] [--repo P \| --here] [--language L] [--bundle B] [--json]` | Print a one-line headline summary: count · avg · peak (with HH:MM) · best repo. Hits the API's `/flow-windows/summary` endpoint so it costs one round-trip — designed for shell prompts and status bars. `--here` is shorthand for `--repo $(git rev-parse --show-toplevel)`. `--json` emits the raw FlowWindowSummary object instead of the line. |
-| `beatsd open [--repo PATH \| --here] [--language ID] [--bundle ID] [--print]` | Open the Beats web UI Insights page in the system browser. The three filter flags AND-compose into the same `?repo=…&language=…&bundle=…` URL scheme the page uses for click-to-filter chip persistence (so a deep-link from the CLI lands on the exact view a chip click would). `--here` is shorthand for `--repo $(git rev-parse --show-toplevel)`, so `cd ~/code/myproject && beatsd open --here` opens Insights filtered to that workspace from any subdir; falls back to the bare cwd when not inside a git work tree. `--here` and `--repo` are mutually exclusive. With `--print` writes the URL to stdout instead of launching, useful for shell pipelines (`beatsd open --here --print \| pbcopy`) and headless setups. Mirrors the VS Code extension's "Beats: Open Insights" command. Web URL is configurable via `[ui] base_url` in `daemon.toml`; defaults to `http://localhost:8080`. |
+| `beatsd open [--repo PATH \| --here] [--language ID] [--bundle ID] [--print]` | Open the Beats web UI Insights page in the system browser. The three filter flags AND-compose into the same `?repo=…&language=…&bundle=…` URL scheme the page uses for click-to-filter chip persistence (so a deep-link from the CLI lands on the exact view a chip click would). `--here` is shorthand for `--repo $(git rev-parse --show-toplevel)`, so `cd ~/code/myproject && beatsd open --here` opens Insights filtered to that workspace from any subdir; falls back to the bare cwd when not inside a git work tree. `--here` and `--repo` are mutually exclusive. With `--print` writes the URL to stdout instead of launching, useful for shell pipelines (`beatsd open --here --print \| pbcopy`) and headless setups. Mirrors the VS Code extension's "Beats: Open Insights" command. The address is `[ui] base_url` in `daemon.toml`, which pairing writes. |
 | `beatsd start <name> [--json]` | Start a timer for the project matching `<name>`. Resolution tiers, looser by step: exact name (case-insensitive) → unique prefix → unique substring; archived projects are ignored, an ambiguous tier lists the candidates, and no match suggests the nearest by edit distance. Hits `POST /api/projects/{id}/start` with the device token (already authorized), so the start time is server-stamped. `--json` emits `{action, project_id, project_name}`. Designed as the single binary that Raycast / Alfred / Spotlight / Shortcuts shell out to. |
 | `beatsd stop [--json]` | Stop the running timer and print the logged duration (computed from the returned beat's span). `--json` emits `{action, duration_minutes}`. |
 | `beatsd note <text> [--json]` | Add a line to the running session's note, after what it already says: joined with "; ", or a space when the note ends in punctuation, kept on one line, within the API's 2,000 characters (the rule the Mac app's *Add to the note* shortcut uses, `appendToNote` in the companion, with the same test cases). The note is read and written whole, so the write names the session as it was read, and one another device changed meanwhile is refused (`BEAT_CHANGED`) rather than overwritten; nothing is queued. On an organisation's project the line says the organisation can read the note. Words are joined like `start`'s, so quoting is optional. `--json` emits `{action, project_id, project_name, note, organisation}`, `organisation` null on a personal project. |
@@ -84,9 +85,8 @@ No keystrokes, no mouse coordinates, no file paths beyond the workspace root.
 
 ## Configuration
 
-`~/.config/beats/daemon.toml`, which you write: nothing creates it. Without it the daemon
-talks to `http://localhost:7999` and `beatsd open` opens `http://localhost:8080`, for local
-development. For lifepete.com it holds:
+`~/.config/beats/daemon.toml`. `beatsd pair` writes the two addresses into it and leaves the
+rest of the file as it is. For lifepete.com:
 
 ```toml
 [api]
@@ -97,6 +97,11 @@ base_url = "https://lifepete.com"
 ```
 
 A server of your own (`compose.selfhost.yml`) has one address, and it goes in both places.
+
+Up to v0.9.1 pairing wrote nothing here: the daemon talked to `http://localhost:7999` unless you
+had named another server in this file yourself. If a computer was paired like that, every command
+that would send or open something refuses until it is paired again, since its server is known
+nowhere and must not become lifepete.com by an update.
 
 Everything else is optional; these are the defaults:
 
@@ -268,7 +273,8 @@ beatsd` picks it up with nothing done by hand.
 | Flow score stuck at 0.5 cadence | `beatsd doctor` — did the Accessibility prompt appear (macOS)? On Windows, did the Raw Input row pass? |
 | Flow score is the same number every window | `beatsd doctor` — the **Desktop signal sources** row. A constant score means no app was detected, so coherence is reporting "unknown" every time. |
 | Windows: every app shows as "other" | The category map keys off the extension-less exe basename (`Code`, not `Code.exe`). Run `beatsd recent --json` and read `dominant_bundle_id` to see what the collector actually recorded, then add the name to `internal/collector/categories.go`. |
-| API errors on `run` | `beatsd doctor` — does the heartbeat row pass? Check `~/.config/beats/daemon.toml` `base_url`. |
+| API errors on `run` | `beatsd doctor` — does the heartbeat row pass? `beatsd config` shows the address it uses. |
+| "paired by an older beatsd" | Pair again with a new code: [Configuration](#configuration) says why. |
 | "port in use" on startup | Another `beatsd run` is already up. `beatsd status` reports `daemon: running`. |
 | Editor context not appearing on flow windows | `beatsd doctor` confirms 37499 is bound. Check that the VS Code extension is installed and focused. |
 | Notifications not firing on linux | `apt install libnotify-bin` — the daemon falls through to a log line otherwise. |
