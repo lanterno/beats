@@ -317,17 +317,6 @@ Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
 
-### The rest-period warning misses the night across a month's end
-Labels: api, bug
-Where: api/src/beats/domain/employment.py:877 (the compliance rows; `previous_end` starts at None)
-The compliance export judges the eleven hours' rest within the month it is
-asked for, so the first worked day of each month has no previous end to
-measure from. A short rest from the last day of one month into the first
-day of the next is flagged in neither month's export. Read the last worked
-end before the month starts (one query, on the same stamp) and judge the
-first day against it; test the boundary in `src/beats/test_compliance.py`.
-Found 2026-12-08 (#352).
-
 ### Whether a month that owes no hours stores a balance
 Labels: api, decision
 Where: api/src/beats/domain/employment.py:670 (`_freeze`), api/src/beats/domain/models_organisations.py:367 (`FrozenMonth`)
@@ -344,18 +333,6 @@ close of the last day that expires, and the record and an approval count on from
 it what a later change to the contract, or to an adjustment dated before the cutoff, does to that
 figure, and write the rule into decision 16. Test a purge with a contract older than the rows that
 expire. No purge is run for an organisation with such a contract before this. Found 2026-12-22.
-
-### The compliance file warns at one country's limits
-Labels: api, bug
-Where: api/src/beats/domain/employment.py:842 (`MAX_DAILY_HOURS`, `MIN_REST_HOURS`)
-Every organisation is judged at ten hours a day and eleven hours' rest. Take the limits from its
-holiday country and name the rule in each warning: Germany 10 h a day and 11 h rest; Austria 12 h
-a day, 60 h a week and 11 h; Switzerland 45 h a week, the limit for office staff, saying that others
-have 50, and 11 h; Spain 12 h rest and "over 9 ordinary hours, check for overtime or an agreement",
-since more can be lawful; a country not listed, the 11 hours' rest alone. The comment calling
-Germany's ten hours the strictest is wrong. List every break with its start and end, which
-Switzerland asks for from 30 minutes, and a weekly total per person. Decision 26 changes with it.
-Needed before a pilot's first month ends. Found 2026-12-22.
 
 ### Say where Germany's plans for recording hours stand
 Labels: docs

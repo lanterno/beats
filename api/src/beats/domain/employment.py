@@ -20,9 +20,8 @@ membership resolution, same audit, same record reads — and adds:
   it lifts the lock and drops the frozen figures until re-approval.
 - **Admin-entered time**, stamped and marked with who entered it, on the
   member's own timeline.
-- **The compliance record**: per person, per day — first start, last end,
-  breaks, total, and the warnings a working-time authority would raise
-  (a day over 10 hours, rest under 11) — as CSV, derived on every read.
+- **The compliance record** (`compliance.py`): per person, per day, with
+  the warnings a working-time authority would raise, derived on every read.
 - **Teams and scope** (stage 4): a manager decides and reads for the
   members of the teams they are in; a viewer reads everything and changes
   nothing; both through the same reads the record already has.
@@ -36,6 +35,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from beats.domain.billing import utc_range
+from beats.domain.compliance import compliance_csv, read_span
 from beats.domain.contracts import absences_by_day, contract_diverges_from, expected_on
 from beats.domain.exceptions import (
     AbsenceRequestNotFound,
@@ -73,7 +73,14 @@ from beats.domain.models import (
     TimesheetStatus,
 )
 from beats.domain.month_sheet import MonthSheet, record_sheets
-from beats.domain.organisation_record import Record, assemble_record, member_close
+from beats.domain.organisation_record import (
+    Record,
+    RecordEntry,
+    assemble_record,
+    member_close,
+    organisation_zone,
+    record_entry,
+)
 from beats.domain.organisations import Member, OrganisationService
 from beats.domain.ports import ContractAdjustments
 from beats.domain.retention import effective_retention_years, retention_cutoff
@@ -800,6 +807,27 @@ class EmploymentService(OrganisationService):
             ]
         )
 
+    async def compliance(self, organisation_id: str, actor: str, month: date) -> str:
+        """`scoped_record` as the compliance CSV. The days around the month are
+        read by the same stamp, for the people in the record and no one else."""
+        record = await self.scoped_record(organisation_id, actor, month)
+        people = {m.user_id for p in record.projects for m in p.members}
+        projects = [p.project.id for p in record.projects]
+        tz = organisation_zone(record.organisation)
+        since, until = read_span(record.first, record.last)
+        around: dict[str, list[RecordEntry]] = {}
+        for first, last in (
+            (since, record.first - timedelta(days=1)),
+            (record.last + timedelta(days=1), until),
+        ):
+            start, end = utc_range(first, last, tz)
+            for uid, beat in await self.records.beats_between(
+                organisation_id, projects, start, end
+            ):
+                if uid in people:
+                    around.setdefault(uid, []).append(record_entry(beat, tz))
+        return compliance_csv(record, around)
+
     async def sheets(self, record: Record) -> list[MonthSheet]:
         """The month to print, a sheet per project and person of a record
         its reader was already given (`month_sheet.py`)."""
@@ -846,116 +874,6 @@ def record_csv(record) -> str:
                         e.end.isoformat(),
                         f"{e.hours:.2f}",
                         e.note or "",
-                    ]
-                )
-    return out.getvalue()
-
-
-# The compliance warnings' thresholds (docs/organisations.md, decision 26).
-# The 11 hours' rest between working days is Directive 2003/88/EC art. 3,
-# EU-wide; the 10-hour daily ceiling is Germany's §3 ArbZG, the strictest
-# concrete one among the markets this sells to — and still current law: the
-# June 2026 reform draft keeps the daily ceiling and moves to a weekly
-# maximum only where a collective agreement says so. A warning is a line of
-# text derived on every read, never a stored flag: an edit that repairs the
-# day repairs the record.
-MAX_DAILY_HOURS = 10.0
-MIN_REST_HOURS = 11.0
-
-_EPSILON = 1e-9  # exactly 10 h worked, or exactly 11 h rest, is within the law
-
-
-def compliance_warnings(record) -> dict[tuple[str, date], list[str]]:
-    """Per member and day, what a working-time authority would flag.
-
-    The law binds the employer per person, not per project: a day split
-    over two projects is one working day, and the night between two
-    projects' entries is one rest period. So totals and rests are taken
-    over every entry the organisation holds for the member, and the same
-    warnings attach to each of that day's rows. Rest is judged against the
-    nearest earlier day with entries in the month read — the first such day
-    gets no rest warning, since what came before the rows is not in them.
-    """
-    from collections import defaultdict
-
-    by_member: dict[str, dict[date, list]] = defaultdict(lambda: defaultdict(list))
-    for project in record.projects:
-        for member in project.members:
-            for e in member.entries:
-                by_member[member.user_id][e.day].append(e)
-
-    warnings: dict[tuple[str, date], list[str]] = {}
-    for user_id, days in by_member.items():
-        previous_end: datetime | None = None
-        previous_day: date | None = None
-        for day in sorted(days):
-            entries = sorted(days[day], key=lambda e: e.start)
-            found: list[str] = []
-            total = sum(e.hours for e in entries)
-            if total > MAX_DAILY_HOURS + _EPSILON:
-                found.append(f"day over {MAX_DAILY_HOURS:g} h ({total:.2f} h)")
-            if previous_end is not None:
-                rest = (entries[0].start - previous_end).total_seconds() / 3600
-                if rest < MIN_REST_HOURS - _EPSILON:
-                    found.append(
-                        f"rest under {MIN_REST_HOURS:g} h ({rest:.2f} h after {previous_day})"
-                    )
-            if found:
-                warnings[(user_id, day)] = found
-            last_end = max(e.end for e in entries)
-            previous_end = last_end if previous_end is None else max(previous_end, last_end)
-            previous_day = day
-    return warnings
-
-
-def compliance_csv(record) -> str:
-    """The compliance record as RFC 4180 CSV (docs/organisations.md, stage
-    3): per member, per project, per day — first start, last end, the breaks
-    between entries, the total, and the warnings a working-time authority
-    would raise (`compliance_warnings`), derived from the same rows."""
-    import csv
-    import io
-    from collections import defaultdict
-
-    warnings = compliance_warnings(record)
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(
-        [
-            "member",
-            "project",
-            "day",
-            "first_start",
-            "last_end",
-            "break_minutes",
-            "worked_hours",
-            "warnings",
-        ]
-    )
-    for project in record.projects:
-        for member in project.members:
-            by_day: dict[date, list] = defaultdict(list)
-            for e in member.entries:
-                by_day[e.day].append(e)
-            for day in sorted(by_day):
-                entries = sorted(by_day[day], key=lambda e: e.start)
-                breaks = sum(
-                    max(
-                        0.0,
-                        (entries[i + 1].start - entries[i].end).total_seconds() / 60,
-                    )
-                    for i in range(len(entries) - 1)
-                )
-                writer.writerow(
-                    [
-                        member.name,
-                        project.project.name,
-                        day.isoformat(),
-                        entries[0].start.isoformat(),
-                        entries[-1].end.isoformat(),
-                        f"{breaks:.0f}",
-                        f"{sum(e.hours for e in entries):.2f}",
-                        "; ".join(warnings.get((member.user_id, day), [])),
                     ]
                 )
     return out.getvalue()

@@ -28,7 +28,7 @@ from beats.api.dependencies import (
 from beats.api.params import MonthQuery
 from beats.api.schemas import AdjustmentResponse
 from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
-from beats.domain.employment import compliance_csv, record_csv
+from beats.domain.employment import record_csv
 from beats.domain.models import (
     AbsenceType,
     ActorKind,
@@ -707,17 +707,17 @@ async def read_compliance_csv(
     service: OrganisationServiceDep,
 ) -> Response:
     """The compliance record (docs/organisations.md, stage 3): per member,
-    per day — first start, last end, breaks, total, and the warnings a
-    working-time authority would raise (a day over 10 hours, rest under 11,
-    taken over every project the member is on). Whoever reads the record.
+    per day — first start, last end, total, every break, the week's total,
+    and the warnings a working-time authority would raise, at the limits of
+    the organisation's holiday country and taken over every project the
+    member is on. Whoever reads the record.
 
-    The day a late entry falls on moves the 10-hour and 11-hour-rest
-    warnings, so it is the organisation's timezone that decides it, never
-    the caller's (#415). A `tz` the caller still sends is ignored.
+    The day a late entry falls on moves the warnings, so it is the
+    organisation's timezone that decides it, never the caller's (#415). A `tz` the
+    caller still sends is ignored.
     """
-    record = await service.scoped_record(organisation_id, user_id, month)
     return Response(
-        content=compliance_csv(record),
+        content=await service.compliance(organisation_id, user_id, month),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment"},
     )

@@ -97,10 +97,10 @@ data, not a description of it.
 - **CJEU C-55/18 (2019)**: member states must require "an objective,
   reliable and accessible system" recording daily working time. LifePete's
   record and compliance export are exactly that shape (per member, project
-  and day: first start, last end, breaks, total, with rest-period and
-  maximum-hours warnings judged over the member's whole day on the
-  employer's projects and derived on every read; rest is judged within the
-  month exported, so the night across a month's end is not checked).
+  and day: first start, last end, every break, the day's and the week's
+  total, with rest-period and maximum-hours warnings at the limits of the
+  employer's country, judged over the member's whole day on the employer's
+  projects and derived on every read).
 - **BAG 1 ABR 22/21 (2022)**: German employers must already record working
   time; the works council co-determines **how**. Germany's reform
   (electronic recording) is still a ministry draft as of October 2026; it

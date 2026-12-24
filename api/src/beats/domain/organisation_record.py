@@ -112,7 +112,7 @@ class Archive(NamedTuple):
     projects: list[ArchiveProject]
 
 
-def _entry(beat: Beat, tz: ZoneInfo) -> RecordEntry:
+def record_entry(beat: Beat, tz: ZoneInfo) -> RecordEntry:
     """One finished beat as the record lists it. The readers hand over
     finished beats only (`end` set), so a running one here is a bug."""
     if beat.end is None or beat.id is None:
@@ -286,7 +286,7 @@ async def assemble_record(
 
     entries: dict[tuple[str, str], list[RecordEntry]] = {}
     for uid, beat in beats:
-        entries.setdefault((beat.project_id, uid), []).append(_entry(beat, tz))
+        entries.setdefault((beat.project_id, uid), []).append(record_entry(beat, tz))
     offs: dict[tuple[str, str], list[RecordAbsence]] = {}
     for uid, absence in absences:
         offs.setdefault((absence.project_id, uid), []).append(
@@ -341,7 +341,7 @@ async def assemble_archive(
     entries: dict[str, list[RecordEntry]] = {pid: [] for pid in project_ids}
     offs: dict[str, list[RecordAbsence]] = {pid: [] for pid in project_ids}
     for beat in own:
-        entries[beat.project_id].append(_entry(beat, tz))
+        entries[beat.project_id].append(record_entry(beat, tz))
     for absence in days_off:
         offs[absence.project_id].append(
             RecordAbsence(date=absence.date, type=absence.type.value, half_day=absence.half_day)

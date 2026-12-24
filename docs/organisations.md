@@ -589,19 +589,26 @@ what only matters past a handful of people. Decisions 21–30:
     not read the whole record a viewer does; administering is the ladder
     from admin up.
 26. **The compliance record is a read, not a store.** `GET
-    /{id}/compliance.csv?month=` derives, per member, project and day:
-    first start, last end, the breaks between entries, the total, and the
-    warnings a working-time authority would raise — a day over 10 hours
-    (§3 ArbZG, still current law; the June 2026 reform draft keeps the
-    ceiling) and
-    rest under 11 hours between working days (Directive 2003/88/EC art. 3).
+    /{id}/compliance.csv?month=` derives, per member, project and day: first
+    start, last end, the hours, every break with its start and end, the
+    week's total, and the warnings a working-time authority would raise
+    (`domain/compliance.py`). The limits are those of the organisation's
+    holiday country, and each warning names its rule: Germany 10 hours a day
+    (§3 ArbZG) and 11 hours' rest between working days (§5); Austria 12 a
+    day, 60 a week (§9 AZG) and 11 of rest (§12); Switzerland 45 a week (ArG
+    art. 9), the limit for office staff, saying that others have 50, and 11
+    of rest (art. 15a); Spain 12 of rest and more than 9 ordinary hours a
+    day (art. 34.3 ET), which asks to check for overtime or an agreement,
+    since more can be lawful. Any other country, or none, is held to the 11
+    hours' rest of Directive 2003/88/EC art. 3 alone.
     A warning is derived from the same rows on every read and never stored:
     an edit that repairs the day repairs the record. The law binds the
-    employer per person, not per project — a day split over two projects is
-    one working day, the night between two projects is one rest, and the
-    whole-day figures ride in the warning's text so a per-project row still
-    explains itself. Exactly at a threshold is lawful; the first day read
-    raises no rest warning, since what came before the rows is not in them.
+    employer per person, not per project, so days, breaks, rests and weeks
+    are the person's over all the organisation's projects, and stand on each
+    of the day's rows. Exactly at a limit is lawful. The days around the
+    month are read too, by the same stamp and with no row of their own: the
+    night into the 1st is judged, and a week the month cuts is whole in both
+    months, its warning on the last day worked in it.
     `record.csv` is the same month as flat entry rows. The spreadsheet
     `docs/files/month-to-bill.xlsx` turns that file into lines for a bill, a rate per
     project typed into it and kept there (`scripts/gen_bill_sheet.py` writes it).
