@@ -8,7 +8,8 @@ import (
 // Shipped scoring defaults, used whenever daemon.toml leaves a tunable at zero.
 //
 // The three weights compose the flow score: a weighted sum of cadence,
-// coherence and category-fit, minus an idle penalty. They sum to 1.0 here; the
+// coherence and category-fit, minus an idle penalty. A part nobody measured in
+// a window carries no weight, and the others share it. They sum to 1.0 here; the
 // final score clamps to [0,1], so a weights table exceeding 1.0 just flattens
 // at the top and one summing below leaves headroom unused. IdleThreshold is the
 // per-sample gate — a sample with IdleSeconds above it counts as idle.
@@ -18,6 +19,11 @@ const (
 	defaultCategoryWeight   = 0.2
 	defaultIdleThresholdSec = 30.0
 )
+
+// ScoringVersion goes with every window, so that whoever draws a stretch of them
+// can say where the scale moved. 2 leaves out what nobody measured and knows the
+// timer's project; windows from before it carry no version.
+const ScoringVersion = 2
 
 // ScoringParams mirrors config.ScoringConfig but is package-local so the
 // collector does not depend on the config package.
@@ -71,8 +77,10 @@ func DefaultScorer() *Scorer { return NewScorer(ScoringParams{}) }
 
 // ComputeFlowWindow computes a FlowWindow from a slice of samples.
 //
-// activeProjectID and projectCategory are empty if no timer is running.
-// When the event tap is unavailable (all EventCount == -1), cadence defaults to 0.5.
+// activeProjectID and projectCategory are empty if no timer is running. The
+// three part scores keep their stand-in values where nothing was measured (0.5
+// for cadence and coherence, 0 for category fit), but those are for reading
+// only: the flow score is made of the parts that were measured.
 func (sc *Scorer) ComputeFlowWindow(
 	samples []Sample,
 	start, end time.Time,
@@ -87,7 +95,7 @@ func (sc *Scorer) ComputeFlowWindow(
 	if len(samples) == 0 {
 		w.CadenceScore = 0.5
 		w.CoherenceScore = 0.5
-		w.FlowScore = clamp(sc.cadenceWeight*0.5+sc.coherenceWeight*0.5, 0, 1)
+		w.FlowScore = unknownScore
 		return w
 	}
 
@@ -99,15 +107,51 @@ func (sc *Scorer) ComputeFlowWindow(
 	w.ContextSwitches = computeContextSwitches(samples)
 
 	idlePenalty := math.Max(0, w.IdleFraction-0.2) * 1.25
-	w.FlowScore = clamp(
-		sc.cadenceWeight*w.CadenceScore+
-			sc.coherenceWeight*w.CoherenceScore+
-			sc.categoryWeight*w.CategoryFitScore-
-			idlePenalty,
-		0, 1,
-	)
+	w.FlowScore = clamp(sc.measuredScore(w, samples, projectCategory)-idlePenalty, 0, 1)
 
 	return w
+}
+
+// unknownScore is what a window reads when nothing in it was measured:
+// mid-range, and below what the timer offer asks for.
+const unknownScore = 0.5
+
+// measuredScore is the weighted sum of the parts this window measured, scaled
+// up by the weight of those it did not. Without that, a machine with no event
+// tap could not pass 0.60 while no timer ran, however long somebody worked in
+// one app.
+//
+// The exception is a machine that can tell neither input nor idle time, such as
+// Linux without xprintidle. One app in front all minute is then no sign that
+// anybody is there, so the stand-ins keep their weight and hold the score at
+// 0.60 while no timer runs: under what the offer asks for.
+func (sc *Scorer) measuredScore(w FlowWindow, samples []Sample, projectCategory string) float64 {
+	var sawEvents, sawIdle, sawApp bool
+	for _, s := range samples {
+		sawEvents = sawEvents || s.EventCount >= 0
+		sawIdle = sawIdle || s.IdleSeconds >= 0
+		sawApp = sawApp || s.BundleID != ""
+	}
+
+	if sawApp && !sawEvents && !sawIdle {
+		return sc.cadenceWeight*w.CadenceScore + sc.coherenceWeight*w.CoherenceScore +
+			sc.categoryWeight*w.CategoryFitScore
+	}
+
+	var sum, measured float64
+	add := func(seen bool, weight, score float64) {
+		if seen {
+			sum += weight * score
+			measured += weight
+		}
+	}
+	add(sawEvents, sc.cadenceWeight, w.CadenceScore)
+	add(sawApp, sc.coherenceWeight, w.CoherenceScore)
+	add(sawApp && w.ActiveProjectID != "" && projectCategory != "", sc.categoryWeight, w.CategoryFitScore)
+	if measured == 0 {
+		return unknownScore
+	}
+	return sum * (sc.cadenceWeight + sc.coherenceWeight + sc.categoryWeight) / measured
 }
 
 // computeCadence returns the cadence score from input-event counts.
@@ -152,15 +196,14 @@ func computeCadence(samples []Sample, windowDuration time.Duration) float64 {
 // into the n <= 1 branch and return 1.0, which meant "app detection
 // produced nothing all window" scored identically to "the user never
 // left their editor". On a platform where FrontmostApp always returns
-// empty that is not a rounding error — it pins every flow window at
-// exactly 0.600 (0.4 cadence fallback + 0.4 phantom coherence + 0
-// category fit) and writes confident-looking fabricated data forever,
+// empty that is not a rounding error — it pinned every flow window at
+// exactly 0.600 and wrote confident-looking fabricated data forever,
 // with no error anywhere to notice.
 //
 // So n == 0 returns the same 0.5 "unknown" the cadence fallback and
-// the empty-window path already use. A blind window now reads 0.400,
-// which is at least honestly mid-range rather than a claim of ideal
-// focus. `beatsd doctor`'s signal-sources check is the loud half of
+// the empty-window path already use, and the flow score leaves it out. A
+// blind window reads unknownScore, which is honestly mid-range rather than a
+// claim of ideal focus. `beatsd doctor`'s signal-sources check is the loud half of
 // this fix; this is the quiet half that holds when detection breaks
 // after startup.
 func computeCoherence(samples []Sample) float64 {

@@ -13,9 +13,15 @@ import (
 )
 
 const (
-	// MinConsecutiveHighFlow is the number of consecutive high-flow windows
-	// required before suggesting a timer (8 minutes = 8 windows at 1/min).
-	MinConsecutiveHighFlow = 8
+	// recentWindows is how many of the last windows the offer looks at.
+	recentWindows = 10
+	// MinHighFlow is how many of those have to be high before a timer is
+	// offered: eight of the last ten minutes at one window a minute. Not eight
+	// in a row, since a glance at a chat is one low window and no end of work.
+	MinHighFlow = 8
+	// endedBelow ends a stretch of work once fewer of the recent windows than
+	// this are high. The same category may be offered again after that.
+	endedBelow = 5
 	// FlowThreshold is the minimum flow score to count as "high flow".
 	FlowThreshold = 0.7
 )
@@ -38,9 +44,13 @@ type Notifier func(title, body string)
 type Tracker struct {
 	client                Suggester
 	notify                Notifier
-	consecutiveHighFlow   int
-	firstHighFlowStart    time.Time // window_start of the first window in the current high-flow streak
+	recent                []recentWindow // oldest first, at most recentWindows
 	lastSuggestedCategory string
+}
+
+type recentWindow struct {
+	start time.Time
+	high  bool
 }
 
 // NewTracker creates a new auto-timer suggestion tracker that posts to the
@@ -61,25 +71,34 @@ func NewTrackerWithNotifier(c Suggester, n Notifier) *Tracker {
 // OnFlowWindow is called after each flow window computation.
 // It checks if sustained high flow warrants a timer suggestion.
 func (t *Tracker) OnFlowWindow(ctx context.Context, w collector.FlowWindow) {
-	if w.FlowScore >= FlowThreshold {
-		// Pin the start of the streak when consecutive count
-		// transitions from zero — used to compute actual elapsed
-		// minutes for the notification body, regardless of
-		// FlushIntervalSec. The previous code used the window
-		// count as a stand-in for minutes, which only worked when
-		// FlushIntervalSec was the default 60s.
-		if t.consecutiveHighFlow == 0 {
-			t.firstHighFlowStart = w.WindowStart
-		}
-		t.consecutiveHighFlow++
-	} else {
-		t.consecutiveHighFlow = 0
-		t.firstHighFlowStart = time.Time{}
+	if w.ActiveProjectID != "" {
+		// A timer runs, so there is nothing to offer, and the minutes under it
+		// are no reason to offer one the moment it stops.
+		t.recent = nil
 		t.lastSuggestedCategory = ""
 		return
 	}
 
-	if t.consecutiveHighFlow < MinConsecutiveHighFlow {
+	high := w.FlowScore >= FlowThreshold
+	t.recent = append(t.recent, recentWindow{start: w.WindowStart, high: high})
+	if len(t.recent) > recentWindows {
+		t.recent = t.recent[1:]
+	}
+	highCount := 0
+	var firstHigh time.Time
+	for _, r := range t.recent {
+		if !r.high {
+			continue
+		}
+		if highCount == 0 {
+			firstHigh = r.start
+		}
+		highCount++
+	}
+	if highCount < endedBelow {
+		t.lastSuggestedCategory = ""
+	}
+	if !high || highCount < MinHighFlow {
 		return
 	}
 
@@ -122,17 +141,9 @@ func (t *Tracker) OnFlowWindow(ctx context.Context, w collector.FlowWindow) {
 	t.lastSuggestedCategory = w.DominantCategory
 	log.Printf("autotimer: suggesting timer for %q (project: %s)", suggestion.ProjectName, suggestion.ProjectID)
 
-	// Compute actual elapsed minutes from the first high-flow
-	// window's start. Falls back to the count (which equals minutes
-	// at the default 60s flush) if firstHighFlowStart was somehow
-	// never set — defensive belt for a flow that should have set it.
-	elapsedMin := t.consecutiveHighFlow
-	if !t.firstHighFlowStart.IsZero() {
-		elapsedMin = int(w.WindowEnd.Sub(t.firstHighFlowStart).Minutes())
-		if elapsedMin < 1 {
-			elapsedMin = 1
-		}
-	}
+	// Minutes on the clock, not a count of windows: FlushIntervalSec may be
+	// something else than a minute.
+	elapsedMin := max(1, int(w.WindowEnd.Sub(firstHigh).Minutes()))
 	t.notify(
 		"Start timer?",
 		fmt.Sprintf("You've been focused on %s for %d minutes. Start tracking \"%s\"?",

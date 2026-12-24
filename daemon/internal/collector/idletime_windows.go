@@ -40,7 +40,7 @@ func idleSecondsWindows() float64 {
 
 	ret, _, _ := procGetLastInputInfo.Call(uintptr(unsafe.Pointer(&info)))
 	if ret == 0 {
-		return 0.0
+		return -1
 	}
 
 	ticks, _, _ := procGetTickCount64.Call()

@@ -83,23 +83,22 @@ func TestTracker_BelowThreshold_NoApiCall(t *testing.T) {
 	}
 }
 
-func TestTracker_BelowMinConsecutive_NoApiCall(t *testing.T) {
-	// Score above threshold but only 5 consecutive windows — under
-	// MinConsecutiveHighFlow (8). Should not call the API yet.
+func TestTracker_BelowMinHighFlow_NoApiCall(t *testing.T) {
+	// Score above threshold but one window short of MinHighFlow. Should not call the API yet.
 	api := &fakeSuggester{response: client.AutoTimerSuggestion{ShouldSuggest: true}}
 	notif := &notifications{}
 	tr := NewTrackerWithNotifier(api, notif.record)
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow-1; i++ {
+	for i := 0; i < MinHighFlow-1; i++ {
 		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
 	}
 	if api.calls != 0 {
-		t.Errorf("expected 0 API calls below MinConsecutiveHighFlow, got %d", api.calls)
+		t.Errorf("expected 0 API calls below MinHighFlow, got %d", api.calls)
 	}
 }
 
-func TestTracker_FiresAfterMinConsecutive(t *testing.T) {
+func TestTracker_FiresAfterMinHighFlow(t *testing.T) {
 	api := &fakeSuggester{
 		response: client.AutoTimerSuggestion{
 			ShouldSuggest: true,
@@ -111,7 +110,7 @@ func TestTracker_FiresAfterMinConsecutive(t *testing.T) {
 	tr := NewTrackerWithNotifier(api, notif.record)
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow; i++ {
+	for i := 0; i < MinHighFlow; i++ {
 		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
 	}
 	if api.calls != 1 {
@@ -125,35 +124,65 @@ func TestTracker_FiresAfterMinConsecutive(t *testing.T) {
 	}
 }
 
-func TestTracker_DropBelowThreshold_ResetsAndAllowsRetrigger(t *testing.T) {
-	// Sustained flow → suggestion fires → score drops → state resets →
-	// another sustained run should fire a fresh suggestion (even with the
-	// same category, because the reset cleared lastSuggestedCategory).
-	api := &fakeSuggester{
-		response: client.AutoTimerSuggestion{ShouldSuggest: true, ProjectName: "Beats"},
+// feed sends one window a minute, high where the pattern has an h.
+func feed(tr *Tracker, start time.Time, from int, pattern string) {
+	for i, c := range pattern {
+		score := 0.4
+		if c == 'h' {
+			score = 0.85
+		}
+		tr.OnFlowWindow(context.Background(), window(start, from+i, score, "coding"))
 	}
-	notif := &notifications{}
-	tr := NewTrackerWithNotifier(api, notif.record)
+}
 
+func TestTracker_EightOfTheLastTen(t *testing.T) {
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow; i++ {
-		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
+	cases := []struct {
+		name, pattern string
+		calls         int
+	}{
+		{"a glance elsewhere does not start it over", "hhhhlhhhh", 1},
+		{"two low minutes in ten", "hhlhhhlhhh", 1},
+		{"three low minutes in ten", "hhlhhlhhlh", 0},
+		{"a low window asks nothing itself", "hhhhhhhl", 0},
+		{"a short break is not the end of the work", "hhhhhhhhllhhhhhhhh", 1},
+		{"a long one is, and the work after it is offered again", "hhhhhhhhllllllhhhhhhhh", 2},
 	}
-	// Score drops — should reset.
-	tr.OnFlowWindow(context.Background(), window(start, 9, 0.4, "coding"))
-	// Another sustained run.
-	for i := 10; i < 10+MinConsecutiveHighFlow; i++ {
-		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			api := &fakeSuggester{response: client.AutoTimerSuggestion{ShouldSuggest: true}}
+			feed(NewTrackerWithNotifier(api, func(_, _ string) {}), start, 0, c.pattern)
+			if api.calls != c.calls {
+				t.Errorf("%s: %d API calls, want %d", c.pattern, api.calls, c.calls)
+			}
+		})
 	}
-	if api.calls != 2 {
-		t.Errorf("expected 2 API calls (one per sustained run), got %d", api.calls)
+}
+
+func TestTracker_NothingIsOfferedForMinutesUnderATimer(t *testing.T) {
+	api := &fakeSuggester{response: client.AutoTimerSuggestion{ShouldSuggest: true}}
+	tr := NewTrackerWithNotifier(api, func(_, _ string) {})
+	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
+
+	for i := range 12 {
+		w := window(start, i, 0.95, "coding")
+		w.ActiveProjectID = "p1"
+		tr.OnFlowWindow(context.Background(), w)
+	}
+	feed(tr, start, 12, "hhhhhhh")
+	if api.calls != 0 {
+		t.Fatalf("asked %d times within eight minutes of the timer's stop", api.calls)
+	}
+	feed(tr, start, 19, "h")
+	if api.calls != 1 {
+		t.Errorf("%d API calls after eight minutes without a timer, want 1", api.calls)
 	}
 }
 
 func TestTracker_SameCategoryAfterFire_NoSecondCall(t *testing.T) {
 	// Once a suggestion fires for "coding", subsequent high-flow windows
 	// in the same category should NOT trigger a second API call until the
-	// score drops below threshold (which resets the category memo).
+	// stretch of work ends (which resets the category memo).
 	api := &fakeSuggester{
 		response: client.AutoTimerSuggestion{ShouldSuggest: true, ProjectName: "Beats"},
 	}
@@ -161,11 +190,11 @@ func TestTracker_SameCategoryAfterFire_NoSecondCall(t *testing.T) {
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
 	// Warm up to threshold (fires once).
-	for i := 0; i < MinConsecutiveHighFlow; i++ {
+	for i := 0; i < MinHighFlow; i++ {
 		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
 	}
 	// 20 more windows in the same category — no new calls.
-	for i := MinConsecutiveHighFlow; i < MinConsecutiveHighFlow+20; i++ {
+	for i := MinHighFlow; i < MinHighFlow+20; i++ {
 		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
 	}
 	if api.calls != 1 {
@@ -183,11 +212,11 @@ func TestTracker_DifferentCategoryAfterFire_DoesCallAgain(t *testing.T) {
 	tr := NewTrackerWithNotifier(api, func(_, _ string) {})
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow; i++ {
+	for i := 0; i < MinHighFlow; i++ {
 		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
 	}
 	// Switch category while staying above threshold.
-	tr.OnFlowWindow(context.Background(), window(start, MinConsecutiveHighFlow, 0.85, "design"))
+	tr.OnFlowWindow(context.Background(), window(start, MinHighFlow, 0.85, "design"))
 	if api.calls != 2 {
 		t.Errorf("expected 2 API calls across category switch, got %d", api.calls)
 	}
@@ -201,7 +230,7 @@ func TestTracker_ApiSaysNoSuggest_NoNotification(t *testing.T) {
 	tr := NewTrackerWithNotifier(api, notif.record)
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow; i++ {
+	for i := 0; i < MinHighFlow; i++ {
 		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
 	}
 	if api.calls != 1 {
@@ -221,7 +250,7 @@ func TestTracker_ApiError_IsSwallowed(t *testing.T) {
 	tr := NewTrackerWithNotifier(api, notif.record)
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow+3; i++ {
+	for i := 0; i < MinHighFlow+3; i++ {
 		tr.OnFlowWindow(context.Background(), window(start, i, 0.85, "coding"))
 	}
 	if api.calls < 2 {
@@ -233,8 +262,7 @@ func TestTracker_ApiError_IsSwallowed(t *testing.T) {
 }
 
 func TestTracker_NotificationBodyReflectsActualMinutesNotWindowCount(t *testing.T) {
-	// The previous implementation used `consecutiveHighFlow` (window
-	// count) as the "minutes" value in the notification body — which
+	// An earlier implementation used the window count as the "minutes" value in the notification body — which
 	// happened to be correct only because FlushIntervalSec defaults to
 	// 60s. Reconfigure the daemon to flush every 30s and the message
 	// would lie ("for 8 minutes" when only 4 minutes have actually
@@ -246,7 +274,7 @@ func TestTracker_NotificationBodyReflectsActualMinutesNotWindowCount(t *testing.
 	tr := NewTrackerWithNotifier(api, notif.record)
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow; i++ {
+	for i := 0; i < MinHighFlow; i++ {
 		// 30s windows back-to-back: window i covers [i*30, i*30+30) seconds.
 		tr.OnFlowWindow(context.Background(), windowSec(start, i*30, 30, 0.85, "coding"))
 	}
@@ -256,7 +284,7 @@ func TestTracker_NotificationBodyReflectsActualMinutesNotWindowCount(t *testing.
 	body := notif.calls[0][1]
 	// 8 windows × 30s = 240s = 4 minutes. The message must say "4
 	// minutes", NOT "8 minutes" (which would mean we regressed to
-	// using consecutiveHighFlow as the elapsed value).
+	// using the count as the elapsed value).
 	if !strings.Contains(body, "for 4 minutes") {
 		t.Errorf("expected actual elapsed minutes in body, got: %q", body)
 	}
@@ -278,7 +306,7 @@ func TestTracker_ForwardsEditorContextToSuggestTimer(t *testing.T) {
 	tr := NewTrackerWithNotifier(api, func(_, _ string) {})
 
 	start := time.Date(2026, 4, 30, 9, 0, 0, 0, time.UTC)
-	for i := 0; i < MinConsecutiveHighFlow; i++ {
+	for i := 0; i < MinHighFlow; i++ {
 		w := collector.FlowWindow{
 			WindowStart:      start.Add(time.Duration(i) * time.Minute),
 			WindowEnd:        start.Add(time.Duration(i+1) * time.Minute),

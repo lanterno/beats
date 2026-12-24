@@ -65,19 +65,22 @@ brew services start beatsd
 
 Each 1-minute window contains:
 
-- **flow_score** (composite, 0–1) = 40% cadence + 40% coherence + 20% category fit
+- **flow_score** (composite, 0–1) = 40% cadence + 40% coherence + 20% category fit, less a
+  penalty for idle time. A part nobody measured carries no weight and the others share it
 - **cadence_score** — input event rate, from CGEventTap on macOS and Raw
   Input on Windows; 0.5 fallback where neither is available (currently Linux)
 - **coherence_score** — how concentrated the user was on a single app vs
   context-switching. A window in which *no* app was observed scores 0.5
   ("unknown"), not 1.0 — see the note under Platform support
 - **category_fit_score** — does the dominant app category match the running timer's project
-  category? Always 0 for now, since the daemon is not told the project yet: no score passes
-  80, or 60 on Linux
+  category? 0 while no timer runs or its project has no category, and then not counted
 - **idle_fraction** — share of samples where no input was detected
 - **dominant_bundle_id** + **dominant_category** — which app was most active
 - **context_switches** — how many times the frontmost app changed in the window
-- **active_project_id** — the running timer's project; not sent yet, for the same reason
+- **active_project_id** — the running timer's project, which the daemon asks the API for
+  every 30 seconds
+- **scoring_version** — which formula made the score. 2 since beatsd 0.12: before it an
+  unmeasured part counted as half or as nothing, so the same work reads higher now
 - **editor_repo / branch / language** — set when the VS Code extension's heartbeat covered the window
 
 No keystrokes, no mouse coordinates, no file paths beyond the workspace root.
@@ -130,7 +133,7 @@ libsecret; Windows: Credential Manager), not the config file.
 |---|---|---|---|
 | Frontmost app | `lsappinfo` | `GetForegroundWindow` + `QueryFullProcessImageName` | `xdotool`/`xprop`, or `swaymsg` |
 | Idle time | `ioreg` HIDIdleTime | `GetLastInputInfo` | `xprintidle` |
-| Input cadence | CGEventTap (needs Accessibility) | Raw Input (no permission needed) | — falls back to 0.5 |
+| Input cadence | CGEventTap (needs Accessibility) | Raw Input (no permission needed) | — not measured |
 
 Windows app identity is the extension-less executable basename —
 `C:\…\Code.exe` becomes `Code`. The extension is stripped at the source
@@ -140,14 +143,19 @@ title is deliberately never read: titles carry document names and full
 paths, which would break the "no file paths beyond the workspace root"
 guarantee below.
 
-**Why a blind window scores 0.4 and not 0.6.** If app detection returns
+On Linux, install `xprintidle` too. Where the daemon can tell neither input nor idle time,
+one app in front all minute is no sign that anybody is at the machine, so the parts it
+cannot measure keep their weight, a score without a timer stays at 0.60 or under, and no
+timer is offered.
+
+**Why a blind window scores 0.5.** If app detection returns
 nothing for a whole window, `coherence` reports 0.5 ("unknown") rather
 than 1.0. It used to report 1.0, on the reading that "no apps seen" means
 "no context switching" — which meant a platform with no app detection
 published a flow score of exactly 0.600 on every window forever,
 indistinguishable from a real measurement. `beatsd doctor`'s
 **Desktop signal sources** check is the loud guard against that state;
-the coherence floor is the quiet one that still holds if detection
+the unknown score is the quiet one that still holds if detection
 breaks after startup.
 
 ## Architecture
@@ -186,11 +194,11 @@ access in System Settings → Privacy & Security → Accessibility. Without
 it, `CGEventTapCreate` returns NULL and the daemon logs:
 
 ```
-collector: input event tap not available, cadence will default to 0.5
+collector: input event tap not available, scores leave cadence out
 ```
 
-Cadence is 40 % of the flow score, so this is meaningful but not fatal —
-the other 60 % (coherence + category fit) still produces useful signal.
+Cadence is 40 % of the flow score, so this is meaningful but not fatal:
+the score is then made of coherence and category fit alone.
 `beatsd doctor` reports this clearly:
 
 ```
@@ -228,6 +236,16 @@ the event's *existence* is the entire payload. That's a stronger
 guarantee than the macOS tap, whose callback is handed the event
 regardless. `TranslateMessage` is likewise absent from the pump, since
 its whole job is turning key events into character messages.
+
+## The timer offer
+
+With no timer running, `beatsd` asks the API whether to offer one once eight of the last ten
+windows score 0.70 or more, and shows its answer as a notification; the web app and the
+companion show the same offer with a button. The project is the one whose *auto-start paths*
+hold the editor's workspace, else one with the category of the app in front, else, while
+that app is for coding, design or writing, the project tracked last. The same kind of work is
+offered once, and again only after a break long enough that fewer than five of ten windows
+are high. Minutes under a running timer never count towards an offer.
 
 ## Editor heartbeats
 

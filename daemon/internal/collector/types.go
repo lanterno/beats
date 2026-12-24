@@ -8,7 +8,7 @@ type Sample struct {
 	CollectedAt time.Time
 	BundleID    string  // e.g. "com.apple.dt.Xcode"
 	AppName     string  // e.g. "Xcode"
-	IdleSeconds float64 // seconds since last input event
+	IdleSeconds float64 // seconds since last input event; -1 = unavailable
 	EventCount  int64   // input events since last sample; -1 = unavailable
 }
 

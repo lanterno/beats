@@ -22,11 +22,15 @@ import (
 //
 // scorer carries the tunables; pass DefaultScorer() for the shipped weights.
 //
+// runningProject is optional. When set, it's asked as each window closes for the
+// project the timer runs on and that project's category, both empty for none.
+//
 // Run blocks until ctx is cancelled.
 func Run(
 	ctx context.Context,
 	cfg config.CollectorConfig,
 	scorer *Scorer,
+	runningProject func() (id, category string),
 	onWindow func(FlowWindow),
 	onSample func(Sample),
 ) error {
@@ -45,13 +49,17 @@ func Run(
 	hasEventTap := err == nil
 	if err != nil {
 		if errors.Is(err, ErrEventTapNotAvailable) {
-			log.Println("collector: input event tap not available, cadence will default to 0.5")
+			log.Println("collector: input event tap not available, scores leave cadence out")
 		} else {
 			log.Printf("collector: event tap error: %v", err)
 		}
 	}
 	if stop != nil {
 		defer stop()
+	}
+
+	if runningProject == nil {
+		runningProject = func() (string, string) { return "", "" }
 	}
 
 	var samples []Sample
@@ -70,7 +78,8 @@ func Run(
 		case <-ctx.Done():
 			// Final flush on shutdown
 			if len(samples) > 0 {
-				w := scorer.ComputeFlowWindow(samples, windowStart, time.Now().UTC(), "", "")
+				projectID, category := runningProject()
+				w := scorer.ComputeFlowWindow(samples, windowStart, time.Now().UTC(), projectID, category)
 				onWindow(w)
 			}
 			return ctx.Err()
@@ -88,7 +97,8 @@ func Run(
 				continue
 			}
 			windowEnd := now.UTC()
-			w := scorer.ComputeFlowWindow(samples, windowStart, windowEnd, "", "")
+			projectID, category := runningProject()
+			w := scorer.ComputeFlowWindow(samples, windowStart, windowEnd, projectID, category)
 			onWindow(w)
 
 			// Reset for next window

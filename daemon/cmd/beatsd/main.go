@@ -230,11 +230,18 @@ func run(args []string) int {
 		// a timer is running and emits a system notification + log. Needs
 		// to know whether a timer is running on each sample; we cache that
 		// state from the API on a 30s poller (cheap; the user starts/stops
-		// timers rarely). atomic.Bool keeps the read on the hot path lock-
-		// free.
-		var timerRunning atomic.Bool
+		// timers rarely). The atomic pointer keeps the read on the hot path
+		// lock-free. Each flow window takes the project and its category from
+		// the same place. Nil until the first answer.
+		var timer atomic.Pointer[client.TimerContextResponse]
+		running := func() client.TimerContextResponse {
+			if tc := timer.Load(); tc != nil && tc.TimerRunning {
+				return *tc
+			}
+			return client.TimerContextResponse{}
+		}
 		if !dryRun {
-			go pollTimerContext(ctx, c, gate, &timerRunning)
+			go pollTimerContext(ctx, c, gate, &timer)
 		}
 		shieldTracker := shield.NewTracker(func(ev shield.DriftEvent) {
 			fmt.Printf("drift: %s for %s\n", bundle.ShortLabel(ev.BundleID), ev.Duration.Round(time.Second))
@@ -293,6 +300,7 @@ func run(args []string) int {
 				DominantBundleID: w.DominantBundleID,
 				DominantCategory: w.DominantCategory,
 				ContextSwitches:  w.ContextSwitches,
+				ScoringVersion:   collector.ScoringVersion,
 				ActiveProjectID:  w.ActiveProjectID,
 				EditorRepo:       w.EditorRepo,
 				EditorBranch:     w.EditorBranch,
@@ -301,7 +309,10 @@ func run(args []string) int {
 			return c.PostFlowWindow(postCtx, req)
 		}
 
-		runErr := collector.Run(ctx, cfg.Collector, scorer, func(w collector.FlowWindow) {
+		runErr := collector.Run(ctx, cfg.Collector, scorer, func() (string, string) {
+			tc := running()
+			return tc.ProjectID, tc.ProjectCategory
+		}, func(w collector.FlowWindow) {
 			if hb := editorListener.Latest(); hb != nil {
 				w.EditorRepo = hb.Repo
 				w.EditorBranch = hb.Branch
@@ -372,7 +383,7 @@ func run(args []string) int {
 				tracker.OnFlowWindow(postCtx, w)
 			}
 		}, func(s collector.Sample) {
-			shieldTracker.OnSample(s, timerRunning.Load())
+			shieldTracker.OnSample(s, running().TimerRunning)
 		})
 		if runErr != nil && runErr != context.Canceled {
 			fmt.Fprintf(os.Stderr, "collector error: %v\n", runErr)
@@ -573,11 +584,11 @@ func run(args []string) int {
 	return 0
 }
 
-// pollTimerContext keeps `running` in sync with whether the user has an
+// pollTimerContext keeps `timer` in sync with whether the user has an
 // active timer on the API side. Runs until ctx is cancelled. Failures (API
 // down, bad token) are logged once per minute at most so a flaky network
 // doesn't flood stderr.
-func pollTimerContext(ctx context.Context, c *client.Client, gate *client.RefusalGate, running *atomic.Bool) {
+func pollTimerContext(ctx context.Context, c *client.Client, gate *client.RefusalGate, timer *atomic.Pointer[client.TimerContextResponse]) {
 	const interval = 30 * time.Second
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
@@ -603,7 +614,7 @@ func pollTimerContext(ctx context.Context, c *client.Client, gate *client.Refusa
 		if gate.Clear() {
 			fmt.Fprintln(os.Stderr, "uploads resumed")
 		}
-		running.Store(tc.TimerRunning)
+		timer.Store(tc)
 	}
 
 	check() // immediate so we don't wait 30s for the first signal

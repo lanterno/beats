@@ -10,7 +10,8 @@ import (
 // IdleSeconds returns the number of seconds since the last user input event.
 // On macOS, uses ioreg. On Linux, uses xprintidle. On Windows, uses
 // GetLastInputInfo.
-// Returns 0.0 on any error (assumes active).
+// Returns -1 where it cannot be told, which reads as active, and which the
+// scorer needs apart from a measured zero: see measuredScore.
 func IdleSeconds() float64 {
 	switch runtime.GOOS {
 	case "darwin":
@@ -20,7 +21,7 @@ func IdleSeconds() float64 {
 	case "windows":
 		return idleSecondsWindows()
 	default:
-		return 0.0
+		return -1
 	}
 }
 
@@ -56,7 +57,7 @@ func idleSecondsFromTicks(nowTicks uint64, lastInputTick uint32) float64 {
 func idleSecondsMacOS() float64 {
 	out, err := exec.Command("ioreg", "-c", "IOHIDSystem", "-d", "4").Output()
 	if err != nil {
-		return 0.0
+		return -1
 	}
 	return parseIdleTime(string(out))
 }
@@ -65,11 +66,11 @@ func idleSecondsLinux() float64 {
 	// xprintidle outputs idle time in milliseconds
 	out, err := exec.Command("xprintidle").Output()
 	if err != nil {
-		return 0.0
+		return -1
 	}
 	ms, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
 	if err != nil {
-		return 0.0
+		return -1
 	}
 	return float64(ms) / 1000.0
 }

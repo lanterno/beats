@@ -51,10 +51,9 @@ func TestComputeFlowWindow_SingleApp_NotIdle(t *testing.T) {
 	if w.ContextSwitches != 0 {
 		t.Errorf("expected 0 context switches, got %d", w.ContextSwitches)
 	}
-	// With no event tap: cadence=0.5, coherence=1.0, catfit=0.0 (no timer)
-	// Score = 0.4*0.5 + 0.4*1.0 + 0.2*0.0 = 0.6
-	if math.Abs(w.FlowScore-0.6) > 0.01 {
-		t.Errorf("expected flow score ~0.6, got %f", w.FlowScore)
+	// No event tap and no timer: the one part measured is the score.
+	if math.Abs(w.FlowScore-1.0) > 1e-9 {
+		t.Errorf("expected flow score 1.0, got %f", w.FlowScore)
 	}
 }
 
@@ -112,10 +111,36 @@ func TestComputeFlowWindow_WithIdlePenalty(t *testing.T) {
 		t.Errorf("expected idle fraction 0.5, got %f", w.IdleFraction)
 	}
 	// idle_penalty = max(0, 0.5 - 0.2) * 1.25 = 0.375
-	// Without penalty: 0.4*0.5 + 0.4*1.0 + 0.2*0.0 = 0.6
-	// With penalty: 0.6 - 0.375 = 0.225
-	if math.Abs(w.FlowScore-0.225) > 0.02 {
-		t.Errorf("expected flow score ~0.225 with idle penalty, got %f", w.FlowScore)
+	// Without penalty: 1.0, coherence being the one part measured.
+	if math.Abs(w.FlowScore-0.625) > 0.02 {
+		t.Errorf("expected flow score ~0.625 with idle penalty, got %f", w.FlowScore)
+	}
+}
+
+func TestComputeFlowWindow_OnlyWhatWasMeasuredCounts(t *testing.T) {
+	now := time.Now().UTC()
+	cases := []struct {
+		name            string
+		events          int64
+		idle            float64
+		project, wanted string
+		score           float64
+	}{
+		{"no timer: cadence and coherence share the whole", 100, 0, "", "", 0.75},
+		{"a timer on a matching project", 100, 0, "p1", "coding", 0.8},
+		{"a timer on another kind of project", 100, 0, "p1", "design", 0.6},
+		{"a project without a category measures no fit", 100, 0, "p1", "", 0.75},
+		{"no event tap, but somebody is there", -1, 0, "", "", 1.0},
+		{"neither input nor idle time can be told", -1, -1, "", "", 0.6},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			samples := []Sample{{BundleID: "com.apple.dt.Xcode", IdleSeconds: c.idle, EventCount: c.events}}
+			w := DefaultScorer().ComputeFlowWindow(samples, now, now.Add(time.Minute), c.project, c.wanted)
+			if math.Abs(w.FlowScore-c.score) > 1e-9 {
+				t.Errorf("flow score %f, want %f", w.FlowScore, c.score)
+			}
+		})
 	}
 }
 
@@ -284,9 +309,8 @@ func TestComputeFlowWindow_BlindWindowIsNotPlausible(t *testing.T) {
 	if w.CadenceScore != 0.5 {
 		t.Errorf("blind window cadence = %f, want 0.5 (fallback)", w.CadenceScore)
 	}
-	// 0.4(0.5) + 0.4(0.5) + 0.2(0) = 0.4
-	if math.Abs(w.FlowScore-0.4) > 1e-9 {
-		t.Errorf("blind window flow = %f, want 0.4", w.FlowScore)
+	if w.FlowScore != unknownScore {
+		t.Errorf("blind window flow = %f, want %f", w.FlowScore, unknownScore)
 	}
 	if w.DominantBundleID != "" {
 		t.Errorf("blind window should have no dominant bundle, got %q", w.DominantBundleID)
@@ -380,19 +404,17 @@ func TestComputeFlowWindow_CategoryFit(t *testing.T) {
 // them cannot leak into the next one. That was not true of the package-level
 // vars this replaced.
 func TestScoringWeights_ShiftFlowScore(t *testing.T) {
-	// All-coherence sample (single app, no event tap data so cadence
-	// defaults to 0.5).
+	// Full coherence (a single app) and a cadence of 0.5.
 	now := time.Now().UTC()
 	samples := []Sample{
-		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: -1},
-		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: -1},
+		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: 50},
+		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: 50},
 	}
 
 	wDefault := DefaultScorer().ComputeFlowWindow(samples, now, now.Add(time.Minute), "", "")
 
 	// All-coherence config: tiny weight on cadence/category, full on
-	// coherence. Score should rise (default 0.4*0.5 + 0.4*1.0 + 0.2*0
-	// = 0.6; tuned ~1.0*1.0 = 1.0).
+	// coherence. Score should rise (default 0.75, tuned ~1.0).
 	tuned := NewScorer(ScoringParams{
 		CadenceWeight:    0.001, // zero means "keep the default" — tiny positive.
 		CoherenceWeight:  1.0,
@@ -445,8 +467,8 @@ func TestNewScorer_IgnoresZeros(t *testing.T) {
 func TestScorers_AreIndependent(t *testing.T) {
 	now := time.Now().UTC()
 	samples := []Sample{
-		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: -1},
-		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: -1},
+		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: 50},
+		{CollectedAt: now, BundleID: "com.apple.Xcode", IdleSeconds: 0, EventCount: 50},
 	}
 
 	lenient := NewScorer(ScoringParams{CoherenceWeight: 1.0, CadenceWeight: 0.001, CategoryWeight: 0.001})

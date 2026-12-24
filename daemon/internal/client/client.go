@@ -308,7 +308,9 @@ type FlowWindowRequest struct {
 	DominantBundleID string    `json:"dominant_bundle_id"`
 	DominantCategory string    `json:"dominant_category"`
 	ContextSwitches  int       `json:"context_switches"`
-	ActiveProjectID  string    `json:"active_project_id,omitempty"`
+	// Which formula made the score (collector.ScoringVersion).
+	ScoringVersion  int    `json:"scoring_version,omitempty"`
+	ActiveProjectID string `json:"active_project_id,omitempty"`
 	// Editor heartbeat snapshot, populated from editor.Listener.Latest()
 	// when the window flushes. omitempty so windows without an editor
 	// active don't waste payload bytes on null fields.

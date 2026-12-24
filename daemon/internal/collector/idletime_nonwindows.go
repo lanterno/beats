@@ -7,5 +7,5 @@ package collector
 // for why the runtime.GOOS switch needs an arm that compiles
 // everywhere.
 func idleSecondsWindows() float64 {
-	return 0.0
+	return -1
 }
