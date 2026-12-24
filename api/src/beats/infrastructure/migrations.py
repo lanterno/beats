@@ -19,7 +19,8 @@ lifetimes existed the default one. `unname_invented_addresses` takes the
 provider's name out of the addresses invented for the accounts one made.
 `respell_invited_addresses` writes the addresses invitations name in their normal
 form. `forget_erased_invitees` takes accounts erased before erasure did so out of
-the invitations nobody took and the audit log. The reasoning for each is on its
+the invitations nobody took and the audit log. `drop_retired_collections` drops what
+features taken out of the app had stored. The reasoning for each is on its
 function, at the end of the module.
 
 The first pass, `migrate_project_kinds`:
@@ -112,6 +113,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
+from pymongo.errors import OperationFailure
 
 from beats.domain.addresses import INVENTED_DOMAIN, invented_address, normal_form
 from beats.domain.models import (
@@ -845,3 +847,41 @@ async def unname_invented_addresses(db: AsyncDatabase) -> int:
     if changed:
         logger.info("invented addresses: %d no longer name a provider", changed)
     return changed
+
+
+# What the daily intentions, the daily notes, the weekly reviews and Pete's evening
+# review stored. All were taken out on 2026-07-30, and nothing has written or read
+# these since.
+RETIRED_COLLECTIONS = (
+    "daily_notes",
+    "intentions",
+    "recurring_intentions",
+    "review_answers",
+    "weekly_reviews",
+)
+
+
+async def drop_retired_collections(db: AsyncDatabase) -> list[str]:
+    """Drop the collections of features that are gone, for everybody, for good.
+
+    What people typed there is shown nowhere, so nobody could read it or take it away
+    but by erasing the account. Decided by the owner on 2026-12-24. A name is never to
+    be used again while it is listed here: every start would empty it.
+
+    A database whose login may not drop a collection is left as it is, with a warning:
+    a start should not fail over tidying up. Idempotent: what is gone is not found.
+    """
+    dropped = []
+    stored = set(await db.list_collection_names())
+    for name in RETIRED_COLLECTIONS:
+        if name not in stored:
+            continue
+        rows = await db[name].estimated_document_count()
+        try:
+            await db.drop_collection(name)
+        except OperationFailure as refused:
+            logger.warning("retired collections: %s not dropped (code %s)", name, refused.code)
+            continue
+        dropped.append(name)
+        logger.info("retired collections: %s dropped, with %d documents", name, rows)
+    return dropped

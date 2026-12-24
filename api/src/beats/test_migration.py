@@ -26,6 +26,7 @@ from beats.infrastructure.migrations import (
     clear_personal_goal_on_day_jobs,
     date_pairing_codes,
     drop_erased_invitees_invites,
+    drop_retired_collections,
     forget_erased_invitees,
     migrate_project_kinds,
     respell_invited_addresses,
@@ -904,3 +905,26 @@ class TestUserIndexes:
             assert stats["totalDocsExamined"] == 1
         finally:
             mongo.users.delete_many({"_id": {"$in": made}})
+
+
+class TestDropRetiredCollections:
+    """Everybody's rows go for good, so what it leaves matters as much as what it drops."""
+
+    async def test_the_five_go_and_nothing_else_does(self, db, mongo):
+        retired = {
+            "daily_notes",
+            "intentions",
+            "recurring_intentions",
+            "review_answers",
+            "weekly_reviews",
+        }
+        near = {"weekly_plans", "weekly_digests", "daily_briefs", "coach_memory"}
+        for name in retired | near:
+            mongo[name].insert_one({"user_id": "retired-test"})
+        before = set(mongo.list_collection_names())
+
+        assert set(await drop_retired_collections(db)) == retired
+        assert before - set(mongo.list_collection_names()) == retired
+        for name in near:
+            assert mongo[name].delete_many({"user_id": "retired-test"}).deleted_count == 1
+        assert await drop_retired_collections(db) == []

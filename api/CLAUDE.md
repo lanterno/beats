@@ -98,7 +98,8 @@ src/beats/
 │   │                    `entered_by`, the employer's read off the audit log; an assistant
 │   │                    token made before lifetimes gets the default one; the address
 │   │                    invented for an account a provider made stops naming the provider;
-│   │                    an organisation's audit log stops naming who was erased
+│   │                    an organisation's audit log stops naming who was erased; what
+│   │                    features taken out had stored is dropped
 │   ├── plan_migration.py Startup pass: weekly plans stored under a Sunday move to their Monday
 │   ├── organisations.py MongoOrganisationStore — the organisation's own collections, scoped by organisation, never by user_id
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id

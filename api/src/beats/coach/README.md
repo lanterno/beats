@@ -219,7 +219,6 @@ Every collection name is a constant in `repos.py`:
 | `DAILY_BRIEFS_COLLECTION` | `daily_briefs` | One `brief` doc per (user_id, date) |
 | `COACH_CONVERSATIONS_COLLECTION` | `coach_conversations` | One row per chat turn (role, content, tool_calls, conversation_id, created_at) |
 | `LLM_USAGE_COLLECTION` | `llm_usage` | One row per gateway call (model, tokens, cost, purpose, ts) |
-| `REVIEW_ANSWERS_COLLECTION` | `review_answers` | The evening reviews of before 30 July 2026, one per (user_id, date): three questions and the person's answers. Written and read by nothing since; `DELETE /api/coach/data` takes them |
 
 `MemoryStore.write` `$push`es the previous content to a `history` array on every write so a bad memory rewrite is recoverable. `daily_briefs` upserts on (user_id, date) — re-generating overwrites that day's brief.
 
