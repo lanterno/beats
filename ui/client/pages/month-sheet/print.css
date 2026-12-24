@@ -1,0 +1,4 @@
+/* The margins of a printed month; a page's own break is `print:break-after-page`. */
+@page {
+	margin: 11mm;
+}

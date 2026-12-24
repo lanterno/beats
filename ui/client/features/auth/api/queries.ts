@@ -61,6 +61,16 @@ export const accountNameQuery = () =>
 		select: nameOf,
 	});
 
+const personOf = (user: UserInfo) => user.display_name || nameOf(user);
+
+/** What to call the person on a sheet that goes to somebody else: their name if the account has one. */
+export const personNameQuery = () =>
+	queryOptions({
+		queryKey: accountKey(),
+		queryFn: () => getCurrentUser(),
+		select: personOf,
+	});
+
 const appOf = (user: UserInfo) => user.second_factor ?? null;
 
 /** And read for the authenticator app: null where the API is from before there was one. */

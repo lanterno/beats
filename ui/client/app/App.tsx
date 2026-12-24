@@ -17,6 +17,7 @@ import Insights from "@/pages/insights";
 import Digests from "@/pages/insights/Digests";
 import MonthlyRetrospective from "@/pages/insights/MonthlyRetrospective";
 import YearInReview from "@/pages/insights/YearInReview";
+import { OrganisationMonthSheets, OwnMonthSheet } from "@/pages/month-sheet";
 import NotFound from "@/pages/not-found";
 import Organisations from "@/pages/organisations";
 import ArchivePage from "@/pages/organisations/ArchivePage";
@@ -215,6 +216,32 @@ export function App() {
 								{/* The status page (docs/status-page.md): public, and only where a
 								    deployment names its status file. */}
 								{config.statusUrl ? <Route path="/status" element={<Status />} /> : null}
+								{/* A month to print (docs/work-contracts.md): behind the session but
+								    outside Layout, so the page is the paper and nothing else. */}
+								<Route
+									path="/project/:projectId/month"
+									element={
+										<ProtectedRoute>
+											<OwnMonthSheet />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/organisations/:id/record/month"
+									element={
+										<ProtectedRoute>
+											<OrganisationMonthSheets of="record" />
+										</ProtectedRoute>
+									}
+								/>
+								<Route
+									path="/organisations/:id/visible/month"
+									element={
+										<ProtectedRoute>
+											<OrganisationMonthSheets of="visible" />
+										</ProtectedRoute>
+									}
+								/>
 								{/* Protected routes with persistent layout */}
 								<Route
 									element={

@@ -10,6 +10,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Contract, ContractTerm, Holiday, ProjectWithDuration } from "@/entities/project";
 import { ContractRegister } from "./ContractRegister";
@@ -101,6 +102,7 @@ function renderRegister(
 			onOpenSettings={onOpenSettings}
 			onOpenHolidays={onOpenHolidays}
 		/>,
+		{ wrapper: MemoryRouter },
 	);
 	return onOpenSettings;
 }

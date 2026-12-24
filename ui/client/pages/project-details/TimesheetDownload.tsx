@@ -1,15 +1,17 @@
 /**
  * TimesheetDownload — the Contract panel's "Timesheet" block
  * (docs/project-page.md, "How the page is put together"): pick a month,
- * download its CSV for the employer. Only the months `timesheetMonths`
+ * download its CSV for the employer, or open it to print
+ * (`pages/month-sheet`, the same figures with each day's clock). Only the months `timesheetMonths`
  * offers are listed, newest first — the ones the API has a sheet for — and
- * a month cut short says where it stops. The figures are in the file and
- * nowhere on the page: the page reads one ledger, and does not rebuild a
+ * a month cut short says where it stops. The figures are in the file
+ * and on the sheet, and nowhere on this page: the page reads one ledger, and does not rebuild a
  * month in the browser. Nothing renders while there is no month to offer.
  */
 
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Printer } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import type { Contract, ProjectWithDuration } from "@/entities/project";
 import {
@@ -81,6 +83,12 @@ export function TimesheetDownload({
 						<Download aria-hidden="true" />
 					)}
 					Download CSV
+				</Button>
+				<Button asChild variant="secondary" size="sm">
+					<Link to={`/project/${project.id}/month?month=${sheet.month}`}>
+						<Printer aria-hidden="true" />
+						Print
+					</Link>
 				</Button>
 			</div>
 		</div>

@@ -46,6 +46,7 @@ export {
 	emailDoorQuery,
 	linkedSignInsQuery,
 	passkeysQuery,
+	personNameQuery,
 	secondFactorQuery,
 	waysInChanged,
 	waysInQuery,

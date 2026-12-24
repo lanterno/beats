@@ -10,13 +10,16 @@
  * URL's `?month=` in a page bar on a card (the Clients page's idiom), and
  * on the current month the page says that a running timer is in no figure.
  *
+ * "Print" opens the month as sheets of paper (`pages/month-sheet`), whose
+ * balance is the one at the month's close and not today's.
+ *
  * A month with no entries still shows the projects and who is on them —
  * the balance is today's, not the month's, and hiding it with the empty
  * month made it look like part of the month.
  */
 
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download, Eye, ScrollText } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Eye, Printer, ScrollText } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { monthOf, monthTitle, nextMonth, prevMonth, useOpenMonth } from "@/entities/billing";
@@ -299,16 +302,25 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 					</span>
 				)}
 				{variant === "visible" && record && (
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						className="ml-auto"
-						onClick={() => void download(visibleCsvUrl(id, month), `${name}-visible-${month}.csv`)}
-					>
-						<Download aria-hidden="true" />
-						This month as CSV
-					</Button>
+					<span className="ml-auto flex items-center gap-2">
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() =>
+								void download(visibleCsvUrl(id, month), `${name}-visible-${month}.csv`)
+							}
+						>
+							<Download aria-hidden="true" />
+							This month as CSV
+						</Button>
+						<Button asChild variant="secondary" size="sm">
+							<Link to={`/organisations/${id}/visible/month?month=${month}`}>
+								<Printer aria-hidden="true" />
+								Print
+							</Link>
+						</Button>
+					</span>
 				)}
 				{variant === "record" && record && (
 					<span className="ml-auto flex items-center gap-2">
@@ -332,6 +344,12 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 						>
 							<Download aria-hidden="true" />
 							Compliance CSV
+						</Button>
+						<Button asChild variant="secondary" size="sm">
+							<Link to={`/organisations/${id}/record/month?month=${month}`}>
+								<Printer aria-hidden="true" />
+								Print
+							</Link>
 						</Button>
 					</span>
 				)}
