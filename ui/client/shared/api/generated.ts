@@ -6218,6 +6218,8 @@ export interface components {
         };
         /** DeviceRegistrationResponse */
         DeviceRegistrationResponse: {
+            /** App */
+            app: ("beatsd" | "companion" | "browser_extension" | "wall_clock") | null;
             /**
              * Created At
              * Format: date-time
@@ -7515,6 +7517,8 @@ export interface components {
         };
         /** PairExchangeRequest */
         PairExchangeRequest: {
+            /** App */
+            app?: ("beatsd" | "companion" | "browser_extension" | "wall_clock") | null;
             /** Code */
             code: string;
             /** Device Name */

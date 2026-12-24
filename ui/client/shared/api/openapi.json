@@ -3527,6 +3527,23 @@
       },
       "DeviceRegistrationResponse": {
         "properties": {
+          "app": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beatsd",
+                  "companion",
+                  "browser_extension",
+                  "wall_clock"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3568,6 +3585,7 @@
           "id",
           "device_id",
           "device_name",
+          "app",
           "created_at",
           "last_seen"
         ],
@@ -6708,6 +6726,23 @@
       },
       "PairExchangeRequest": {
         "properties": {
+          "app": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beatsd",
+                  "companion",
+                  "browser_extension",
+                  "wall_clock"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App"
+          },
           "code": {
             "title": "Code",
             "type": "string"
