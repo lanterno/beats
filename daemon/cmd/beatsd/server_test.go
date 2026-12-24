@@ -19,6 +19,7 @@ func aMachine(t *testing.T, file, token string) (path string) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // on Windows
 	keyring.MockInit()
 	if token != "" {
 		if err := pair.StoreToken(token); err != nil {

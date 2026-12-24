@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -88,7 +89,7 @@ func TestPlanServer_ChangesTheTwoAddressesAndNothingElse(t *testing.T) {
 		if got, _ := os.ReadFile(path); string(got) != c.after {
 			t.Errorf("%s: got\n%s\nwant\n%s", name, got, c.after)
 		}
-		if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		if info, _ := os.Stat(path); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Errorf("%s: mode changed to %v", name, info.Mode())
 		}
 	}
