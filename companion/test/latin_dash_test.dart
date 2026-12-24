@@ -38,9 +38,7 @@ void main() {
 
   test('body text takes the em dash from the Latin face and nothing else', () {
     final theme = buildSkyTheme(SkyPalette.afternoon, Brightness.light);
-    // Zen Maru is fetched at run time, so here the rest falls through to the
-    // test font, the one an unstyled TextStyle gets.
-    const plain = TextStyle(fontSize: 100);
+    const plain = TextStyle(fontFamily: 'ZenMaruGothic', fontSize: 100, fontWeight: FontWeight.w400);
     for (final body in [SkyType.body(100), theme.textTheme.bodyMedium!.copyWith(fontSize: 100)]) {
       // M PLUS Rounded 1c's em dash is 946 units of 1000.
       expect(width('\u{2014}', body), closeTo(94.6, 0.1));
@@ -49,5 +47,21 @@ void main() {
         expect(width(other, body), width(other, plain), reason: other);
       }
     }
+  });
+
+  // Every glyph of the test font, which stands in for a family that is not there, is a
+  // square: 100 wide at this size.
+  test('both typefaces come with the app, at the weights it asks for', () {
+    for (final weight in [FontWeight.w400, FontWeight.w500, FontWeight.w700]) {
+      expect(width('i', SkyType.body(100, weight: weight)), lessThan(40));
+    }
+    // M PLUS draws its figures wider the heavier they are.
+    final figures = [
+      for (final weight in [FontWeight.w400, FontWeight.w500, FontWeight.w700, FontWeight.w800])
+        width('0', SkyType.figure(100, weight: weight)),
+    ];
+    expect(figures, [for (final units in [62.0, 63.0, 64.0, 65.0]) closeTo(units, 0.1)]);
+    // Accents, Greek and Cyrillic are in it too: 16 squares would be 1600.
+    expect(width('Łódź Γειά Привет', SkyType.display(100)), lessThan(1100));
   });
 }

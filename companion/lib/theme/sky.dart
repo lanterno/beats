@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// The two hours the app is drawn in, the same two the web app offers:
 /// `afternoon` (light) and `dusk` (dark). Values are the web's tokens in
@@ -169,6 +168,10 @@ extension SkyContext on BuildContext {
 /// notifications keep the character; macOS draws those in its own face.
 const _latinDash = 'LatinDash';
 
+/// The app's own copies, declared in pubspec.yaml, so opening it asks nobody for them.
+const _mPlusRounded = 'MPLUSRounded1c';
+const _zenMaru = 'ZenMaruGothic';
+
 TextStyle _withLatinDash(TextStyle style) => style.copyWith(
       fontFamily: _latinDash,
       fontFamilyFallback: [style.fontFamily!, ...?style.fontFamilyFallback],
@@ -201,11 +204,12 @@ TextTheme _withLatinDashes(TextTheme t) {
 /// Styles carry no colour, so text takes the ink of the hour it is drawn in.
 class SkyType {
   static TextStyle display(double size, {FontWeight weight = FontWeight.w800}) =>
-      GoogleFonts.mPlusRounded1c(fontSize: size, fontWeight: weight, height: 1.15);
+      TextStyle(fontFamily: _mPlusRounded, fontSize: size, fontWeight: weight, height: 1.15);
 
   /// Digits that tick or line up: timers, totals, scores.
   static TextStyle figure(double size, {FontWeight weight = FontWeight.w800}) =>
-      GoogleFonts.mPlusRounded1c(
+      TextStyle(
+        fontFamily: _mPlusRounded,
         fontSize: size,
         fontWeight: weight,
         height: 1.0,
@@ -213,12 +217,12 @@ class SkyType {
       );
 
   static TextStyle body(double size, {FontWeight weight = FontWeight.w400, double height = 1.5}) =>
-      _withLatinDash(GoogleFonts.zenMaruGothic(fontSize: size, fontWeight: weight, height: height));
+      _withLatinDash(TextStyle(fontFamily: _zenMaru, fontSize: size, fontWeight: weight, height: height));
 }
 
 ThemeData buildSkyTheme(SkyPalette p, Brightness brightness) {
   final base = ThemeData(brightness: brightness, useMaterial3: true);
-  final textTheme = _withLatinDashes(GoogleFonts.zenMaruGothicTextTheme(base.textTheme)).apply(
+  final textTheme = _withLatinDashes(base.textTheme.apply(fontFamily: _zenMaru)).apply(
     bodyColor: p.ink,
     displayColor: p.ink,
   );
