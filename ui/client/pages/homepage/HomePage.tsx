@@ -574,6 +574,7 @@ function FooterNew() {
 				<FooterCol
 					title="Legal"
 					links={[
+						...(config.imprintUrl ? [{ label: "Imprint", href: config.imprintUrl }] : []),
 						{ label: "Privacy", href: "/privacy.html" },
 						{ label: "Data handling", href: `${GITHUB_URL}/blob/main/DATA.md` },
 						{ label: "Security", href: `${GITHUB_URL}/blob/main/SECURITY.md` },

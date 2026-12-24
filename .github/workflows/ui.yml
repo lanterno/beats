@@ -2,7 +2,7 @@ name: UI
 on:
   workflow_dispatch:
   push:
-    paths: [ui/**, .github/workflows/ui.yml]
+    paths: [ui/**, scripts/gen_pages.py, scripts/site_page.py, .github/workflows/ui.yml]
   # api/src too, on pull requests only: the generated types follow the API's
   # schema, and a push to main from an API change must not redeploy the SPA.
   pull_request:
@@ -85,6 +85,18 @@ jobs:
           fi
         env:
           CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
+      # Who runs lifepete.com, for its imprint. Secrets because the log and the
+      # repository are public; a missing one fails here, before a site without
+      # its imprint ships.
+      - name: Require the imprint's name and address
+        run: |
+          if [ -z "$IMPRINT_NAME" ] || [ -z "$IMPRINT_ADDRESS" ]; then
+            echo "::error::Set the IMPRINT_NAME and IMPRINT_ADDRESS repository secrets"
+            exit 1
+          fi
+        env:
+          IMPRINT_NAME: ${{ secrets.IMPRINT_NAME }}
+          IMPRINT_ADDRESS: ${{ secrets.IMPRINT_ADDRESS }}
       - run: pnpm install --frozen-lockfile
       # Unlike the self-hosted stack (ui/Dockerfile builds with VITE_API_URL=""
       # because it is same-origin), this deployment is cross-origin and has to
@@ -97,6 +109,13 @@ jobs:
           # back office; the bucket is terraform/status.tf's.
           VITE_STATUS_URL: https://storage.googleapis.com/beats-476914-status/status.json
           VITE_CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
+          # Shows the links to the page the next step writes.
+          VITE_IMPRINT_URL: /imprint.html
+      - name: Write the pages beside the app
+        run: python3 ../scripts/gen_pages.py dist/spa
+        env:
+          IMPRINT_NAME: ${{ secrets.IMPRINT_NAME }}
+          IMPRINT_ADDRESS: ${{ secrets.IMPRINT_ADDRESS }}
       - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

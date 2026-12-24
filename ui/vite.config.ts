@@ -118,13 +118,15 @@ export default defineConfig(() => ({
 				clientsClaim: true,
 				globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
 				// The privacy policy is asked for each time: a copy kept on the device would
-				// be last release's, and without the second line the app would open instead.
+				// be last release's. So is every page beside the app, which is an address that
+				// ends in .html or .xml (scripts/gen_pages.py writes the others after the
+				// build): without the second line the app would open instead.
 				// Nor the letters most people's pages never have.
 				globIgnores: [
 					"privacy.html",
 					"assets/*-{latin-ext,vietnamese,greek,cyrillic,94,107}-*.woff2",
 				],
-				navigateFallbackDenylist: [/^\/privacy\.html$/],
+				navigateFallbackDenylist: [/\.(html|xml)$/],
 				// Deletes the `api-cache` an older worker left on the device (see below).
 				importScripts: ["sw-retired-caches.js"],
 				// No rule here matches the API, on purpose, so the worker never sees an

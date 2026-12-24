@@ -319,7 +319,8 @@ DNS records; the SPA is served by **Firebase Hosting**, configured in
 Deployment is automatic: the `deploy` job in `.github/workflows/ui.yml` runs
 on every push to `main` that touches `ui/**`, builds with
 `VITE_API_URL=https://api.lifepete.com`, and publishes to the `live` channel
-using the `FIREBASE_SERVICE_ACCOUNT` secret. There is nothing to run by hand.
+using the `FIREBASE_SERVICE_ACCOUNT` secret, and `IMPRINT_NAME` and `IMPRINT_ADDRESS`
+for the imprint (`scripts/gen_pages.py`). There is nothing to run by hand.
 
 To publish from a workstation in an emergency:
 
@@ -328,6 +329,9 @@ cd ui
 VITE_API_URL=https://api.lifepete.com pnpm build
 npx firebase-tools deploy --only hosting
 ```
+
+A site published so has no imprint, no visitor counter and no status banner: run the
+workflow by hand (`gh workflow run ui.yml`) as soon as it works again.
 
 ### DNS Configuration
 

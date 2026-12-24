@@ -253,6 +253,11 @@ export default function SignIn() {
 					<a href="/privacy.html" className={ON_SKY_LINK}>
 						Privacy
 					</a>
+					{config.imprintUrl && (
+						<a href={config.imprintUrl} className={ON_SKY_LINK}>
+							Imprint
+						</a>
+					)}
 				</nav>
 			</main>
 		</>

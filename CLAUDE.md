@@ -6,7 +6,7 @@ Personal time-tracking system: Python API + React SPA + Go daemon + Flutter comp
 
 ```
 shared/                       Cross-surface data (app-labels.json, brand.json, brand/ — the logo's SVGs)
-scripts/                      Cross-surface codegen (gen_app_labels.py, gen_brand.py, gen_companion_fonts.py, gen_icons.py, gen_latin_dash.py, gen_privacy.py)
+scripts/                      Cross-surface codegen (gen_app_labels.py, gen_brand.py, gen_companion_fonts.py, gen_icons.py, gen_latin_dash.py, gen_privacy.py), and gen_pages.py, which the site's deploy runs
 api/                          Python (FastAPI + PyMongo/MongoDB)
 ui/                           React 19 SPA (Vite + TypeScript)
 backoffice/                   The operator's control plane UI (its own pnpm workspace; served by the operator deployment)
@@ -238,6 +238,11 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   into `ui/public/privacy.html`, which lifepete.com serves at `/privacy.html` and the landing
   page links to, so pushing a change to it publishes it. `--check` runs in pre-push and the
   Brand workflow.
+- **The imprint** and `sitemap.xml` are in no build but lifepete.com's: the `deploy` job of
+  `ui.yml` runs `scripts/gen_pages.py` on the built site, with the name and the address from
+  repository secrets, and `VITE_IMPRINT_URL` shows the links. Never put a page of ours into
+  `ui/public/`, which everybody's own copy carries. `scripts/site_page.py` is the frame both
+  page scripts fill. Only the standard library in `gen_pages.py`: the job has no `uv`.
 - **The logo**, the day ring, is drawn by hand in `shared/brand/` (the tile, a full-bleed
   copy for launchers that cut their own shape, a tileless 32-grid favicon with its own
   light and dark colours, and the macOS icon on Apple's 1024 grid). `scripts/gen_icons.py`
@@ -561,7 +566,7 @@ on Cloud Run at `api.lifepete.com`. Both are listed in `origins` in
 
 The two halves ship independently: the SPA on every push to `main` that touches
 `ui/**` (the `deploy` job in `.github/workflows/ui.yml`, needing the
-`FIREBASE_SERVICE_ACCOUNT` secret), the API via Cloud Build. They can therefore
+`FIREBASE_SERVICE_ACCOUNT`, `IMPRINT_NAME` and `IMPRINT_ADDRESS` secrets), the API via Cloud Build. They can therefore
 skew — an old SPA against a newer API is a real state to reason about when
 changing anything both ends share.
 

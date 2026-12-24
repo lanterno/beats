@@ -21,6 +21,11 @@ export interface AppConfig {
 	 * default. The split deployment names it with `VITE_STATUS_URL`.
 	 */
 	statusUrl: string;
+	/**
+	 * Where the imprint is, or "" for none. lifepete.com's deploy writes one and names
+	 * it with `VITE_IMPRINT_URL`; a copy somebody runs has another operator.
+	 */
+	imprintUrl: string;
 }
 
 /**
@@ -86,6 +91,7 @@ export const config: AppConfig = {
 	apiBaseUrl: resolveApiBaseUrl(),
 	isDev: import.meta.env.DEV,
 	statusUrl: ((import.meta.env.VITE_STATUS_URL as string | undefined) ?? "").trim(),
+	imprintUrl: ((import.meta.env.VITE_IMPRINT_URL as string | undefined) ?? "").trim(),
 };
 
 export { APP_NAME, ASSISTANT_NAME, CONTACT_EMAIL } from "./brand";
