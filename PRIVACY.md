@@ -117,12 +117,18 @@ Every page of the site reaches you through Cloudflare, a US company, and behind 
 
 The two typefaces are files of the site's own. Every page asks Google for the status, as [below](#the-status-page).
 
+### The month sheet
+
+lifepete.com/month.html, in German at lifepete.com/monat.html, is a sheet for the hours of a month that needs no account. What you put on it, your contract's hours, your canton and your days with their times and days off, is kept in that browser's own storage and sent to nobody. It is gone when you clear the site's data. The backup is a file on your own device. The page asks the browser not to clear the storage by itself, and loads neither the script that counts visitors nor the status file, nor anything else from another site.
+
+Under the sheet are three links: to an account, and to say that you want all of LifePete in German or on your phone. A press adds one to that week's count of the link and the sheet's language. Nothing about you is kept with it, and the count is deleted after about 13 months. The press reaches the API like any request, so your IP address is in its [log](#logs) and, for about an hour, in the server's memory, to refuse more than ten an hour from one address.
+
 ## The status page
 
 When something is wrong, lifepete.com/status says so, and the app and the
 home page show a line saying the same. Both read one small public file that
 LifePete's operator writes by hand, from Google Cloud Storage, so that the
-page keeps working while the app does not. Every page of the site, the home
+page keeps working while the app does not. Every page of the app, the home
 page and a report link included, asks Google for that file about once a
 minute, which shows Google your IP address. The file holds the state, a short message, what is affected and the
 last twenty updates, and never anything about a person: no account, no

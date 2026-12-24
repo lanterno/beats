@@ -1,6 +1,6 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no post before step 10 is green. **Blocked by:** nothing.
+**Blocks:** nothing: the daily check (step 10) has been green since 2026-12-24, and no post goes out on a day it is red. **Blocked by:** nothing.
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
 them, the rest mostly by reading the code and the documents. The code is well tested; the way in is not,
@@ -33,7 +33,7 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 - A daemon or an editor that belongs to another server must never start talking to lifepete.com, not by
   being updated either: [daemon/README.md](../daemon/README.md#configuration) says how.
 - Whatever is newly stored goes into PRIVACY.md and DATA.md before it ships: which app a device is, the
-  tap's weekly counts, the presses on the links of step 9's month sheet.
+  tap's weekly counts, the presses on the links of the month sheet.
 - No analytics beyond the signed-out pages PRIVACY.md names, and its sentence comes first. Cloudflare's
   *automatic setup* stays off: it would count signed-in pages and report links, whose address held
   their secret until 2026-12-24. The token that reads the counts gets *Account Analytics: Read* and no right on the
@@ -50,7 +50,8 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
 on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, plainer words, and
 step 5, a first screen that starts a timer, step 6, v0.11.0 with images to run your own, and step 8,
-typefaces of our own, on 2026-12-24, and with them step 7, a home page of what works in a browser, and
+typefaces of our own, on 2026-12-24, and with them step 10, the daily look from outside (CLAUDE.md, *The shop
+window*), step 7, a home page of what works in a browser, and
 step 11, the one tap that asks where somebody heard of LifePete (PRIVACY.md). It is taken out again if it
 only names the same places as the visitor counts.
 
@@ -58,38 +59,13 @@ only names the same places as the visitor counts.
   `scripts/gen_pages.py` in the `deploy` job (CLAUDE.md, *The imprint*), and the next pages go the same way,
   each into the sitemap's list too:
   - How to connect an assistant, which the assistants' directory asks for ([mcp.md](mcp.md), *Listings*).
-  - A month sheet with no account, in German and in English (M of its own): start, end
-    and breaks of each day, the holidays of the canton from the calendars the product already uses (the German
-    states later), the hours owed, and the balance carried on from month to month, kept in that browser, with a
-    print style.
-    - Nothing is typed. The page asks first, by choosing, for the hours in a full week, the percentage, the
-      canton, the usual times and the balance to start from. Then a working day starts with the usual times, and a
-      day that was different, or off (vacation, sick or another reason, whole or half), is changed by pressing. A
-      day nobody has pressed yet is shown and printed as planned, not as worked, and the balance leaves it out.
-      One press confirms a whole week.
-    - A browser can lose what it keeps: clearing the site's data deletes it, and Safari does so by itself after
-      seven days of use without a click on the page. So the page says this in its first lines, asks the browser to
-      keep the data, writes a backup file that it can read back in, and offers an account once there is something
-      to lose. PRIVACY.md says first that the page keeps a month in the browser and sends none of it.
-    - Balances are worked out in Python alone today (`api/src/beats/domain/contracts.py`), so this second copy
-      runs the same cases in its tests. It is the first page beside the app with a script of its own: source and
-      tests lie in `ui/client/month/`, where the web app's checks reach them, and only the deploy job builds it.
-      The holidays are written into it there, through `api/src/beats/domain/holidays.py`, the one module that may
-      import the calendars, which learns to give German names too.
-    - It links to an account, and two more links say "I want all of it in German" and "I want it on my phone",
-      which open a page that says thanks. A press on any of the three adds one to a weekly count, each language
-      for itself, through a public route with a rate limit and nothing kept about the visitor. The home page's
-      counter cannot do this: it keeps only a sample after seven days.
-    - Not a table of working days for each canton, as first planned: search engines state such facts themselves
-      now, and 17 of 18 sites that live on them lost visits within a year (public estimates, counted 2026-12-22).
-    - *Done when* page and app agree on one contract over three months with a holiday and a day off in them, the
-      month is still there after the browser restarts, the backup file brings it back, and it prints.
+  - The month sheet's next half, once people use it: the German states, and taking the sheet's days along
+    into an account, which starts empty today. The sheet itself is live since 2026-12-24
+    (`ui/client/month/`, lifepete.com/month.html and /monat.html).
   - How an overtime balance is counted.
 
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* each page opens in a browser that
   has been there before, and a self-hosted build holds none of them.
-- [ ] **10. The shop window is watched every day.** Built (CLAUDE.md, *The shop window*), and red until the
-  redirect of www below. *Done when* it is green against the live site and the newest release.
 - [ ] **12. What strangers hit** (M, a reserve). First candidate: the daemon's timer offer. With no timer
   running a minute on Linux scores 0.60 at most and the offer needs 0.70
   (`daemon/internal/autotimer/suggest.go`), so it never comes; on a Mac it needs eight minutes in a row in
@@ -100,7 +76,7 @@ only names the same places as the visitor counts.
 
 ### The owner's
 
-- [ ] Cloudflare: www.lifepete.com redirected (it does not resolve today), and hello@lifepete.com forwarded,
+- [ ] Cloudflare: hello@lifepete.com forwarded,
   after a sentence each in PRIVACY.md and [legal/dpa.md](legal/dpa.md). Then `contact_email` in
   `shared/brand.json` and `scripts/gen_brand.py`.
 - [ ] Back office: a new status line. The public page still shows the first test post.

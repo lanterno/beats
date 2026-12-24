@@ -149,7 +149,6 @@ on an empty machine. What to press on the day is the runbook *Many people come a
 
 ## Work
 
-- [ ] Step 10 of [shop-window.md](shop-window.md) green.
 - [ ] The words, approved once: the sentence, a paragraph, the price, and answers with their proof to the
   questions people will ask (how AI is used, who runs it, where the data is, whether there are backups, what an
   employer sees). They live in the plan and feed every page and form.
@@ -179,8 +178,7 @@ on an empty machine. What to press on the day is the runbook *Many people come a
   file has commas between its fields and points in its hours, so a German Excel needs its import dialog, and the
   first sheet says so.
 - [ ] The quiet forms, then the communities, then the lists, each when its row above is met.
-- [ ] The first pages of our own (shop-window.md, step 9): the month sheet with no account, then one article on how
-  an overtime balance is counted.
+- [ ] The next page of our own (shop-window.md, step 9): one article on how an overtime balance is counted.
 - [ ] The pilot: a rehearsal first, a whole month on a local copy with made-up people, recorded in a phone's
   browser too; the corrections an employer would look for ([organisations.md](organisations.md)); and the
   interim papers read again against the code.

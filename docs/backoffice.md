@@ -755,8 +755,9 @@ cannot keep.
   by the sign-up door's own rule (`was_abandoned` in `routers/auth.py`: no way in,
   and never used) and with nothing in it. Under them stands **where they heard of it** (`GET /api/operator/heard-of`,
   2026-12-24): how many people named each place in a week, by one tap after a first finished
-  session. The answers are kept as those numbers alone (`infrastructure/heard_of.py`), so there is
-  no account to show. Under that it says how many accounts have **only one way in**, per
+  session. The answers are kept as those numbers alone (`infrastructure/weekly_counts.py`), so there is
+  no account to show. Beside it, counted the same way, stand the presses on the **month sheet's
+  three links** (`GET /api/operator/sheet-presses`), which come from visitors. Under that it says how many accounts have **only one way in**, per
   door (2026-12-16): passkeys, the addresses that sign in, and each provider. That is
   whom switching the door off would shut out, so it is read before anybody does. A
   total alone: no row says it, and an account's page says only how many passkeys,

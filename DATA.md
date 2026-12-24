@@ -64,6 +64,9 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   place on a fixed list, with how many people tapped it. No account, no time
   of an answer. Kept 400 days from the week's Monday, then deleted by a TTL
   index
+- **Links pressed on the month sheet** (`sheet_presses`): one document per week, link
+  and language, with how often it was pressed. Nothing about who pressed it. Kept as
+  long, the same way
 - **Erasure requests** (`erasure_requests`): one per request to delete an
   account that arrived by mail, logged by the operator the day it arrives so
   the legal month shows before anything is queued — the day it arrived, the
