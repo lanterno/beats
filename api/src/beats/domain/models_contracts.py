@@ -372,10 +372,11 @@ class Contract(BaseModel):
         return current
 
 
+# The count is in `domain/vacation.py`.
 class AbsenceType(StrEnum):
     """Why a day was not worked. The expectation treats all three the same: a
     day off is a day off. Only the vacation count reads the type, and counts
-    `vacation` alone against the entitlement (`domain/vacation.py`)."""
+    `vacation` alone against the entitlement."""
 
     VACATION = "vacation"
     SICK = "sick"
