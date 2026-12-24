@@ -131,6 +131,34 @@ describe("DaemonSection pairing code from an older sign-in", () => {
 	});
 });
 
+describe("DaemonSection for the daemon", () => {
+	it("copies the line that pairs with this page's server", async () => {
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+		await showCode();
+		fireEvent.click(screen.getByRole("button", { name: "Copy the line to pair" }));
+		await flush();
+		expect(writeText).toHaveBeenCalledWith(
+			`beatsd pair ABC234 --server http://localhost:7999 --web ${window.location.origin}`,
+		);
+		vi.unstubAllGlobals();
+	});
+
+	it("says which app a device is, where it is known", async () => {
+		const device = { device_name: "mac", created_at: "2026-12-24T09:00:00Z", last_seen: null };
+		get.mockResolvedValue([
+			{ ...device, device_id: "1", app: "browser_extension" },
+			{ ...device, device_id: "2", app: null },
+			{ ...device, device_id: "3", app: "toaster" },
+		]);
+		render(<DaemonSection />);
+		await flush();
+		expect(screen.getAllByText("mac")).toHaveLength(3);
+		expect(screen.getByText("browser extension")).toBeInTheDocument();
+		expect(screen.queryByText("toaster")).not.toBeInTheDocument();
+	});
+});
+
 describe("DaemonSection pairing QR", () => {
 	it("draws the QR beside the code when the API is one a phone can reach", async () => {
 		appConfig.apiBaseUrl = "https://api.lifepete.com";

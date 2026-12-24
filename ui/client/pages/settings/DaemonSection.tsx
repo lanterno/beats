@@ -7,13 +7,16 @@ import { del, describeError, get, post } from "@/shared/api";
 import { APP_NAME, config, isLoopbackUrl, publicApiBase } from "@/shared/config";
 import { cn } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
+import { pairCommand } from "./pairCommand";
 import { pairingQrPayload } from "./pairingQr";
-import { DANGER_HOVER, HEADING, HEADING_ICON, LABEL, LEAD } from "./styles";
+import { DANGER_HOVER, HEADING, HEADING_ICON, LABEL, LEAD, LINKISH } from "./styles";
 
 export interface DeviceRegistrationInfo {
 	id: string;
 	device_id: string;
 	device_name: string | null;
+	/** Which app it is; not sent by an older API, null where it never said. */
+	app?: string | null;
 	created_at: string;
 	last_seen: string | null;
 }
@@ -24,6 +27,44 @@ interface PairingCode {
 	expiresInSeconds: number;
 	/** `Date.now()` milliseconds at which the code is cleared. */
 	deadline: number;
+}
+
+const APPS: Record<string, string> = {
+	beatsd: "daemon",
+	companion: "phone or Mac app",
+	browser_extension: "browser extension",
+	wall_clock: "wall clock",
+};
+
+/** From HomebrewFormula/README.md. */
+const INSTALL = [
+	"brew tap lanterno/beats https://github.com/lanterno/beats",
+	"brew trust --formula lanterno/beats/beatsd",
+	"brew install beatsd",
+].join("\n");
+
+const RELEASES = "https://github.com/lanterno/beats/releases/latest";
+
+/** Lines for a terminal, and a button that copies them. */
+function Paste({ lines, what }: { lines: string; what: string }) {
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(lines);
+			toast.success("Copied");
+		} catch {
+			toast.error("Couldn't copy. Select the text instead.");
+		}
+	};
+	return (
+		<div className="flex items-start gap-2 rounded-xl bg-secondary p-3">
+			<pre className="flex-1 min-w-0 font-code text-[12px] leading-relaxed text-foreground whitespace-pre-wrap wrap-anywhere">
+				{lines}
+			</pre>
+			<Button variant="secondary" size="sm" onClick={copy} aria-label={`Copy ${what}`}>
+				Copy
+			</Button>
+		</div>
+	);
 }
 
 function expiryLine(seconds: number): string {
@@ -128,10 +169,34 @@ export function DaemonSection() {
 			<Panel padding="p-5" className="space-y-4">
 				<p className={LEAD}>
 					Pair the <code className="font-code text-foreground">beatsd</code> daemon to this account
-					for ambient flow tracking. Run{" "}
-					<code className="font-code text-foreground">beatsd pair &lt;code&gt;</code> for the
-					daemon, or scan the QR with the companion on your phone.
+					for ambient flow tracking, or the companion on your phone. A code for either is made here.
 				</p>
+				<details className="text-[12.5px]">
+					<summary className={cn(LINKISH, "cursor-pointer")}>Install the daemon</summary>
+					<div className="mt-2 space-y-2">
+						<p className={LEAD}>On a Mac or Linux with Homebrew:</p>
+						<Paste lines={INSTALL} what="the lines to install" />
+						<p className={LEAD}>
+							Without Homebrew, and for Windows:{" "}
+							<a href={RELEASES} className={LINKISH}>
+								the latest release
+							</a>
+							.
+						</p>
+					</div>
+				</details>
+
+				{pairing && (
+					<div className="space-y-2">
+						<p className={LEAD}>In a terminal, for the daemon:</p>
+						<Paste lines={pairCommand(pairing.code, api, web)} what="the line to pair" />
+						<p className={LEAD}>
+							Then <code className="font-code text-foreground">brew services start beatsd</code>, or{" "}
+							<code className="font-code text-foreground">beatsd run</code> to watch it work.
+							{phoneCanReach && " For your phone, scan this with the companion:"}
+						</p>
+					</div>
+				)}
 
 				{pairing ? (
 					<div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -188,6 +253,9 @@ export function DaemonSection() {
 									<span className="text-foreground font-bold">
 										{d.device_name || "Unnamed device"}
 									</span>
+									{d.app && APPS[d.app] && (
+										<span className="text-muted-foreground ml-2">{APPS[d.app]}</span>
+									)}
 									{d.last_seen && (
 										<span className="text-muted-foreground ml-2">
 											last seen {new Date(d.last_seen).toLocaleDateString()}
