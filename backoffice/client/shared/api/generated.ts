@@ -593,6 +593,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/sheet-presses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sheet Presses
+         * @description How often each link of the public month sheet was pressed, a number per
+         *     week, link and language, newest week first.
+         */
+        get: operations["sheet_presses_api_operator_sheet_presses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operator/status": {
         parameters: {
             query?: never;
@@ -1287,7 +1308,7 @@ export interface components {
         /**
          * HeardOf
          * @description How many people named one place, in the week that begins on `week`, a
-         *     Monday. Who they were is kept nowhere (infrastructure/heard_of.py).
+         *     Monday. Who they were is kept nowhere (infrastructure/weekly_counts.py).
          */
         HeardOf: {
             /** People */
@@ -1695,6 +1716,21 @@ export interface components {
              * @default null
              */
             writes_per_minute_signals: number | null;
+        };
+        /**
+         * SheetPresses
+         * @description How often one of the month sheet's links was pressed in the week that
+         *     begins on `week`, in one language. By whom is kept nowhere either.
+         */
+        SheetPresses: {
+            /** Language */
+            language: string;
+            /** Link */
+            link: string;
+            /** Presses */
+            presses: number;
+            /** Week */
+            week: string;
         };
         /**
          * SignupWave
@@ -2467,6 +2503,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleasesReport"];
+                };
+            };
+        };
+    };
+    sheet_presses_api_operator_sheet_presses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetPresses"][];
                 };
             };
         };

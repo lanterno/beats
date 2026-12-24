@@ -1849,7 +1849,7 @@
         "type": "object"
       },
       "HeardOf": {
-        "description": "How many people named one place, in the week that begins on `week`, a\nMonday. Who they were is kept nowhere (infrastructure/heard_of.py).",
+        "description": "How many people named one place, in the week that begins on `week`, a\nMonday. Who they were is kept nowhere (infrastructure/weekly_counts.py).",
         "properties": {
           "people": {
             "title": "People",
@@ -2900,6 +2900,35 @@
           "user_id"
         ],
         "title": "SetLimitsArgs",
+        "type": "object"
+      },
+      "SheetPresses": {
+        "description": "How often one of the month sheet's links was pressed in the week that\nbegins on `week`, in one language. By whom is kept nowhere either.",
+        "properties": {
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "presses": {
+            "title": "Presses",
+            "type": "integer"
+          },
+          "week": {
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "link",
+          "language",
+          "presses"
+        ],
+        "title": "SheetPresses",
         "type": "object"
       },
       "SignupWave": {
@@ -4030,6 +4059,32 @@
           }
         },
         "summary": "Releases",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/operator/sheet-presses": {
+      "get": {
+        "description": "How often each link of the public month sheet was pressed, a number per\nweek, link and language, newest week first.",
+        "operationId": "sheet_presses_api_operator_sheet_presses_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SheetPresses"
+                  },
+                  "title": "Response Sheet Presses Api Operator Sheet Presses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sheet Presses",
         "tags": [
           "operator"
         ]
