@@ -49,7 +49,7 @@ import {
 	takeUpSession,
 	useAuth,
 } from "@/features/auth";
-import { APP_NAME } from "@/shared/config";
+import { APP_NAME, config } from "@/shared/config";
 import { takeReturnTo } from "@/shared/lib";
 import { BrandMark, Panel, SkyBackdrop } from "@/shared/ui";
 
@@ -244,9 +244,12 @@ export default function SignIn() {
 					{view()}
 				</Panel>
 				<nav aria-label="More" className="on-sky flex gap-6 text-[12.5px] font-bold">
-					<Link to="/" className={ON_SKY_LINK}>
-						About {APP_NAME}
-					</Link>
+					{/* A copy somebody runs themselves has no home page (HomeOrDashboard). */}
+					{config.apiBaseUrl !== "" && (
+						<Link to="/" className={ON_SKY_LINK}>
+							About {APP_NAME}
+						</Link>
+					)}
 					<a href="/privacy.html" className={ON_SKY_LINK}>
 						Privacy
 					</a>

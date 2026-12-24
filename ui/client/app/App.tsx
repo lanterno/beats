@@ -95,6 +95,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 /**
  * Public-or-dashboard route: shows homepage if logged out, dashboard if logged in.
+ * A copy somebody runs themselves has no use for a page that sells lifepete.com, so it
+ * opens on signing in. It is the build whose API is on its own origin (ui/Dockerfile).
  */
 function HomeOrDashboard() {
 	const { isAuthenticated, isLoading } = useAuth();
@@ -119,7 +121,7 @@ function HomeOrDashboard() {
 		);
 	}
 
-	return <HomePage />;
+	return config.apiBaseUrl === "" ? <Navigate to="/sign-in" replace /> : <HomePage />;
 }
 
 /** A page outside the shell, with the status banner over it (docs/status-page.md). */

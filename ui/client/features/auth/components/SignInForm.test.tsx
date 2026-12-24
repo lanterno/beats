@@ -101,6 +101,15 @@ describe("SignInForm", () => {
 			).not.toBeInTheDocument();
 		});
 
+		it("blames the address and not the browser on a plain http page", () => {
+			(browserSupportsWebAuthn as ReturnType<typeof vi.fn>).mockReturnValue(false);
+			vi.stubGlobal("isSecureContext", false);
+			renderForm();
+			vi.unstubAllGlobals();
+			expect(screen.getByText(/Passkeys need a secure address: https/)).toBeInTheDocument();
+			expect(screen.queryByText(/This browser can't use passkeys/)).not.toBeInTheDocument();
+		});
+
 		it("offers the providers there are, and no passkey", async () => {
 			(browserSupportsWebAuthn as ReturnType<typeof vi.fn>).mockReturnValue(false);
 			(getSsoProviders as ReturnType<typeof vi.fn>).mockResolvedValueOnce([

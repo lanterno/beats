@@ -57,6 +57,10 @@ const PROVIDER =
 const NO_PASSKEYS_HERE =
 	"This browser can't use passkeys. To sign in with one, use a current Chrome, Firefox, Safari or Edge.";
 
+/** The browser is fine: it has passkeys only on https, and on localhost. */
+const NO_PASSKEYS_AT_THIS_ADDRESS =
+	"Passkeys need a secure address: https with a host name, or localhost on the computer that runs this. Open this page at one to sign in with a passkey.";
+
 const NO_PASSKEY_USED = "No passkey was used.";
 
 /** The address is somebody's account already, so what is left is to sign in to it. */
@@ -345,7 +349,9 @@ export function SignInForm({
 				)}
 
 				{!hasPasskeys && (
-					<p className="text-sm text-muted-foreground text-center">{NO_PASSKEYS_HERE}</p>
+					<p className="text-sm text-muted-foreground text-center">
+						{window.isSecureContext === false ? NO_PASSKEYS_AT_THIS_ADDRESS : NO_PASSKEYS_HERE}
+					</p>
 				)}
 
 				{hasPasskeys && mode === "login" && (
