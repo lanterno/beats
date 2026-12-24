@@ -334,13 +334,6 @@ it what a later change to the contract, or to an adjustment dated before the cut
 figure, and write the rule into decision 16. Test a purge with a contract older than the rows that
 expire. No purge is run for an organisation with such a contract before this. Found 2026-12-22.
 
-### The record sends what its page shows
-Labels: api, ui, enhancement
-Where: api/src/beats/api/schemas_organisations.py:190 (`RecordEntryResponse`),
-ui/client/pages/organisations/EntriesTable.tsx:51
-An organisation reads an entry's day, start, end, hours and note. Send those and nothing else, and
-key the table on day and start. Added 2026-12-22.
-
 ### Show when an organisation's entry was written and changed
 Labels: api, ui, decision
 Where: api/src/beats/domain/models.py:267 (`Beat`), decision 19

@@ -191,7 +191,6 @@ class RecordEntryResponse(BaseModel):
     """One finished entry as the organisation reads it: when, how long, and
     the note (decision 1). Nothing about the person beyond that."""
 
-    id: str
     day: date_type
     start: datetime
     end: datetime

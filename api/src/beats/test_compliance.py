@@ -15,7 +15,6 @@ from beats.domain.organisation_record import RecordEntry
 def _entry(day: int, start_hour: float, hours: float) -> RecordEntry:
     start = datetime(2026, 3, day, tzinfo=UTC) + timedelta(hours=start_hour)
     return RecordEntry(
-        id="e",
         day=date(2026, 3, day),
         start=start,
         end=start + timedelta(hours=hours),

@@ -832,7 +832,7 @@ class TestOrganisationWall:
         member_id = _member_of(client, auth_headers, org["id"], member)
         project = _org_project(client, auth_headers, org["id"])
         _assign(client, auth_headers, org["id"], project["id"], member_id)
-        stamped = _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+        _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
         _db().timeLogs.insert_one(
             {
                 "user_id": member_id,
@@ -843,4 +843,7 @@ class TestOrganisationWall:
             }
         )
         [row] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])
-        assert [e["id"] for e in row["entries"]] == [stamped["id"]]
+        [entry] = row["entries"]
+        assert entry["start"].startswith("2026-03-03T09:00")
+        # What an organisation reads of an entry, and no more (decision 1).
+        assert set(entry) == {"day", "start", "end", "hours", "note"}

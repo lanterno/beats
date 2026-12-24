@@ -45,7 +45,6 @@ from beats.domain.utils import local_date, normalize_tz
 
 
 class RecordEntry(NamedTuple):
-    id: str
     day: date
     start: datetime
     end: datetime
@@ -115,10 +114,9 @@ class Archive(NamedTuple):
 def record_entry(beat: Beat, tz: ZoneInfo) -> RecordEntry:
     """One finished beat as the record lists it. The readers hand over
     finished beats only (`end` set), so a running one here is a bug."""
-    if beat.end is None or beat.id is None:
-        raise ValueError("the record lists finished, stored beats only")
+    if beat.end is None:
+        raise ValueError("the record lists finished beats only")
     return RecordEntry(
-        id=beat.id,
         day=local_date(beat.start, tz),
         start=normalize_tz(beat.start),
         end=normalize_tz(beat.end),
