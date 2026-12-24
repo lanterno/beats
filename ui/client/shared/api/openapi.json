@@ -1235,6 +1235,111 @@
         "title": "BalanceAdjustmentFields",
         "type": "object"
       },
+      "Beat": {
+        "description": "A time tracking entry (heartbeat) for a project.\n\nRepresents a work session with a start time and optional end time.\nWhen end is None, the timer is considered active.",
+        "properties": {
+          "day": {
+            "description": "The date this beat started on.",
+            "format": "date",
+            "readOnly": true,
+            "title": "Day",
+            "type": "string"
+          },
+          "duration": {
+            "description": "Calculate the duration of this beat.\n\nFor active beats, calculates time elapsed since start.\nFor completed beats, calculates time between start and end.",
+            "format": "duration",
+            "readOnly": true,
+            "title": "Duration",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "entered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered By"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "is_active": {
+            "description": "Check if this beat represents an active timer.",
+            "readOnly": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "is_active",
+          "duration",
+          "day"
+        ],
+        "title": "Beat",
+        "type": "object"
+      },
       "BillableOverrideRequest": {
         "description": "Request body for marking one entry billable or not.",
         "properties": {
@@ -9270,6 +9375,42 @@
           "timer_running"
         ],
         "title": "TimerStatusResponse",
+        "type": "object"
+      },
+      "TimerSwitchResponse": {
+        "description": "What a switch of the timer did: the session now running (null when the\nstart failed after the stop), the one it ended, if any, and whether\nanything changed at all.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Beat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Beat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "running",
+          "stopped",
+          "changed"
+        ],
+        "title": "TimerSwitchResponse",
         "type": "object"
       },
       "TimesheetAction": {
@@ -21026,6 +21167,62 @@
           }
         },
         "summary": "Get Project Summary",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/projects/{project_id}/switch": {
+      "post": {
+        "description": "Move the timer to a project: whatever runs is stopped and this one\nstarted at the same instant. With nothing running it starts; already on\nthis project, it changes nothing. `running` is null when only the stop\ncould be made, which the caller has to say.",
+        "operationId": "switch_project_timer_api_projects__project_id__switch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerSwitchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Switch Project Timer",
         "tags": [
           "Projects"
         ]

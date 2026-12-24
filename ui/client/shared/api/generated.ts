@@ -4369,6 +4369,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch Project Timer
+         * @description Move the timer to a project: whatever runs is stopped and this one
+         *     started at the same instant. With nothing running it starts; already on
+         *     this project, it changes nothing. `running` is null when only the stop
+         *     could be made, which the caller has to say.
+         */
+        post: operations["switch_project_timer_api_projects__project_id__switch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/timesheet.csv": {
         parameters: {
             query?: never;
@@ -5324,6 +5347,54 @@ export interface components {
             kind: components["schemas"]["AdjustmentKind"];
             /** Note */
             note?: string | null;
+        };
+        /**
+         * Beat
+         * @description A time tracking entry (heartbeat) for a project.
+         *
+         *     Represents a work session with a start time and optional end time.
+         *     When end is None, the timer is considered active.
+         */
+        Beat: {
+            /**
+             * Day
+             * Format: date
+             * @description The date this beat started on.
+             */
+            readonly day: string;
+            /**
+             * Duration
+             * Format: duration
+             * @description Calculate the duration of this beat.
+             *
+             *     For active beats, calculates time elapsed since start.
+             *     For completed beats, calculates time between start and end.
+             */
+            readonly duration: string;
+            /** End */
+            end?: string | null;
+            /** Entered By */
+            entered_by?: string | null;
+            /** Id */
+            id?: string | null;
+            /**
+             * Is Active
+             * @description Check if this beat represents an active timer.
+             */
+            readonly is_active: boolean;
+            /** Note */
+            note?: string | null;
+            /** Organisation Id */
+            organisation_id?: string | null;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start?: string;
+            /** Tags */
+            tags?: string[];
         };
         /**
          * BillableOverrideRequest
@@ -8610,6 +8681,18 @@ export interface components {
             project_id?: string | null;
             /** Timer Running */
             timer_running: boolean;
+        };
+        /**
+         * TimerSwitchResponse
+         * @description What a switch of the timer did: the session now running (null when the
+         *     start failed after the stop), the one it ended, if any, and whether
+         *     anything changed at all.
+         */
+        TimerSwitchResponse: {
+            /** Changed */
+            changed: boolean;
+            running: components["schemas"]["Beat"] | null;
+            stopped: components["schemas"]["Beat"] | null;
         };
         /**
          * TimesheetAction
@@ -16545,6 +16628,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_project_timer_api_projects__project_id__switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordTimeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimerSwitchResponse"];
                 };
             };
             /** @description Not found */
