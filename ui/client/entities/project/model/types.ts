@@ -294,7 +294,7 @@ export interface Project {
 	githubRepo?: string;
 	/** Activity category — fuels the daemon's flow_score category_fit matcher. */
 	category?: string;
-	/** Absolute local repo paths the daemon auto-starts a timer for. */
+	/** Absolute paths of local folders the daemon offers a timer in; it starts none itself. */
 	autostartRepos: string[];
 	kind: ProjectKind;
 	/** Only on a day job; a day job may still lack one ("leave first, contract later"). */

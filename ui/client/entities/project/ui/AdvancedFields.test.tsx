@@ -62,7 +62,7 @@ describe("AdvancedFields", () => {
 		const onChange = vi.fn();
 		const { rerender } = render(<AdvancedFields values={EMPTY} onChange={onChange} />);
 
-		await userEvent.click(screen.getByRole("button", { name: /Add a path/ }));
+		await userEvent.click(screen.getByRole("button", { name: /Add a folder/ }));
 		expect(onChange).toHaveBeenCalledWith({
 			...EMPTY,
 			autostartRepos: [""],
@@ -70,12 +70,12 @@ describe("AdvancedFields", () => {
 
 		// Simulate the parent applying the new value, then type into the row.
 		rerender(<AdvancedFields values={{ ...EMPTY, autostartRepos: [""] }} onChange={onChange} />);
-		const input = screen.getByLabelText("Autostart path 1");
+		const input = screen.getByLabelText("Folder 1");
 		await userEvent.type(input, "/Users/me/code/beats");
 
 		// Removing the row clears it back to [].
 		onChange.mockClear();
-		await userEvent.click(screen.getByRole("button", { name: /Remove autostart path 1/ }));
+		await userEvent.click(screen.getByRole("button", { name: /Remove folder 1/ }));
 		expect(onChange).toHaveBeenCalledWith({
 			...EMPTY,
 			autostartRepos: [],
@@ -96,12 +96,12 @@ describe("AdvancedFields", () => {
 		const { rerender } = render(<AdvancedFields values={initial} onChange={onChange} />);
 
 		// Focus the third row's input — that's the one we want to keep alive.
-		const thirdInput = screen.getByLabelText("Autostart path 3");
+		const thirdInput = screen.getByLabelText("Folder 3");
 		thirdInput.focus();
 		expect(document.activeElement).toBe(thirdInput);
 
 		// User clicks Remove on row #1.
-		await userEvent.click(screen.getByRole("button", { name: /Remove autostart path 1/ }));
+		await userEvent.click(screen.getByRole("button", { name: /Remove folder 1/ }));
 		expect(onChange).toHaveBeenLastCalledWith({
 			...EMPTY,
 			autostartRepos: ["/b", "/c"],

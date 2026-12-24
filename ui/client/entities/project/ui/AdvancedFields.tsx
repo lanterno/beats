@@ -9,6 +9,7 @@
 
 import { GitBranch, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { APP_NAME } from "@/shared/config";
 
 export interface AdvancedFieldsValues {
 	category: string;
@@ -204,17 +205,23 @@ export function AdvancedFields({
 
 			<div>
 				<span id="project-form-autostart-label" className={labelCls}>
-					Autostart paths
+					Folders on your computer
 				</span>
-				<p className="text-[11px] text-muted-foreground/60 mb-2">
-					Local repo paths the daemon auto-starts a timer for.
+				<p id="project-form-autostart-hint" className="text-[11px] text-muted-foreground/60 mb-2">
+					After eight focused minutes in one of them in VS Code, with the {APP_NAME} extension and
+					no timer running, the daemon can offer you one for this project. Only on Mac and Windows
+					for now. It never starts a timer by itself.
 				</p>
 				{/* biome-ignore lint/a11y/useSemanticElements: <fieldset> is the rule's suggestion, but these group chart bars and filter chips rather than form controls, and fieldset's UA min-inline-size breaks the flex row. role="group" with an accessible name is the correct ARIA here. */}
 				<div
 					className="space-y-1.5"
 					role="group"
 					aria-labelledby="project-form-autostart-label"
-					aria-describedby={errors.autostartRepos ? "project-form-autostart-error" : undefined}
+					aria-describedby={
+						errors.autostartRepos
+							? "project-form-autostart-hint project-form-autostart-error"
+							: "project-form-autostart-hint"
+					}
 				>
 					{values.autostartRepos.map((repo, i) => (
 						<div key={autostartIds[i] ?? `tail-${i}`} className="flex items-center gap-2">
@@ -222,13 +229,13 @@ export function AdvancedFields({
 								value={repo}
 								onChange={(e) => setRepo(i, e.target.value)}
 								placeholder="/Users/me/code/beats"
-								aria-label={`Autostart path ${i + 1}`}
+								aria-label={`Folder ${i + 1}`}
 								className={`${inputCls} font-mono text-sm`}
 							/>
 							<button
 								type="button"
 								onClick={() => removeRepo(i)}
-								aria-label={`Remove autostart path ${i + 1}`}
+								aria-label={`Remove folder ${i + 1}`}
 								className="p-2 rounded-full text-muted-foreground/60 hover:text-destructive-ink hover:bg-secondary transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent/40"
 							>
 								<Trash2 className="w-4 h-4" />
@@ -241,7 +248,7 @@ export function AdvancedFields({
 						className="inline-flex items-center gap-1.5 text-xs text-accent-ink hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent/40 rounded-full"
 					>
 						<Plus className="w-3.5 h-3.5" />
-						{values.autostartRepos.length === 0 ? "Add a path" : "Add another"}
+						{values.autostartRepos.length === 0 ? "Add a folder" : "Add another"}
 					</button>
 				</div>
 				{errors.autostartRepos && (

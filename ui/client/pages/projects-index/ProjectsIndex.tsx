@@ -754,7 +754,7 @@ function IntegrationIcons({ project }: { project: Project }) {
 			{hasAutostart && (
 				<Zap
 					className="w-3.5 h-3.5 text-muted-foreground"
-					aria-label={`Autostart: ${project.autostartRepos.length} path(s)`}
+					aria-label={`Folders on your computer: ${project.autostartRepos.length}`}
 				/>
 			)}
 		</div>
