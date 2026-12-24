@@ -85,6 +85,7 @@ const EN = {
 	phone: "I want it on my phone",
 	thanks: "Thank you. It counts as one.",
 	counted: "A press on one of these three adds one to a count. Nothing about you is kept.",
+	how: "How the balance is counted",
 	privacy: "Privacy",
 };
 
@@ -172,6 +173,7 @@ const DE: Words = {
 	phone: "Ich will es auf dem Handy",
 	thanks: "Danke. Das zählt als eine Stimme.",
 	counted: "Ein Klick auf eines der drei zählt eins dazu. Über dich wird nichts gespeichert.",
+	how: "So wird der Saldo gezählt (Englisch)",
 	privacy: "Datenschutz (Englisch)",
 };
 

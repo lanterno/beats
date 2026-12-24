@@ -70,6 +70,7 @@ small {
 nav,
 footer {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 1.25rem;
 	justify-content: space-between;
 }

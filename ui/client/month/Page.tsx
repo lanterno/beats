@@ -84,6 +84,7 @@ export function Page({ language }: { language: Language }) {
 			<Backup sheet={sheet} today={today} language={language} onRead={keep} />
 			<Links language={language} />
 			<footer className="screen soft">
+				<a href="/overtime-balance.html">{words.how}</a>
 				<a href="/privacy.html#the-month-sheet">{words.privacy}</a>
 				<a href="/imprint.html">{language === "de" ? "Impressum" : "Imprint"}</a>
 			</footer>
