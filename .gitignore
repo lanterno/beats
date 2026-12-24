@@ -18,3 +18,6 @@
 
 # The self-hosted stack's settings and secrets (selfhost/setup.sh)
 /.env
+
+# Python
+__pycache__/
