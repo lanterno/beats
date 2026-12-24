@@ -668,6 +668,28 @@ class TestPlatformControlsAPI:
         assert made.status_code == 200, made.text
         assert calls == ["create"]
 
+    def test_the_months_ceiling_over_everybody_stops_an_account_with_no_limit(
+        self, client, auth_headers, mongo, monkeypatch
+    ):
+        from beats import settings as settings_module
+        from beats.coach import gateway
+
+        monkeypatch.setattr(settings_module.settings, "coach_monthly_budget_usd", 0.0)
+
+        def reached():
+            raise AssertionError("the model was called")
+
+        monkeypatch.setattr(gateway, "_get_client", reached)
+        spent = {"user_id": "somebody-else", "cost_usd": 25.0, "purpose": "ceiling"}
+        mongo.llm_usage.insert_one(spent | {"ts": datetime.now(UTC)})
+        self._control(mongo, "coach_usd_per_month", value=25)
+        refused = client.post(
+            "/api/coach/brief/generate", params={"tz": "UTC"}, headers=auth_headers
+        )
+        mongo.llm_usage.delete_many({"purpose": "ceiling"})
+        assert (refused.status_code, refused.json()["code"]) == (409, "COACH_MONTH_SPENT")
+        assert "25" not in refused.text, "no figure of the platform's"
+
     @staticmethod
     def _made(client, email: str) -> dict:
         """The passkey of a sign-up begun now, to be sent later."""

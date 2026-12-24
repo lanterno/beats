@@ -71,6 +71,7 @@ from beats.operator.reads import (
     QueueKind,
     QueueRow,
     SignupWave,
+    near_coach_ceiling,
     near_storage_limit,
     queue_due,
     signups_above_usual,
@@ -249,7 +250,8 @@ class MongoOperatorReads:
             if budget > 0 and spent >= COACH_CAP_ATTENTION_FRACTION * budget:
                 near_cap += 1
 
-        paused = sum(1 for c in await self._controls_in_force() if c.name in PAUSES)
+        controls = await self._controls_in_force()
+        paused = sum(1 for c in controls if c.name in PAUSES)
 
         overdue_before = (now - timedelta(days=ERASURE_REQUEST_ATTENTION_DAYS)).date()
         erasure_overdue = sum(
@@ -269,6 +271,7 @@ class MongoOperatorReads:
             accounts_near_coach_cap=near_cap,
             erasure_requests_overdue=erasure_overdue,
             database_near_storage_limit=int(await self._near_storage_limit()),
+            coach_near_ceiling=int(near_coach_ceiling(spend, controls)),
         )
 
     async def _controls_in_force(self):
@@ -417,8 +420,11 @@ class MongoOperatorReads:
             if budget > 0 and spent >= COACH_CAP_ATTENTION_FRACTION * budget:
                 row("account_near_coach_cap", uid, None)
 
+        controls = await self._controls_in_force()
+        if near_coach_ceiling(spend, controls):
+            row("coach_near_ceiling", "coach_usd_per_month", None)
         networks_slowed = []
-        for control in await self._controls_in_force():
+        for control in controls:
             if control.name not in PAUSES:
                 continue
             if control.network is not None:

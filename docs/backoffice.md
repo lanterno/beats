@@ -283,13 +283,13 @@ has neither). The audit is written under the operator the command carries.
 
 Shipped 2026-11-14 (stage 2 of the first version's roadmap). In an
 incident or a cost spike the operator can stop one kind of work for everyone,
-and set the three write limits, without a deploy — from *Access and
+and set the three write limits and the coach's monthly ceiling, without a deploy — from *Access and
 controls*, each through its own review and the runner like every mutation.
 
 - **One collection, `platform_controls`**, one document per control keyed on
   its name and `network`: four pauses (`coach`, `webhooks`, `imports`,
-  `signups`) and three limits (`writes_per_minute_beats`,
-  `writes_per_minute_signals`, `imports_per_hour`), each with `network`
+  `signups`) and four limits (`writes_per_minute_beats`,
+  `writes_per_minute_signals`, `imports_per_hour`, `coach_usd_per_month`), each with `network`
   null, for everyone; and beside the `signups` one, a document per network
   slowed on its own (see *Trust and safety* under § The pages), carrying the
   network's key and an `expires_at` equal to its `until`, which a TTL index
@@ -338,10 +338,19 @@ controls*, each through its own review and the runner like every mutation.
   sign-in, a link or an added passkey, nor the code somebody signs in with, since only
   the right one shows whether it is a sign-up. An account made so counts as both a start
   and a finish for its network once it is made, so a network's slow-down holds it as it
-  holds a passkey's. The three limits sit in `_ceiling`
+  holds a passkey's. The three write limits sit in `_ceiling`
   (`api/rate_limits.py`): the account's override, then the control, then the
   setting, which stays for self-hosted.
-- **Refusals are 409** with `COACH_PAUSED`, `IMPORTS_PAUSED` or
+- **One monthly ceiling for the coach over all accounts together**
+  (`coach_usd_per_month`, whole dollars), beside the one each account has. It is a
+  control and not a setting, so it is raised from a phone while deploys are frozen;
+  none set means none, as on a copy somebody runs. `enforce_budget` asks it before
+  the account's own limit, so it holds for an account without one, and sums the UTC
+  month at most once a bound: what is asked for meanwhile may go a little past. The
+  person reads 409 `COACH_MONTH_SPENT`, a sentence without figures. At 80% it is a
+  row on the queue (`coach_near_ceiling`), and Capacity draws it. The amount is in
+  no file.
+- **Refusals are 409** with `COACH_PAUSED`, `COACH_MONTH_SPENT`, `IMPORTS_PAUSED` or
   `SIGNUPS_PAUSED` and fixed text, never the operator's reason. Not 503,
   which would page the owner the moment they pause something on purpose; not
   403 or 429, which `api_rejections` counts. Every client already shows the
@@ -625,7 +634,8 @@ cannot keep.
   past it, or whose run died, needs somebody as a failed one does: the runner has
   stopped); approvals superseded and
   never reopened, due 30 days after; absence requests pending, due 14 days
-  after; accounts at 80% of their coach cap; and the database at 80% of its
+  after; accounts at 80% of their coach cap; the coach at 80% of the month's
+  ceiling over everybody (§ Controls); and the database at 80% of its
   storage limit (below, *Capacity and cost*), due now. The absence requests
   and the coach caps are one row
   per organisation, with a count and no member named, and are listed before

@@ -135,10 +135,13 @@ class UsageTracker:
 
     async def enforce_budget(self) -> None:
         """Refuses when the coach is paused for everyone (`CoachPaused`,
-        docs/backoffice.md § Controls) or this account's month is spent
-        (`BudgetExceeded`). Both are checked here because the gateway calls
+        docs/backoffice.md § Controls), when everybody's month together has
+        reached the operator's ceiling (`CoachMonthSpent`, which holds for an
+        account without a limit too) or when this account's month is spent
+        (`BudgetExceeded`). All are checked here because the gateway calls
         this before every model call, inside the chat stream too."""
         await platform_controls.refuse_if_coach_paused(Database.get_db())
+        await platform_controls.refuse_if_coach_month_spent(Database.get_db())
         limit = await self.budget_usd()
         if limit <= 0:
             return

@@ -19,8 +19,9 @@ to turn the product off:
 
 This module imports no settings and nothing under `beats.auth`, because the
 operator's composition root loads it too (through the commands) and must
-never load the API's secrets. The settings fallback for the three limits stays
-in `api/rate_limits.py`, which is the public API's alone.
+never load the API's secrets. The settings fallback for the three write limits
+stays in `api/rate_limits.py`, which is the public API's alone. The fourth limit,
+`coach_usd_per_month`, is what every account together may cost in a month.
 
 Refusals are 409 with a code of their own and fixed text — never the
 operator's `reason`, which is for the operator's page. Not 503, which would
@@ -37,13 +38,18 @@ from typing import Literal, get_args
 from pydantic import TypeAdapter
 from pymongo.asynchronous.database import AsyncDatabase
 
-from beats.brand import ASSISTANT_NAME
+from beats.brand import APP_NAME, ASSISTANT_NAME
 from beats.domain.exceptions import CoachRefusal, DomainException
 
 logger = logging.getLogger(__name__)
 
 PauseName = Literal["coach", "webhooks", "imports", "signups"]
-LimitName = Literal["writes_per_minute_beats", "writes_per_minute_signals", "imports_per_hour"]
+LimitName = Literal[
+    "writes_per_minute_beats",
+    "writes_per_minute_signals",
+    "imports_per_hour",
+    "coach_usd_per_month",
+]
 ControlName = Literal[
     "coach",
     "webhooks",
@@ -52,6 +58,7 @@ ControlName = Literal[
     "writes_per_minute_beats",
     "writes_per_minute_signals",
     "imports_per_hour",
+    "coach_usd_per_month",
 ]
 
 PAUSES: tuple[str, ...] = get_args(PauseName)
@@ -198,6 +205,9 @@ _expires_at = 0.0
 # brake on a wave, and a wave is not measured to the request.
 _signups_last_hour = 0
 _signups_counted_at = 0.0
+# What the assistant cost everybody this month, summed at most once a bound.
+_coach_month_usd = 0.0
+_coach_summed_at = 0.0
 
 
 def current() -> PlatformControls:
@@ -223,14 +233,17 @@ async def resolve(db: AsyncDatabase) -> PlatformControls:
 
 
 def clear() -> None:
-    """Forget what was read — the controls, and the last hour's sign-ups the
-    slow-down counted. Used by tests, and by nothing else: the operator
-    deployment is another process and cannot reach this."""
+    """Forget what was read — the controls, the last hour's sign-ups and the
+    month's cost. Used by tests, and by nothing else: the operator deployment
+    is another process and cannot reach this."""
     global _state, _expires_at, _signups_last_hour, _signups_counted_at
+    global _coach_month_usd, _coach_summed_at
     _state = OPEN
     _expires_at = 0.0
     _signups_last_hour = 0
     _signups_counted_at = 0.0
+    _coach_month_usd = 0.0
+    _coach_summed_at = 0.0
 
 
 # ── the refusals ─────────────────────────────────────────────────────
@@ -240,6 +253,18 @@ class CoachPaused(CoachRefusal):
     status_code = 409
     code = "COACH_PAUSED"
     message = f"{ASSISTANT_NAME} is paused for everyone at the moment. Try again later."
+
+
+class CoachMonthSpent(CoachRefusal):
+    """Everybody's month together, never this person's: no figure, and the
+    way back is the calendar's."""
+
+    status_code = 409
+    code = "COACH_MONTH_SPENT"
+    message = (
+        f"{ASSISTANT_NAME} has used up what {APP_NAME} spends on him this month. "
+        "He is back on the 1st."
+    )
 
 
 class ImportsPaused(DomainException):
@@ -260,6 +285,29 @@ class SignupsPaused(DomainException):
 async def refuse_if_coach_paused(db: AsyncDatabase) -> None:
     if (await resolve(db)).paused("coach", datetime.now(UTC)):
         raise CoachPaused()
+
+
+async def refuse_if_coach_month_spent(db: AsyncDatabase) -> None:
+    """The ceiling over all accounts together, where one is set: refused once
+    this UTC month has cost that much, summed at most once a bound, so what is
+    asked for inside it may go a little past."""
+    global _coach_month_usd, _coach_summed_at
+    ceiling = (await resolve(db)).limit("coach_usd_per_month")
+    if ceiling is None:
+        return
+    if _coach_summed_at + TTL_SECONDS <= time.monotonic():
+        start = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        cursor = await db.llm_usage.aggregate(
+            [
+                {"$match": {"ts": {"$gte": start}}},
+                {"$group": {"_id": None, "total": {"$sum": "$cost_usd"}}},
+            ]
+        )
+        rows = await cursor.to_list(1)
+        _coach_month_usd = float(rows[0]["total"]) if rows else 0.0
+        _coach_summed_at = time.monotonic()
+    if _coach_month_usd >= ceiling:
+        raise CoachMonthSpent()
 
 
 async def refuse_if_imports_paused(db: AsyncDatabase) -> None:

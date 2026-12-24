@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal, Protocol
 
 from beats.domain.ways_in import WayKind
+from beats.platform_controls import Control
 
 # The landing page's thresholds. They decide only what the operator is shown,
 # never what a user is allowed, so constants are enough; changing one is a
@@ -79,6 +80,9 @@ class AttentionCounts:
     # 1 when the database has reached `DATABASE_LIMIT_ATTENTION_FRACTION` of
     # its storage limit, else 0; always 0 when no limit is set.
     database_near_storage_limit: int
+    # 1 when everybody's coach spend this month has reached
+    # `COACH_CAP_ATTENTION_FRACTION` of the ceiling over all accounts, else 0.
+    coach_near_ceiling: int
 
 
 QueueKind = Literal[
@@ -89,6 +93,7 @@ QueueKind = Literal[
     "approvals_superseded",
     "absence_requests_pending",
     "account_near_coach_cap",
+    "coach_near_ceiling",
     "control_paused",
     "control_slowed",
     "control_slowed_network",
@@ -128,7 +133,7 @@ def queue_due(kind: QueueKind, since: datetime | None, now: datetime) -> datetim
     due when its window ends, the last moment it can still be cancelled
     (`since` is its `run_after`). Everything else needs somebody now: a
     failed job, an organisation nobody can manage, a coach cap in reach, a
-    database near its storage limit.
+    database near its storage limit, the month's coach ceiling close.
     A control is due when it ends (`since` is its `until`): until then it
     stands on purpose, and the row says so. A condition with no stored date
     is due `now`."""
@@ -141,6 +146,15 @@ def queue_due(kind: QueueKind, since: datetime | None, now: datetime) -> datetim
     if kind == "erasure_request_open":
         return since + timedelta(days=ERASURE_REQUEST_ATTENTION_DAYS)
     return since
+
+
+def near_coach_ceiling(spent_by_user: dict[str, float], controls: list[Control]) -> bool:
+    """Whether what the coach cost everybody this month is close to the
+    ceiling over all accounts. None set is no row."""
+    ceiling = next((c.value for c in controls if c.name == "coach_usd_per_month"), None)
+    if ceiling is None:
+        return False
+    return sum(spent_by_user.values()) >= COACH_CAP_ATTENTION_FRACTION * ceiling
 
 
 def near_storage_limit(counted_bytes: int | None, limit_bytes: int | None) -> bool:

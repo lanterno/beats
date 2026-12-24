@@ -242,6 +242,26 @@ class TestControlCommands:
         assert "e" * 32 not in str(rows), "the queue names no network"
         assert operator_client.get("/api/operator/attention").json()["controls_paused"] == 4
 
+    def test_the_months_coach_ceiling_is_a_row_from_eighty_percent(self, operator_client, mongo):
+        def listed() -> tuple[list[str], int]:
+            rows = operator_client.get("/api/operator/queue").json()
+            near = operator_client.get("/api/operator/attention").json()["coach_near_ceiling"]
+            return [r["kind"] for r in rows if r["kind"] == "coach_near_ceiling"], near
+
+        # Two accounts, neither of them near its own cap.
+        now = datetime.now(UTC)
+        mongo.llm_usage.insert_many(
+            {"user_id": who, "cost_usd": 4.0, "ts": now, "purpose": "ceiling"} for who in "ab"
+        )
+        try:
+            assert listed() == ([], 0), "none set is no row"
+            for value, near in ((11, ([], 0)), (10, (["coach_near_ceiling"], 1))):
+                args = {"name": "coach_usd_per_month", "value": value}
+                assert self._run(operator_client, "control.set", args).status_code == 200
+                assert listed() == near
+        finally:
+            mongo.llm_usage.delete_many({"purpose": "ceiling"})
+
     def test_access_lists_the_allowlist_and_nothing_else(self, operator_client):
         access = operator_client.get("/api/operator/access").json()
         assert {(a["email"], a["role"]) for a in access} == {
