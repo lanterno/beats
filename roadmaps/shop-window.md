@@ -35,7 +35,7 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
   Mac and phone apps.
 - Public pictures come from made-up accounts.
 - A daemon or an editor that belongs to another server must never start talking to lifepete.com, not by
-  being updated either: step 3 says how.
+  being updated either: [daemon/README.md](../daemon/README.md#configuration) says how.
 - Whatever is newly stored goes into PRIVACY.md and DATA.md before it ships: which app a device is, the
   tap's weekly counts, the presses on the links of step 9's month sheet.
 - No analytics beyond the signed-out pages PRIVACY.md names, and its sentence comes first. Cloudflare's
@@ -52,17 +52,9 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 ## Work
 
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
-on 2026-12-22.
+on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, on 2026-12-24. Its published advisory
+is still to name 0.10.0 as the fixed version.
 
-- [ ] **3. `beatsd` reaches lifepete.com: v0.10.0** (S, the owner's word for the release). Everything it takes
-  is on `main` since 2026-12-24: the daemon pairs with lifepete.com or a `--server`, refuses to send for a
-  pairing whose server it does not know, and each app says which one it is. What is left is the tag, as
-  GitHub's Latest: that place is held by an Android bundle nobody can install. The published advisory is edited
-  to name 0.10.0 as the fixed version; until then it names a commit on `main`. The clause on v0.9.1 in the
-  README, daemon/README.md and HomebrewFormula/README.md goes when the formula has moved. *Done when* the
-  downloaded archive answers a wrong code with the API's refusal and not "connection refused", in an empty
-  container that has public certificates (`alpine`; `ubuntu` has none, so every https address fails there), and
-  no command of a daemon paired with a local server before the update sends anything after it.
 - [ ] **4. Plainer words** (S, one commit per surface).
   - The price in one plain sentence (`HomePage.tsx:884` to `:891`), with
     [docs/pricing.md](../docs/pricing.md), [subscriptions.md](subscriptions.md) (*What exists*) and

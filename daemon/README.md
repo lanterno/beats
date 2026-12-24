@@ -28,8 +28,7 @@ go build -o beatsd ./cmd/beatsd
 ```
 
 A server of your own is named when you pair: `beatsd pair ABC123 --server
-https://beats.example.com`. Up to v0.9.1 it was named in a file first
-([Configuration](#configuration)).
+https://beats.example.com`.
 
 For background use, install with [Homebrew](../HomebrewFormula/README.md) —
 this repo is the tap — and run it as a service:

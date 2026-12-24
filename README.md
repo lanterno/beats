@@ -125,8 +125,7 @@ Flutter besides.
 
 ### The daemon
 
-[HomebrewFormula/README.md](HomebrewFormula/README.md) installs it. Up to v0.9.1 it has to be
-told its server in a file first: [daemon/README.md](daemon/README.md#configuration) has the lines.
+[HomebrewFormula/README.md](HomebrewFormula/README.md) installs it.
 
 ```bash
 beatsd pair <code>            # pair it with your account at lifepete.com
