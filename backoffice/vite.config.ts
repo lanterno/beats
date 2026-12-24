@@ -35,6 +35,9 @@ export default defineConfig(() => ({
 		// (docs/backoffice.md § Deployment). Gitignored there.
 		outDir: "../api/src/beats/operator/static",
 		emptyOutDir: true,
+		// Every file by its address: the content policy (operator/headers.py) refuses a
+		// typeface written into the stylesheet, which Vite does to the smallest.
+		assetsInlineLimit: 0,
 	},
 	resolve: {
 		alias: {

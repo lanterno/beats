@@ -5,37 +5,6 @@ import axe from "axe-core";
 import type { AccountMatch, CommandPreview } from "@/shared/api/schema";
 import { AWAY, type Day, NOW } from "./days";
 
-/** The page's two typefaces, which it asks Google for, by the name they have in
- * `@fontsource`: a page is as wide as its text, and that depends on the face. */
-const FACES: Record<string, { files: string; weights: number[] }> = {
-	"M PLUS Rounded 1c": { files: "m-plus-rounded-1c", weights: [400, 500, 700, 800] },
-	"Zen Maru Gothic": { files: "zen-maru-gothic", weights: [400, 500, 700] },
-};
-const STYLESHEET = Object.entries(FACES)
-	.flatMap(([family, { files, weights }]) =>
-		weights.map(
-			(weight) =>
-				`@font-face { font-family: "${family}"; font-weight: ${weight}; src: url(https://fonts.gstatic.com/${files}-latin-${weight}-normal.woff2) format("woff2"); }`,
-		),
-	)
-	.join("\n");
-
-/** Answers what a page asks another host for, from files: nothing leaves this
- * machine, and any host but Google's two fails, as its content policy has it. */
-function elsewhere(route: Route) {
-	const url = new URL(route.request().url());
-	const file = url.pathname.slice(1);
-	if (url.host === "fonts.googleapis.com")
-		return route.fulfill({ contentType: "text/css", body: STYLESHEET });
-	if (url.host === "fonts.gstatic.com")
-		return route.fulfill({
-			path: `node_modules/@fontsource/${file.split("-latin-")[0]}/files/${file}`,
-			contentType: "font/woff2",
-			headers: { "access-control-allow-origin": "*" },
-		});
-	return route.abort();
-}
-
 const json = (route: Route, status: number, body: unknown) =>
 	route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -101,7 +70,8 @@ export async function open(
 		if (message.text().startsWith("Failed to load resource") && refused.has(about)) return;
 		problems.push(`${message.text()} (${about})`);
 	});
-	await page.route(/^https:/, elsewhere);
+	// Nothing leaves this machine, and a page asks no other host, as its content policy has it.
+	await page.route(/^https:/, (route) => route.abort());
 	await page.route("**/api/operator/**", (route) => {
 		const url = new URL(route.request().url());
 		const answered = answer(day, matches, url);
