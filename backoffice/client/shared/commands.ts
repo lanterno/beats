@@ -640,6 +640,15 @@ export const RETENTION_COMMANDS: CommandSpec[] = [
 				now: `${count(before.would_touch_organisations)} with rows past their period`,
 				after: before.would_touch_organisations === 0 ? "Nothing to purge" : "Purged when it runs",
 			},
+			...(Number(before.left_alone) > 0
+				? [
+						{
+							what: "In a country whose period isn't written down",
+							now: count(before.left_alone),
+							after: "Left alone",
+						},
+					]
+				: []),
 			{
 				what:
 					typeof before.cutoff === "string"
