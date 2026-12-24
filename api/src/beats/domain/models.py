@@ -664,6 +664,9 @@ class SSOFlow(BaseModel):
     expires_at: datetime = Field(default_factory=lambda: datetime.now(UTC) + timedelta(minutes=10))
 
 
+DeviceApp = Literal["beatsd", "companion", "browser_extension", "wall_clock"]
+
+
 class DeviceRegistration(BaseModel):
     """A registered daemon device paired to a user account.
 
@@ -677,6 +680,9 @@ class DeviceRegistration(BaseModel):
     user_id: str
     device_id: str
     device_name: str | None = None
+    app: DeviceApp | None = None
+    """Which app it is, as it said when it paired. None from before 2026-12-24,
+    when none said so, and from one this version does not know."""
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     last_seen: datetime | None = None
     revoked: bool = False

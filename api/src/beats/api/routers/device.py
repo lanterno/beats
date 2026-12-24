@@ -5,9 +5,10 @@ import hashlib
 import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from typing import Annotated, get_args
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator
 
 from beats.api.dependencies import (
     BeatServiceDep,
@@ -22,7 +23,7 @@ from beats.api.notices import NoticesDep
 from beats.api.rate_limits import session_key
 from beats.api.routers.auth import UserRepoDep, get_session_manager, limiter, refuse_suspended
 from beats.auth import device_access
-from beats.domain.models import DeviceRegistration, PairingCode, User
+from beats.domain.models import DeviceApp, DeviceRegistration, PairingCode, User
 
 router = APIRouter(prefix="/api/device", tags=["device"])
 
@@ -211,9 +212,15 @@ class PairCodeResponse(BaseModel):
     expires_in_seconds: int = 300
 
 
+def _known_app(app: object) -> object:
+    """None for an app this version does not know, so that a newer one can still pair."""
+    return app if app in get_args(DeviceApp) else None
+
+
 class PairExchangeRequest(BaseModel):
     code: str
     device_name: str | None = None
+    app: Annotated[DeviceApp | None, BeforeValidator(_known_app)] = None
 
 
 class PairExchangeResponse(BaseModel):
@@ -225,6 +232,7 @@ class DeviceRegistrationResponse(BaseModel):
     id: str
     device_id: str
     device_name: str | None
+    app: DeviceApp | None
     created_at: datetime
     last_seen: datetime | None
 
@@ -298,6 +306,7 @@ async def exchange_pair_code(
         user_id=pairing_code.user_id,
         device_id=device_id,
         device_name=body.device_name,
+        app=body.app,
     )
     await device_repo.create(registration)
 
@@ -322,6 +331,7 @@ async def list_registrations(
             id=r.id or "",
             device_id=r.device_id,
             device_name=r.device_name,
+            app=r.app,
             created_at=r.created_at,
             last_seen=r.last_seen,
         )

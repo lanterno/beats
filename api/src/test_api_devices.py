@@ -9,6 +9,7 @@ import hashlib
 import os
 from datetime import UTC, date, datetime, timedelta
 
+import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 
@@ -47,6 +48,19 @@ class TestDevicePairingAPI:
         data = resp.json()
         assert "device_token" in data
         assert "device_id" in data
+
+    @pytest.mark.parametrize(
+        ("said", "kept"),
+        [("beatsd", "beatsd"), ("toaster", None), ({"a": 1}, None), (None, None)],
+    )
+    def test_a_device_is_listed_with_its_app(self, client, auth_headers, said, kept):
+        """An app this version does not know pairs all the same: it may be newer."""
+        code = client.post("/api/device/pair/code", headers=auth_headers).json()["code"]
+        paired = client.post("/api/device/pair/exchange", json={"code": code, "app": said})
+        assert paired.status_code == 200
+        listed = client.get("/api/device/registrations", headers=auth_headers).json()
+        apps = {d["device_id"]: d["app"] for d in listed}
+        assert apps[paired.json()["device_id"]] == kept
 
     def test_exchange_code_invalid(self, client):
         """Exchange with bad code returns 404."""

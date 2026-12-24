@@ -280,7 +280,8 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
 ### Devices
 
 - **Paired devices** (`device_registrations`): device id, the name given at
-  pairing, created-at, whether it is revoked, and when it last authenticated
+  pairing, which app it is (the daemon, the companion, the browser extension or the
+  wall clock, as it says when it pairs), created-at, whether it is revoked, and when it last authenticated
   (`last_seen`, written at most once a day)
 - **Wall clock**: a paired device like any other. Its last heartbeat (battery, signal, how
   long it has been on) is in the API's memory alone and gone with a restart; its favorites
