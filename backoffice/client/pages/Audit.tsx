@@ -112,7 +112,7 @@ export function Audit() {
 						className="max-w-[26rem]"
 						value={needle}
 						onChange={(e) => setNeedle(e.target.value)}
-						placeholder="u_… or account.suspend"
+						placeholder="An account's id, or account.suspend"
 					/>
 				</div>
 				<Table

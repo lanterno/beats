@@ -157,23 +157,32 @@ const DATE = new Intl.DateTimeFormat("en-GB", {
 });
 
 /**
- * When the database reaches its storage limit: already past it, on a day
- * at the pace of what the limit counts (the documents uncompressed with
+ * When the database reaches its storage limit: already past it, in how
+ * many days at the pace of what the limit counts (the documents uncompressed with
  * their indexes, never the size on disk, which reads lower), or null — no
  * limit set, a database that would not say, or a pace that is not growing.
  */
 export function limitReach(
 	report: Limited,
-	now: Date,
-): { kind: "past" } | { kind: "on"; day: string } | null {
+): { kind: "past" } | { kind: "in"; days: number } | null {
 	const limit = report.storage_limit_bytes;
 	const counted = report.counted_bytes;
 	if (!limit || counted === null || counted === undefined) return null;
 	if (counted >= limit) return { kind: "past" };
 	const pace = report.growth?.counted_bytes_a_month ?? 0;
 	if (pace <= 0) return null;
-	const days = ((limit - counted) / pace) * 30;
-	return { kind: "on", day: new Date(now.getTime() + days * DAY_MS).toISOString().slice(0, 10) };
+	return { kind: "in", days: ((limit - counted) / pace) * 30 };
+}
+
+const YEARS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/** "around 10 September 2027", and from two years off "in about five years":
+ * a pace measured over weeks does not know the day that far ahead. */
+export function reachWords(days: number, now: Date): string {
+	if (days < 730) return `around ${DATE.format(new Date(now.getTime() + days * DAY_MS))}`;
+	const years = Math.round(days / 365.25);
+	if (years > 100) return "in more than 100 years";
+	return `in about ${YEARS[years - 2] ?? years} years`;
 }
 
 /**
@@ -205,14 +214,11 @@ export function sizeHeadline(
 	const collections = [...report.collections].sort((a, b) => b.storage_bytes - a.storage_bytes);
 	const stored = collections.reduce((sum, c) => sum + c.storage_bytes, 0);
 	const growth = report.growth;
-	const reach = limitReach(
-		{
-			counted_bytes: report.counted_bytes,
-			storage_limit_bytes: report.storage_limit_bytes,
-			growth,
-		},
-		now,
-	);
+	const reach = limitReach({
+		counted_bytes: report.counted_bytes,
+		storage_limit_bytes: report.storage_limit_bytes,
+		growth,
+	});
 	const limit = formatBytes(report.storage_limit_bytes ?? 0);
 	const past = `The database is past its ${limit} storage limit.`;
 	if (!growth) {
@@ -239,13 +245,13 @@ export function sizeHeadline(
 	const title =
 		reach?.kind === "past"
 			? past
-			: reach?.kind === "on"
-				? `${paced.slice(0, -1)}, and reaches its ${limit} storage limit around ${DATE.format(new Date(`${reach.day}T00:00:00Z`))}.`
+			: reach?.kind === "in"
+				? `${paced.slice(0, -1)}, and reaches its ${limit} storage limit ${reachWords(reach.days, now)}.`
 				: paced;
 	// The date is read off what the limit counts, which grows at a pace of
 	// its own: say so, or the title's two figures would not add up.
 	const counts =
-		reach?.kind === "on"
+		reach?.kind === "in"
 			? ` The limit counts the documents uncompressed with their indexes, ${formatBytes(report.counted_bytes ?? 0)} now and growing about ${formatBytes(growth.counted_bytes_a_month)} a month.`
 			: "";
 	const fastest = collections

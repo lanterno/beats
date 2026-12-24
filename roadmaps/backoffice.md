@@ -392,18 +392,6 @@ sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a
 | A record of each lookup, and the audit's *who* | A second person on the allowlist, with PRIVACY.md first |
 | A deploy of its own | More than five pushes a week that touch only the back office, for a month, or the first one whose failure holds up an API fix. 14 of the 99 builds since 2026-11-08 were such pushes, none failed |
 
-### Small faults to take along
-
-- Privacy and compliance opens with the purge; the erasure requests, which have a legal month, come
-  first, as the mock has them (`pages/Compliance.tsx`).
-- `pages/Audit.tsx:115` shows `u_…` as the example id; real ids are 24 hex characters.
-- Limits saved with every box empty (`account.set_limits`) set none, and the account's page then says
-  "Limits overridden: Yes". Refused, or taken for clearing them.
-- An unknown path draws an empty page. This matters once addresses move.
-- A coach budget of 0 for one account removes its limit instead of stopping Pete
-  (`coach/usage.py`, `enforce_budget`); the form does not say so.
-- Capacity names a day years ahead to the day ("28 January 2032"); "in about five years" is enough.
-
 ## Left out
 
 - **Incident pages, snoozing, a list of restrictions.** Still for a second reader who does not

@@ -8,8 +8,8 @@
  * feature: an operator reading it should be able to tell, before opening
  * any other page, which questions this surface will refuse to answer.
  *
- * The erasure request log lives here too: a mail gets a date the day it
- * arrives, so the legal month is visible before anything is queued. What the
+ * The erasure request log comes first, since it alone has a legal month: a
+ * mail gets a date the day it arrives, before anything is queued. What the
  * mock shows and this does not: backup and restore-drill dates, and a
  * documents checklist. No route answers them, and a date with no source is
  * worse here than on any other page.
@@ -123,6 +123,12 @@ export function Compliance() {
 			lead="What was promised about other people's data, and the one act that keeps it."
 		>
 			<Panel
+				title="Erasure requests"
+				note="They arrive by email at the address in PRIVACY.md. The clock runs from the mail: a request with nothing queued after 14 days is on the queue. A reference and an id, never an address."
+			>
+				<ErasureRequests />
+			</Panel>
+			<Panel
 				danger
 				title="Retention purge, platform-wide"
 				note="Never scheduled, by decision: PRIVACY.md and the DPA promise an operator runs it."
@@ -166,12 +172,6 @@ export function Compliance() {
 						</tbody>
 					</table>
 				</Scroller>
-			</Panel>
-			<Panel
-				title="Erasure requests"
-				note="They arrive by email at the address in PRIVACY.md. The clock runs from the mail: a request with nothing queued after 14 days is on the queue. A reference and an id, never an address."
-			>
-				<ErasureRequests />
 			</Panel>
 			<Pair>
 				<Panel title="Reading a document in the database">

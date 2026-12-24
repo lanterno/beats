@@ -42,6 +42,7 @@ const PAGES: Record<string, string[]> = {
 	"/runbooks": ["/runbooks"],
 	"/runbooks/:id": ["/runbooks/api-5xx"],
 	"/access": ["/access"],
+	"*": ["/no-such-page"],
 };
 
 test("every route of the app is opened here", () => {

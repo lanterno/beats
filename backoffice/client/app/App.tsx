@@ -23,6 +23,7 @@ import { Capacity } from "@/pages/Capacity";
 import { Compliance } from "@/pages/Compliance";
 import { Hours } from "@/pages/Hours";
 import { Jobs } from "@/pages/Jobs";
+import { NotFound } from "@/pages/NotFound";
 import { Organisation, Organisations } from "@/pages/Organisations";
 import { People } from "@/pages/People";
 import { Queue } from "@/pages/Queue";
@@ -274,6 +275,7 @@ function Shell() {
 						<Route path="/runbooks" element={<Runbooks />} />
 						<Route path="/access" element={<Access />} />
 						<Route path="/runbooks/:id" element={<RunbookPage />} />
+						<Route path="*" element={<NotFound />} />
 					</Routes>
 				</div>
 			</main>

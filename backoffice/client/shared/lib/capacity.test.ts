@@ -11,6 +11,7 @@ import {
 	limitReach,
 	MODEL_FAMILIES,
 	moved,
+	reachWords,
 	sizeChart,
 	sizeHeadline,
 	sparkPoints,
@@ -262,26 +263,23 @@ describe("limitReach", () => {
 	it("projects the limit at the pace of what it counts, not the size on disk", () => {
 		// 100 MB left at 10 MB a month uncompressed is 300 days; on disk the
 		// database grows 1 MB a month, which would say 2052.
-		const reach = limitReach(
-			{
-				counted_bytes: 412 * MB,
-				storage_limit_bytes: LIMIT,
-				growth: growth("2026-10-15", "2026-11-14", MB, MB, 10 * MB),
-			},
-			NOON_14TH,
-		);
-		expect(reach).toEqual({ kind: "on", day: "2027-09-10" });
+		const reach = limitReach({
+			counted_bytes: 412 * MB,
+			storage_limit_bytes: LIMIT,
+			growth: growth("2026-10-15", "2026-11-14", MB, MB, 10 * MB),
+		});
+		expect(reach).toEqual({ kind: "in", days: 300 });
 	});
 
 	it("says a database at or past its limit is past it, whatever the pace", () => {
-		expect(
-			limitReach({ counted_bytes: LIMIT, storage_limit_bytes: LIMIT, growth: null }, NOON_14TH),
-		).toEqual({ kind: "past" });
+		expect(limitReach({ counted_bytes: LIMIT, storage_limit_bytes: LIMIT, growth: null })).toEqual({
+			kind: "past",
+		});
 	});
 
 	it("projects nothing without a limit, a figure, or a growing pace", () => {
 		const growing = growth("2026-10-15", "2026-11-14", MB, MB);
-		const at = (report: Parameters<typeof limitReach>[0]) => limitReach(report, NOON_14TH);
+		const at = (report: Parameters<typeof limitReach>[0]) => limitReach(report);
 		expect(at({ counted_bytes: MB, storage_limit_bytes: null, growth: growing })).toBeNull();
 		expect(at({ counted_bytes: null, storage_limit_bytes: LIMIT, growth: growing })).toBeNull();
 		expect(at({ counted_bytes: MB, storage_limit_bytes: LIMIT, growth: null })).toBeNull();
@@ -292,6 +290,20 @@ describe("limitReach", () => {
 				growth: growth("2026-10-15", "2026-11-14", MB, MB, -MB),
 			}),
 		).toBeNull();
+	});
+});
+
+describe("reachWords", () => {
+	it("names the day only while it is near", () => {
+		expect(reachWords(300, NOON_14TH)).toBe("around 10 September 2027");
+		expect(reachWords(730, NOON_14TH)).toBe("in about two years");
+		expect(reachWords(1900, NOON_14TH)).toBe("in about five years");
+		expect(reachWords(4400, NOON_14TH)).toBe("in about 12 years");
+	});
+
+	// A few bytes a month reach the limit past the last day a Date can hold.
+	it("says a pace that hardly moves without a date", () => {
+		expect(reachWords(1.5e10, NOON_14TH)).toBe("in more than 100 years");
 	});
 });
 

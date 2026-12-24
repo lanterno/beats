@@ -274,6 +274,19 @@ const limitRow = (
 	};
 };
 
+/** The coach's budget, where 0 is no limit rather than none left. */
+const coachRow = (before: Record<string, unknown>, args: Record<string, unknown>): Change => {
+	const key = "coach_monthly_budget_usd";
+	const row = limitRow("Coach budget", before, args, key, "a month");
+	const zero = (value: unknown) =>
+		value !== undefined && value !== null && String(value).trim() !== "" && Number(value) === 0;
+	return {
+		...row,
+		now: zero(before[key]) ? "No limit" : row.now,
+		after: zero(args[key]) ? "No limit" : row.after,
+	};
+};
+
 /**
  * The account acts. Keyed by the command's own name, so a page can offer a
  * subset without restating any of this.
@@ -285,12 +298,17 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 		title: "Set limits on writes or webhooks",
 		action: "Save these limits",
 		about:
-			"Replaces this account's limits with what you type. An empty box means the platform's default, and the whole set is written at once.",
+			"Replaces this account's limits with what you type. An empty box means the platform's default, and the whole set is written at once. With nothing set, the account goes back to every default.",
 		notices:
 			"They do, once a write is refused: the API answers 429 and the app retries. Nothing tells them a limit was set.",
 		undo: "Yes. Clear limits puts every one of them back to the default.",
 		fields: [
-			{ key: "coach_monthly_budget_usd", label: "Coach $ a month", kind: "number" },
+			{
+				key: "coach_monthly_budget_usd",
+				label: "Coach $ a month",
+				kind: "number",
+				hint: "0 is no limit, not a stop. To all but stop the coach for this account, type 0.01.",
+			},
 			{ key: "writes_per_minute_beats", label: "Beat writes a minute", kind: "number" },
 			{ key: "writes_per_minute_signals", label: "Signal writes a minute", kind: "number" },
 			{ key: "imports_per_hour", label: "Imports an hour", kind: "number" },
@@ -302,7 +320,7 @@ export const ACCOUNT_COMMANDS: CommandSpec[] = [
 			},
 		],
 		changes: (before, args) => [
-			limitRow("Coach budget", before, args, "coach_monthly_budget_usd", "a month"),
+			coachRow(before, args),
 			limitRow("Beat writes", before, args, "writes_per_minute_beats", "a minute"),
 			limitRow("Signal writes", before, args, "writes_per_minute_signals", "a minute"),
 			limitRow("Imports", before, args, "imports_per_hour", "an hour"),

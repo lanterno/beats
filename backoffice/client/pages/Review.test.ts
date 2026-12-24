@@ -114,6 +114,17 @@ describe("what will change", () => {
 		expect(cleared?.after).toBe(coach({ overridden: false }, "")?.now);
 	});
 
+	// `enforce_budget` reads 0 as no limit, so "0 a month" would promise a stop.
+	it("says that a coach budget of 0 is no limit", () => {
+		const [row] =
+			limits()?.changes(
+				{ overridden: true, coach_monthly_budget_usd: 5 },
+				{ coach_monthly_budget_usd: "0" },
+				"u",
+			) ?? [];
+		expect(row).toMatchObject({ now: "5 a month", after: "No limit" });
+	});
+
 	it("shows a cap being set where there was none", () => {
 		const row = limits()
 			?.changes({ overridden: false }, { coach_monthly_budget_usd: "25" }, "u")
