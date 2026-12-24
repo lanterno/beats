@@ -137,6 +137,31 @@ def organisation_zone(organisation: Organisation) -> ZoneInfo:
         return ZoneInfo("UTC")
 
 
+async def balance_withheld(
+    records: OrganisationRecords,
+    organisation_id: str,
+    assignment: OrgAssignment,
+    expired_before: date,
+) -> bool:
+    """Whether the organisation is not shown this member's balance.
+
+    A balance sums every hour since the contract began. On a connected
+    project with hours before the day the member chose to share from, that
+    sum would carry what rule 4 keeps back — so it is withheld, and shown
+    only when every entry and absence on the project is the organisation's,
+    where it equals the member's own figure. Rows the retention purge
+    unstamped are not withheld: they were shared once and have only expired
+    (#409)."""
+    return assignment.balance_withheld or await records.has_unshared(
+        organisation_id,
+        assignment.project_id,
+        assignment.user_id,
+        private_before=assignment.private_before,
+        private_before_day=assignment.private_before_day,
+        expired_before=expired_before,
+    )
+
+
 async def _member_running(
     records: OrganisationRecords,
     organisation_id: str,
@@ -150,22 +175,8 @@ async def _member_running(
     a day and the balance at its close are both read from. None where there
     is no balance to show."""
     contract = assignment.contract
-    if contract is None or assignment.project_id is None or assignment.balance_withheld:
-        return None
-    # A balance sums every hour since the contract began. On a connected
-    # project with hours before the day the member chose to share from,
-    # that sum would carry what rule 4 keeps back — so it is withheld,
-    # and shown only when every entry and absence on the project is the
-    # organisation's, where it equals the member's own figure. Rows the
-    # retention purge unstamped are not withheld: they were shared once
-    # and have only expired (#409).
-    if await records.has_unshared(
-        organisation_id,
-        assignment.project_id,
-        assignment.user_id,
-        private_before=assignment.private_before,
-        private_before_day=assignment.private_before_day,
-        expired_before=expired_before,
+    if contract is None or await balance_withheld(
+        records, organisation_id, assignment, expired_before
     ):
         return None
     start = contract.starts_on

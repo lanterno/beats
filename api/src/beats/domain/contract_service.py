@@ -56,9 +56,11 @@ from beats.domain.models import (
     VacationStanding,
     VacationYear,
 )
+from beats.domain.month_sheet import MonthSheet, day_clocks
 from beats.domain.ports import (
     AbsenceStore,
     AdjustmentStore,
+    OrganisationBeatReader,
     PeriodLocks,
     ProjectBeatReader,
     ProjectReader,
@@ -76,6 +78,7 @@ from beats.domain.timesheet import (
     assemble_timesheet,
     timesheet_range,
 )
+from beats.domain.utils import local_date
 from beats.domain.vacation import vacation_days, vacation_year
 
 logger = logging.getLogger(__name__)
@@ -216,6 +219,43 @@ class ContractService:
         (NOT_A_DAY_JOB), without a contract (NO_CONTRACT), or for a month
         with no finished day inside the contract (OUTSIDE_CONTRACT).
         """
+        return (await self._sheet(project_id, month, tz))[1]
+
+    async def month_sheet(
+        self,
+        project_id: str,
+        month: date,
+        tz: ZoneInfo,
+        organisations_beats: OrganisationBeatReader,
+    ) -> MonthSheet:
+        """`timesheet`, off the same reads and refused alike, with each day's
+        first start, last end and breaks: the month to print
+        (`domain/month_sheet.py`). On an organisation's project the person's
+        own time on its other projects is read too, since it is no break."""
+        project, sheet, beats = await self._sheet(project_id, month, tz)
+        days = {row.date for row in sheet.days}
+        elsewhere: list[Beat] = []
+        if project.organisation is not None:
+            elsewhere = [
+                beat
+                for beat in await organisations_beats.list_for_organisation(project.organisation.id)
+                if beat.project_id != project_id
+            ]
+        clocks = day_clocks((b for b in beats if local_date(b.start, tz) in days), tz, elsewhere)
+        return MonthSheet(
+            project_id=project_id,
+            project=project.name,
+            organisation=project.organisation.name if project.organisation else None,
+            user_id=None,
+            person=None,
+            timezone=tz.key,
+            sheet=sheet,
+            clocks=clocks,
+        )
+
+    async def _sheet(
+        self, project_id: str, month: date, tz: ZoneInfo
+    ) -> tuple[Project, Timesheet, list[Beat]]:
         project = await self._day_job(project_id)
         contract = project.contract
         if contract is None:
@@ -233,7 +273,8 @@ class ContractService:
             contract, contract.starts_on, last, company_name=COMPANY_HOLIDAY
         )
         worked = worked_by_local_day(beats, tz)
-        return assemble_timesheet(contract, absences, holidays, worked, adjustments, first, last)
+        sheet = assemble_timesheet(contract, absences, holidays, worked, adjustments, first, last)
+        return project, sheet, beats
 
     async def weeks_for(
         self, projects: Iterable[Project], beats_by_pid: Mapping[str, list[Beat]], tz: ZoneInfo

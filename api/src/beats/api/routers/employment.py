@@ -27,6 +27,7 @@ from beats.api.dependencies import (
 )
 from beats.api.params import MonthQuery
 from beats.api.schemas import AdjustmentResponse
+from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
 from beats.domain.employment import compliance_csv, record_csv
 from beats.domain.models import (
     AbsenceType,
@@ -633,6 +634,32 @@ async def read_record_csv(
         media_type="text/csv",
         headers={"Content-Disposition": "attachment"},
     )
+
+
+@router.get("/{organisation_id}/record/sheets", response_model=list[MonthSheetResponse])
+async def read_record_sheets(
+    organisation_id: str, month: MonthQuery, user_id: CurrentUserId, service: OrganisationServiceDep
+):
+    """The month to print: a sheet per project and person of `/record`, for
+    the same readers, through yesterday in the organisation's timezone. Each
+    day has its first start, last end and breaks, what a contract owed, and
+    the balance at its end, so the last day of a month that is over closes on
+    the figure its approval stores. No balance where `/record` has none.
+    Somebody who was not on the project that month and has nothing in it gets
+    no sheet."""
+    record = await service.scoped_record(organisation_id, user_id, month)
+    return [month_sheet_response(s) for s in await service.sheets(record)]
+
+
+@router.get("/{organisation_id}/visible/sheets", response_model=list[MonthSheetResponse])
+async def read_visible_sheets(
+    organisation_id: str, month: MonthQuery, user_id: CurrentUserId, service: OrganisationServiceDep
+):
+    """`/record/sheets` narrowed to the caller, as `/visible` is `/record`:
+    the sheets the organisation can print about them. Members and former
+    members."""
+    record = await service.visible(organisation_id, user_id, month)
+    return [month_sheet_response(s) for s in await service.sheets(record)]
 
 
 @router.get(

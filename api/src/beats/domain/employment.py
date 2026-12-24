@@ -72,7 +72,8 @@ from beats.domain.models import (
     TimesheetEvent,
     TimesheetStatus,
 )
-from beats.domain.organisation_record import assemble_record, member_close
+from beats.domain.month_sheet import MonthSheet, record_sheets
+from beats.domain.organisation_record import Record, assemble_record, member_close
 from beats.domain.organisations import Member, OrganisationService
 from beats.domain.ports import ContractAdjustments
 from beats.domain.retention import effective_retention_years, retention_cutoff
@@ -798,6 +799,17 @@ class EmploymentService(OrganisationService):
                 for p in record.projects
             ]
         )
+
+    async def sheets(self, record: Record) -> list[MonthSheet]:
+        """The month to print, a sheet per project and person of a record
+        its reader was already given (`month_sheet.py`)."""
+        organisation = record.organisation
+        today = self._today(organisation)
+        expired_before = retention_cutoff(
+            today,
+            effective_retention_years(organisation.retention_years, organisation.holiday_country),
+        )
+        return await record_sheets(self.store, self.records, record, today, expired_before)
 
 
 def check_contract_rules_for(contract: Contract) -> None:

@@ -27,6 +27,7 @@ from beats.api.schemas import (
     TimerSwitchResponse,
     UpdateProjectRequest,
 )
+from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
 from beats.api.timer_actions import TimerActionsDep
 from beats.domain.holidays import Holiday
 from beats.domain.models import (
@@ -322,6 +323,22 @@ async def get_timesheet_csv(
         media_type="text/csv",
         headers={"Content-Disposition": "attachment"},
     )
+
+
+@router.get("/{project_id}/month-sheet", response_model=MonthSheetResponse)
+async def get_month_sheet(
+    project_id: str,
+    month: MonthQuery,
+    service: ContractServiceDep,
+    beats: BeatRepoDep,
+    tz: TimezoneDep,
+):
+    """The same month as `/timesheet.csv`, figure for figure and refused
+    alike, to be shown and printed: each day also has its first start, its
+    last end and every break with its start and end. A break is a gap of a
+    minute or more between two entries; on an organisation's project, the
+    caller's time on that organisation's other projects is none."""
+    return month_sheet_response(await service.month_sheet(project_id, month, tz, beats))
 
 
 @router.get("/{project_id}/holidays", response_model=list[Holiday])
