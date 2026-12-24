@@ -42,6 +42,7 @@ from beats.operator.reads import (
     OrganisationSummary,
     OrgAuditRow,
     QueueRow,
+    SheetPresses,
 )
 from beats.operator.releases import ReleasesReport
 from beats.operator.runner import CommandPreview, preview_command, run_command
@@ -153,6 +154,13 @@ async def heard_of(operator: CurrentOperator, reads: OperatorReadsDep) -> list[H
     place, newest week first. The answers are kept as these numbers, so
     there is no account to show."""
     return await reads.heard_of()
+
+
+@router.get("/sheet-presses", response_model=list[SheetPresses])
+async def sheet_presses(operator: CurrentOperator, reads: OperatorReadsDep) -> list[SheetPresses]:
+    """How often each link of the public month sheet was pressed, a number per
+    week, link and language, newest week first."""
+    return await reads.sheet_presses()
 
 
 @router.get("/accounts/{user_id}", response_model=AccountDetail)

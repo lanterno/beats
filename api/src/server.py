@@ -60,6 +60,7 @@ from beats.api.routers.planning import router as planning_router
 from beats.api.routers.projects import router as projects_router
 from beats.api.routers.reports import router as reports_router
 from beats.api.routers.second_factor import router as second_factor_router
+from beats.api.routers.sheet_presses import router as sheet_presses_router
 from beats.api.routers.signals import router as signals_router
 from beats.api.routers.sso import router as sso_router
 from beats.api.routers.sso_sign_ups import router as sso_sign_ups_router
@@ -128,6 +129,8 @@ PUBLIC_PREFIXES = (
     "/health",
     "/api/device/pair/exchange",
     "/api/reports",
+    # Adds one to a weekly count and reads nothing: the month sheet has no account.
+    "/api/sheet-presses",
 )
 
 # Paths that device tokens (daemon) are allowed to access.
@@ -603,6 +606,7 @@ app.include_router(assistant_changes_router)
 app.include_router(assistant_notes_router)
 app.include_router(assistant_requests_router)
 app.include_router(heard_of_router)
+app.include_router(sheet_presses_router)
 app.include_router(projects_router)
 app.include_router(absences_router)
 app.include_router(adjustments_router)

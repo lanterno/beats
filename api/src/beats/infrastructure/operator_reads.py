@@ -70,6 +70,7 @@ from beats.operator.reads import (
     OrgAuditRow,
     QueueKind,
     QueueRow,
+    SheetPresses,
     SignupWave,
     near_coach_ceiling,
     near_storage_limit,
@@ -561,6 +562,9 @@ class MongoOperatorReads:
 
     async def heard_of(self) -> list[HeardOf]:
         return await operator_usage.heard_of(self._db)
+
+    async def sheet_presses(self) -> list[SheetPresses]:
+        return await operator_usage.sheet_presses(self._db)
 
     # ── accounts ────────────────────────────────────────────────────
 

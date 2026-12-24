@@ -14,8 +14,8 @@ from pydantic import BaseModel
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import limiter
 from beats.domain.heard_of import Place
-from beats.infrastructure import heard_of
 from beats.infrastructure.database import Database
+from beats.infrastructure.weekly_counts import add_one
 
 router = APIRouter(prefix="/api/heard-of", tags=["account"])
 
@@ -27,4 +27,5 @@ class HeardOfRequest(BaseModel):
 @router.post("", status_code=http.HTTPStatus.NO_CONTENT)
 @limiter.limit("3/day", key_func=account_key)
 async def heard(request: Request, body: HeardOfRequest) -> None:
-    await heard_of.count(Database.get_db(), body.place, datetime.now(UTC))
+    counts = Database.get_db().heard_of
+    await add_one(counts, "people", {"place": body.place.value}, datetime.now(UTC))

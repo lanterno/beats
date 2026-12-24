@@ -602,11 +602,22 @@ class HoursReport:
 @dataclass(frozen=True)
 class HeardOf:
     """How many people named one place, in the week that begins on `week`, a
-    Monday. Who they were is kept nowhere (infrastructure/heard_of.py)."""
+    Monday. Who they were is kept nowhere (infrastructure/weekly_counts.py)."""
 
     week: str
     place: str
     people: int
+
+
+@dataclass(frozen=True)
+class SheetPresses:
+    """How often one of the month sheet's links was pressed in the week that
+    begins on `week`, in one language. By whom is kept nowhere either."""
+
+    week: str
+    link: str
+    language: str
+    presses: int
 
 
 class OperatorReads(Protocol):
@@ -631,3 +642,4 @@ class OperatorReads(Protocol):
     async def accounts(self, limit: int = 500) -> AccountsReport: ...
     async def hours(self, unit: HoursUnit, periods: int) -> HoursReport: ...
     async def heard_of(self) -> list[HeardOf]: ...
+    async def sheet_presses(self) -> list[SheetPresses]: ...

@@ -100,6 +100,20 @@ def region_holidays(country: str, subdivision: str | None, year: int) -> list[Re
     return [RegionHoliday(date=day, name=name) for day, name in sorted(region.items())]
 
 
+def holidays_in_language(
+    country: str, subdivision: str | None, year: int, language: str
+) -> dict[date, str]:
+    """The region's public holidays in `year`, named in `language`, for the month
+    sheet beside the app, which speaks German too (`scripts/dump_month_sheet.py`).
+    The app itself reads the others here, which are in English."""
+    check_region(country, subdivision)
+    return dict(
+        holidays_lib.country_holidays(
+            country, subdiv=subdivision, years=year, language=language
+        ).items()
+    )
+
+
 def contract_calendar(
     contract: Contract, start: date, end: date, *, include_not_given: bool = False
 ) -> list[Holiday]:

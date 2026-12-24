@@ -29,6 +29,7 @@ from beats.operator.reads import (
     HoursReport,
     HoursUnit,
     OnlyDoor,
+    SheetPresses,
 )
 
 # How `$dateTrunc` names a bucket: the first day of it. A week starts on
@@ -291,5 +292,21 @@ async def heard_of(db: AsyncDatabase) -> list[HeardOf]:
     cursor = db.heard_of.find({}).sort([("week", -1), ("people", -1), ("place", 1)])
     return [
         HeardOf(week=doc["week"], place=doc["place"], people=int(doc["people"]))
+        async for doc in cursor
+    ]
+
+
+async def sheet_presses(db: AsyncDatabase) -> list[SheetPresses]:
+    """Newest week first, and in a week the link pressed most."""
+    cursor = db.sheet_presses.find({}).sort(
+        [("week", -1), ("presses", -1), ("link", 1), ("language", 1)]
+    )
+    return [
+        SheetPresses(
+            week=doc["week"],
+            link=doc["link"],
+            language=doc["language"],
+            presses=int(doc["presses"]),
+        )
         async for doc in cursor
     ]
