@@ -13,8 +13,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/entities/organisation", async (actual) => ({
 	...(await actual<typeof import("@/entities/organisation")>()),
-	useMemberships: () => ({ data: api.memberships, isLoading: false }),
-	useInvitations: () => ({ data: api.invitations, isLoading: false }),
+	useMemberships: () => ({ data: api.memberships, isFetched: true }),
+	useInvitations: () => ({ data: api.invitations, isFetched: true }),
 }));
 vi.mock("@/entities/project", async (actual) => ({
 	...(await actual<typeof import("@/entities/project")>()),

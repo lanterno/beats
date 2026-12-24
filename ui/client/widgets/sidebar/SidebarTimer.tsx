@@ -62,6 +62,7 @@ export function SidebarTimer({
 	// changes the session past this panel.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the session is the trigger
 	useEffect(() => {
+		if (isRunning) setShowStartTimeInput(false);
 		setShowStopTimeInput(false);
 		setCustomStopTime(null);
 	}, [isRunning, selectedProjectId]);

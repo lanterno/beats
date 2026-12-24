@@ -40,9 +40,12 @@ beforeEach(() => {
 	apiMutate.mockReset();
 });
 
+const clients: QueryClient[] = [];
+
 async function open(status: typeof IDLE | typeof RUNNING) {
 	fetchTimerStatus.mockResolvedValue(status);
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	clients.push(client);
 	const { result } = renderHook(() => useTimer(), {
 		wrapper: ({ children }: { children: ReactNode }) => (
 			<QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -121,6 +124,32 @@ it("sends a stop only after the start before it", async () => {
 		"/api/projects/stop",
 	]);
 	expect(timer.current.isRunning).toBe(false);
+});
+
+it("shows no status read while a write has no answer yet", async () => {
+	const timer = await open(IDLE);
+	let answer = (_: unknown) => {};
+	apiMutate.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+	let start: Promise<unknown> = Promise.resolve();
+	await act(async () => {
+		start = timer.current.playTimer("b");
+	});
+	// The poll was on its way before the start was.
+	fetchTimerStatus.mockResolvedValue(RUNNING);
+	await act(async () => {
+		await clients[clients.length - 1].refetchQueries({ queryKey: timerStatusKey });
+		// A query tells its readers a tick after it has its answer.
+		await new Promise((resolve) => setTimeout(resolve, 20));
+	});
+	expect(timer.current.selectedProjectId).toBe("b");
+
+	const now = { ...RUNNING, project: { id: "b", name: "Beta" }, since: "2026-12-15T11:00:00Z" };
+	fetchTimerStatus.mockResolvedValue(now);
+	await act(async () => {
+		answer({ status: "sent" });
+		await start;
+	});
+	await waitFor(() => expect(timer.current.customStartTime).toBe(now.since));
 });
 
 it("leaves the running project alone when another is picked", async () => {

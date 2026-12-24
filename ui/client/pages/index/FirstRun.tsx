@@ -63,7 +63,8 @@ export function FirstRun({
 
 	if (projects.length > 0 && !starting) return <PickProject projects={projects} timer={timer} />;
 	// Which question comes first hangs on these; a read that failed asks as if there were none.
-	if (memberships.isLoading || invitations.isLoading) {
+	// The first answer only: a read that failed is loading again at every later try.
+	if (!memberships.isFetched || !invitations.isFetched) {
 		return <LoadingSpinner message="Loading your projects..." />;
 	}
 

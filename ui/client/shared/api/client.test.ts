@@ -302,6 +302,23 @@ describe("apiMutate — queue vs throw", () => {
 		expect(pending[0].clientId).toBe(result.clientId);
 	});
 
+	it("queues a write that got no answer in time, and lets go of its request", async () => {
+		const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+			const control = new AbortController();
+			queueMicrotask(() => control.abort(new DOMException("Timed out", "TimeoutError")));
+			return control.signal;
+		});
+		global.fetch = vi.fn(
+			(_url, init) =>
+				new Promise<Response>((_, reject) => {
+					init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+				}),
+		) as typeof fetch;
+		const result = await apiMutate("POST", "/api/projects/a/start", {});
+		expect(result.status).toBe("queued");
+		timeout.mockRestore();
+	});
+
 	it("respects queueOnFailure:false by throwing the network error", async () => {
 		// Some callers (e.g. an explicit "save & retry" UI button)
 		// want to handle the failure inline rather than silently

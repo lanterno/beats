@@ -353,9 +353,17 @@ export async function getPublic<T>(
  */
 function isNetworkError(err: unknown): boolean {
 	if (err instanceof TypeError) return true; // fetch throws TypeError on network failure
+	if (err instanceof DOMException && err.name === "TimeoutError") return true; // WRITE_TIMEOUT_MS
 	if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
 	return false;
 }
+
+/**
+ * How long a write may go without an answer. On a connection that is up and leads nowhere a
+ * request can hang for minutes, and whatever is done meanwhile waits behind it. Given up on, it
+ * is queued under the same client id, so one that did arrive is not done twice.
+ */
+const WRITE_TIMEOUT_MS = 20_000;
 
 export interface MutateOptions {
 	/** Attach an X-Client-Id for server-side idempotency. Defaults to true. */
@@ -426,6 +434,7 @@ export async function apiMutate<T>(
 			method,
 			body: body === undefined ? undefined : JSON.stringify(body),
 			headers,
+			signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
 		});
 		return { status: "sent", data, clientId };
 	} catch (err) {
@@ -458,5 +467,6 @@ export async function replayMutation(pending: PendingMutation): Promise<void> {
 		method: pending.method,
 		body: pending.body === undefined ? undefined : JSON.stringify(pending.body),
 		headers: { "X-Client-Id": pending.clientId },
+		signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
 	});
 }

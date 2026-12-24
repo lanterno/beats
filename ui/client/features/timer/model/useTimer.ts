@@ -69,6 +69,8 @@ export function useTimer() {
 	const isSyncingFromApiRef = useRef(false);
 	// The polled status's `since`, once one has loaded: undefined before, null while idle.
 	const seenSinceRef = useRef<string | null | undefined>(undefined);
+	// Writes without an answer yet: until they have one, a status read is older than the page.
+	const pendingRef = useRef(0);
 
 	// Fetch timer status from API. Interval adapts to running state and pauses
 	// on hidden tabs; TanStack Query also refetches on focus / reconnect, always,
@@ -136,7 +138,7 @@ export function useTimer() {
 
 	// Sync local state from fetched status
 	useEffect(() => {
-		if (status) show(status);
+		if (status && pendingRef.current === 0) show(status);
 	}, [status, show]);
 
 	// Update localStorage when timer state changes (but not from API sync)
@@ -178,9 +180,21 @@ export function useTimer() {
 	const changesRef = useRef(0);
 
 	/**
+	 * Reads what runs and shows it, once every write has its answer: the last one reads for
+	 * all. By hand, since a polled status that has not changed sets nothing.
+	 */
+	const showWhatRuns = useCallback(async () => {
+		if (pendingRef.current > 0) return;
+		await queryClient.cancelQueries({ queryKey: timerStatusKey });
+		const now = await queryClient
+			.fetchQuery({ queryKey: timerStatusKey, queryFn: fetchTimerStatus, staleTime: 0 })
+			.catch(() => null);
+		if (now && pendingRef.current === 0) show(now);
+	}, [queryClient, show]);
+
+	/**
 	 * Shows `next` at once and sends the write. After a refusal it shows what the server
-	 * says runs, read again and shown by hand: a polled status that has not changed sets
-	 * nothing. What was shown before stands in until then.
+	 * says runs; what was shown before stands in until then.
 	 */
 	const change = useCallback(
 		async <T>(
@@ -188,7 +202,7 @@ export function useTimer() {
 			path: string,
 			body: unknown,
 			refusal: string,
-		): Promise<{ data?: T } | null> => {
+		): Promise<{ data?: T; latest: boolean } | null> => {
 			const before = latestRef.current;
 			const startedBefore = apiStartTimeRef.current;
 			changesRef.current += 1;
@@ -199,8 +213,13 @@ export function useTimer() {
 			try {
 				const sending = queueRef.current.then(() => apiMutate<T>("POST", path, body));
 				queueRef.current = sending.catch(() => {});
-				const result = await sending;
-				if (result.status === "sent") return { data: result.data };
+				pendingRef.current += 1;
+				const result = await sending.finally(() => {
+					pendingRef.current -= 1;
+				});
+				if (result.status === "sent") {
+					return { data: result.data, latest: changesRef.current === mine };
+				}
 				notifySyncWork();
 				return null;
 			} catch (err) {
@@ -210,23 +229,19 @@ export function useTimer() {
 				latestRef.current = before;
 				apiStartTimeRef.current = startedBefore;
 				setTimerState(before);
-				await queryClient.cancelQueries({ queryKey: timerStatusKey });
-				const now = await queryClient
-					.fetchQuery({ queryKey: timerStatusKey, queryFn: fetchTimerStatus, staleTime: 0 })
-					.catch(() => null);
-				if (now && changesRef.current === mine) show(now);
+				await showWhatRuns();
 				return null;
 			}
 		},
-		[queryClient, show],
+		[showWhatRuns],
 	);
 
 	const refreshAfterStart = useCallback(() => {
-		queryClient.invalidateQueries({ queryKey: timerStatusKey });
+		showWhatRuns();
 		// A billing budget answers a running timer with the instants it crosses at.
 		queryClient.invalidateQueries({ queryKey: billingRootKey });
 		queryClient.invalidateQueries({ queryKey: organisationsRootKey });
-	}, [queryClient]);
+	}, [queryClient, showWhatRuns]);
 
 	const refreshAfterStop = useCallback(() => {
 		// A stopped timer is a finished entry: the month's billing counts it now.
@@ -280,14 +295,17 @@ export function useTimer() {
 				"The timer could not be switched.",
 			);
 			if (!sent) return false;
-			if (sent.data && !sent.data.running) {
-				latestRef.current = stoppedOn(projectId);
-				apiStartTimeRef.current = null;
-				setTimerState(latestRef.current);
+			const started = !sent.data || sent.data.running !== null;
+			if (!started) {
 				toast.error("The timer was stopped, but could not be started on the other project.");
+				if (sent.latest) {
+					latestRef.current = stoppedOn(projectId);
+					apiStartTimeRef.current = null;
+					setTimerState(latestRef.current);
+				}
 			}
 			refreshAfterStop();
-			return latestRef.current.isRunning;
+			return started;
 		},
 		[change, refreshAfterStop, startTimer],
 	);
