@@ -54,46 +54,15 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
 on 2026-12-22.
 
-- [ ] **3. `beatsd` reaches lifepete.com: v0.10.0** (S, the owner's word for the release).
-  `daemon/internal/config/config.go:60` and `:63` default to https://api.lifepete.com and
-  https://lifepete.com. `beatsd pair <code> --server <url>` writes both addresses into
-  `~/.config/beats/daemon.toml`, for a server of one's own, whose web app has the same address
-  (`compose.selfhost.yml` publishes one port). `--web <url>` names the web app where it has another, as in
-  local work: `--server http://localhost:7999 --web http://localhost:8080`. Settings → Daemon
-  (`DaemonSection.tsx`) shows the lines to install and to paste with a Copy button, and `--server` when the
-  page is not lifepete.com, with `--web` where the two differ (`:118` knows both).
-
-  New defaults alone would point a daemon that is already paired elsewhere at lifepete.com as soon as it is
-  updated. So:
-  - `beatsd pair` writes both addresses every time and changes nothing else in the file. A stored token with
-    no `[api] base_url` in the file was therefore paired before v0.10.0, with another server. Then no command
-    sends or opens anything, not only `beatsd run`: each asks to pair again and names `--server`. `status`,
-    `doctor`, `recent`, `top`, `stats`, `start`, `stop` and `note` use the same token, and `open` puts a
-    folder's path into the address. One check before the dispatch in `cmd/beatsd/main.go` covers them all.
-  - A file that names only `[api]`, as `daemon/README.md` had it until 2026-12-22, takes its web address from it
-    (lifepete.com only for api.lifepete.com).
-  - The editor extension asks the daemon's `/health` for the web address when *Open Insights* is pressed, and
-    takes `beats.webUrl` only where somebody set it (`integrations/vscode-beats/package.json:66`,
-    `src/extension.ts:220`). The question it asks every minute will not do: it is asked only while the status
-    item is shown, and no more after the first change of a setting (`src/extension.ts:70`, `:87`). With no
-    address from either it opens nothing and says to start or update the daemon. It becomes 0.8.0, since
-    v0.9.1 already carries a 0.7.0.
-
-  In the same change, `PairExchangeRequest` (`api/src/beats/api/routers/device.py:216`) takes `app`
-  (`beatsd`, `companion`, `browser_extension`, `wall_clock`), shown in Settings, and each sends its own:
-  `daemon/internal/client/client.go:289`, `companion/lib/services/api_client.dart:76`,
-  `browser-extension/src/tracker/api.ts:119` before its first upload to a store, and the curl line in
-  `wall-clock/README.md:41`. Today a row holds only the name a device gives itself ("Firefox on Mac", a host
-  name), which is no sure sign of the app, and nothing can be added to rows already made. PRIVACY.md and
-  DATA.md get their sentence.
-
-  Then the tag, as GitHub's Latest: that place is held by an Android bundle nobody can install, so the
-  companion's release command gets `--latest=false` (`companion/store/README.md:24`). The published advisory
-  is edited to name 0.10.0 as the fixed version; until then it names a commit on `main`.
-  `daemon/internal/config/config_test.go` pins the old addresses. *Done when* the downloaded archive answers
-  a wrong code with the API's refusal and not "connection refused", in an empty container that has public
-  certificates (`alpine`; `ubuntu` has none, so every https address fails there), and no command of a daemon
-  paired with a local server before the update sends anything after it.
+- [ ] **3. `beatsd` reaches lifepete.com: v0.10.0** (S, the owner's word for the release). Everything it takes
+  is on `main` since 2026-12-24: the daemon pairs with lifepete.com or a `--server`, refuses to send for a
+  pairing whose server it does not know, and each app says which one it is. What is left is the tag, as
+  GitHub's Latest: that place is held by an Android bundle nobody can install. The published advisory is edited
+  to name 0.10.0 as the fixed version; until then it names a commit on `main`. The clause on v0.9.1 in the
+  README, daemon/README.md and HomebrewFormula/README.md goes when the formula has moved. *Done when* the
+  downloaded archive answers a wrong code with the API's refusal and not "connection refused", in an empty
+  container that has public certificates (`alpine`; `ubuntu` has none, so every https address fails there), and
+  no command of a daemon paired with a local server before the update sends anything after it.
 - [ ] **4. Plainer words** (S, one commit per surface).
   - The price in one plain sentence (`HomePage.tsx:884` to `:891`), with
     [docs/pricing.md](../docs/pricing.md), [subscriptions.md](subscriptions.md) (*What exists*) and
