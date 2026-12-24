@@ -247,7 +247,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Brand workflow.
 - **The imprint** and `sitemap.xml` are in no build but lifepete.com's: the `deploy` job of
   `ui.yml` runs `scripts/gen_pages.py` on the built site, with the name and the address from
-  repository secrets, and `VITE_IMPRINT_URL` shows the links. Never put a page of ours into
+  repository secrets, and `VITE_IMPRINT_URL` shows the links. The same script writes the articles of `site/`, whose
+  figures are checked against the app's own arithmetic. Never put a page of ours into
   `ui/public/`, which everybody's own copy carries. The month sheet, `ui/client/month/`, is the one such page
   with a script: `pnpm build:month` in the same job. Its holidays and the balances its tests are held to come
   from `api/scripts/dump_month_sheet.py`. `scripts/site_page.py` is the frame both

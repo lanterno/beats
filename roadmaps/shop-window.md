@@ -63,7 +63,6 @@ only names the same places as the visitor counts.
   - The month sheet's next half, once people use it: the German states, and taking the sheet's days along
     into an account, which starts empty today. The sheet itself is live since 2026-12-24
     (`ui/client/month/`, lifepete.com/month.html and /monat.html).
-  - How an overtime balance is counted.
 
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* each page opens in a browser that
   has been there before, and a self-hosted build holds none of them.

@@ -155,7 +155,6 @@ on an empty machine. What to press on the day is the runbook *Many people come a
   employer sees). They live in the plan and feed every page and form.
 - [ ] The extension in the browsers' stores ([store-apps.md](store-apps.md), *Work*).
 - [ ] The quiet forms, then the communities, then the lists, each when its row above is met.
-- [ ] The next page of our own (shop-window.md, step 9): one article on how an overtime balance is counted.
 - [ ] The pilot: a rehearsal first, a whole month on a local copy with made-up people, recorded in a phone's
   browser too; the corrections an employer would look for ([organisations.md](organisations.md)); and the
   interim papers read again against the code.
