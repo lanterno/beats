@@ -4,11 +4,13 @@ import { WEB_URL } from "../config.ts";
 import { ask, useNow, useStored } from "../lib/browser.ts";
 import { clock, dayOf, duration, minutesBetween, timeFrom } from "../lib/time.ts";
 import type { Ask, Paused } from "../messages.ts";
+import { earliestStart } from "../tracker/local.ts";
 import type { Project, View } from "../tracker/types.ts";
 import { BrandMark, Icon } from "../ui/icons.tsx";
 import { EndedAt } from "./EndedAt.tsx";
 import { NewProject } from "./NewProject.tsx";
 import { Projects } from "./Projects.tsx";
+import { StartedEarlier } from "./StartedEarlier.tsx";
 import { Today } from "./Today.tsx";
 import { Week } from "./Week.tsx";
 
@@ -86,6 +88,17 @@ function Tracker({
 }) {
 	const now = useNow(view.running !== null);
 	const projects = new Map(view.projects.map((p) => [p.id, p]));
+	const { running } = view;
+	const leftOn = running !== null && now - running.start >= LEFT_ON;
+	// The timer whose start is being moved, by the start it had: another one closes it.
+	const [moving, setMoving] = useState<number | null>(null);
+	const earliest = running ? earliestStart(running, view.sessions ?? view.today) : 0;
+	// An account is asked for today's sessions alone, and one from yesterday is not in them.
+	const canMove =
+		running !== null &&
+		!leftOn &&
+		running.start - earliest >= 60_000 &&
+		(view.mode === "local" || dayOf(running.start) === dayOf(now));
 
 	if (view.offered.length === 0 && !view.running) {
 		return (
@@ -100,9 +113,26 @@ function Tracker({
 	}
 	return (
 		<>
-			<Timer view={view} paused={paused} projects={projects} now={now} act={act} busy={busy} />
-			{view.mode === "local" && view.running && now - view.running.start >= LEFT_ON && (
-				<LeftOn start={view.running.start} now={now} act={act} busy={busy} />
+			<Timer
+				view={view}
+				paused={paused}
+				projects={projects}
+				now={now}
+				act={act}
+				busy={busy}
+				onEarlier={canMove && moving !== running.start ? () => setMoving(running.start) : null}
+			/>
+			{canMove && moving === running.start && (
+				<StartedEarlier
+					start={running.start}
+					earliest={earliest}
+					busy={busy}
+					onSave={(at) => act({ type: "start-earlier", at })}
+					onClose={() => setMoving(null)}
+				/>
+			)}
+			{view.mode === "local" && running && leftOn && (
+				<LeftOn start={running.start} now={now} act={act} busy={busy} />
 			)}
 			<Projects view={view} act={act} busy={busy} />
 			<Today view={view} projects={projects} now={now} act={act} busy={busy} />
@@ -118,10 +148,12 @@ interface TimerProps {
 	now: number;
 	act: Act;
 	busy: boolean;
+	/** Ask when it really began; null where that cannot be put right here. */
+	onEarlier: (() => void) | null;
 }
 
 /** The one card that never moves: what runs and Stop, or what ran last and Start. */
-function Timer({ view, paused, projects, now, act, busy }: TimerProps) {
+function Timer({ view, paused, projects, now, act, busy, onEarlier }: TimerProps) {
 	const { running } = view;
 	// A pause is a break in a day. By the next one the timer was simply stopped.
 	const onBreak =
@@ -147,6 +179,11 @@ function Timer({ view, paused, projects, now, act, busy }: TimerProps) {
 							? `paused at ${timeFrom(now, onBreak.at)}`
 							: "nothing running"}
 				</p>
+				{onEarlier && (
+					<button type="button" className="link" onClick={onEarlier}>
+						Started earlier?
+					</button>
+				)}
 			</div>
 			{running ? (
 				<div className="pair">

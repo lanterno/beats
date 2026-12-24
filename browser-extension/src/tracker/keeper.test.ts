@@ -70,6 +70,19 @@ describe("with no account", () => {
 		expect(stored.view?.days).toEqual({ "2026-12-22": 30 });
 	});
 
+	it("moves a start earlier, and never into the session before", async () => {
+		await keeper.answer({ type: "add-project", name: "Writing", start: true });
+		now += 10 * MINUTE;
+		await keeper.answer({ type: "stop" });
+		const ended = now;
+		now += 30 * MINUTE;
+		await keeper.answer({ type: "start", projectId: "id0" });
+		expect((await keeper.answer({ type: "start-earlier", at: ended - 1 })).ok).toBe(false);
+		expect((await keeper.answer({ type: "start-earlier", at: now + 1 })).ok).toBe(false);
+		expect((await keeper.answer({ type: "start-earlier", at: ended })).ok).toBe(true);
+		expect(painted?.start).toBe(ended);
+	});
+
 	it("loses neither of two changes made at once", async () => {
 		await Promise.all([
 			keeper.answer({ type: "add-project", name: "Writing", start: false }),
@@ -149,6 +162,20 @@ describe("in an account", () => {
 			{ project_id: "org", start: "2026-12-22T11:01:00.000Z", end: null },
 		]);
 		expect(painted?.projectId).toBe("org");
+	});
+
+	it("moves the running session's start, and refuses one stopped elsewhere", async () => {
+		await connect();
+		await keeper.answer({ type: "start", projectId: "p1" });
+		const earlier = now - 20 * MINUTE;
+		expect((await keeper.answer({ type: "start-earlier", at: earlier })).ok).toBe(true);
+		expect(server.beats).toMatchObject([{ start: "2026-12-22T10:40:00.000Z", end: null }]);
+		expect(painted?.start).toBe(earlier);
+
+		const mine = server.beats[0];
+		if (mine) mine.end = "2026-12-22T11:00:00.000Z";
+		expect((await keeper.answer({ type: "start-earlier", at: earlier - 1 })).ok).toBe(false);
+		expect(mine?.start).toBe("2026-12-22T10:40:00.000Z");
 	});
 
 	it("does not stop a timer another device started since", async () => {

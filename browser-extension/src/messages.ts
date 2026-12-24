@@ -14,6 +14,8 @@ export type Ask =
 	| { type: "stop"; at?: number }
 	/** A stop that the popup offers to go on from. */
 	| { type: "pause" }
+	/** The running timer began at `at`, before it was started. */
+	| { type: "start-earlier"; at: number }
 	/** Throw the running timer away. */
 	| { type: "discard" }
 	/** With `start`, the timer goes onto the new project at once. */

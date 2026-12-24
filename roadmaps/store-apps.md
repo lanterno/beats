@@ -40,8 +40,6 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 
 - [ ] Correcting and looking back in a connected browser too. It shows today's sessions and the week's totals
   alone (`accountView` in `browser-extension/src/tracker/account.ts`), so PRIVACY.md gets its sentence first.
-- [ ] "Started earlier": moving a running timer's start, for the one everybody forgets.
-  `PUT /api/beats/` takes it; `/api/timer/status` does not give the running session's id.
 - [ ] Connecting without typing a code: a page of the web app that hands the code over. The permission this
   takes in Chrome (`identity`) shows no warning, so it can come in an update
   ([docs/browser-extension.md](../docs/browser-extension.md), decision 3, holds for permissions that warn); what

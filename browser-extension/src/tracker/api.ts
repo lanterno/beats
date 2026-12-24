@@ -114,6 +114,13 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 		);
 	}
 
+	/** Every session that started on the local day `now` is on, a running one too. */
+	const sessionsOf = (now: number, timeZone: string) =>
+		call<SessionJson[]>(
+			"GET",
+			`/api/beats/?date_filter=${dayOf(now)}&tz=${encodeURIComponent(timeZone)}`,
+		);
+
 	return {
 		/** Spend a pairing code for this browser's own token. */
 		async pair(code: string, deviceName: string): Promise<{ token: string; deviceId: string }> {
@@ -164,13 +171,34 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 			});
 		},
 
+		/**
+		 * Move the start of `running` back to `start`. The timer's own answer does not name
+		 * the session, so it is looked up among today's: null when it is not there, having
+		 * begun on another day or been stopped elsewhere.
+		 */
+		async startEarlier(
+			running: Running,
+			start: number,
+			now: number,
+			timeZone: string,
+		): Promise<Running | null> {
+			const open = (await sessionsOf(now, timeZone)).find(
+				(s) =>
+					!s.end && s.project_id === running.projectId && parseInstant(s.start) === running.start,
+			);
+			if (!open) return null;
+			const beat = await call<SessionJson>("PUT", "/api/beats/", {
+				id: open.id,
+				project_id: open.project_id,
+				start: iso(start),
+				expected: { project_id: open.project_id, start: open.start, end: null },
+			});
+			return { projectId: beat.project_id, start: parseInstant(beat.start) };
+		},
+
 		/** The finished sessions that started on the local day `now` is on. */
 		async today(now: number, timeZone: string): Promise<Session[]> {
-			const found = await call<SessionJson[]>(
-				"GET",
-				`/api/beats/?date_filter=${dayOf(now)}&tz=${encodeURIComponent(timeZone)}`,
-			);
-			return found
+			return (await sessionsOf(now, timeZone))
 				.flatMap((s) =>
 					s.end
 						? {

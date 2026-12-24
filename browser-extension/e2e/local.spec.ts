@@ -115,3 +115,16 @@ test("goes on after a pause", async ({ extension }) => {
 	await timer.getByRole("button", { name: "Go on with Writing" }).click();
 	await expect(timer.getByRole("button", { name: "Pause" })).toBeVisible();
 });
+
+test("moves a late start earlier", async ({ extension }) => {
+	const popup = await extension.open("popup");
+	await popup.getByLabel("Project name").fill("Writing");
+	await popup.getByRole("button", { name: "Start" }).click();
+	const timer = popup.getByRole("region", { name: "Timer" });
+	await timer.getByRole("button", { name: "Started earlier?" }).click();
+	const card = popup.getByRole("region", { name: "Started earlier?" });
+	await card.getByRole("slider", { name: "Started at" }).press("ArrowLeft");
+	await card.getByRole("button", { name: "Save" }).click();
+	await expect(card).toBeHidden();
+	await expect(timer.getByRole("timer")).toContainText("0:06:");
+});

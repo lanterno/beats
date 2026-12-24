@@ -99,6 +99,23 @@ export function start(data: LocalData, projectId: string, at: number, id: string
 	return { ...stop(data, at, id), running: { projectId, start: at } };
 }
 
+/** The earliest a running timer can have begun: where the session before it ended, or
+ * four hours back, since whoever forgot for longer has a day to put right and not a start. */
+export function earliestStart(running: Running, sessions: Session[]): number {
+	const ends = sessions.map((s) => s.end).filter((end) => end <= running.start);
+	return Math.max(running.start - 4 * 3_600_000, ...ends);
+}
+
+/** The timer began before it was started. */
+export function startEarlier(data: LocalData, at: number): LocalData {
+	const { running } = data;
+	if (!running) throw new Refusal("Nothing is running.");
+	if (at >= running.start || at < earliestStart(running, data.sessions)) {
+		throw new Refusal("It can only have started earlier, and after the session before it.");
+	}
+	return { ...data, running: { ...running, start: at } };
+}
+
 export function deleteSession(data: LocalData, id: string): LocalData {
 	return { ...data, sessions: data.sessions.filter((s) => s.id !== id) };
 }

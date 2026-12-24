@@ -123,6 +123,16 @@ export function fakeServer() {
 				seen.add(id);
 				return Response.json({}, { status: 201 });
 			}
+			case "PUT /api/beats/": {
+				const row = beats.find((b) => b.id === body.id);
+				const expected = body.expected as Row;
+				if (!row) return no(404, "BEAT_NOT_FOUND");
+				if (row.start !== expected.start || row.end !== expected.end) {
+					return no(409, "BEAT_CHANGED");
+				}
+				row.start = String(body.start);
+				return Response.json(row);
+			}
 			case "GET /api/beats/": {
 				const day = query.get("date_filter");
 				const found = beats.filter((b) => !day || dayIn(query.get("tz"), b.start) === day);

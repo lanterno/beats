@@ -23,11 +23,11 @@ function signIn() {
 		env: { FORWARDED_ALLOW_IPS: "127.0.0.1", ...process.env },
 	});
 	const { token } = JSON.parse(minted) as { token: string };
-	return async <T>(method: string, path: string): Promise<T> => {
+	return async <T>(method: string, path: string, body = {}): Promise<T> => {
 		const answer = await fetch(`${API}${path}`, {
 			method,
 			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-			body: method === "POST" ? "{}" : undefined,
+			body: method === "POST" ? JSON.stringify(body) : undefined,
 		});
 		expect(answer.ok, `${method} ${path}: ${answer.status}`).toBe(true);
 		// A delete answers with nothing.
@@ -46,7 +46,10 @@ test("connects, brings its time in, runs the account's timer, and is let go", as
 }) => {
 	const web = signIn();
 	const timer = () =>
-		web<{ isBeating: boolean; project?: { name: string } }>("GET", "/api/timer/status");
+		web<{ isBeating: boolean; project?: { name: string }; since?: string }>(
+			"GET",
+			"/api/timer/status",
+		);
 	const name = `Tracked before ${Date.now()}`;
 
 	// Before the account: one session in the browser, and one under the name of
@@ -97,9 +100,15 @@ test("connects, brings its time in, runs the account's timer, and is let go", as
 	await expect(popup.getByRole("region", { name: "Today" })).toContainText(name);
 
 	// One started on another device is there when the popup opens.
-	await web("POST", `/api/projects/${made?.id}/start`);
+	const begun = Date.now() - 30 * 60_000;
+	await web("POST", `/api/projects/${made?.id}/start`, { time: new Date(begun).toISOString() });
 	await popup.reload();
 	await expect(popup.getByRole("region", { name: "Timer" })).toContainText(name);
+	// And its start can be moved, which the API takes for the session it is.
+	await popup.getByRole("button", { name: "Started earlier?" }).click();
+	await popup.getByRole("slider", { name: "Started at" }).press("ArrowLeft");
+	await popup.getByRole("button", { name: "Save" }).click();
+	await expect.poll(async () => Date.parse((await timer()).since ?? "")).toBe(begun - 6 * 60_000);
 	await popup.getByRole("button", { name: "Stop", exact: true }).click();
 	await expect.poll(async () => (await timer()).isBeating).toBe(false);
 

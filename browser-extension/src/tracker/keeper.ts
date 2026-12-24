@@ -19,6 +19,7 @@ import {
 	removeProject,
 	renameProject,
 	start,
+	startEarlier,
 	stop,
 } from "./local.ts";
 import type { Running, View } from "./types.ts";
@@ -142,6 +143,8 @@ export function createKeeper(world: World) {
 					return start(data, ask.projectId, at, world.newId());
 				case "stop":
 					return stop(data, Math.min(ask.at ?? at, at), world.newId());
+				case "start-earlier":
+					return startEarlier(data, ask.at);
 				case "discard":
 					return { ...data, running: null };
 				case "add-project": {
@@ -185,6 +188,12 @@ export function createKeeper(world: World) {
 				if (!view?.running) return;
 				await api.stop(view.running, Math.min(ask.at ?? at, at));
 				return running(null);
+			case "start-earlier": {
+				if (!view?.running) return;
+				const moved = await api.startEarlier(view.running, ask.at, at, world.timeZone());
+				if (!moved) throw new Refusal("Change this session in the web app.");
+				return running(moved);
+			}
 			case "add-project": {
 				const { id } = await api.createProject(ask.name.trim());
 				return ask.start ? startOn(id) : undefined;

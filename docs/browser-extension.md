@@ -77,16 +77,19 @@ build, test and publish it.
 
 14. **Only a project has a name to type.** No notes, tags or descriptions, as everywhere else in
     the product. A forgotten timer is put right by sliding its end back, never by writing a time,
-    and only ever earlier: later would be time nobody measured. After twelve hours the popup says
+    and only ever earlier: later would be time nobody measured. A timer started late is put right
+    the same way: its start slides back, by four hours at most and never into the session before
+    it. After twelve hours the popup says
     that the timer is still on.
 
 15. **The Firefox build says what it sends** in `data_collection_permissions`: nothing required,
     two kinds optional, asked for in the same question as the API's address. That consent is in
     Firefox from 140, which is why nothing older is supported.
 
-16. **Correcting and looking back are for time kept in the browser.** This week stands beside the
+16. **Correcting a finished session and looking back are for time kept in the browser.** This week stands beside the
     last, with the hours of each project, and a day opens to its sessions. A connected browser
-    knows only what the next decision lets it ask for, so it has none of the three.
+    knows only what the next decision lets it ask for, so it has none of the three. The running
+    timer's start it can move, since that session is among today's.
 
 17. **A connected browser asks for today's sessions and this week's hours, and no other day's.**
     With the projects and the timer they are the four things PRIVACY.md names. The API cuts the
