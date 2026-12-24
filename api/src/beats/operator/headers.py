@@ -6,9 +6,9 @@ page drawn under somebody else's button, would act as the operator. The public
 web app sends its headers from its host (`ui/firebase.json`); this one is served
 by the app itself, so the app sends them.
 
-Google Fonts are the two hosts named: the page's faces come from there. A page
-that starts to need another host shows as an error in the browser's console,
-which the back office's browser test (`backoffice/e2e`) fails on.
+No other host is named: the page's typefaces are files of its own. A page that
+starts to need one shows as an error in the browser's console, which the back
+office's browser test (`backoffice/e2e`) fails on.
 """
 
 import base64
@@ -54,8 +54,8 @@ def content_policy(index_html: str) -> str:
         [
             "default-src 'none'",
             " ".join(["script-src 'self'", *hashes]),
-            "style-src 'self' https://fonts.googleapis.com",
-            "font-src https://fonts.gstatic.com",
+            "style-src 'self'",
+            "font-src 'self'",
             "img-src 'self'",
             "connect-src 'self'",
             "base-uri 'none'",
