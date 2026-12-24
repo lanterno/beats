@@ -37,11 +37,12 @@ const runningOn = (projectId: string, since: string): TimerState => ({
 });
 
 /** Stopped, with the project still picked: the next start is most often on it again. */
-const stoppedOn = (projectId: string | null): TimerState => ({
+const stoppedOn = (projectId: string | null, pausedAt: string | null = null): TimerState => ({
 	isRunning: false,
 	selectedProjectId: projectId,
 	elapsedSeconds: 0,
 	customStartTime: null,
+	pausedAt,
 });
 
 export function useTimer() {
@@ -265,13 +266,12 @@ export function useTimer() {
 		[change, refreshAfterStart],
 	);
 
-	const stopTimer = useCallback(
-		async (customStopTime?: string) => {
+	const stop = useCallback(
+		async (time: string, paused: boolean) => {
 			const { isRunning, selectedProjectId } = latestRef.current;
 			if (!isRunning || !selectedProjectId) return;
-			const time = customStopTime || new Date().toISOString();
 			const sent = await change<void>(
-				stoppedOn(selectedProjectId),
+				stoppedOn(selectedProjectId, paused ? time : null),
 				"/api/projects/stop",
 				{ time },
 				"The timer could not be stopped.",
@@ -280,6 +280,13 @@ export function useTimer() {
 		},
 		[change, refreshAfterStop],
 	);
+
+	const stopTimer = useCallback(
+		(customStopTime?: string) => stop(customStopTime || new Date().toISOString(), false),
+		[stop],
+	);
+	/** Stops, and remembers here that it was to go on. */
+	const pauseTimer = useCallback(() => stop(new Date().toISOString(), true), [stop]);
 
 	/** Runs the timer on a project, whatever it runs on now: a start, or a switch in one write. */
 	const playTimer = useCallback(
@@ -312,7 +319,15 @@ export function useTimer() {
 
 	const selectProject = useCallback((projectId: string | null) => {
 		// Picked for the next start. While the timer runs, it says what runs.
-		setTimerState((prev) => (prev.isRunning ? prev : { ...prev, selectedProjectId: projectId }));
+		setTimerState((prev) =>
+			prev.isRunning
+				? prev
+				: {
+						...prev,
+						selectedProjectId: projectId,
+						pausedAt: projectId === prev.selectedProjectId ? prev.pausedAt : null,
+					},
+		);
 	}, []);
 
 	const setCustomStartTime = useCallback((startTime: string | null) => {
@@ -330,7 +345,9 @@ export function useTimer() {
 		elapsedSeconds: timerState.elapsedSeconds,
 		customStartTime: timerState.customStartTime,
 		startTimer,
+		pausedAt: timerState.pausedAt ?? null,
 		stopTimer,
+		pauseTimer,
 		playTimer,
 		selectProject,
 		setCustomStartTime,

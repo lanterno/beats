@@ -128,6 +128,8 @@ export function Layout() {
 		customStartTime: timer.customStartTime,
 		startTimer: timer.startTimer,
 		stopTimer: timer.stopTimer,
+		pausedAt: timer.pausedAt,
+		pauseTimer: timer.pauseTimer,
 		selectProject: timer.selectProject,
 		setCustomStartTime: timer.setCustomStartTime,
 		controls,

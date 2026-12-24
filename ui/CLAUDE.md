@@ -151,7 +151,8 @@ the timer with `useTimerControls` (`features/timer`), which `Layout` hands down 
 it while another runs, in one write (`/api/projects/{id}/switch`), or stops it. A refused
 write is followed by a read of what runs, shown by hand, since a polled status that has not
 changed sets nothing; writes go one after another. A
-stop keeps the project picked; `Layout` drops a pick that is gone and picks an only project.
+stop keeps the project picked, and a pause is a stop that also keeps when it was (`pausedAt`,
+in this browser alone), so that the sidebar offers to go on for the rest of the day; `Layout` drops a pick that is gone and picks an only project.
 
 The home page (`pages/index`) of an account with no session is `FirstRun`: one name, three
 kinds, *Start the clock*; a day job is asked its hours, country and region too, or the

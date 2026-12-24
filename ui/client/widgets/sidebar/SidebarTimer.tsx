@@ -5,7 +5,7 @@
  * display face, the primary action an accent pill, idle in the wash.
  */
 
-import { Calendar, Play, Square } from "lucide-react";
+import { Calendar, Pause, Play, Square } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ProjectPicker, type ProjectWithDuration } from "@/entities/project";
@@ -14,7 +14,9 @@ import {
 	cn,
 	formatDuration,
 	formatSecondsToTime,
+	formatTime,
 	parseUtcIso,
+	toIsoDate,
 	toLocalDatetimeLocalString,
 } from "@/shared/lib";
 import { AnimatedDigits } from "@/shared/ui";
@@ -27,6 +29,9 @@ export interface TimerProps {
 	customStartTime: string | null;
 	startTimer: (projectId: string, startTime?: string) => void;
 	stopTimer: (customStopTime?: string) => void;
+	/** When it was paused, if it is to go on. */
+	pausedAt: string | null;
+	pauseTimer: () => void;
 	selectProject: (projectId: string | null) => void;
 	setCustomStartTime: (startTime: string | null) => void;
 	/** The same timer, as a project's play button takes it. */
@@ -35,6 +40,9 @@ export interface TimerProps {
 
 const PILL =
 	"w-full inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+
+const QUIET =
+	"bg-sidebar-accent text-foreground hover:bg-[color-mix(in_srgb,var(--color-sidebar-accent),var(--color-foreground)_8%)]";
 
 const TOGGLE =
 	"inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors";
@@ -51,6 +59,8 @@ export function SidebarTimer({
 	customStartTime,
 	startTimer,
 	stopTimer,
+	pausedAt,
+	pauseTimer,
 	selectProject,
 	setCustomStartTime,
 }: TimerProps) {
@@ -75,6 +85,15 @@ export function SidebarTimer({
 		const now = new Date();
 		totalSeconds = Math.floor((now.getTime() - startDate.getTime()) / 1000);
 	}
+
+	// A pause is a break in a day. By the next one the timer was simply stopped.
+	const paused =
+		!isRunning &&
+		selectedProject &&
+		pausedAt &&
+		toIsoDate(new Date(pausedAt)) === toIsoDate(new Date())
+			? pausedAt
+			: null;
 
 	const handleStart = () => {
 		if (selectedProjectId) {
@@ -142,6 +161,11 @@ export function SidebarTimer({
 						</span>
 					</div>
 				)}
+				{paused && (
+					<p className="mt-1.5 text-muted-foreground text-[12.5px] font-medium">
+						Paused at {formatTime(paused)}
+					</p>
+				)}
 			</div>
 
 			{/* Project picker (when not running). Archived projects are filtered
@@ -163,14 +187,20 @@ export function SidebarTimer({
 			{/* Action button */}
 			{isRunning ? (
 				<div className="space-y-2">
-					<button
-						type="button"
-						onClick={handleStop}
-						className={cn(PILL, "bg-accent text-accent-foreground hover:bg-accent/90")}
-					>
-						<Square className="w-3 h-3" fill="currentColor" />
-						Stop
-					</button>
+					<div className="flex gap-2">
+						<button
+							type="button"
+							onClick={handleStop}
+							className={cn(PILL, "bg-accent text-accent-foreground hover:bg-accent/90")}
+						>
+							<Square className="w-3 h-3" fill="currentColor" />
+							Stop
+						</button>
+						<button type="button" onClick={pauseTimer} className={cn(PILL, QUIET)}>
+							<Pause className="w-3 h-3" fill="currentColor" />
+							Pause
+						</button>
+					</div>
 
 					<div className="flex items-center justify-center">
 						<button
@@ -216,11 +246,11 @@ export function SidebarTimer({
 							// pill is the running state alone.
 							!selectedProjectId
 								? "bg-sidebar-accent text-muted-foreground cursor-not-allowed"
-								: "bg-sidebar-accent text-foreground hover:bg-[color-mix(in_srgb,var(--color-sidebar-accent),var(--color-foreground)_8%)]",
+								: QUIET,
 						)}
 					>
 						<Play className="w-3 h-3" fill="currentColor" />
-						Start
+						{paused ? "Go on" : "Start"}
 					</button>
 
 					{selectedProjectId && (

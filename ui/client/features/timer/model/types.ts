@@ -3,6 +3,12 @@ export interface TimerState {
 	selectedProjectId: string | null;
 	elapsedSeconds: number;
 	customStartTime: string | null;
+	/**
+	 * When the timer was paused, until it runs again or another project is picked. A pause is
+	 * a stop: the server knows nothing of it, and the gap it leaves is the break. Absent from
+	 * a state an older release stored.
+	 */
+	pausedAt?: string | null;
 }
 
 /** What the API says a switch did; `running` is null when only the stop could be made. */

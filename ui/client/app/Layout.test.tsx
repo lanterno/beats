@@ -88,6 +88,8 @@ function defaultTimer() {
 		customStartTime: null as string | null,
 		startTimer: vi.fn(),
 		stopTimer: vi.fn(),
+		pausedAt: null,
+		pauseTimer: vi.fn(),
 		selectProject: vi.fn(),
 		setCustomStartTime: vi.fn(),
 	};

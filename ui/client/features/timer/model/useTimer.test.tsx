@@ -185,3 +185,26 @@ it("reads the lists again once a status shows a change made elsewhere, and not b
 	expect(invalidate).toHaveBeenCalledWith({ queryKey: projectKeys.all });
 	expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionKeys.all });
 });
+
+it("remembers a pause over a reload, until the timer runs or another project is picked", async () => {
+	const timer = await open(RUNNING);
+	apiMutate.mockResolvedValue({ status: "sent" });
+	fetchTimerStatus.mockResolvedValue(IDLE);
+	await act(() => timer.current.pauseTimer());
+	expect(apiMutate.mock.calls[0].slice(0, 2)).toEqual(["POST", "/api/projects/stop"]);
+	const at = apiMutate.mock.calls[0][2].time;
+	expect(timer.current).toMatchObject({ isRunning: false, selectedProjectId: "a", pausedAt: at });
+
+	const again = await open(IDLE);
+	expect(again.current.pausedAt).toBe(at);
+	act(() => again.current.selectProject("a"));
+	expect(again.current.pausedAt).toBe(at);
+	act(() => again.current.selectProject("b"));
+	expect(again.current.pausedAt).toBeNull();
+
+	await act(() => timer.current.startTimer("a"));
+	expect(timer.current.pausedAt).toBeNull();
+	fetchTimerStatus.mockResolvedValue(IDLE);
+	await act(() => timer.current.stopTimer());
+	expect(timer.current.pausedAt).toBeNull();
+});
