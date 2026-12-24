@@ -25,7 +25,7 @@ func TestBuildInsightsURL_BareWhenNoFilter(t *testing.T) {
 
 func TestBuildInsightsURL_AppendsRepoQueryParam(t *testing.T) {
 	got := buildInsightsURL("http://localhost:8080", OpenFilter{Repo: "/Users/me/code/beats"})
-	want := "http://localhost:8080/insights?repo=%2FUsers%2Fme%2Fcode%2Fbeats"
+	want := "http://localhost:8080/insights#repo=%2FUsers%2Fme%2Fcode%2Fbeats"
 	if got != want {
 		t.Errorf("expected %q, got %q", want, got)
 	}
@@ -54,18 +54,18 @@ func TestBuildInsightsURL_EncodesSpecialCharsInRepoPath(t *testing.T) {
 	if parsed.Path != "/insights" {
 		t.Errorf("expected /insights path, got %q", parsed.Path)
 	}
-	if parsed.Query().Get("repo") != "/Users/me/My Code/x&y=z" {
-		t.Errorf("repo round-trip failed, got %q", parsed.Query().Get("repo"))
+	if filterOf(t, parsed).Get("repo") != "/Users/me/My Code/x&y=z" {
+		t.Errorf("repo round-trip failed, got %q", filterOf(t, parsed).Get("repo"))
 	}
 }
 
 func TestBuildInsightsURL_LanguageOnly(t *testing.T) {
 	got := buildInsightsURL("http://localhost:8080", OpenFilter{Language: "go"})
 	parsed, _ := url.Parse(got)
-	if parsed.Query().Get("language") != "go" {
+	if filterOf(t, parsed).Get("language") != "go" {
 		t.Errorf("expected ?language=go, got %q", got)
 	}
-	if parsed.Query().Has("repo") || parsed.Query().Has("bundle") {
+	if filterOf(t, parsed).Has("repo") || filterOf(t, parsed).Has("bundle") {
 		t.Errorf("expected only the language param, got %q", got)
 	}
 }
@@ -73,7 +73,7 @@ func TestBuildInsightsURL_LanguageOnly(t *testing.T) {
 func TestBuildInsightsURL_BundleOnly(t *testing.T) {
 	got := buildInsightsURL("http://localhost:8080", OpenFilter{Bundle: "com.microsoft.VSCode"})
 	parsed, _ := url.Parse(got)
-	if parsed.Query().Get("bundle") != "com.microsoft.VSCode" {
+	if filterOf(t, parsed).Get("bundle") != "com.microsoft.VSCode" {
 		t.Errorf("expected ?bundle=com.microsoft.VSCode, got %q", got)
 	}
 }
@@ -90,13 +90,13 @@ func TestBuildInsightsURL_AllThreeAxesCompose(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unparseable: %v", err)
 	}
-	if parsed.Query().Get("repo") != "/Users/me/code/beats" {
+	if filterOf(t, parsed).Get("repo") != "/Users/me/code/beats" {
 		t.Errorf("repo missing, got %q", got)
 	}
-	if parsed.Query().Get("language") != "go" {
+	if filterOf(t, parsed).Get("language") != "go" {
 		t.Errorf("language missing, got %q", got)
 	}
-	if parsed.Query().Get("bundle") != "com.microsoft.VSCode" {
+	if filterOf(t, parsed).Get("bundle") != "com.microsoft.VSCode" {
 		t.Errorf("bundle missing, got %q", got)
 	}
 }
@@ -110,7 +110,7 @@ func TestBuildInsightsURL_OrderIsStable(t *testing.T) {
 	got := buildInsightsURL("http://localhost:8080", OpenFilter{
 		Repo: "r", Language: "l", Bundle: "b",
 	})
-	want := "http://localhost:8080/insights?bundle=b&language=l&repo=r"
+	want := "http://localhost:8080/insights#bundle=b&language=l&repo=r"
 	if got != want {
 		t.Errorf("expected stable ordering %q, got %q", want, got)
 	}
@@ -137,7 +137,7 @@ func TestRunOpen_PrintPathWritesBareURL(t *testing.T) {
 		_ = runOpen(cfg, OpenFilter{Repo: "/Users/me/code/beats"}, true)
 	})
 
-	want := "http://localhost:8080/insights?repo=%2FUsers%2Fme%2Fcode%2Fbeats\n"
+	want := "http://localhost:8080/insights#repo=%2FUsers%2Fme%2Fcode%2Fbeats\n"
 	if out != want {
 		t.Errorf("expected exact %q, got %q", want, out)
 	}
@@ -238,4 +238,17 @@ func TestRunOpen_PrintPathPipeableWithNoRepo(t *testing.T) {
 	if out != "http://localhost:8080/insights\n" {
 		t.Errorf("unexpected output: %q", out)
 	}
+}
+
+// filterOf reads the filter where the web app does: behind the `#`.
+func filterOf(t *testing.T, u *url.URL) url.Values {
+	t.Helper()
+	if u.RawQuery != "" {
+		t.Errorf("the browser would send %q", u.RawQuery)
+	}
+	values, err := url.ParseQuery(u.EscapedFragment())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return values
 }

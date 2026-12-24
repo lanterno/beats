@@ -63,6 +63,9 @@ func runOpen(cfg *config.Config, filter OpenFilter, printOnly bool) error {
 // FlowHeadline's pill onClick handlers — so a deep link from any of
 // those surfaces lands on the exact same page state.
 //
+// The filter goes behind the `#`, which the browser sends to nobody: a
+// folder's path is not for whoever delivers the page.
+//
 // Param order is alphabetical (bundle, language, repo) — Go's
 // url.Values encodes that way deterministically, which keeps URLs
 // stable across daemon versions for diffing in shell history.
@@ -81,7 +84,7 @@ func buildInsightsURL(base string, filter OpenFilter) string {
 	if len(q) == 0 {
 		return trimmed + "/insights"
 	}
-	return trimmed + "/insights?" + q.Encode()
+	return trimmed + "/insights#" + q.Encode()
 }
 
 // resolveHereRepo returns the path that should be used as the
