@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { buildInsightsUrl } from "./insightsUrl";
 import { type FlowSummary, formatStatusBar, type HealthSummary } from "./statusBar";
+import { webUrl } from "./webUrl";
 
 interface Heartbeat {
 	editor: "vscode";
@@ -217,7 +218,13 @@ function workspaceRoot(): string | null {
  */
 async function openInsights(): Promise<void> {
 	const cfg = vscode.workspace.getConfiguration("beats");
-	const base = cfg.get<string>("webUrl", "http://localhost:8080");
+	const base = webUrl(cfg.get<string>("webUrl"), await daemonHealth(cfg));
+	if (!base) {
+		void vscode.window.showWarningMessage(
+			"The daemon didn't say where your web app is. Start beatsd, or update it to v0.10.0 or later.",
+		);
+		return;
+	}
 	// Pass the active editor's languageId alongside the workspace path
 	// when both are available — narrows the landing view to "today's
 	// work in this repo, in this language", which is usually what the
@@ -228,6 +235,19 @@ async function openInsights(): Promise<void> {
 		language: vscode.window.activeTextEditor?.document.languageId,
 	});
 	await vscode.env.openExternal(vscode.Uri.parse(url));
+}
+
+/** Asked now and not taken from the status item, which may be hidden. */
+async function daemonHealth(cfg: vscode.WorkspaceConfiguration): Promise<unknown> {
+	try {
+		const port = cfg.get<number>("daemonPort", 37499);
+		const resp = await fetch(`http://127.0.0.1:${port}/health`, {
+			signal: AbortSignal.timeout(1000),
+		});
+		return resp.ok ? await resp.json() : null;
+	} catch {
+		return null;
+	}
 }
 
 function gitBranch(): string | null {

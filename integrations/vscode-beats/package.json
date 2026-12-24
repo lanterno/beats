@@ -2,7 +2,7 @@
   "name": "beats-vscode",
   "displayName": "LifePete",
   "description": "Workspace heartbeats for LifePete's flow daemon (beatsd) — tells it which git repo you're editing, so your Flow Score knows what you worked on.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "lanterno",
   "license": "MIT",
   "homepage": "https://lifepete.com",
@@ -63,8 +63,8 @@
         },
         "beats.webUrl": {
           "type": "string",
-          "default": "http://localhost:8080",
-          "description": "Base URL of your Beats web UI. Used by the 'Beats: Open Insights' command to deep-link to the analytics page. For self-hosted deploys, set this to your public URL."
+          "default": "",
+          "description": "Address of your web app, for the 'Beats: Open Insights' command. Empty: the one the daemon was paired with."
         },
         "beats.statusBar.enabled": {
           "type": "boolean",

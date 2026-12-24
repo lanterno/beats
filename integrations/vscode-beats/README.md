@@ -40,7 +40,7 @@ delete his data on his page.
 | `beats.daemonPort` | `37499` | Local TCP port the Beats daemon listens on. |
 | `beats.heartbeatIntervalSeconds` | `30` | Cadence in seconds (min 5). |
 | `beats.privacy.sendBranch` | `true` | Set to `false` to suppress branch names. |
-| `beats.webUrl` | `http://localhost:8080` | Base URL of your Beats web UI; the "Open Insights" command opens this. `https://lifepete.com` for an account there, or the address of your own server. |
+| `beats.webUrl` | empty | Address of your web app, which "Open Insights" opens. Empty takes the one the daemon was paired with, which it tells since v0.10.0. |
 | `beats.statusBar.enabled` | `true` | Show a status-bar item indicating whether the daemon is connected. |
 
 ## Commands
