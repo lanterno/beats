@@ -1,0 +1,70 @@
+name: E2E
+# The web app in Chromium against the real API and a real Mongo (ui/e2e): what no unit test
+# can see, a new account's first minute among it. Outside the deploy, which does not wait.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [ui/**, api/**, .github/workflows/e2e.yml]
+  pull_request:
+    paths: [ui/**, api/**, .github/workflows/e2e.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:9
+        ports: [27017:27017]
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand({ping:1})' --quiet"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BEATS_ENV_FILE: .env.test
+      DB_DSN: mongodb://localhost:27017
+      DB_NAME: beats_e2e
+      FORWARDED_ALLOW_IPS: 127.0.0.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          package_json_file: ui/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # The API and the script that signs the suite in share it, and nothing else has it.
+      - run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Start the API
+        working-directory: api
+        run: |
+          uv sync
+          nohup uv run uvicorn --app-dir src server:app --port 7999 --no-proxy-headers > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:7999/health
+      - run: pnpm install --frozen-lockfile
+        working-directory: ui
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: ui
+      - run: pnpm e2e --trace off
+        working-directory: ui
+      - if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/api.log"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: e2e
+          path: ui/test-results
+          retention-days: 7

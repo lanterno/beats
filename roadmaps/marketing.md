@@ -1,6 +1,6 @@
 # Marketing and selling LifePete
 
-**Blocks:** nothing in the code. **Blocked by:** for a post, steps 10 and 11 of
+**Blocks:** nothing in the code. **Blocked by:** for a post, step 10 of
 [shop-window.md](shop-window.md), and step 5 of
 [backoffice.md](backoffice.md); for organisations the owner does not know, counsel's review (#352) and
 payments (#345).
@@ -150,7 +150,7 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
 
 ## Work
 
-- [ ] Steps 10 and 11 of [shop-window.md](shop-window.md).
+- [ ] Step 10 of [shop-window.md](shop-window.md) green.
 - [ ] The words, approved once: the sentence, a paragraph, the price, and answers with their proof to the
   questions people will ask (how AI is used, who runs it, where the data is, whether there are backups, what an
   employer sees). They live in the plan and feed every page and form.

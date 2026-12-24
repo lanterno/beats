@@ -1,8 +1,7 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no post before steps 10 and 11, and step 5 of
-[backoffice.md](backoffice.md). **Blocked by:** the owner's
-yes to the tap (step 11).
+**Blocks:** [marketing.md](marketing.md): no post before step 10 is green, and step 5 of
+[backoffice.md](backoffice.md). **Blocked by:** nothing.
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
 them, the rest mostly by reading the code and the documents. The code is well tested; the way in is not,
@@ -52,7 +51,9 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
 on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, plainer words, and
 step 5, a first screen that starts a timer, step 6, v0.11.0 with images to run your own, and step 8,
-typefaces of our own, on 2026-12-24, and with them step 7, a home page of what works in a browser.
+typefaces of our own, on 2026-12-24, and with them step 7, a home page of what works in a browser, and
+step 11, the one tap that asks where somebody heard of LifePete (PRIVACY.md). It is taken out again if it
+only names the same places as the visitor counts.
 
 - [ ] **A report link's secret stays in the browser** (S). A report link and an invitation carry
   it in the page's address, which Cloudflare and Firebase see as they deliver the page (PRIVACY.md, *The
@@ -93,16 +94,8 @@ typefaces of our own, on 2026-12-24, and with them step 7, a home page of what w
 
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* each page opens in a browser that
   has been there before, and a self-hosted build holds none of them.
-- [ ] **The end-to-end tests run by themselves** (S). `ui/e2e` runs in no workflow, so a new account's first
-  minute (`first-timer.spec.ts`) is only checked by hand. A job of its own with the API and a Mongo beside it,
-  outside the deploy.
 - [ ] **10. The shop window is watched every day.** Built (CLAUDE.md, *The shop window*), and red until the
   redirect of www below. *Done when* it is green against the live site and the newest release.
-- [ ] **11. One tap: "Where did you hear of LifePete?"** (M, after its sentence in PRIVACY.md and the
-  owner's yes). A line on the signed-in home page once a first session is finished, never a dialog: a fixed
-  list and Skip. It adds one to that week's count and touches nothing on the account. Not shown under Do Not
-  Track or Global Privacy Control. It cannot be asked afterwards, so it is live before the first post. The
-  first to go if time is short, and taken out again if it only names the same places as the visitor counts.
 - [ ] **12. What strangers hit** (M, a reserve). First candidate: the daemon's timer offer. With no timer
   running a minute on Linux scores 0.60 at most and the offer needs 0.70
   (`daemon/internal/autotimer/suggest.go`), so it never comes; on a Mac it needs eight minutes in a row in
