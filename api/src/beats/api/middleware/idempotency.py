@@ -45,12 +45,12 @@ logger = logging.getLogger(__name__)
 # Only mutation endpoints that the offline queue may replay are guarded here.
 # Add to this list as more write paths gain offline support.
 IDEMPOTENT_PATH_PREFIXES: tuple[str, ...] = (
-    "/api/projects/",  # covers /{id}/start and /stop (narrow match below)
+    "/api/projects/",  # covers /{id}/start, /{id}/switch and /stop (narrow match below)
 )
 
 # Within the prefix, require one of these suffixes to opt in. Keeps CRUD paths
 # like GET /api/projects/{id} out of the cache.
-IDEMPOTENT_PATH_SUFFIXES: tuple[str, ...] = ("/start", "/stop")
+IDEMPOTENT_PATH_SUFFIXES: tuple[str, ...] = ("/start", "/stop", "/switch")
 
 # Whole paths guarded as they stand. The companion queues a session logged
 # after the fact (POST) and an edit to one (PUT) while offline: a replayed

@@ -203,6 +203,20 @@ class TestStopNamesItsTimer:
         again = switch("2026-04-16T11:00:00Z").json()
         assert (again["changed"], again["stopped"]) == (False, None)
 
+    def test_a_replayed_switch_starts_nothing_again(self, client, auth_headers):
+        """Its answer was lost and the timer stopped since: sent again under the
+        same X-Client-Id, it is answered from the record."""
+        kite = self._project(client, auth_headers, "Studio Kite")
+        headers = {**auth_headers, "X-Client-Id": "offline-switch-1"}
+        made = {"time": "2026-04-16T10:00:00Z"}
+        first = client.post(f"/api/projects/{kite}/switch", json=made, headers=headers)
+        assert first.status_code == 200, first.text
+        self._stop(client, auth_headers, "2026-04-16T11:00:00Z")
+
+        replay = client.post(f"/api/projects/{kite}/switch", json=made, headers=headers)
+        assert replay.json() == first.json()
+        assert self._running(client, auth_headers)["isBeating"] is False
+
     def test_a_timer_switched_elsewhere_keeps_running(self, client, auth_headers):
         northwind = self._project(client, auth_headers, "Northwind")
         kite = self._project(client, auth_headers, "Studio Kite")
