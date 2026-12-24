@@ -812,6 +812,9 @@ class FlowWindow(TzNormalizedModel):
     dominant_bundle_id: str = ""
     dominant_category: str = ""
     context_switches: int = 0
+    # Which formula made the score (`ScoringVersion` in the daemon's scorer.go).
+    # None from a daemon older than the field: version 1, whose scores read lower.
+    scoring_version: int | None = None
     active_project_id: str | None = None
     # Editor context — populated by the daemon from the most recent fresh
     # heartbeat received from an editor extension (today: VS Code via

@@ -18,11 +18,17 @@ from beats.api.dependencies import (
 )
 from beats.api.rate_limits import account_key, signals_writes_limit, signals_writes_off
 from beats.api.routers.auth import limiter
+from beats.domain.exceptions import NoObjectMatched
 from beats.domain.flow import flow_figures
 from beats.domain.models import FlowWindow, PendingSuggestion, Project, SignalSummary
 from beats.domain.project_places import projects_at_path
 
 router = APIRouter(prefix="/api/signals", tags=["signals"])
+
+# The daemon's categories (daemon/internal/collector/categories.go) in which an
+# hour is work whatever the project. A browser, a chat or an app it does not know
+# may be anything, so those offer no project that nothing else points to.
+WORK_CATEGORIES = frozenset({"coding", "design", "writing"})
 
 
 def _write_limit():
@@ -53,6 +59,7 @@ class PostFlowWindowRequest(BaseModel):
     dominant_bundle_id: str = ""
     dominant_category: str = ""
     context_switches: int = 0
+    scoring_version: int | None = Field(default=None, ge=1, le=100)
     active_project_id: str | None = None
     # Editor heartbeat snapshot at the time the daemon flushed the window.
     # All optional — older daemons (and windows where no editor was active)
@@ -74,6 +81,7 @@ class FlowWindowResponse(BaseModel):
     dominant_bundle_id: str
     dominant_category: str
     context_switches: int
+    scoring_version: int | None = None
     active_project_id: str | None
     editor_repo: str | None = None
     editor_branch: str | None = None
@@ -152,6 +160,7 @@ async def post_flow_window(
         dominant_bundle_id=body.dominant_bundle_id,
         dominant_category=body.dominant_category,
         context_switches=body.context_switches,
+        scoring_version=body.scoring_version,
         active_project_id=body.active_project_id,
         editor_repo=body.editor_repo,
         editor_branch=body.editor_branch,
@@ -475,7 +484,7 @@ async def suggest_timer(
 ) -> AutoTimerSuggestion:
     """Check if a timer should be auto-started based on flow state.
 
-    Called by the daemon when Flow Score >= 0.7 for 8+ consecutive minutes.
+    Called by the daemon when Flow Score >= 0.7 in eight of the last ten minutes.
 
     Matching priority:
     1. editor_repo against project.autostart_repos — if the user's
@@ -486,6 +495,9 @@ async def suggest_timer(
     2. dominant_category against project.category — fallback when
        the editor_repo is empty (no editor active) or no project
        claims it.
+    3. the project tracked last, while the app in front is one people
+       work in. Most projects have neither paths nor a category, and
+       without this nobody who set up neither was ever offered a timer.
 
     On a positive match the suggestion is also persisted via
     `pending_repo.create` so the companion's notification poller can
@@ -534,6 +546,16 @@ async def suggest_timer(
         if p.category and p.category == body.dominant_category:
             return await _persist_and_return(p, None)
 
+    # 3. The project tracked last, if it is still one to track.
+    if body.dominant_category in WORK_CATEGORIES:
+        try:
+            last = await timer_service.beat_repo.get_last()
+        except NoObjectMatched:
+            return AutoTimerSuggestion(should_suggest=False)
+        for p in projects:
+            if p.id == last.project_id:
+                return await _persist_and_return(p, None)
+
     return AutoTimerSuggestion(should_suggest=False)
 
 
@@ -559,6 +581,7 @@ class PendingSuggestionsResponse(BaseModel):
 async def get_pending_suggestions(
     user_id: CurrentUserId,
     pending_repo: PendingSuggestionRepoDep,
+    timer_service: TimerServiceDep,
     since: datetime | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> PendingSuggestionsResponse:
@@ -566,11 +589,19 @@ async def get_pending_suggestions(
 
     See [post] /suggest-timer for the write side. This endpoint is the
     companion-side read surface — same shape and semantics as
-    `/recent-drift`. Newest-first, capped at 100.
+    `/recent-drift`. Newest-first, capped at 100. One from before the last
+    session began is answered, whichever app started the timer, and left out.
     """
     if since is None:
         since = datetime.now(UTC) - timedelta(minutes=30)
     suggestions = await pending_repo.list_recent(since, limit=limit)
+    if suggestions:
+        try:
+            began = (await timer_service.beat_repo.get_last()).start
+        except NoObjectMatched:
+            began = None
+        if began is not None:
+            suggestions = [s for s in suggestions if s.suggested_at > began]
     return PendingSuggestionsResponse(
         suggestions=[
             PendingSuggestionResponse(

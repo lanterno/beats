@@ -11,6 +11,67 @@ from datetime import UTC, datetime, timedelta
 from api_helpers import _pair_device
 
 
+class TestTheProjectTrackedLast:
+    """What is offered to somebody who set up neither paths nor categories."""
+
+    def test_the_project_tracked_last_is_offered_for_work_alone(self, client, auth_headers):
+        """With no path and no category to go by, the offer names the project
+        tracked last; and it is gone once a timer has been started since."""
+        _, device_headers = _pair_device(client, auth_headers)
+
+        def ask(category):
+            now = datetime.now(UTC)
+            resp = client.post(
+                "/api/signals/suggest-timer",
+                json={
+                    "window_start": (now - timedelta(minutes=1)).isoformat(),
+                    "window_end": now.isoformat(),
+                    "flow_score": 0.9,
+                    "cadence_score": 0.5,
+                    "coherence_score": 1.0,
+                    "category_fit_score": 0.0,
+                    "idle_fraction": 0.0,
+                    "dominant_category": category,
+                },
+                headers=device_headers,
+            )
+            assert resp.status_code == 200, resp.text
+            return resp.json()
+
+        def track(project_id):
+            start = client.post(
+                f"/api/projects/{project_id}/start",
+                json={"time": datetime.now(UTC).isoformat()},
+                headers=auth_headers,
+            )
+            assert start.status_code == 200, start.text
+            stop = client.post(
+                "/api/projects/stop",
+                json={"time": datetime.now(UTC).isoformat()},
+                headers=auth_headers,
+            )
+            assert stop.status_code == 200, stop.text
+
+        def pending():
+            resp = client.get("/api/signals/pending-suggestions", headers=auth_headers)
+            return [s["project_id"] for s in resp.json()["suggestions"]]
+
+        ids = [
+            client.post("/api/projects/", json={"name": n}, headers=auth_headers).json()["id"]
+            for n in ("Garden", "Kitchen")
+        ]
+        assert ask("coding")["should_suggest"] is False  # nothing tracked yet
+
+        track(ids[1])
+        track(ids[0])
+        assert ask("browser")["should_suggest"] is False
+        assert ask("coding")["project_id"] == ids[0]
+        assert pending() == [ids[0]]
+
+        track(ids[1])
+        assert pending() == []
+
+
 class TestTimerSuggestionsAPI:
     """`/api/signals/suggest-timer` and what the companion polls, plus the
     project-write fields and the timer context the daemon reads."""
@@ -488,7 +549,7 @@ class TestTimerSuggestionsAPI:
         _, device_headers = _pair_device(client, auth_headers)
         resp = client.post(
             "/api/signals/drift",
-            json={},  # missing all three required fields
+            json={"time": datetime.now(UTC).isoformat()},  # missing all three required fields
             headers=device_headers,
         )
         assert resp.status_code == 422
