@@ -150,7 +150,7 @@ on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
 
 ## Work
 
-- [ ] Steps 6 and 7 of [shop-window.md](shop-window.md), then the imprint of step 9, then 10 and 11.
+- [ ] The imprint of step 9 of [shop-window.md](shop-window.md), then its steps 10 and 11.
 - [ ] The words, approved once: the sentence, a paragraph, the price, and answers with their proof to the
   questions people will ask (how AI is used, who runs it, where the data is, whether there are backups, what an
   employer sees). They live in the plan and feed every page and form.
