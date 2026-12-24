@@ -24,6 +24,8 @@ class InsightsFilter {
 ///
 /// - `base` is normalized: trailing slash stripped so the result is
 ///   always `<base>/insights` not `<base>//insights`.
+/// - The filter goes behind the `#`, which the browser sends to nobody:
+///   a folder's path is not for whoever delivers the page.
 /// - Filter values are URL-encoded so paths with spaces / `&` / `=`
 ///   round-trip safely.
 /// - Param order is alphabetical (bundle, language, repo) — same as
@@ -49,5 +51,5 @@ String buildInsightsUrl(String base, [InsightsFilter? filter]) {
   final query = sortedKeys
       .map((k) => '$k=${Uri.encodeQueryComponent(params[k]!)}')
       .join('&');
-  return '$trimmed/insights?$query';
+  return '$trimmed/insights#$query';
 }

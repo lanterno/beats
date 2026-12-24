@@ -20,7 +20,7 @@ void main() {
       expect(
         buildInsightsUrl(
             'http://localhost:8080', const InsightsFilter(repo: '/Users/me/code/beats')),
-        'http://localhost:8080/insights?repo=%2FUsers%2Fme%2Fcode%2Fbeats',
+        'http://localhost:8080/insights#repo=%2FUsers%2Fme%2Fcode%2Fbeats',
       );
     });
 
@@ -33,7 +33,7 @@ void main() {
       );
       expect(
         buildInsightsUrl('https://beats.example.com/', const InsightsFilter(repo: '/code/x')),
-        'https://beats.example.com/insights?repo=%2Fcode%2Fx',
+        'https://beats.example.com/insights#repo=%2Fcode%2Fx',
       );
     });
 
@@ -57,18 +57,18 @@ void main() {
           const InsightsFilter(repo: '/Users/me/My Code/x&y=z'));
       final parsed = Uri.parse(url);
       expect(parsed.path, '/insights');
-      expect(parsed.queryParameters['repo'], '/Users/me/My Code/x&y=z');
+      expect(Uri.splitQueryString(parsed.fragment)['repo'], '/Users/me/My Code/x&y=z');
     });
 
     test('appends ?language=<id> when only language is set', () {
       final url = buildInsightsUrl('http://localhost:8080', const InsightsFilter(language: 'go'));
-      expect(Uri.parse(url).queryParameters['language'], 'go');
+      expect(Uri.splitQueryString(Uri.parse(url).fragment)['language'], 'go');
     });
 
     test('appends ?bundle=<id> when only bundle is set', () {
       final url = buildInsightsUrl(
           'http://localhost:8080', const InsightsFilter(bundle: 'com.microsoft.VSCode'));
-      expect(Uri.parse(url).queryParameters['bundle'], 'com.microsoft.VSCode');
+      expect(Uri.splitQueryString(Uri.parse(url).fragment)['bundle'], 'com.microsoft.VSCode');
     });
 
     test('composes all three axes in the URL', () {
@@ -80,7 +80,7 @@ void main() {
           bundle: 'com.microsoft.VSCode',
         ),
       );
-      final params = Uri.parse(url).queryParameters;
+      final params = Uri.splitQueryString(Uri.parse(url).fragment);
       expect(params['repo'], '/Users/me/code/beats');
       expect(params['language'], 'go');
       expect(params['bundle'], 'com.microsoft.VSCode');
@@ -96,7 +96,7 @@ void main() {
         'http://localhost:8080',
         const InsightsFilter(repo: 'r', language: 'l', bundle: 'b'),
       );
-      expect(url, 'http://localhost:8080/insights?bundle=b&language=l&repo=r');
+      expect(url, 'http://localhost:8080/insights#bundle=b&language=l&repo=r');
     });
   });
 }
