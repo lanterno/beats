@@ -22,12 +22,14 @@ import {
 	type CommandField,
 	type CommandSpec,
 	commandSpec,
+	endsFor,
 	FAMILIES,
 	familyOf,
 	fieldsOf,
 	noticesOf,
 	ON_THE_RECORD,
 	startingArgs,
+	unanswered,
 } from "@/shared/commands";
 import { plainMessage } from "@/shared/lib/errors";
 import { handedOver } from "@/shared/lib/handover";
@@ -140,6 +142,89 @@ function Problem({ id, message }: { id: string; message: string | undefined }) {
 	) : null;
 }
 
+/** The buttons of one box, in place of typing. */
+function Buttons({
+	label,
+	options,
+}: {
+	label: string;
+	options: Array<{ label: string; chosen: boolean; choose: () => void }>;
+}) {
+	return (
+		// biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a rounded flex track across browsers
+		<div role="group" aria-label={label}>
+			<p className="text-[13px] text-ink-muted">{label}</p>
+			<div className="mt-1 flex flex-wrap gap-2">
+				{options.map((option) => (
+					<button
+						key={option.label}
+						type="button"
+						aria-pressed={option.chosen}
+						onClick={option.choose}
+						className={`inline-flex min-h-10 items-center rounded-full px-4 py-1.5 text-left text-[14px] ${
+							option.chosen ? "bg-wash-strong font-bold" : "bg-wash hover:bg-wash-strong"
+						}`}
+					>
+						{option.label}
+					</button>
+				))}
+			</div>
+		</div>
+	);
+}
+
+function Choices({
+	field,
+	value,
+	onChange,
+}: {
+	field: CommandField;
+	value: unknown;
+	onChange: (value: unknown) => void;
+}) {
+	const several = Array.isArray(value) ? value : [];
+	return (
+		<Buttons
+			label={field.label}
+			options={(field.options ?? []).map((option) => {
+				const chosen = field.many ? several.includes(option.value) : value === option.value;
+				return {
+					label: option.label,
+					chosen,
+					choose: () =>
+						onChange(
+							!field.many
+								? option.value
+								: chosen
+									? several.filter((v) => v !== option.value)
+									: [...several, option.value],
+						),
+				};
+			})}
+		/>
+	);
+}
+
+/** Which end is chosen is kept by its name: pressed again on a page left open,
+ * it is that long from now and not from when the page opened. */
+function Ends({ field, onChange }: { field: CommandField; onChange: (value: string) => void }) {
+	const [{ ends, chosen }] = useState(() => endsFor(field, new Date()));
+	const [picked, setPicked] = useState(chosen);
+	return (
+		<Buttons
+			label={field.label}
+			options={ends.map((end, i) => ({
+				label: end.label,
+				chosen: i === picked,
+				choose: () => {
+					setPicked(i);
+					onChange(end.at(new Date()).toISOString());
+				},
+			}))}
+		/>
+	);
+}
+
 function Fields({
 	fields,
 	args,
@@ -176,6 +261,20 @@ function Fields({
 						</label>
 						<Problem id={said} message={problem} />
 					</div>
+				) : field.kind === "choice" || field.kind === "until" ? (
+					<div key={field.key} className="w-full">
+						{field.kind === "until" ? (
+							<Ends field={field} onChange={(value) => onChange(field.key, value)} />
+						) : (
+							<Choices
+								field={field}
+								value={args[field.key]}
+								onChange={(value) => onChange(field.key, value)}
+							/>
+						)}
+						{field.hint ? <p className="mt-1 text-[13px] text-ink-muted">{field.hint}</p> : null}
+						<Problem id={said} message={problem} />
+					</div>
 				) : (
 					<div
 						key={field.key}
@@ -184,6 +283,7 @@ function Fields({
 						<TextField
 							label={field.label}
 							value={String(args[field.key] ?? "")}
+							type={field.kind === "day" ? "date" : undefined}
 							inputMode={field.kind === "number" ? "numeric" : undefined}
 							onChange={(e) => onChange(field.key, e.target.value)}
 							aria-invalid={problem ? true : undefined}
@@ -248,18 +348,19 @@ function CommandReview() {
 	// box to edit.
 	const [search] = useSearchParams();
 	const handed = handedOver(search, useLocation().state);
+	const oneNetwork = Boolean(handed?.network);
 	const [args, setArgs] = useState<Record<string, unknown>>(() =>
-		spec ? startingArgs(spec, subject, (key) => search.get(key)) : {},
+		spec ? startingArgs(spec, subject, (key) => search.get(key), oneNetwork) : {},
 	);
 	const family = FAMILIES[spec?.family ?? "account"];
-	const fields = spec ? fieldsOf(spec, subject) : [];
+	const fields = spec ? fieldsOf(spec, subject, oneNetwork) : [];
 	const [typed, setTyped] = useState("");
 
 	// Previewed with the arguments as they stand, once typing has stopped:
 	// the route validates them exactly as the act will, so an unfilled field
 	// comes back 422 and that is the page's own "there is more to fill in",
 	// not a failure. Settled, or every keystroke would be a request.
-	const sentArgs = spec ? { ...requestArgs(spec, subject, args), ...handed } : {};
+	const sentArgs = spec ? { ...requestArgs(spec, subject, args, oneNetwork), ...handed } : {};
 	const settledArgs = useSettled(sentArgs);
 	const readAgain = () => {
 		for (const key of [
@@ -372,8 +473,14 @@ function CommandReview() {
 		!preview.isPending &&
 		!preview.isPlaceholderData &&
 		JSON.stringify(sentArgs) === JSON.stringify(settledArgs);
+	const incomplete = refusal.incomplete || unanswered(fields, args);
 	const ready =
-		previewed && !preview.error && !blocked && !done && (!needsTyping || typed.trim().length > 0);
+		previewed &&
+		!incomplete &&
+		!preview.error &&
+		!blocked &&
+		!done &&
+		(!needsTyping || typed.trim().length > 0);
 
 	return (
 		<Page
@@ -567,7 +674,7 @@ function CommandReview() {
 								<Link to={back.to} className={buttonClass("secondary")}>
 									Leave it as it is
 								</Link>
-								{refusal.incomplete ? (
+								{incomplete ? (
 									<span className="text-[14px] text-ink-muted">
 										Fill in the fields above first.
 									</span>
@@ -634,9 +741,10 @@ export function requestArgs(
 	spec: CommandSpec,
 	subject: string,
 	args: Record<string, unknown>,
+	oneNetwork = false,
 ): Record<string, unknown> {
 	const named = spec.subjectless ? {} : FAMILIES[spec.family].named(subject);
-	return { ...named, ...sent(fieldsOf(spec, subject), args) };
+	return { ...named, ...sent(fieldsOf(spec, subject, oneNetwork), args) };
 }
 
 /** Only the fields this command declares, with empty boxes left out so the
@@ -652,12 +760,7 @@ function sent(fields: CommandField[], args: Record<string, unknown>): Record<str
 		const value = args[field.key];
 		if (field.kind === "checkbox") out[field.key] = Boolean(value);
 		else if (value === undefined || value === null || String(value).trim() === "") continue;
-		else if (field.key === "affected" && typeof value === "string")
-			// The status commands take a list; the box is one line of names.
-			out[field.key] = value
-				.split(",")
-				.map((v) => v.trim())
-				.filter(Boolean);
+		else if (field.options?.some((o) => o.unsent && o.value === value)) continue;
 		else if (field.kind === "number" && Number.isFinite(Number(value)))
 			out[field.key] = Number(value);
 		else out[field.key] = value;

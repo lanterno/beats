@@ -1,8 +1,7 @@
 # Marketing and selling LifePete
 
 **Blocks:** nothing in the code. **Blocked by:** for a post, step 10 of
-[shop-window.md](shop-window.md), and step 5 of
-[backoffice.md](backoffice.md); for organisations the owner does not know, counsel's review (#352) and
+[shop-window.md](shop-window.md); for organisations the owner does not know, counsel's review (#352) and
 payments (#345).
 
 Written on 2026-12-08 for #280, and rewritten on 2026-12-22 after nine pieces of research and a walk
@@ -146,7 +145,7 @@ employer would check in the record is in [organisations.md](organisations.md), *
 The limits are in docs/backoffice.md (*The storage limit*), [sign-in.md](sign-in.md) and #402. Before a post:
 one warm instance, a lower coach limit for that week, the number to slow sign-ups to agreed beforehand, API
 deploys frozen the evening before (the web app is not held by the freeze), and the README's commands run once
-on an empty machine. The brake is step 5 of [backoffice.md](backoffice.md).
+on an empty machine. What to press on the day is the runbook *Many people come at once*.
 
 ## Work
 

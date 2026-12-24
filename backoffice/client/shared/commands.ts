@@ -20,7 +20,16 @@ import { whole } from "@/shared/lib/format";
 export interface CommandField {
 	key: string;
 	label: string;
-	kind: "text" | "number" | "checkbox";
+	/** `until` is an end an hour, four, a morning or a week away; `choice` one of
+	 * `options`, or several with `many`; `day` a date. None of the three is typed. */
+	kind: "text" | "number" | "checkbox" | "until" | "choice" | "day";
+	options?: readonly Option[];
+	/** Any number of the options, sent as a list. */
+	many?: true;
+	/** Nothing is chosen for the operator, and the act waits until they have. */
+	asks?: true;
+	/** An end no later than UTC midnight, when a network's key changes. */
+	byMidnight?: true;
 	/** Said under the field, where the label is not enough. */
 	hint?: string;
 	/** A page may hand this box its value in the link it opens the review
@@ -30,6 +39,54 @@ export interface CommandField {
 	 * box at all: it may not be in a link (shared/lib/handover.ts). */
 	linked?: true;
 }
+
+/** One button of a `choice`. */
+export interface Option {
+	value: string | number;
+	label: string;
+	/** Chosen by sending nothing: a pause is sign-ups without a ceiling. */
+	unsent?: true;
+}
+
+const HOUR = 60 * 60 * 1000;
+
+export interface End {
+	label: string;
+	/** The instant, reckoned from the moment it is pressed. */
+	at: (now: Date) => Date;
+}
+
+/** The ends a pause or a freeze may have. The morning is the device's own;
+ * a week is some minutes short of one, since the API refuses anything longer
+ * and its clock is not this one's. */
+const ENDS: readonly End[] = [
+	{ label: "1 hour", at: (now) => new Date(now.getTime() + HOUR) },
+	{ label: "4 hours", at: (now) => new Date(now.getTime() + 4 * HOUR) },
+	{
+		label: "Tomorrow at 09:00",
+		at: (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9),
+	},
+	{ label: "7 days", at: (now) => new Date(now.getTime() + 7 * 24 * HOUR - 10 * 60 * 1000) },
+];
+
+const utcMidnight = (now: Date) =>
+	new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+
+/** The ends on offer at `now`, and which is chosen already: four hours, or
+ * midnight where that comes first. */
+export function endsFor(field: CommandField, now: Date): { ends: readonly End[]; chosen: number } {
+	if (!field.byMidnight) return { ends: ENDS, chosen: 1 };
+	const midnight = utcMidnight(now);
+	const ends = [
+		...ENDS.filter((end) => end.at(now) < midnight),
+		{ label: "Midnight UTC", at: utcMidnight },
+	];
+	return { ends, chosen: Math.min(1, ends.length - 1) };
+}
+
+/** Whether a box the operator has to answer is still unanswered. */
+export const unanswered = (fields: CommandField[], args: Record<string, unknown>): boolean =>
+	fields.some((field) => field.asks && (args[field.key] ?? "") === "");
 
 /** Who notices this act on this subject. */
 export const noticesOf = (
@@ -179,8 +236,9 @@ export interface CommandSpec {
 	/** Destructive: the review wears the warning, and the button does not
 	 * wear the sun. */
 	grave?: boolean;
-	/** Fixed, or by subject: a control's fields depend on which control. */
-	fields?: CommandField[] | ((subject: string) => CommandField[]);
+	/** Fixed, or by subject: a control's fields depend on which control, and on
+	 * whether one network was handed over with it. */
+	fields?: CommandField[] | ((subject: string, oneNetwork: boolean) => CommandField[]);
 	/** Arguments the act takes from its preview's "now" rather than from a
 	 * box: the version of what was reviewed, so the API can refuse an act on
 	 * something that changed after the review (the status file's
@@ -196,8 +254,8 @@ export interface CommandSpec {
 	) => Change[];
 }
 
-export const fieldsOf = (spec: CommandSpec, subject: string): CommandField[] =>
-	typeof spec.fields === "function" ? spec.fields(subject) : (spec.fields ?? []);
+export const fieldsOf = (spec: CommandSpec, subject: string, oneNetwork = false): CommandField[] =>
+	typeof spec.fields === "function" ? spec.fields(subject, oneNetwork) : (spec.fields ?? []);
 
 const limitRow = (
 	what: string,
@@ -500,8 +558,8 @@ export const ORGANISATION_COMMANDS: CommandSpec[] = [
 			{
 				key: "closes_on",
 				label: "Closes on",
-				kind: "text",
-				hint: "YYYY-MM-DD. Empty: 60 days from today, in the organisation's timezone.",
+				kind: "day",
+				hint: "Empty: 60 days from today, in the organisation's timezone.",
 			},
 		],
 		changes: (before, args) => [
@@ -646,6 +704,7 @@ export const LIMITS = [
 	"writes_per_minute_beats",
 	"writes_per_minute_signals",
 	"imports_per_hour",
+	"coach_usd_per_month",
 ] as const;
 export type ControlName = (typeof PAUSES)[number] | (typeof LIMITS)[number];
 
@@ -687,17 +746,52 @@ export const CONTROLS: Record<
 		note: "Suggested: 10 an hour.",
 		unit: "an hour",
 	},
+	coach_usd_per_month: {
+		title: "Coach, everybody together",
+		note: "What all accounts may cost in a month, beside each one's own cap. Past it the coach stops for everyone until the 1st.",
+		unit: "dollars a month",
+	},
 };
 
-const PAUSE_FIELDS: CommandField[] = [
+const said = (...reasons: string[]): Option[] =>
+	reasons.map((reason) => ({ value: reason, label: reason }));
+
+/** Why something is paused, the likeliest first: it is chosen already. */
+const PAUSE_REASONS: Record<(typeof PAUSES)[number], Option[]> = {
+	coach: said("It costs too much", "It answers badly", "Its provider has trouble"),
+	webhooks: said("They are failing", "They are misused"),
+	imports: said("They slow the database", "They are misused"),
+	signups: said("Many people at once", "They look like a script", "Signing up is broken"),
+};
+
+const pauseFields = (name: string, byMidnight: boolean): CommandField[] => [
 	{
 		key: "until",
-		label: "Until (UTC)",
-		kind: "text",
-		hint: "An instant like 2026-11-21T09:00:00Z. At most 7 days from now: every pause expires.",
+		label: "Ends after",
+		kind: "until",
+		...(byMidnight ? { byMidnight } : {}),
 	},
-	{ key: "reason", label: "Reason, for your record", kind: "text", hint: "Never shown to users." },
+	{
+		key: "reason",
+		label: "Reason, for your record",
+		kind: "choice",
+		options: PAUSE_REASONS[name as (typeof PAUSES)[number]] ?? [],
+		hint: "Never shown to users.",
+	},
 ];
+
+const CEILINGS: Option[] = [20, 50, 100].map((value) => ({ value, label: `${value} an hour` }));
+
+/** Sign-ups: how far to slow them, asked first. A network is only ever slowed. */
+const ceilingField = (oneNetwork: boolean): CommandField => ({
+	key: "value",
+	label: "Let in",
+	kind: "choice",
+	asks: true,
+	options: oneNetwork
+		? CEILINGS
+		: [...CEILINGS, { value: "none", label: "Nobody, a pause", unsent: true }],
+});
 
 const stateOf = (before: Record<string, unknown>, name: string): string => {
 	if (!before.set || !before.in_force)
@@ -730,20 +824,12 @@ export const CONTROL_COMMANDS: CommandSpec[] = [
 				? "Whoever goes past it, at once: the request is refused with 429 RATE_LIMITED, and the app tries again later."
 				: "Whoever it covers, at once: a refused request gets a fixed sentence (409, its own code). The reason stays here.",
 		undo: "Yes. Clear it, or set it again. A pause also ends by itself.",
-		fields: (name) =>
+		fields: (name, oneNetwork) =>
 			isLimit(name)
 				? [{ key: "value", label: CONTROLS[name as ControlName]?.unit ?? "Value", kind: "number" }]
 				: name === "signups"
-					? [
-							...PAUSE_FIELDS,
-							{
-								key: "value",
-								label: "Ceiling an hour",
-								kind: "number",
-								hint: "Leave empty to pause outright. One network is only ever slowed, until UTC midnight at the latest.",
-							},
-						]
-					: PAUSE_FIELDS,
+					? [ceilingField(oneNetwork), ...pauseFields(name, oneNetwork)]
+					: pauseFields(name, false),
 		changes: (before, args, name) => [
 			{
 				what: controlWhat(name, args),
@@ -752,11 +838,11 @@ export const CONTROL_COMMANDS: CommandSpec[] = [
 					? args.value
 						? `${args.value} ${CONTROLS[name as ControlName]?.unit ?? ""}`.trim()
 						: "No limit"
-					: name === "signups" && args.value
-						? `Slowed to ${args.value} an hour until ${String(args.until ?? "—").slice(0, 16)}`
-						: args.network
-							? "Slowed, once a ceiling is written"
-							: `Paused until ${String(args.until ?? "—").slice(0, 16)}`,
+					: name === "signups" && !args.value
+						? "Choose how many to let in"
+						: name === "signups" && args.value !== "none"
+							? `Slowed to ${args.value} an hour until ${instant(args.until)} UTC`
+							: `Paused until ${instant(args.until)} UTC`,
 			},
 		],
 	},
@@ -803,7 +889,7 @@ export const ERASURE_COMMANDS: CommandSpec[] = [
 				kind: "text",
 				hint: "A ticket number or the mail's date, like T-1234 or 2026-11-14: a few capital letters at most, then digits. Never a name or an address.",
 			},
-			{ key: "received_on", label: "Received on (UTC day)", kind: "text", hint: "YYYY-MM-DD" },
+			{ key: "received_on", label: "Received on (UTC day)", kind: "day" },
 			{
 				key: "user_id",
 				label: "Account id",
@@ -837,8 +923,13 @@ export const ERASURE_COMMANDS: CommandSpec[] = [
 			{
 				key: "reason",
 				label: "Reason",
-				kind: "text",
-				hint: "One of: erased, no_account, withdrawn",
+				kind: "choice",
+				asks: true,
+				options: [
+					{ value: "erased", label: "Erased" },
+					{ value: "no_account", label: "There was no account" },
+					{ value: "withdrawn", label: "They withdrew it" },
+				],
 			},
 		],
 		changes: (before, args) => [
@@ -869,13 +960,18 @@ export const DEPLOY_COMMANDS: CommandSpec[] = [
 			"Whoever merges: their build goes red saying it was frozen. Users notice nothing — nothing changes for them.",
 		undo: "Yes. Unfreeze it, then re-run the build Releases names: a build held back does not deploy by itself.",
 		fields: [
+			{ key: "until", label: "Ends after", kind: "until" },
 			{
-				key: "until",
-				label: "Until (UTC)",
-				kind: "text",
-				hint: "An instant like 2026-11-15T09:00:00Z. At most 7 days from now.",
+				key: "reason",
+				label: "Reason",
+				kind: "choice",
+				options: said(
+					"Many people at once",
+					"Something is being looked into",
+					"The database is being worked on",
+				),
+				hint: "Shown in the build's log.",
 			},
-			{ key: "reason", label: "Reason", kind: "text", hint: "Shown in the build's log." },
 		],
 		changes: (before, args) => [
 			{
@@ -883,7 +979,7 @@ export const DEPLOY_COMMANDS: CommandSpec[] = [
 				now: before.frozen
 					? `Frozen until ${String(before.until ?? "—").slice(0, 16)}`
 					: "Shipping",
-				after: `Frozen until ${String(args.until || "—").slice(0, 16)}`,
+				after: `Frozen until ${instant(args.until)} UTC`,
 			},
 			{ what: "Web app deploys", now: "Shipping", after: "Still shipping" },
 		],
@@ -939,7 +1035,13 @@ export const STATUS_COMMANDS: CommandSpec[] = [
 		notices: "Everyone who opens the app or the status page, within about a minute.",
 		undo: "Post again. Nothing is deleted: the last twenty posts stay on the page.",
 		fields: [
-			{ key: "state", label: "State", kind: "text", hint: `One of: ${STATUS_STATES.join(", ")}` },
+			{
+				key: "state",
+				label: "State",
+				kind: "choice",
+				asks: true,
+				options: STATUS_STATES.map((value) => ({ value, label: capital(value) })),
+			},
 			{
 				key: "message",
 				label: "Message",
@@ -949,8 +1051,13 @@ export const STATUS_COMMANDS: CommandSpec[] = [
 			{
 				key: "affected",
 				label: "Affected",
-				kind: "text",
-				hint: `Comma-separated, from: ${STATUS_PARTS.join(", ")}. Empty for none.`,
+				kind: "choice",
+				many: true,
+				options: STATUS_PARTS.map((value) => ({
+					value,
+					label: value === "api" ? "API" : capital(value),
+				})),
+				hint: "None chosen says none.",
 			},
 		],
 		changes: (before, args) => [
@@ -967,7 +1074,7 @@ export const STATUS_COMMANDS: CommandSpec[] = [
 					Array.isArray(before.affected) && before.affected.length
 						? before.affected.join(", ")
 						: "—",
-				after: String(args.affected || "—"),
+				after: Array.isArray(args.affected) ? args.affected.join(", ") || "—" : "—",
 			},
 		],
 	},
@@ -1024,24 +1131,33 @@ export const familyOf = (spec: CommandSpec): CommandSpec[] =>
 /** What every command puts on the record, said once. */
 export const ON_THE_RECORD = "You, the command, the subject, and what it changed on either side.";
 
-/** `webhooks_disabled` is a flag; the rest are numbers or text. */
-export const emptyArgs = (spec: CommandSpec, subject: string): Record<string, unknown> =>
-	Object.fromEntries(
-		fieldsOf(spec, subject).map((f) => [f.key, f.kind === "checkbox" ? false : ""]),
-	);
+/** What a box holds before anybody touches it: nothing, but for an end and for
+ * a choice that does not ask, which open with the likeliest chosen. */
+function untouched(field: CommandField): unknown {
+	if (field.kind === "checkbox") return false;
+	if (field.kind === "until") {
+		const now = new Date();
+		const { ends, chosen } = endsFor(field, now);
+		return ends[chosen]?.at(now).toISOString() ?? "";
+	}
+	if (field.many) return [];
+	return field.kind === "choice" && !field.asks ? (field.options?.[0]?.value ?? "") : "";
+}
 
 /**
- * The form a review opens with: every box empty but the ones a page may
- * hand over (`linked`), each read through `given` — the link's query today;
+ * The form a review opens with: every box as `untouched` has it, but the ones
+ * a page may hand over (`linked`), each read through `given` — the link's query today;
  * whatever carries it, nothing else is read.
  */
 export function startingArgs(
 	spec: CommandSpec,
 	subject: string,
 	given: (key: string) => string | null,
+	oneNetwork = false,
 ): Record<string, unknown> {
-	const args = emptyArgs(spec, subject);
-	for (const field of fieldsOf(spec, subject)) {
+	const fields = fieldsOf(spec, subject, oneNetwork);
+	const args = Object.fromEntries(fields.map((field) => [field.key, untouched(field)]));
+	for (const field of fields) {
 		const value = field.linked && field.kind !== "checkbox" ? given(field.key) : null;
 		if (value !== null) args[field.key] = value;
 	}

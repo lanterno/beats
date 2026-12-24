@@ -106,6 +106,21 @@ export const RUNBOOKS: Runbook[] = [
 		],
 	},
 	{
+		id: "many-people",
+		title: "Many people come at once",
+		reviewed_on: "2026-12-24",
+		about:
+			"Somebody told many others, or the coach has cost 80% of what everybody may cost in a month. Most of it holds by itself; what can run out is the coach's money, the day's mail and the database.",
+		steps: [
+			"Before, if you know the day: set min_instances to 1 in the tfvars, so that nobody waits for a cold start, set a ceiling for the coach and everybody together on Access and controls, and lower coach_monthly_budget_usd for the week. Then freeze the API's deploys from Releases once the last build is live.",
+			"During, read Today for errors and latency, and Trust and safety for the hour's sign-ups. People from many networks who write something are people: leave them.",
+			"If it is more than the service bears, slow sign-ups there: press Slow or pause all sign-ups, then a number, then Set this control. It ends by itself after four hours, and nobody who has an account is kept out.",
+			"The coach's ceiling: raise it on Access and controls if these are people using him. If a few accounts are far above the rest, lower theirs instead. Past the ceiling everybody reads that he is back on the 1st.",
+			"The day's codes by mail are a limit of their own, shared with confirmations and security notices. Leave it; its runbook is The day's mail is running out.",
+			"After, take back what you set for the week, and lift the freeze.",
+		],
+	},
+	{
 		id: "database-limit",
 		title: "The database is near its storage limit",
 		reviewed_on: "2026-12-08",

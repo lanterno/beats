@@ -45,7 +45,7 @@ export interface Refusal {
 
 export interface Day {
 	reads: { [P in ReadPath]: Answer<Reads[P]> };
-	/** What each review that is opened finds. Three of them want something typed
+	/** What each review that is opened finds. Two of them want something typed
 	 * first, and are refused until it is: how anybody meets them. */
 	previews: Record<
 		"account.suspend" | "account.erase" | "job.cancel" | "control.set" | "status.publish",
@@ -64,10 +64,9 @@ const unfilled = (...boxes: string[]): Refusal =>
 		boxes.map((path) => `${path}: Field required`).join("; "),
 		...boxes.map((path) => ({ path, message: "Field required", type: "missing" })),
 	);
-const NO_END = "a pause needs an until: every pause expires";
 const TYPED_FIRST = {
 	"account.suspend": unfilled("reason"),
-	"control.set": refused(NO_END, { path: "", message: NO_END, type: "value_error" }),
+	"control.set": { before: { set: false } },
 	"status.publish": unfilled("state", "message"),
 };
 
@@ -194,6 +193,7 @@ const still = { growth_bytes_a_month: null, growth_share_a_month: null };
 const nobody: Reads["/api/operator/attention"] = {
 	absence_requests_pending_over_14d: 0,
 	accounts_near_coach_cap: 0,
+	coach_near_ceiling: 0,
 	approvals_superseded_over_30d: 0,
 	controls_paused: 0,
 	database_near_storage_limit: 0,
@@ -404,6 +404,7 @@ export const busy: Day = {
 			due("erasure_request_open", -1, { subject_id: REQUEST }),
 			due("organisation_without_owner", 0, { since: null }),
 			due("account_near_coach_cap", 0, { since: null, subject_id: ACCOUNT }),
+			due("coach_near_ceiling", 0, { since: null, subject_id: "coach_usd_per_month" }),
 			due("control_slowed_network", 0.4, { subject_id: "signups", count: 3 }),
 			due("job_queued", 6, { subject_id: JOB }),
 			due("approvals_superseded", 9, { count: 4 }),
@@ -427,6 +428,16 @@ export const busy: Day = {
 				reason: "The provider is returning errors for every model we use",
 				until: at(0.1),
 				set_at: at(-0.02),
+				set_by: LONG,
+			},
+			{
+				name: "coach_usd_per_month",
+				network: null,
+				in_force: true,
+				value: 60,
+				reason: null,
+				until: null,
+				set_at: at(-20),
 				set_by: LONG,
 			},
 			{

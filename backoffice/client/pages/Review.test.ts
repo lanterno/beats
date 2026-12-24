@@ -6,9 +6,11 @@ import {
 	type CommandSpec,
 	commandSpec,
 	EVERY_ORGANISATION,
+	endsFor,
 	fieldsOf,
 	noticesOf,
 	startingArgs,
+	unanswered,
 } from "@/shared/commands";
 import { actArgs, changedNothing, maybeDone, refusalOf, requestArgs, sent, whenOf } from "./Review";
 
@@ -45,7 +47,7 @@ describe("sent", () => {
 			sent(fields("status.publish", "public"), {
 				state: "degraded",
 				message: "Syncing is slow",
-				affected: "",
+				affected: [],
 			}),
 		).toEqual({ state: "degraded", message: "Syncing is slow" });
 	});
@@ -148,16 +150,45 @@ describe("the control commands", () => {
 		expect(fields("control.set", "coach").map((f) => f.key)).toEqual(["until", "reason"]);
 		expect(fields("control.set", "writes_per_minute_beats").map((f) => f.key)).toEqual(["value"]);
 		expect(fields("control.set", "signups").map((f) => f.key)).toEqual([
+			"value",
 			"until",
 			"reason",
-			"value",
 		]);
+	});
+
+	// A ceiling left out is a pause, so nobody may send one by not choosing.
+	it("waits for how far to slow sign-ups, and never offers to pause one network", () => {
+		const set = commandSpec("control.set") as CommandSpec;
+		const open = startingArgs(set, "signups", () => null);
+		expect(unanswered(fieldsOf(set, "signups"), open)).toBe(true);
+		const paused = { ...open, value: "none" };
+		expect(unanswered(fieldsOf(set, "signups"), paused)).toBe(false);
+		expect(requestArgs(set, "signups", paused)).not.toHaveProperty("value");
+		expect(requestArgs(set, "signups", { ...open, value: 20 })).toMatchObject({ value: 20 });
+		const offered = fieldsOf(set, "signups", true).find((f) => f.key === "value")?.options;
+		expect(offered?.some((o) => o.unsent)).toBe(false);
+	});
+
+	it("offers ends the API takes, and for one network none past UTC midnight", () => {
+		const until = (oneNetwork: boolean) =>
+			fieldsOf(commandSpec("control.set") as CommandSpec, "signups", oneNetwork).find(
+				(f) => f.key === "until",
+			) as CommandField;
+		const late = new Date("2026-12-24T22:30:00Z");
+		const week = endsFor(until(false), late).ends.map((end) => end.at(late).getTime());
+		expect(Math.max(...week)).toBeLessThan(late.getTime() + 7 * 24 * 60 * 60 * 1000);
+		const { ends, chosen } = endsFor(until(true), late);
+		expect(ends.map((end) => end.at(late).toISOString())).toEqual([
+			"2026-12-24T23:30:00.000Z",
+			"2026-12-25T00:00:00.000Z",
+		]);
+		expect(ends[chosen]?.label).toBe("Midnight UTC");
 	});
 
 	it("says when a pause ends, and what a limit or a slow-down will be", () => {
 		const set = commandSpec("control.set");
 		const [pause] = set?.changes({ set: false }, { until: "2026-11-21T09:00:00Z" }, "coach") ?? [];
-		expect(pause.after).toContain("2026-11-21T09:00");
+		expect(pause.after).toContain("2026-11-21 09:00");
 		expect(pause.now).not.toBe(pause.after);
 		const [limit] = set?.changes({ set: false }, { value: 120 }, "writes_per_minute_beats") ?? [];
 		expect(limit.after).toContain("120");
@@ -169,7 +200,7 @@ describe("the control commands", () => {
 			) ?? [];
 		expect(slowed.now).toContain("20");
 		expect(slowed.after).toContain("10");
-		expect(slowed.after).toContain("2026-11-16T00:00");
+		expect(slowed.after).toContain("2026-11-16 00:00");
 	});
 
 	// The page hands the network over (shared/lib/handover.ts); the table
@@ -211,11 +242,11 @@ describe("the control commands", () => {
 
 describe("the status commands", () => {
 	// What goes public is shown whole: the parts as the API stores them, a
-	// list, beside the line the operator typed.
-	it("reads the stored parts and the typed ones alike", () => {
+	// list, beside those the operator chose.
+	it("reads the stored parts and the chosen ones alike", () => {
 		const rows = commandSpec("status.publish")?.changes(
 			{ published: true, state: "degraded", message: "Slow.", affected: ["coach"] },
-			{ state: "outage", message: "Down.", affected: "coach, api" },
+			{ state: "outage", message: "Down.", affected: ["coach", "api"] },
 			"public",
 		);
 		expect(rows?.[0].after).toContain("Down.");
@@ -348,7 +379,7 @@ describe("startingArgs", () => {
 		expect(start("status.publish", "public", "state=outage&message=Hacked&affected=api")).toEqual({
 			state: "",
 			message: "",
-			affected: "",
+			affected: [],
 		});
 	});
 
@@ -360,7 +391,9 @@ describe("startingArgs", () => {
 	// link can fill it, nor anything else in a slow-down.
 	it("fills no network from a link", () => {
 		const args = start("control.set", "signups", "network=k3y-0f-net&reason=forged&value=1");
-		expect(args).toEqual({ until: "", reason: "", value: "" });
+		expect(args).toEqual(start("control.set", "signups", ""));
+		expect(args).toMatchObject({ value: "" });
+		expect(JSON.stringify(args)).not.toMatch(/k3y|forged/);
 	});
 });
 
@@ -474,6 +507,8 @@ function problem(value: unknown, at: Schema): string | null {
 function filled(field: CommandField, property: Schema | undefined): unknown {
 	if (field.kind === "checkbox") return true;
 	if (field.kind === "number") return "20";
+	const choices = field.options?.map((option) => option.value);
+	if (choices) return field.many ? choices : choices[0];
 	const shapes = property ? (resolve(property).anyOf ?? [resolve(property)]) : [];
 	for (const shape of shapes) {
 		const one = shape.type === "array" ? resolve(shape.items ?? {}) : shape;

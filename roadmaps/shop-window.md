@@ -1,7 +1,6 @@
 # What a stranger meets
 
-**Blocks:** [marketing.md](marketing.md): no post before step 10 is green, and step 5 of
-[backoffice.md](backoffice.md). **Blocked by:** nothing.
+**Blocks:** [marketing.md](marketing.md): no post before step 10 is green. **Blocked by:** nothing.
 
 On 2026-12-22 the way in was followed as four strangers would: the daemon and a new account by running
 them, the rest mostly by reading the code and the documents. The code is well tested; the way in is not,

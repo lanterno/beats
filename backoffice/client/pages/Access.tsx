@@ -114,7 +114,13 @@ function ControlRows({
 							{controlState(name, control)}
 						</Chip>
 						<Link {...reviewOf("control.set", row)} className={buttonClass("secondary")}>
-							{inForce ? "Change" : limit ? "Set a limit" : "Pause"}
+							{inForce
+								? "Change"
+								: limit
+									? "Set a limit"
+									: name === "signups"
+										? "Slow or pause"
+										: "Pause"}
 						</Link>
 						{control ? (
 							<Link {...reviewOf("control.clear", row)} className={buttonClass("secondary")}>
@@ -159,8 +165,8 @@ export function Access() {
 				)}
 			</Panel>
 			<Panel
-				title="Limits per account, for everyone"
-				note="Beneath an account's own override and above the deployment's setting. These stay until cleared. Check the request log before setting one: the app retries a refusal, and a limit a real client reaches is a storm."
+				title="Limits, for everyone"
+				note="A write limit is per account, beneath its own override and above the deployment's setting; the coach's is one sum for all of them. These stay until cleared. Check the request log before setting one: the app retries a refusal, and a limit a real client reaches is a storm."
 			>
 				{controls.data ? <ControlRows names={LIMITS} controls={controls.data} /> : null}
 			</Panel>

@@ -11,8 +11,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
+import { Link } from "react-router";
 import { get } from "@/shared/api/client";
-import type { CapacityReport } from "@/shared/api/schema";
+import type { CapacityReport, ControlState } from "@/shared/api/schema";
 import {
 	cacheSentence,
 	coachMonth,
@@ -132,6 +133,11 @@ function ConnectionsTile({ connections }: { connections: CapacityReport["connect
 
 function CoachTile({ report, now }: { report: CapacityReport; now: Date }) {
 	const month = coachMonth(report.coach_cost, now);
+	const controls = useQuery({
+		queryKey: ["controls"],
+		queryFn: () => get<ControlState[]>("/api/operator/controls"),
+	});
+	const ceiling = controls.data?.find((c) => c.name === "coach_usd_per_month")?.value;
 	return (
 		<Tile label="Coach this month" value={dollars(month.spent)}>
 			{month.running.length > 1 ? (
@@ -145,6 +151,23 @@ function CoachTile({ report, now }: { report: CapacityReport; now: Date }) {
 					? "Too early in the month to say where it's heading."
 					: `Heading for about ${dollars(month.heading)}, at the pace so far.`}
 			</p>
+			{ceiling ? (
+				<Meter
+					value={month.spent}
+					max={ceiling}
+					label={`Ceiling for everybody: ${dollars(month.spent)} of ${dollars(ceiling)} spent`}
+				/>
+			) : null}
+			{controls.data ? (
+				<p className={caption}>
+					{ceiling
+						? `Of ${dollars(ceiling)} for everybody. Past it the coach stops until the 1st.`
+						: "No ceiling for everybody together."}{" "}
+					<Link to="/review/control.set/coach_usd_per_month" className="link">
+						{ceiling ? "Change it" : "Set one"}
+					</Link>
+				</p>
+			) : null}
 		</Tile>
 	);
 }

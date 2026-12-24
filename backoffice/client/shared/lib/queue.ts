@@ -168,6 +168,14 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		to: (row) => `/accounts/${row.subject_id}`,
 		runbook: "coach-cap",
 	},
+	coach_near_ceiling: {
+		title: () => "The coach has used 80% or more of what everybody may cost this month",
+		label: "Cost",
+		why: "Past the ceiling he stops for everyone until the 1st. Raise it if these are people using him; if a few accounts are far above the rest, lower those instead.",
+		next: "Open access and controls",
+		to: () => "/access",
+		runbook: "many-people",
+	},
 	database_near_storage_limit: {
 		title: () => "The database has used 80% or more of its storage limit",
 		label: "Capacity",

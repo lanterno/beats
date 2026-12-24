@@ -130,17 +130,21 @@ function SignupPanel({ report }: { report: AbuseReport }) {
 	return (
 		<Panel raised title={wave ? waveTitle(wave) : "Sign-ups"} note={said}>
 			{total > 0 ? <DayBars days={days} said={said} unit="Sign-ups" /> : null}
-			{wave ? (
+			{wave || total > 0 ? (
 				<div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 pb-5">
 					<p className="min-w-[16rem] flex-1 text-[15px] leading-relaxed">
-						{waveSentence(wave)} Offices, universities, carrier networks and an organisation
-						onboarding its staff all look like this.
+						{wave
+							? `${waveSentence(wave)} Offices, universities, carrier networks and an organisation onboarding its staff all look like this.`
+							: null}
 					</p>
 					{slow ? (
 						<Link {...slow} className={buttonClass("primary")}>
 							Slow sign-ups from Network A
 						</Link>
 					) : null}
+					<Link to="/review/control.set/signups" className={buttonClass("secondary")}>
+						Slow or pause all sign-ups
+					</Link>
 				</div>
 			) : (
 				<div className="pb-5" />

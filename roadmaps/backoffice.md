@@ -1,7 +1,6 @@
 # The back office, second version
 
-**Blocks:** the first post, by step 5; nothing else. **Blocked by:** nothing for step 5;
-the owner's yes to a private bucket for steps 3 and 4, and to a sentence in PRIVACY.md for step 6.
+**Blocks:** nothing. **Blocked by:** the owner's yes to a private bucket for steps 3 and 4, and to a sentence in PRIVACY.md for step 6.
 
 Asked for by the owner on 2026-12-22: a much better back office, with a marketing and sales
 center in it where Claude builds the plans. What is built is
@@ -41,8 +40,6 @@ sentences that were not true and the pages that slid sideways on a phone were me
   [docs/backoffice-mock/](../docs/backoffice-mock/) was never built.
 - **Fourteen entries need 964 px** and run off a laptop's screen. People and Accounts draw the
   same list.
-- **It asks for typing.** Seven of the 23 boxes in the reviews want a date or one of a few words.
-  Slowing sign-ups, the act most likely on a busy day, takes an instant in UTC written by hand.
 
 Worth keeping: the title that is a sentence, a review before every act, empty states that say what
 fills them, the "Back office" mark on every page, and an accessible base (axe finds almost
@@ -101,7 +98,7 @@ fine." at its end. **Growing it** is the first of these that is true: something 
 hours, and what followed; a step waits for the owner; nothing waits, and what Claude is on.
 
 Only four kinds of queue row are the operator's to act on: a failed job, an open erasure request,
-an account near its coach cap, the database near its limit. Step 5 adds a fifth, Pete's spending near
+an account near its coach cap, the database near its limit. A fifth is Pete's spending near
 its ceiling. Those are *Yours to do* and the badge. The other kinds are *Worth knowing*, which ends
 the row that reads "Today" for ever.
 
@@ -295,7 +292,8 @@ changed there when its step ships:
 ## Work
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
-sentences that were not true, shipped on 2026-12-22.
+sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a day with many people
+([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24.
 
 - [ ] **3. Plan opens** (M, after the owner's yes to the bucket). The owner approves a drawing
   first. `TestIAPVerifier` moves out of `api/src/test_operator.py` (1,036 lines) before the new route
@@ -331,25 +329,6 @@ sentences that were not true, shipped on 2026-12-22.
   `shared/commands.ts`; this one acts where it stands, so the test names it as its exception. Its own
   tests go in a new file: `test_operator_commands.py` has 21 lines left under its ceiling. *Done when*
   an answer pressed on a phone is in the next `plan.py pull`.
-- [ ] **5. Ready for many people at once** (M). `CommandField.kind` (`shared/commands.ts:23`)
-  gains `until`, `choice` and `day`: four buttons for an end (1 hour, 4 hours, tomorrow at 09:00 by the
-  device's clock, 7 days) and ready reasons, with 4 hours and the first reason already chosen, sending the
-  same JSON as today. Sign-ups say *Slow or pause* (`pages/Access.tsx:117`) and offer 20, 50 and 100 an
-  hour, beside the sign-up signal.
-
-  One monthly ceiling for Pete over all accounts together, beside the one each account has. It is a limit in
-  `platform_controls`, so it is raised from a phone while deploys are frozen, and none set means none, as on
-  a copy somebody runs. `UsageTracker.enforce_budget` (`coach/usage.py`) asks it first, before it returns
-  early for an account with no limit, and reads the month's sum over everybody at most every 30 seconds. The
-  person reads a sentence without figures ("Pete has used up what LifePete spends on him this month. He is
-  back on the 1st."), since `BudgetExceeded` prints both sums. Capacity shows it, and at 80% it is a row on
-  the queue. The owner sets the amount there; no file names it.
-
-  A runbook, *Many people at once*. For such a week one warm instance (#402) and a lower coach budget
-  per account. The day's limit on mailed codes stays
-  ([docs/account-controls.md](../docs/account-controls.md)): codes, confirmations and security notices
-  share what the sender allows. *Done when* sign-ups are slowed from a phone in three presses (*Slow or
-  pause*, a number, the act), with nothing typed.
 - [ ] **6. Results** (M, after its sentence in PRIVACY.md is live). `GET /api/operator/growth?since=` in
   a new `infrastructure/operator_cohorts.py`: `operator_reads.py` has 21 lines left under its ceiling,
   and `operator/growth.py` already means the database's pace. One aggregation from `users`: `$convert`

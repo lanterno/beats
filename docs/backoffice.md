@@ -673,6 +673,10 @@ cannot keep.
   `DEVICE_NOT_FOUND`). An act that found everything as it was to make it is on the
   record too, and the page says that nothing changed. When no answer comes back at
   all, it says that the act may have happened, and reads "now" again. On a narrow window the changes stand above the button that makes them.
+  An end, a day and one of a few words are pressed, never typed: a pause opens
+  with four hours and its likeliest reason chosen, so that sign-ups are slowed from
+  a phone in three presses (`e2e/brake.spec.ts`), and what has no safe default is
+  asked, the act waiting for it: a ceiling left out would be a pause.
   The link a page opens it with fills only
   the boxes that name what is acted on (a device: `linked` on the field),
   never what is said or decided, so a crafted link cannot open a status post
