@@ -2834,10 +2834,12 @@
         "type": "object"
       },
       "SetLimitsArgs": {
+        "description": "`coach_monthly_budget_usd` of 0 is no limit, as `enforce_budget` reads it.",
         "properties": {
           "coach_monthly_budget_usd": {
             "anyOf": [
               {
+                "minimum": 0,
                 "type": "number"
               },
               {

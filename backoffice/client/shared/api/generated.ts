@@ -1687,7 +1687,10 @@ export interface components {
              */
             value: number | null;
         };
-        /** SetLimitsArgs */
+        /**
+         * SetLimitsArgs
+         * @description `coach_monthly_budget_usd` of 0 is no limit, as `enforce_budget` reads it.
+         */
         SetLimitsArgs: {
             /**
              * Coach Monthly Budget Usd
