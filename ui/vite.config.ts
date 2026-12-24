@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react-swc";
@@ -47,6 +48,21 @@ export default defineConfig(() => ({
 					fileName: "version.json",
 					source: `${JSON.stringify({ sha })}\n`,
 				});
+			},
+		},
+		// The typefaces are given away under a licence that travels with every copy.
+		{
+			name: "font-licenses",
+			generateBundle() {
+				for (const font of ["m-plus-rounded-1c", "zen-maru-gothic"]) {
+					this.emitFile({
+						type: "asset",
+						fileName: `assets/${font}-OFL.txt`,
+						source: readFileSync(
+							path.resolve(__dirname, `node_modules/@fontsource/${font}/LICENSE`),
+						),
+					});
+				}
 			},
 		},
 		VitePWA({
@@ -103,7 +119,8 @@ export default defineConfig(() => ({
 				globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
 				// The privacy policy is asked for each time: a copy kept on the device would
 				// be last release's, and without the second line the app would open instead.
-				globIgnores: ["privacy.html"],
+				// Nor the letters most people's pages never have.
+				globIgnores: ["privacy.html", "assets/*-{latin-ext,greek,cyrillic}-*.woff2"],
 				navigateFallbackDenylist: [/^\/privacy\.html$/],
 				// Deletes the `api-cache` an older worker left on the device (see below).
 				importScripts: ["sw-retired-caches.js"],
@@ -118,26 +135,12 @@ export default defineConfig(() => ({
 				// in IndexedDB (`shared/lib/mutationQueue.ts`).
 				runtimeCaching: [
 					{
-						urlPattern: /^https?:\/\/fonts\.googleapis\.com\/.*/,
+						// The typefaces' files left out of the list above: kept once fetched, so
+						// a name in Greek is drawn the same offline. A new build renames them.
+						urlPattern: ({ sameOrigin, url }) =>
+							sameOrigin && /^\/assets\/.*\.woff2$/.test(url.pathname),
 						handler: "CacheFirst",
-						options: {
-							cacheName: "google-fonts-stylesheets",
-							expiration: {
-								maxEntries: 10,
-								maxAgeSeconds: 60 * 60 * 24 * 365,
-							},
-						},
-					},
-					{
-						urlPattern: /^https?:\/\/fonts\.gstatic\.com\/.*/,
-						handler: "CacheFirst",
-						options: {
-							cacheName: "google-fonts-webfonts",
-							expiration: {
-								maxEntries: 30,
-								maxAgeSeconds: 60 * 60 * 24 * 365,
-							},
-						},
+						options: { cacheName: "typefaces", expiration: { maxEntries: 30 } },
 					},
 				],
 			},

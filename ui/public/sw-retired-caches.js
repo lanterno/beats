@@ -5,6 +5,15 @@
 // sign-out. The worker no longer caches the API, and Workbox only clears its own
 // precaches, so the cache an older worker left behind is deleted here, once the
 // new worker activates and nothing can write to it again.
+//
+// The other two held the typefaces while they came from Google Fonts; they are the
+// app's own files now (client/fonts.css).
 self.addEventListener("activate", (event) => {
-	event.waitUntil(caches.delete("api-cache"));
+	event.waitUntil(
+		Promise.all(
+			["api-cache", "google-fonts-stylesheets", "google-fonts-webfonts"].map((name) =>
+				caches.delete(name),
+			),
+		),
+	);
 });
