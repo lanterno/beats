@@ -126,9 +126,9 @@ account *(interim; for counsel)*.
     Fastly, US, its own sub-processor), and Cloudflare (US), through which
     every page of the web app passes first. Both see a member's IP address
     and the page's address, which can hold the organisation's or a
-    project's id, an invitation's secret, or what the member filters their
-    own pages by, such as a folder's path, but never a record: that
-    travels between the browser and the API, which neither is in front of
+    project's id, and in a link from before 24 December 2026 or from an
+    older app an invitation's secret or a folder's path, but never a
+    record: that travels between the browser and the API, which neither is in front of
     (PRIVACY.md § The website)
   - Google Cloud Storage again, for the public status file, which every page
     of the web app asks for about once a minute, seeing a member's IP address

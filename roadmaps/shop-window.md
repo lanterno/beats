@@ -35,12 +35,12 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 - Whatever is newly stored goes into PRIVACY.md and DATA.md before it ships: which app a device is, the
   tap's weekly counts, the presses on the links of step 9's month sheet.
 - No analytics beyond the signed-out pages PRIVACY.md names, and its sentence comes first. Cloudflare's
-  *automatic setup* stays off: it would count signed-in pages and report links, whose address holds
-  their secret. The token that reads the counts gets *Account Analytics: Read* and no right on the
+  *automatic setup* stays off: it would count signed-in pages and report links, whose address held
+  their secret until 2026-12-24. The token that reads the counts gets *Account Analytics: Read* and no right on the
   domain.
 - `index.html` is also the fallback for every route in `ui/firebase.json`, `ui/nginx.conf` and the
   service worker. The home page is not split off it halfway: all three change in one release, or a
-  signed-in person offline gets the marketing page and `/r/<token>` breaks.
+  signed-in person offline gets the marketing page and a report link breaks.
 - A page beside the app is let through by the service worker (`navigateFallbackDenylist`,
   `ui/vite.config.ts:107`), or everybody who has opened the home page once gets the app's own 404 in its
   place. It is also kept out of the worker's list (`:104`), or every installed copy of the app downloads it.
@@ -54,11 +54,6 @@ typefaces of our own, on 2026-12-24, and with them step 7, a home page of what w
 step 11, the one tap that asks where somebody heard of LifePete (PRIVACY.md). It is taken out again if it
 only names the same places as the visitor counts.
 
-- [ ] **A report link's secret stays in the browser** (S). A report link and an invitation carry
-  it in the page's address, which Cloudflare and Firebase see as they deliver the page (PRIVACY.md, *The
-  website*). Behind a `#` the browser keeps it to itself. The links already sent go on working. The same goes
-  for the filters of Insights, a folder's full path among them, which the editor extension, `beatsd open` and
-  the companion put in the address too. Then that sentence of PRIVACY.md goes, and [legal/dpa.md](legal/dpa.md)'s with it.
 - [ ] **9. Pages beside the app** (M). The imprint and `sitemap.xml` are live since 2026-12-24, written by
   `scripts/gen_pages.py` in the `deploy` job (CLAUDE.md, *The imprint*), and the next pages go the same way,
   each into the sitemap's list too:
