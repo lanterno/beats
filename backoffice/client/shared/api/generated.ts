@@ -867,6 +867,8 @@ export interface components {
             accounts_near_coach_cap: number;
             /** Approvals Superseded Over 30D */
             approvals_superseded_over_30d: number;
+            /** Coach Near Ceiling */
+            coach_near_ceiling: number;
             /** Controls Paused */
             controls_paused: number;
             /** Database Near Storage Limit */
@@ -1028,7 +1030,7 @@ export interface components {
              * Name
              * @enum {string}
              */
-            name: "coach" | "webhooks" | "imports" | "signups" | "writes_per_minute_beats" | "writes_per_minute_signals" | "imports_per_hour";
+            name: "coach" | "webhooks" | "imports" | "signups" | "writes_per_minute_beats" | "writes_per_minute_signals" | "imports_per_hour" | "coach_usd_per_month";
             /**
              * Network
              * @default null
@@ -1562,7 +1564,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "organisation_without_owner" | "organisation_all_owners_suspended" | "job_failed" | "job_queued" | "approvals_superseded" | "absence_requests_pending" | "account_near_coach_cap" | "control_paused" | "control_slowed" | "control_slowed_network" | "erasure_request_open" | "database_near_storage_limit";
+            kind: "organisation_without_owner" | "organisation_all_owners_suspended" | "job_failed" | "job_queued" | "approvals_superseded" | "absence_requests_pending" | "account_near_coach_cap" | "coach_near_ceiling" | "control_paused" | "control_slowed" | "control_slowed_network" | "erasure_request_open" | "database_near_storage_limit";
             /** Since */
             since: string | null;
             /** Subject Id */
@@ -1642,7 +1644,7 @@ export interface components {
              * Name
              * @enum {string}
              */
-            name: "coach" | "webhooks" | "imports" | "signups" | "writes_per_minute_beats" | "writes_per_minute_signals" | "imports_per_hour";
+            name: "coach" | "webhooks" | "imports" | "signups" | "writes_per_minute_beats" | "writes_per_minute_signals" | "imports_per_hour" | "coach_usd_per_month";
             /**
              * Network
              * @default null

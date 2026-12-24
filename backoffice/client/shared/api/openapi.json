@@ -646,6 +646,10 @@
             "title": "Approvals Superseded Over 30D",
             "type": "integer"
           },
+          "coach_near_ceiling": {
+            "title": "Coach Near Ceiling",
+            "type": "integer"
+          },
           "controls_paused": {
             "title": "Controls Paused",
             "type": "integer"
@@ -685,7 +689,8 @@
           "absence_requests_pending_over_14d",
           "accounts_near_coach_cap",
           "erasure_requests_overdue",
-          "database_near_storage_limit"
+          "database_near_storage_limit",
+          "coach_near_ceiling"
         ],
         "title": "AttentionCounts",
         "type": "object"
@@ -1063,7 +1068,8 @@
               "signups",
               "writes_per_minute_beats",
               "writes_per_minute_signals",
-              "imports_per_hour"
+              "imports_per_hour",
+              "coach_usd_per_month"
             ],
             "title": "Name",
             "type": "string"
@@ -2505,6 +2511,7 @@
               "approvals_superseded",
               "absence_requests_pending",
               "account_near_coach_cap",
+              "coach_near_ceiling",
               "control_paused",
               "control_slowed",
               "control_slowed_network",
@@ -2759,7 +2766,8 @@
               "signups",
               "writes_per_minute_beats",
               "writes_per_minute_signals",
-              "imports_per_hour"
+              "imports_per_hour",
+              "coach_usd_per_month"
             ],
             "title": "Name",
             "type": "string"
