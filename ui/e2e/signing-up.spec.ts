@@ -38,6 +38,8 @@ test("signing up or in from an invitation goes on to the invitation", async ({ p
 	await expect(page).toHaveURL(invitation);
 
 	await page.evaluate(() => localStorage.clear());
+	// Only what is behind the # would differ, and that loads no page.
+	await page.goto("about:blank");
 	await page.goto(invitation);
 	await expect(page).toHaveURL("/sign-in");
 	await page.getByRole("button", { name: "Continue with a passkey" }).click();
