@@ -21,11 +21,12 @@ upload them later); `render.sh` remakes the images.
 Publish a GitHub release whose tag is `companion-v<version>`:
 
 ```bash
-gh release create companion-v1.1.0 --generate-notes                     # → the closed test
+gh release create companion-v1.1.0 --latest=false --generate-notes      # → the closed test
 gh release create companion-v1.1.0-rc.1 --prerelease --generate-notes   # → internal testing
 ```
 
-(or *Releases → Draft a new release* on GitHub). **Release Android** then tests,
+(or *Releases → Draft a new release* on GitHub, without *Set as the latest release*: that place is
+the daemon's, whose files people download from it). **Release Android** then tests,
 builds the bundle signed with the upload key, checks the native libraries are
 16 KB-aligned, attaches `lifepete-<version>-<code>.aab` to the release, and
 uploads it to Google Play with the app's changes as *What's new*:

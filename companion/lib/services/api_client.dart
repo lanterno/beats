@@ -81,6 +81,7 @@ class ApiClient {
         'code': code,
         // ignore: use_null_aware_elements
         if (deviceName != null) 'device_name': deviceName,
+        'app': 'companion',
       }),
     );
     if (resp.statusCode != 200) {
