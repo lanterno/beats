@@ -52,24 +52,9 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 ## Work
 
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
-on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, on 2026-12-24. Its published advisory
-is still to name 0.10.0 as the fixed version.
+on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, with step 4, plainer words, on
+2026-12-24.
 
-- [ ] **4. Plainer words** (S, one commit per surface).
-  - The price in one plain sentence (`HomePage.tsx:884` to `:891`), with
-    [docs/pricing.md](../docs/pricing.md), [subscriptions.md](subscriptions.md) (*What exists*) and
-    `ui/e2e/pricing.spec.ts`, which pin the present one. From the sixth seat everybody pays, the first
-    five too. Whether somebody who only runs the organisation is a seat is the owner's to say first: the home
-    page counts people on a project, docs/pricing.md also them. The card names the ways to sign in that work today; an
-    organisation's own provider joins it with #342.
-  - The comparison with a timer names no other product (`HomePage.tsx:626`).
-  - The project form says of autostart paths what the daemon does with them: it offers a timer there, and
-    starts none by itself (`AdvancedFields.tsx:210`). DATA.md and docs/organisations.md follow.
-  - PRIVACY.md:9 says what an employer can see, and its list of the providers a page load passes through is
-    read again against what serves the site, with [legal/dpa.md](legal/dpa.md); then run
-    `scripts/gen_privacy.py`.
-  - Pete says he is an AI and can be wrong, in his greeting and in a line that stays beside the box you
-    type in, on the web and in the companion (`Coach.tsx:125`, `coach_screen.dart:519`).
 - [ ] **5. A first screen that starts a timer** (M). A new account is graded 17 in a red ring before it
   has tracked anything (`domain/intelligence/scoring.py`, `ProductivityScore.tsx:22`), and Start stays
   disabled after the first project is made until it is picked in the sidebar. New
@@ -129,6 +114,7 @@ is still to name 0.10.0 as the fixed version.
     that search engines and shared links show, and an `og:image` from `docs/images/social-preview.html` with
     the new sentence. The repository's description on GitHub, which still promises the Mac and phone apps,
     takes it too.
+  - At 360 px the bar at the top breaks the name in two; without the stars it has the room.
   - The stars and the commit list go, and with them the calls to GitHub and their sentences in PRIVACY.md and
     [legal/dpia-template.md](legal/dpia-template.md).
 
@@ -141,6 +127,11 @@ is still to name 0.10.0 as the fixed version.
   Then PRIVACY.md (*The website*, *The status page*, *The apps*), [legal/dpa.md](legal/dpa.md),
   [legal/dpia-template.md](legal/dpia-template.md), docs/backoffice.md § *Deployment*, docs/status-page.md,
   `ui/CLAUDE.md`, `ui/README.md` and [server-push.md](server-push.md).
+- [ ] **A report link's secret stays in the browser** (S, beside step 8). A report link and an invitation carry
+  it in the page's address, which Cloudflare and Firebase see as they deliver the page (PRIVACY.md, *The
+  website*). Behind a `#` the browser keeps it to itself. The links already sent go on working. The same goes
+  for the filters of Insights, a folder's full path among them, which the editor extension, `beatsd open` and
+  the companion put in the address too. Then that sentence of PRIVACY.md goes, and [legal/dpa.md](legal/dpa.md)'s with it.
 - [ ] **9. Pages beside the app** (M). `scripts/gen_pages.py`, on the pattern of `gen_privacy.py`, writes
   static pages and a real `sitemap.xml` in the `deploy` job of `.github/workflows/ui.yml`, not into
   `ui/public/`. What lies there is built into everybody's own copy (`ui/Dockerfile`), and a copy must carry
@@ -202,11 +193,13 @@ is still to name 0.10.0 as the fixed version.
   minutes, not eight in a row; `signals.py:529` falls back to the project tracked last; a Start button on the
   web. Insights then says from which day scores read higher.
 
-### The owner's, in two consoles
+### The owner's
 
 - [ ] Cloudflare: www.lifepete.com redirected (it does not resolve today), and hello@lifepete.com forwarded,
   after a sentence each in PRIVACY.md and [legal/dpa.md](legal/dpa.md). Then `contact_email` in
   `shared/brand.json` and `scripts/gen_brand.py`.
+- [ ] Is somebody who only runs an organisation, on none of its projects, a seat that is paid for?
+  [docs/pricing.md](../docs/pricing.md) says both, and the home page counts people on projects.
 - [ ] Back office: a new status line. The public page still shows the first test post.
 
 ### Later, each on its own sign
