@@ -373,6 +373,26 @@ class TestJwtSecretValidator:
         assert "test-secret" not in msg
         assert "input_value" not in msg
 
+    def test_the_examples_secret_is_for_a_local_run_alone(self, monkeypatch):
+        """It is long enough, and public. Read out of the example itself, so that the
+        two can't part."""
+        from pathlib import Path
+
+        from pydantic import ValidationError
+
+        from beats.settings import Settings
+
+        example = Path(__file__).parents[2] / ".env.example"
+        kept = dict(
+            line.split("=", 1) for line in example.read_text().splitlines() if line[:1].isalpha()
+        )
+        monkeypatch.setenv("JWT_SECRET", kept["JWT_SECRET"])
+        monkeypatch.setenv("WEBAUTHN_ORIGIN", kept["WEBAUTHN_ORIGIN"])
+        assert Settings().jwt_secret
+        monkeypatch.setenv("WEBAUTHN_ORIGIN", "https://time.example.com")
+        with pytest.raises(ValidationError, match="openssl rand"):
+            Settings()
+
     def test_a_missing_setting_does_not_print_the_ones_that_were_read(self, monkeypatch):
         """pydantic's `input_value=` for a missing field is a shortened copy
         of the whole mapping it read — the start of DB_DSN, the tail of

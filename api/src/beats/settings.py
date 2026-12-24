@@ -16,6 +16,10 @@ from beats.brand import APP_NAME
 # short shared secret can mint arbitrary session tokens for any user.
 JWT_SECRET_MIN_BYTES = 32
 
+# What `.env.example` holds, for a local run. The repository is public, so whoever reads
+# it could sign a session for any account of a server that kept it.
+JWT_SECRET_OF_THE_EXAMPLE = "local-dev-secret-change-in-production"
+
 # AES-256.
 SECOND_FACTOR_KEY_BYTES = 32
 
@@ -164,6 +168,17 @@ class Settings(BaseSettings):
                 "Generate one with: openssl rand -base64 48"
             )
         return v
+
+    @model_validator(mode="after")
+    def _refuse_the_examples_secret(self) -> Settings:
+        host = urlparse(self.webauthn_origin).hostname
+        if self.jwt_secret == JWT_SECRET_OF_THE_EXAMPLE and host not in ("localhost", "127.0.0.1"):
+            raise ValueError(
+                "JWT_SECRET is the one of .env.example, which anybody can read and sign in "
+                "with. Generate one with: openssl rand -base64 48. Everybody then signs in "
+                "again, and every device pairs again"
+            )
+        return self
 
     # The proxies in front of this API whose X-Forwarded-For is believed, as
     # IP addresses and CIDR networks, comma-separated. The client's address —
