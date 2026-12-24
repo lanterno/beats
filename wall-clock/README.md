@@ -40,7 +40,7 @@ To mint a device JWT, the wall-clock follows the same pairing flow as the daemon
    ```bash
    curl -X POST http://<host>:7999/api/device/pair/exchange \
        -H 'Content-Type: application/json' \
-       -d '{"code":"<6-char-code>","device_name":"wall-clock"}'
+       -d '{"code":"<6-char-code>","device_name":"wall-clock","app":"wall_clock"}'
    ```
 3. Paste the returned `device_token` into `API_TOKEN` in `config.h`.
 
