@@ -79,7 +79,7 @@ describe("Coach", () => {
 		await ask("🙂".repeat(MAX_QUESTION_LENGTH));
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(box).toHaveValue("");
-		expect(box).not.toHaveAccessibleDescription();
+		expect(box).not.toHaveAccessibleDescription(/too many/);
 		await waitFor(() => expect(screen.getByTitle("Send")).toBeInTheDocument());
 	});
 
@@ -98,6 +98,12 @@ describe("Coach", () => {
 		fireEvent.keyDown(box, { key: "Enter" });
 		expect(send).toHaveBeenCalledTimes(1);
 		await waitFor(() => expect(screen.getByTitle("Send")).toBeInTheDocument());
+	});
+
+	it("says that he is an AI and can be wrong, in the middle of a conversation too", async () => {
+		await open();
+		expect(screen.getByText(REPLY)).toBeInTheDocument();
+		expect(screen.getByRole("textbox")).toHaveAccessibleDescription(/is an AI and can be wrong/);
 	});
 
 	it("empties the conversation with the data", async () => {

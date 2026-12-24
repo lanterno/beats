@@ -133,10 +133,10 @@ function CoachChat() {
 					<div className="text-center text-muted-foreground mt-12 space-y-2">
 						<Pete crop="figure" size={112} className="mx-auto mb-4" />
 						<p className="text-sm font-medium text-foreground">
-							Hi, I'm {ASSISTANT_NAME}. Ask me anything about your work.
+							Hi, I'm {ASSISTANT_NAME}, an AI. Ask me anything about your work.
 						</p>
 						<p className="text-xs text-muted-foreground">
-							I can look up your sessions, projects, patterns, and scores.
+							I can look up your sessions, projects, patterns, and scores. I can be wrong.
 						</p>
 					</div>
 				)}
@@ -181,7 +181,7 @@ function CoachChat() {
 						onKeyDown={handleKeyDown}
 						placeholder={`Ask ${ASSISTANT_NAME}…`}
 						aria-invalid={tooMany ? true : undefined}
-						aria-describedby={tooMany ? "question-too-long" : undefined}
+						aria-describedby={tooMany ? "question-too-long" : "assistant-is-ai"}
 						rows={1}
 						className={cn(
 							"flex-1 min-w-0 resize-none rounded-[1.25rem] bg-secondary px-3.5 py-2.5",
@@ -222,6 +222,9 @@ function CoachChat() {
 						This is {tooMany.toLocaleString("en-US")} too many.
 					</p>
 				)}
+				<p id="assistant-is-ai" className="px-3.5 pt-1.5 pb-0.5 text-xs text-muted-foreground">
+					{ASSISTANT_NAME} is an AI and can be wrong. Check what matters.
+				</p>
 			</Panel>
 			<CoachMemoryDialog
 				open={memoryOpen}
