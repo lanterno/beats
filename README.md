@@ -5,8 +5,8 @@
 <h1 align="center">LifePete</h1>
 
 <p align="center">
-  <strong>Time tracking that knows when you're in flow.</strong><br>
-  On your desk, in your browser, in your editor and in your pocket.
+  <strong>Know where your hours went, and whether you are owed any.</strong><br>
+  A timer that knows your contract, your clients and your days off.
 </p>
 
 <p align="center">
