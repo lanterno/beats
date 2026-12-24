@@ -6,7 +6,8 @@
 # the bundle at `/` and proxies `/api` to the API container behind it, so the
 # stack publishes one port and needs no CORS entry for wherever it is hosted.
 
-FROM node:26-alpine AS build
+# On the builder's own processor, whichever the image is for: the bundle is the same.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 
 WORKDIR /app
 

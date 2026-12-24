@@ -15,3 +15,6 @@
 
 # Firebase
 .firebase/
+
+# The self-hosted stack's settings and secrets (selfhost/setup.sh)
+/.env

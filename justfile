@@ -18,9 +18,13 @@ up-detached:
 down:
     {{ compose }} down
 
-# Build the images. The UI build is the slow one (pnpm install + vite build).
+# Fetch the last release's images. `just up-detached` then starts them.
+pull:
+    {{ compose }} pull
+
+# Build the images from this checkout instead. The UI build is the slow one.
 build:
-    {{ compose }} build
+    {{ compose }} -f compose.build.yml build
 
 # More than a port probe: this asks the API, through the same nginx the
 # browser uses, whether it can actually answer. A wedged Mongo shows up here

@@ -1,0 +1,12 @@
+# The self-hosted stack's two images, built from this checkout instead of pulled:
+#
+#   docker compose -f compose.selfhost.yml -f compose.build.yml build
+#
+# or `just build`. They take the names compose.selfhost.yml starts, so `up` then runs
+# them, until `pull` fetches the release's again.
+
+services:
+  api:
+    build: ./api
+  web:
+    build: ./ui

@@ -130,7 +130,11 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           body: |
-            Cross-compiled `beatsd` binaries for darwin and linux
+            **A server of your own:** `compose.yml` and `setup.sh` below start it
+            ([how](https://github.com/lanterno/beats/blob/main/docs/self-hosting.md)), and
+            `docker compose pull && docker compose up -d` updates one. Back it up first.
+
+            **The daemon.** Cross-compiled `beatsd` binaries for darwin and linux
             (arm64 + amd64) plus windows (amd64). SHA256 sums next to
             each archive; windows ships as a `.zip`, the rest as
             `.tar.gz`.

@@ -1,5 +1,8 @@
 # LifePete, self-hosted: MongoDB, the API, and an nginx that serves the web
-# app and proxies `/api`, on one port.
+# app and proxies `/api`, on one port. docs/self-hosting.md is how to run it.
+#
+# A release carries this file as `compose.yml`, with the script that writes the
+# `.env` beside it (selfhost/setup.sh).
 #
 # Separate from `api/compose.yml`, which is for local development (it
 # publishes Mongo on 27017 and the API on 7999). This file differs in two
@@ -8,16 +11,21 @@
 #   1. ONE published port, 6008, on the `web` container. Mongo and the API
 #      are on an internal network only, and there is no second origin to
 #      keep in sync.
-#   2. The web app is built and served here rather than shipped to Firebase.
+#   2. The web app is served here rather than shipped to Firebase.
 #
-# Required in the environment (the stack refuses to start without them):
+# The images are the last release's, from GitHub's registry
+# (.github/workflows/release-images.yml); BEATS_VERSION names another. To build
+# them from this checkout, add compose.build.yml (`just build`).
+#
+# Required in `.env` (the stack refuses to start without them):
 #   BEATS_DB_PASSWORD  the MongoDB root password
 #   BEATS_RP_ID        the host name the browser sees, e.g. `localhost`
 #   BEATS_ORIGIN       the origin the browser sees, e.g. `http://localhost:6008`
 # Everything else the API needs (JWT_SECRET, and optionally ANTHROPIC_API_KEY,
 # OAuth clients, a mail server, OIDC_PROVIDERS for single sign-on and SECOND_FACTOR_KEY for
-# authenticator apps) comes from api/.env; see api/.env.example. `just backup` saves the
-# database and not that file: keep a copy of the keys in it. `just` (./justfile) wraps the commands below.
+# authenticator apps) comes from the same file; api/.env.example explains each. A backup
+# of the database has none of it: keep a copy. In a checkout, `just` (./justfile) wraps
+# the commands.
 
 name: beats
 
@@ -56,21 +64,18 @@ services:
       retries: 10
 
   api:
-    build:
-      context: ./api
-      dockerfile: Dockerfile
-    image: beats-api:latest
+    image: ghcr.io/lanterno/beats-api:${BEATS_VERSION:-latest}
     container_name: beats-api
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     # JWT_SECRET, ANTHROPIC_API_KEY and the OAuth client secrets come from
-    # api/.env; the values below override the ones in it that are wrong for
-    # this topology (the DSN in particular points at localhost, which inside
-    # a container is the container itself).
+    # .env; the values below override the ones in it that are wrong for this
+    # topology, where it began as a copy of api/.env.example (the DSN points at
+    # localhost, which inside a container is the container itself).
     env_file:
-      - ./api/.env
+      - .env
     environment:
       PORT: 8000
       DB_DSN: mongodb://${BEATS_DB_USER:-beats}:${BEATS_DB_PASSWORD:?set BEATS_DB_PASSWORD}@db:27017/?authSource=admin
@@ -83,12 +88,12 @@ services:
       WEBAUTHN_RP_ID: ${BEATS_RP_ID:?set BEATS_RP_ID to the host name the browser sees}
       WEBAUTHN_ORIGIN: ${BEATS_ORIGIN:?set BEATS_ORIGIN to the origin the browser sees}
 
-      # The API is on the web app's origin here, whatever api/.env says: the
+      # The API is on the web app's origin here, whatever .env says: the
       # example file names the port of a local run.
       API_ORIGIN: ${BEATS_ORIGIN:?set BEATS_ORIGIN to the origin the browser sees}
 
       # The proxy whose X-Forwarded-For is believed: nginx, at its fixed
-      # address (top of this file). Set here, not in api/.env, because it is
+      # address (top of this file). Set here, not in .env, because it is
       # a fact of this topology, and it overrides the env file's value.
       FORWARDED_ALLOW_IPS: *web-address
     networks: [beats]
@@ -100,10 +105,7 @@ services:
       start_period: 20s
 
   web:
-    build:
-      context: ./ui
-      dockerfile: Dockerfile
-    image: beats-web:latest
+    image: ghcr.io/lanterno/beats-web:${BEATS_VERSION:-latest}
     container_name: beats-web
     restart: unless-stopped
     depends_on:
@@ -115,8 +117,10 @@ services:
         condition: service_healthy
     ports:
       # The stack's one port. Same number inside and out, so
-      # `http://localhost:6008` is the same URL in both worlds.
-      - "6008:6008"
+      # `http://localhost:6008` is the same URL in both worlds. BEATS_LISTEN is
+      # another port, or `127.0.0.1:6008` behind a proxy on this machine: Docker
+      # opens a published port past the host's firewall.
+      - "${BEATS_LISTEN:-6008}:6008"
     networks:
       beats:
         # The address the API believes X-Forwarded-For from (top of this file).

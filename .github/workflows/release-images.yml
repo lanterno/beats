@@ -1,0 +1,156 @@
+name: Release Images
+# A v* tag builds the two images of the self-hosted stack (compose.selfhost.yml), for
+# amd64 and arm64, and pushes them to GitHub's registry:
+#
+#   ghcr.io/lanterno/beats-api    the API (api/Dockerfile)
+#   ghcr.io/lanterno/beats-web    the web app behind nginx (ui/Dockerfile)
+#
+# each under its version, and as `latest` too unless the tag is a prerelease
+# (v1.0.0-rc.1). It then starts the stack as somebody would who has no account at
+# GitHub, and only when that answers does the release get the two files people download:
+# compose.yml and setup.sh.
+#
+# Run by hand from the Actions tab it pushes them as `edge` and touches no release.
+#
+# The first push of an image was made here and never by hand, so that it belongs to this
+# repository. A new image may start private, and then the job `start` fails, saying where
+# to make it public.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+jobs:
+  push:
+    name: Build and push (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: beats-api
+            context: api
+          - image: beats-web
+            context: ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # arm64's steps are emulated: a few minutes for the API, none for the web app,
+      # which is built once on the runner's own processor (ui/Dockerfile).
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Name the tags
+        id: name
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            version=edge
+            tags="$IMAGE:edge"
+          else
+            version="${GITHUB_REF_NAME#v}"
+            tags="$IMAGE:$version"
+            case "$version" in *-*) ;; *) tags="$tags,$IMAGE:latest" ;; esac
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.name.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.name.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+
+  # A machine with nothing of ours on it, and no login.
+  start:
+    name: Start it as a stranger
+    needs: push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Lay out what a release holds
+        run: |
+          mkdir release
+          cp compose.selfhost.yml release/compose.yml
+          cp selfhost/setup.sh release/setup.sh
+
+      - name: Pull with no account
+        working-directory: release
+        run: |
+          sh setup.sh
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version=edge; fi
+          echo "BEATS_VERSION=$version" >> .env
+          if ! docker compose pull --quiet; then
+            echo "::error::The images can't be pulled without an account. If they are new they may be private: github.com/${GITHUB_REPOSITORY_OWNER}?tab=packages, each one's Package settings, Change visibility, Public. Then re-run this job."
+            exit 1
+          fi
+          # The arm64 half is there too.
+          for image in beats-api beats-web; do
+            docker manifest inspect "ghcr.io/${GITHUB_REPOSITORY_OWNER}/$image:$version" | grep -q '"architecture": "arm64"'
+          done
+
+      - name: Start it
+        working-directory: release
+        run: |
+          docker compose up -d --wait --wait-timeout 180
+          curl -fsS --retry 10 --retry-all-errors http://localhost:6008/health
+          curl -fsS http://localhost:6008/ | grep -q '<div id="root">'
+
+      - name: What it said
+        if: failure()
+        working-directory: release
+        run: docker compose logs --tail 100 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: selfhost
+          path: |
+            release/compose.yml
+            release/setup.sh
+          if-no-files-found: error
+
+  release:
+    name: Attach the two files
+    needs: start
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: selfhost
+          path: dist
+
+      # release-daemon.yml writes the release's text; as in release-vscode.yml, either
+      # may create it, so both say whether it is a prerelease.
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
+        with:
+          files: dist/*
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
