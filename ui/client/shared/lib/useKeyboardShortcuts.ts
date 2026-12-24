@@ -45,6 +45,8 @@ export function useKeyboardShortcuts(actions: ShortcutActions) {
 
 			// Space — toggle timer
 			if (e.key === " " || e.code === "Space") {
+				// On a button that has the focus, Space presses that button.
+				if (document.activeElement?.closest("button, summary, [role='button']")) return;
 				e.preventDefault();
 				actions.toggleTimer();
 				return;

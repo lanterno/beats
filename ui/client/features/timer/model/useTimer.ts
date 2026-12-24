@@ -5,17 +5,19 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { projectKeys } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
 import {
 	apiMutate,
 	assistantNotesRootKey,
 	billingRootKey,
+	describeError,
 	organisationsRootKey,
 } from "@/shared/api";
 import { notifySyncWork, parseUtcIso } from "@/shared/lib";
 import { fetchTimerStatus } from "../api";
-import type { TimerState } from "./types";
+import type { TimerState, TimerSwitch } from "./types";
 
 const STORAGE_KEY = "project_hours_timer";
 /**
@@ -26,6 +28,21 @@ const STORAGE_KEY = "project_hours_timer";
 export const timerStatusKey = ["timer", "status"] as const;
 const REFETCH_WHILE_RUNNING_MS = 15_000;
 const REFETCH_WHILE_IDLE_MS = 30_000;
+
+const runningOn = (projectId: string, since: string): TimerState => ({
+	isRunning: true,
+	selectedProjectId: projectId,
+	elapsedSeconds: 0,
+	customStartTime: since,
+});
+
+/** Stopped, with the project still picked: the next start is most often on it again. */
+const stoppedOn = (projectId: string | null): TimerState => ({
+	isRunning: false,
+	selectedProjectId: projectId,
+	elapsedSeconds: 0,
+	customStartTime: null,
+});
 
 export function useTimer() {
 	const queryClient = useQueryClient();
@@ -68,65 +85,59 @@ export function useTimer() {
 		refetchOnReconnect: true,
 	});
 
+	const show = useCallback(
+		(status: Awaited<ReturnType<typeof fetchTimerStatus>>) => {
+			// A timer started or stopped elsewhere — an assistant, the companion, the
+			// daemon, the wall clock — leaves the same behind as one stopped here, and
+			// moves the billing budgets' running timer: read them again. The first
+			// status is not a change.
+			const since = status.isBeating ? (status.since ?? null) : null;
+			if (seenSinceRef.current !== undefined && seenSinceRef.current !== since) {
+				queryClient.invalidateQueries({ queryKey: projectKeys.all });
+				queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+				queryClient.invalidateQueries({ queryKey: billingRootKey });
+				// A stop elsewhere finished an entry, which the organisation reads.
+				queryClient.invalidateQueries({ queryKey: organisationsRootKey });
+				// An assistant that ran the timer may have left a note with it.
+				queryClient.invalidateQueries({ queryKey: assistantNotesRootKey });
+			}
+			seenSinceRef.current = since;
+
+			if (status.isBeating && status.since && status.project?.id) {
+				const startTime = parseUtcIso(status.since);
+				const elapsedSeconds = Math.floor((Date.now() - startTime.getTime()) / 1000);
+
+				isSyncingFromApiRef.current = true;
+				apiStartTimeRef.current = status.since;
+
+				setTimerState({
+					isRunning: true,
+					selectedProjectId: status.project.id,
+					elapsedSeconds,
+					customStartTime: status.since,
+				});
+
+				queueMicrotask(() => {
+					isSyncingFromApiRef.current = false;
+				});
+			} else {
+				isSyncingFromApiRef.current = true;
+				apiStartTimeRef.current = null;
+
+				setTimerState((prev) => (prev.isRunning ? stoppedOn(prev.selectedProjectId) : prev));
+
+				queueMicrotask(() => {
+					isSyncingFromApiRef.current = false;
+				});
+			}
+		},
+		[queryClient],
+	);
+
 	// Sync local state from fetched status
 	useEffect(() => {
-		if (!status) return;
-
-		// A timer started or stopped elsewhere — an assistant, the companion, the
-		// daemon, the wall clock — leaves the same behind as one stopped here, and
-		// moves the billing budgets' running timer: read them again. The first
-		// status is not a change.
-		const since = status.isBeating ? (status.since ?? null) : null;
-		if (seenSinceRef.current !== undefined && seenSinceRef.current !== since) {
-			queryClient.invalidateQueries({ queryKey: projectKeys.all });
-			queryClient.invalidateQueries({ queryKey: sessionKeys.all });
-			queryClient.invalidateQueries({ queryKey: billingRootKey });
-			// A stop elsewhere finished an entry, which the organisation reads.
-			queryClient.invalidateQueries({ queryKey: organisationsRootKey });
-			// An assistant that ran the timer may have left a note with it.
-			queryClient.invalidateQueries({ queryKey: assistantNotesRootKey });
-		}
-		seenSinceRef.current = since;
-
-		if (status.isBeating && status.since && status.project?.id) {
-			const startTime = parseUtcIso(status.since);
-			const elapsedSeconds = Math.floor((Date.now() - startTime.getTime()) / 1000);
-
-			isSyncingFromApiRef.current = true;
-			apiStartTimeRef.current = status.since;
-
-			setTimerState({
-				isRunning: true,
-				selectedProjectId: status.project.id,
-				elapsedSeconds,
-				customStartTime: status.since,
-			});
-
-			queueMicrotask(() => {
-				isSyncingFromApiRef.current = false;
-			});
-		} else {
-			isSyncingFromApiRef.current = true;
-			apiStartTimeRef.current = null;
-
-			setTimerState((prev) => {
-				if (prev.isRunning) {
-					return {
-						...prev,
-						isRunning: false,
-						selectedProjectId: null,
-						elapsedSeconds: 0,
-						customStartTime: null,
-					};
-				}
-				return prev;
-			});
-
-			queueMicrotask(() => {
-				isSyncingFromApiRef.current = false;
-			});
-		}
-	}, [status, queryClient]);
+		if (status) show(status);
+	}, [status, show]);
 
 	// Update localStorage when timer state changes (but not from API sync)
 	useEffect(() => {
@@ -154,67 +165,136 @@ export function useTimer() {
 		return () => clearInterval(interval);
 	}, [timerState.isRunning]);
 
-	const startTimer = useCallback(
-		async (projectId: string, startTime?: string) => {
-			const timerStartTime = startTime || new Date().toISOString();
+	// What a click acts on: the callbacks below read the state here, so they stay the
+	// same functions while the clock ticks.
+	const latestRef = useRef(timerState);
+	useEffect(() => {
+		latestRef.current = timerState;
+	}, [timerState]);
 
-			setTimerState({
-				isRunning: true,
-				selectedProjectId: projectId,
-				elapsedSeconds: 0,
-				customStartTime: timerStartTime,
-			});
-			apiStartTimeRef.current = timerStartTime;
+	// Writes go one after another: a stop that overtook the start before it would be
+	// refused, and the start then land.
+	const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+	const changesRef = useRef(0);
 
-			const result = await apiMutate<void>("POST", `/api/projects/${projectId}/start`, {
-				time: timerStartTime,
-			});
-			if (result.status === "sent") {
-				queryClient.invalidateQueries({ queryKey: timerStatusKey });
-				// A billing budget answers a running timer with the instants it crosses at.
-				queryClient.invalidateQueries({ queryKey: billingRootKey });
-				queryClient.invalidateQueries({ queryKey: organisationsRootKey });
-			} else {
+	/**
+	 * Shows `next` at once and sends the write. After a refusal it shows what the server
+	 * says runs, read again and shown by hand: a polled status that has not changed sets
+	 * nothing. What was shown before stands in until then.
+	 */
+	const change = useCallback(
+		async <T>(
+			next: TimerState,
+			path: string,
+			body: unknown,
+			refusal: string,
+		): Promise<{ data?: T } | null> => {
+			const before = latestRef.current;
+			const startedBefore = apiStartTimeRef.current;
+			changesRef.current += 1;
+			const mine = changesRef.current;
+			latestRef.current = next;
+			apiStartTimeRef.current = next.customStartTime;
+			setTimerState(next);
+			try {
+				const sending = queueRef.current.then(() => apiMutate<T>("POST", path, body));
+				queueRef.current = sending.catch(() => {});
+				const result = await sending;
+				if (result.status === "sent") return { data: result.data };
 				notifySyncWork();
+				return null;
+			} catch (err) {
+				toast.error(describeError(err, refusal));
+				// A later change is on the page by now, and answers for itself.
+				if (changesRef.current !== mine) return null;
+				latestRef.current = before;
+				apiStartTimeRef.current = startedBefore;
+				setTimerState(before);
+				await queryClient.cancelQueries({ queryKey: timerStatusKey });
+				const now = await queryClient
+					.fetchQuery({ queryKey: timerStatusKey, queryFn: fetchTimerStatus, staleTime: 0 })
+					.catch(() => null);
+				if (now && changesRef.current === mine) show(now);
+				return null;
 			}
 		},
-		[queryClient],
+		[queryClient, show],
+	);
+
+	const refreshAfterStart = useCallback(() => {
+		queryClient.invalidateQueries({ queryKey: timerStatusKey });
+		// A billing budget answers a running timer with the instants it crosses at.
+		queryClient.invalidateQueries({ queryKey: billingRootKey });
+		queryClient.invalidateQueries({ queryKey: organisationsRootKey });
+	}, [queryClient]);
+
+	const refreshAfterStop = useCallback(() => {
+		// A stopped timer is a finished entry: the month's billing counts it now.
+		refreshAfterStart();
+		queryClient.invalidateQueries({ queryKey: projectKeys.all });
+		queryClient.invalidateQueries({ queryKey: sessionKeys.all });
+	}, [queryClient, refreshAfterStart]);
+
+	const startTimer = useCallback(
+		async (projectId: string, startTime?: string) => {
+			const time = startTime || new Date().toISOString();
+			const sent = await change<void>(
+				runningOn(projectId, time),
+				`/api/projects/${projectId}/start`,
+				{ time },
+				"The timer could not be started.",
+			);
+			if (sent) refreshAfterStart();
+			return sent !== null;
+		},
+		[change, refreshAfterStart],
 	);
 
 	const stopTimer = useCallback(
 		async (customStopTime?: string) => {
-			const currentState = timerState;
-			if (!currentState.isRunning || !currentState.selectedProjectId) {
-				return;
-			}
-
-			const stopTime = customStopTime || new Date().toISOString();
-
-			setTimerState({
-				isRunning: false,
-				selectedProjectId: null,
-				elapsedSeconds: 0,
-				customStartTime: null,
-			});
-			apiStartTimeRef.current = null;
-
-			const result = await apiMutate<void>("POST", "/api/projects/stop", { time: stopTime });
-			if (result.status === "sent") {
-				queryClient.invalidateQueries({ queryKey: timerStatusKey });
-				queryClient.invalidateQueries({ queryKey: projectKeys.all });
-				queryClient.invalidateQueries({ queryKey: sessionKeys.all });
-				// A stopped timer is a finished entry: the month's billing counts it now.
-				queryClient.invalidateQueries({ queryKey: billingRootKey });
-				queryClient.invalidateQueries({ queryKey: organisationsRootKey });
-			} else {
-				notifySyncWork();
-			}
+			const { isRunning, selectedProjectId } = latestRef.current;
+			if (!isRunning || !selectedProjectId) return;
+			const time = customStopTime || new Date().toISOString();
+			const sent = await change<void>(
+				stoppedOn(selectedProjectId),
+				"/api/projects/stop",
+				{ time },
+				"The timer could not be stopped.",
+			);
+			if (sent) refreshAfterStop();
 		},
-		[timerState, queryClient],
+		[change, refreshAfterStop],
+	);
+
+	/** Runs the timer on a project, whatever it runs on now: a start, or a switch in one write. */
+	const playTimer = useCallback(
+		async (projectId: string) => {
+			const { isRunning, selectedProjectId } = latestRef.current;
+			if (!isRunning) return startTimer(projectId);
+			if (selectedProjectId === projectId) return true;
+			const time = new Date().toISOString();
+			const sent = await change<TimerSwitch>(
+				runningOn(projectId, time),
+				`/api/projects/${projectId}/switch`,
+				{ time },
+				"The timer could not be switched.",
+			);
+			if (!sent) return false;
+			if (sent.data && !sent.data.running) {
+				latestRef.current = stoppedOn(projectId);
+				apiStartTimeRef.current = null;
+				setTimerState(latestRef.current);
+				toast.error("The timer was stopped, but could not be started on the other project.");
+			}
+			refreshAfterStop();
+			return latestRef.current.isRunning;
+		},
+		[change, refreshAfterStop, startTimer],
 	);
 
 	const selectProject = useCallback((projectId: string | null) => {
-		setTimerState((prev) => ({ ...prev, selectedProjectId: projectId }));
+		// Picked for the next start. While the timer runs, it says what runs.
+		setTimerState((prev) => (prev.isRunning ? prev : { ...prev, selectedProjectId: projectId }));
 	}, []);
 
 	const setCustomStartTime = useCallback((startTime: string | null) => {
@@ -233,6 +313,7 @@ export function useTimer() {
 		customStartTime: timerState.customStartTime,
 		startTimer,
 		stopTimer,
+		playTimer,
 		selectProject,
 		setCustomStartTime,
 	};

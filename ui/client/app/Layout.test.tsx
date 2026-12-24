@@ -177,6 +177,21 @@ describe("Layout", () => {
 	});
 
 	describe("project filtering", () => {
+		it("picks the last project for the next start, unless it is gone, and an only one", () => {
+			const picked = () => sidebarProps.mock.lastCall?.[0].selectedProjectId;
+			setupHooks({ timer: { selectedProjectId: "p2" } });
+			renderLayout();
+			expect(picked()).toBe("p2");
+
+			setupHooks({ timer: { selectedProjectId: "another-accounts" } });
+			renderLayout();
+			expect(picked()).toBeNull();
+
+			setupHooks({ projects: [PROJECTS[0], { ...PROJECTS[1], archived: true }] });
+			renderLayout();
+			expect(picked()).toBe("p1");
+		});
+
 		it("forwards the full projects list (not just active) to the sidebar", () => {
 			// Sidebar shows archived projects in a separate section, so it
 			// needs the full list. Active-only filtering is for keyboard

@@ -29,6 +29,7 @@ import {
 	visibleProjects,
 	weekGoalView,
 } from "@/entities/project";
+import { ProjectTimerButton, useTimerControls } from "@/features/timer";
 import { describeError } from "@/shared/api";
 import { cn, formatDuration } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
@@ -439,6 +440,7 @@ function ProjectsTable({
 	onRestore,
 	restoringId,
 }: ProjectsTableProps) {
+	const timer = useTimerControls();
 	return (
 		// FF.13: switched to table-layout: fixed + an explicit <colgroup>.
 		// Before this, the Project cell's `truncate` Tailwind class lived on an
@@ -503,6 +505,9 @@ function ProjectsTable({
 						>
 							<td className="px-3 py-2 min-w-0">
 								<div className="flex items-center gap-2 min-w-0">
+									{!archivedView && (
+										<ProjectTimerButton project={project} timer={timer} className="mr-1" />
+									)}
 									<span
 										className="inline-block w-2 h-2 rounded-full shrink-0"
 										style={{ backgroundColor: project.color }}
@@ -651,6 +656,7 @@ function ProjectsCardList({
 	onRestore?: (projectId: string, projectName: string) => void;
 	restoringId?: string;
 }) {
+	const timer = useTimerControls();
 	return (
 		<div className="md:hidden space-y-3">
 			{list.map((project) => (
@@ -660,10 +666,13 @@ function ProjectsCardList({
 				// into the link instead of exposing it as its own target. The
 				// Link covers the descriptive top half; Restore sits in a
 				// separated section below.
-				<Panel key={project.id} padding="p-0" className="overflow-hidden">
+				<Panel key={project.id} padding="p-0" className="relative overflow-hidden">
 					<Link
 						to={`/project/${project.id}`}
-						className="block px-5 py-3.5 hover:bg-secondary transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+						className={cn(
+							"block pr-5 py-3.5 hover:bg-secondary transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+							!archivedView && timer ? "pl-15" : "pl-5",
+						)}
 					>
 						<div className="flex items-center gap-2 mb-1">
 							<span
@@ -695,6 +704,13 @@ function ProjectsCardList({
 							</span>
 						</div>
 					</Link>
+					{!archivedView && (
+						<ProjectTimerButton
+							project={project}
+							timer={timer}
+							className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9"
+						/>
+					)}
 					{archivedView && (
 						<div className="px-5 py-2.5 border-t border-border">
 							<RestoreButton project={project} onRestore={onRestore} restoringId={restoringId} />

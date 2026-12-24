@@ -184,7 +184,7 @@ export function Sidebar(props: SidebarProps) {
 				  bound, so it takes the slack and clips instead of scrolling.
 				*/}
 				<div className="flex-1 min-h-0 overflow-hidden px-3">
-					<SidebarProjectList projects={projects} limit={PROJECTS_SHOWN} />
+					<SidebarProjectList projects={projects} timer={props.controls} limit={PROJECTS_SHOWN} />
 				</div>
 
 				{/* Install prompt */}

@@ -9,7 +9,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { useNudgeNotifications } from "@/entities/coach";
 import { useProjects, visibleProjects } from "@/entities/project";
-import { useTimer } from "@/features/timer";
+import { type TimerControls, useTimer } from "@/features/timer";
 import {
 	parseUtcIso,
 	useCommandActions,
@@ -42,7 +42,23 @@ export function Layout() {
 
 	const projectsList = projects || [];
 	const activeProjects = visibleProjects(projectsList);
-	const selectedProject = projectsList.find((p) => p.id === timer.selectedProjectId);
+	// Picked for the next start: the last one used, unless it has gone since (archived, or
+	// another account's in this browser), or the only one there is.
+	const picked = activeProjects.some((p) => p.id === timer.selectedProjectId)
+		? timer.selectedProjectId
+		: activeProjects.length === 1
+			? activeProjects[0].id
+			: null;
+	const selectedProjectId = timer.isRunning ? timer.selectedProjectId : picked;
+	const selectedProject = projectsList.find((p) => p.id === selectedProjectId);
+	const controls = useMemo<TimerControls>(
+		() => ({
+			runningProjectId: timer.isRunning ? timer.selectedProjectId : null,
+			play: timer.playTimer,
+			stop: timer.stopTimer,
+		}),
+		[timer.isRunning, timer.selectedProjectId, timer.playTimer, timer.stopTimer],
+	);
 
 	// Compute total seconds (handles custom start time)
 	let totalSeconds = timer.elapsedSeconds;
@@ -60,10 +76,10 @@ export function Layout() {
 	const toggleTimer = useCallback(() => {
 		if (timer.isRunning) {
 			timer.stopTimer();
-		} else if (timer.selectedProjectId) {
-			timer.startTimer(timer.selectedProjectId);
+		} else if (selectedProjectId) {
+			timer.startTimer(selectedProjectId);
 		}
-	}, [timer]);
+	}, [timer, selectedProjectId]);
 
 	const selectProjectByIndex = useCallback(
 		(index: number) => {
@@ -107,13 +123,14 @@ export function Layout() {
 	const timerProps = {
 		projects: projectsList,
 		isRunning: timer.isRunning,
-		selectedProjectId: timer.selectedProjectId,
+		selectedProjectId,
 		elapsedSeconds: timer.elapsedSeconds,
 		customStartTime: timer.customStartTime,
 		startTimer: timer.startTimer,
 		stopTimer: timer.stopTimer,
 		selectProject: timer.selectProject,
 		setCustomStartTime: timer.setCustomStartTime,
+		controls,
 	};
 
 	return (
@@ -141,7 +158,7 @@ export function Layout() {
 				key={location.pathname}
 			>
 				<div style={{ animation: "fadeSlideIn 200ms ease-out both" }}>
-					<Outlet />
+					<Outlet context={controls} />
 				</div>
 			</main>
 

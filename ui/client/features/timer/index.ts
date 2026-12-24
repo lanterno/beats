@@ -5,12 +5,14 @@
  * Following FSD conventions, this module exports:
  * - Model: state management hook and types
  * - API: timer API functions
- *
- * The timer's UI is the sidebar's (`widgets/sidebar/SidebarTimer.tsx`).
+ * - UI: a project's play button; the clock itself is the sidebar's
+ *   (`widgets/sidebar/SidebarTimer.tsx`)
  */
 
 // API layer
 export { fetchTimerStatus } from "./api";
 // Model layer
-export type { TimerState, TimerStatus } from "./model";
-export { timerStatusKey, useTimer } from "./model";
+export type { TimerControls, TimerState, TimerStatus } from "./model";
+export { timerStatusKey, useTimer, useTimerControls } from "./model";
+// UI layer
+export { ProjectTimerButton } from "./ui/ProjectTimerButton";

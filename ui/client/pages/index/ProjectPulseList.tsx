@@ -17,6 +17,7 @@ import {
 	weekGoalView,
 } from "@/entities/project";
 import { useAllBeats } from "@/entities/session";
+import { ProjectTimerButton, useTimerControls } from "@/features/timer";
 import type { ApiBeat } from "@/shared/api";
 import { cn, getCurrentWeekRange, getDayName, parseUtcIso, startOfDay } from "@/shared/lib";
 import { Button, EmptyState, GoalRing, Panel } from "@/shared/ui";
@@ -102,6 +103,7 @@ function buildSummaries(beats: ApiBeat[]): Record<string, DaySummary[]> {
 
 export function ProjectPulseList() {
 	const navigate = useNavigate();
+	const timer = useTimerControls();
 	const { data: projects } = useProjects();
 	const { data: allBeats } = useAllBeats();
 	const [dialogOpen, setDialogOpen] = useState(false);
@@ -186,7 +188,10 @@ export function ProjectPulseList() {
 										</span>
 
 										{summary && (
-											<MiniSparkline data={summary} className={cn(isInactive && "opacity-45")} />
+											<MiniSparkline
+												data={summary}
+												className={cn("hidden sm:flex", isInactive && "opacity-45")}
+											/>
 										)}
 
 										<span
@@ -208,6 +213,7 @@ export function ProjectPulseList() {
 										)}
 										{week.balance !== null && <BalanceChip hours={week.balance} />}
 									</button>
+									<ProjectTimerButton project={project} timer={timer} />
 									<button
 										type="button"
 										onClick={() => togglePinId(project.id)}

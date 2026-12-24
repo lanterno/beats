@@ -21,6 +21,21 @@ describe("useKeyboardShortcuts", () => {
 		expect(actions.toggleTimer).toHaveBeenCalledOnce();
 	});
 
+	it("leaves Space to the button that has the focus", () => {
+		const actions = {
+			toggleTimer: vi.fn(),
+			selectProject: vi.fn(),
+			openCommandPalette: vi.fn(),
+			toggleFocusMode: vi.fn(),
+		};
+		renderHook(() => useKeyboardShortcuts(actions));
+		const button = document.body.appendChild(document.createElement("button"));
+		button.focus();
+		fireKey(" ", { code: "Space" });
+		button.remove();
+		expect(actions.toggleTimer).not.toHaveBeenCalled();
+	});
+
 	it("triggers openCommandPalette on Cmd+K", () => {
 		const actions = {
 			toggleTimer: vi.fn(),

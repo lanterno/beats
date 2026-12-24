@@ -6,9 +6,10 @@
  */
 
 import { Calendar, Play, Square } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ProjectPicker, type ProjectWithDuration } from "@/entities/project";
+import type { TimerControls } from "@/features/timer";
 import {
 	cn,
 	formatDuration,
@@ -28,6 +29,8 @@ export interface TimerProps {
 	stopTimer: (customStopTime?: string) => void;
 	selectProject: (projectId: string | null) => void;
 	setCustomStartTime: (startTime: string | null) => void;
+	/** The same timer, as a project's play button takes it. */
+	controls: TimerControls;
 }
 
 const PILL =
@@ -54,6 +57,14 @@ export function SidebarTimer({
 	const [showStartTimeInput, setShowStartTimeInput] = useState(false);
 	const [showStopTimeInput, setShowStopTimeInput] = useState(false);
 	const [customStopTime, setCustomStopTime] = useState<string | null>(null);
+
+	// A time typed for one session is not the next one's, and a project's play button
+	// changes the session past this panel.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the session is the trigger
+	useEffect(() => {
+		setShowStopTimeInput(false);
+		setCustomStopTime(null);
+	}, [isRunning, selectedProjectId]);
 
 	const selectedProject = projects.find((p) => p.id === selectedProjectId);
 

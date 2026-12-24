@@ -17,6 +17,7 @@ import {
 	useThisWeekSessions,
 	useTodaySessions,
 } from "@/entities/session";
+import { useTimerControls } from "@/features/timer";
 import { describeError, type FocusScore, type Gap } from "@/shared/api";
 import { cn, formatDuration, formatTime, parseUtcIso, startOfDay } from "@/shared/lib";
 import { Button, EmptyState, Panel } from "@/shared/ui";
@@ -317,6 +318,7 @@ function SessionGroup({
 }
 
 export function TodayFeed() {
+	const timer = useTimerControls();
 	const { data: todaySessions } = useTodaySessions();
 	const { data: weekSessions } = useThisWeekSessions();
 	const { data: projects } = useProjects();
@@ -537,7 +539,11 @@ export function TodayFeed() {
 						<div className="px-3 py-2">
 							<EmptyState
 								variant="clock"
-								message="No sessions yet. Start the timer to begin tracking."
+								message={
+									timer?.runningProjectId
+										? "The clock is running. The session shows here once you stop it."
+										: "No sessions yet. Start the timer to begin tracking."
+								}
 							/>
 						</div>
 					)}

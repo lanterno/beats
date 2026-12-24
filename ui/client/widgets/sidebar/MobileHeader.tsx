@@ -189,7 +189,7 @@ export function MobileHeader(props: MobileHeaderProps) {
 						<div className="flex-1 px-4 pb-4 space-y-4">
 							<SidebarTimer {...props} />
 							<SidebarStats />
-							<SidebarProjectList projects={projects} />
+							<SidebarProjectList projects={projects} timer={props.controls} />
 							<DeviceStatus />
 						</div>
 

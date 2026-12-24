@@ -29,7 +29,7 @@ function project(overrides: Partial<ProjectWithDuration>): ProjectWithDuration {
 function renderList(projects: ProjectWithDuration[]) {
 	return render(
 		<MemoryRouter>
-			<SidebarProjectList projects={projects} />
+			<SidebarProjectList projects={projects} timer={null} />
 		</MemoryRouter>,
 	);
 }

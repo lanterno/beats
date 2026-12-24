@@ -17,10 +17,12 @@ import {
 	sortProjectsForList,
 	usePinnedProjects,
 } from "@/entities/project";
+import { ProjectTimerButton, type TimerControls } from "@/features/timer";
 import { cn, formatDuration } from "@/shared/lib";
 
 interface SidebarProjectListProps {
 	projects: ProjectWithDuration[];
+	timer: TimerControls | null;
 	/**
 	 * How many projects to name before handing over to the Projects page. The
 	 * rail does not scroll, so without a cap a long list would push the foot
@@ -36,7 +38,7 @@ const HEADING = "text-muted-foreground text-[9.5px] font-bold uppercase tracking
 // dot off the wash. A literal white turned into pale rims on the dusk panel.
 const DOT = "w-[11px] h-[11px] rounded-full shrink-0 shadow-[0_0_0_3px_hsl(var(--card)/.6)]";
 
-export function SidebarProjectList({ projects, limit }: SidebarProjectListProps) {
+export function SidebarProjectList({ projects, timer, limit }: SidebarProjectListProps) {
 	const navigate = useNavigate();
 	const { projectId: activeProjectId } = useParams<{ projectId: string }>();
 	const [dialogOpen, setDialogOpen] = useState(false);
@@ -118,6 +120,7 @@ export function SidebarProjectList({ projects, limit }: SidebarProjectListProps)
 									{project.weeklyMinutes > 0 ? formatDuration(project.weeklyMinutes) : "—"}
 								</span>
 							</button>
+							<ProjectTimerButton project={project} timer={timer} bare className="w-6 h-6" />
 							<button
 								type="button"
 								onClick={() => togglePinId(project.id)}

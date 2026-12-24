@@ -87,6 +87,8 @@ vi.mock("@/entities/intelligence", () => ({
 vi.mock("@/features/timer", () => ({
 	timerStatusKey: ["timer", "status"],
 	fetchTimerStatus: () => hooks.fetchTimerStatus(),
+	useTimerControls: () => null,
+	ProjectTimerButton: () => null,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

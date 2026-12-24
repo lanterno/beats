@@ -26,6 +26,7 @@ import {
 	useUnarchiveProject,
 	useUpdateProject,
 } from "@/entities/project";
+import { ProjectTimerButton, useTimerControls } from "@/features/timer";
 import { describeError } from "@/shared/api";
 import { cn, mondayOfIso } from "@/shared/lib";
 import { ColorPicker } from "@/shared/ui";
@@ -99,6 +100,7 @@ const NAME =
 
 export function ProjectHeader({ project, todayIso, onOpenSettings }: ProjectHeaderProps) {
 	const navigate = useNavigate();
+	const timer = useTimerControls();
 	const [colorPickerOpen, setColorPickerOpen] = useState(false);
 	const updateProject = useUpdateProject();
 	const unarchive = useUnarchiveProject();
@@ -161,6 +163,17 @@ export function ProjectHeader({ project, todayIso, onOpenSettings }: ProjectHead
 				>
 					{project.name}
 				</button>
+			)}
+
+			{!project.archived && (
+				<ProjectTimerButton
+					project={project}
+					timer={timer}
+					className={cn(
+						"w-[34px] h-[34px]",
+						timer?.runningProjectId !== project.id && "bg-sidebar hover:bg-card",
+					)}
+				/>
 			)}
 
 			<span className={SKY_CHIP}>{kindChip(project, todayIso)}</span>
