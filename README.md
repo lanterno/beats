@@ -70,7 +70,7 @@ and when you do your best work.
 |---------|--------------|
 | **Web app** ([`ui/`](ui/)) | The full experience: projects, contracts, insights, Pete (the coach), settings. Installable as a PWA, with an offline timer. |
 | **Desktop app** ([`companion/`](companion/)) | A native Mac window and menu bar item: the timer, flow, Pete (the coach) and body. Quick start, start the last project, stop and add to the note from any app, on keys you choose; a focus mode; and logging time you forgot. Also builds for iOS and Android. Built from source for now. |
-| **Daemon** ([`daemon/`](daemon/)) | `beatsd`, which runs in the background on macOS and Linux to compute the Flow Score, plus a CLI to query it from the terminal. |
+| **Daemon** ([`daemon/`](daemon/)) | `beatsd`, which runs in the background on macOS, Windows and Linux to compute the Flow Score, plus a CLI to query it from the terminal. |
 | **Browser extension** ([`browser-extension/`](browser-extension/)) | A timer in the toolbar of Chrome or Firefox that needs no account: time stays in the browser until you connect one. Not in the stores yet. |
 | **VS Code** ([`integrations/vscode-beats/`](integrations/vscode-beats/)) | Tags flow windows with your repo, branch and language, and shows the live flow score in the status bar. |
 | **Wall clock** ([`wall-clock/`](wall-clock/)) | An ESP32 with LEDs and an e-ink display that shows the day's progress on the wall. |
@@ -96,7 +96,7 @@ and when you do your best work.
 |-----------|-------|
 | **API** | Python 3.15, FastAPI, PyMongo (async MongoDB), Pydantic v2 |
 | **UI** | React 19, TypeScript, Vite, TanStack Query, Tailwind CSS v4 |
-| **Daemon** | Go, macOS/Linux signal collection, Flow Score engine |
+| **Daemon** | Go, macOS/Windows/Linux signal collection, Flow Score engine |
 | **Companion** | Flutter (macOS, iOS, Android, Linux, Windows) |
 | **Browser extension** | TypeScript, React, Vite (Manifest V3, Chrome and Firefox) |
 | **VS Code extension** | TypeScript |

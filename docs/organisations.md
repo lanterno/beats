@@ -115,7 +115,7 @@ Then the model's own:
    nothing personal.** `ORGANISATION_FIELDS` — name, description, colour,
    archived, kind, GitHub repo, category — live on the document, with
    `organisation_id` and no `user_id`. `PERSONAL_FIELDS` — the weekly goal
-   and its overrides, the local repo paths that auto-start the timer, and
+   and its overrides, the local folders in which the daemon offers a timer, and
    the contract (which stage 3 let the employer write without moving it,
    decision 21) — live on the member's **assignment**, so two
    members of one project each keep their own, and so a document that

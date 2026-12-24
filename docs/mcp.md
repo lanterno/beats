@@ -1063,7 +1063,7 @@ that knows the directory it runs in, and the two that read billing (101):
 
 `resolve_project` takes a `path`, a `repository` or both, and tries the path
 first, since one repository can hold directories of several projects. A path
-matches a project whose autostart paths hold it or a directory around it, and
+matches a project whose *Folders on your computer* hold it or a directory around it, and
 where one listed path is inside another the nearest wins; a repository matches
 in any form git writes a GitHub address in. The rule is
 `domain/project_places.py`, which the daemon's timer suggestion asks for a path
