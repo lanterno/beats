@@ -8277,8 +8277,6 @@ export interface components {
             end: string;
             /** Hours */
             hours: number;
-            /** Id */
-            id: string;
             /** Note */
             note: string | null;
             /**

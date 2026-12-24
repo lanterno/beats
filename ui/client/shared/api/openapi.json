@@ -8284,10 +8284,6 @@
             "title": "Hours",
             "type": "number"
           },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
           "note": {
             "anyOf": [
               {
@@ -8306,7 +8302,6 @@
           }
         },
         "required": [
-          "id",
           "day",
           "start",
           "end",
