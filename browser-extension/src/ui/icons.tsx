@@ -19,6 +19,7 @@ export function BrandMark({ size = 26 }: { size?: number }) {
 const PATHS = {
 	play: <path d="M5 3.2v9.6a.8.8 0 0 0 1.2.7l7.7-4.8a.8.8 0 0 0 0-1.4L6.2 2.5A.8.8 0 0 0 5 3.2Z" />,
 	stop: <rect x="3.5" y="3.5" width="9" height="9" rx="2" />,
+	pause: <path d="M4 3h2.8v10H4zM9.2 3H12v10H9.2z" />,
 	close: <path d="m4.5 4.5 7 7m0-7-7 7" fill="none" stroke="currentColor" strokeWidth="1.8" />,
 	edit: (
 		<path

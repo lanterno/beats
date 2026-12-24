@@ -12,6 +12,8 @@ export type Ask =
 	| { type: "start"; projectId: string }
 	/** With `at`, as of that earlier instant. */
 	| { type: "stop"; at?: number }
+	/** A stop that the popup offers to go on from. */
+	| { type: "pause" }
 	/** Throw the running timer away. */
 	| { type: "discard" }
 	/** With `start`, the timer goes onto the new project at once. */
@@ -37,11 +39,19 @@ export interface Connection {
 	deviceId: string;
 }
 
+export interface Paused {
+	projectId: string;
+	at: number;
+}
+
 /** What `storage.local` holds, each under its own key. */
 export interface Stored {
 	/** The timer with no account. Kept, unread, while one is connected. */
 	local?: LocalData;
 	connection?: Connection;
+	/** The timer was paused here, and nothing has run since. A pause is a stop: neither the
+	 * sessions nor the account know of it. */
+	paused?: Paused;
 	/** What the popup draws: always derived, safe to lose. */
 	view?: View;
 }

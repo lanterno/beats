@@ -87,6 +87,15 @@ main > .panel {
 	padding: 0 20px;
 }
 
+.timer .pair {
+	display: grid;
+	gap: 6px;
+}
+
+.timer .pair .btn {
+	min-height: 36px;
+}
+
 .clock {
 	font-size: 40px;
 	line-height: 1.2;

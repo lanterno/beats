@@ -102,3 +102,16 @@ test("gives the sessions back as a file, and deletes them when told", async ({ e
 	await options.getByRole("button", { name: "Delete everything" }).click();
 	await expect(popup.getByText("What are you working on?")).toBeVisible();
 });
+
+test("goes on after a pause", async ({ extension }) => {
+	const popup = await extension.open("popup");
+	await popup.getByLabel("Project name").fill("Writing");
+	await popup.getByRole("button", { name: "Start" }).click();
+	await popup.getByRole("button", { name: "Pause" }).click();
+	const timer = popup.getByRole("region", { name: "Timer" });
+	await expect(timer).toContainText("paused at");
+	await expect.poll(extension.badge).toBe("");
+	await popup.reload();
+	await timer.getByRole("button", { name: "Go on with Writing" }).click();
+	await expect(timer.getByRole("button", { name: "Pause" })).toBeVisible();
+});

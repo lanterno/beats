@@ -55,6 +55,21 @@ describe("with no account", () => {
 		expect(server.calls).toEqual([]);
 	});
 
+	it("goes on after a pause, which is a stop and leaves the break as the gap", async () => {
+		await keeper.answer({ type: "add-project", name: "Writing", start: true });
+		now += 30 * MINUTE;
+		await keeper.answer({ type: "pause" });
+		expect(painted).toBeNull();
+		expect(stored.paused).toEqual({ projectId: "id0", at: now });
+		await keeper.answer({ type: "refresh" });
+		expect(stored.paused).toBeDefined();
+		now += 45 * MINUTE;
+		await keeper.answer({ type: "start", projectId: "id0" });
+		expect(stored.paused).toBeUndefined();
+		expect(stored.view?.running?.start).toBe(now);
+		expect(stored.view?.days).toEqual({ "2026-12-22": 30 });
+	});
+
 	it("loses neither of two changes made at once", async () => {
 		await Promise.all([
 			keeper.answer({ type: "add-project", name: "Writing", start: false }),

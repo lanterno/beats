@@ -64,6 +64,8 @@ export function createKeeper(world: World) {
 	}
 
 	async function show(view: View): Promise<void> {
+		// It went on, here or on another device.
+		if (view.running) await world.remove("paused");
 		await world.write({ view });
 		await world.paint(view.running);
 	}
@@ -77,7 +79,7 @@ export function createKeeper(world: World) {
 	async function troubleWithAccount(error: unknown): Promise<string> {
 		if (error instanceof ApiError && error.disconnected) {
 			changes++;
-			await world.remove("connection");
+			await world.remove("connection", "paused");
 			await showLocal(DISCONNECTED);
 			return DISCONNECTED;
 		}
@@ -203,6 +205,7 @@ export function createKeeper(world: World) {
 		if (local.running) throw new Refusal("Stop the timer first.");
 		changes++;
 		await world.write({ connection });
+		await world.remove("paused");
 		// The old view is the browser's own, and must not pass for the account's.
 		await world.remove("view");
 		await world.paint(null);
@@ -211,11 +214,17 @@ export function createKeeper(world: World) {
 	async function change(ask: Ask): Promise<void> {
 		const { connection, view } = await world.read();
 		switch (ask.type) {
+			case "pause": {
+				const running = view?.running;
+				if (!running) return;
+				await change({ type: "stop" });
+				return world.write({ paused: { projectId: running.projectId, at: world.now() } });
+			}
 			case "connect":
 				return connect({ token: ask.token, deviceId: ask.deviceId });
 			case "disconnect":
 				changes++;
-				await world.remove("connection");
+				await world.remove("connection", "paused");
 				return showLocal();
 			case "carried-project":
 				return changeLocal((data) => ({
@@ -228,6 +237,7 @@ export function createKeeper(world: World) {
 				return changeLocal((data) => deleteSession(data, ask.id));
 			case "erase":
 				await world.write({ local: EMPTY });
+				if (!connection) await world.remove("paused");
 				return connection ? undefined : showLocal();
 		}
 		if (!connection) return askLocal(ask);

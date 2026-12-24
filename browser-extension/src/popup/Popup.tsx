@@ -2,8 +2,8 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { APP_NAME } from "../brand.ts";
 import { WEB_URL } from "../config.ts";
 import { ask, useNow, useStored } from "../lib/browser.ts";
-import { clock, duration, minutesBetween, timeFrom } from "../lib/time.ts";
-import type { Ask } from "../messages.ts";
+import { clock, dayOf, duration, minutesBetween, timeFrom } from "../lib/time.ts";
+import type { Ask, Paused } from "../messages.ts";
 import type { Project, View } from "../tracker/types.ts";
 import { BrandMark, Icon } from "../ui/icons.tsx";
 import { EndedAt } from "./EndedAt.tsx";
@@ -19,7 +19,7 @@ const LEFT_ON = 12 * 3_600_000;
 export type Act = (message: Ask) => Promise<boolean>;
 
 export function Popup() {
-	const stored = useStored("view");
+	const stored = useStored("view", "paused");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +58,11 @@ export function Popup() {
 						{error ?? view?.notice}
 					</p>
 				)}
-				{view ? <Tracker view={view} act={act} busy={busy} /> : stored && <Waiting />}
+				{view ? (
+					<Tracker view={view} paused={stored.paused} act={act} busy={busy} />
+				) : (
+					stored && <Waiting />
+				)}
 			</main>
 			{view && <Foot view={view} />}
 		</>
@@ -69,7 +73,17 @@ function Waiting() {
 	return <p className="panel said soft">Reading your account…</p>;
 }
 
-function Tracker({ view, act, busy }: { view: View; act: Act; busy: boolean }) {
+function Tracker({
+	view,
+	paused,
+	act,
+	busy,
+}: {
+	view: View;
+	paused: Paused | undefined;
+	act: Act;
+	busy: boolean;
+}) {
 	const now = useNow(view.running !== null);
 	const projects = new Map(view.projects.map((p) => [p.id, p]));
 
@@ -86,7 +100,7 @@ function Tracker({ view, act, busy }: { view: View; act: Act; busy: boolean }) {
 	}
 	return (
 		<>
-			<Timer view={view} projects={projects} now={now} act={act} busy={busy} />
+			<Timer view={view} paused={paused} projects={projects} now={now} act={act} busy={busy} />
 			{view.mode === "local" && view.running && now - view.running.start >= LEFT_ON && (
 				<LeftOn start={view.running.start} now={now} act={act} busy={busy} />
 			)}
@@ -99,6 +113,7 @@ function Tracker({ view, act, busy }: { view: View; act: Act; busy: boolean }) {
 
 interface TimerProps {
 	view: View;
+	paused: Paused | undefined;
 	projects: Map<string, Project>;
 	now: number;
 	act: Act;
@@ -106,9 +121,14 @@ interface TimerProps {
 }
 
 /** The one card that never moves: what runs and Stop, or what ran last and Start. */
-function Timer({ view, projects, now, act, busy }: TimerProps) {
+function Timer({ view, paused, projects, now, act, busy }: TimerProps) {
 	const { running } = view;
-	const id = running?.projectId ?? view.last;
+	// A pause is a break in a day. By the next one the timer was simply stopped.
+	const onBreak =
+		!running && paused && view.offered.includes(paused.projectId) && dayOf(paused.at) === dayOf(now)
+			? paused
+			: null;
+	const id = running?.projectId ?? onBreak?.projectId ?? view.last;
 	const project = id ? projects.get(id) : undefined;
 	return (
 		<section className="panel timer" aria-label="Timer">
@@ -121,28 +141,42 @@ function Timer({ view, projects, now, act, busy }: TimerProps) {
 					{clock(running ? now - running.start : 0)}
 				</div>
 				<p className="soft">
-					{running ? `since ${timeFrom(now, running.start)}` : "nothing running"}
+					{running
+						? `since ${timeFrom(now, running.start)}`
+						: onBreak
+							? `paused at ${timeFrom(now, onBreak.at)}`
+							: "nothing running"}
 				</p>
 			</div>
 			{running ? (
-				<button
-					type="button"
-					className="btn primary"
-					disabled={busy}
-					onClick={() => act({ type: "stop" })}
-				>
-					<Icon name="stop" /> Stop
-				</button>
+				<div className="pair">
+					<button
+						type="button"
+						className="btn primary"
+						disabled={busy}
+						onClick={() => act({ type: "stop" })}
+					>
+						<Icon name="stop" /> Stop
+					</button>
+					<button
+						type="button"
+						className="btn"
+						disabled={busy}
+						onClick={() => act({ type: "pause" })}
+					>
+						<Icon name="pause" /> Pause
+					</button>
+				</div>
 			) : (
 				id && (
 					<button
 						type="button"
 						className="btn primary"
-						aria-label={`Start ${project?.name}`}
+						aria-label={`${onBreak ? "Go on with" : "Start"} ${project?.name}`}
 						disabled={busy}
 						onClick={() => act({ type: "start", projectId: id })}
 					>
-						<Icon name="play" /> Start
+						<Icon name="play" /> {onBreak ? "Go on" : "Start"}
 					</button>
 				)
 			)}

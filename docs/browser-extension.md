@@ -59,7 +59,9 @@ build, test and publish it.
    (`src/tracker/keeper.ts`).
 
 10. **A stop names the timer it stops** (`expected`, as the companion's does), so a popup that has
-    not heard of a timer started on another device cannot end it.
+    not heard of a timer started on another device cannot end it. **Pause is that same stop**, remembered in this browser
+    alone, so that the popup offers to go on for the rest of the day. No server knows of pauses:
+    the gap between two sessions is the break.
 
 11. **A connected browser asks for the timer every five minutes**, and for everything when the
     popup opens. Browsers stay open all day, and each open one would otherwise be a constant
