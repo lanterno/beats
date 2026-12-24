@@ -471,8 +471,9 @@ for the default year.
 
 A day job's month as a CSV, for the employer (`domain/timesheet.py`, pure
 like the ledger, through `GET /api/projects/{id}/timesheet.csv?month=`).
-In the app it is a download and nothing else: there is no JSON route, and the
-page shows none of its figures (Decision 11; project-page.md's Decision 11).
+The project page shows none of its figures (Decision 11; project-page.md's
+Decision 11): it is a download there, and a sheet to print on a page of its
+own (below, *The month, printed*).
 The MCP server gives an outside assistant the same CSV, from the same writer
 (`timesheet_csv`), with "day off" for the absence's type ([mcp.md](mcp.md),
 *Resources*).
@@ -563,6 +564,38 @@ brought forward + difference + adjusted = carried forward
 
 ---
 
+### The month, printed
+
+An employer who asks for a sheet of paper asks for the clock too: when work
+began and ended, and every break. `GET /api/projects/{id}/month-sheet?month=`
+gives the timesheet with those beside it (`domain/month_sheet.py`), and the web
+app draws it at `/project/{id}/month?month=`, outside its frame, so that what is
+on the screen is what is printed: one A4 page, black on white in either theme.
+
+- **The figures are the timesheet's.** The route runs the same reads and the same
+  `assemble_timesheet`, and is refused alike, so the CSV and the paper cannot
+  differ. Only the clock is worked out beside it.
+- **A break is a gap of a minute or more between two entries of a day.** On an
+  organisation's project, the person's time on that organisation's other projects
+  is no break. Their time on anything else is one, and on a personal project no
+  other project is read: what filled the gap is not the employer's to know.
+  A gap under a minute, which switching by hand leaves, would print as a break
+  from 10:00 to 10:00.
+- **The day is where an entry started**, as everywhere, so a last end may be after
+  midnight. An entry still running from yesterday reads "running".
+- **An organisation's month** is a sheet per project and person of its record
+  (`/record/sheets`, for whoever reads `/record`; `/visible/sheets`, the caller's
+  own), in the organisation's timezone and through yesterday. It has every day of
+  the month, the hours outside a contract included, which the member's own sheet
+  leaves out, because the record holds them. The last day's balance is the one an
+  approval stores (`FrozenMonth.balance_end`) and the member's own sheet carries
+  forward; a year of months is held to that in `test_api_month_sheet.py`. After an
+  objective or 0-hour term the sheet has no balance, as the timesheet has none,
+  while an approval still stores the figure the balance stood at.
+- **Where the balance is withheld** (organisations.md, rule 4) the sheet has what
+  each day owed and no balance, nor any adjustment, whose size would hint at one.
+- **Somebody not on the project that month** and with nothing in it gets no sheet.
+
 ## Migration
 
 Code cites these rules as "Phase 2". Two passes run at startup in
@@ -645,6 +678,7 @@ region check, and every project write reconciles the adjustments
 | `GET /api/projects/{id}/contract/week?week_of=` | `{week_of, expected, worked, remaining, balance, balance_as_of, balance_opening, balance_worked, balance_expected_through, balance_adjusted, days: [{date, expected, worked, holiday, absence}]}` |
 | `GET /api/projects/{id}/ledger?weeks=` | any kind: N weeks (1–104, default 8) newest first, each with `contract_expected`, `balance_end`, `balance_moved` and its `adjustments` (each with `applied`); `since`; `totals` as of today, `adjusted` among them; `ended_balance` |
 | `GET /api/projects/{id}/holidays?year=&include=not_given` | the contract's holidays by date as `[{date, name, source, given}]`: the region's the employer gives and the company's (`source: region \| company`), all `given: true`; `include=not_given` adds the region's on `holidays_not_given` with `given: false`, even where a company day covers the date, which is then listed twice, the region's row first. Only company days without a region; `[]` without a contract |
+| `GET /api/projects/{id}/month-sheet?month=` | the same month as JSON, with each day's first start, last end and breaks: the sheet to print |
 | `GET /api/projects/{id}/timesheet.csv?month=` | a day job's month (`YYYY-MM`, required) as CSV, one row per finished day inside the contract, a "brought forward" row first and a "total" row last; `Content-Disposition: attachment`, no filename |
 | `GET /api/projects/{id}/vacation?year=` | one year of the entitlement in days: `{year, accrued, carried_in, available, booked, remaining}`; `year` defaults to the current one in `tz` |
 | `GET/POST/DELETE /api/projects/{id}/absences` | list by range, create (upsert on date, 201), delete (204) |

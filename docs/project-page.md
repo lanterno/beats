@@ -291,16 +291,17 @@ yet — start the timer in the sidebar."
   contract nor a personal goal; *Goal* everywhere else. On a day job with a
   contract the register still lists stored goal overrides — they govern
   the weeks the contract does not — so they can be removed.
-- **The timesheet is a download, not a view.** Under "Change contract
+- **The timesheet is a download or a sheet of paper, not a panel.** Under "Change contract
   from…" the register offers the months that have a sheet, newest first —
   from the first term's month through yesterday's, or `ended_on`'s if
   earlier (`timesheetMonths`, the API's `timesheet_range` again, so no month
-  offered is refused) — and "Download CSV" fetches it. A month the sheet
+  offered is refused) — and "Download CSV" fetches it, while "Print" opens it on a page of its own, with each
+  day's clock (work-contracts.md, *The month, printed*). A month the sheet
   stops short of reads "October 2026 (through Oct 15)", and its file is
   `…-2026-10-through-15.csv`: re-downloading a finished month gives the
   same name, while one still growing says where it stopped. The block is
   hidden while no month has a finished day. The page shows none of the
-  month's figures: they are in the file, from the API, and the page does
+  month's figures: they are in the file and on the sheet, from the API, and the page does
   not rebuild them from the ledger (Decision 11). A refusal toasts the
   API's message.
 - **Time off** makes one absence read, `[Jan 1, today + 365]`, for the

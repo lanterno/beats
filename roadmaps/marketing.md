@@ -1,7 +1,6 @@
 # Marketing and selling LifePete
 
-**Blocks:** nothing in the code. **Blocked by:** for a post, step 10 of
-[shop-window.md](shop-window.md); for organisations the owner does not know, counsel's review (#352) and
+**Blocks:** nothing in the code. **Blocked by:** for organisations the owner does not know, counsel's review (#352) and
 payments (#345).
 
 Written on 2026-12-08 for #280, and rewritten on 2026-12-22 after nine pieces of research and a walk
@@ -38,8 +37,8 @@ Who would pay and who would use it are not the same people, so each has a place 
    gathered about 101,000 App Store ratings in Germany, Austria and Switzerland, against 3,200 for Clockify,
    Toggl and Harvest together (Apple's own figures, 2026-12-22; ratings over their lifetime, not users). They
    pay nothing here, and seldom bring their employer along: of 2,750 German reviews of such apps, one tells
-   clearly of a firm that took the app over. The product has the engine. It lacks a month to print, which comes
-   first, then the language, then a phone app in a store.
+   clearly of a firm that took the app over. The product has the engine and a month to print. It
+   lacks their language, which comes next, and then a phone app in a store.
 3. **Anybody who wants a timer in the browser** gets the extension. It is built and needs no account; what
    comes before its first upload is in [store-apps.md](store-apps.md), *Work*.
 4. **Developers and people who run their own software** are the first to read and test it in public. They can be
@@ -108,9 +107,11 @@ whether organisations would rely on this and pay for it, and a few small ones an
 built for them.
 
 1. **A pilot with organisations the owner knows**, beside the record they keep now, on the interim papers, marked
-   as such (*Still the owner's*, below). Built first (*Work*), beside the corrections in
-   [organisations.md](organisations.md): a month to print, a made-up organisation to look at, and a month as lines
-   for a bill. The month's download already has project, person, day, start, end, hours and note. Rates and
+   as such (*Still the owner's*, below). Built for it: a month to print
+   ([docs/work-contracts.md](../docs/work-contracts.md)), a made-up organisation to look at
+   (`ui/scripts/made-up-organisation.mjs`) and a spreadsheet that makes a month into lines for a bill
+   ([docs/files/month-to-bill.xlsx](../docs/files/month-to-bill.xlsx)). Before it come the corrections in
+   [organisations.md](organisations.md). The month's download already has project, person, day, start, end, hours and note. Rates and
    budgets on an organisation's projects, which nobody has designed yet (#340 says only who may read them,
    [organisations.md](organisations.md)), handing over to bookkeeping, an importer and German each wait until an
    organisation asks for them.
@@ -153,30 +154,6 @@ on an empty machine. What to press on the day is the runbook *Many people come a
   questions people will ask (how AI is used, who runs it, where the data is, whether there are backups, what an
   employer sees). They live in the plan and feed every page and form.
 - [ ] The extension in the browsers' stores ([store-apps.md](store-apps.md), *Work*).
-- [ ] A month to print (M; sizes as in [shop-window.md](shop-window.md)), a day job's and an organisation's: a page
-  with a print style. On top stand the person, the project and the organisation, if there is one. Each day has its
-  first start, its last end, every break with its start and end (a break is the gap between two entries, and time
-  on another project of the same organisation is no break), the holiday or day off, the hours owed, the hours
-  worked, a balance adjustment and the balance.
-  - The day job's sheet is a CSV today (`api/src/beats/domain/timesheet.py`), and by decision it has no JSON route
-    and no page: [docs/work-contracts.md](../docs/work-contracts.md), *The timesheet*, and
-    [docs/project-page.md](../docs/project-page.md), *The timesheet is a download, not a view*. Both change with
-    it, and PRIVACY.md and DATA.md before it.
-  - An organisation's month is a page already (`ui/client/pages/organisations/RecordPage.tsx`). Its print shows the
-    balance at the close of the month's last day, worked out as the day job's sheet does it (`closes` of
-    `running_balance` in `api/src/beats/domain/contracts.py`), and approving a month stores that same figure
-    (`balance_end`). The breaks are listed as the entry on the compliance file in
-    [organisations.md](organisations.md) asks.
-  - *Done when* a day job's printed month and its CSV agree for a month with a holiday, half a day off and a
-    balance adjustment, and when an organisation's print, its approved month and the member's own sheet show the
-    same balance in each month of a year.
-- [ ] A made-up organisation of eight people to look at (S): with contracts, clients, days
-  off and one approved month, made through the API as `ui/scripts/home-pictures.mjs` makes its people. It lives on a local copy, and nobody gets a sign-in to it.
-- [ ] A spreadsheet that turns an organisation's month into lines for a bill (S). It takes the file that the record
-  page downloads (`record_csv` in `api/src/beats/domain/employment.py`) and a rate per project, and gives a line per
-  project and person with the hours and the amount. The rates stay in the spreadsheet and never reach LifePete. The
-  file has commas between its fields and points in its hours, so a German Excel needs its import dialog, and the
-  first sheet says so.
 - [ ] The quiet forms, then the communities, then the lists, each when its row above is met.
 - [ ] The next page of our own (shop-window.md, step 9): one article on how an overtime balance is counted.
 - [ ] The pilot: a rehearsal first, a whole month on a local copy with made-up people, recorded in a phone's

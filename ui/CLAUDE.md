@@ -138,6 +138,11 @@ a shared link shows, `public/social-preview.jpg`. Take them again when the pages
 change, and keep them `.webp` and `.jpg`: the service worker stores every `.png` on each
 installed copy. The commands to run your own are the README's, and change with it.
 
+`node scripts/made-up-organisation.mjs` makes an organisation of eight the same way, to look
+at on a copy of your own: contracts, days off, months approved and one waiting. With `--show`
+it leaves the owner's window and an employee's open. Both scripts take their people from
+`scripts/people.mjs`.
+
 ## The timer and the first screen
 
 `useTimer` lives once, in `Layout`; calling it again would be a second clock. A page reaches
@@ -183,6 +188,15 @@ on a week that closes (its `balance_moved`); the page's own arithmetic — the s
 the Sunday projection, the ledger's rows, and the +/− on a week without a close
 (worked − expected, else worked − goal) — is pure functions in `entities/project/model`
 (`standing.ts`, `ledger.ts`), a test per branch. Tests and E2E specs find the panels by their region names, never by class.
+
+## A month to print
+
+`pages/month-sheet` is `/project/:projectId/month`, `/organisations/:id/record/month` and
+`/visible/month`, each with `?month=`, behind the session but outside `Layout`, so the page is
+the paper: a sheet per project and person, black on white in both hours, each on a page of its
+own (docs/work-contracts.md § *The month, printed*). Every figure is the API's
+(`entities/month-sheet`), and the clock is read in the sheet's timezone, never the reader's.
+The register's *Print* and the record page's lead there.
 
 ## Notes from assistants
 
