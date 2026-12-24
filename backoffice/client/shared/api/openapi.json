@@ -1842,6 +1842,30 @@
         "title": "HealthReport",
         "type": "object"
       },
+      "HeardOf": {
+        "description": "How many people named one place, in the week that begins on `week`, a\nMonday. Who they were is kept nowhere (infrastructure/heard_of.py).",
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "week": {
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "place",
+          "people"
+        ],
+        "title": "HeardOf",
+        "type": "object"
+      },
       "HeldBuild": {
         "description": "The build to re-run once the freeze lifts (`to_rerun`).",
         "properties": {
@@ -3659,6 +3683,32 @@
           }
         },
         "summary": "Health",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/operator/heard-of": {
+      "get": {
+        "description": "Where people said they heard of the product, a number per week and\nplace, newest week first. The answers are kept as these numbers, so\nthere is no account to show.",
+        "operationId": "heard_of_api_operator_heard_of_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HeardOf"
+                  },
+                  "title": "Response Heard Of Api Operator Heard Of Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Heard Of",
         "tags": [
           "operator"
         ]

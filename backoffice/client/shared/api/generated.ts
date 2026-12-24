@@ -409,6 +409,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/heard-of": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Heard Of
+         * @description Where people said they heard of the product, a number per week and
+         *     place, newest week first. The answers are kept as these numbers, so
+         *     there is no account to show.
+         */
+        get: operations["heard_of_api_operator_heard_of_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operator/hours": {
         parameters: {
             query?: never;
@@ -1259,6 +1281,19 @@ export interface components {
              * @enum {string}
              */
             state: "live" | "stale" | "unavailable";
+        };
+        /**
+         * HeardOf
+         * @description How many people named one place, in the week that begins on `week`, a
+         *     Monday. Who they were is kept nowhere (infrastructure/heard_of.py).
+         */
+        HeardOf: {
+            /** People */
+            people: number;
+            /** Place */
+            place: string;
+            /** Week */
+            week: string;
         };
         /**
          * HeldBuild
@@ -2201,6 +2236,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthReport"];
+                };
+            };
+        };
+    };
+    heard_of_api_operator_heard_of_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeardOf"][];
                 };
             };
         };
