@@ -120,7 +120,10 @@ export default defineConfig(() => ({
 				// The privacy policy is asked for each time: a copy kept on the device would
 				// be last release's, and without the second line the app would open instead.
 				// Nor the letters most people's pages never have.
-				globIgnores: ["privacy.html", "assets/*-{latin-ext,greek,cyrillic}-*.woff2"],
+				globIgnores: [
+					"privacy.html",
+					"assets/*-{latin-ext,vietnamese,greek,cyrillic,94,107}-*.woff2",
+				],
 				navigateFallbackDenylist: [/^\/privacy\.html$/],
 				// Deletes the `api-cache` an older worker left on the device (see below).
 				importScripts: ["sw-retired-caches.js"],
@@ -136,7 +139,7 @@ export default defineConfig(() => ({
 				runtimeCaching: [
 					{
 						// The typefaces' files left out of the list above: kept once fetched, so
-						// a name in Greek is drawn the same offline. A new build renames them.
+						// a name in Greek is drawn the same offline. A file is renamed when it changes.
 						urlPattern: ({ sameOrigin, url }) =>
 							sameOrigin && /^\/assets\/.*\.woff2$/.test(url.pathname),
 						handler: "CacheFirst",
