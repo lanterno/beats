@@ -22,6 +22,8 @@ built — see *What this does not decide*, below.
 - **Single sign-on is included in the paid tier.** Most of the market parks
   SSO in its top tier; for a product whose pitch is privacy and compliance,
   charging extra for secure sign-in would undercut the story it sells.
+  An organisation's own provider is not built (#342), so the home page names
+  the ways to sign in that work today and says nothing of this one.
   SCIM, when it exists (#343), belongs to a later sales-led enterprise tier.
 - **One subscription per organisation.** A person in three organisations is
   three seats, each paid by its organisation, as Notion bills each workspace.

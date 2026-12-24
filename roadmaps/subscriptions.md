@@ -30,7 +30,7 @@ than carried by us (piece 2 below).
 Nothing. There is no payment code anywhere in the repo: no provider, no
 customer id, no invoice, no subscription state, no webhook from a processor.
 The marketing page (`ui/client/pages/homepage/HomePage.tsx`) shows the price
-struck through, and that is the whole of it.
+struck through and says who pays it, and that is the whole of it.
 
 That is the honest starting point, and it is why `docs/pricing.md` closes by
 saying collecting the money is its own project rather than a phase of the
@@ -41,8 +41,10 @@ epic that priced it.
 1. **A provider.** Nothing obliges a choice; Stripe is the obvious one and
    `docs/pricing.md` deliberately does not say so. What the choice has to
    carry: per-seat subscriptions with a count that changes mid-period,
-   annual and monthly at different unit prices, and a free tier that is a
-   real zero rather than an invoice for nothing.
+   annual and monthly at different unit prices, a free tier that is a
+   real zero rather than an invoice for nothing, and a sixth seat that makes
+   all six due at once, where providers' tiers often charge only the seats
+   above the free ones.
 2. **Tax: the provider's, decided 2026-12-08.** The product is priced in
    euros and sold to EU businesses, and the seller is established in
    Switzerland, outside the EU. So an EU business is reverse-charged, and
