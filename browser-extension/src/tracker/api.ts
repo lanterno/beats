@@ -120,7 +120,7 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 			const made = await call<{ device_token: string; device_id: string }>(
 				"POST",
 				"/api/device/pair/exchange",
-				{ code, device_name: deviceName },
+				{ code, device_name: deviceName, app: "browser_extension" },
 			);
 			return { token: made.device_token, deviceId: made.device_id };
 		},

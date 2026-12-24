@@ -104,11 +104,12 @@ test("connects, brings its time in, runs the account's timer, and is let go", as
 	await expect.poll(async () => (await timer()).isBeating).toBe(false);
 
 	// Revoked in Settings: the browser says so, and keeps time by itself again.
-	const devices = await web<{ device_id: string; device_name: string }[]>(
+	const devices = await web<{ device_id: string; device_name: string; app: string }[]>(
 		"GET",
 		"/api/device/registrations",
 	);
-	expect(devices.some((d) => d.device_name.startsWith("Chrome"))).toBe(true);
+	const ours = devices.find((d) => d.device_name.startsWith("Chrome"));
+	expect(ours?.app).toBe("browser_extension");
 	for (const d of devices) await web("DELETE", `/api/device/registrations/${d.device_id}`);
 	await popup.reload();
 	await expect(popup.getByRole("alert")).toContainText("disconnected");
