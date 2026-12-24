@@ -1,9 +1,14 @@
 /**
- * Read/write a single URL search param as React state.
+ * Read/write a single filter as React state, kept behind the `#` of the address.
+ *
+ * There the browser keeps it to itself: a filter can be a folder's full path, and
+ * whoever delivers the page reads the rest of the address (PRIVACY.md, *The
+ * website*). An older link, or an older daemon or editor extension, has them in
+ * the query: they are read too, and moved.
  *
  * Returns the same shape as `useState<string | undefined>`. Setting to
- * `undefined` (or empty string) deletes the param from the URL so the
- * search string stays minimal. Updates use `replaceState` (no history
+ * `undefined` (or empty string) deletes the param from the URL so it
+ * stays minimal. Updates use `replaceState` (no history
  * entry per click) — the back button shouldn't be the way to clear a
  * filter, the user has the dismiss pill for that.
  *
@@ -15,11 +20,21 @@
  */
 import { useCallback, useEffect, useState } from "react";
 
-function readParam(key: string): string | undefined {
-	if (typeof window === "undefined") return undefined;
-	const v = new URLSearchParams(window.location.search).get(key);
-	return v ?? undefined;
+function readParams(): URLSearchParams {
+	const params = new URLSearchParams(window.location.search);
+	for (const [key, value] of new URLSearchParams(window.location.hash.slice(1))) {
+		params.set(key, value);
+	}
+	return params;
 }
+
+function writeParams(params: URLSearchParams): void {
+	const kept = params.toString();
+	const url = `${window.location.pathname}${kept ? `#${kept}` : ""}`;
+	window.history.replaceState(window.history.state, "", url);
+}
+
+const readParam = (key: string): string | undefined => readParams().get(key) ?? undefined;
 
 export function useUrlParam(
 	key: string,
@@ -27,6 +42,7 @@ export function useUrlParam(
 	const [value, setValue] = useState<string | undefined>(() => readParam(key));
 
 	useEffect(() => {
+		if (window.location.search) writeParams(readParams());
 		// Sync when the URL changes via back/forward or another hook on the
 		// same key. We DON'T listen for "pushstate" — that fires on our own
 		// writes too and would create a feedback loop.
@@ -38,15 +54,10 @@ export function useUrlParam(
 	const update = useCallback(
 		(next: string | undefined) => {
 			setValue(next);
-			const params = new URLSearchParams(window.location.search);
-			if (next === undefined || next === "") {
-				params.delete(key);
-			} else {
-				params.set(key, next);
-			}
-			const search = params.toString();
-			const url = `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`;
-			window.history.replaceState({}, "", url);
+			const params = readParams();
+			if (next === undefined || next === "") params.delete(key);
+			else params.set(key, next);
+			writeParams(params);
 		},
 		[key],
 	);

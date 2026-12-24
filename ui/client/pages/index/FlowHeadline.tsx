@@ -93,7 +93,7 @@ export function FlowHeadline() {
 									label={shortTail(data.top_repo.key)}
 									title={`View Insights filtered to ${data.top_repo.key}`}
 									onClick={() =>
-										navigate(`/insights?repo=${encodeURIComponent(data.top_repo!.key)}`)
+										navigate(`/insights#repo=${encodeURIComponent(data.top_repo!.key)}`)
 									}
 								/>
 							</span>
@@ -105,7 +105,7 @@ export function FlowHeadline() {
 									label={data.top_language.key}
 									title={`View Insights filtered to ${data.top_language.key}`}
 									onClick={() =>
-										navigate(`/insights?language=${encodeURIComponent(data.top_language!.key)}`)
+										navigate(`/insights#language=${encodeURIComponent(data.top_language!.key)}`)
 									}
 								/>
 							</span>
@@ -117,7 +117,7 @@ export function FlowHeadline() {
 									label={shortBundleLabel(data.top_bundle.key)}
 									title={`View Insights filtered to ${data.top_bundle.key}`}
 									onClick={() =>
-										navigate(`/insights?bundle=${encodeURIComponent(data.top_bundle!.key)}`)
+										navigate(`/insights#bundle=${encodeURIComponent(data.top_bundle!.key)}`)
 									}
 								/>
 							</span>

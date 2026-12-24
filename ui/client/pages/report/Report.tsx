@@ -1,5 +1,5 @@
 /**
- * Report — what a client sees at `/r/:token` (docs/billing.md, phase 1c).
+ * Report — what a client sees at `/r#<token>` (docs/billing.md, phase 1c).
  *
  * The one page in the SPA outside `ProtectedRoute` that shows anyone's
  * data, and the only one a reader with no account ever opens. It is
@@ -14,7 +14,6 @@
  * in the response.
  */
 
-import { useParams } from "react-router";
 import type { Report as ReportData } from "@/entities/billing";
 import { useReport } from "@/entities/billing";
 import {
@@ -24,6 +23,7 @@ import {
 	hoursText,
 	parseIsoDate,
 	parseUtcIso,
+	useLinkSecret,
 } from "@/shared/lib";
 import { Panel, SkyBackdrop } from "@/shared/ui";
 
@@ -179,8 +179,7 @@ function ReportBody({ report }: { report: ReportData }) {
 }
 
 export default function Report() {
-	const { token } = useParams<{ token: string }>();
-	const { data: report, isLoading, isError } = useReport(token ?? "");
+	const { data: report, isLoading, isError } = useReport(useLinkSecret());
 
 	if (isLoading) {
 		return (

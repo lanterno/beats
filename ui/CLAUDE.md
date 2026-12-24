@@ -358,7 +358,7 @@ entity, controlled by the panel; left uncontrolled it keeps a disclosure of its 
 the client's links with what each shows in words, Copy, Revoke, and *Share
 <month>* behind two checkboxes. It reads only once opened — a panel per client would
 otherwise be a request per client on load — and Copy builds the URL from the SPA's own
-origin, since the API returns a bare token. The reader's page is `/r/:token`
+origin, since the API returns a bare token. The reader's page is `/r#<token>`
 (`pages/report`), the second route outside `ProtectedRoute` and the only one that shows
 anyone's data: no `Layout`, no nav, no sign-in prompt, and one message for every way a
 link fails, because the API answers one 404 for all of them. It reads through
@@ -377,7 +377,8 @@ invitations, my organisations, the ones I left), `/organisations/:id` (the organ
 assignments and settings for admins), `/organisations/:id/record` and `/visible` (one
 component over two hooks: the organisation's read, and the same read narrowed to me),
 `/organisations/:id/archive` (my own rows that are its record, with a CSV) and
-`/organisations/join/:token`. On the project side: the index and the picker mark an
+`/organisations/join#<token>`. A link's secret, like the filters of Insights, stands behind
+the `#`, which the browser sends to nobody (`useLinkSecret`, `useUrlParam`). On the project side: the index and the picker mark an
 organisation's project (the sidebar names it on hover, since a tile there cost the name
 its width); the activity feed offers *Everything · Personal · Acme* (`?owner=`); the
 project page's header names the organisation, its rail's `OrganisationPanel` says whose

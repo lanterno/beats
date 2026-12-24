@@ -1,5 +1,5 @@
 /**
- * JoinPage — `/organisations/join/:token`: what an invite opens. The
+ * JoinPage — `/organisations/join#<token>`: what an invite opens. The
  * organisation, the role it gives, and a Join button; a link with an
  * approval step leaves a request instead and says so. The API answers one
  * 404 for a token that is unknown or addressed to another account, and
@@ -8,7 +8,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
 	OrganisationMark,
@@ -19,6 +19,7 @@ import {
 } from "@/entities/organisation";
 import { addressesQuery } from "@/features/auth";
 import { ApiError, describeError } from "@/shared/api";
+import { useLinkSecret } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import { LEAD, LINKISH, TITLE } from "./styles";
 
@@ -40,7 +41,7 @@ function asA(role: string): string {
 }
 
 export default function JoinPage() {
-	const { token } = useParams<{ token: string }>();
+	const token = useLinkSecret();
 	const navigate = useNavigate();
 	const preview = useInvitePreview(token);
 	const join = useJoinOrganisation();

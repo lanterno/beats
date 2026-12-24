@@ -24,7 +24,7 @@ describe("useInsightsFilters", () => {
 		window.history.replaceState(
 			{},
 			"",
-			"/insights?project=p1&tag=ops&repo=%2FUsers%2Fme%2Fcode%2Fbeats&language=go&bundle=com.microsoft.VSCode",
+			"/insights#project=p1&tag=ops&repo=%2FUsers%2Fme%2Fcode%2Fbeats&language=go&bundle=com.microsoft.VSCode",
 		);
 		const { result } = renderHook(() => useInsightsFilters());
 
@@ -42,13 +42,13 @@ describe("useInsightsFilters", () => {
 	});
 
 	it("activeFilterCount counts each non-empty axis", () => {
-		window.history.replaceState({}, "", "/insights?project=p1&language=go");
+		window.history.replaceState({}, "", "/insights#project=p1&language=go");
 		const { result } = renderHook(() => useInsightsFilters());
 		expect(result.current.activeFilterCount).toBe(2);
 	});
 
 	it("activeFilterCount reaches all 5 when every axis is set", () => {
-		window.history.replaceState({}, "", "/insights?project=p&tag=t&repo=r&language=l&bundle=b");
+		window.history.replaceState({}, "", "/insights#project=p&tag=t&repo=r&language=l&bundle=b");
 		const { result } = renderHook(() => useInsightsFilters());
 		expect(result.current.activeFilterCount).toBe(5);
 	});
@@ -62,14 +62,16 @@ describe("useInsightsFilters", () => {
 
 		expect(result.current.selectedRepo).toBe("/Users/me/code/beats");
 		expect(result.current.activeFilterCount).toBe(1);
-		expect(new URLSearchParams(window.location.search).get("repo")).toBe("/Users/me/code/beats");
+		expect(new URLSearchParams(window.location.hash.slice(1)).get("repo")).toBe(
+			"/Users/me/code/beats",
+		);
 	});
 
 	it("clearAllFilters wipes every axis in one shot", () => {
 		// Same regression class that's easiest to forget when adding a
 		// new axis: clearAllFilters omits one of the setters and that
 		// axis silently survives the reset.
-		window.history.replaceState({}, "", "/insights?project=p&tag=t&repo=r&language=l&bundle=b");
+		window.history.replaceState({}, "", "/insights#project=p&tag=t&repo=r&language=l&bundle=b");
 		const { result } = renderHook(() => useInsightsFilters());
 		expect(result.current.activeFilterCount).toBe(5);
 
@@ -83,7 +85,7 @@ describe("useInsightsFilters", () => {
 		expect(result.current.selectedBundleId).toBeUndefined();
 
 		// And the URL shouldn't carry any of the keys anymore.
-		const params = new URLSearchParams(window.location.search);
+		const params = new URLSearchParams(window.location.hash.slice(1));
 		for (const key of ["project", "tag", "repo", "language", "bundle"]) {
 			expect(params.has(key)).toBe(false);
 		}

@@ -193,7 +193,7 @@ export async function deleteReportLink(clientId: string, linkId: string): Promis
  * The token goes in `X-Report-Token`, not the path: Cloud Run records every
  * request's full URL and the logs are kept 30 days, so a token in the path
  * is a live report link anyone who can read them can open (#376). The link
- * people share is unchanged — it is `/r/<token>` on this app, and this is
+ * people share is unchanged — it is `/r#<token>` on this app, and this is
  * what the page does with the token it reads out of its own URL.
  */
 export async function fetchReport(token: string): Promise<Report> {

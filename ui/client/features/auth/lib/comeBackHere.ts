@@ -8,7 +8,8 @@ import { sessionAccountId } from "@/shared/session";
  */
 export async function comeBackHere(start: () => Promise<void>): Promise<void> {
 	takeReturnTo();
-	rememberReturnTo(window.location.pathname + window.location.search, sessionAccountId());
+	const { pathname, search, hash } = window.location;
+	rememberReturnTo(pathname + search + hash, sessionAccountId());
 	try {
 		await start();
 	} catch (error) {

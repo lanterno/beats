@@ -19,7 +19,7 @@ import { sessionAccountId } from "@/shared/session";
 
 const KEY = "beats_return_to";
 const ACCOUNT_KEY = "beats_return_to_account";
-const FOR_WHOEVER_OPENS_IT = ["/organisations/join/", "/connect-assistant", "/assistant-requests/"];
+const FOR_WHOEVER_OPENS_IT = ["/organisations/join", "/connect-assistant", "/assistant-requests/"];
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -32,7 +32,7 @@ function store(): Storage | null {
 }
 
 /**
- * Keep `path` (with its search) for after sign-in. The homepage itself is not
+ * Keep `path` (with its search and what is behind its `#`) for after sign-in. The homepage itself is not
  * worth keeping. `left` is the account that was on it until now, if any.
  */
 export function rememberReturnTo(

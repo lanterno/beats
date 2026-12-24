@@ -48,7 +48,11 @@ describe("returnTo", () => {
 
 	it("but what a link opens, to whoever signs in", () => {
 		const s = memory();
-		for (const path of ["/organisations/join/abc", "/assistant-requests/r1"]) {
+		for (const path of [
+			"/organisations/join#abc",
+			"/organisations/join/abc",
+			"/assistant-requests/r1",
+		]) {
 			rememberReturnTo(path, "ann", s);
 			expect(takeReturnTo("ben", s)).toBe(path);
 		}

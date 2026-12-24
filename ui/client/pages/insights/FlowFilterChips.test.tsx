@@ -124,7 +124,7 @@ describe("FlowFilterChips", () => {
 			});
 			// Pin the URL so the assertion below isn't dependent on
 			// whatever the test runner left behind.
-			window.history.replaceState({}, "", "/insights?repo=foo&language=go");
+			window.history.replaceState({}, "", "/insights#repo=foo&language=go");
 		});
 
 		it("renders a copy-link button", () => {
@@ -139,7 +139,7 @@ describe("FlowFilterChips", () => {
 			fireEvent.click(screen.getByRole("button", { name: /copy link/ }));
 
 			await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
-			expect(writeText.mock.calls[0][0]).toContain("?repo=foo&language=go");
+			expect(writeText.mock.calls[0][0]).toContain("#repo=foo&language=go");
 		});
 
 		it("flips the label to '✓ copied' for visual confirmation", async () => {

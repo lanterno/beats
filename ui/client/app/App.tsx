@@ -86,7 +86,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 	if (!isAuthenticated) {
 		// Kept for after sign-in: an invite URL or a project link opened while
 		// signed out must not be lost while they sign in.
-		rememberReturnTo(location.pathname + location.search, account.current);
+		rememberReturnTo(location.pathname + location.search + location.hash, account.current);
 		return <Navigate to="/sign-in" replace />;
 	}
 
@@ -205,7 +205,7 @@ export function App() {
 								    with no account, so it sits outside ProtectedRoute and
 								    outside Layout — there is nothing here to navigate to. */}
 								<Route
-									path="/r/:token"
+									path="/r/:token?"
 									element={
 										<Public>
 											<Report />
@@ -232,7 +232,7 @@ export function App() {
 									<Route path="/project/:projectId" element={<ProjectDetails />} />
 									<Route path="/clients" element={<Clients />} />
 									<Route path="/organisations" element={<Organisations />} />
-									<Route path="/organisations/join/:token" element={<JoinPage />} />
+									<Route path="/organisations/join/:token?" element={<JoinPage />} />
 									<Route path="/organisations/:id" element={<Organisation />} />
 									<Route path="/organisations/:id/record" element={<Record />} />
 									<Route path="/organisations/:id/visible" element={<Visible />} />

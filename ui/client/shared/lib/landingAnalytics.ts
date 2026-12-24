@@ -7,8 +7,8 @@
  * load, and again with the page's Web Vitals the first time the tab is hidden,
  * whichever route the SPA is on by then. Its own SPA tracking off (`spa: false`)
  * does not stop that second send. Every other route has to stay out of the
- * counts — `/r/<token>` carries a report link's secret in its path, an
- * invitation its token, and signed-in paths carry ids — so the beacon loads only
+ * counts — a report link or an invitation made before 2026-12-24 carries its
+ * secret in its path, and signed-in paths carry ids — so the beacon loads only
  * in a document that:
  *
  * - began on `/` and has never left it. Back and Forward then have no other route

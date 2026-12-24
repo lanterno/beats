@@ -46,9 +46,9 @@ const PREVIEW: InvitePreview = {
 function renderPage() {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
-			<MemoryRouter initialEntries={["/organisations/join/tok"]}>
+			<MemoryRouter initialEntries={["/organisations/join#tok"]}>
 				<Routes>
-					<Route path="/organisations/join/:token" element={<JoinPage />} />
+					<Route path="/organisations/join/:token?" element={<JoinPage />} />
 				</Routes>
 			</MemoryRouter>
 		</QueryClientProvider>,

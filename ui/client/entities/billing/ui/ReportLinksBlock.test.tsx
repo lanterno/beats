@@ -85,7 +85,7 @@ describe("ReportLinksBlock", () => {
 
 		await userEvent.click(screen.getByRole("button", { name: /^Copy/ }));
 
-		expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/r/tok-october`);
+		expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/r#tok-october`);
 		vi.unstubAllGlobals();
 	});
 

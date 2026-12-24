@@ -1,5 +1,5 @@
 /**
- * The page a client opens at `/r/:token` (docs/billing.md, phase 1c).
+ * The page a client opens at `/r#<token>` (docs/billing.md, phase 1c).
  *
  * What is worth pinning here is what the link's two flags do to the page,
  * since getting either wrong shows a client something its owner chose to
@@ -57,9 +57,9 @@ const OCTOBER: ReportData = {
 function renderWith(query: Record<string, unknown>) {
 	state.report = { data: undefined, isLoading: false, isError: false, ...query };
 	render(
-		<MemoryRouter initialEntries={["/r/sometoken"]}>
+		<MemoryRouter initialEntries={["/r#sometoken"]}>
 			<Routes>
-				<Route path="/r/:token" element={<Report />} />
+				<Route path="/r/:token?" element={<Report />} />
 			</Routes>
 		</MemoryRouter>,
 	);

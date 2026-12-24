@@ -48,9 +48,10 @@ const LABEL = "font-body text-[10.5px] font-bold uppercase tracking-[0.14em] tex
 const LINKISH =
 	"text-accent-ink text-[12.5px] font-bold hover:underline underline-offset-[3px] rounded-full disabled:opacity-40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
-/** The URL a client opens. The SPA's origin, since the API has no idea of it. */
+/** The URL a client opens, its secret where the browser sends it to nobody. The
+ * SPA's origin, since the API has no idea of it. */
 export function reportUrl(token: string): string {
-	return `${window.location.origin}/r/${token}`;
+	return `${window.location.origin}/r#${token}`;
 }
 
 function shortDay(iso: string): string {

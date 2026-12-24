@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 
 test("signing up or in from an invitation goes on to the invitation", async ({ page }) => {
 	test.skip(!!CATCHER, "the code comes first: the next test's");
-	const invitation = "/organisations/join/e2e-no-such-invitation";
+	const invitation = "/organisations/join#e2e-no-such-invitation";
 	await page.goto(invitation);
 	await expect(page).toHaveURL("/sign-in");
 

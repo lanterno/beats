@@ -51,9 +51,10 @@ export const WEEK_START_LABELS: Record<WeekStart, string> = {
 	sunday: "Sunday",
 };
 
-/** The URL a joiner opens: the join page, on this origin, with the token. */
+/** The URL a joiner opens: the join page, on this origin, with the token
+ * where the browser sends it to nobody. */
 export function inviteUrl(token: string, origin: string = window.location.origin): string {
-	return `${origin}/organisations/join/${encodeURIComponent(token)}`;
+	return `${origin}/organisations/join#${encodeURIComponent(token)}`;
 }
 
 /**

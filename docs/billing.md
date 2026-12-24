@@ -1190,8 +1190,10 @@ and change none of them; "decision N" in this section means one of its own.
    the path**: Cloud Run's request log records every request's full URL and
    the project's `_Default` bucket keeps it 30 days, so a token in the path
    is a live report link anyone who can read those logs can open (#376). The
-   link people share is unchanged — `/r/<token>` on the web app, which reads
-   the token out of its own URL and puts it in the header. A device token reaching it still gets 403: the
+   link people share is `/r#<token>` on the web app, which reads the token
+   out of its own URL and puts it in the header. Behind the `#` since
+   2026-12-24, because the browser sends a path to whoever delivers the page;
+   `/r/<token>`, the shape before, still opens and is rewritten. A device token reaching it still gets 403: the
    middleware resolves a Bearer token and checks `device_may_reach` before a
    path's publicness is ever considered.
 9. **One 404 for every way a link fails.** Not found, mistyped, revoked, or
@@ -1301,9 +1303,9 @@ class ReportLink(ReportLinkFields):  # collection `report_links`
   closed until asked for and read only then (`enabled`), because the page
   draws a panel per client and an eager read would be one request per client
   for something most months nobody opens. Copy writes the SPA's own origin
-  plus `/r/{token}`; an archived client still copies the links it has and
+  plus `/r#{token}`; an archived client still copies the links it has and
   makes no more.
-- **The reader's side** is `/r/:token`, a route outside `ProtectedRoute` —
+- **The reader's side** is `/r#<token>`, a route outside `ProtectedRoute` —
   beside `/auth/callback`, the only other public one — on its own page with no
   `Layout`, no sidebar and no nav: there is nothing for a reader to navigate
   to. It reads the public route with no bearer token, and a 404 is a plain

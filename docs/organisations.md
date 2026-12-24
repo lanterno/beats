@@ -479,7 +479,8 @@ project that does not exist.
   why, for the last owner). Record readers have the month's record
   (`/record`, a manager's narrowed to their teams) with its two CSVs. A
   closing organisation says so on this page, to everyone.
-- `/organisations/join/:token` is where an invite URL lands.
+- `/organisations/join#<token>` is where an invite URL lands (`/organisations/join/<token>`,
+  the shape until 2026-12-24, still opens).
 
 ---
 
