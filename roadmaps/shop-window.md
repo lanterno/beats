@@ -56,10 +56,9 @@ window*), step 7, a home page of what works in a browser, step 12, a timer offer
 step 11, the one tap that asks where somebody heard of LifePete (PRIVACY.md). It is taken out again if it
 only names the same places as the visitor counts.
 
-- [ ] **9. Pages beside the app** (M). The imprint and `sitemap.xml` are live since 2026-12-24, written by
-  `scripts/gen_pages.py` in the `deploy` job (CLAUDE.md, *The imprint*), and the next pages go the same way,
+- [ ] **9. Pages beside the app** (M). The imprint, `sitemap.xml` and the documentation under `/docs/` are built since
+  2026-12-24, written by `scripts/gen_pages.py` in the `deploy` job (CLAUDE.md, *The imprint*), and the next pages go the same way,
   each into the sitemap's list too:
-  - How to connect an assistant, which the assistants' directory asks for ([mcp.md](mcp.md), *Listings*).
   - The month sheet's next half, once people use it: the German states, and taking the sheet's days along
     into an account, which starts empty today. The sheet itself is live since 2026-12-24
     (`ui/client/month/`, lifepete.com/month.html and /monat.html).

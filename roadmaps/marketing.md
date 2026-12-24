@@ -84,7 +84,7 @@ a crowd and goes once.
 | Lists on GitHub that people browse | a release more than four months old, documentation that works | Some accept no text by an AI |
 | A month sheet of our own, with no account | shop-window.md, step 9 | In German and in English, for people who keep a sheet today. Beside it, what a balance is and how it is counted. Results over a year, not a week |
 | The editor's marketplaces | the owner's word | Decided 2026-12-08: later. Publishing needs no stored token any more, so the note in `release-vscode.yml` is out of date |
-| Assistants' directories | a short public page on connecting an assistant (shop-window.md, step 9) | Late: the one we counted holds some 26,000 connectors, and a listing takes hours of the owner's. Its short name is permanent ([mcp.md](mcp.md), *Listings*) |
+| Assistants' directories | the page on connecting an assistant and the texts in [api/store/listing.md](../api/store/listing.md), both built | Late: the one we counted holds some 26,000 connectors, and a listing takes hours of the owner's. Its short name is permanent ([mcp.md](mcp.md), *Listings*) |
 | The phone stores | for Google Play a closed test of the new app's own (12 testers, 14 days), since #289 and #290 are about today's app and wait; #300 for Apple | Not with today's app, which opens on a pairing code. A small app of its own that needs no account ([store-apps.md](store-apps.md)), once people ask for one |
 | Launch sites | something to download and open | The best known allows a launch every two months for one root domain, not one for ever |
 

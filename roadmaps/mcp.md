@@ -186,13 +186,13 @@ connector. A *Verified* review is Anthropic's to start.
    | It asks for | LifePete has |
    |-------------|--------------|
    | Server URL | Yes |
-   | Name, one line (200 characters), description (2,000), categories (one to five), the listing's permanent short name | To write |
+   | Name, one line (200 characters), description (2,000), categories (one to five), the listing's permanent short name | Yes: [api/store/listing.md](../api/store/listing.md) |
    | Privacy policy URL | Yes: `https://lifepete.com/privacy.html` |
-   | Documentation URL | In part: [docs/mcp.md on GitHub](https://github.com/lanterno/beats/blob/main/docs/mcp.md#connecting-an-assistant) is public and has the steps, inside a design document. A short page for users is lacking |
+   | Documentation URL | Yes: `https://lifepete.com/docs/connect-an-assistant.html` |
    | Support contact | Yes: the address in `shared/brand.json`, and [SUPPORT.md](https://github.com/lanterno/beats/blob/main/.github/SUPPORT.md) |
    | Icon | Yes: `https://lifepete.com/apple-touch-icon.png` (180 px) and `https://lifepete.com/pwa-512.svg`. The form does not publish a size; a larger PNG would have to be rendered |
    | Company name and website, and a contact for the review | The website, yes; the name is the owner's to give |
-   | Use cases, what a person needs first, whether it reads, writes or both | To write: a LifePete account; both |
+   | Use cases, three at least, what a person needs first, whether it reads, writes or both | Yes: the same file |
    | How users sign in | OAuth, required. Claude brings its own client, so there is no client id or secret to enter |
    | Whose API it is, and whether it handles health data | Our own. Answer the second with care: a sick day is a day off's type, sent when the person asks for one to be marked |
    | Seven acknowledgements of policy | The owner's to read and give |

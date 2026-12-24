@@ -6,7 +6,7 @@ Personal time-tracking system: Python API + React SPA + Go daemon + Flutter comp
 
 ```
 shared/                       Cross-surface data (app-labels.json, brand.json, brand/ — the logo's SVGs)
-scripts/                      Cross-surface codegen (gen_app_labels.py, gen_bill_sheet.py, gen_brand.py, gen_companion_fonts.py, gen_icons.py, gen_latin_dash.py, gen_privacy.py), and gen_pages.py, which the site's deploy runs
+scripts/                      Cross-surface codegen (gen_app_labels.py, gen_bill_sheet.py, gen_brand.py, gen_companion_fonts.py, gen_docs.py, gen_icons.py, gen_latin_dash.py, gen_privacy.py), and gen_pages.py, which the site's deploy runs
 api/                          Python (FastAPI + PyMongo/MongoDB)
 ui/                           React 19 SPA (Vite + TypeScript)
 backoffice/                   The operator's control plane UI (its own pnpm workspace; served by the operator deployment)
@@ -17,6 +17,7 @@ browser-extension/            Chrome + Firefox extension: a timer that needs no 
 integrations/vscode-beats/    VS Code extension (workspace heartbeats + status bar)
 wall-clock/                   ESP32 firmware (Arduino/C++)
 terraform/                    GCP infrastructure
+site/                         lifepete.com's own pages beside the app, in no other build: its documentation (site/docs)
 docs/                         What is built, and why — one file per area, plus the README's images
 server.json                   The MCP server's entry for the MCP Registry, not published yet (roadmaps/mcp.md)
 roadmaps/                     What is not built yet: the plan behind an epic, design seeds, drafts, open work
@@ -253,6 +254,14 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   with a script: `pnpm build:month` in the same job. Its holidays and the balances its tests are held to come
   from `api/scripts/dump_month_sheet.py`. `scripts/site_page.py` is the frame both
   page scripts fill. Only the standard library in `gen_pages.py`: the job has no `uv`.
+- **The documentation** on lifepete.com, `/docs/`, is Markdown in `site/docs/`, rendered by
+  `uv run scripts/gen_docs.py` into the HTML beside it, which is committed and which
+  `gen_pages.py` copies into the built site. The MCP server's tools, resources and prompts in it
+  come from `site/docs/mcp.json`, dumped from the server's code: after a change to one, run
+  `(cd api && BEATS_ENV_FILE=.env.test uv run python scripts/dump_mcp.py ../site/docs/mcp.json)`
+  and render again. Pre-push, the API and the Brand workflow fail on a stale copy. `VITE_DOCS_URL`
+  shows the links, on lifepete.com alone. No script and no library: `scripts/site_page.py` is the
+  frame, `scripts/site_markdown.py` the Markdown.
 - **The logo**, the day ring, is drawn by hand in `shared/brand/` (the tile, a full-bleed
   copy for launchers that cut their own shape, a tileless 32-grid favicon with its own
   light and dark colours, and the macOS icon on Apple's 1024 grid). `scripts/gen_icons.py`

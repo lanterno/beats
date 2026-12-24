@@ -1354,7 +1354,15 @@ be written is logged and does not undo the change.
 
 ## Connecting an assistant
 
-Checked against the clients' documentation on 2026-12-15. Settings →
+The steps for people are a page on lifepete.com, `site/docs/connect-an-assistant.md`,
+with ChatGPT, VS Code, Codex, Cursor and Gemini CLI in it, as each maker's documentation had
+them on 2026-12-24. A client that needs dynamic registration can't sign in and takes a token,
+Cursor and Gemini CLI among them. The reference for whoever builds a client is beside it
+(`site/docs/mcp.md`), with the tools, resources and prompts written from this server's code by
+`api/scripts/dump_mcp.py`: a change to one is dumped and rendered in the same commit, or
+pre-push fails (CLAUDE.md, *The documentation*).
+
+What follows is about Claude, checked on 2026-12-15. Settings →
 Integrations → *Assistants* shows the address and the commands, ready to copy.
 
 By signing in:

@@ -221,7 +221,7 @@ The [GitHub issues](https://github.com/lanterno/beats/issues) filed before
 | [Billing](docs/billing.md) | Clients a freelancer bills: rates and billable marks, the month's figures, billing budgets and the report links a client reads |
 | [Organisations](docs/organisations.md) | One account, one timeline, many employers: the four rules, the decisions, the data model, employment and scale |
 | [Pricing](docs/pricing.md) | What an organisation pays, decided against the vendors' own pages |
-| [MCP server](docs/mcp.md) | Your figures for an assistant you already use: how to connect one, what it reads, and what it may change |
+| [MCP server](https://lifepete.com/docs/connect-an-assistant.html) | Your figures for an assistant you already use: how to connect one, [every tool](https://lifepete.com/docs/mcp.html), and [the decisions behind it](docs/mcp.md) |
 | [Data handling](DATA.md) | Every field stored, where, and how to get it back out |
 | [Privacy](PRIVACY.md) | What LifePete does with your data, in plain English |
 | [Architecture](ARCHITECTURE.md) | How the API, the web app and the wall clock are put together |
