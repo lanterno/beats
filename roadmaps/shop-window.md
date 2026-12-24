@@ -53,7 +53,7 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 
 In order. Steps 1 and 2, the button that deletes what the daemon sent and what the README claims, shipped
 on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, plainer words, and
-step 5, a first screen that starts a timer, on 2026-12-24.
+step 5, a first screen that starts a timer, and step 8, typefaces of our own, on 2026-12-24.
 
 - [ ] **6. Running your own means pulling, not building: v0.11.0** (M, after 3).
   - A workflow on `v*` tags builds `api/Dockerfile` and `ui/Dockerfile` for amd64 and arm64 and pushes them
@@ -67,7 +67,6 @@ step 5, a first screen that starts a timer, on 2026-12-24.
     blaming the browser. A self-hosted build opens on sign-in, not on our price list
     (`ui/client/app/App.tsx:99`); it is the one whose `config.apiBaseUrl` is empty
     (`ui/client/shared/config/index.ts`), and the web app has no other sign of it.
-  - The typefaces of step 8 ship in this release: people who run their own look at the network tab.
   - README, near the top: the commands, https or localhost, a recipe with a host name (a browser makes no
     passkey for an IP address), and the processors MongoDB 9 needs (no Raspberry Pi 4).
   - The release has notes of its own for the server; v0.9.x holds only the daemon and the editor extension.
@@ -94,15 +93,7 @@ step 5, a first screen that starts a timer, on 2026-12-24.
     [legal/dpia-template.md](legal/dpia-template.md).
 
   *Done when* every claim has a line a stranger can run or a picture.
-- [ ] **8. The typefaces are ours** (S, in time for step 6). `@fontsource` files as `browser-extension/`
-  has them, in place of Google's, in the web app (`ui/client/global.css:1`, two caching rules in
-  `ui/vite.config.ts`), the back office (`backoffice/index.html:9`) and the companion
-  (`companion/lib/theme/sky.dart:204`). Pages load faster, and one request to Google goes. Google still gets
-  each visitor's address, because every page reads the status file from it, so no text may say otherwise.
-  Then PRIVACY.md (*The website*, *The status page*, *The apps*), [legal/dpa.md](legal/dpa.md),
-  [legal/dpia-template.md](legal/dpia-template.md), docs/backoffice.md § *Deployment*, docs/status-page.md,
-  `ui/CLAUDE.md`, `ui/README.md` and [server-push.md](server-push.md).
-- [ ] **A report link's secret stays in the browser** (S, beside step 8). A report link and an invitation carry
+- [ ] **A report link's secret stays in the browser** (S). A report link and an invitation carry
   it in the page's address, which Cloudflare and Firebase see as they deliver the page (PRIVACY.md, *The
   website*). Behind a `#` the browser keeps it to itself. The links already sent go on working. The same goes
   for the filters of Insights, a folder's full path among them, which the editor extension, `beatsd open` and
@@ -152,7 +143,7 @@ step 5, a first screen that starts a timer, on 2026-12-24.
 - [ ] **The end-to-end tests run by themselves** (S). `ui/e2e` runs in no workflow, so a new account's first
   minute (`first-timer.spec.ts`) is only checked by hand. A job of its own with the API and a Mongo beside it,
   outside the deploy.
-- [ ] **10. The shop window is watched every day** (S, after steps 6 to 8, the imprint and the sitemap of
+- [ ] **10. The shop window is watched every day** (S, after steps 6 and 7, the imprint and the sitemap of
   step 9, and the redirect of www below; before that it is red every day). A scheduled workflow walks in as
   a stranger: the newest `v*` release downloads, runs and names lifepete.com; Latest is a `v*` tag and
   newer than the newest advisory; the images pull and answer `/health`; www redirects; the preview picture

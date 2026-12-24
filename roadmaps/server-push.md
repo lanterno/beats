@@ -178,8 +178,8 @@ job, not a task the request leaves behind.
   cause a notification to exist; it may never own the switch.
 - **Change PRIVACY.md before the release that adds it**, not after. The page
   currently says the phone apps involve no push service, and the only
-  outside services it names for them are Google's ML Kit (the scanner's
-  diagnostics) and Google Fonts. Push adds Apple or Google seeing a token
+  outside service it names for them is Google's ML Kit (the scanner's
+  diagnostics). Push adds Apple or Google seeing a token
   and delivery metadata; the FCM SDK also collects the app's version and
   brings in Firebase installations, which mints an ID per installation. The
   same release changes three more places: the page's line that the phone

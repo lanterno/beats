@@ -111,7 +111,7 @@ Nothing else on the site loads the script: not the app once you are signed in, n
 
 Every page of the site reaches you through Cloudflare, a US company, and behind it Google's Firebase Hosting, which delivers through the network of Fastly, a US company too. They see your IP address, your browser and the page's address. That address can hold an id, such as a project's or an organisation's, and what you filter a page by: on Insights a tag, an app, a language or the full path of a folder on your computer, which the editor extension, the daemon and the Mac app also put there when they open Insights for you, and on Projects a category. The address of a report link or an invitation holds the secret that opens it. As Google or GitHub sends you back from signing in, or a service from connecting it, the address holds a one-time code, which LifePete uses up as the page opens and which otherwise lapses within minutes. The page itself is the same for everybody and holds nothing from your account: that comes from the API, which none of the three stands in front of. Google [keeps the IP addresses for a few months](https://firebase.google.com/support/privacy). Cloudflare also asks your browser to tell it when something on the site could not be reached: which address, the page that led to it and what went wrong. It says that it [drops your IP address](https://developers.cloudflare.com/network-error-logging/) from such a report at once.
 
-Every page of the site, the home page included, takes its two typefaces from Google Fonts, which shows Google your IP address. The home page also asks GitHub's API for the project's star count and latest commits, which shows GitHub your IP address too.
+The two typefaces are files of the site's own. The home page asks GitHub's API for the project's star count and latest commits, which shows GitHub your IP address. Every page asks Google for the status, as [below](#the-status-page).
 
 ## The status page
 
@@ -120,8 +120,7 @@ home page show a line saying the same. Both read one small public file that
 LifePete's operator writes by hand, from Google Cloud Storage, so that the
 page keeps working while the app does not. Every page of the site, the home
 page and a report link included, asks Google for that file about once a
-minute, which shows Google your IP address — the same as the typefaces
-above. The file holds the state, a short message, what is affected and the
+minute, which shows Google your IP address. The file holds the state, a short message, what is affected and the
 last twenty updates, and never anything about a person: no account, no
 organisation, no count of who was affected. There is no email and no
 notification: look at the page.
@@ -135,7 +134,7 @@ The LifePete app on Android, iPhone and the Mac is a window onto your account; i
 - **Camera**: used only to scan the pairing code, on the device. No image is stored or sent anywhere.
 - **Time away, on the Mac**: if you turn on "ask about time away" (it is off unless you do), the app reads how long the Mac has been idle while a timer runs, to ask whether that time counts. The reading stays on the Mac.
 - **Notifications**: the morning brief, nudges and suggestions, built from your own data while the app is open. No push service is involved.
-- **Google libraries**: on Android the code scanner is Google's ML Kit, which runs on the phone and sends Google diagnostics about the scanner itself (device model, OS version, how it performed, under a random ID for this installation that names neither you nor the phone) — never the camera image or anything from your account. On the iPhone and the Mac the scanner is Apple's, built into the system. The app's two typefaces are fetched from Google Fonts the first time it opens, which shows Google the device's IP address, as any web page using those fonts does.
+- **Google libraries**: on Android the code scanner is Google's ML Kit, which runs on the phone and sends Google diagnostics about the scanner itself (device model, OS version, how it performed, under a random ID for this installation that names neither you nor the phone) — never the camera image or anything from your account. On the iPhone and the Mac the scanner is Apple's, built into the system. The app's two typefaces come with it. Up to version 1.0.2 it fetched them from Google Fonts the first time it opened, which showed Google the device's IP address.
 - **Sample data**: "Look around with sample data" is made up on the device and sends nothing.
 - **No analytics, no ads, no crash reporting** services are built in.
 

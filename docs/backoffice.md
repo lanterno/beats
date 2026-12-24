@@ -519,8 +519,8 @@ revisit if the back office ever needs to deploy apart from the API.
   operator could never be unsure which surface they were on; that job now
   falls to a "Back office" mark on every page at every width, and to the
   tab's title. Its tables are tighter than the app's, being lists to scan.
-  The two typefaces come from Google Fonts, the one thing these pages load
-  from another origin. Vite builds into
+  The two typefaces are files of its own (`client/fonts.css`), so these pages
+  load nothing from another origin. Vite builds into
   `api/src/beats/operator/static/` (gitignored), which Cloud Build fills in a
   step before the image build, so the Dockerfile's existing `COPY src/`
   carries it and `operator_server` serves it: one origin, one IAP session. A
@@ -530,7 +530,7 @@ revisit if the back office ever needs to deploy apart from the API.
   Vite dev server on :8081 proxies `/api/operator` to it.
 - **Every answer tells the browser what the page may do** (`operator/headers.py`,
   2026-12-22): a content policy under which only this page's own script runs, nothing
-  is fetched but from here and Google Fonts and nobody frames it, with
+  is fetched but from here and nobody frames it, with
   `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff` beside it. A script that
   got onto one of these pages, or a page of them under somebody else's button, would act
   as the operator. The public web app's headers come from its host; this app serves its

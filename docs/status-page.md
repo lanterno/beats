@@ -90,4 +90,4 @@ by Cloud Run. Everything else here follows from that.
   § *What it does not keep*). If those are ever kept they can prefill a post.
 
 Every browser now asks Google for this file, which shows Google the visitor's
-address; PRIVACY.md § *The status page* says so, as it does for Google Fonts.
+address; PRIVACY.md § *The status page* says so.

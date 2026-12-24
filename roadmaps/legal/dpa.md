@@ -130,8 +130,9 @@ account *(interim; for counsel)*.
     own pages by, such as a folder's path, but never a record: that
     travels between the browser and the API, which neither is in front of
     (PRIVACY.md § The website)
-  - Google Fonts, from which the web app and the apps take their
-    typefaces, seeing a member's IP address (PRIVACY.md § The website)
+  - Google Cloud Storage again, for the public status file, which every page
+    of the web app asks for about once a minute, seeing a member's IP address
+    (PRIVACY.md § The status page)
   - Proton (the operator's mail, Switzerland): requests about an
     organisation with no owner, and erasure requests, arrive at the
     address PRIVACY.md names
@@ -262,8 +263,7 @@ account *(interim; for counsel)*.
 - Not bound to the EEA: Anthropic (US); Cloudflare (US), for the mail and
   the web app's pages; Cloud Logging's `global` buckets
   and Firebase Hosting, with Fastly's network, which may store and process data anywhere Google
-  has facilities; and Google Fonts, from which every page of the web app
-  takes its typefaces (PRIVACY.md § The website). For each, the processor
+  has facilities. For each, the processor
   relies on the standard contractual clauses in that provider's own data
   processing terms, with the adaptations the FDPIC recognises for Swiss
   law. Since a

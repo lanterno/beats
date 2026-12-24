@@ -105,14 +105,9 @@
   transfer to the US on the standard contractual clauses in its terms
   *(interim; for counsel)*. The web app's pages pass through Cloudflare and
   Google's Firebase Hosting, with Fastly's network, which see a member's IP
-  address and the page's address, and never a record. The web app loads its
-  two typefaces from Google Fonts, so
-  Google receives a member's IP address whenever their browser fetches
-  them: the first time they open it, and again once its cached copy has
-  run out; the phone and Mac apps fetch the same typefaces from Google
-  the first time they open (PRIVACY.md, The website; The apps). Every
-  page of the web app also fetches the public status file from Google
-  Cloud Storage once a minute, and the signed-out home page counts visits
+  address and the page's address, and never a record. Every
+  page of the web app fetches the public status file from Google Cloud
+  Storage once a minute, which shows Google the same address, and the signed-out home page counts visits
   with Cloudflare Web Analytics and asks GitHub's API for the project's
   figures. The host logs every request (IP address, full URL, user
   agent) for 30 days (PRIVACY.md, Logs).

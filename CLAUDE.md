@@ -6,7 +6,7 @@ Personal time-tracking system: Python API + React SPA + Go daemon + Flutter comp
 
 ```
 shared/                       Cross-surface data (app-labels.json, brand.json, brand/ — the logo's SVGs)
-scripts/                      Cross-surface codegen (gen_app_labels.py, gen_brand.py, gen_icons.py, gen_latin_dash.py, gen_privacy.py)
+scripts/                      Cross-surface codegen (gen_app_labels.py, gen_brand.py, gen_companion_fonts.py, gen_icons.py, gen_latin_dash.py, gen_privacy.py)
 api/                          Python (FastAPI + PyMongo/MongoDB)
 ui/                           React 19 SPA (Vite + TypeScript)
 backoffice/                   The operator's control plane UI (its own pnpm workspace; served by the operator deployment)
@@ -208,7 +208,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   fails on a page that slides sideways, has no title or two, logs an error, breaks a rule
   of axe or says that it could not be read on a good day (backoffice/README.md).
 - **Daemon tests** live next to the code (`*_test.go` per package). The CLI's pure formatters (`formatRecentTable`, `formatStatusJSON`, etc.) are tested directly without spinning up an HTTP server; integration paths use `httptest`.
-- **Companion tests** are in `companion/test/` (flutter_test) — 437 of them. Pure helpers — bundle labels, repo path shortening, brief preview, tray icons — have parity tests that mirror the equivalent Go and TypeScript tests.
+- **Companion tests** are in `companion/test/` (flutter_test) — 438 of them. Pure helpers — bundle labels, repo path shortening, brief preview, tray icons — have parity tests that mirror the equivalent Go and TypeScript tests.
   The SDK is the Homebrew install at `/opt/homebrew/share/flutter`, on
   `PATH` through `/opt/homebrew/bin`, which the lefthook gates inherit from the
   shell that runs `git`. It has to be the version `companion/.fvmrc` pins (3.50.2),
@@ -448,7 +448,7 @@ nothing.
   background. Surfaces are `Panel` (rounded, the panel shadow, no border) and controls are
   pills. Two rounded faces: M PLUS Rounded 1c for display figures and every column of digits
   (`font-heading`, `font-mono`), Zen Maru Gothic for everything read (`font-body`); real code
-  is `font-code`. Zen Maru's em dash is the full-width Japanese bar, so body text takes that
+  is `font-code`. Every surface carries its own copies, and none asks Google Fonts. Zen Maru's em dash is the full-width Japanese bar, so body text takes that
   character from a Latin face in front of it: on the web the `Latin Dash` `@font-face` in
   `global.css`, in the companion the `LatinDash` family that `scripts/gen_latin_dash.py` cuts
   from M PLUS Rounded 1c (rerun it and commit what it wrote to change it). A script in `ui/index.html` stamps the stored hour and density before first

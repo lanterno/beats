@@ -76,7 +76,7 @@ pnpm e2e           # Playwright E2E (needs API on :7999 + UI on :8080)
   check, all but `noAutofocus` (dialogs focus their first field on purpose).
 - **Styling**: TailwindCSS 4 (`@theme`, `@layer base` syntax), Radix UI primitives (see
   Theme below)
-- **PWA**: vite-plugin-pwa — the built app precached, Google Fonts cached, the API
+- **PWA**: vite-plugin-pwa — the built app precached, the API
   never (the note in `vite.config.ts`); the app registers the worker itself and moves
   an open page onto a new release at its next change of page (`client/app/release.ts`)
 - **Node**: >=25.0.0
@@ -118,7 +118,8 @@ flash, and repeats the keys and the dusk sky's hex — change them in both place
   on a panel by day; small text in a tone takes `--success-ink` or
   `--destructive-ink`, and big figures and fills the tone itself. Vacation, sick,
   holiday and other are the `tint-*` tokens.
-- **Fonts**, loaded from Google Fonts at the top of `global.css`: M PLUS Rounded 1c
+- **Fonts**, the app's own files (`client/fonts.css`, from `@fontsource`: Latin, Greek and
+  Cyrillic; any other script is the system's): M PLUS Rounded 1c
   (500 / 700 / 800) is `font-heading` and `font-mono` — the display figures and every
   column of digits, whose numerals are one width, so no `tnum`. Zen Maru Gothic
   (400 / 500 / 700) is `font-body`, everything read. Real code is `font-code`, since
