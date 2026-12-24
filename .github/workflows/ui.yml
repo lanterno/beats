@@ -40,7 +40,7 @@ jobs:
       # none of them affects the emitted schema.
       - run: pnpm gen:types:check
       - run: pnpm test
-      - run: pnpm build
+      - run: pnpm build && pnpm build:month
 
   # Deploys the SPA to Firebase Hosting, which is what serves lifepete.com.
   #
@@ -111,6 +111,10 @@ jobs:
           VITE_CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
           # Shows the links to the page the next step writes.
           VITE_IMPRINT_URL: /imprint.html
+      # The month sheet (ui/client/month), which nobody's own copy carries either.
+      - run: pnpm build:month
+        env:
+          VITE_API_URL: https://api.lifepete.com
       - name: Write the pages beside the app
         run: python3 ../scripts/gen_pages.py dist/spa
         env:

@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "dev:month": "vite --config vite.month.config.ts",
+    "build:month": "vite build --config vite.month.config.ts",
     "test": "vitest --run",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

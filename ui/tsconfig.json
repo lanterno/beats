@@ -33,6 +33,7 @@
   "include": [
     "client/**/*",
     "vite.config.ts",
+    "vite.month.config.ts",
     "vitest.setup.ts"
   ],
   "exclude": ["node_modules", "dist"]

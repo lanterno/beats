@@ -6,6 +6,7 @@
 			"**/e2e/**",
 			"scripts/**",
 			"vite.config.ts",
+			"vite.month.config.ts",
 			"vitest.config.ts",
 			"vitest.setup.ts",
 			"playwright.config.ts",
@@ -13,7 +14,8 @@
 			"!**/dist",
 			"!**/e2e/.auth",
 			"!**/client/shared/api/generated.ts",
-			"!**/client/shared/api/openapi.json"
+			"!**/client/shared/api/openapi.json",
+			"!**/client/month/*.json"
 		]
 	},
 	"formatter": {

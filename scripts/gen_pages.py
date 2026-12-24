@@ -22,7 +22,8 @@ from site_page import BRAND, NAME, page
 SITE = "https://lifepete.com"
 
 # What a search engine should list. The app's other addresses are behind a sign-in.
-LISTED = ["/", "/privacy.html"]
+# `build:month` in ui/ writes the month sheet, in the two languages it speaks.
+LISTED = ["/", "/privacy.html", "/month.html", "/monat.html"]
 
 
 def imprint(name: str, address: str) -> str:
@@ -67,6 +68,10 @@ def main() -> int:
     address = os.environ.get("IMPRINT_ADDRESS", "").strip()
     if not name or not address:
         sys.exit("IMPRINT_NAME and IMPRINT_ADDRESS must be set, as repository secrets")
+
+    for listed in LISTED[1:]:
+        if not (site / listed.removeprefix("/")).exists():
+            sys.exit(f"the site has no {listed}, which the sitemap would name")
 
     (site / "imprint.html").write_text(imprint(name, address))
     (site / "sitemap.xml").write_text(sitemap())

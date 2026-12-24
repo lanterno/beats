@@ -1,0 +1,333 @@
+/* The frame of the pages beside the app (scripts/site_page.py), in the app's afternoon and
+   dusk by the device's setting, and the sheet on A4. */
+@font-face {
+	font-family: Rounded;
+	font-weight: 700;
+	font-display: swap;
+	src: url("@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+	color-scheme: light dark;
+	--page: hsl(45 56% 96%);
+	--panel: #fffdf7;
+	--ink: hsl(204 23% 20%);
+	--soft: hsl(204 12% 36%);
+	--link: hsl(37 77% 31%);
+	--wash: hsl(203 35% 88%);
+	--line: hsl(203 25% 84%);
+	--accent: #f2b233;
+	--on-accent: #2b3a44;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--page: hsl(225 41% 21%);
+		--panel: hsl(222 36% 25%);
+		--ink: hsl(210 36% 95%);
+		--soft: hsl(215 20% 76%);
+		--link: hsl(41 89% 66%);
+		--wash: hsl(225 30% 35%);
+		--line: hsl(225 25% 38%);
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: var(--page);
+	color: var(--ink);
+	font: 1rem/1.6 system-ui, sans-serif;
+}
+main {
+	max-width: 56rem;
+	margin: 0 auto;
+	padding: 1.25rem 1rem 4rem;
+}
+h1,
+h2,
+dd,
+.total,
+td {
+	font-family: Rounded, system-ui, sans-serif;
+}
+h1,
+h2 {
+	line-height: 1.25;
+	margin: 0;
+}
+h1 {
+	margin-top: 1.5rem;
+}
+a {
+	color: var(--link);
+}
+.soft,
+small {
+	color: var(--soft);
+}
+nav,
+footer {
+	display: flex;
+	gap: 1.25rem;
+	justify-content: space-between;
+}
+footer {
+	justify-content: flex-start;
+	margin-top: 2.5rem;
+}
+.panel {
+	background: var(--panel);
+	border-radius: 1.4rem;
+	padding: 1.25rem;
+	margin: 1.5rem 0;
+}
+
+button,
+select {
+	font: inherit;
+	color: inherit;
+}
+button {
+	min-height: 2.25rem;
+	padding: 0 0.9rem;
+	border: 0;
+	border-radius: 99rem;
+	background: var(--wash);
+	cursor: pointer;
+}
+button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+button.primary,
+.pills [aria-pressed="true"] {
+	background: var(--accent);
+	color: var(--on-accent);
+	font-weight: 700;
+}
+button.quiet {
+	padding: 0 0.25rem;
+	background: none;
+	color: var(--link);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	text-align: left;
+}
+select {
+	min-height: 2.25rem;
+	padding: 0 0.5rem;
+	border: 1px solid var(--line);
+	border-radius: 0.6rem;
+	background: var(--page);
+}
+:focus-visible {
+	outline: 3px solid var(--link);
+	outline-offset: 2px;
+}
+.buttons,
+.pills,
+.times,
+.times > span {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+}
+.times {
+	gap: 0.5rem 1.25rem;
+}
+
+.contract {
+	display: grid;
+	gap: 1rem;
+	max-width: 36rem;
+}
+.contract > label,
+.contract fieldset {
+	display: block;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.contract label > span,
+legend {
+	display: block;
+	padding: 0;
+	margin-bottom: 0.25rem;
+	font-weight: 600;
+}
+
+.head {
+	display: flex;
+	gap: 0.75rem;
+	align-items: center;
+}
+.head h2 {
+	min-width: 11rem;
+	text-align: center;
+}
+.head button {
+	width: 2.25rem;
+	padding: 0;
+}
+.terms {
+	margin: 0.5rem 0;
+}
+dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+	gap: 0.75rem;
+	margin: 1rem 0;
+}
+dt {
+	font-size: 0.85rem;
+	color: var(--soft);
+}
+dd {
+	margin: 0;
+	font-size: 1.4rem;
+}
+
+table {
+	width: 100%;
+	border-collapse: collapse;
+}
+th,
+td {
+	padding: 0.15rem 0.35rem;
+	border-top: 1px solid var(--line);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+thead th {
+	border: 0;
+	font-size: 0.8rem;
+	color: var(--soft);
+}
+th:first-child {
+	text-align: left;
+	white-space: normal;
+}
+tbody th {
+	font-weight: 500;
+}
+tbody th button {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 0.6rem;
+	align-items: baseline;
+	width: 100%;
+	padding: 0.3rem 0.4rem;
+	background: none;
+	border-radius: 0.6rem;
+	text-align: left;
+}
+tbody th button:hover {
+	background: var(--wash);
+}
+.date {
+	min-width: 3.6rem;
+}
+.planned td,
+.planned .date {
+	color: var(--soft);
+	font-style: italic;
+}
+.free {
+	background: color-mix(in srgb, var(--wash) 35%, transparent);
+}
+.editor td {
+	text-align: left;
+	white-space: normal;
+}
+.day {
+	display: grid;
+	gap: 0.75rem;
+	padding: 0.5rem 0.25rem 1rem;
+}
+.week td {
+	padding: 0.4rem 0.35rem 1rem;
+}
+.week div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 2.25rem;
+}
+.sheet > .buttons {
+	margin-top: 1rem;
+}
+.more ul {
+	padding-left: 1.1rem;
+}
+.paper {
+	display: none;
+}
+@media (max-width: 40rem) {
+	.wide {
+		display: none;
+	}
+	.sheet {
+		padding: 1rem 0.5rem;
+	}
+}
+
+@media print {
+	@page {
+		size: A4;
+		margin: 12mm;
+	}
+	:root {
+		color-scheme: light;
+		--panel: #fff;
+		--page: #fff;
+		--ink: #000;
+		--soft: #444;
+		--line: #bbb;
+		--wash: #eee;
+	}
+	.screen,
+	.sheet .screen {
+		display: none;
+	}
+	.wide {
+		display: table-cell;
+	}
+	.paper {
+		display: flex;
+	}
+	.sign {
+		gap: 2rem;
+		margin: 1.25rem 0 0.75rem;
+	}
+	.sign span {
+		flex: 1;
+		border-bottom: 1px solid #000;
+	}
+	main,
+	.panel {
+		max-width: none;
+		margin: 0;
+		padding: 0;
+	}
+	body {
+		font-size: 9.5pt;
+		line-height: 1.35;
+	}
+	.head h2 {
+		text-align: left;
+	}
+	dd {
+		font-size: 13pt;
+	}
+	tbody th button {
+		min-height: 0;
+		padding: 0;
+	}
+	tr {
+		break-inside: avoid;
+	}
+}
