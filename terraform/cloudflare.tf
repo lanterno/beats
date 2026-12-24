@@ -37,3 +37,15 @@ resource "cloudflare_dns_record" "operator_cname" {
   ttl     = var.dns_ttl
   proxied = false
 }
+
+# www leads to the site without it. Firebase Hosting does the redirect and holds the
+# certificate (README, "DNS Configuration"), so there is no page of its own behind it.
+resource "cloudflare_dns_record" "www_cname" {
+  count   = var.cloudflare_api_token != "" && var.cloudflare_api_token != "your-cloudflare-api-token" ? 1 : 0
+  zone_id = data.cloudflare_zone.zone[0].id
+  name    = "www.${var.cloudflare_zone_name}"
+  type    = "CNAME"
+  content = "beats-476914.web.app"
+  ttl     = var.dns_ttl
+  proxied = false
+}

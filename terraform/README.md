@@ -340,7 +340,12 @@ workflow by hand (`gh workflow run ui.yml`) as soon as it works again.
   with the site, in the Firebase console, and proxied by Cloudflare, which
   PRIVACY.md (*The website*) says: a change to that is a change there too.
 
-See the Cloudflare DNS Management section below for the one record this
+- **www**: `www.lifepete.com` → a CNAME of Terraform's (`cloudflare.tf`) to Firebase
+  Hosting, where it is a custom domain made by hand with `redirectTarget: lifepete.com`
+  (`customDomains` of the Hosting API). It answers 301 with the same path. The daily
+  Shop Window workflow checks it.
+
+See the Cloudflare DNS Management section below for the records this
 configuration owns.
 
 See `../ui/README.md` for more detailed deployment instructions.
@@ -373,9 +378,10 @@ Terraform manages the API subdomain's record in Cloudflare, so it is not created
    terraform apply
    ```
 
-Terraform creates one record, and only one:
+Terraform creates these records, all DNS-only, and no others (`cloudflare.tf`):
 - a CNAME for `api.lifepete.com` → `ghs.googlehosted.com` (Cloud Run's domain
-  mapping), `cloudflare.tf:14`.
+  mapping), and one for the back office where `operator_enabled` is set;
+- a CNAME for `www.lifepete.com` → Firebase Hosting, which redirects it.
 
 **The apex is not Terraform's.** `lifepete.com` serves the SPA from Firebase
 Hosting, which owns that DNS; no `.tf` file declares an A record, and there is
