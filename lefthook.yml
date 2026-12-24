@@ -90,6 +90,14 @@ pre-push:
     # lifepete.com's own copy of PRIVACY.md; fail if the page says something else.
     privacy:
       run: uv run scripts/gen_privacy.py --check
+    # lifepete.com's documentation: the MCP server's tools as its code has them, then the
+    # pages rendered from that and from the words beside it.
+    docs-mcp:
+      glob: "{api/src/**/*.py,api/scripts/dump_mcp.py,site/docs/*}"
+      # The diff from the root: in a worktree, git takes a hook's folder for the whole tree.
+      run: (cd api && BEATS_ENV_FILE=.env.test uv run python scripts/dump_mcp.py ../site/docs/mcp.json) && git diff --exit-code site/docs/mcp.json
+    docs-pages:
+      run: uv run scripts/gen_docs.py --check
     # The daemon's tests cover the Go client, the cmd/beatsd dispatch
     # arms, the editor listener, the autotimer / shield logic, and
     # the collector scorer. Without this hook a Go-only regression

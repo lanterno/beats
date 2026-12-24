@@ -1,9 +1,9 @@
 name: Brand
 on:
   push:
-    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, PRIVACY.md, scripts/gen_privacy.py, scripts/site_page.py, api/**, ui/**, companion/**, browser-extension/**, .github/workflows/brand.yml]
+    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, PRIVACY.md, scripts/gen_privacy.py, site/**, scripts/gen_docs.py, scripts/site_markdown.py, scripts/site_page.py, api/**, ui/**, companion/**, browser-extension/**, .github/workflows/brand.yml]
   pull_request:
-    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, PRIVACY.md, scripts/gen_privacy.py, scripts/site_page.py, api/**, ui/**, companion/**, browser-extension/**, .github/workflows/brand.yml]
+    paths: [shared/brand.json, shared/brand/pete/**, scripts/gen_brand.py, scripts/gen_pete.py, PRIVACY.md, scripts/gen_privacy.py, site/**, scripts/gen_docs.py, scripts/site_markdown.py, scripts/site_page.py, api/**, ui/**, companion/**, browser-extension/**, .github/workflows/brand.yml]
 
 # Read the code, nothing more; a job that needs a write asks for it itself.
 permissions:
@@ -36,3 +36,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv run scripts/gen_privacy.py --check
+
+  # Its documentation is rendered from site/docs.
+  docs-are-current:
+    name: Documentation is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv run scripts/gen_docs.py --check

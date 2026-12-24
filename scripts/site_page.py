@@ -1,5 +1,5 @@
-"""The frame of lifepete.com's pages beside the app: `gen_privacy.py` and `gen_pages.py`
-fill it. A page is a file, with no script and no font from anywhere else, so reading it
+"""The frame of lifepete.com's pages beside the app: `gen_privacy.py`, `gen_docs.py` and
+`gen_pages.py` fill it. A page is a file, with no script and no font from anywhere else, so reading it
 tells nobody anything, and it opens whatever state the app is in.
 """
 
@@ -35,11 +35,11 @@ h2 {{ margin-top: 2.5rem; }}
 li {{ margin: .4rem 0; }}
 a {{ color: var(--link); }}
 code {{ background: var(--wash); border-radius: .3rem; padding: .1em .3em; font-size: .9em; }}
-</style>
+{style}</style>
 </head>
 <body>
 <main>
-<p><a href="/">{name}</a></p>
+{top}
 <!--email_off-->
 {body}<!--/email_off-->
 </main>
@@ -48,8 +48,18 @@ code {{ background: var(--wash); border-radius: .3rem; padding: .1em .3em; font-
 """
 
 
-def page(*, title: str, meta: str, origin: str, body: str) -> str:
-    """`title` is text; `meta`, `origin` (a comment's words) and `body` are HTML already."""
+def page(
+    *, title: str, meta: str, origin: str, body: str, style: str = "", top: str | None = None
+) -> str:
+    """`title` is text; `meta`, `origin` (a comment's words), `body` and `top`, the way back
+    above it, are HTML already. `style` is CSS added to the frame's."""
+    name = html.escape(NAME)
     return TEMPLATE.format(
-        name=html.escape(NAME), title=html.escape(title), meta=meta, origin=origin, body=body
+        name=name,
+        title=html.escape(title),
+        meta=meta,
+        origin=origin,
+        body=body,
+        style=style,
+        top=f'<p><a href="/">{name}</a></p>' if top is None else top,
     )

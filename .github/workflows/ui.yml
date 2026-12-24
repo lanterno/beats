@@ -111,6 +111,7 @@ jobs:
           VITE_CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
           # Shows the links to the page the next step writes.
           VITE_IMPRINT_URL: /imprint.html
+          VITE_DOCS_URL: /docs
       # The month sheet (ui/client/month), which nobody's own copy carries either.
       - run: pnpm build:month
         env:

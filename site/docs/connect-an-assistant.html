@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<!-- Written by scripts/gen_docs.py from site/docs/connect-an-assistant.md. Edit that. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect an assistant · LifePete</title>
+<meta name="description" content="Let Claude or another AI assistant read your hours in LifePete, and run your timer if you let it.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: light dark; --page: hsl(45 56% 96%); --ink: hsl(204 23% 20%); --link: hsl(37 77% 31%); --wash: hsl(203 35% 85%); }
+@media (prefers-color-scheme: dark) {
+  :root { --page: hsl(225 41% 21%); --ink: hsl(210 36% 95%); --link: hsl(41 89% 66%); --wash: hsl(225 30% 33%); }
+}
+body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; overflow-wrap: break-word; }
+h1, h2 { line-height: 1.25; text-wrap: balance; }
+h2 { margin-top: 2.5rem; }
+li { margin: .4rem 0; }
+a { color: var(--link); }
+code { background: var(--wash); border-radius: .3rem; padding: .1em .3em; font-size: .9em; }
+main { max-width: 72rem; }
+.top { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; padding-bottom: .9rem; border-bottom: 1px solid var(--wash); }
+.top a { text-decoration: none; padding: .35rem 0; }
+.top a:hover { text-decoration: underline; }
+.top a:first-child { font-weight: 700; font-size: 1.15rem; color: inherit; margin-right: .5rem; }
+.top a[aria-current] { color: inherit; box-shadow: 0 2px var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: .2rem; }
+.text { max-width: 46rem; min-width: 0; }
+.text > h1:first-child { margin-top: 1.5rem; }
+.contents ul { list-style: none; margin: 0; padding: 0; }
+.contents li { margin: 0; }
+.contents a { display: block; padding: .28rem 0; text-decoration: none; font-size: .92rem; line-height: 1.35; }
+.contents a:hover { text-decoration: underline; }
+.contents li li a { padding-left: .8rem; font-family: ui-monospace, monospace; font-size: .82rem; }
+.contents summary { cursor: pointer; font-weight: 700; padding: .5rem 0; }
+@media (min-width: 64rem) {
+  .columns { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; }
+  .contents { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 1.6rem .5rem 1.5rem 0; }
+}
+@supports selector(::details-content) {
+  @media (min-width: 64rem) {
+    .contents summary { display: none; }
+    .contents details::details-content { content-visibility: visible; }
+  }
+}
+h3 { margin: 2.2rem 0 .4rem; line-height: 1.3; }
+h2, h3 { scroll-margin-top: 1rem; }
+.table { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: .5rem .9rem .5rem 0; border-bottom: 1px solid var(--wash); overflow-wrap: normal; }
+th { font-size: .82rem; }
+td code { overflow-wrap: anywhere; }
+pre { background: var(--wash); border-radius: .7rem; padding: .9rem 1.1rem; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: .85rem; }
+.tool { border-top: 1px solid var(--wash); padding-top: .2rem; margin-top: 2.2rem; }
+.tool h3 { margin-top: 1.2rem; }
+.tool h3 code { font-size: 1.05rem; }
+.tool .called { font-weight: 400; margin-left: .4rem; }
+.tool p { margin: .5rem 0; }
+h4 { margin: 1.3rem 0 .2rem; font-size: .92rem; }
+details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
+.listed { margin: .3rem 0; font-size: .92rem; }
+.listed > div { padding: .5rem 0; border-bottom: 1px solid var(--wash); }
+.listed dt span { font-size: .85rem; margin-left: .3rem; }
+.listed dd { margin: .15rem 0 0; }
+.listed code { overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  td:first-child code { white-space: nowrap; }
+  .listed > div { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; }
+  .listed dt span { display: block; margin: .15rem 0 0; }
+  .listed dd { margin: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+<nav class="top" aria-label="Documentation">
+<a href="/">LifePete</a>
+<a href="index.html">Documentation</a>
+<a href="connect-an-assistant.html" aria-current="page">Connect an assistant</a>
+<a href="mcp.html">MCP server</a>
+</nav>
+<!--email_off-->
+<div class="columns">
+<nav class="contents" aria-label="On this page">
+<details><summary>On this page</summary>
+<ul>
+<li><a href="#claude">Claude</a></li>
+<li><a href="#claude-code">Claude Code</a></li>
+<li><a href="#other-assistants-that-can-sign-in">Other assistants that can sign in</a></li>
+<li><a href="#with-a-token">With a token</a></li>
+<li><a href="#what-you-choose">What you choose</a></li>
+<li><a href="#things-to-ask">Things to ask</a></li>
+<li><a href="#what-happens-to-your-data">What happens to your data</a></li>
+<li><a href="#if-something-doesnt-work">If something doesn't work</a></li>
+</ul>
+</details>
+</nav>
+<div class="text">
+<h1 id="connect-an-assistant">Connect an assistant</h1>
+<p>Use the AI assistant you already have to ask about your hours: &quot;How is my week going?&quot;, &quot;How much overtime do I have?&quot;, &quot;What does Studio Kite owe me for November?&quot; If you let it, it can also run your timer.</p>
+<p>You need a LifePete account. Nothing is shared until you connect an assistant and say yes.</p>
+<h2 id="claude">Claude</h2>
+<p>On the web and in the desktop app:</p>
+<ol>
+<li><strong><a href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=LifePete&amp;connectorUrl=https%3A%2F%2Fapi.lifepete.com%2Fapi%2Fmcp">Add LifePete to Claude</a>.</strong> The link opens Claude with the name and the address filled in. By hand it is <em>Customize → Connectors → Add → Add custom connector</em>, and the address is <code>https://api.lifepete.com/api/mcp</code>.</li>
+<li>Continue, and add it.</li>
+<li>Press <em>Connect</em>. LifePete opens in your browser. Choose what Claude may see and do, and press <em>Connect</em> there too.</li>
+</ol>
+<p>Then ask: &quot;How is my week going?&quot;</p>
+<p>If your company or school runs your Claude, one of its owners adds the connector once for everybody. Each person then presses <em>Connect</em> and signs in to their own LifePete, so nobody sees anybody else's hours.</p>
+<h2 id="claude-code">Claude Code</h2>
+<pre tabindex="0"><code class="language-sh">claude mcp add --transport http lifepete https://api.lifepete.com/api/mcp
+</code></pre>
+<p>Then type <code>/mcp</code>, choose <code>lifepete</code> and sign in. Add <code>--scope user</code> to have it in all your projects and not only in this one.</p>
+<p>The ready-made questions are commands here: <code>/lifepete:weekly_review</code>, <code>/lifepete:stand_up</code>, <code>/lifepete:contract_check</code>, <code>/lifepete:month_end</code> and <code>/lifepete:start_work</code>.</p>
+<h2 id="other-assistants-that-can-sign-in">Other assistants that can sign in</h2>
+<p>The address is the same everywhere: <code>https://api.lifepete.com/api/mcp</code>. Where you can pick how to sign in, pick OAuth with a client ID metadata document, also called CIMD.</p>
+<ul>
+<li><strong>ChatGPT</strong>, on the web: <em>Plugins → + → Add custom MCP server</em>. Not every plan has this, and in a company an admin may have to do it.</li>
+<li><strong>VS Code</strong>: run <em>MCP: Add Server</em> from the Command Palette, choose HTTP and give the address.</li>
+<li><strong>Codex</strong>: put the address into <code>~/.codex/config.toml</code>, then run <code>codex mcp login lifepete</code>.</li>
+</ul>
+<pre tabindex="0"><code class="language-toml">[mcp_servers.lifepete]
+url = &quot;https://api.lifepete.com/api/mcp&quot;
+</code></pre>
+<h2 id="with-a-token">With a token</h2>
+<p>Some assistants can't sign in this way yet, among them Cursor and Gemini CLI. Give those a token:</p>
+<ol>
+<li>In LifePete, open <em>Settings → Integrations → Assistants</em> and press <em>Use a token, for an assistant that can't sign in</em>. Give it a name, choose what it may see and do, and press <em>New token</em>.</li>
+<li>Copy the token. It is shown only once. The address shown with it already carries your time zone.</li>
+<li>Give both to the assistant.</li>
+</ol>
+<p>Cursor reads them from <code>~/.cursor/mcp.json</code>, with the token in an environment variable:</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;lifepete&quot;: {
+      &quot;url&quot;: &quot;https://api.lifepete.com/api/mcp?tz=Europe/Zurich&quot;,
+      &quot;headers&quot;: { &quot;Authorization&quot;: &quot;Bearer ${env:LIFEPETE_TOKEN}&quot; }
+    }
+  }
+}
+</code></pre>
+<p>Gemini CLI takes them in one command:</p>
+<pre tabindex="0"><code class="language-sh">gemini mcp add --transport http --header &quot;Authorization: Bearer $LIFEPETE_TOKEN&quot; \
+  lifepete &quot;https://api.lifepete.com/api/mcp?tz=Europe/Zurich&quot;
+</code></pre>
+<p>A token is like a key: whoever has it can read your hours. Never put it in a file that you share, and never use one for a whole team, since everybody would then read your hours.</p>
+<h2 id="what-you-choose">What you choose</h2>
+<ul>
+<li><strong>Which projects.</strong> Every one, or only some. With only some, it can't see your score, patterns, nudges or focus, which take in all your work.</li>
+<li><strong>What it may do.</strong> Reading is always included. The rest is off until you switch it on:
+<ul>
+<li><em>Start and stop my timer.</em></li>
+<li><em>Leave notes</em> on your projects, for you and for the assistant that works there next.</li>
+<li><em>Ask to change my hours</em>: add a session you forgot, mark a day off, or set the plan for a week. <strong>Nothing is written until you approve it in LifePete</strong>, each time.</li>
+</ul>
+</li>
+<li><strong>For how long.</strong> 30 days, 90 days or a year. After that you connect it again.</li>
+</ul>
+<p>An assistant can't delete anything.</p>
+<h2 id="things-to-ask">Things to ask</h2>
+<ul>
+<li>&quot;Go over my week with me.&quot;</li>
+<li>&quot;Am I ahead or behind on my contract, and what if I stop now?&quot;</li>
+<li>&quot;How many days of vacation do I have left?&quot;</li>
+<li>&quot;Write my stand-up from yesterday's and today's sessions.&quot;</li>
+<li>&quot;What does each client owe me for last month?&quot;</li>
+<li>&quot;Start the timer on Harbour.&quot; This needs <em>Start and stop my timer</em>.</li>
+<li>&quot;I forgot to track yesterday from 9 to half past 11 on Harbour.&quot; This needs <em>Ask to change my hours</em>. You get a link to approve it, which works for 24 hours.</li>
+</ul>
+<h2 id="what-happens-to-your-data">What happens to your data</h2>
+<p>What an assistant reads goes to the company that runs it, for Claude that is Anthropic, and is handled under your account and their terms there. LifePete sends it nothing by itself, only answers to what it asks. <a href="https://lifepete.com/privacy.html#outside-assistants-mcp">The privacy policy</a> lists everything it can and can't read.</p>
+<p>To disconnect one, open <em>Settings → Integrations → Assistants</em> in LifePete and revoke it. It stops at its next question. The same place lists what each assistant changed.</p>
+<h2 id="if-something-doesnt-work">If something doesn't work</h2>
+<ul>
+<li><strong>LifePete asks you to confirm that it's you.</strong> Letting an assistant in takes a sign-in from the last ten minutes. Confirm, and it goes on where you were.</li>
+<li><strong>It can't start your timer or leave a note.</strong> You didn't switch that on when you connected it. That can't be changed afterwards: revoke it and connect it again.</li>
+<li><strong>It mixes up yesterday and today.</strong> With a token, the address needs your time zone at its end, as in <code>?tz=Europe/Zurich</code>. An assistant that signed in keeps the time zone you had then: if you have moved, revoke it and connect it again.</li>
+<li><strong>It has stopped working.</strong> Its time is over, nobody used it for 90 days, or you signed out everywhere without ticking <em>Keep my assistants connected</em>. Connect it again.</li>
+<li><strong>You can't connect another one.</strong> Ten is the most. Revoke one you no longer use.</li>
+<li><strong>Anything else:</strong> <a href="mailto:ahmed.elghareeb@proton.me">write to me</a> or <a href="https://github.com/lanterno/beats/issues">open an issue</a>.</li>
+</ul>
+<p>Whoever builds assistants finds the details in <a href="mcp.html">the reference of the MCP server</a>.</p>
+</div>
+</div>
+<!--/email_off-->
+</main>
+</body>
+</html>

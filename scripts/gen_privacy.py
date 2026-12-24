@@ -16,13 +16,10 @@ Run with --check to fail when the page is stale, as CI and pre-push do.
 """
 
 import html
-import re
 import sys
 from pathlib import Path
 
-from markdown_it import MarkdownIt
-from markdown_it.token import Token
-
+from site_markdown import render
 from site_page import NAME, page
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,50 +28,27 @@ PAGE = ROOT / "ui" / "public" / "privacy.html"
 REPOSITORY = "https://github.com/lanterno/beats/blob/main/"
 
 
-def anchor(heading: str) -> str:
-    """As GitHub makes it, so a link within the text works in both places."""
-    return re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
-
-
-def render(text: str) -> str:
-    md = MarkdownIt("commonmark", {"html": False}).enable("table")
-    tokens = md.parse(text)
-    anchors: set[str] = set()
-    for at, token in enumerate(tokens):
-        if token.type == "heading_open":
-            inline = tokens[at + 1].children or []
-            name = anchor("".join(t.content for t in inline))
-            anchors.add(name)
-            token.attrSet("id", name)
-
-    def links(tokens: list[Token]):
-        for token in tokens:
-            if token.type == "link_open":
-                yield token
-            yield from links(token.children or [])
-
-    for link in links(tokens):
-        href = str(link.attrGet("href"))
-        if href.startswith("#"):
-            if href[1:] not in anchors:
-                sys.exit(f"PRIVACY.md links to {href}, and no heading is that")
-        elif not re.match(r"https?://|mailto:", href):
-            link.attrSet("href", REPOSITORY + href.removeprefix("./"))
+def rendered() -> str:
+    body, _ = render(
+        SOURCE.read_text(),
+        source=SOURCE.name,
+        link=lambda href: REPOSITORY + href.removeprefix("./"),
+    )
     return page(
         title="Privacy",
         meta=f'<meta name="description" content="What {html.escape(NAME)} does with your data.">',
         origin="Written by scripts/gen_privacy.py from PRIVACY.md. Edit that.",
-        body=md.renderer.render(tokens, md.options, {}),
+        body=body,
     )
 
 
 def main() -> int:
-    rendered = render(SOURCE.read_text())
+    current = rendered()
     if "--check" not in sys.argv[1:]:
-        PAGE.write_text(rendered)
+        PAGE.write_text(current)
         print(f"wrote {PAGE.relative_to(ROOT)}")
         return 0
-    if PAGE.exists() and PAGE.read_text() == rendered:
+    if PAGE.exists() and PAGE.read_text() == current:
         return 0
     print("ui/public/privacy.html is stale: uv run scripts/gen_privacy.py", file=sys.stderr)
     return 1

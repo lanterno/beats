@@ -1,5 +1,5 @@
 """Write lifepete.com's pages beside the app into the built site: the imprint, the articles in
-`site/`, and the sitemap that search engines read.
+`site/`, the documentation in `site/docs/`, and the sitemap that search engines read.
 
     IMPRINT_NAME=… IMPRINT_ADDRESS=… python3 scripts/gen_pages.py ui/dist/spa
 
@@ -10,10 +10,14 @@ The name and the address are repository secrets, so they are in no commit, and n
 prints them: the job's log is public. The address has a line for each line of the letter.
 The page itself is public, which is what it is for; search engines are asked to leave it out
 of their lists, so it stays out of the sitemap too.
+
+The documentation is rendered before it is committed (`gen_docs.py`) and only copied here,
+since this job holds secrets and installs nothing.
 """
 
 import html
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -44,8 +48,12 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 </style>"""
 
 
+DOCS = sorted((ROOT / "site" / "docs").glob("*.html"))
+
+
 def listed() -> list[str]:
-    return LISTED + [f"/{file}.html" for file, _, _ in ARTICLES]
+    articles = [f"/{file}.html" for file, _, _ in ARTICLES]
+    return LISTED + articles + [f"/docs/{one.name}" for one in DOCS]
 
 
 def imprint(name: str, address: str) -> str:
@@ -104,6 +112,11 @@ def main() -> int:
 
     for file, title, description in ARTICLES:
         (site / f"{file}.html").write_text(article(file, title, description))
+    if not DOCS:
+        sys.exit("site/docs holds no page")
+    (site / "docs").mkdir(exist_ok=True)
+    for one in DOCS:
+        shutil.copyfile(one, site / "docs" / one.name)
     for path in listed()[1:]:
         if not (site / path.removeprefix("/")).exists():
             sys.exit(f"the site has no {path}, which the sitemap would name")
@@ -112,7 +125,8 @@ def main() -> int:
     (site / "sitemap.xml").write_text(sitemap())
     robots = site / "robots.txt"
     robots.write_text(f"{robots.read_text().rstrip()}\n\nSitemap: {SITE}/sitemap.xml\n")
-    print("wrote imprint.html, the articles and sitemap.xml, and named the sitemap in robots.txt")
+    print(f"wrote imprint.html, the articles, {len(DOCS)} pages of documentation and sitemap.xml")
+    print("and named the sitemap in robots.txt")
     return 0
 
 
