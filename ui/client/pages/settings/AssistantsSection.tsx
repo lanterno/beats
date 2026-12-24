@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { assistantsQuery, WHAT_IT_READS, WHERE_IT_GOES } from "@/features/assistant-access";
 import type { ApiMcpToken, ApiMcpTokenCreated } from "@/shared/api";
-import { APP_NAME } from "@/shared/config";
+import { APP_NAME, config } from "@/shared/config";
 import { cn, formatDateOnly } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { TokenReach } from "./AssistantReach";
@@ -75,6 +75,17 @@ export function AssistantsSection() {
 					MCP: {WHAT_IT_READS}. It changes nothing, unless you let it start and stop your timer,
 					leave notes, or ask to change your hours. {WHERE_IT_GOES}
 				</p>
+
+				{config.docsUrl && (
+					<a
+						href={`${config.docsUrl}/connect-an-assistant.html`}
+						target="_blank"
+						rel="noreferrer"
+						className={LINKISH}
+					>
+						Step by step, also for other assistants
+					</a>
+				)}
 
 				{address && <SignInWay address={address} />}
 				{/* Nothing until it is known which of the two comes first. */}

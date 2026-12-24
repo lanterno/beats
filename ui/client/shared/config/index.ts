@@ -26,6 +26,12 @@ export interface AppConfig {
 	 * it with `VITE_IMPRINT_URL`; a copy somebody runs has another operator.
 	 */
 	imprintUrl: string;
+	/**
+	 * The folder of lifepete.com's documentation (`site/docs`), with no trailing slash, or ""
+	 * for none. Its deploy names it with `VITE_DOCS_URL`; the pages give lifepete.com's own
+	 * addresses, so a copy somebody runs has none.
+	 */
+	docsUrl: string;
 }
 
 /**
@@ -92,6 +98,7 @@ export const config: AppConfig = {
 	isDev: import.meta.env.DEV,
 	statusUrl: ((import.meta.env.VITE_STATUS_URL as string | undefined) ?? "").trim(),
 	imprintUrl: ((import.meta.env.VITE_IMPRINT_URL as string | undefined) ?? "").trim(),
+	docsUrl: ((import.meta.env.VITE_DOCS_URL as string | undefined) ?? "").trim(),
 };
 
 export { APP_NAME, ASSISTANT_NAME, CONTACT_EMAIL } from "./brand";

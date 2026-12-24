@@ -2,6 +2,18 @@
 	"hosting": {
 		"public": "dist/spa",
 		"ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+		"redirects": [
+			{
+				"source": "/docs",
+				"destination": "/docs/index.html",
+				"type": 302
+			},
+			{
+				"source": "/docs/",
+				"destination": "/docs/index.html",
+				"type": 302
+			}
+		],
 		"rewrites": [
 			{
 				"source": "**",

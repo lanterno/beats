@@ -322,9 +322,15 @@ function Assistant() {
 				</Card>
 			</div>
 			<p className="homepage-after">
-				<DocLink href={`${GITHUB_URL}/blob/main/docs/mcp.md`}>
-					What an assistant can read and do
-				</DocLink>
+				{config.docsUrl ? (
+					<DocLink href={`${config.docsUrl}/connect-an-assistant.html`}>
+						How to connect one, and what it can read and do
+					</DocLink>
+				) : (
+					<DocLink href={`${GITHUB_URL}/blob/main/docs/mcp.md`}>
+						What an assistant can read and do
+					</DocLink>
+				)}
 			</p>
 		</section>
 	);
@@ -558,6 +564,9 @@ function FooterNew() {
 						{ label: "Pricing", href: "#pricing" },
 						{ label: "Run it yourself", href: "#own" },
 						{ label: "For developers", href: "#developers" },
+						...(config.docsUrl
+							? [{ label: "Documentation", href: `${config.docsUrl}/index.html` }]
+							: []),
 					]}
 				/>
 				<FooterCol
