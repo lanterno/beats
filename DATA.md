@@ -60,6 +60,10 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   its name, how many documents it holds and its size on disk, uncompressed
   and in indexes, with when it was taken. Sizes and counts only: no account,
   no content. Kept 400 days, then deleted by a TTL index
+- **Where people heard of LifePete** (`heard_of`): one document per week and
+  place on a fixed list, with how many people tapped it. No account, no time
+  of an answer. Kept 400 days from the week's Monday, then deleted by a TTL
+  index
 - **Erasure requests** (`erasure_requests`): one per request to delete an
   account that arrived by mail, logged by the operator the day it arrives so
   the legal month shows before anything is queued — the day it arrived, the
