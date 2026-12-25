@@ -2,7 +2,7 @@ import { ArrowRight, Clock, KeyRound, Scale, Send } from "lucide-react";
 import { useEffect } from "react";
 import { BrandMark, Button, CodeBlock, Pete, SkyBackdrop } from "@/shared/ui";
 import "./HomePage.css";
-import { APP_NAME, ASSISTANT_NAME, config } from "@/shared/config";
+import { APP_NAME, ASSISTANT_NAME, CONTACT_EMAIL, config } from "@/shared/config";
 import { loadLandingAnalytics } from "@/shared/lib";
 // Made-up people in the real app, photographed by `scripts/home-pictures.mjs`.
 import balancePicture from "./pictures/balance.webp";
@@ -587,14 +587,14 @@ function FooterNew() {
 						{ label: "Privacy", href: "/privacy.html" },
 						{ label: "Data handling", href: `${GITHUB_URL}/blob/main/DATA.md` },
 						{ label: "Security", href: `${GITHUB_URL}/blob/main/SECURITY.md` },
-						{ label: "Contact", href: "mailto:ahmed.elghareeb@proton.me" },
+						{ label: "Contact", href: `mailto:${CONTACT_EMAIL}` },
 					]}
 				/>
 				<FooterCol
 					title="Built by Ahmed"
 					links={[
 						{ label: "@lanterno on GitHub", href: "https://github.com/lanterno" },
-						{ label: "Email", href: "mailto:ahmed.elghareeb@proton.me" },
+						{ label: "Email", href: `mailto:${CONTACT_EMAIL}` },
 					]}
 				/>
 			</div>

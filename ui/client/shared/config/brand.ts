@@ -21,4 +21,4 @@ export const ASSISTANT_NAME = "Pete";
  * for deletion. Shown beside refusals the API words around it (a suspended
  * account's notice). Stamped from the same `shared/brand.json`.
  */
-export const CONTACT_EMAIL = "ahmed.elghareeb@proton.me";
+export const CONTACT_EMAIL = "hello@lifepete.com";
