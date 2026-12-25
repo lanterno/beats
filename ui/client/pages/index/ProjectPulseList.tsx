@@ -19,7 +19,17 @@ import {
 import { useAllBeats } from "@/entities/session";
 import { ProjectTimerButton, useTimerControls } from "@/features/timer";
 import type { ApiBeat } from "@/shared/api";
-import { cn, getCurrentWeekRange, getDayName, parseUtcIso, startOfDay } from "@/shared/lib";
+import {
+	addIsoDays,
+	cn,
+	getDayName,
+	mondayOfIso,
+	parseIsoDate,
+	parseUtcIso,
+	startOfDay,
+	toIsoDate,
+	useToday,
+} from "@/shared/lib";
 import { Button, EmptyState, GoalRing, Panel } from "@/shared/ui";
 
 /** A section heading on the sky: the mockup's `.lbl`, in ink so it reads there. */
@@ -63,33 +73,27 @@ function MiniSparkline({ data, className }: { data: DaySummary[]; className?: st
 	);
 }
 
-function buildSummaries(beats: ApiBeat[]): Record<string, DaySummary[]> {
-	const { start, end } = getCurrentWeekRange();
-	const weeklyBeats = beats.filter((beat) => {
-		if (!beat.start || !beat.end) return false;
-		const startTime = parseUtcIso(beat.start);
-		return startTime >= start && startTime <= end;
-	});
+/** Each project's days of the week that begins on `monday`. */
+function buildSummaries(beats: ApiBeat[], monday: string): Record<string, DaySummary[]> {
+	const days = Array.from({ length: 7 }, (_, i) => addIsoDays(monday, i));
 
 	// Group by project
 	const byProject = new Map<string, Map<string, number>>();
-	for (const beat of weeklyBeats) {
+	for (const beat of beats) {
 		if (!beat.start || !beat.end || !beat.project_id) continue;
+		const dayKey = toIsoDate(parseUtcIso(beat.start));
+		if (!days.includes(dayKey)) continue;
 		const duration = (new Date(beat.end).getTime() - new Date(beat.start).getTime()) / 1000 / 60;
-		const dayKey = parseUtcIso(beat.start).toDateString();
 		if (!byProject.has(beat.project_id)) byProject.set(beat.project_id, new Map());
 		const dailyTotals = byProject.get(beat.project_id)!;
 		dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + duration);
 	}
 
-	const { start: weekStart } = getCurrentWeekRange();
 	const result: Record<string, DaySummary[]> = {};
 	for (const [projectId, dailyTotals] of byProject) {
-		result[projectId] = Array.from({ length: 7 }, (_, i) => {
-			const dayDate = new Date(weekStart);
-			dayDate.setDate(weekStart.getDate() + i);
-			dayDate.setHours(0, 0, 0, 0);
-			const minutes = dailyTotals.get(dayDate.toDateString()) || 0;
+		result[projectId] = days.map((day) => {
+			const dayDate = startOfDay(parseIsoDate(day) ?? undefined);
+			const minutes = dailyTotals.get(day) || 0;
 			return {
 				day: getDayName(dayDate),
 				hours: minutes / 60,
@@ -108,7 +112,11 @@ export function ProjectPulseList() {
 	const { data: allBeats } = useAllBeats();
 	const [dialogOpen, setDialogOpen] = useState(false);
 
-	const summaries = useMemo(() => (allBeats ? buildSummaries(allBeats) : undefined), [allBeats]);
+	const monday = mondayOfIso(useToday());
+	const summaries = useMemo(
+		() => (allBeats ? buildSummaries(allBeats, monday) : undefined),
+		[allBeats, monday],
+	);
 
 	const { pins, toggle: togglePinId, isPinned } = usePinnedProjects();
 	const sorted = sortProjectsForList(visibleProjects(projects), { pinnedIds: pins });

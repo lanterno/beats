@@ -325,7 +325,7 @@ export function TodayFeed() {
 	const { data: focusScores } = useFocusScores();
 	const { data: gaps } = useGaps();
 	const deleteSession = useDeleteSession();
-	// Today's are a read of their own, which can be ahead of the week's.
+	// Today's as well: on a Sunday they reach past the week, with a session set for tomorrow.
 	const assistantNotes = useSessionNotes(
 		[...(todaySessions ?? []), ...(weekSessions ?? [])].map((s) => s.id),
 	);
