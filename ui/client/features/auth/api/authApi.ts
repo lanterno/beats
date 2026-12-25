@@ -602,6 +602,12 @@ export async function getCurrentUser(token?: string): Promise<UserInfo> {
 	return get<UserInfo>("/api/account/me", token ? { Authorization: `Bearer ${token}` } : undefined);
 }
 
+/** What the person is called; with nothing in it, they go by their address. */
+export async function setName(name: string): Promise<void> {
+	const { put } = await import("@/shared/api");
+	await put("/api/account/name", { display_name: name });
+}
+
 // The addresses on the account (docs/account-controls.md § Addresses). Each but the
 // code itself takes a recent sign-in.
 

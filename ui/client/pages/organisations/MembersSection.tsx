@@ -111,7 +111,9 @@ export function MembersSection({
 											{me && <span className="font-medium text-muted-foreground"> (you)</span>}
 										</p>
 										<p className="text-muted-foreground truncate">
-											{member.email} · since {formatDate(member.joinedAt)}
+											{/* Without a name they go by the address already. */}
+											{member.name !== member.email && `${member.email} · `}since{" "}
+											{formatDate(member.joinedAt)}
 										</p>
 										{member.emailConfirmed === false && <Unconfirmed />}
 									</div>

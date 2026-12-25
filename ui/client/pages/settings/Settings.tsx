@@ -49,6 +49,7 @@ import { EmailAddressesSection } from "./EmailAddressesSection";
 import { FitbitSection } from "./FitbitSection";
 import { GitHubSection } from "./GitHubSection";
 import { describeImport, type ImportResult } from "./importSummary";
+import { NameSection } from "./NameSection";
 import { NudgesSection } from "./NudgesSection";
 import { OuraSection } from "./OuraSection";
 import { PasskeysSection } from "./PasskeysSection";
@@ -283,6 +284,7 @@ export default function Settings() {
 				{/* Identities at sign-in providers */}
 				<SingleSignOnSection />
 				<AuthenticatorSection />
+				<NameSection />
 				<EmailAddressesSection />
 				<SignOutEverywhereSection />
 				<AccountIdSection />

@@ -36,6 +36,7 @@ export {
 	makeAddressMain,
 	newRecoveryCodes,
 	removeAddress,
+	setName,
 	signOutEverywhere,
 	startAppSetup,
 	startSsoLink,
@@ -43,6 +44,7 @@ export {
 } from "./api/authApi";
 export {
 	addressesQuery,
+	displayNameQuery,
 	emailDoorQuery,
 	linkedSignInsQuery,
 	passkeysQuery,

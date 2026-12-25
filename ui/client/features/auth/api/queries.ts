@@ -61,6 +61,14 @@ export const accountNameQuery = () =>
 		select: nameOf,
 	});
 
+/** The name set on the account, or none. */
+export const displayNameQuery = () =>
+	queryOptions({
+		queryKey: accountKey(),
+		queryFn: () => getCurrentUser(),
+		select: (user: UserInfo) => user.display_name ?? "",
+	});
+
 const personOf = (user: UserInfo) => user.display_name || nameOf(user);
 
 /** What to call the person on a sheet that goes to somebody else: their name if the account has one. */
