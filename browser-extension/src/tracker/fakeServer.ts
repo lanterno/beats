@@ -2,7 +2,7 @@
  * A small LifePete for the tests: the routes a connected browser uses, with the
  * API's rules that the extension leans on. What the real API answers is checked
  * against the real API, in e2e/account.spec.ts, and where it cuts a day and a
- * week in api/src/test_api_beats.py and api/src/test_api_analytics.py.
+ * week in api/src/test_api_beats.py.
  */
 import { API_URL } from "../config.ts";
 
@@ -36,7 +36,7 @@ export function fakeServer() {
 		archived,
 		beats,
 		calls,
-		/** The starts of the sessions and the days of the hours it gave away. */
+		/** The starts of the sessions it gave away. */
 		told,
 		/** Answers before the routes do, once each: a status, or "offline", or
 		 * "lost": the request lands and its answer does not. */
@@ -73,6 +73,12 @@ export function fakeServer() {
 	): Response {
 		if (server.revoked) return no(403, "DEVICE_REVOKED");
 		const running = beats.find((b) => b.end === null);
+		const deleted = line.match(/^DELETE \/api\/beats\/(.+)$/);
+		if (deleted) {
+			const at = beats.findIndex((b) => b.id === deleted[1]);
+			if (at >= 0) beats.splice(at, 1);
+			return Response.json({ deleted: at >= 0 });
+		}
 		const started = line.match(/^POST \/api\/projects\/(.+)\/start$/);
 		if (started?.[1]) {
 			if (running) return no(409, "TIMER_ALREADY_RUNNING");
@@ -131,27 +137,18 @@ export function fakeServer() {
 					return no(409, "BEAT_CHANGED");
 				}
 				row.start = String(body.start);
+				row.end = (body.end as string) ?? null;
 				return Response.json(row);
 			}
 			case "GET /api/beats/": {
 				const day = query.get("date_filter");
-				const found = beats.filter((b) => !day || dayIn(query.get("tz"), b.start) === day);
+				const monday = query.get("week_of");
+				const found = beats.filter(({ start }) => {
+					const on = dayIn(query.get("tz"), start);
+					return monday ? monday <= on && on < weekAfter(monday) : !day || on === day;
+				});
 				told.push(...found.map((b) => b.start));
 				return Response.json(found);
-			}
-			case "GET /api/analytics/heatmap": {
-				const monday = query.get("week_of");
-				const minutes: Record<string, number> = {};
-				for (const { start, end } of beats) {
-					const day = dayIn(query.get("tz"), start);
-					const asked = !monday || (monday <= day && day < weekAfter(monday));
-					if (!end || !asked) continue;
-					minutes[day] = (minutes[day] ?? 0) + (Date.parse(end) - Date.parse(start)) / 60_000;
-				}
-				told.push(...Object.keys(minutes));
-				return Response.json(
-					Object.entries(minutes).map(([date, total_minutes]) => ({ date, total_minutes })),
-				);
 			}
 		}
 		return no(404, "NOT_FOUND");

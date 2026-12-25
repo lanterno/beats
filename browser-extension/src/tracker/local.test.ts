@@ -5,6 +5,7 @@ import {
 	endSession,
 	type LocalData,
 	localView,
+	minutesPerDay,
 	Refusal,
 	removeProject,
 	renameProject,
@@ -46,7 +47,7 @@ it("ends a session earlier than it was stopped, and never later", () => {
 	let data = start(withProjects("Writing"), "writing", at("2026-12-21T17:00"), "-");
 	data = stop(data, NOON, "s1");
 	const corrected = endSession(data, "s1", at("2026-12-21T18:30"));
-	expect(localView(corrected, NOON).days).toEqual({ "2026-12-21": 90 });
+	expect(minutesPerDay(corrected.sessions)).toEqual({ "2026-12-21": 90 });
 	expect(() => endSession(corrected, "s1", at("2026-12-21T19:00"))).toThrow(Refusal);
 	expect(() => endSession(corrected, "s1", at("2026-12-21T17:00"))).toThrow(Refusal);
 });
@@ -70,7 +71,7 @@ describe("projects", () => {
 		const view = localView(data, NOON + 20 * MINUTE);
 		expect(view.offered).toEqual([]);
 		expect(view.last).toBeNull();
-		expect(view.days["2026-12-22"]).toBe(10);
+		expect(minutesPerDay(view.sessions)).toEqual({ "2026-12-22": 10 });
 		expect(view.projects[0]?.name).toBe("Writing");
 
 		const back = addProject(data, "Writing", "new");
@@ -88,9 +89,7 @@ describe("the view", () => {
 	it("counts a session over midnight on the day it started", () => {
 		let data = start(withProjects("Writing"), "writing", at("2026-12-21T23:30"), "-");
 		data = stop(data, at("2026-12-22T00:30"), "s1");
-		const view = localView(data, NOON);
-		expect(view.today).toEqual([]);
-		expect(view.days).toEqual({ "2026-12-21": 60 });
+		expect(minutesPerDay(localView(data, NOON).sessions)).toEqual({ "2026-12-21": 60 });
 	});
 
 	it("holds this week and the last, from its Monday on", () => {
@@ -105,7 +104,7 @@ describe("the view", () => {
 			session("c", "2026-12-22"),
 		];
 		const view = localView({ ...withProjects("Writing"), sessions }, NOON);
-		expect(view.sessions?.map((s) => s.id)).toEqual(["c", "b"]);
+		expect(view.sessions.map((s) => s.id)).toEqual(["c", "b"]);
 	});
 
 	it("offers what was tracked last, not what was added last", () => {

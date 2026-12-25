@@ -92,13 +92,8 @@ function Tracker({
 	const leftOn = running !== null && now - running.start >= LEFT_ON;
 	// The timer whose start is being moved, by the start it had: another one closes it.
 	const [moving, setMoving] = useState<number | null>(null);
-	const earliest = running ? earliestStart(running, view.sessions ?? view.today) : 0;
-	// An account is asked for today's sessions alone, and one from yesterday is not in them.
-	const canMove =
-		running !== null &&
-		!leftOn &&
-		running.start - earliest >= 60_000 &&
-		(view.mode === "local" || dayOf(running.start) === dayOf(now));
+	const earliest = running ? earliestStart(running, view.sessions) : 0;
+	const canMove = running !== null && !leftOn && running.start - earliest >= 60_000;
 
 	if (view.offered.length === 0 && !view.running) {
 		return (
@@ -131,9 +126,7 @@ function Tracker({
 					onClose={() => setMoving(null)}
 				/>
 			)}
-			{view.mode === "local" && running && leftOn && (
-				<LeftOn start={running.start} now={now} act={act} busy={busy} />
-			)}
+			{running && leftOn && <LeftOn start={running.start} now={now} act={act} busy={busy} />}
 			<Projects view={view} act={act} busy={busy} />
 			<Today view={view} projects={projects} now={now} act={act} busy={busy} />
 			<Week view={view} projects={projects} now={now} act={act} busy={busy} />

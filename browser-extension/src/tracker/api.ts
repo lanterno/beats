@@ -3,7 +3,7 @@
  * may reach (`DEVICE_ALLOWED_PREFIXES` in `api/src/server.py`).
  */
 import { API_URL } from "../config.ts";
-import { dayOf, parseInstant } from "../lib/time.ts";
+import { dayOf, parseInstant, weekOf } from "../lib/time.ts";
 import { assignColor } from "./colors.ts";
 import type { Project, Running, Session } from "./types.ts";
 
@@ -114,12 +114,21 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 		);
 	}
 
-	/** Every session that started on the local day `now` is on, a running one too. */
-	const sessionsOf = (now: number, timeZone: string) =>
-		call<SessionJson[]>(
-			"GET",
-			`/api/beats/?date_filter=${dayOf(now)}&tz=${encodeURIComponent(timeZone)}`,
+	/** Every session that started on a local day, or in the week of a Monday, a running
+	 * one too. */
+	const sessionsOf = (when: { date_filter: string } | { week_of: string }, tz: string) =>
+		call<SessionJson[]>("GET", `/api/beats/?${new URLSearchParams({ ...when, tz })}`);
+
+	/** The session `running` is. The timer's own answer does not name it, so it is looked
+	 * up on the day it began, and refused as a stop is when another device has stopped it. */
+	const openSession = async (running: Running, timeZone: string): Promise<SessionJson> => {
+		const open = (await sessionsOf({ date_filter: dayOf(running.start) }, timeZone)).find(
+			(s) =>
+				!s.end && s.project_id === running.projectId && parseInstant(s.start) === running.start,
 		);
+		if (open) return open;
+		throw new ApiError(409, "TIMER_CHANGED", "Another device has changed this timer since.");
+	};
 
 	return {
 		/** Spend a pairing code for this browser's own token. */
@@ -171,22 +180,9 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 			});
 		},
 
-		/**
-		 * Move the start of `running` back to `start`. The timer's own answer does not name
-		 * the session, so it is looked up among today's: null when it is not there, having
-		 * begun on another day or been stopped elsewhere.
-		 */
-		async startEarlier(
-			running: Running,
-			start: number,
-			now: number,
-			timeZone: string,
-		): Promise<Running | null> {
-			const open = (await sessionsOf(now, timeZone)).find(
-				(s) =>
-					!s.end && s.project_id === running.projectId && parseInstant(s.start) === running.start,
-			);
-			if (!open) return null;
+		/** Move the start of `running` back to `start`. */
+		async startEarlier(running: Running, start: number, timeZone: string): Promise<Running> {
+			const open = await openSession(running, timeZone);
 			const beat = await call<SessionJson>("PUT", "/api/beats/", {
 				id: open.id,
 				project_id: open.project_id,
@@ -196,9 +192,16 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 			return { projectId: beat.project_id, start: parseInstant(beat.start) };
 		},
 
-		/** The finished sessions that started on the local day `now` is on. */
-		async today(now: number, timeZone: string): Promise<Session[]> {
-			return (await sessionsOf(now, timeZone))
+		/** Delete the session `running` is, as if it had never been started. */
+		async discard(running: Running, timeZone: string): Promise<void> {
+			const { id } = await openSession(running, timeZone);
+			await call("DELETE", `/api/beats/${encodeURIComponent(id)}`);
+		},
+
+		/** The finished sessions of the week `now` is in, or of one `back` before it,
+		 * newest first. */
+		async week(now: number, back: number, timeZone: string): Promise<Session[]> {
+			return (await sessionsOf({ week_of: weekOf(now, back)[0] ?? "" }, timeZone))
 				.flatMap((s) =>
 					s.end
 						? {
@@ -212,13 +215,17 @@ export function createApi(token: string | null, fetcher: typeof fetch = (...a) =
 				.sort((a, b) => b.start - a.start);
 		},
 
-		/** Finished minutes per local day of `week`, seven days from a Monday. */
-		async days(week: string[], timeZone: string): Promise<Record<string, number>> {
-			const found = await call<{ date: string; total_minutes: number }[]>(
-				"GET",
-				`/api/analytics/heatmap?week_of=${week[0]}&tz=${encodeURIComponent(timeZone)}`,
-			);
-			return Object.fromEntries(found.map((d) => [d.date, d.total_minutes]));
+		/** End `session` at `end`. The API refuses with BEAT_CHANGED when another device has
+		 * changed it since this browser last looked. */
+		async endSession(session: Session, end: number): Promise<void> {
+			const { id, projectId: project_id, start } = session;
+			await call("PUT", "/api/beats/", {
+				id,
+				project_id,
+				start: iso(start),
+				end: iso(end),
+				expected: { project_id, start: iso(start), end: iso(session.end) },
+			});
 		},
 
 		/** Log a finished session. The same `id` twice is one session. */

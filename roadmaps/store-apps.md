@@ -38,8 +38,6 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 
 ### Then, in the extension
 
-- [ ] Correcting and looking back in a connected browser too. It shows today's sessions and the week's totals
-  alone (`accountView` in `browser-extension/src/tracker/account.ts`), so PRIVACY.md gets its sentence first.
 - [ ] Connecting without typing a code: a page of the web app that hands the code over. The permission this
   takes in Chrome (`identity`) shows no warning, so it can come in an update
   ([docs/browser-extension.md](../docs/browser-extension.md), decision 3, holds for permissions that warn); what

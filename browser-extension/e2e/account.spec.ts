@@ -112,6 +112,33 @@ test("connects, brings its time in, runs the account's timer, and is let go", as
 	await popup.getByRole("button", { name: "Stop", exact: true }).click();
 	await expect.poll(async () => (await timer()).isBeating).toBe(false);
 
+	// A session of last week is there to look back at, and can be ended earlier.
+	const day = new Date();
+	day.setDate(day.getDate() - ((day.getDay() + 6) % 7) - 7);
+	const [start, end] = [9, 12].map((hour) => new Date(day.setHours(hour, 0, 0, 0)).toISOString());
+	const { id } = await web<{ id: string }>("POST", "/api/beats/", {
+		project_id: made?.id,
+		start,
+		end,
+	});
+	await popup.reload();
+	const weeks = popup.getByRole("region", { name: "Weeks" });
+	await weeks.getByRole("button", { name: /^Last week/ }).click();
+	await weeks.getByRole("button", { name: /^Monday: / }).click();
+	await weeks.getByRole("button", { name: new RegExp(`^Change ${name}`) }).click();
+	await weeks.getByRole("slider", { name: "Ended at" }).press("ArrowLeft");
+	await weeks.getByRole("button", { name: "Save" }).click();
+	const ended = async () => Date.parse((await web<Beat>("GET", `/api/beats/${id}`)).end ?? "");
+	await expect.poll(ended).toBe(Date.parse(end ?? "") - 60_000);
+
+	// And a timer left on since yesterday, which no list of the API's names, can be deleted.
+	const left = new Date(Date.now() - 20 * 3_600_000).toISOString();
+	await web("POST", `/api/projects/${made?.id}/start`, { time: left });
+	await popup.reload();
+	await popup.getByRole("button", { name: "Correct it" }).click();
+	await popup.getByRole("button", { name: "Delete it" }).click();
+	await expect.poll(async () => (await timer()).isBeating).toBe(false);
+
 	// Revoked in Settings: the browser says so, and keeps time by itself again.
 	const devices = await web<{ device_id: string; device_name: string; app: string }[]>(
 		"GET",

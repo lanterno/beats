@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { dayOf, duration, minutesBetween, weekOf } from "../lib/time.ts";
+import { minutesPerDay } from "../tracker/local.ts";
 import type { Project, View } from "../tracker/types.ts";
-import { type Act, Dot, Heading, minutesOn, Total } from "./Popup.tsx";
+import { type Act, Dot, minutesOn, Total } from "./Popup.tsx";
 import { Sessions } from "./Sessions.tsx";
 
 interface Props {
@@ -15,52 +16,45 @@ interface Props {
 /** Noon, so that no change of the clocks moves it off its day. */
 const noon = (day: string) => new Date(`${day}T12:00`);
 
-/** The week's seven days. With the sessions behind them, which only time kept in
- * this browser has here, last week stands beside it, each project has its hours,
- * and a day opens. */
+/** The week's seven days, with last week beside it: each project has its hours, and a
+ * day opens to its sessions. */
 export function Week({ view, projects, now, act, busy }: Props) {
 	const { sessions } = view;
 	const [back, setBack] = useState(0);
 	const [open, setOpen] = useState<string | null>(null);
 
+	const finished = minutesPerDay(sessions);
 	const on = (day: string) =>
-		(view.days[day] ?? 0) + minutesOn(view, (at) => dayOf(at) === day, now);
+		(finished[day] ?? 0) + minutesOn(view, (at) => dayOf(at) === day, now);
 	const total = (days: string[]) => days.reduce((sum, day) => sum + on(day), 0);
 	const week = weekOf(now, back);
-	const opened =
-		open && week.includes(open) ? sessions?.filter((s) => dayOf(s.start) === open) : [];
+	const opened = open && week.includes(open) ? sessions.filter((s) => dayOf(s.start) === open) : [];
 
 	return (
-		<section className="panel" aria-label={sessions ? "Weeks" : "This week"}>
-			{sessions ? (
-				<div className="weeks">
-					{["This week", "Last week"].map((name, i) => (
-						<button
-							key={name}
-							type="button"
-							aria-pressed={back === i}
-							onClick={() => {
-								setBack(i);
-								setOpen(null);
-							}}
-						>
-							{name} <Total minutes={total(weekOf(now, i))} />
-						</button>
-					))}
-				</div>
-			) : (
-				<Heading title="This week">
-					<Total minutes={total(week)} />
-				</Heading>
-			)}
+		<section className="panel" aria-label="Weeks">
+			<div className="weeks">
+				{["This week", "Last week"].map((name, i) => (
+					<button
+						key={name}
+						type="button"
+						aria-pressed={back === i}
+						onClick={() => {
+							setBack(i);
+							setOpen(null);
+						}}
+					>
+						{name} <Total minutes={total(weekOf(now, i))} />
+					</button>
+				))}
+			</div>
 			<Bars
 				days={week.map((day) => ({ day, minutes: on(day) }))}
 				today={dayOf(now)}
 				open={open}
-				opens={(day) => sessions?.some((s) => dayOf(s.start) === day) ?? false}
-				onOpen={sessions && ((day) => setOpen(day === open ? null : day))}
+				opens={(day) => sessions.some((s) => dayOf(s.start) === day)}
+				onOpen={(day) => setOpen(day === open ? null : day)}
 			/>
-			{opened?.length ? (
+			{opened.length > 0 ? (
 				<>
 					<p className="opened soft">
 						{noon(open ?? "").toLocaleDateString([], {
@@ -69,10 +63,10 @@ export function Week({ view, projects, now, act, busy }: Props) {
 							month: "long",
 						})}
 					</p>
-					<Sessions sessions={opened} projects={projects} correct act={act} busy={busy} />
+					<Sessions sessions={opened} projects={projects} act={act} busy={busy} />
 				</>
 			) : (
-				sessions && <PerProject view={view} projects={projects} days={week} now={now} />
+				<PerProject view={view} projects={projects} days={week} now={now} />
 			)}
 		</section>
 	);
@@ -83,8 +77,7 @@ interface BarsProps {
 	today: string;
 	open: string | null;
 	opens: (day: string) => boolean;
-	/** Absent where a day has nothing to open. */
-	onOpen: ((day: string) => void) | undefined;
+	onOpen: (day: string) => void;
 }
 
 function Bars({ days, today, open, opens, onOpen }: BarsProps) {
@@ -94,31 +87,22 @@ function Bars({ days, today, open, opens, onOpen }: BarsProps) {
 		<ol className="week">
 			{days.map(({ day, minutes }) => {
 				const said = `${noon(day).toLocaleDateString([], { weekday: "long" })}: ${duration(minutes)}`;
-				const drawn = (
-					<>
-						<span className="bar">
-							<span style={{ height: `${(minutes / most) * 100}%` }} />
-						</span>
-						<small aria-hidden="true">
-							{noon(day).toLocaleDateString([], { weekday: "narrow" })}
-						</small>
-						<span className="unseen">{said}</span>
-					</>
-				);
 				return (
 					<li key={day} className={day === today ? "today" : undefined} title={said}>
-						{onOpen ? (
-							<button
-								type="button"
-								disabled={!opens(day)}
-								aria-expanded={day === open}
-								onClick={() => onOpen(day)}
-							>
-								{drawn}
-							</button>
-						) : (
-							drawn
-						)}
+						<button
+							type="button"
+							disabled={!opens(day)}
+							aria-expanded={day === open}
+							onClick={() => onOpen(day)}
+						>
+							<span className="bar">
+								<span style={{ height: `${(minutes / most) * 100}%` }} />
+							</span>
+							<small aria-hidden="true">
+								{noon(day).toLocaleDateString([], { weekday: "narrow" })}
+							</small>
+							<span className="unseen">{said}</span>
+						</button>
 					</li>
 				);
 			})}
@@ -134,7 +118,7 @@ interface PerProjectProps {
 }
 
 function PerProject({ view, projects, days, now }: PerProjectProps) {
-	const { sessions = [], running } = view;
+	const { sessions, running } = view;
 	const spans = running ? [...sessions, { ...running, end: now }] : sessions;
 	const minutes = new Map<string, number>();
 	for (const s of spans) {

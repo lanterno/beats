@@ -18,6 +18,7 @@ import {
 	Refusal,
 	removeProject,
 	renameProject,
+	sessionToEnd,
 	start,
 	startEarlier,
 	stop,
@@ -42,8 +43,7 @@ const UNREAD: Omit<View, "notice"> = {
 	projects: [],
 	offered: [],
 	running: null,
-	today: [],
-	days: {},
+	sessions: [],
 	last: null,
 	asOf: 0,
 };
@@ -188,12 +188,9 @@ export function createKeeper(world: World) {
 				if (!view?.running) return;
 				await api.stop(view.running, Math.min(ask.at ?? at, at));
 				return running(null);
-			case "start-earlier": {
+			case "start-earlier":
 				if (!view?.running) return;
-				const moved = await api.startEarlier(view.running, ask.at, at, world.timeZone());
-				if (!moved) throw new Refusal("Change this session in the web app.");
-				return running(moved);
-			}
+				return running(await api.startEarlier(view.running, ask.at, world.timeZone()));
 			case "add-project": {
 				const { id } = await api.createProject(ask.name.trim());
 				return ask.start ? startOn(id) : undefined;
@@ -204,8 +201,11 @@ export function createKeeper(world: World) {
 			case "remove-project":
 				throw new Refusal("Change this project in the web app.");
 			case "discard":
+				if (!view?.running) return;
+				await api.discard(view.running, world.timeZone());
+				return running(null);
 			case "end-session":
-				throw new Refusal("Change this session in the web app.");
+				return api.endSession(sessionToEnd(view?.sessions ?? [], ask.id, ask.end), ask.end);
 		}
 	}
 

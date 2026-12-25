@@ -120,14 +120,19 @@ export function deleteSession(data: LocalData, id: string): LocalData {
 	return { ...data, sessions: data.sessions.filter((s) => s.id !== id) };
 }
 
-/** Ended earlier than it says, for a timer that was left on. Never later: that
- * would be time nobody measured. */
-export function endSession(data: LocalData, id: string, end: number): LocalData {
-	const session = data.sessions.find((s) => s.id === id);
+/** The session `id` names, if it can have ended at `end`: earlier than it says, for a
+ * timer that was left on. Never later: that would be time nobody measured. */
+export function sessionToEnd(sessions: Session[], id: string, end: number): Session {
+	const session = sessions.find((s) => s.id === id);
 	if (!session) throw new Refusal("That session is no longer here.");
 	if (end <= session.start || end > session.end) {
 		throw new Refusal("A session can only end earlier than it does, and after it began.");
 	}
+	return session;
+}
+
+export function endSession(data: LocalData, id: string, end: number): LocalData {
+	const session = sessionToEnd(data.sessions, id, end);
 	return { ...data, sessions: data.sessions.map((s) => (s === session ? { ...s, end } : s)) };
 }
 
@@ -150,8 +155,7 @@ function lastProject(data: LocalData): string | null {
 }
 
 export function localView(data: LocalData, now: number): Omit<View, "notice"> {
-	const today = dayOf(now);
-	const from = weekOf(now, 1)[0] ?? today;
+	const from = weekOf(now, 1)[0] ?? dayOf(now);
 	const recent = data.sessions
 		.filter((s) => dayOf(s.start) >= from)
 		.toSorted((a, b) => b.start - a.start);
@@ -160,9 +164,7 @@ export function localView(data: LocalData, now: number): Omit<View, "notice"> {
 		projects: data.projects.map(({ id, name, color }) => ({ id, name, color, organisation: null })),
 		offered: data.projects.filter((p) => !p.archived).map((p) => p.id),
 		running: data.running,
-		today: recent.filter((s) => dayOf(s.start) === today),
 		sessions: recent,
-		days: minutesPerDay(recent),
 		last: lastProject(data),
 		asOf: now,
 	};

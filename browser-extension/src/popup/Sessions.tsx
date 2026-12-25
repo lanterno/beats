@@ -6,8 +6,6 @@ import { EndedAt } from "./EndedAt.tsx";
 import { type Act, Dot } from "./Popup.tsx";
 
 interface Shared {
-	/** Whether a session can be ended earlier here, or only deleted. */
-	correct: boolean;
 	act: Act;
 	busy: boolean;
 }
@@ -33,7 +31,7 @@ interface RowProps extends Shared {
 	project: Project | undefined;
 }
 
-function SessionRow({ session, project, correct, act, busy }: RowProps) {
+function SessionRow({ session, project, act, busy }: RowProps) {
 	const [open, setOpen] = useState<"changing" | "deleting" | null>(null);
 	const { id, start, end } = session;
 	const name = project?.name ?? "A project";
@@ -68,11 +66,11 @@ function SessionRow({ session, project, correct, act, busy }: RowProps) {
 				<button
 					type="button"
 					className="round"
-					aria-label={`${correct ? "Change" : "Delete"} ${name}, ${span}`}
-					aria-expanded={correct ? open === "changing" : undefined}
-					onClick={() => setOpen(correct ? (open ? null : "changing") : "deleting")}
+					aria-label={`Change ${name}, ${span}`}
+					aria-expanded={open === "changing"}
+					onClick={() => setOpen(open ? null : "changing")}
 				>
-					<Icon name={correct ? "edit" : "close"} size={13} />
+					<Icon name="edit" size={13} />
 				</button>
 			</div>
 			{open === "changing" && (

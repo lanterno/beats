@@ -14,8 +14,7 @@ interface Props {
 export function Today({ view, projects, now, act, busy }: Props) {
 	const today = dayOf(now);
 	const isToday = (at: number) => dayOf(at) === today;
-	// The view may be from before midnight, when it was somebody's last look.
-	const sessions = view.today.filter((s) => isToday(s.start));
+	const sessions = view.sessions.filter((s) => isToday(s.start));
 	const minutes =
 		sessions.reduce((sum, s) => sum + minutesBetween(s.start, s.end), 0) +
 		minutesOn(view, isToday, now);
@@ -24,13 +23,7 @@ export function Today({ view, projects, now, act, busy }: Props) {
 			<Heading title="Today">
 				<Total minutes={minutes} />
 			</Heading>
-			<Sessions
-				sessions={sessions}
-				projects={projects}
-				correct={view.mode === "local"}
-				act={act}
-				busy={busy}
-			/>
+			<Sessions sessions={sessions} projects={projects} act={act} busy={busy} />
 		</section>
 	);
 }

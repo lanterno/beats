@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Stored } from "../messages.ts";
 import { fakeServer } from "./fakeServer.ts";
 import { createKeeper } from "./keeper.ts";
+import { minutesPerDay } from "./local.ts";
 import type { Running } from "./types.ts";
 
 let server: ReturnType<typeof fakeServer>;
@@ -48,7 +49,7 @@ describe("with no account", () => {
 		now += 25 * MINUTE;
 		await keeper.toggle();
 		expect(painted).toBeNull();
-		expect(stored.view?.days).toEqual({ "2026-12-22": 25 });
+		expect(minutesPerDay(stored.view?.sessions ?? [])).toEqual({ "2026-12-22": 25 });
 		await keeper.toggle();
 		expect(stored.view?.running?.projectId).toBe("id0");
 		await keeper.poll();
@@ -67,7 +68,7 @@ describe("with no account", () => {
 		await keeper.answer({ type: "start", projectId: "id0" });
 		expect(stored.paused).toBeUndefined();
 		expect(stored.view?.running?.start).toBe(now);
-		expect(stored.view?.days).toEqual({ "2026-12-22": 30 });
+		expect(minutesPerDay(stored.view?.sessions ?? [])).toEqual({ "2026-12-22": 30 });
 	});
 
 	it("moves a start earlier, and never into the session before", async () => {
@@ -118,30 +119,70 @@ describe("connecting", () => {
 
 		await keeper.answer({ type: "disconnect" });
 		expect(stored.view?.mode).toBe("local");
-		expect(stored.view?.today).toHaveLength(1);
+		expect(stored.view?.sessions).toHaveLength(1);
 	});
 });
 
 describe("in an account", () => {
-	it("is told of today's sessions and this week's hours, and of nothing before", async () => {
+	it("is told of this week's and last week's sessions, and of none before", async () => {
 		// New Year's Day is a Friday, in a week that began last year.
 		now = Date.parse("2027-01-01T11:00:00Z");
-		const sundayNight = "2026-12-27T22:59:00.000Z"; // 23:59 in Berlin
-		const monday = "2026-12-27T23:00:00.000Z";
-		const lastNight = "2026-12-31T22:59:00.000Z";
-		const today = ["2027-01-01T10:00:00.000Z", "2026-12-31T23:00:00.000Z"];
-		for (const start of ["2026-02-03T09:00:00.000Z", sundayNight, monday, lastNight, ...today]) {
+		const weeks = [
+			"2026-12-31T23:00:00.000Z",
+			"2026-12-27T23:00:00.000Z", // Monday 00:00 in Berlin
+			"2026-12-27T22:59:00.000Z", // and the minute before
+			"2026-12-20T23:00:00.000Z",
+		];
+		for (const start of ["2026-02-03T09:00:00.000Z", "2026-12-20T22:59:00.000Z", ...weeks]) {
 			const end = new Date(Date.parse(start) + 30 * MINUTE).toISOString();
 			server.beats.push({ id: start, project_id: "p1", start, end });
 		}
 		await connect();
-		expect(stored.view?.today.map((s) => s.id)).toEqual(today);
-		const hours = { "2026-12-28": 30, "2026-12-31": 30, "2027-01-01": 60 };
-		expect(stored.view?.days).toMatchObject(hours);
-		expect(server.told.toSorted()).toEqual([...Object.keys(hours), ...today].toSorted());
+		expect(stored.view?.sessions.map((s) => s.id)).toEqual(weeks);
+		expect(server.told.toSorted()).toEqual(weeks.toSorted());
 	});
 
-	it("keeps, of the archived projects, the one a session of today is on", async () => {
+	it("ends a session earlier, never later, and not one changed since", async () => {
+		const row = {
+			id: "x",
+			project_id: "p1",
+			start: "2026-12-15T09:00:00.000Z",
+			end: "2026-12-15T12:00:00.000Z",
+		};
+		server.beats.push(row);
+		await connect();
+		const endAt = (time: string) =>
+			keeper.answer({ type: "end-session", id: "x", end: Date.parse(`2026-12-15T${time}Z`) });
+		expect((await endAt("12:01")).ok).toBe(false);
+		expect((await endAt("11:00")).ok).toBe(true);
+		expect(row).toMatchObject({
+			start: "2026-12-15T09:00:00.000Z",
+			end: "2026-12-15T11:00:00.000Z",
+		});
+
+		await vi.waitFor(() => expect(stored.view?.sessions[0]?.end).toBe(Date.parse(row.end)));
+		row.end = "2026-12-15T10:30:00.000Z";
+		expect((await endAt("10:45")).ok).toBe(false);
+		expect(row.end).toBe("2026-12-15T10:30:00.000Z");
+	});
+
+	it("deletes a timer left on since another day, and not one stopped since", async () => {
+		const start = "2026-12-20T09:00:00.000Z";
+		server.beats.push({ id: "x", project_id: "p1", start, end: null });
+		await connect();
+		const mine = server.beats[0];
+		if (mine) mine.end = "2026-12-20T10:00:00.000Z";
+		expect((await keeper.answer({ type: "discard" })).ok).toBe(false);
+		expect(server.beats).toHaveLength(1);
+
+		if (mine) mine.end = null;
+		await keeper.answer({ type: "refresh" });
+		expect((await keeper.answer({ type: "discard" })).ok).toBe(true);
+		expect(server.beats).toEqual([]);
+		expect(painted).toBeNull();
+	});
+
+	it("keeps, of the archived projects, the one a session shown is on", async () => {
 		server.archived.push(
 			{ id: "done", name: "Done", color: "#222222", organisation: null },
 			{ id: "old", name: "Old", color: "#333333", organisation: null },

@@ -86,16 +86,18 @@ build, test and publish it.
     two kinds optional, asked for in the same question as the API's address. That consent is in
     Firefox from 140, which is why nothing older is supported.
 
-16. **Correcting a finished session and looking back are for time kept in the browser.** This week stands beside the
-    last, with the hours of each project, and a day opens to its sessions. A connected browser
-    knows only what the next decision lets it ask for, so it has none of the three. The running
-    timer's start it can move, since that session is among today's.
+16. **Correcting and looking back are the same with an account and without.** This week stands beside
+    the last, with the hours of each project, and a day opens to its sessions. In an account an end
+    slides earlier through `PUT /api/beats/` with the session as this browser last saw it
+    (`expected`), so one changed on another device is refused and read again, and what an
+    organisation has approved is refused in the API's words.
 
-17. **A connected browser asks for today's sessions and this week's hours, and no other day's.**
-    With the projects and the timer they are the four things PRIVACY.md names. The API cuts the
-    day and the week to the person's own timezone (`date_filter` and `tz` on `GET /api/beats/`,
-    `week_of` on the heatmap), because a day of UTC or a whole year would bring others along. The
-    answers are the ones any paired device gets, so more comes with them, such as a project's
+17. **A connected browser asks for the sessions of this week and the last, and no older ones.**
+    With the projects and the timer they are what PRIVACY.md names. One exception is named there
+    too: the timer's own answer does not say which session it is, so correcting one looks it up on
+    the day it began, whenever that was. The API cuts the day and the week to the person's own
+    timezone (`date_filter`, `week_of` and `tz` on `GET /api/beats/`), because days of UTC would
+    bring others along. The answers are the ones any paired device gets, so more comes with them, such as a project's
     description, goals, GitHub repository and autostart paths, a day job's contract, the sessions'
     notes and tags, and when the last session ended. The extension keeps what the popup shows and
     drops the rest.

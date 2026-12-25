@@ -27,18 +27,13 @@ export interface Running {
 export interface View {
 	/** Kept in this browser, or in a connected account. */
 	mode: "local" | "account";
-	/** The projects offered, and any other that `today` or `running` names. */
+	/** The projects offered, and any other that `sessions` or `running` names. */
 	projects: Project[];
 	/** Ids of the projects a timer can be started on, in order. */
 	offered: string[];
 	running: Running | null;
-	/** Today's finished sessions, newest first. */
-	today: Session[];
-	/** Every finished session of this week and the last, newest first. Only of time
-	 * kept in this browser: an account is asked for today's alone. */
-	sessions?: Session[];
-	/** Finished minutes per local day, this week's days at least. */
-	days: Record<string, number>;
+	/** Every finished session of this week and the last, newest first. */
+	sessions: Session[];
 	/** What "start the last one" starts. */
 	last: string | null;
 	/** When this was true. */
