@@ -28,19 +28,8 @@ import type { AbuseReport, SignupWave } from "@/shared/api/schema";
 import { useConsole } from "@/shared/lib/console";
 import { counted, dollars, everyDay } from "@/shared/lib/format";
 import { handOver } from "@/shared/lib/handover";
-import {
-	buttonClass,
-	DayBars,
-	Empty,
-	Failed,
-	figure,
-	Id,
-	Loading,
-	Page,
-	Panel,
-	Prose,
-	Table,
-} from "@/shared/ui";
+import { buttonClass, DayBars, Empty, figure, Id, Page, Panel, Prose, Table } from "@/shared/ui";
+import { Answer, AsOf } from "@/shared/ui/Answer";
 import { Switches } from "@/shared/ui/Switches";
 
 /** The page's first sentence. Only the sign-up signal is judged, and by the
@@ -210,20 +199,29 @@ export function Trust() {
 	// safety), so they are links rather than rows: into this deployment's
 	// project, and none off Google Cloud.
 	const links = useConsole();
-	const { data, error, refetch } = useQuery({
+	const abuse = useQuery({
 		queryKey: ["abuse"],
 		queryFn: () => get<AbuseReport>("/api/operator/abuse"),
 	});
-	if (error) return <Failed error={error} onRetry={() => refetch()} />;
-	if (!data) return <Loading />;
 
 	return (
 		<Page
-			title={trustHeadline(data.signup_wave)}
+			title={trustHeadline(abuse.data?.signup_wave)}
 			lead="Who is using far more than everyone else, judged from counts alone. An outlier is a question, not a verdict: offices, teams and heavy users sit out here too."
 		>
-			<SignupPanel report={data} />
-			<OutlierTable report={data} />
+			{/* Its read goes over much of the database. The switches are for the day it
+			does not answer, so they never wait for it. */}
+			{abuse.data ? (
+				<>
+					<AsOf of={abuse} />
+					<SignupPanel report={abuse.data} />
+					<OutlierTable report={abuse.data} />
+				</>
+			) : (
+				<Panel title="Sign-ups and heavy use">
+					<Answer of={abuse}>{() => null}</Answer>
+				</Panel>
+			)}
 			<Switches />
 			<Panel
 				title="Writes refused by the limits"

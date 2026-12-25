@@ -14,6 +14,19 @@ import { Failed, Loading } from "@/shared/ui";
 export const isOld = (query: Pick<UseQueryResult, "dataUpdatedAt" | "errorUpdatedAt">): boolean =>
 	query.errorUpdatedAt > query.dataUpdatedAt;
 
+/** That what stands here is from before the last try, and from when; nothing while it is not. */
+export function AsOf({
+	of: query,
+}: {
+	of: Pick<UseQueryResult, "dataUpdatedAt" | "errorUpdatedAt">;
+}) {
+	return isOld(query) ? (
+		<p className="px-6 pb-5 text-[13px] text-ink-muted">
+			As of {minuteOf(new Date(query.dataUpdatedAt).toISOString())} UTC. It has not answered since.
+		</p>
+	) : null;
+}
+
 export function Answer<T>({
 	of: query,
 	children,
@@ -30,12 +43,7 @@ export function Answer<T>({
 		return (
 			<>
 				{children(query.data)}
-				{isOld(query) ? (
-					<p className="px-6 pb-5 text-[13px] text-ink-muted">
-						As of {minuteOf(new Date(query.dataUpdatedAt).toISOString())} UTC. It has not answered
-						since.
-					</p>
-				) : null}
+				<AsOf of={query} />
 			</>
 		);
 	}

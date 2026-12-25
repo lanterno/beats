@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { inaccessible, open, sticksOut } from "./backoffice";
-import { busy, NOW } from "./days";
+import { AWAY, busy, NOW } from "./days";
 
 test.use({ viewport: { width: 360, height: 800 } });
 
@@ -28,4 +28,13 @@ test("sign-ups are slowed in three presses, with nothing typed", async ({ page }
 	expect(Math.round(hours)).toBe(4);
 	expect(sent?.args).toMatchObject({ name: "signups", value: 20, reason: "Many people at once" });
 	expect(sent?.args).not.toHaveProperty("network");
+});
+
+/** What reads the sign-ups goes over much of the database, and may be what fails that day. */
+test("the switches are there while the figures above them are not", async ({ page }) => {
+	await open(page, { ...busy, reads: { ...busy.reads, "/api/operator/abuse": AWAY } }, "/trust");
+	await expect(page.getByText("That didn't work.")).toBeVisible();
+	await expect(page.getByRole("link", { name: "Slow or pause" })).toBeVisible();
+	expect(await inaccessible(page)).toEqual([]);
+	expect(await sticksOut(page)).toEqual([]);
 });
