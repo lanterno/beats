@@ -26,11 +26,14 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
   [addons.mozilla.org](https://addons.mozilla.org/developers/) one, and one for
   [Edge Add-ons](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/create-dev-account)
   (free). Chrome shows a trader's name, address and phone number on the listing, and it never lets the account's e-mail address change.
-- [ ] **Owner:** try both builds by hand, above all Connect: the browser's own permission question
-  is the one thing no test here has seen.
+- [ ] **Owner:** try both builds by hand, above all Connect. Chrome's own permission
+  question is the one thing no test here has seen; Firefox's was answered in a driven Firefox 162 on 2026-12-25.
 - [ ] **Owner:** submit them, Firefox first, from `pnpm package` and `browser-extension/store/listing.md`.
   Edge takes the Chrome zip as it is. PRIVACY.md's section has to be live on lifepete.com before any upload,
   since every listing links to it.
+- [ ] After the first upload to Chrome and to Edge, and before the listing goes live: each store shows the id it
+  gave. Put `https://<id>.chromiumapp.org/` into `ui/client/pages/connect-browser/extension.ts`. Until then the
+  page Connect opens doesn't know the extension, and only a typed code works. Firefox's address is in it already.
 - [ ] Once they are listed: links from the home page and the README (which says "not in the stores
   yet"), and Settings → Daemon naming the extension. That tab's text speaks only of `beatsd` and the
   phone (`ui/client/pages/settings/DaemonSection.tsx`), and it is where the extension sends people
@@ -38,10 +41,6 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 
 ### Then, in the extension
 
-- [ ] Connecting without typing a code: a page of the web app that hands the code over. The permission this
-  takes in Chrome (`identity`) shows no warning, so it can come in an update
-  ([docs/browser-extension.md](../docs/browser-extension.md), decision 3, holds for permissions that warn); what
-  Firefox does is not yet read to the end.
 - [ ] Starts and stops offline while connected, if anybody misses them.
 
 ### Other stores, by cost

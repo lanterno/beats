@@ -53,6 +53,8 @@ the Chrome answers below; the text never names a browser, so it is the same for 
 - **`storage`:** Keeps the projects, the sessions and the running timer in the browser.
 - **`alarms`:** Updates the minutes on the toolbar icon while a timer runs, and, once an account is
   connected, checks every five minutes whether the timer was changed on another device.
+- **`identity`:** Opens the web app in a window when the person chooses to connect an account, and takes
+  its answer. Nothing is read from the browser's own account.
 - **Host permission `https://api.lifepete.com/*` (optional):** Asked for only when the person
   chooses to connect a LifePete account, to run that account's timer. The extension works without it.
 - **Remote code:** No.
@@ -75,5 +77,4 @@ the Chrome answers below; the text never names a browser, so it is the same for 
   > `npx pnpm@12.30.1 install --frozen-lockfile && npx pnpm@12.30.1 build`. The result is dist/firefox.
   > The linter's two innerHTML warnings are in React's own code; ours never sets it.
   > Everything but "Connect an account" on the settings page works offline and with no account. To
-  > try that too, make a free account at https://lifepete.com, open Settings → Daemon, and press
-  > "Pair new device" for a code.
+  > try that too, press Connect and make a free account at https://lifepete.com in the window that opens.

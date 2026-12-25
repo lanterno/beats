@@ -24,19 +24,25 @@ build, test and publish it.
 2. **A session belongs to the local day it started on, and the week starts on Monday**, with or
    without an account, so connecting one moves no figure. Local colours are the web app's ten.
 
-3. **Installing asks for nothing.** `storage` and `alarms` show no warning. The API's address is
-   an *optional* host permission, asked for when somebody presses Connect. A permission added to
-   the required list later would turn the extension off in every browser until its owner accepts
-   it, so a feature that wants one asks for it when it is used.
+3. **Installing asks for nothing.** `storage`, `alarms` and `identity` show no warning. The API's
+   address is an *optional* host permission, asked for when somebody presses Connect. A permission
+   that warns, added to the required list later, would turn the extension off in every browser until
+   its owner accepts it, so a feature that wants one asks for it when it is used.
 
-4. **It connects with a pairing code**, the one the daemon and the companion use
-   (`/api/device/pair/exchange`). A device token reaches the timer, the sessions and the projects
+4. **It connects with a pairing code, and nobody has to type it.** The code is the one the daemon and
+   the companion use (`/api/device/pair/exchange`). Connect opens the web app's `/connect-browser` in
+   a window the browser makes for it (`identity.launchWebAuthFlow`), the person signs in there if they
+   have to and says yes, and the page sends the window to the extension's own address with the code
+   behind the `#`. The browser gives that address to the one extension and closes the window. The page
+   answers only the addresses it lists (`ui/client/pages/connect-browser/extension.ts`), since any
+   other extension could open it and name its own. A code can still be typed, which is what a build
+   with another id needs. A device token reaches the timer, the sessions and the projects
    its person tracks on, an organisation's among them, but no billing and nothing under
    `/api/organisations`. It takes a fresh sign-in to make, and can be revoked in Settings. Pairing
    also means no password or passkey is ever typed into an extension.
 
-5. **Connecting happens in a tab, not in the popup.** A popup closes when its person goes to fetch
-   the code, and in some browsers when the permission question appears.
+5. **Connecting happens in a tab, not in the popup.** A popup closes when the window for the answer
+   opens, and in some browsers when the permission question appears.
 
 6. **A running timer is stopped before connecting**, by its person. Carried along, it could meet
    one already running in the account; left behind, it would run unseen until the browser was

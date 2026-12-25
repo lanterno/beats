@@ -50,12 +50,17 @@ MongoDB running as the root [CLAUDE.md](../CLAUDE.md) says for the web app's end
 
 ```bash
 export LIFEPETE_API_URL=http://localhost:7999
+export LIFEPETE_WEB_URL=http://localhost:8080   # the web app's dev server, for connecting with a click
 LIFEPETE_API_GRANTED=true LIFEPETE_OUT_DIR=dist/e2e pnpm exec vite build --mode chrome
 DB_DSN=mongodb://localhost:27019 DB_NAME=beats_dev JWT_SECRET=<same> pnpm e2e
 ```
 
 `LIFEPETE_API_GRANTED` puts the API's address among the permissions granted at install, since no
 test can answer the browser's own question.
+
+The web app on its dev server connects any unpacked extension. A built one connects only the
+addresses in `ui/client/pages/connect-browser/extension.ts`; an extension of your own takes a
+typed code.
 
 ## Where things are
 
@@ -84,6 +89,9 @@ store/                 The listing's text and pictures (pnpm store-images takes 
    for source code, which it does because the code is bundled.
 5. **Edge Add-ons:** upload the same Chrome zip in
    [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/).
+
+A store gives the extension its id at the first upload. Chrome's and Edge's go into
+`ui/client/pages/connect-browser/extension.ts`, or Connect works there only with a typed code.
 
 The listing's text, the pictures and the answers to the stores' questions are in
 [store/listing.md](store/listing.md).

@@ -20,7 +20,7 @@ export function originPattern(url: string): string {
 /**
  * The manifest of one browser's build.
  *
- * Nothing in it warns at install: `storage` and `alarms` are silent, and the
+ * Nothing in it warns at install: `storage`, `alarms` and `identity` are silent, and the
  * API's origin is optional, asked for on the options page by somebody who has
  * chosen to connect an account. Keep it that way — a permission added to the
  * required list is a warning shown to everybody who only wants the timer, and
@@ -56,7 +56,9 @@ export function manifest({ target, version, apiUrl, granted }: ManifestOptions) 
 			target === "firefox"
 				? { scripts: ["background.js"], type: "module" }
 				: { service_worker: "background.js", type: "module" },
-		permissions: ["storage", "alarms"],
+		// `identity` opens the web app to connect an account and takes its answer. It
+		// can't be optional in Firefox.
+		permissions: ["storage", "alarms", "identity"],
 		...(granted ? { host_permissions: origins } : { optional_host_permissions: origins }),
 		commands: {
 			"toggle-timer": {

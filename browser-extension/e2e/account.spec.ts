@@ -23,7 +23,7 @@ function signIn() {
 		env: { FORWARDED_ALLOW_IPS: "127.0.0.1", ...process.env },
 	});
 	const { token } = JSON.parse(minted) as { token: string };
-	return async <T>(method: string, path: string, body = {}): Promise<T> => {
+	const call = async <T>(method: string, path: string, body = {}): Promise<T> => {
 		const answer = await fetch(`${API}${path}`, {
 			method,
 			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -33,6 +33,7 @@ function signIn() {
 		// A delete answers with nothing.
 		return JSON.parse((await answer.text()) || "null") as T;
 	};
+	return { call, token };
 }
 
 interface Beat {
@@ -44,7 +45,7 @@ interface Beat {
 test("connects, brings its time in, runs the account's timer, and is let go", async ({
 	extension,
 }) => {
-	const web = signIn();
+	const { call: web } = signIn();
 	const timer = () =>
 		web<{ isBeating: boolean; project?: { name: string }; since?: string }>(
 			"GET",
@@ -65,13 +66,14 @@ test("connects, brings its time in, runs the account's timer, and is let go", as
 	await expect(popup.getByRole("region", { name: "Today" }).getByRole("listitem")).toHaveCount(2);
 
 	const options = await extension.open("options");
+	await options.getByText("Type a code instead").click();
 	await options.getByLabel("Pairing code").fill("AAAAAA");
-	await options.getByRole("button", { name: "Connect" }).click();
+	await options.getByRole("button", { name: "Use the code" }).click();
 	await expect(options.getByRole("alert")).toContainText("wrong or has run out");
 
 	const { code } = await web<{ code: string }>("POST", "/api/device/pair/code");
 	await options.getByLabel("Pairing code").fill(code.toLowerCase());
-	await options.getByRole("button", { name: "Connect" }).click();
+	await options.getByRole("button", { name: "Use the code" }).click();
 	await expect(options.getByRole("heading", { name: "Connected" })).toBeVisible();
 
 	const row = (text: string) => options.getByRole("listitem").filter({ hasText: text });
@@ -150,4 +152,26 @@ test("connects, brings its time in, runs the account's timer, and is let go", as
 	await popup.reload();
 	await expect(popup.getByRole("alert")).toContainText("disconnected");
 	await expect(popup.getByText("Kept in this browser")).toBeVisible();
+});
+
+test("connects with a click in the web app, and not when that is closed", async ({ extension }) => {
+	const web = process.env.LIFEPETE_WEB_URL ?? "";
+	test.skip(!web, "needs the web app's dev server");
+	const { token } = signIn();
+	const app = await extension.context.newPage();
+	await app.goto(web);
+	await app.evaluate((value) => localStorage.setItem("beats_session_token", value), token);
+	await app.close();
+
+	const options = await extension.open("options");
+	const ask = async () => {
+		const opened = extension.context.waitForEvent("page");
+		await options.getByRole("button", { name: "Connect" }).click();
+		return opened;
+	};
+	await (await ask()).close();
+	await expect(options.getByRole("alert")).toContainText("Nothing was connected");
+
+	await (await ask()).getByRole("button", { name: "Connect", exact: true }).click();
+	await expect(options.getByRole("heading", { name: "Connected" })).toBeVisible();
 });
