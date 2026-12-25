@@ -619,7 +619,7 @@ class BeatService:
         )
 
 
-def _check_contract(project: Project) -> None:
+def _check_contract(project: Project, stored: Contract | None = None) -> None:
     """What a project write must satisfy beyond the model's own validators.
 
     A contract lives only on a day job: sent with any other kind it is refused
@@ -641,7 +641,7 @@ def _check_contract(project: Project) -> None:
     contract = project.contract
     if contract is None:
         return
-    check_contract_range(contract)
+    check_contract_range(contract, stored)
     if project.kind is not ProjectKind.DAY_JOB:
         raise NotADayJob()
     if contract.holiday_country is not None:
@@ -717,19 +717,21 @@ class ProjectService:
         check_projects_fit(held, written)
 
     async def update_project(
-        self, project: Project, *, previous_contract: Contract | None
+        self, project: Project, *, previous_contract: Contract | None, room_asked: bool = False
     ) -> Project:
         """Update an existing project, reconciling its balance adjustments
         against the contract it had (`_reconcile_adjustments`). The previous
         contract is a required keyword so no caller skips that by accident;
-        one that leaves the contract alone passes the one it read.
+        one that leaves the contract alone passes the one it read. `room_asked`
+        is a backup's, whose whole file was asked before its first write: asked
+        again halfway, against projects still to be written, it could be refused.
 
         A billed project keeps its kind: moving it away from freelance is
         refused (409 PROJECT_HAS_BILLING) until its billing is stopped, as a
         contract lives only on a day job. Asked only of a project that is not
         freelance after the write, so the colour picker on a freelance project
         reads nothing."""
-        _check_contract(project)
+        _check_contract(project, previous_contract)
         if project.id is not None:
             existing = await self.project_repo.get_by_id(project.id)
             check_organisation_fields(existing, project)
@@ -739,7 +741,7 @@ class ProjectService:
                 and project.contract != existing.contract
             ):
                 raise ContractManaged()
-            if existing.contract is None and project.contract is not None:
+            if existing.contract is None and project.contract is not None and not room_asked:
                 await self.check_room([project])
         if (
             project.kind is not ProjectKind.FREELANCE
@@ -784,7 +786,9 @@ class ProjectService:
             except ProjectNotFound:
                 pass
             else:
-                return await self.update_project(project, previous_contract=existing.contract)
+                return await self.update_project(
+                    project, previous_contract=existing.contract, room_asked=True
+                )
         _check_contract(project)
         return await self.project_repo.create(project)
 

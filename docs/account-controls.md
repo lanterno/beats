@@ -976,16 +976,19 @@ its balance is counted from the first day at each read. So there is room for so 
 | Projects of one's own, archived ones included | 1,000 | `PROJECT_LIMIT` |
 | Work contracts of one person, archived projects included | 30 | `CONTRACT_LIMIT` |
 | A contract's terms, and its first day | 100, from 1950 on | `CONTRACT_OUT_OF_RANGE` |
-| Organisations one person owns | 20 | `ORGANISATION_LIMIT` |
+| Organisations one person owns, asked when they make one | 20 | `ORGANISATION_LIMIT` |
 | Projects of an organisation, connected ones included | 1,000 | `PROJECT_LIMIT` |
 | Webhooks, each of which is called at every start and stop | 20 | `WEBHOOK_LIMIT` |
 
 - **Only what is new is refused.** An account past a ceiling keeps what it has and goes on editing
-  it, so lowering a number takes nothing away.
+  it, a contract from before the limits included, so lowering a number takes nothing away. Being
+  made an owner of one more organisation is not refused either: it is how one is handed over.
 - **A backup is asked as a whole** before its first write, so a refusal leaves nothing half
   restored.
-- **An employer's contract counts too**, over every organisation the person is in, and is the
-  employer's 409.
+- **An employer's contract is counted against those the person has in organisations**, over every
+  one they are in, and is the employer's 409. Not against their own: a refusal would tell the
+  employer of private jobs. So the two together can pass 30, while a contract of one's own is
+  counted against both.
 - They are code and not settings, on every deployment alike. Two writes at the same instant may
   pass by one, which does no harm.
 

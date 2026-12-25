@@ -294,7 +294,7 @@ class EmploymentService(OrganisationService):
             raise NotADayJob()
         if contract is not None:
             contract = keep_unsent_contract_fields(contract, assignment.contract)
-            check_contract_rules_for(contract)
+            check_contract_rules_for(contract, assignment.contract)
             if assignment.contract is None:
                 await check_assigned_contract_fits(self.store, user_id)
         written_contract = contract if contract is not None else assignment.contract
@@ -857,7 +857,7 @@ class EmploymentService(OrganisationService):
         return await record_sheets(self.store, self.records, record, today, expired_before)
 
 
-def check_contract_rules_for(contract: Contract) -> None:
+def check_contract_rules_for(contract: Contract, stored: Contract | None) -> None:
     """The member's own contract checks, on the employer's write: a region
     the calendar knows, a vacation opening inside the contract's dates."""
     from beats.domain.holidays import check_region
@@ -865,7 +865,7 @@ def check_contract_rules_for(contract: Contract) -> None:
 
     # Reuse the project write's checks through a shell project: the rules are
     # the contract's own, not the shell's.
-    check_contract_rules(Project(name="-", kind=ProjectKind.DAY_JOB, contract=contract))
+    check_contract_rules(Project(name="-", kind=ProjectKind.DAY_JOB, contract=contract), stored)
     if contract.holiday_country is not None:
         check_region(contract.holiday_country, contract.holiday_subdivision)
 

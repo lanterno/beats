@@ -5,6 +5,7 @@ much a thousand is."""
 
 import io
 import json
+from datetime import date
 
 import pytest
 
@@ -79,6 +80,13 @@ class TestContracts:
         path = f"/api/projects/{job['id']}/contract"
         assert client.put(path, json=contract, headers=person).status_code == 200
 
+    def test_a_backup_that_moves_one_is_asked_as_a_whole(self, client, person):
+        """In the file the job that takes the contract is before the one that gives it up."""
+        job, bare = _day_job(client, person), _create_project(client, person, kind="day_job")
+        file = [{**bare, "contract": {"terms": FULL_TIME}}, {**job, "contract": None}]
+        moved = _import(client, person, file)
+        assert moved.status_code == 200, moved.text
+
     def test_an_employers_count_in_every_organisation(self, client, auth_headers, person):
         _employed(client, auth_headers, person)
         other = _create_org(client, auth_headers, name="Globex")
@@ -105,6 +113,35 @@ def test_a_contract_out_of_range(client, person, terms):
     _refused(
         _post(client, person, kind="day_job", contract={"terms": terms}), "CONTRACT_OUT_OF_RANGE"
     )
+
+
+def test_a_backup_with_one_out_of_range_writes_nothing(client, person):
+    old = {"terms": [{**FULL_TIME[0], "effective_from": "1949-01-02"}]}
+    file = [{"name": "First"}, {"name": "Job", "kind": "day_job", "contract": old}]
+    _refused(_import(client, person, file), "CONTRACT_OUT_OF_RANGE")
+    assert client.get("/api/projects/", headers=person).json() == []
+
+
+def test_a_contract_from_before_the_limits_can_be_edited(client, auth_headers, person, monkeypatch):
+    """The person's own and the employer's, and a backup of it goes back."""
+    org, project, member = _employed(client, auth_headers, person)
+    job = _day_job(client, person)
+    monkeypatch.setattr(ceilings, "EARLIEST_CONTRACT", date(2050, 1, 1))
+    monkeypatch.setattr(ceilings, "MAX_TERMS", 0)
+
+    renamed = client.put("/api/projects/", json={"id": job["id"], "name": "R"}, headers=person)
+    assert renamed.status_code == 200, renamed.text
+    assert _import(client, person, [job]).status_code == 200
+
+    [term] = job["contract"]["terms"]
+    earlier = {"terms": [{**term, "effective_from": "2001-01-01"}]}
+    path = f"/api/projects/{job['id']}/contract"
+    _refused(client.put(path, json=earlier, headers=person), "CONTRACT_OUT_OF_RANGE")
+
+    path = f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member}/contract"
+    managed = client.get(path, headers=auth_headers).json()["contract"]
+    write = {"contract": {**managed, "opening_balance": 7}, "managed": True}
+    assert client.put(path, json=write, headers=auth_headers).status_code == 200
 
 
 def test_organisations_and_their_projects(client, person, monkeypatch):

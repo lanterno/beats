@@ -7,7 +7,7 @@ read. The numbers are far past what anybody works with, and are code rather
 than a setting, since none of them is there to be tuned.
 
 Only what is new is refused. An account past a ceiling keeps all it has, and
-goes on editing it.
+goes on editing it, its contracts included.
 """
 
 from collections.abc import Iterable, Sequence
@@ -71,7 +71,12 @@ class WebhookLimit(DomainException):
 def check_projects_fit(held: Iterable[Project], written: Iterable[Project]) -> None:
     """Whether an account that reads `held` may write `written`, each a new
     project or, by its id, one it has."""
+    written = list(written)
     stored = {p.id: p for p in held}
+    for p in written:
+        if p.contract is not None:
+            was = stored.get(p.id)
+            check_contract_range(p.contract, was.contract if was else None)
     before = list(stored.values())
     new = [p for p in written if p.id is None or p.id not in stored]
     after = [*(stored | {p.id: p for p in written if p.id in stored}).values(), *new]
@@ -82,10 +87,12 @@ def check_projects_fit(held: Iterable[Project], written: Iterable[Project]) -> N
         raise ContractLimit()
 
 
-def check_contract_range(contract: Contract) -> None:
-    if len(contract.terms) > MAX_TERMS or any(
-        term.effective_from < EARLIEST_CONTRACT for term in contract.terms
-    ):
+def check_contract_range(contract: Contract, stored: Contract | None) -> None:
+    """Whether `contract` may take the place of `stored`, which may be past a
+    limit itself and is then the limit: it can be edited, and grow no further."""
+    terms = max(MAX_TERMS, len(stored.terms) if stored else 0)
+    earliest = min(EARLIEST_CONTRACT, stored.starts_on if stored else EARLIEST_CONTRACT)
+    if len(contract.terms) > terms or contract.starts_on < earliest:
         raise ContractOutOfRange()
 
 

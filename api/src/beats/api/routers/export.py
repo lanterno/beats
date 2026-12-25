@@ -437,8 +437,9 @@ async def import_full_json(
     - a billing whose project or client, an override whose session, or a
       billing budget whose client or project is in neither the file nor the
       account is a 422 that names it;
-    - more projects or contracts than an account can hold is the project
-      write's error (409 `PROJECT_LIMIT`, `CONTRACT_LIMIT`);
+    - more projects or contracts than an account can hold, or a contract
+      longer than one may be, is the project write's error (409
+      `PROJECT_LIMIT`, `CONTRACT_LIMIT`, `CONTRACT_OUT_OF_RANGE`);
     - a client, a billing or a billing budget that its route would refuse,
       against the file over the account (a currency the API does not know,
       or one changed once priced or under a money budget; billing on a
@@ -549,7 +550,9 @@ async def import_full_json(
         restored = current.model_copy(
             update={field: getattr(project, field) for field in PERSONAL_FIELDS}
         )
-        await project_service.update_project(restored, previous_contract=current.contract)
+        await project_service.update_project(
+            restored, previous_contract=current.contract, room_asked=True
+        )
         counts.projects += 1
 
     for billing in backup.project_billing:
