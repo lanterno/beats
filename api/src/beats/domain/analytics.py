@@ -135,9 +135,10 @@ class AnalyticsService:
         """
         # Widen the repo query by a day on each side so sessions whose UTC
         # date differs from their local date are still considered, then filter
-        # precisely by local date below.
+        # precisely by local date below. The calendar's ends have no day beyond.
+        day = timedelta(days=1)
         beats = await self.beat_repo.list_completed_in_range(
-            target_date - timedelta(days=1), target_date + timedelta(days=1)
+            max(target_date, date.min + day) - day, min(target_date, date.max - day) + day
         )
         beats = [b for b in beats if local_date(b.start, tz) == target_date]
         if not beats:

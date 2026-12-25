@@ -11,6 +11,12 @@ from beats.domain.utils import local_date
 from ._support import UTC_TZ, _format_hours, _monday_of
 from .goals import WeekGoal, nominal_week_goals
 
+# The days a plan can be suggested for: the eight weeks before one, and the day
+# `_beats_covering` widens a read by, have to fit inside the calendar, and so has
+# the whole week it is in, which a day job's contract is read over.
+EARLIEST_PLANNABLE_DAY = date.min + timedelta(weeks=8, days=1)
+LATEST_PLANNABLE_DAY = _monday_of(date.max) - timedelta(days=1)
+
 
 def suggest_daily_plan(
     beats: list[Beat],

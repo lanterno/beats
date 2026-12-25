@@ -20,6 +20,7 @@ src/beats/
 │   ├── email_codes.py The codes it sends, for the routes (`EmailCodesDep`, None where no mail is sent), what each refusal says, and what is put off where none can be sent to an address today
 │   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, and to a Google account's own when it is linked to an account that hasn't proved it, after the change and never failing it, but for a removal that waits, which begins only once it is told (`NoticesDep`)
 │   ├── sso_sign_ups.py   The question put to somebody a provider vouched for and no account knows, and whether an account can be made for them (`ask`, `closed_by`, `SignUpsDep`)
+│   ├── instants.py   The instants a request may send: to keep (`Instant`) and to read by (`Bound`)
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
 │   ├── second_factor.py  The authenticator app for the routes: `signed_in`, where every sign-in but a passkey's ends, what each refusal says, and the app turned off or kept by a way in (`SecondFactorDep`)
 │   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return

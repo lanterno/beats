@@ -71,8 +71,10 @@ def limits_for(country: str | None) -> Limits:
 def read_span(first: date, last: date) -> tuple[date, date]:
     """The days a month is judged with: a week before it, which holds both the
     last night's work and the start of a week the 1st cuts, through the Sunday
-    of its last week."""
-    return first - timedelta(days=7), last + timedelta(days=6 - last.weekday())
+    of its last week, as far as the calendar goes."""
+    before = min(timedelta(days=7), first - date.min)
+    after = min(timedelta(days=6 - last.weekday()), date.max - last)
+    return first - before, last + after
 
 
 def _monday(day: date) -> date:

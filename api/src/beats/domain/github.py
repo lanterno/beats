@@ -90,7 +90,8 @@ class GitHubService:
         }
 
         since = f"{start.isoformat()}T00:00:00Z"
-        until = f"{(end + timedelta(days=1)).isoformat()}T00:00:00Z"
+        day = timedelta(days=1)
+        until = f"{(min(end, date.max - day) + day).isoformat()}T00:00:00Z"
 
         commits_by_day: dict[str, int] = {}
         page = 1

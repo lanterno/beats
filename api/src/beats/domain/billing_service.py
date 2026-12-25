@@ -623,7 +623,8 @@ class BillingService:
         await self.clients.get_by_id(client_id)
         try:
             ZoneInfo(fields.tz)
-        except ZoneInfoNotFoundError, ValueError:
+        # OSError: a name too long to be looked up as a file, as in `known_zone`.
+        except ZoneInfoNotFoundError, ValueError, OSError:
             raise UnknownTimezone(fields.tz) from None
         return await self.links.create(
             ReportLink(

@@ -30,6 +30,7 @@ from beats.api.dependencies import (
     TimezoneDep,
 )
 from beats.api.errors import error_code
+from beats.api.instants import Instant
 from beats.api.rate_limits import account_key, imports_limit, imports_off
 from beats.api.routers.auth import limiter
 from beats.api.schemas import ImportCounts, ImportResponse, ImportSkip
@@ -208,6 +209,8 @@ class _BackupProject(Project):
 
 class _BackupBeat(Beat):
     id: _KeptId = None
+    start: Instant = Field(default_factory=lambda: datetime.now(UTC))
+    end: Instant | None = None
 
 
 class _BackupClient(Client):

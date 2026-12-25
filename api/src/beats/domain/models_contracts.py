@@ -9,7 +9,7 @@ The goal models come along because a contract term governs the goal.
 from datetime import date as date_type
 from enum import StrEnum
 from itertools import pairwise
-from typing import Annotated
+from typing import Annotated, Self
 
 from pydantic import (
     BaseModel,
@@ -29,8 +29,8 @@ class GoalType(StrEnum):
     CAP = "cap"
 
 
-class GoalOverride(BaseModel):
-    """A per-week or date-range override of a project's weekly goal.
+class GoalOverrideFields(BaseModel):
+    """What a request says of a goal override, and the rules it is held to.
 
     Exactly one of week_of or effective_from must be set:
     - week_of: one-off override for a single week (identified by its Monday)
@@ -44,10 +44,9 @@ class GoalOverride(BaseModel):
     effective_from: date_type | None = None
     weekly_goal: float | None = None
     goal_type: GoalType | None = None  # None = inherit project default
-    note: str | None = None
 
     @model_validator(mode="after")
-    def validate_override_type(self) -> GoalOverride:
+    def validate_override_type(self) -> Self:
         has_week = self.week_of is not None
         has_from = self.effective_from is not None
         if has_week == has_from:
@@ -63,6 +62,12 @@ class GoalOverride(BaseModel):
             msg = "weekly_goal must be positive"
             raise ValueError(msg)
         return self
+
+
+class GoalOverride(GoalOverrideFields):
+    """A per-week or date-range override of a project's weekly goal, as stored."""
+
+    note: str | None = None
 
 
 class ProjectKind(StrEnum):

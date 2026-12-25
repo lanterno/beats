@@ -231,7 +231,8 @@ async def record_sheets(
         if a.user_id in people
     }
     # From the evening before: a night on another project may reach into the 1st.
-    start, end = utc_range(first - timedelta(days=1), last, tz)
+    evening_before = max(first, date.min + timedelta(days=1)) - timedelta(days=1)
+    start, end = utc_range(evening_before, last, tz)
     project_ids = [p.project.id for p in record.projects if p.project.id is not None]
     beats: dict[str, list[Beat]] = defaultdict(list)
     for user_id, beat in await records.beats_between(organisation.id, project_ids, start, end):

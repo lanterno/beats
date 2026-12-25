@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from beats.api.instants import Instant
 from beats.api.schemas_billing import (
     BillableOverrideRequest,
     BillableOverrideResponse,
@@ -70,6 +71,7 @@ from beats.domain.models import (
     Beat,
     Contract,
     ExpectedBeat,
+    GoalOverrideFields,
     GoalType,
     ProjectBreakdownEntry,
     ProjectKind,
@@ -80,7 +82,7 @@ from beats.domain.models import (
 class RecordTimeRequest(BaseModel):
     """Request body for recording time (start/stop timer)."""
 
-    time: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    time: Instant = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class StopTimerRequest(RecordTimeRequest):
@@ -164,16 +166,12 @@ class UpdateProjectRequest(BaseModel):
     contract: Contract | None = None
 
 
-class GoalOverrideRequest(BaseModel):
+class GoalOverrideRequest(GoalOverrideFields):
     """Request body for a goal override.
 
     weekly_goal=None means "no goal for this window" (one-off or permanent).
     """
 
-    week_of: date_type | None = None
-    effective_from: date_type | None = None
-    weekly_goal: float | None = None
-    goal_type: GoalType | None = None
     # No note: overrides carry only structured targets, no free-text reason.
 
 
@@ -185,8 +183,8 @@ class CreateBeatRequest(BaseModel):
     """
 
     project_id: str
-    start: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    end: datetime | None = None
+    start: Instant = Field(default_factory=lambda: datetime.now(UTC))
+    end: Instant | None = None
 
 
 class UpdateBeatRequest(BaseModel):
@@ -200,8 +198,8 @@ class UpdateBeatRequest(BaseModel):
 
     id: str
     project_id: str
-    start: datetime
-    end: datetime | None = None
+    start: Instant
+    end: Instant | None = None
     note: str | None = Field(default=None, max_length=2000)
     # The session as the edit was made against it. Sent, the edit applies
     # only while the stored session still matches (409 BEAT_CHANGED

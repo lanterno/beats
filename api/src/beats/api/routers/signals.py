@@ -3,10 +3,11 @@
 import csv
 import io
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from beats.api.dependencies import (
     CurrentUserId,
@@ -16,6 +17,7 @@ from beats.api.dependencies import (
     SignalSummaryRepoDep,
     TimerServiceDep,
 )
+from beats.api.instants import Bound, Instant, dated_everywhere
 from beats.api.rate_limits import account_key, signals_writes_limit, signals_writes_off
 from beats.api.routers.auth import limiter
 from beats.domain.exceptions import NoObjectMatched
@@ -24,6 +26,11 @@ from beats.domain.models import FlowWindow, PendingSuggestion, Project, SignalSu
 from beats.domain.project_places import projects_at_path
 
 router = APIRouter(prefix="/api/signals", tags=["signals"])
+
+# The range the reads take, the last day unless asked otherwise. `Query` is in the
+# annotation, since as a default it would drop the check `Bound` makes.
+RangeStart = Annotated[Bound, Query(default_factory=lambda: datetime.now(UTC) - timedelta(days=1))]
+RangeEnd = Annotated[Bound, Query(default_factory=lambda: datetime.now(UTC))]
 
 # The daemon's categories (daemon/internal/collector/categories.go) in which an
 # hour is work whatever the project. A browser, a chat or an app it does not know
@@ -49,8 +56,8 @@ def _write_limit():
 
 
 class PostFlowWindowRequest(BaseModel):
-    window_start: datetime
-    window_end: datetime
+    window_start: Instant
+    window_end: Instant
     flow_score: float = Field(ge=0.0, le=1.0)
     cadence_score: float = Field(ge=0.0, le=1.0)
     coherence_score: float = Field(ge=0.0, le=1.0)
@@ -89,7 +96,7 @@ class FlowWindowResponse(BaseModel):
 
 
 class PostSignalSummaryRequest(BaseModel):
-    hour: datetime
+    hour: Instant
     categories: dict[str, int] = Field(default_factory=dict)
     total_samples: int = 0
     idle_samples: int = 0
@@ -174,8 +181,8 @@ async def post_flow_window(
 async def list_flow_windows(
     user_id: CurrentUserId,
     repo: FlowWindowRepoDep,
-    start: datetime = Query(default_factory=lambda: datetime.now(UTC) - timedelta(days=1)),
-    end: datetime = Query(default_factory=lambda: datetime.now(UTC)),
+    start: RangeStart,
+    end: RangeEnd,
     project_id: str | None = Query(default=None),
     editor_repo: str | None = Query(default=None),
     editor_language: str | None = Query(default=None),
@@ -228,8 +235,8 @@ async def list_flow_windows(
 async def export_flow_windows_csv(
     user_id: CurrentUserId,
     repo: FlowWindowRepoDep,
-    start: datetime = Query(default_factory=lambda: datetime.now(UTC) - timedelta(days=1)),
-    end: datetime = Query(default_factory=lambda: datetime.now(UTC)),
+    start: RangeStart,
+    end: RangeEnd,
     project_id: str | None = Query(default=None),
     editor_repo: str | None = Query(default=None),
     editor_language: str | None = Query(default=None),
@@ -326,8 +333,8 @@ def _csv_filename_for_range(start: datetime, end: datetime) -> str:
 async def summarize_flow_windows(
     user_id: CurrentUserId,
     repo: FlowWindowRepoDep,
-    start: datetime = Query(default_factory=lambda: datetime.now(UTC) - timedelta(days=1)),
-    end: datetime = Query(default_factory=lambda: datetime.now(UTC)),
+    start: RangeStart,
+    end: RangeEnd,
     project_id: str | None = Query(default=None),
     editor_repo: str | None = Query(default=None),
     editor_language: str | None = Query(default=None),
@@ -425,8 +432,8 @@ async def post_signal_summary(
 async def list_signal_summaries(
     user_id: CurrentUserId,
     repo: SignalSummaryRepoDep,
-    start: datetime = Query(default_factory=lambda: datetime.now(UTC) - timedelta(days=1)),
-    end: datetime = Query(default_factory=lambda: datetime.now(UTC)),
+    start: RangeStart,
+    end: RangeEnd,
 ) -> list[SignalSummaryResponse]:
     """List signal summaries for the current user within a date range."""
     summaries = await repo.list_by_range(start, end)
@@ -582,7 +589,7 @@ async def get_pending_suggestions(
     user_id: CurrentUserId,
     pending_repo: PendingSuggestionRepoDep,
     timer_service: TimerServiceDep,
-    since: datetime | None = Query(default=None),
+    since: Bound | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> PendingSuggestionsResponse:
     """Return auto-timer suggestions emitted in the last `since` window.
@@ -617,9 +624,24 @@ async def get_pending_suggestions(
 
 
 class PostDriftEventRequest(BaseModel):
-    started_at: datetime
+    started_at: Instant
     duration_seconds: float
     bundle_id: str
+
+    @property
+    def ended_at(self) -> datetime:
+        return self.started_at + timedelta(seconds=self.duration_seconds)
+
+    @field_validator("duration_seconds")
+    @classmethod
+    def _ends_inside_the_calendar(cls, seconds: float, info: ValidationInfo) -> float:
+        if started_at := info.data.get("started_at"):
+            try:
+                dated_everywhere(started_at + timedelta(seconds=seconds))
+            except OverflowError:
+                msg = "is too long for the calendar"
+                raise ValueError(msg) from None
+        return seconds
 
 
 @router.post("/drift", status_code=status.HTTP_201_CREATED)
@@ -642,7 +664,7 @@ async def post_drift_event(
     window = FlowWindow(
         device_id=device_id,
         window_start=body.started_at,
-        window_end=body.started_at + timedelta(seconds=body.duration_seconds),
+        window_end=body.ended_at,
         flow_score=0.0,
         dominant_bundle_id=body.bundle_id,
         dominant_category="drift",
@@ -675,7 +697,7 @@ class RecentDriftResponse(BaseModel):
 async def get_recent_drift(
     user_id: CurrentUserId,
     repo: FlowWindowRepoDep,
-    since: datetime | None = Query(default=None),
+    since: Bound | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> RecentDriftResponse:
     """Return drift events recorded since `since` (defaults to last 30 min).

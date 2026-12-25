@@ -25,6 +25,7 @@ from beats.api.dependencies import (
     adjustment_repository_for,
     beat_repository_for,
 )
+from beats.api.instants import Instant
 from beats.api.params import MonthQuery
 from beats.api.schemas import AdjustmentResponse
 from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
@@ -83,8 +84,8 @@ class ManagedContractResponse(BaseModel):
 
 
 class EnterTimeRequest(BaseModel):
-    start: datetime
-    end: datetime
+    start: Instant
+    end: Instant
     note: Annotated[str, StringConstraints(max_length=500)] | None = None
 
 

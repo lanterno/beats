@@ -186,7 +186,8 @@ class ContractService:
         first_day = monday - timedelta(weeks=weeks - 1)
         if contract is not None:
             first_day = min(contract.starts_on, first_day)
-        since = datetime.combine(first_day - timedelta(days=1), time.min, tzinfo=UTC)
+        day = timedelta(days=1)
+        since = datetime.combine(max(first_day, date.min + day) - day, time.min, tzinfo=UTC)
         beats = await self.beat_repo.list_by_project(project_id, since)
         absences: list[Absence] = []
         adjustments: list[BalanceAdjustment] = []

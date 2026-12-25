@@ -101,10 +101,6 @@ def month_of(day: date) -> date:
     return day.replace(day=1)
 
 
-def next_month(month: date) -> date:
-    return (month.replace(day=28) + timedelta(days=7)).replace(day=1)
-
-
 # The details a member may read on an entry about them, by event: an
 # allowlist, so an event added later shows its member nothing until someone
 # decides what of it is theirs. Every key here is about the member's own
@@ -554,7 +550,7 @@ class EmploymentService(OrganisationService):
         await self._active_assignment(organisation_id, project_id, user_id)
         month = month_of(month)
         today = local_date(self._now(), self._zone(member.organisation))
-        if next_month(month) > today:
+        if month_end(month) >= today:
             raise MonthNotEnded()
         existing = await self.store.find_timesheet(project_id, user_id, month)
         if existing is not None and existing.status is TimesheetStatus.APPROVED:
@@ -832,11 +828,13 @@ class EmploymentService(OrganisationService):
         projects = [p.project.id for p in record.projects]
         tz = organisation_zone(record.organisation)
         since, until = read_span(record.first, record.last)
+        sides: list[tuple[date, date]] = []
+        if since < record.first:
+            sides.append((since, record.first - timedelta(days=1)))
+        if until > record.last:
+            sides.append((record.last + timedelta(days=1), until))
         around: dict[str, list[RecordEntry]] = {}
-        for first, last in (
-            (since, record.first - timedelta(days=1)),
-            (record.last + timedelta(days=1), until),
-        ):
+        for first, last in sides:
             start, end = utc_range(first, last, tz)
             for uid, beat in await self.records.beats_between(
                 organisation_id, projects, start, end

@@ -27,9 +27,27 @@ from beats.api.schemas import (
     WeeklyDigestResponse,
 )
 from beats.domain.intelligence.focus import EARLIEST_SCORABLE_DAY
+from beats.domain.intelligence.planning import EARLIEST_PLANNABLE_DAY, LATEST_PLANNABLE_DAY
 from beats.domain.models import UserInsights
 
 router = APIRouter(prefix="/api/intelligence", tags=["intelligence"])
+
+
+def _within_focus_reach(day: date | None) -> date | None:
+    """A week's scores read a month of history before it, and its digest no
+    more than that; a `week_of` whose history would start before the calendar
+    does is a 422, not an overflow."""
+    if day is not None and day < EARLIEST_SCORABLE_DAY:
+        msg = "week_of is too close to the start of the calendar"
+        raise ValueError(msg)
+    return day
+
+
+def _plannable(day: date | None) -> date | None:
+    if day is not None and not EARLIEST_PLANNABLE_DAY <= day <= LATEST_PLANNABLE_DAY:
+        msg = f"date must be from {EARLIEST_PLANNABLE_DAY} to {LATEST_PLANNABLE_DAY}"
+        raise ValueError(msg)
+    return day
 
 
 @router.get("/score", response_model=ProductivityScoreResponse)
@@ -80,7 +98,7 @@ async def generate_digest(
     service: IntelligenceServiceDep,
     digest_repo: WeeklyDigestRepoDep,
     tz: TimezoneDep,
-    week_of: Annotated[MondayDate, Query()] = None,
+    week_of: Annotated[MondayDate, AfterValidator(_within_focus_reach), Query()] = None,
 ) -> WeeklyDigestResponse:
     """Generate (or regenerate) a weekly digest. Defaults to last completed week.
 
@@ -176,21 +194,12 @@ async def dismiss_inbox_item(
 async def get_suggestions(
     service: IntelligenceServiceDep,
     tz: TimezoneDep,
-    target_date: Annotated[date | None, Query(alias="date")] = None,
+    target_date: Annotated[date | None, AfterValidator(_plannable), Query(alias="date")] = None,
 ) -> list[SuggestionResponse]:
     """Get smart daily plan suggestions for a date (defaults to today)."""
     d = target_date or datetime.now(tz).date()
     results = await service.suggest_daily_plan(d, tz=tz)
     return [SuggestionResponse(**r) for r in results]
-
-
-def _within_focus_reach(day: date | None) -> date | None:
-    """A week's scores read a month of history before it; a `week_of` whose
-    history would start before the calendar does is a 422, not an overflow."""
-    if day is not None and day < EARLIEST_SCORABLE_DAY:
-        msg = "week_of is too close to the start of the calendar"
-        raise ValueError(msg)
-    return day
 
 
 @router.get("/focus-scores", response_model=list[FocusScoreResponse])

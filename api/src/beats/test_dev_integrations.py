@@ -174,6 +174,30 @@ class TestGitHubFetchCommitCounts:
             {"date": "2026-04-02", "commit_count": 2},
         ]
 
+    async def test_asks_up_to_the_calendars_last_day(self, monkeypatch):
+        """`until` is the day after `end`, and no day follows the last one."""
+        from beats.domain.github import GitHubService
+        from beats.domain.models import GitHubIntegration
+
+        asked = []
+
+        def handler(method, url, params):
+            asked.append(params["until"])
+            return _FakeHTTPResponse(200, [])
+
+        _patch_httpx_callable(monkeypatch, handler)
+        monkeypatch.setattr(
+            _FakeHTTPResponse, "raise_for_status", _no_op_raise_for_status, raising=False
+        )
+
+        svc = GitHubService(
+            _github_settings(monkeypatch),
+            _FakeGitHubIntegrationRepo(integration=GitHubIntegration(access_token="gho_x")),
+        )
+        for end in (date(2026, 4, 7), date.max):
+            await svc.fetch_commit_counts("ahmed/beats", date(2026, 4, 1), end)
+        assert asked == ["2026-04-08T00:00:00Z", "9999-12-31T00:00:00Z"]
+
     async def test_paginates_until_short_page(self, monkeypatch):
         """A first page with exactly 100 items triggers a follow-up
         request. The follow-up returning < 100 items terminates

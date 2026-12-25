@@ -207,7 +207,7 @@ class OrganisationService:
             check_region(fields.holiday_country, fields.holiday_subdivision)
         try:
             ZoneInfo(fields.timezone)
-        except ZoneInfoNotFoundError, ValueError:
+        except ZoneInfoNotFoundError, ValueError, OSError:
             raise UnknownTimezone(fields.timezone) from None
         if fields.retention_years is not None:
             floor = retention_floor(fields.holiday_country)

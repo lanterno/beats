@@ -14,7 +14,6 @@ built, and why.
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [hourly-summaries.md](hourly-summaries.md) | The daemon's hourly summaries, which nothing sends and nothing here reads: their endpoints go once no companion in use asks for them |
 | [biometric-sync.md](biometric-sync.md) | Fitbit and Oura connect but nothing ever fetches from them, so the coach's biometrics are always empty |
-| [calendar-ends.md](calendar-ends.md) | Dates in year 1 and 9999 and timezone names of 256 letters: the places left that should refuse or clamp them |
 | [backoffice.md](backoffice.md) | The back office, second version: *Today* for both halves, who stays, nine entries instead of fourteen, and the marketing and sales center in it, where Claude writes the plans and the owner answers with a press |
 | [shop-window.md](shop-window.md) | What a stranger meets on the way in, and what has to work before anybody is invited: the daemon, running your own, the first screen, the home page |
 | [marketing.md](marketing.md) | Marketing and selling LifePete (#280): whom it is for, what we say, how we go about it, where people can find it and how it is counted inside PRIVACY.md's promises. The days, targets and drafts are private |
