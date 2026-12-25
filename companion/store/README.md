@@ -11,7 +11,7 @@ upload them later); `render.sh` remakes the images.
 | Title, short and full description | `android/en-US/title.txt`, `short_description.txt`, `full_description.txt` |
 | Icon, 512×512 | `android/en-US/images/icon.png` — `shared/brand/maskable.svg`; Play rounds the corners |
 | Feature graphic, 1024×500 | `android/en-US/images/featureGraphic.png` — `feature-graphic.html` |
-| Phone screenshots, 1080×1920 | `android/en-US/images/phoneScreenshots/` — the app on sample data |
+| Phone screenshots, 1080×1920 | `android/en-US/images/phoneScreenshots/` — the app on sample data. None of Body, which nothing fills in yet |
 | Privacy policy | https://github.com/lanterno/beats/blob/main/PRIVACY.md |
 | Signed bundle | the **Release Android** workflow (`.github/workflows/release-android.yml`) |
 | Upload key | repo secrets `ANDROID_UPLOAD_KEYSTORE_BASE64` / `_PASSWORD`, set from the maintainer's vault (`vault gh beats`; the keystore is `vault get-file beats android-upload-keystore`) |

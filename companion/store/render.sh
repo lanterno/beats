@@ -47,7 +47,7 @@ if [[ $what == all || $what == screenshots ]]; then
       }'
   }
   for shot in "1-today LIFEPETE_SECTION=today" "2-start LIFEPETE_ROUTE=find" "3-flow LIFEPETE_SECTION=flow" \
-              "4-coach LIFEPETE_SECTION=coach" "5-body LIFEPETE_SECTION=body" "6-focus LIFEPETE_ROUTE=focus"; do
+              "4-coach LIFEPETE_SECTION=coach" "6-focus LIFEPETE_ROUTE=focus"; do
     name=${shot%% *}; env=${shot#* }
     pkill -f "Debug/beats_companion.app/Contents/MacOS" || true
     sleep 1
