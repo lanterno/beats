@@ -33,6 +33,7 @@ from beats.domain.models import (
     LedgerWeek,
     Project,
     ProjectKind,
+    ProjectOrganisation,
     ScheduleType,
 )
 
@@ -215,6 +216,23 @@ class TestTheWeeksGoal:
         sunday_night = _at(_day(-1), 23, 30)
         assert kinds(sunday_night, UTC_TZ) == [NudgeKind.GOAL_SLIPPING]
         assert kinds(sunday_night, BERLIN) == []
+
+    def test_nor_in_the_week_the_person_was_assigned_to_it(self):
+        def kinds(assigned: datetime, connected: datetime | None = None) -> list[NudgeKind]:
+            project = Project(
+                id=str(ObjectId.from_datetime(_at(_day(-300), 9))),
+                name="Acme",
+                organisation=ProjectOrganisation(
+                    id="o1", name="Acme", shared_from=assigned, private_before=connected
+                ),
+            )
+            week = GoalWeek.from_ledger(project, _ledger_week(40, None, 0), None, UTC_TZ)
+            return _kinds(goal_nudges(week, _at(_day(4), 9), UTC_TZ))
+
+        assert kinds(_at(_day(2), 9)) == []
+        assert kinds(_at(_day(-1), 9)) == [NudgeKind.GOAL_SLIPPING]
+        # Their own project before they connected it: it did not begin then.
+        assert kinds(_at(_day(2), 9), connected=_at(_day(2), 0)) == [NudgeKind.GOAL_SLIPPING]
 
 
 # ── Balance ──────────────────────────────────────────────────────────

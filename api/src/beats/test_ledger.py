@@ -8,12 +8,14 @@ worked out by hand below and asserted as such; the row-to-row invariant is
 then checked for every pair, which is what a reader of the ledger does by eye.
 """
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
+from zoneinfo import ZoneInfo
 
 import pytest
+from bson import ObjectId
 
-from beats.domain.ledger import assemble_ledger
+from beats.domain.ledger import assemble_ledger, first_week
 from beats.domain.models import (
     Absence,
     AbsenceType,
@@ -27,6 +29,7 @@ from beats.domain.models import (
     LedgerNoteKind,
     Project,
     ProjectKind,
+    ProjectOrganisation,
     ScheduleType,
 )
 
@@ -570,3 +573,19 @@ class TestLedgerNotes:
         # carry nothing of this week's.
         assert by_monday[SECOND_TERM + timedelta(weeks=1)].notes == []
         assert by_monday[SECOND_TERM - timedelta(weeks=1)].notes == []
+
+
+class TestFirstWeek:
+    def test_an_organisations_project_begins_with_the_members_assignment(self):
+        """The organisation made it months before: those weeks are not the
+        member's to have missed, unless they tracked time in one."""
+        utc = ZoneInfo("UTC")
+        assigned = datetime(2026, 2, 25, 9, tzinfo=UTC)  # a Wednesday
+        project = Project(
+            id=str(ObjectId.from_datetime(datetime(2025, 6, 2, tzinfo=UTC))),
+            name="Theirs",
+            organisation=ProjectOrganisation(id="o1", name="Acme", shared_from=assigned),
+        )
+        assert first_week(project, None, None, TODAY, utc) == VACATION
+        logged = datetime(2026, 2, 18, 9, tzinfo=UTC)
+        assert first_week(project, None, logged, TODAY, utc) == SECOND_TERM

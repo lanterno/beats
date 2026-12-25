@@ -595,7 +595,8 @@ What the shape settles:
   the end appear in `worked` and move nothing.
 - **`first_week` is where the project begins**: the week, in `tz`, of the
   earliest of its creation, its first beat, its earliest dated goal
-  override and its contract's first day. The route still answers N weeks;
+  override and its contract's first day. On a project an organisation has
+  owned all along, the member's assignment stands for the creation. The route still answers N weeks;
   one before `first_week` is no missed goal, since there was no project.
 - **`totals` is null on the week route's rule for today's balance**, so
   the standing and the ledger's foot go blank together.

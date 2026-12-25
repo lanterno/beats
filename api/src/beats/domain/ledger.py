@@ -74,9 +74,9 @@ the last or under an objective or 0-hour term are shown, and charged
 nothing. `balance_moved` is the move.
 
 `first_week` is the Monday of the week the project first had something to
-judge: the earliest of the day it was created, its first beat, its earliest
-dated goal override and its contract's first day. The rows before it are of
-weeks without the project, and a reader leaves them out of an average.
+judge: the earliest of the day it began (`began_on`), its first beat, its
+earliest dated goal override and its contract's first day. The rows before it
+are of weeks without the project, and a reader leaves them out of an average.
 `since` is the contract's first day, or None. `totals` is the balance as of
 today with the three terms that move it, or None when there is no balance
 today — the same rule as the week route's `balance`. `ended_balance` is the
@@ -118,6 +118,17 @@ from beats.domain.utils import created_on, local_date
 _SUNDAY = timedelta(days=6)
 
 
+def began_on(project: Project, tz: ZoneInfo) -> date | None:
+    """The local day the project began for the person reading it: the day it
+    was created, or on one an organisation has owned all along the day they
+    were assigned to it, if later. None for an id that is no ObjectId."""
+    created = created_on(project.id, tz)
+    owner = project.organisation
+    if created is None or owner is None or owner.private_before is not None:
+        return created
+    return max(created, local_date(owner.shared_from, tz))
+
+
 def first_week(
     project: Project,
     contract: Contract | None,
@@ -127,9 +138,9 @@ def first_week(
 ) -> date:
     """The Monday of the project's first week (`first_week` above), in `tz`."""
     days = [today]
-    created = created_on(project.id, tz)
-    if created is not None:
-        days.append(created)
+    began = began_on(project, tz)
+    if began is not None:
+        days.append(began)
     if first_beat is not None:
         days.append(local_date(first_beat, tz))
     for override in project.goal_overrides:

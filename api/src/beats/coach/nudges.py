@@ -28,7 +28,8 @@ everywhere else. The figures are the project page's:
 - the pace is what the week asked of the days before today: under a contract
   what it expects of each of them, so a contract that began mid-week, a
   holiday or a day off asks nothing for those days; elsewhere a seventh of
-  the goal a day, and nothing in the week the project was made;
+  the goal a day, and nothing in the week the project was made or the person
+  was assigned to it;
 - a day job's projection is `_by_sunday`, the twin of the SPA's
   `projection()`, under the contract section's rules: not in the contract's
   first week (`_is_first_week`), not once it has ended.
@@ -50,6 +51,7 @@ from zoneinfo import ZoneInfo
 from beats.coach.contract_section import _by_sunday, _is_first_week, _one_decimal
 from beats.coach.repos import NudgeRepos, fmt_hours, fmt_minutes
 from beats.domain.contracts import round_hours
+from beats.domain.ledger import began_on
 from beats.domain.models import (
     Contract,
     ContractWeek,
@@ -58,7 +60,7 @@ from beats.domain.models import (
     Project,
     ProjectKind,
 )
-from beats.domain.utils import created_on, normalize_tz
+from beats.domain.utils import normalize_tz
 
 logger = logging.getLogger(__name__)
 
@@ -158,8 +160,8 @@ class GoalWeek:
                 due = [day.expected for day in contract_week.days]
         else:
             goal, goal_type = week.effective_goal, week.effective_goal_type
-            created = created_on(project.id, tz)
-            if goal is not None and (created is None or created < week.week_of):
+            began = began_on(project, tz)
+            if goal is not None and (began is None or began < week.week_of):
                 due = [goal / 7] * 7
         return cls(
             project_id=project.id or "",
