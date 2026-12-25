@@ -23,6 +23,7 @@ mistake to fix, not a section to maintain.
 | [organisations.md](organisations.md) | One account, one timeline, many employers: the four rules, the decisions, the data model, employment and scale |
 | [pete.md](pete.md) | Pete, the AI assistant and mascot: the name, the voice, the drawings and their moods, and the nudges he raises on each device |
 | [mcp.md](mcp.md) | The MCP server: Pete's tools for assistants outside LifePete (claude.ai, Claude Desktop, Claude Code), how each is connected, by signing in or with a token, the wall around it, what it reads, billing included, and what it may change when the person says so: the timer, the notes it leaves for the next assistant, and the past sessions, days off and plans the person approves in the app |
+| [public-api.md](public-api.md) | The API a person's own scripts read with a key: what the key opens, the routes, and how it is held that none of them goes without a year's notice |
 | [pricing.md](pricing.md) | What an organisation pays, and the market it was priced against |
 | [status-page.md](status-page.md) | Telling customers what is happening: a public page and a banner off one file, which still work when the API is down, written from the back office |
 | [browser-extension.md](browser-extension.md) | The timer for Chrome and Firefox that needs no account: what stays in the browser, what connecting one changes, how the time from before is brought in, and what it asks the browser for |

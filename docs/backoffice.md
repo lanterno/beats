@@ -25,7 +25,7 @@ The operator's job never requires reading what someone tracked.
 | Account id, email, created, the day last seen, state | Sessions, their times, their notes |
 | Counts: projects, sessions, devices, organisations | Project names, tags, absence notes |
 | Which integrations are connected | Any integration's token or fetched content |
-| Assistants that get in, by a token or by signing in: when each was made, last used and expires | Which of the two it is, what it is called, the site it comes from, its hashes, what it may do, or what it changed, asked to change or wrote down |
+| Assistants that get in, by a token or by signing in, and API keys: when each was made, last used and expires | Which of the three it is, what it is called, the site it comes from, its hashes, what it may do, or what it changed, asked to change or wrote down |
 | Webhook destinations, by domain | A webhook's full URL, or what was sent to it |
 | Coach spend, tokens, model | Any coach conversation or memory |
 | Organisation name, settings, members, roles | Clients, rates, amounts, report contents |
@@ -147,7 +147,7 @@ either is the signal it was put in the wrong place.
 | Command | Runs | Confirmation | Delegates to |
 |---|---|---|---|
 | `account.suspend` / `unsuspend` | inline | as for `account.erase` / — | `AccountService` (docs/account-controls.md) |
-| `account.sign_out_everywhere` | inline | — | the same: `sessions_valid_after`, and `assistants_valid_after`, which ends every assistant's access, by a token or by signing in, with no option to keep them; the preview counts them, and nothing writes `mcp_tokens` or `oauth_tokens` |
+| `account.sign_out_everywhere` | inline | — | the same: `sessions_valid_after`, and `assistants_valid_after`, which ends every assistant's access, by a token or by signing in, and every API key, with no option to keep them; the preview counts them, and nothing writes `mcp_tokens` or `oauth_tokens` |
 | `account.set_limits` / `clear_limits` | inline | — | the same: `account_limits`, the whole document at once |
 | `device.revoke` | inline | — | the device repository |
 | `control.set` / `control.clear` | inline | — | `MongoPlatformControlsStore` (§ Controls) |

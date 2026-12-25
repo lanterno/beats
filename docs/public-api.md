@@ -1,0 +1,112 @@
+# The public API
+
+A person's own scripts read their figures with a key they make in Settings: a
+spreadsheet that fetches the week, a display on the wall, a report of their
+own. `/api/v1` is for them and for nothing else, and what is in it stays in it.
+Built 2026-12-25. The page for whoever writes a script is
+`site/docs/api.md`, on lifepete.com at `/docs/api.html`; what may come later is
+in [roadmaps/rest-api.md](../roadmaps/rest-api.md).
+
+The web app's own API is not this. It changes with the app at any release, takes
+a browser's session, and is promised to nobody.
+
+## Decided by the owner, 2026-12-25
+
+1. **People may make keys of their own**, for their own scripts.
+2. **Reading only, at first.**
+3. **A year's notice before a route is removed.**
+
+## Decided while building it, 2026-12-25
+
+4. **Routes of its own, not the app's under another door.** The app's answers
+   follow the app's pages, and 41 of its routes did not even say what they
+   answer with. The public ones have models of their own
+   (`api/public_models.py`), so a change to a page or to a tool for assistants
+   cannot reach a script by accident.
+5. **The figures are the ones already worked out.** Each route asks the reader
+   an assistant's tool asks (`coach/reads/`), or the service behind the page,
+   and none does arithmetic. What it leaves behind are the tools' sentences:
+   `contract` in place of "work contract, after holidays and days off", a day
+   off by its `kind`.
+6. **A key is a row among the assistants' tokens** (`mcp_tokens`, with `kind`
+   `key`), not a collection beside them. What had to hold for a token has to hold
+   for a key too: the end of its lifetime, 90 days unused, erasure, a merged
+   project, a sign-out everywhere, the projects it is limited to. So each holds
+   without being written twice. The price is that whoever lists or counts
+   assistants has to leave keys out, which `live_tokens` does by asking for the
+   kind.
+7. **It opens one door, and nothing else opens that one.** Its prefix is `lpk_`.
+   A key is refused everywhere but under `/api/v1/` (403
+   `API_KEY_PATH_FORBIDDEN`), and there a session, a device and an assistant's
+   token are refused (403 `API_KEY_REQUIRED`, `MCP_PATH_FORBIDDEN`): what reads
+   there is then on the list a person revokes it from. A release from before keys
+   doesn't know the prefix, takes a key for a broken session and refuses it.
+8. **The timezone is kept with the key**, as the browser had it when the key was
+   made, and `?tz=` names another. A script that forgets it would otherwise read
+   somebody's Monday in UTC.
+9. **A day off is a day off.** `days-off` and the timesheet never say whether it
+   was sickness, as no assistant is told: a script's output ends up on walls and in
+   shared sheets. A company holiday's name is given, since the person or their
+   employer typed it for them to read.
+10. **No answer hides that a part is missing.** In a week, a project that could not
+    be read is in `unreadable`, not silently absent; one without hours or a goal is
+    there with 0, since a script that finds no row can't tell why. A name is given as
+    it was written, where a tool cuts and tidies it for a model.
+11. **No page of another site can use a key.** There is no CORS entry for one, on
+    purpose: a key in a web page is a key given away.
+12. **The brief is not in it.** It stays with the person ([mcp.md](mcp.md),
+    decision 110), as do the score, focus, notes of assistants and everything of
+    an organisation's record.
+
+## The key
+
+Made, listed and revoked under `/api/account/api-keys`, as an assistant's token is
+([mcp.md](mcp.md), *The token*): a name, every project or some, 30, 90 or 365 days; a
+sign-in from the last ten minutes; ten at most, counted apart from the assistants (409
+`API_KEY_LIMIT`); shown once and stored as its SHA-256. The person is told by mail
+(`api_key_made`) and by the web app's notice of a new way in
+([account-controls.md](account-controls.md)). *Keep my assistants and API keys*, at a
+sign-out everywhere, is one choice for both, since `assistants_valid_after` is one cut.
+
+The back office counts keys among the assistants and can't tell which is which, as it
+can't tell a token from an assistant that signed in.
+
+## The routes
+
+All in `api/routers/public_api.py`, all `GET`: `projects`, `sessions`, `timer`, `week`,
+`plan`, `billing`, `billing/budgets`, and of one project `weeks`, `vacation`, `days-off`
+and `timesheet.csv`. Every answer but the CSV begins with `timezone`, `today` and
+`covers`.
+
+- **A key for some projects** gets the readers of `coach/reach.py`, as a limited
+  assistant does. `test_api_public.py` plants everything beside its projects and asks
+  every route the router has, so one added later is held to it too. A project outside
+  is the same 404 as one that doesn't exist.
+- **Limits**: 60 calls a minute for each key and 180 for the account, over all the
+  routes together. The context is built inside the route and not as a dependency, so a
+  call over the limit reads nothing.
+- **Never cached**: `Cache-Control: private, no-store`.
+
+## What is promised
+
+`site/docs/api.json` is the OpenAPI document lifepete.com serves, the source of the
+page's reference, and the promise itself. `api/scripts/dump_public_api.py` writes it from
+the code and first holds the new one against the old. A route, a parameter or a field
+that is gone, a type or a default that changed, a parameter that became required, a value
+or a range that was taken away, a column of the CSV that moved: each is refused, with
+what a script would miss. Adding is always
+allowed, and the page tells scripts to expect it.
+
+After a change:
+
+```sh
+(cd api && BEATS_ENV_FILE=.env.test uv run python scripts/dump_public_api.py ../site/docs/api.json)
+uv run scripts/gen_docs.py
+```
+
+Pre-push and the API's workflow run the first and fail on a stale copy. What the check
+cannot see is a field that keeps its name and type and comes to mean something else. That
+is a break too, and only a review finds it.
+
+To take something away: say it on the page with its last day, a year ahead, and mark the
+route, parameter or field `deprecated`, which the check lets by. On that day, `--notice-given` writes the document without it.

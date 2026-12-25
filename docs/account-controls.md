@@ -13,8 +13,8 @@ the break-glass path beside them.
 Each act means one thing, and they deliberately do not overlap:
 
 - **a logout ends one sign-in** — the browser's own, on every instance;
-- **sign-out everywhere ends every sign-in** and disconnects every assistant,
-  unless the person keeps their assistants — devices stay paired;
+- **sign-out everywhere ends every sign-in**, disconnects every assistant and
+  revokes every API key, unless the person keeps those — devices stay paired;
 - **revoking ends one device** (`DeviceRegistration.revoked`, which predates
   this work);
 - **suspension ends both.**
@@ -95,12 +95,13 @@ and both **end every assistant's access** ([mcp.md](mcp.md)), by a pasted
 token or by having signed in: a sign-out everywhere answers a lost device or a
 borrowed session, and an assistant connected from one would be among them.
 What an assistant had asked the person to approve goes with its access. Only
-the person may keep them, by ticking *Keep my assistants connected*
+the person may keep them, by ticking *Keep my assistants and API keys*
 (`keep_assistants`), which starts unticked; the operator's command, the answer
 to a taken-over account, never keeps them. Paired devices stay paired either
 way.
 
-Assistants have a cut of their own, `assistants_valid_after`: a token made, or
+Assistants, and with them the keys for a person's own scripts
+([public-api.md](public-api.md)), have a cut of their own, `assistants_valid_after`: a token made, or
 a sign-in approved, at or before it is refused, and deleted when it is next
 presented or listed. An assistant that signed in is refused a new pair of
 tokens too, and so is one whose code the person had approved and it had not
@@ -120,10 +121,10 @@ that took it.
 
 ## Fresh sign-in
 
-Eight routes hand out a credential that outlives the session asking for it,
+Nine routes hand out a credential that outlives the session asking for it,
 and each takes a **sign-in from the last ten minutes**, not only a live
-session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token,
-letting an assistant in that signs in (`/api/oauth/authorization/approve`),
+session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token
+or, since 2026-12-25, an API key ([public-api.md](public-api.md)), letting an assistant in that signs in (`/api/oauth/authorization/approve`),
 adding a passkey (`/credentials/start`), linking a single sign-on identity
 (`/sso/{provider}/link`) and, since 2026-12-16, making the code that pairs a
 device (`/api/device/pair/code`), linking the identity somebody first came with
@@ -292,6 +293,7 @@ Where the deployment sends mail, every proved address is told
 - a way in is removed, is to be removed in seven days, or was to be and is kept;
 - an assistant is connected: as its token is made, or, for one that signs in, once it
   has its first and not as it is approved;
+- an API key is made;
 - a device is paired;
 - the authenticator app is turned on or off, is to go off in seven days, or was to and
   stays on; or five wrong codes were typed that day, told apart by whether whoever typed
@@ -816,11 +818,11 @@ table goes by.
 
 ## The notice of a new way in
 
-The web app says when an assistant was connected, a passkey added, a sign-in
+The web app says when an assistant was connected, an API key made, a passkey added, a sign-in
 linked, an address confirmed or let sign in, or an authenticator app turned on, until the person answers
 that it was them or takes it away (2026-12-15, addresses and the app since 2026-12-16). Mail tells them too, but only where
 it is sent and an address was proved before (*What is mailed*, above), so this is
-where everybody else hears of it. It is one notice for all five
+where everybody else hears of it. It is one notice for all six
 (`ui/client/widgets/new-access`), on every signed-in page but the two where the
 person is answering an assistant. The assistants' part was decided first, in
 [mcp.md](mcp.md), 105 to 108, and the others follow it:

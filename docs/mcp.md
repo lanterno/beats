@@ -50,7 +50,7 @@ Decided by the owner for version 2, 2026-12-15:
 
 9. **Sign out everywhere includes assistants.** It ends every session and
    revokes every token, unless the person ticks *Keep my assistants
-   connected* as they sign out. The operator's sign-out, the answer to a
+   and API keys* as they sign out. The operator's sign-out, the answer to a
    taken-over account, has no such choice.
 
 Decided while hardening the token, 2026-12-15:
@@ -507,9 +507,10 @@ projects, lifetime, count and end holds for an assistant that signed in too
   it reads anything, and tells a person or a secret scanner what a pasted string
   is; the checksum (the CRC32 of the random part in base62, GitHub's format)
   lets a scanner drop a lookalike without asking the API. A scanner finds
-  candidates with `lp[macr]_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])`
+  candidates with `lp[ackmr]_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])`
   and keeps those whose checksum matches (`is_well_formed`); `lpa_`, `lpc_` and
-  `lpr_` are what an assistant that signed in holds. A token made before the
+  `lpr_` are what an assistant that signed in holds, and `lpk_` is a key for the
+  person's own scripts ([public-api.md](public-api.md)). A token made before the
   checksum (2026-12-15) does not match the pattern and still works: the
   middleware finds every token by its hash, never its shape.
 - **Stored as its SHA-256 only**, in `mcp_tokens`, with its name, when it was
@@ -562,7 +563,7 @@ projects, lifetime, count and end holds for an assistant that signed in too
   is refused: one indexed read per call, which an assistant's handful of calls
   a question can afford.
 - **Signing out everywhere ends every one.** The person does it in
-  Settings → Security, where *Keep my assistants connected*, unticked by
+  Settings → Security, where *Keep my assistants and API keys*, unticked by
   default, leaves them working; the operator's `account.sign_out_everywhere`
   never keeps them. It is a cut on the account
   (`User.assistants_valid_after`), written with the sessions' in one write: a
