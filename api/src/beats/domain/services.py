@@ -895,16 +895,17 @@ class ProjectService:
         return max(b.end or b.start for b in beats)
 
     @staticmethod
-    def _this_week_from_beats(beats: list[Beat], project: Project) -> dict:
+    def _this_week_from_beats(beats: list[Beat], project: Project, tz: ZoneInfo) -> dict:
         """The index's `this_week` slots for one project: the minutes of its
-        completed beats that started in the current week, by the server's
-        date, and the goal `Project.effective_goal` resolves for that Monday
+        completed beats that started in the current week, by the local date
+        in `tz`, and the goal `Project.effective_goal` resolves for that Monday
         — with whether an override is what resolved it."""
-        today = date.today()
+        today = datetime.now(tz).date()
         monday = today - timedelta(days=today.weekday())
         sunday = monday + timedelta(days=6)
+        completed = (b for b in beats if b.end is not None)
         worked = sum(
-            (b.duration for b in beats if b.end is not None and monday <= b.start.date() <= sunday),
+            (b.duration for b in completed if monday <= local_date(b.start, tz) <= sunday),
             timedelta(),
         )
         goal, goal_type = project.effective_goal(monday)

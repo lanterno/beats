@@ -776,7 +776,7 @@ region check, and every project write reconciles the adjustments
 - **`this_week` on the index** is the week route's current week, null on
   anything but a day job with a contract. `contract_worked` sits beside
   `weekly_minutes` because they differ: `weekly_minutes` is the personal
-  goal's, completed beats only, by UTC date.
+  goal's, completed beats only, where the contract counts a running timer.
 - **Holidays are cached per region and year**: the balance rebuilds
   every year since the contract started on each request, and some
   regions cost ~10 ms a year. The cache keeps the 4,096 most recently

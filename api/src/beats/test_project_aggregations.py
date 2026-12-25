@@ -4,7 +4,7 @@ Split out of `test_domain.py` at the size ceiling (CLAUDE.md § Conventions);
 the shared fakes and factories are `domain_fakes.py`'s.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from beats.domain.models import (
@@ -217,17 +217,37 @@ class TestProjectServiceBeatsBatchHelpers:
         week' on the projects index."""
         from beats.domain.services import ProjectService
 
-        today = date.today()
+        utc = ZoneInfo("UTC")
+        today = datetime.now(utc).date()
         monday = today - timedelta(days=today.weekday())
         beats = [
             self._completed("b1", "p1", monday, minutes=90),
             self._running("b2", "p1", today, hour=23),
         ]
         project = _project("p1", "Alpha", weekly_goal=5.0)
-        result = ProjectService._this_week_from_beats(beats, project)
+        result = ProjectService._this_week_from_beats(beats, project, utc)
         assert result == {
             "weekly_minutes": 90.0,
             "effective_goal": 5.0,
             "effective_goal_type": "target",
             "effective_goal_overridden": False,
         }
+
+    def test_this_week_from_beats_is_the_week_in_the_request_timezone(self):
+        """Sunday 18:00 in Los Angeles is Monday in UTC, and last week's all
+        the same: the row then says what the project page does."""
+        from beats.domain.services import ProjectService
+
+        la = ZoneInfo("America/Los_Angeles")
+        today = datetime.now(la).date()
+        monday = today - timedelta(days=today.weekday())
+        evenings = [
+            datetime.combine(day, time(18), tzinfo=la).astimezone(UTC)
+            for day in (monday - timedelta(days=1), monday + timedelta(days=6))
+        ]
+        beats = [
+            Beat(id=f"b{i}", project_id="p1", start=start, end=start + timedelta(hours=hours))
+            for i, (start, hours) in enumerate(zip(evenings, (4, 1), strict=True))
+        ]
+        week = ProjectService._this_week_from_beats(beats, _project("p1", "Alpha"), la)
+        assert week["weekly_minutes"] == 60

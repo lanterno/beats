@@ -277,8 +277,8 @@ class ProjectsListItemResponse(ProjectResponse):
     #
     # `contract_worked` is carried even though `weekly_minutes` sits beside
     # it, because the two are not the same figure: `weekly_minutes` is the
-    # personal goal's — completed beats only, bucketed by UTC date — while the
-    # contract counts a running timer and buckets by local start day in `tz`.
+    # personal goal's — completed beats only — while the contract counts a
+    # running timer too. Both bucket by local start day in `tz`.
     # A card showing expected · worked · remaining must read all three here.
     contract_expected: float | None = None
     contract_worked: float | None = None

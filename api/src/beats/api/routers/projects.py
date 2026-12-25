@@ -122,7 +122,7 @@ async def list_projects(
             totals = service._monthly_totals_from_beats(beats, tz)
             item["total_minutes"] = totals.get("total_minutes", 0)
         if want_week:
-            item.update(service._this_week_from_beats(beats, p))
+            item.update(service._this_week_from_beats(beats, p, tz))
             contract_week = contract_weeks.get(p.id)
             if contract_week is not None:
                 item["contract_expected"] = contract_week.expected
