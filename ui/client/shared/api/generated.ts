@@ -11200,6 +11200,8 @@ export interface operations {
                 project_id?: string | null;
                 /** @description Only the beats that started on this day in `tz`. */
                 date_filter?: string | null;
+                /** @description Only the beats that started in the week of this Monday, in `tz`, in place of `date_filter`. */
+                week_of?: string | null;
                 /** @description IANA timezone name (e.g. America/New_York). Defaults to UTC. */
                 tz?: string | null;
             };

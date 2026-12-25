@@ -13507,6 +13507,25 @@
             }
           },
           {
+            "description": "Only the beats that started in the week of this Monday, in `tz`, in place of `date_filter`.",
+            "in": "query",
+            "name": "week_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the beats that started in the week of this Monday, in `tz`, in place of `date_filter`.",
+              "title": "Week Of"
+            }
+          },
+          {
             "description": "IANA timezone name (e.g. America/New_York). Defaults to UTC.",
             "in": "query",
             "name": "tz",
