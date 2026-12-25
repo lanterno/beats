@@ -46,6 +46,8 @@ The mails come from pete@mail.lifepete.com, and an answer reaches me. They are p
 
 LifePete keeps the address a code went to and a keyed hash of the code for ten minutes; while you are signing up, with the name you typed, or deciding what to do with an address no account has, for up to half an hour. For 48 hours it counts how many codes went to a mailbox and were asked for from a network, how many an account and a sign-in asked for to confirm that it's you, and how many notices an account or an address was sent, each under a keyed hash that is new every day. An address you take off your account is kept for 30 days with its dates, and so is a main address you never confirmed once another takes its place, so that I can find your account if somebody else did that. A confirmed address that is no longer the main one stays on your account until you remove it.
 
+If you write to me, your mail and my answer are kept in my own mailbox, which Proton, a Swiss company, runs for me: your address, what you wrote and when. I use them to answer you and to do what you asked, and for nothing else. You get no news from it, and I give your address to nobody. I keep them for as long as I may need them for that, and delete them when you ask. An address at lifepete.com, once there is one to write to, is passed on to that mailbox by Cloudflare, which then handles the mail on its way.
+
 A LifePete you host yourself sends mail only if its host sets a mail server, and through that one.
 
 ## Suspension, and the day last seen
