@@ -24,11 +24,10 @@ from typing import Protocol
 import httpx
 
 from beats.domain.exceptions import DomainException
-from beats.operator.health import METADATA, TIMEOUT_SECONDS
+from beats.operator.bucket import Bucket, BucketUnreachable
 
 logger = logging.getLogger(__name__)
 
-STORAGE = "https://storage.googleapis.com"
 OBJECT = "freeze"
 
 
@@ -95,64 +94,30 @@ def parse(text: str) -> Freeze | None:
 
 
 class GcsDeployFreeze:
-    """The flag in Cloud Storage, over the JSON API with a metadata-server
-    token: no client library, the image being the API's too. A call that
-    fails raises `FreezeUnreachable`, never the transport's own error."""
+    """The flag in Cloud Storage. A call that fails raises
+    `FreezeUnreachable`, never the transport's own error."""
 
     def __init__(self, bucket: str, *, transport: httpx.AsyncBaseTransport | None = None):
-        self._bucket = bucket
-        self._transport = transport
-
-    async def _token(self, client: httpx.AsyncClient) -> dict[str, str]:
-        resp = await client.get(
-            f"{METADATA}/instance/service-accounts/default/token",
-            headers={"Metadata-Flavor": "Google"},
-        )
-        resp.raise_for_status()
-        return {"Authorization": f"Bearer {resp.json()['access_token']}"}
-
-    def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=self._transport)
+        self._bucket = Bucket(bucket, transport=transport)
 
     async def get(self) -> Freeze | None:
         try:
-            async with self._client() as client:
-                resp = await client.get(
-                    f"{STORAGE}/storage/v1/b/{self._bucket}/o/{OBJECT}",
-                    params={"alt": "media"},
-                    headers=await self._token(client),
-                )
-                if resp.status_code == 404:
-                    return None
-                resp.raise_for_status()
-                return parse(resp.text)
-        except (httpx.HTTPError, KeyError, ValueError) as e:
-            logger.warning("deploy freeze unreachable on read: %r", e)
+            found = await self._bucket.read(OBJECT)
+        except BucketUnreachable as e:
+            logger.warning("deploy freeze unreachable on read: %s", e)
             raise FreezeUnreachable() from e
+        return parse(found[0]) if found else None
 
     async def set(self, freeze: Freeze) -> None:
         try:
-            async with self._client() as client:
-                resp = await client.post(
-                    f"{STORAGE}/upload/storage/v1/b/{self._bucket}/o",
-                    params={"uploadType": "media", "name": OBJECT},
-                    content=render(freeze).encode(),
-                    headers={**await self._token(client), "Content-Type": "text/plain"},
-                )
-                resp.raise_for_status()
-        except (httpx.HTTPError, KeyError, ValueError) as e:
-            logger.warning("deploy freeze unreachable on write: %r", e)
+            await self._bucket.write(OBJECT, render(freeze), content_type="text/plain")
+        except BucketUnreachable as e:
+            logger.warning("deploy freeze unreachable on write: %s", e)
             raise FreezeUnreachable() from e
 
     async def clear(self) -> None:
         try:
-            async with self._client() as client:
-                resp = await client.delete(
-                    f"{STORAGE}/storage/v1/b/{self._bucket}/o/{OBJECT}",
-                    headers=await self._token(client),
-                )
-                if resp.status_code != 404:
-                    resp.raise_for_status()
-        except (httpx.HTTPError, KeyError, ValueError) as e:
-            logger.warning("deploy freeze unreachable on clear: %r", e)
+            await self._bucket.delete(OBJECT)
+        except BucketUnreachable as e:
+            logger.warning("deploy freeze unreachable on clear: %s", e)
             raise FreezeUnreachable() from e
