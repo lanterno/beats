@@ -88,7 +88,7 @@ These need the account holder; the rest is done.
    screenshots in their numbered order), and answer the AI asset declaration
    *Don't label assets* (they are renders of the app and hand-drawn SVG).
    *Store settings*: category Productivity; contact email
-   ahmed.elghareeb@proton.me; website https://lifepete.com.
+   hello@lifepete.com; website https://lifepete.com.
 6. **Closed testing.** Create a closed track, add testers by email or a Google
    Group, share the opt-in link, and promote the internal build to it. The
    track is *alpha*, its testers the *my testers* email list. The opt-in link

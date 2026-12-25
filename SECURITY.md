@@ -4,7 +4,7 @@
 
 Report it privately through
 [GitHub's advisory form](https://github.com/lanterno/beats/security/advisories/new), or
-by email to ahmed.elghareeb@proton.me. Please don't open a public issue or Discussion.
+by email to hello@lifepete.com. Please don't open a public issue or Discussion.
 
 Include what an attacker could do, and the steps or a proof of concept that shows it.
 You'll get a reply once it has been read, the fix is made in a private fork, and you're

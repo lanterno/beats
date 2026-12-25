@@ -66,13 +66,6 @@ only names the same places as the visitor counts.
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* each page opens in a browser that
   has been there before, and a self-hosted build holds none of them.
 
-### The owner's
-
-- [ ] Cloudflare: hello@lifepete.com forwarded,
-  after a sentence each in PRIVACY.md and [legal/dpa.md](legal/dpa.md). Then `contact_email` in
-  `shared/brand.json` and `scripts/gen_brand.py`.
-- [ ] Back office: a new status line. The public page still shows the first test post.
-
 ### Later, each on its own sign
 
 | What | The sign |
