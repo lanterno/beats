@@ -9,6 +9,8 @@ import builtins
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from bson import ObjectId
+
 from beats.coach.nudges import (
     GoalWeek,
     NudgeKind,
@@ -56,6 +58,7 @@ def _week(goal: float | None, worked: float, goal_type: GoalType = GoalType.TARG
         goal=goal,
         goal_type=goal_type,
         worked=worked,
+        due=None if goal is None else [goal / 7] * 7,
     )
 
 
@@ -108,7 +111,7 @@ class TestGoalSlipping:
     def test_across_a_dst_change(self):
         # Berlin falls back on Sunday 2026-10-25. Wednesday the 28th starts at
         # 23:00 UTC on the 27th in CET; an hour earlier it is still Tuesday.
-        week = GoalWeek("p1", "Acme", date(2026, 10, 26), 40, GoalType.TARGET, 0)
+        week = GoalWeek("p1", "Acme", date(2026, 10, 26), 40, GoalType.TARGET, 0, [40 / 7] * 7)
         assert goal_nudges(week, datetime(2026, 10, 27, 22, 59, tzinfo=UTC), BERLIN) == []
         on_wednesday = goal_nudges(week, datetime(2026, 10, 27, 23, 0, tzinfo=UTC), BERLIN)
         assert [n.key for n in on_wednesday] == ["goal_slipping:p1:2026-W44"]
@@ -172,21 +175,46 @@ class TestTheWeeksGoal:
 
     def test_the_contracts_expectation_where_it_governs(self):
         # 40 h nominal, 32 h after a holiday: 32 h worked is the week met.
-        week = GoalWeek.from_ledger(self.project, _ledger_week(40, 32, 32))
+        week = GoalWeek.from_ledger(self.project, _ledger_week(40, 32, 32), None, UTC_TZ)
         assert (week.goal, week.goal_type) == (32, GoalType.TARGET)
         assert _kinds(goal_nudges(week, _at(_day(4), 9), UTC_TZ)) == [NudgeKind.GOAL_MET]
 
     def test_a_vacation_week_owes_nothing_and_nags_about_nothing(self):
-        week = GoalWeek.from_ledger(self.project, _ledger_week(40, 0, 0))
+        week = GoalWeek.from_ledger(self.project, _ledger_week(40, 0, 0), None, UTC_TZ)
         assert goal_nudges(week, _at(_day(4), 9), UTC_TZ) == []
 
     def test_an_objective_term_without_a_personal_goal_has_none(self):
-        week = GoalWeek.from_ledger(self.project, _ledger_week(None, None, 0))
+        week = GoalWeek.from_ledger(self.project, _ledger_week(None, None, 0), None, UTC_TZ)
         assert goal_nudges(week, _at(_day(4), 9), UTC_TZ) == []
 
     def test_the_resolved_goal_elsewhere_with_its_type(self):
-        week = GoalWeek.from_ledger(self.project, _ledger_week(5, None, 6, GoalType.CAP))
+        ledger_week = _ledger_week(5, None, 6, GoalType.CAP)
+        week = GoalWeek.from_ledger(self.project, ledger_week, None, UTC_TZ)
         assert (week.goal, week.goal_type) == (5, GoalType.CAP)
+
+    def test_a_contract_is_behind_only_on_days_that_asked_for_hours(self):
+        # The contract began on Thursday: nothing was due before it, and on
+        # Friday Thursday's 8 h are.
+        contract_week = _contract_week(0, 16)
+        for day in contract_week.days[:3]:
+            day.expected = 0.0
+        week = GoalWeek.from_ledger(self.project, _ledger_week(40, 16, 0), contract_week, UTC_TZ)
+        assert goal_nudges(week, _at(THURSDAY, 9), UTC_TZ) == []
+        [nudge] = goal_nudges(week, _at(_day(4), 9), UTC_TZ)
+        assert nudge.kind is NudgeKind.GOAL_SLIPPING
+        assert "near 8h by now" in nudge.body
+
+    def test_a_personal_goal_does_not_slip_in_the_week_the_project_was_made(self):
+        def kinds(created: datetime, tz: ZoneInfo) -> list[NudgeKind]:
+            project = Project(id=str(ObjectId.from_datetime(created)), name="Acme")
+            week = GoalWeek.from_ledger(project, _ledger_week(40, None, 0), None, tz)
+            return _kinds(goal_nudges(week, _at(_day(4), 9), tz))
+
+        assert kinds(_at(_day(4), 8), UTC_TZ) == []
+        # 23:30 UTC on the Sunday before is Monday in Berlin.
+        sunday_night = _at(_day(-1), 23, 30)
+        assert kinds(sunday_night, UTC_TZ) == [NudgeKind.GOAL_SLIPPING]
+        assert kinds(sunday_night, BERLIN) == []
 
 
 # ── Balance ──────────────────────────────────────────────────────────

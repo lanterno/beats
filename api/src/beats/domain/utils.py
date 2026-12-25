@@ -12,6 +12,7 @@ import unicodedata
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from bson import ObjectId
 from pydantic import BaseModel, model_validator
 
 UTC_TZ = ZoneInfo("UTC")
@@ -50,6 +51,14 @@ def local_date(dt: datetime, tz: ZoneInfo) -> date:
         The local calendar date in ``tz``.
     """
     return local_dt(dt, tz).date()
+
+
+def created_on(document_id: str | None, tz: ZoneInfo) -> date | None:
+    """The local day in ``tz`` a stored document was made on, which its
+    ObjectId carries. None for an id that is no ObjectId."""
+    if not ObjectId.is_valid(document_id):
+        return None
+    return local_date(ObjectId(document_id).generation_time, tz)
 
 
 def normalize_tz(dt: datetime) -> datetime:

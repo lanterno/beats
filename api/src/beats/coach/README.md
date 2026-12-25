@@ -66,12 +66,12 @@ coach/
 `GET /api/coach/nudges?tz=` answers what Pete would tell the person right now, as a list of `{key, kind, mood, title, body, project_id}`. The devices poll it and raise each nudge once per `key`, which carries the kind, the subject's id and the period (`goal_slipping:<project>:2026-W50`, `late_timer:2026-12-10`), so it is new exactly when the nudge is. A paired device's token reaches it (`DEVICE_ALLOWED_PREFIXES`).
 
 - **Rules, never a model.** `nudges.py` decides every nudge from figures the API already has, and the words are templates in Pete's voice: first person, the real figures, no emoji. It spends no coach budget and works without `ANTHROPIC_API_KEY`.
-- **The project page's figures.** A week's goal is what the page sets the week's hours against (`weekGoalView` in the SPA): on a day job the contract governs, its expectation after holidays and days off (the ledger's `contract_expected`), else the goal resolved for the Monday. Only a target is a goal; a cap says nothing here. The hours are the ledger's `worked`, a running timer included. A day job's projection is `_by_sunday`, under the contract section's rules: nothing in the contract's first week, nothing once it has ended.
+- **The project page's figures.** A week's goal is what the page sets the week's hours against (`weekGoalView` in the SPA): on a day job the contract governs, its expectation after holidays and days off (the ledger's `contract_expected`), else the goal resolved for the Monday. Only a target is a goal; a cap says nothing here. The hours are the ledger's `worked`, a running timer included. The pace is, under a contract, the sum of what it expects of each day before today, so nothing is due for the days before it began, a holiday or a day off; elsewhere it is a seventh of the goal a day, and there is no slipping nudge in the week the project was made. A day job's projection is `_by_sunday`, under the contract section's rules: nothing in the contract's first week, nothing once it has ended.
 - **The kinds**, each once per subject and period:
 
   | Kind | Mood | When |
   |------|------|------|
-  | `goal_slipping` | worried | Wednesday to Saturday, the week's hours behind the pace (goal × whole days before today ÷ 7) by more than max(1 h, 15% of the goal) |
+  | `goal_slipping` | worried | Wednesday to Saturday, the week's hours behind the pace (what the week asked of the days before today) by more than max(1 h, 15% of the goal) |
   | `goal_met` | joy | the week's hours reach its goal, any day |
   | `balance_high` | worried | stopping now would still close the week more than 10 h over |
   | `balance_owed` | worried | meeting the rest of the week would still close it more than 10 h owed |

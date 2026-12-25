@@ -25,6 +25,10 @@ everywhere else. The figures are the project page's:
   is a ceiling, and says nothing here;
 - the hours are the ledger's `worked`: every beat by the local day it
   started on, a running timer up to now;
+- the pace is what the week asked of the days before today: under a contract
+  what it expects of each of them, so a contract that began mid-week, a
+  holiday or a day off asks nothing for those days; elsewhere a seventh of
+  the goal a day, and nothing in the week the project was made;
 - a day job's projection is `_by_sunday`, the twin of the SPA's
   `projection()`, under the contract section's rules: not in the contract's
   first week (`_is_first_week`), not once it has ended.
@@ -37,6 +41,7 @@ person's own devices.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
@@ -53,7 +58,7 @@ from beats.domain.models import (
     Project,
     ProjectKind,
 )
-from beats.domain.utils import normalize_tz
+from beats.domain.utils import created_on, normalize_tz
 
 logger = logging.getLogger(__name__)
 
@@ -134,15 +139,28 @@ class GoalWeek:
     goal: float | None
     goal_type: GoalType
     worked: float
+    due: Sequence[float] | None
+    """Hours asked of each day, Monday to Sunday. None when there is no pace
+    to be behind."""
 
     @classmethod
-    def from_ledger(cls, project: Project, week: LedgerWeek) -> GoalWeek:
+    def from_ledger(
+        cls, project: Project, week: LedgerWeek, contract_week: ContractWeek | None, tz: ZoneInfo
+    ) -> GoalWeek:
         """The goal the page sets the week's hours against: the contract's
-        adjusted expectation where it governs, else the resolved goal."""
+        adjusted expectation where it governs, else the resolved goal.
+        `contract_week` is the same week against the contract, None without
+        one or when it could not be read."""
+        due: list[float] | None = None
         if week.contract_expected is not None:
             goal, goal_type = week.contract_expected, GoalType.TARGET
+            if contract_week is not None:
+                due = [day.expected for day in contract_week.days]
         else:
             goal, goal_type = week.effective_goal, week.effective_goal_type
+            created = created_on(project.id, tz)
+            if goal is not None and (created is None or created < week.week_of):
+                due = [goal / 7] * 7
         return cls(
             project_id=project.id or "",
             name=project.name,
@@ -150,6 +168,7 @@ class GoalWeek:
             goal=goal,
             goal_type=goal_type,
             worked=week.worked,
+            due=due,
         )
 
 
@@ -181,8 +200,8 @@ def _balance(hours: float) -> str:
 def goal_nudges(week: GoalWeek, now: datetime, tz: ZoneInfo) -> list[Nudge]:
     """`goal_met` once the week's hours reach its goal, any day; else
     `goal_slipping` from Wednesday to Saturday when the hours are behind the
-    pace by more than max(1 h, 15% of the goal), the pace being the goal ×
-    the whole days before today ÷ 7. Nothing without a target goal above
+    pace by more than max(1 h, 15% of the goal), the pace being the hours
+    due on the days before today. Nothing without a target goal above
     zero, or for a week that is not this one."""
     today = now.astimezone(tz).date()
     weekday = today.weekday()
@@ -210,9 +229,9 @@ def goal_nudges(week: GoalWeek, now: datetime, tz: ZoneInfo) -> list[Nudge]:
             )
         ]
 
-    if not SLIPPING_FROM_WEEKDAY <= weekday < LAST_WEEKDAY:
+    if week.due is None or not SLIPPING_FROM_WEEKDAY <= weekday < LAST_WEEKDAY:
         return []
-    pace = goal * weekday / 7
+    pace = sum(week.due[:weekday])
     behind = round_hours(pace - week.worked)
     if behind <= round_hours(max(SLIPPING_MIN_HOURS, SLIPPING_GOAL_SHARE * goal)):
         return []
@@ -336,22 +355,28 @@ async def gather_nudges(repos: NudgeRepos, tz: ZoneInfo, now: datetime) -> list[
 
     for project in projects:
         pid = project.id or ""
+        contract_week: ContractWeek | None = None
+        balance: Nudge | None = None
+        if project.kind is ProjectKind.DAY_JOB and project.contract is not None:
+            try:
+                weeks = await repos.contracts.current_weeks([project], tz, today)
+                contract_week = weeks.get(pid)
+                if contract_week is not None:
+                    balance = balance_nudge(
+                        pid, project.name, project.contract, contract_week, today
+                    )
+            except Exception:
+                logger.warning("nudges: balance unreadable for project %s", pid, exc_info=True)
         if _may_have_goal(project, monday):
             try:
                 ledger = await repos.contracts.ledger(pid, 1, tz)
                 if ledger.weeks:
-                    nudges += goal_nudges(GoalWeek.from_ledger(project, ledger.weeks[0]), now, tz)
+                    week = GoalWeek.from_ledger(project, ledger.weeks[0], contract_week, tz)
+                    nudges += goal_nudges(week, now, tz)
             except Exception:
                 logger.warning("nudges: goal unreadable for project %s", pid, exc_info=True)
-        if project.kind is ProjectKind.DAY_JOB and project.contract is not None:
-            try:
-                week = (await repos.contracts.current_weeks([project], tz, today)).get(pid)
-                if week is not None:
-                    nudge = balance_nudge(pid, project.name, project.contract, week, today)
-                    if nudge is not None:
-                        nudges.append(nudge)
-            except Exception:
-                logger.warning("nudges: balance unreadable for project %s", pid, exc_info=True)
+        if balance is not None:
+            nudges.append(balance)
 
     try:
         active = await repos.timer.get_active()
