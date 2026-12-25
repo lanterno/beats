@@ -24,8 +24,8 @@ import { StatusBanner } from "@/shared/ui/status-banner";
 import { NewAccessNotice } from "@/widgets/new-access";
 import { MobileHeader, Sidebar } from "@/widgets/sidebar";
 
-/** Where the person is answering an assistant, which news of anything else would interrupt. */
-const ANSWERING = /^\/(connect-assistant|assistant-requests)(\/|$)/;
+/** Where the person is answering an assistant or the browser extension, which news of anything else would interrupt. */
+const ANSWERING = /^\/(connect-assistant|connect-browser|assistant-requests)(\/|$)/;
 
 export function Layout() {
 	const { data: projects } = useProjects();

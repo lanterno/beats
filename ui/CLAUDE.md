@@ -12,7 +12,8 @@ client/
 │                  shell), session.ts (wires auth into the session port)
 ├── pages/         Route-level components — homepage, index, insights, coach,
 │                  plan, projects-index, project-details, clients, organisations,
-│                  assistant-request, connect-assistant, settings, not-found
+│                  assistant-request, connect-assistant, connect-browser, settings,
+│                  not-found
 ├── widgets/       Cross-page composite UI — sidebar (desktop) + mobile header,
 │                  new-access (the notice of a new way into the account)
 ├── features/      User interactions — timer, auth, assistant-access
@@ -256,6 +257,13 @@ signing in first and folds the token behind it. Whether the API offers it, and t
 to give out, come from `/.well-known/oauth-protected-resource/api/mcp`, read with a bare
 `fetch`: an older API answers 401 there, which through the API client would end the
 session. Without it the section shows the token alone. The list has both kinds.
+
+## Connecting the browser extension
+
+`/connect-browser` (`pages/connect-browser`) is opened by the extension in a window of its own.
+The click makes a pairing code and sends the window to the extension's address with it, and
+only an address listed in `extension.ts` there is answered: a store's id for the extension is
+part of its address (docs/browser-extension.md, decision 4).
 
 ## Telling the person what was let into the account
 

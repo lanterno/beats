@@ -19,7 +19,12 @@ import { sessionAccountId } from "@/shared/session";
 
 const KEY = "beats_return_to";
 const ACCOUNT_KEY = "beats_return_to_account";
-const FOR_WHOEVER_OPENS_IT = ["/organisations/join", "/connect-assistant", "/assistant-requests/"];
+const FOR_WHOEVER_OPENS_IT = [
+	"/organisations/join",
+	"/connect-assistant",
+	"/connect-browser",
+	"/assistant-requests/",
+];
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 

@@ -85,6 +85,7 @@ export { countryOfTimeZone } from "./timeZoneCountry";
 export { type CommandContext, useCommandActions } from "./useCommandActions";
 export { useFavicon } from "./useFavicon";
 export { useInstallPrompt } from "./useInstallPrompt";
+export { useInView } from "./useInView";
 export { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 export { useLinkSecret } from "./useLinkSecret";
 export { useNow } from "./useNow";

@@ -21,6 +21,7 @@ import {
 import { useAuth, useFreshSignIn } from "@/features/auth";
 import { ApiError, describeError, isUnreachable, waitingFor } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
+import { useInView } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import {
 	approveRequest,
@@ -31,7 +32,6 @@ import {
 } from "./authorization";
 import { type Answer, answerTo, keepChoice, rememberAnswer, takeChoice } from "./memory";
 import { LABEL, LEAD, LINKISH, TITLE } from "./styles";
-import { useInView } from "./useInView";
 
 const SETTINGS = "/settings?tab=integrations";
 

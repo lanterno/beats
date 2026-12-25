@@ -11,6 +11,7 @@ import AssistantRequestPage from "@/pages/assistant-request";
 import Clients from "@/pages/clients";
 import Coach from "@/pages/coach/Coach";
 import ConnectAssistantPage from "@/pages/connect-assistant";
+import ConnectBrowserPage from "@/pages/connect-browser";
 import HomePage from "@/pages/homepage/HomePage";
 import Index from "@/pages/index";
 import Insights from "@/pages/insights";
@@ -272,6 +273,8 @@ export function App() {
 									{/* Where an assistant that signs in sends the person to let it in: the
 									    authorization endpoint the API names (CONSENT_PAGE in auth/oauth.py). */}
 									<Route path="/connect-assistant" element={<ConnectAssistantPage />} />
+									{/* Where the browser extension sends the person to connect it. */}
+									<Route path="/connect-browser" element={<ConnectBrowserPage />} />
 								</Route>
 
 								{/* Fallback */}
