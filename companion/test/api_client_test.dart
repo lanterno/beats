@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:beats_companion/services/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   group('describeErrorBody', () {
@@ -152,5 +154,14 @@ void main() {
       await client.getTimerStatus();
       expect(client.suspendedNotice.value, isNull);
     });
+  });
+
+  test('a day without a brief is null, and a read that fails is not', () {
+    Future<Map<String, dynamic>?> read(int status, String body) => http.runWithClient(
+          () => ApiClient(baseUrl: 'https://api.test').getTodayBrief(timezone: null),
+          () => MockClient((_) async => http.Response(body, status)),
+        );
+    expect(read(200, 'null'), completion(isNull));
+    expect(read(503, ''), throwsA(isA<ApiException>()));
   });
 }

@@ -31,31 +31,55 @@ class CoachScreen extends StatefulWidget {
   State<CoachScreen> createState() => _CoachScreenState();
 }
 
+/// Numbers the reads of one thing on the screen, so that an answer older
+/// than what is shown is dropped.
+class _Reads {
+  int _begun = 0;
+  int _shown = 0;
+
+  int begin() => ++_begun;
+
+  /// Whether the answer to read [n] is still news; from then on it is what is shown.
+  bool take(int n) {
+    if (n < _shown) return false;
+    _shown = n;
+    return true;
+  }
+
+  /// What is shown was changed here: the reads already begun don't know of it.
+  void outdate() => _shown = ++_begun;
+}
+
 class _CoachScreenState extends State<CoachScreen> {
   static const _conversationKey = 'lifepete_coach_conversation';
 
   Map<String, dynamic>? _brief;
   bool _briefLoaded = false;
   bool _writing = false;
-  String? _memory;
-  DateTime? _memoryUpdated;
+  final _briefReads = _Reads();
+
+  /// Listened to by the dialog that shows it, which can be open when it is read again.
+  final _memory = ValueNotifier<({String? content, DateTime? updated})>((content: null, updated: null));
+  final _memoryReads = _Reads();
 
   final _messages = <ChatMessage>[];
   ChatReply? _reply;
   String? _conversationId;
   bool _streaming = false;
   bool _chatForbidden = false;
+  final _chatReads = _Reads();
   final _input = TextEditingController();
   String? _tooLong;
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    _loadBrief();
-    _restoreChat();
-    _loadMemory();
+    _load();
+    // The section can stand open for days, while the web app changes what it shows.
+    _lifecycle = AppLifecycleListener(onResume: _load);
     _input.addListener(() {
       final said = questionTooLong(_input.text);
       // Told once, when it appears: the count moves with every key. Android reads the line itself.
@@ -66,14 +90,23 @@ class _CoachScreenState extends State<CoachScreen> {
     });
   }
 
+  /// Reads the brief, the conversation and the memory. A read that fails
+  /// leaves what is there.
+  void _load() {
+    _loadBrief();
+    _loadChat();
+    _loadMemory();
+  }
+
   Future<void> _loadMemory() async {
+    final read = _memoryReads.begin();
     try {
       final m = await widget.client.getCoachMemory();
-      if (!mounted) return;
-      setState(() {
-        _memory = m['content'] as String?;
-        _memoryUpdated = DateTime.tryParse(m['updated_at'] as String? ?? '')?.toLocal();
-      });
+      if (!mounted || !_memoryReads.take(read)) return;
+      setState(() => _memory.value = (
+            content: m['content'] as String?,
+            updated: DateTime.tryParse(m['updated_at'] as String? ?? '')?.toLocal(),
+          ));
     } catch (_) {
       // An older server refuses devices here; the chip simply doesn't show.
     }
@@ -86,6 +119,7 @@ class _CoachScreenState extends State<CoachScreen> {
     try {
       final brief = await widget.client.generateBrief(timezone: await localTimezone());
       if (!mounted) return;
+      _briefReads.outdate();
       setState(() => _brief = brief);
     } catch (e) {
       final budget = e is ApiException && e.code == 'BUDGET_EXCEEDED';
@@ -103,13 +137,16 @@ class _CoachScreenState extends State<CoachScreen> {
     final date = brief?['date'] as String?;
     if (brief == null || date == null) return;
     final next = brief['feedback'] == rating ? null : rating;
+    _briefReads.outdate();
     setState(() => _brief = {...brief, 'feedback': next});
     try {
       final saved = await widget.client.setBriefFeedback(date, next);
-      if (mounted) setState(() => _brief = saved);
+      if (!mounted || _brief?['date'] != date) return;
+      _briefReads.outdate();
+      setState(() => _brief = saved);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _brief = brief);
+      if (_brief?['date'] == date) setState(() => _brief = brief);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Couldn\'t save that: $e')));
     }
   }
@@ -123,28 +160,41 @@ class _CoachScreenState extends State<CoachScreen> {
           constraints: const BoxConstraints(maxWidth: 560, maxHeight: 560),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(28, 24, 28, 18),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('What $assistantName remembers', style: SkyType.display(20)),
-              if (_memoryUpdated != null) ...[
-                const SizedBox(height: 4),
-                Text('Updated ${DateFormat('d MMMM').format(_memoryUpdated!)}',
-                    style: SkyType.body(13).copyWith(color: p.inkMuted)),
-              ],
-              const SizedBox(height: 14),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: SelectableText(_memory ?? '', style: SkyType.body(14, height: 1.7)),
-                ),
+            child: ValueListenableBuilder(
+              valueListenable: _memory,
+              builder: (ctx, memory, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('What $assistantName remembers', style: SkyType.display(20)),
+                  if (memory.updated != null) ...[
+                    const SizedBox(height: 4),
+                    Text('Updated ${DateFormat('d MMMM').format(memory.updated!)}',
+                        style: SkyType.body(13).copyWith(color: p.inkMuted)),
+                  ],
+                  const SizedBox(height: 14),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        // Cleared on the web while this was open.
+                        memoryChipLabel(memory.content) == null
+                            ? '$assistantName hasn\'t built any memory yet.'
+                            : memory.content!,
+                        style: SkyType.body(14, height: 1.7),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(
+                      child: Text('Rewrite or clear it from $assistantName on the web.',
+                          style: SkyType.body(12).copyWith(color: p.inkMuted)),
+                    ),
+                    SkyButton(label: 'Close', onPressed: () => Navigator.of(ctx).pop()),
+                  ]),
+                ],
               ),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: Text('Rewrite or clear it from $assistantName on the web.',
-                      style: SkyType.body(12).copyWith(color: p.inkMuted)),
-                ),
-                SkyButton(label: 'Close', onPressed: () => Navigator.of(ctx).pop()),
-              ]),
-            ]),
+            ),
           ),
         ),
       ),
@@ -153,6 +203,8 @@ class _CoachScreenState extends State<CoachScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _memory.dispose();
     _input.dispose();
     _inputFocus.dispose();
     _scroll.dispose();
@@ -160,33 +212,43 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   Future<void> _loadBrief() async {
-    Map<String, dynamic>? brief;
+    final read = _briefReads.begin();
     try {
-      brief = await widget.client.getTodayBrief(timezone: await localTimezone());
+      final brief = await widget.client.getTodayBrief(timezone: await localTimezone());
+      if (!mounted || !_briefReads.take(read)) return;
+      setState(() {
+        _brief = brief;
+        _briefLoaded = true;
+      });
     } catch (_) {
-      brief = null;
+      if (mounted) setState(() => _briefLoaded = true);
     }
-    if (!mounted) return;
-    setState(() {
-      _brief = brief;
-      _briefLoaded = true;
-    });
   }
 
-  Future<void> _restoreChat() async {
+  Future<void> _loadChat() async {
+    final read = _chatReads.begin();
     final prefs = await SharedPreferences.getInstance();
-    final id = prefs.getString(_conversationKey);
+    final id = _conversationId ?? prefs.getString(_conversationKey);
     if (id == null) return;
     try {
-      final rows = await widget.client.getChatHistory(conversationId: id);
-      if (!mounted) return;
+      final messages = messagesFromHistory(await widget.client.getChatHistory(conversationId: id));
+      // Asked of now and not before the wait: a question sent meanwhile is not in the answer.
+      if (!mounted || _streaming || !_chatReads.take(read)) return;
+      if (_lastError != null) {
+        // A question that failed may have reached no server, and is then nowhere but here.
+        final asked = _messages.lastWhere((m) => m.fromUser).text;
+        if (messages.where((m) => m.fromUser).lastOrNull?.text != asked) return;
+      }
+      final opening = _messages.isEmpty;
       setState(() {
         _conversationId = id;
+        _chatForbidden = false;
+        if (messages.lastOrNull?.fromUser == false) _lastError = null; // answered after all
         _messages
           ..clear()
-          ..addAll(messagesFromHistory(rows));
+          ..addAll(messages);
       });
-      _scrollToEnd();
+      if (opening) _scrollToEnd();
     } catch (e) {
       if (mounted && isChatForbidden(e)) setState(() => _chatForbidden = true);
     }
@@ -196,6 +258,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final message = (text ?? _input.text).trim();
     if (message.isEmpty || _streaming || questionTooLong(message) != null) return;
     if (text == null) _input.clear(); // a suggestion leaves what is typed where it is
+    _chatReads.outdate();
     setState(() {
       _messages.add(ChatMessage(fromUser: true, text: message));
       _lastError = null;
@@ -225,6 +288,7 @@ class _CoachScreenState extends State<CoachScreen> {
     }
     if (!mounted) return;
     final reply = _reply!;
+    _chatReads.outdate();
     setState(() {
       _streaming = false;
       _reply = null;
@@ -333,10 +397,13 @@ class _CoachScreenState extends State<CoachScreen> {
           const Pete(size: 28),
           const SizedBox(width: 10),
           Text('$assistantName\'s morning brief', style: SkyType.body(14, weight: FontWeight.w700).copyWith(color: p.sunInk)),
-          const Spacer(),
           if (created != null)
-            Text('${DateFormat('EEEE').format(created)} · ${formatTimeOfDay(created)}',
-                style: SkyType.body(13).copyWith(color: p.inkMuted)),
+            Expanded(
+              child: Text('${DateFormat('EEEE').format(created)} · ${formatTimeOfDay(created)}',
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: SkyType.body(13).copyWith(color: p.inkMuted)),
+            ),
         ]),
         const SizedBox(height: 16),
         ConstrainedBox(
@@ -508,9 +575,9 @@ class _CoachScreenState extends State<CoachScreen> {
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
           child: Row(children: [
             Expanded(child: Semantics(header: true, child: Text('Ask $assistantName', style: SkyType.display(19)))),
-            if (memoryChipLabel(_memory) != null)
+            if (memoryChipLabel(_memory.value.content) != null)
               ActionChip(
-                label: Text(memoryChipLabel(_memory)!, style: SkyType.body(12)),
+                label: Text(memoryChipLabel(_memory.value.content)!, style: SkyType.body(12)),
                 backgroundColor: p.wash,
                 side: BorderSide.none,
                 shape: const StadiumBorder(),

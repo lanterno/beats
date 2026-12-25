@@ -62,6 +62,7 @@ class SampleApi extends ApiClient {
   late DateTime _since;
   final _beats = <Map<String, dynamic>>[];
   String? _feedback;
+  final _asked = <Map<String, dynamic>>[];
   var _nextId = 1;
 
   Map<String, dynamic> _beat(String project, DateTime start, DateTime? end) => {
@@ -381,6 +382,7 @@ class SampleApi extends ApiClient {
           'content': 'Three things cut it up: meetings at 10:00 and 11:30, six trips to Mail, and a switch '
               'to Field Notes at 14:10 that never got going. Your longest window was 25 minutes.',
         },
+        ..._asked,
       ];
 
   @override
@@ -392,10 +394,12 @@ class SampleApi extends ApiClient {
     const reply = 'This is sample data, so I can only talk about the made-up week you\'re looking at: '
         'Northwind is on pace, Field Notes is most of the way to its goal, and Spanish '
         'has been quiet for a few days. Pair your own account and I\'ll answer from your real time.';
+    _asked.add({'role': 'user', 'content': message});
     for (final word in reply.split(' ')) {
       await Future<void>.delayed(const Duration(milliseconds: 25));
       yield {'type': 'text', 'text': '$word '};
     }
+    _asked.add({'role': 'assistant', 'content': reply});
     yield {'type': 'done', 'conversation_id': 'sample'};
   }
 

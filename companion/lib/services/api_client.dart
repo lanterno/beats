@@ -362,16 +362,19 @@ class ApiClient {
   // it, null or not: a caller passes `await localTimezone()` rather than
   // forgetting it.
 
-  /// Today's brief, or null. "Today" is the local day in [timezone] (an IANA
+  /// Today's brief, or null while there is none. "Today" is the local day in [timezone] (an IANA
   /// name); without one the API reads the UTC day, which near midnight is
-  /// not the day the brief was written for.
+  /// not the day the brief was written for. Throws [ApiException] on
+  /// non-200, so a failure is not taken for a day without a brief.
   Future<Map<String, dynamic>?> getTodayBrief({required String? timezone}) async {
     final resp = await http.get(
       Uri.parse('$baseUrl/api/coach/brief/today')
           .replace(queryParameters: timezone == null ? null : {'tz': timezone}),
       headers: _headers,
     );
-    if (resp.statusCode != 200) return null;
+    if (resp.statusCode != 200) {
+      throw _apiError(resp, 'Reading the brief failed');
+    }
     final body = resp.body;
     if (body.isEmpty || body == 'null') return null;
     return jsonDecode(body);
