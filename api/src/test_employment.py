@@ -469,11 +469,24 @@ class TestTimesheets:
         assert frozen["worked"] == 2.0
         assert frozen["entries"] == 2
         # FULL_TIME expects 8 h per weekday of March 2026 (22 weekdays).
+        # The decider reads what would freeze before anything does; the member,
+        # whose month it is, decides nothing and is not asked.
+        figures = f"/api/organisations/{org['id']}/timesheets/{sheet['id']}/figures"
+        before = client.get(figures, headers=auth_headers)
+        assert before.status_code == 200, before.text
+        assert client.get(figures, headers=member).status_code == 403
+        [still] = client.get(
+            f"/api/organisations/{org['id']}/timesheets", headers=auth_headers
+        ).json()
+        assert still == sheet
+
         assert frozen["expected"] == 176.0
         # The close of 31 March, that Tuesday's hours owed too: 62 weekdays
         # since 5 January, against the opening 2 h and the 2 h worked.
         assert frozen["balance_end"] == 2.0 + 2.0 - 62 * 8
 
+        assert before.json() == frozen
+        assert client.get(figures, headers=auth_headers).json()["code"] == "TIMESHEET_APPROVED"
         # Every write dated inside the month is now refused, everywhere.
         for resp in (
             client.post(

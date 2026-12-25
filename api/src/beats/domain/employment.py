@@ -598,6 +598,20 @@ class EmploymentService(OrganisationService):
             sheets = [s for s in sheets if s.user_id in scope]
         return sheets
 
+    async def timesheet_figures(
+        self, organisation_id: str, actor: str, sheet_id: str
+    ) -> FrozenMonth:
+        """What approving this month now would freeze, stored nowhere, for the
+        person about to decide it. Refused where the approval would be: a month
+        already approved, or a timer still running in it."""
+        sheet = await self.store.get_timesheet(organisation_id, sheet_id)
+        if sheet is None:
+            raise TimesheetNotFound()
+        member = await self._decider(organisation_id, actor, sheet.user_id)
+        if sheet.status is TimesheetStatus.APPROVED:
+            raise TimesheetAlreadyApproved()
+        return await self._freeze(member, sheet)
+
     async def decide_timesheet(
         self,
         organisation_id: str,

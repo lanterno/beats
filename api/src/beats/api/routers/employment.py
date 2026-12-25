@@ -512,6 +512,20 @@ async def list_timesheets(
     return [_sheet(s, labels) for s in sheets]
 
 
+@router.get("/{organisation_id}/timesheets/{sheet_id}/figures", response_model=FrozenMonth)
+async def read_timesheet_figures(
+    organisation_id: str,
+    sheet_id: str,
+    user_id: CurrentUserId,
+    service: OrganisationServiceDep,
+):
+    """The figures an approval would freeze as the month stands, storing
+    nothing, so that whoever decides reads them first. Refused as the approval
+    would be: 409 TIMESHEET_APPROVED for a month already approved, 409
+    PERIOD_APPROVED while a timer still runs in it. Deciders."""
+    return await service.timesheet_figures(organisation_id, user_id, sheet_id)
+
+
 @router.post("/{organisation_id}/timesheets/{sheet_id}/decision", response_model=TimesheetResponse)
 async def decide_timesheet(
     organisation_id: str,

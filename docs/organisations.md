@@ -397,7 +397,7 @@ and viewers, and managers narrowed to their teams (decision 25).
 | `POST /{id}/projects/{pid}/members/{uid}/adjustments` | deciders | A payout, reset or cap on a managed assignment |
 | `POST /{id}/projects/{pid}/members/{uid}/entries` | deciders | Enter a finished session for a member, marked `entered_by` |
 | `POST`, `GET /{id}/absence-requests` (`?pending=`), `POST …/{rid}/decision`, `DELETE /{rid}` | members / deciders | Ask; list (my own, or a decider's scope); decide (approve books the absence); withdraw |
-| `POST`, `GET /{id}/timesheets` (`?month=`), `POST …/{tid}/decision`, `POST …/{tid}/reopen` | members / deciders | Submit a month; list (my own; a decider's scope; every sheet for a viewer); approve (freeze) or send back; reopen with a reason |
+| `POST`, `GET /{id}/timesheets` (`?month=`), `GET …/{tid}/figures`, `POST …/{tid}/decision`, `POST …/{tid}/reopen` | members / deciders | Submit a month; list (my own; a decider's scope; every sheet for a viewer); the figures an approval would freeze, stored nowhere, for a decider; approve (freeze) or send back; reopen with a reason |
 | `GET /{id}/audit?before=&limit=` | admins | The audit log, newest first (100 a page by default, at most 500) |
 | `GET /{id}/record.csv`, `/compliance.csv` (`month=&tz=`) | record readers | The month flat, and per day with breaks and warnings |
 | `GET /{id}/record/sheets` (`month=`) | record readers | The month to print: per project and person, each day's clock, breaks, hours owed and worked, and balance at its end (work-contracts.md, *The month, printed*) |
