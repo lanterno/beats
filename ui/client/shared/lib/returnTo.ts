@@ -54,6 +54,11 @@ export function rememberReturnTo(
 	}
 }
 
+/** Whether the page kept is an invitation's: whoever follows one often has no account yet. */
+export function cameWithInvitation(storage: Storage | null = store()): boolean {
+	return storage?.getItem(KEY)?.startsWith("/organisations/join") ?? false;
+}
+
 /** The path kept for `account`, the one now signed in, if any; cleared on the way out. */
 export function takeReturnTo(
 	account: string | null = sessionAccountId(),

@@ -76,7 +76,7 @@ export type {
 	HttpMethod,
 	PendingMutation,
 } from "./mutationQueue";
-export { rememberReturnTo, takeReturnTo } from "./returnTo";
+export { cameWithInvitation, rememberReturnTo, takeReturnTo } from "./returnTo";
 // Hooks
 export { recordSuspension, suspensionNotice, useSuspensionNotice } from "./suspension";
 // Focus for what takes the place of the focused

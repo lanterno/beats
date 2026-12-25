@@ -12,7 +12,8 @@
  * account made that way is offered a way in of its own. This
  * page alone says where to next, once, and not before the last of that is answered.
  *
- * `/sign-in?new` opens on making an account.
+ * `/sign-in?new` opens on making an account, and so does an invitation to an
+ * organisation, which says so.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -50,7 +51,7 @@ import {
 	useAuth,
 } from "@/features/auth";
 import { APP_NAME, config } from "@/shared/config";
-import { takeReturnTo } from "@/shared/lib";
+import { cameWithInvitation, takeReturnTo } from "@/shared/lib";
 import { BrandMark, Panel, SkyBackdrop } from "@/shared/ui";
 
 /** A small link straight on the sky, which glows to clear it (`.on-sky`). Focus rings it in
@@ -93,6 +94,7 @@ export default function SignIn() {
 		else forgetSecondStep();
 	};
 
+	const [invited] = useState(cameWithInvitation);
 	const [offerDone, setOfferDone] = useState(false);
 	// Read as the page is drawn: the session begins before any state set with it.
 	const madeThrough = isAuthenticated && !offerDone ? newAccountThrough() : null;
@@ -218,14 +220,22 @@ export default function SignIn() {
 				/>
 			);
 		}
-		const signingUp = (params.has("new") && !movedOn) || signUpWaiting() !== null;
+		const signingUp = ((params.has("new") || invited) && !movedOn) || signUpWaiting() !== null;
 		return (
-			<SignInForm
-				why={why}
-				initialMode={signingUp ? "register-email" : "login"}
-				onCode={wait}
-				takesPlace={movedOn}
-			/>
+			<>
+				{invited && (
+					<p className="mb-5 rounded-2xl bg-secondary px-4 py-3 text-[13px] leading-normal font-medium text-foreground">
+						You have an invitation to an organisation. It opens once you are in: make an account, or
+						sign in to the one you have.
+					</p>
+				)}
+				<SignInForm
+					why={why}
+					initialMode={signingUp ? "register-email" : "login"}
+					onCode={wait}
+					takesPlace={movedOn}
+				/>
+			</>
 		);
 	};
 

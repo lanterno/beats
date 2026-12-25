@@ -52,6 +52,13 @@ describe("the sign-in page", () => {
 		expect(navigate.mock.calls).toEqual([["/organisations/join/t1", { replace: true }]]);
 	});
 
+	it("says that an invitation waits, and opens on making an account for it", () => {
+		rememberReturnTo("/organisations/join#t1");
+		open("/sign-in");
+		expect(screen.getByText(/You have an invitation to an organisation/)).toBeVisible();
+		expect(screen.getByLabelText("Email")).toBeVisible();
+	});
+
 	it("opens on making an account where a link says so, or one was begun in this tab", () => {
 		open("/sign-in");
 		expect(screen.getByRole("button", { name: "Continue with a passkey" })).toBeVisible();
