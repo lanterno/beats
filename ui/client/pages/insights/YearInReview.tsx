@@ -215,6 +215,7 @@ export default function YearInReview() {
 					<button
 						type="button"
 						onClick={() => navigate(`/insights/year/${year - 1}`)}
+						aria-label="Previous year"
 						className={SKY_ROUND}
 					>
 						<ChevronLeft className="w-4 h-4" />
@@ -222,6 +223,7 @@ export default function YearInReview() {
 					<button
 						type="button"
 						onClick={() => navigate(`/insights/year/${year + 1}`)}
+						aria-label="Next year"
 						disabled={isCurrentYear}
 						className={SKY_ROUND}
 					>

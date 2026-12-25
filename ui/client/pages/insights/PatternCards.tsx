@@ -58,6 +58,7 @@ export function PatternCards() {
 							<button
 								type="button"
 								onClick={() => dismissMutation.mutate(card.id)}
+								aria-label={`Dismiss ${card.title}`}
 								className="absolute top-2.5 right-2.5 grid place-items-center w-6 h-6 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 							>
 								<X className="w-3 h-3" />

@@ -182,6 +182,7 @@ export default function MonthlyRetrospective() {
 					<button
 						type="button"
 						onClick={() => navigate(`/insights/month/${prevMonth}`)}
+						aria-label="Previous month"
 						className={SKY_ROUND}
 					>
 						<ChevronLeft className="w-4 h-4" />
@@ -189,6 +190,7 @@ export default function MonthlyRetrospective() {
 					<button
 						type="button"
 						onClick={() => navigate(`/insights/month/${nextMonth}`)}
+						aria-label="Next month"
 						disabled={isCurrentMonth}
 						className={SKY_ROUND}
 					>

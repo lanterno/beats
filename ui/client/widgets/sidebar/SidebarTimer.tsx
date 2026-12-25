@@ -236,6 +236,7 @@ export function SidebarTimer({
 					{showStopTimeInput && (
 						<input
 							type="datetime-local"
+							aria-label="Stop time"
 							value={
 								customStopTime
 									? toLocalDatetimeLocalString(new Date(customStopTime))
@@ -289,6 +290,7 @@ export function SidebarTimer({
 					{showStartTimeInput && (
 						<input
 							type="datetime-local"
+							aria-label="Start time"
 							value={
 								customStartTime
 									? toLocalDatetimeLocalString(new Date(customStartTime))

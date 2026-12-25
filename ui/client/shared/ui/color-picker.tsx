@@ -7,16 +7,16 @@
 import { useEffect, useRef, useState } from "react";
 
 const SWATCHES = [
-	"#4E93E3", // Blue
-	"#48B48C", // Jade
-	"#D98B5F", // Terracotta
-	"#DE6C78", // Rose
-	"#9A7BDD", // Violet
-	"#C97BC4", // Orchid
-	"#46B3C7", // Teal
-	"#7A8CA0", // Slate
-	"#6E7FCF", // Indigo
-	"#8FB04A", // Olive
+	{ color: "#4E93E3", name: "Blue" },
+	{ color: "#48B48C", name: "Jade" },
+	{ color: "#D98B5F", name: "Terracotta" },
+	{ color: "#DE6C78", name: "Rose" },
+	{ color: "#9A7BDD", name: "Violet" },
+	{ color: "#C97BC4", name: "Orchid" },
+	{ color: "#46B3C7", name: "Teal" },
+	{ color: "#7A8CA0", name: "Slate" },
+	{ color: "#6E7FCF", name: "Indigo" },
+	{ color: "#8FB04A", name: "Olive" },
 ];
 
 interface ColorPickerProps {
@@ -49,15 +49,17 @@ export function ColorPicker({ value, onChange, onClose }: ColorPickerProps) {
 			style={{ animation: "fadeSlideIn 100ms ease-out both" }}
 		>
 			<div className="grid grid-cols-5 gap-1.5 mb-2">
-				{SWATCHES.map((c) => (
+				{SWATCHES.map(({ color, name }) => (
 					<button
 						type="button"
-						key={c}
-						onClick={() => commit(c)}
+						key={color}
+						aria-label={name}
+						aria-pressed={value === color}
+						onClick={() => commit(color)}
 						className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-							value === c ? "border-foreground" : "border-transparent"
+							value === color ? "border-foreground" : "border-transparent"
 						}`}
-						style={{ backgroundColor: c }}
+						style={{ backgroundColor: color }}
 					/>
 				))}
 			</div>

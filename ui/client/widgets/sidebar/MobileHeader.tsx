@@ -159,6 +159,7 @@ export function MobileHeader(props: MobileHeaderProps) {
 								<button
 									type="button"
 									onClick={closeDrawer}
+									aria-label="Close menu"
 									className="grid place-items-center w-8 h-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
 								>
 									<X className="w-5 h-5" />
