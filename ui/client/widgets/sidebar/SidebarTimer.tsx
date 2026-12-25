@@ -238,8 +238,8 @@ export function SidebarTimer({
 									: toLocalDatetimeLocalString(new Date())
 							}
 							onChange={(e) => {
-								const date = new Date(e.target.value);
-								setCustomStopTime(date.toISOString());
+								// A cleared field has no time in it.
+								if (e.target.value) setCustomStopTime(new Date(e.target.value).toISOString());
 							}}
 							className={FIELD}
 						/>
@@ -291,8 +291,7 @@ export function SidebarTimer({
 									: toLocalDatetimeLocalString(new Date(Date.now() - 60 * 60 * 1000))
 							}
 							onChange={(e) => {
-								const date = new Date(e.target.value);
-								setCustomStartTime(date.toISOString());
+								if (e.target.value) setCustomStartTime(new Date(e.target.value).toISOString());
 							}}
 							className={FIELD}
 						/>

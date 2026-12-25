@@ -11,9 +11,11 @@
  * poison-aware handling, the bad mutation is dropped (logged)
  * and drain continues.
  */
+import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/api";
-import { replayPoisonAware } from "./useSyncEngine";
+import { clearAll, enqueueMutation } from "./mutationQueue";
+import { notifySyncWork, onReplayed, replayPoisonAware, timerWriteWaits } from "./useSyncEngine";
 
 const mutation = {
 	id: 1,
@@ -112,5 +114,47 @@ describe("replayPoisonAware", () => {
 		mockFetch(200, {});
 		await expect(replayPoisonAware(mutation)).resolves.toBeUndefined();
 		expect(consoleWarnSpy).not.toHaveBeenCalled();
+	});
+});
+
+describe("the queue and the timer", () => {
+	const originalFetch = globalThis.fetch;
+	afterEach(async () => {
+		globalThis.fetch = originalFetch;
+		await clearAll();
+	});
+
+	const stop = (accountId?: string) =>
+		enqueueMutation({
+			method: "POST",
+			path: "/api/projects/stop",
+			body: {},
+			clientId: "c1",
+			accountId,
+		});
+	const answer = (status: number, code: string) => {
+		globalThis.fetch = vi.fn(async () => Response.json({ detail: "no", code }, { status }));
+	};
+
+	it("waits for an own stop alone, and tells how it was answered", async () => {
+		const replayed = vi.fn();
+		const off = onReplayed(replayed);
+
+		// Another account's stays in the queue, maybe for ever.
+		await stop("somebody-else");
+		answer(503, "DOWN");
+		await stop();
+		notifySyncWork();
+		await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+		await vi.waitFor(() => expect(timerWriteWaits()).toBe(true));
+		expect(replayed).not.toHaveBeenCalled();
+
+		answer(409, "TIMER_CHANGED");
+		await vi.waitFor(() => {
+			notifySyncWork();
+			expect(replayed).toHaveBeenCalledWith({ timerChanged: true });
+		});
+		expect(timerWriteWaits()).toBe(false);
+		off();
 	});
 });
