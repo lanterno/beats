@@ -855,10 +855,12 @@ def check_contract_rules_for(contract: Contract) -> None:
 
 def record_csv(record) -> str:
     """The month's record as RFC 4180 CSV, a row per entry: project, member,
-    day, start, end, hours, note — the report an accountant files."""
+    day, start, end, hours, note — the report an accountant files. Clock times
+    are the organisation's own, each with its offset, as in the compliance CSV."""
     import csv
     import io
 
+    tz = organisation_zone(record.organisation)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["project", "member", "day", "start", "end", "hours", "note"])
@@ -870,8 +872,8 @@ def record_csv(record) -> str:
                         project.project.name,
                         member.name,
                         e.day.isoformat(),
-                        e.start.isoformat(),
-                        e.end.isoformat(),
+                        e.start.astimezone(tz).isoformat(),
+                        e.end.astimezone(tz).isoformat(),
                         f"{e.hours:.2f}",
                         e.note or "",
                     ]

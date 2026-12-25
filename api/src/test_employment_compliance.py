@@ -71,3 +71,26 @@ class TestCompliance:
         assert march["week_hours"] == april["week_hours"] == "10.00"
         assert march["warnings"] == ""
         assert "8.00 h after 2026-03-31" in april["warnings"]
+
+    def test_both_files_say_the_time_on_the_wall_and_the_day_as_the_sheet_does(
+        self, client, auth_headers
+    ):
+        member = _new_user()
+        org, project, _member_id = _employed(client, auth_headers, member, managed=False)
+        client.put(
+            f"/api/organisations/{org['id']}",
+            json={"name": org["name"], "timezone": "Europe/Zurich"},
+            headers=auth_headers,
+        )
+        # 3 h 43 and 3 h 40 are 7 h 23, 7.38; each rounded first, they would be 7.39.
+        _beat(client, member, project["id"], "2026-03-03T07:22:00", 223)
+        _beat(client, member, project["id"], "2026-03-03T11:50:00", 220)
+        [day] = self._compliance(client, auth_headers, org["id"], "2026-03")
+        assert (day["worked_hours"], day["week_hours"]) == ("7.38", "7.38")
+        record = client.get(
+            f"/api/organisations/{org['id']}/record.csv",
+            params={"month": "2026-03"},
+            headers=auth_headers,
+        ).text
+        first = next(csv.DictReader(io.StringIO(record)))
+        assert first["start"] == day["first_start"] == "2026-03-03T08:22:00+01:00"

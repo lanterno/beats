@@ -84,6 +84,12 @@ def _over(what: str, limit: Limit, hours: float) -> str:
     return f"{what} over {limit.hours:g} h under {limit.rule} ({hours:.2f} h){note}"
 
 
+def _hours(entry: RecordEntry) -> float:
+    """What it lasted. Its own `hours` are rounded, and a sum of those can differ by a
+    hundredth from the day on the sheet the organisation prints."""
+    return (entry.end - entry.start).total_seconds() / 3600
+
+
 class PersonDays:
     """One person's entries over every project, by day."""
 
@@ -92,7 +98,7 @@ class PersonDays:
         self.weeks: dict[date, float] = defaultdict(float)
         for e in sorted(entries, key=lambda e: e.start):
             self.days[e.day].append(e)
-            self.weeks[_monday(e.day)] += e.hours
+            self.weeks[_monday(e.day)] += _hours(e)
 
     def week_hours(self, day: date) -> float:
         return self.weeks[_monday(day)]
@@ -120,7 +126,7 @@ class PersonDays:
         for day in days:
             entries = self.days[day]
             found: list[str] = []
-            total = sum(e.hours for e in entries)
+            total = sum(_hours(e) for e in entries)
             if limits.day and total > limits.day.hours + _EPSILON:
                 found.append(_over("day", limits.day, total))
             if previous_end is not None:
@@ -196,7 +202,7 @@ def compliance_csv(record: Record, around: Mapping[str, list[RecordEntry]]) -> s
                         day.isoformat(),
                         clock(min(e.start for e in own)),
                         clock(max(e.end for e in own)),
-                        f"{sum(e.hours for e in own):.2f}",
+                        f"{sum(_hours(e) for e in own):.2f}",
                         f"{minutes:.0f}",
                         "; ".join(f"{clock(start)}/{clock(end)}" for start, end in breaks),
                         _monday(day).isoformat(),

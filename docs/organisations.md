@@ -616,7 +616,7 @@ what only matters past a handful of people. Decisions 21–30:
     month are read too, by the same stamp and with no row of their own: the
     night into the 1st is judged, and a week the month cuts is whole in both
     months, its warning on the last day worked in it.
-    `record.csv` is the same month as flat entry rows. The spreadsheet
+    `record.csv` is the same month as flat entry rows, its clock the organisation's too. The spreadsheet
     `docs/files/month-to-bill.xlsx` turns that file into lines for a bill, a rate per
     project typed into it and kept there (`scripts/gen_bill_sheet.py` writes it).
 27. **Reminders are the surfaces, not emails.** The API mails nobody about
