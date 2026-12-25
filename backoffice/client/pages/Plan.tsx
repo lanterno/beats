@@ -1,14 +1,15 @@
 /**
  * Plan (docs/backoffice.md § The plan): what is tried, what waits for the
- * owner and what Claude is on, over one private file that Claude writes. It is
- * for reading: an answer is copied for the chat, and nothing here sends, posts
- * or changes anything. Plan text is a stranger's text on a site that can erase
+ * owner and what Claude is on, over one private file that Claude writes. A
+ * press on an answer keeps it for Claude, through the one command that acts
+ * where it stands; nothing here sends or posts anything. Plan text is a stranger's text on a site that can erase
  * accounts, so it is drawn as text alone, and a link says where it goes.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { get } from "@/shared/api/client";
+import { get, OperatorApiError } from "@/shared/api/client";
+import { runCommand } from "@/shared/api/commands";
 import type {
 	PlanBet,
 	Plan as PlanFile,
@@ -18,6 +19,8 @@ import type {
 } from "@/shared/api/schema";
 import { dayOf } from "@/shared/lib/format";
 import {
+	answeredByOwner,
+	answeredWith,
 	betSays,
 	betScale,
 	byWeek,
@@ -31,7 +34,7 @@ import {
 	weekWords,
 	writtenWhen,
 } from "@/shared/lib/plan";
-import { Chip, Empty, Failed, Loading, Page, Pair, Panel, Prose } from "@/shared/ui";
+import { buttonClass, Chip, Empty, Failed, Loading, Page, Pair, Panel, Prose } from "@/shared/ui";
 import { CopyButton } from "@/shared/ui/Copy";
 
 const WHO_WRITES: Record<PlanPlace["who_writes"], string> = {
@@ -83,11 +86,111 @@ function Small({ children }: { children: ReactNode }) {
 	return <p className="mb-1 text-[13px] text-ink-muted">{children}</p>;
 }
 
+/** A plan that is there to be drawn, and what a press on an answer does. */
+interface Drawn {
+	plan: PlanFile;
+	asked: PlanState["asked"];
+	answers: PlanState["answers"];
+	/** Null takes the answer back. */
+	press: (step: PlanStep, answer: string | null) => void;
+	busy: boolean;
+	/** What the last press failed on. */
+	failed: { step: string; said: string } | null;
+}
+
+function useAnswers({ plan, asked, answers }: Pick<Drawn, "plan" | "asked" | "answers">): Drawn {
+	const queryClient = useQueryClient();
+	const press = useMutation({
+		mutationFn: ({ step, answer }: { step: string; answer: string | null }) =>
+			runCommand("plan.answer", {
+				step,
+				answer,
+				seen: asked.find((one) => one.step === step)?.seen ?? "",
+			}),
+		// After a refusal too: the plan moved, and the page shows the new one.
+		onSettled: () =>
+			Promise.all([
+				queryClient.invalidateQueries({ queryKey: ["plan"] }),
+				queryClient.invalidateQueries({ queryKey: ["operator-audit"] }),
+			]),
+	});
+	const { error, variables } = press;
+	return {
+		plan,
+		asked,
+		answers,
+		press: (step, answer) => press.mutate({ step: step.id, answer }),
+		busy: press.isPending,
+		failed:
+			error && variables
+				? {
+						step: variables.step,
+						said:
+							error instanceof OperatorApiError
+								? `${error.message}.`
+								: "No answer came back. Look again before you press a second time.",
+					}
+				: null,
+	};
+}
+
+function Refused({ step, drawn }: { step: PlanStep; drawn: Drawn }) {
+	return (
+		<p role="alert" className="text-[14px]">
+			{drawn.failed?.step === step.id ? drawn.failed.said : null}
+		</p>
+	);
+}
+
+function Answers({ step, drawn }: { step: PlanStep; drawn: Drawn }) {
+	const kind = (recommended: boolean) => (recommended ? "primary" : "secondary");
+	if (drawn.answers === "kept")
+		return (
+			<div>
+				<Small>Your answer. Claude reads it the next time you talk.</Small>
+				<div className="flex flex-wrap gap-2">
+					{step.answers.map((answer) => (
+						<button
+							key={answer.key}
+							type="button"
+							disabled={drawn.busy}
+							onClick={() => drawn.press(step, answer.key)}
+							className={buttonClass(kind(answer.recommended))}
+						>
+							{answer.label}
+						</button>
+					))}
+				</div>
+				<Refused step={step} drawn={drawn} />
+			</div>
+		);
+	return (
+		<div>
+			<Small>
+				{drawn.answers === "unknown" ? "Your answer cannot be kept right now. " : "Your answer. "}A
+				press copies it, and you paste it into the chat.
+			</Small>
+			<div className="flex flex-wrap gap-2">
+				{step.answers.map((answer) => (
+					<CopyButton
+						key={answer.key}
+						text={`${step.title}: ${answer.label}`}
+						kind={kind(answer.recommended)}
+					>
+						{answer.label}
+					</CopyButton>
+				))}
+			</div>
+		</div>
+	);
+}
+
 /** Everything a step holds, which is what its reader needs to do it. */
-function StepBody({ step, plan }: { step: PlanStep; plan: PlanFile }) {
+function StepBody({ step, drawn }: { step: PlanStep; drawn: Drawn }) {
+	const { plan } = drawn;
 	const place = plan.places.find((one) => one.id === step.place);
 	const held = waitsFor(step, plan);
-	const asks = step.holder === "owner" && step.state === "ready";
+	const asks = waitingForOwner(plan, drawn.asked).includes(step);
 	return (
 		<div className="mt-3 flex flex-col gap-4 rounded-[var(--radius-tile)] bg-wash p-4 text-[15px] leading-relaxed">
 			<div>
@@ -160,27 +263,13 @@ function StepBody({ step, plan }: { step: PlanStep; plan: PlanFile }) {
 					<Outside href={step.link}>Open the page for it</Outside>
 				</p>
 			) : null}
-			{asks && step.answers.length > 0 ? (
-				<div>
-					<Small>Your answer. A press copies it, and you paste it into the chat.</Small>
-					<div className="flex flex-wrap gap-2">
-						{step.answers.map((answer) => (
-							<CopyButton
-								key={answer.key}
-								text={`${step.title}: ${answer.label}`}
-								kind={answer.recommended ? "primary" : "secondary"}
-							>
-								{answer.label}
-							</CopyButton>
-						))}
-					</div>
-				</div>
-			) : null}
+			{asks && step.answers.length > 0 ? <Answers step={step} drawn={drawn} /> : null}
 		</div>
 	);
 }
 
-function Waiting({ steps, plan }: { steps: PlanStep[]; plan: PlanFile }) {
+function Waiting({ steps, drawn }: { steps: PlanStep[]; drawn: Drawn }) {
+	const answered = answeredByOwner(drawn.plan, drawn.asked);
 	return (
 		<Panel raised title="Waiting for you">
 			{steps.length === 0 ? (
@@ -201,12 +290,41 @@ function Waiting({ steps, plan }: { steps: PlanStep[]; plan: PlanFile }) {
 										<OpenPill what=" the step" />
 									</span>
 								</summary>
-								<StepBody step={step} plan={plan} />
+								<StepBody step={step} drawn={drawn} />
 							</details>
 						</li>
 					))}
 				</ul>
 			)}
+			{/* Always there, so that a press is said as its step goes from the list above. */}
+			<div role="status">
+				{answered.length > 0 ? (
+					<ul className="px-6 pb-3">
+						{answered.map((step) => (
+							<li
+								key={step.id}
+								className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline py-3 text-[15px]"
+							>
+								<div className="min-w-0 flex-1 basis-48">
+									<p>{step.title}</p>
+									<p className="text-[14px] text-ink-muted">
+										You said: {answeredWith(step, drawn.asked)}
+									</p>
+									<Refused step={step} drawn={drawn} />
+								</div>
+								<button
+									type="button"
+									disabled={drawn.busy}
+									onClick={() => drawn.press(step, null)}
+									className={buttonClass("secondary")}
+								>
+									Take it back<span className="sr-only"> ({step.title})</span>
+								</button>
+							</li>
+						))}
+					</ul>
+				) : null}
+			</div>
 		</Panel>
 	);
 }
@@ -250,11 +368,12 @@ function BetCard({ bet }: { bet: PlanBet }) {
 	);
 }
 
-function Roadmap({ plan, today }: { plan: PlanFile; today: string }) {
+function Roadmap({ drawn, today }: { drawn: Drawn; today: string }) {
+	const { plan, asked } = drawn;
 	return (
 		<ol className="px-6">
 			{byWeek(plan, today).map((step) => {
-				const { said, tone } = standsAt(step, plan);
+				const { said, tone } = standsAt(step, plan, asked);
 				return (
 					<li key={step.id} className="border-t border-hairline py-2.5">
 						<details className="group/step">
@@ -274,7 +393,7 @@ function Roadmap({ plan, today }: { plan: PlanFile; today: string }) {
 									</Chip>
 								</span>
 							</summary>
-							<StepBody step={step} plan={plan} />
+							<StepBody step={step} drawn={drawn} />
 						</details>
 					</li>
 				);
@@ -354,15 +473,17 @@ function WithOthers({ plan }: { plan: PlanFile }) {
 	);
 }
 
-function Written({ plan }: { plan: PlanFile }) {
+function Written(read: Pick<Drawn, "plan" | "asked" | "answers">) {
+	const drawn = useAnswers(read);
+	const { plan, asked } = drawn;
 	const today = dayOf(new Date().toISOString());
-	const waiting = waitingForOwner(plan);
+	const waiting = waitingForOwner(plan, asked);
 	return (
 		<Page
-			title={planHeadline(plan, today)}
+			title={planHeadline(plan, asked, today)}
 			lead={`Claude wrote this plan ${writtenWhen(plan, today)}. It asks at most ${plan.minutes_a_week} minutes of you in a week.`}
 		>
-			<Waiting steps={isResting(plan, today) ? waiting.slice(0, 1) : waiting} plan={plan} />
+			<Waiting steps={isResting(plan, today) ? waiting.slice(0, 1) : waiting} drawn={drawn} />
 			{plan.bets.length > 0 ? (
 				<Panel
 					title="What we are trying"
@@ -387,7 +508,7 @@ function Written({ plan }: { plan: PlanFile }) {
 				</Panel>
 			</Pair>
 			<Fold title="The whole roadmap" note={`${doneSaid(plan)}. Press a step to read it.`}>
-				<Roadmap plan={plan} today={today} />
+				<Roadmap drawn={drawn} today={today} />
 			</Fold>
 			<Fold title="The words" note="What we say, approved once.">
 				<TheWords plan={plan} />
@@ -408,7 +529,7 @@ export function Plan() {
 	});
 	if (error) return <Failed error={error} onRetry={() => refetch()} />;
 	if (!data) return <Loading />;
-	if (data.plan) return <Written plan={data.plan} />;
+	if (data.plan) return <Written plan={data.plan} asked={data.asked} answers={data.answers} />;
 	if (data.problem === "unreachable")
 		return (
 			<Page

@@ -4,21 +4,35 @@
  * one, and a plan nobody touched for three weeks rests.
  */
 
-import type { Plan, PlanBet, PlanStep } from "@/shared/api/schema";
+import type { Plan, PlanAsked, PlanBet, PlanStep } from "@/shared/api/schema";
 import { daysBetween } from "./deadline";
 
 const REST_AFTER_DAYS = 21;
 const COUNTED = ["Nothing", "One", "Two", "Three"];
 
-/** What waits for the owner: a step of theirs that everything is ready for. */
-export const waitingForOwner = (plan: Plan): PlanStep[] =>
-	plan.steps.filter((step) => step.holder === "owner" && step.state === "ready");
+const isAsked = (step: PlanStep): boolean => step.holder === "owner" && step.state === "ready";
+
+/** What the owner answered to a step, in the answer's own words, or null. The
+ * API says which answer still counts. */
+export function answeredWith(step: PlanStep, asked: PlanAsked[]): string | null {
+	const key = asked.find((one) => one.step === step.id)?.answer;
+	return key ? (step.answers.find((answer) => answer.key === key)?.label ?? key) : null;
+}
+
+/** What waits for the owner: a step of theirs that everything is ready for
+ * and that they have not answered. */
+export const waitingForOwner = (plan: Plan, asked: PlanAsked[]): PlanStep[] =>
+	plan.steps.filter((step) => isAsked(step) && !answeredWith(step, asked));
+
+/** What they answered, which is Claude's to act on. */
+export const answeredByOwner = (plan: Plan, asked: PlanAsked[]): PlanStep[] =>
+	plan.steps.filter((step) => isAsked(step) && answeredWith(step, asked));
 
 export const isResting = (plan: Plan, today: string): boolean =>
 	daysBetween(plan.written_at.slice(0, 10), today) > REST_AFTER_DAYS;
 
-export function planHeadline(plan: Plan, today: string): string {
-	const waiting = waitingForOwner(plan);
+export function planHeadline(plan: Plan, asked: PlanAsked[], today: string): string {
+	const waiting = waitingForOwner(plan, asked);
 	if (waiting.length === 0) return "Nothing waits for you.";
 	if (isResting(plan, today)) return "The plan rests. Start again with one thing.";
 	const minutes = waiting.reduce((sum, step) => sum + (step.minutes ?? 0), 0);
@@ -73,12 +87,16 @@ export interface Stands {
 	tone: "yours" | "done" | "quiet";
 }
 
-export function standsAt(step: PlanStep, plan: Plan): Stands {
+export function standsAt(step: PlanStep, plan: Plan, asked: PlanAsked[]): Stands {
 	if (step.state === "done")
 		return { said: step.out_on ? `Out ${step.out_on}` : "Done", tone: "done" };
 	if (step.state === "dropped") return { said: "Dropped", tone: "quiet" };
-	if (step.holder === "owner" && step.state === "ready")
-		return { said: "Waits for you", tone: "yours" };
+	if (isAsked(step)) {
+		const answer = answeredWith(step, asked);
+		return answer
+			? { said: `You said: ${answer}`, tone: "quiet" }
+			: { said: "Waits for you", tone: "yours" };
+	}
 	if (step.stands) return { said: step.stands, tone: "quiet" };
 	if (step.state === "ready")
 		return { said: step.holder === "claude" ? "Being made" : "With them", tone: "quiet" };

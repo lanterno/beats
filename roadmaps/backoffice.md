@@ -1,6 +1,6 @@
 # The back office, second version
 
-**Blocks:** nothing. **Blocked by:** the owner's yes to a second private bucket for step 4.
+**Blocks:** nothing. **Blocked by:** nothing.
 
 Asked for by the owner on 2026-12-22: a much better back office, with a marketing and sales
 center in it where Claude builds the plans. What is built is
@@ -14,8 +14,8 @@ can go wrong and says little about who comes and who stays. So it gets a second 
 - **Today** says how both halves stand, running the product and growing it, and names one next
   step.
 - **Plan** is the marketing and sales center: one page over one private file that Claude writes.
-  It is built, for reading ([docs/backoffice.md](../docs/backoffice.md) § *The plan*). That the
-  owner's answers are kept is step 4.
+  It is built, and keeps the owner's answers
+  ([docs/backoffice.md](../docs/backoffice.md) § *The plan*).
 - **Results** says who came and who stayed. It is built
   ([docs/backoffice.md](../docs/backoffice.md) § *The pages*).
 - The menu, which had fourteen entries, shrinks to nine.
@@ -124,11 +124,6 @@ may write to, by country and by means, is a set of places. No prospect is stored
 somebody writes in, the owner says so in the next sitting, and the note says what about, with no
 name.
 
-### Where the answers are kept
-
-In a second private bucket, which the operator's account writes through the runner, while it may only read
-the plan's own. Until then a press copies the answer, and the owner pastes it into the chat.
-
 ## Decisions this reopens
 
 In [docs/backoffice.md](../docs/backoffice.md) § *The pages, by the job they serve*, each to be
@@ -140,7 +135,6 @@ changed there when its step ships:
 | *Work queue* | It has a page | Its rows stand on Today. A second page only makes the counts disagree |
 | *Work queue* | The badge counts every row the queue lists | It counts only the kinds that are the operator's to act on, so a row nobody can act on no longer keeps it lit |
 | *Work queue* | "Nothing is stored" about a row | Holds for the platform's rows. A plan's step is a task, so it has a state |
-| *Review* | Every command is carried out from a page of its own | `plan.answer` acts where it stands. It touches no person, reaches nothing outside, and another press undoes it |
 | *People* and *Hours logged* | They are for the people who market the product, not for its operator | They are the owner's, so they sit in the owner's menu |
 
 ## What must not happen
@@ -168,20 +162,9 @@ changed there when its step ships:
 ## Work
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
-sentences that were not true, shipped on 2026-12-22, step 3, Plan and the *Records* entry of the menu, on 2026-12-25, step 5, the brake for a day with many people
+sentences that were not true, shipped on 2026-12-22, steps 3 and 4, Plan with the owner's answers and the *Records* entry of the menu, on 2026-12-25, step 5, the brake for a day with many people
 ([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and step 6, Results, on 2026-12-25.
 
-- [ ] **4. Answers are kept** (S). The second bucket, with `objectUser` for the operator on it
-  alone, and `plan.answer {step, answer or none, seen}` through the runner, where `seen` is a hash the
-  API gives with each step: 409 `PLAN_MOVED` if that step changed since the page loaded (the file's own
-  generation moves with every push). The answer is kept with that hash and the day it was given. One
-  given to an older wording of the step counts no more. `later` is the one key with a meaning of its
-  own, *Not this week*: it counts until the week is over, and then the step waits again. Every other
-  answer takes the step off the owner's list and leaves it to Claude. The step and the answer's key go
-  in the audit, never text. `pages/Review.test.ts:478` fails for a command without an entry in
-  `shared/commands.ts`; this one acts where it stands, so the test names it as its exception. Its own
-  tests go in a new file: `test_operator_commands.py` has 21 lines left under its ceiling. *Done when*
-  an answer pressed on a phone is in the next `plan.py pull`.
 - [ ] **7. Today, both halves** (M). `shared/lib/today.ts` with three pure functions:
   what is running, what is growing, what is next. The queue's rows with their reasons, `/queue`
   redirecting. The figures' age is printed. *Done when* the badge, the sentence and the list agree on

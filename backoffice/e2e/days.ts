@@ -287,7 +287,13 @@ export const quiet: Day = {
 		"/api/operator/jobs": [],
 		"/api/operator/audit": [],
 		"/api/operator/erasure-requests": [],
-		"/api/operator/plan": { available: true, plan: null, problem: null },
+		"/api/operator/plan": {
+			available: true,
+			plan: null,
+			problem: null,
+			answers: "kept",
+			asked: [],
+		},
 		"/api/operator/growth": {
 			own_left_out: 0,
 			members_left_out: 0,
@@ -547,7 +553,16 @@ export const busy: Day = {
 				closed_reason: "No account",
 			},
 		],
-		"/api/operator/plan": { available: true, plan, problem: null },
+		"/api/operator/plan": {
+			available: true,
+			plan,
+			problem: null,
+			answers: "kept",
+			asked: [
+				{ step: "picture", seen: "5f1c0a9e7b3d2c48", answer: "use" },
+				{ step: "store", seen: "a07e4419d2c6b85f", answer: null },
+			],
+		},
 		"/api/operator/growth": (query) => ({
 			own_left_out: 2,
 			members_left_out: 8,
@@ -817,7 +832,13 @@ export const outage: Day = {
 		"/api/operator/jobs": AWAY,
 		"/api/operator/audit": AWAY,
 		"/api/operator/erasure-requests": AWAY,
-		"/api/operator/plan": { available: true, plan: null, problem: "unreachable" },
+		"/api/operator/plan": {
+			available: true,
+			plan: null,
+			problem: "unreachable",
+			answers: "unknown",
+			asked: [],
+		},
 		"/api/operator/growth": AWAY,
 		"/api/operator/heard-of": AWAY,
 		"/api/operator/sheet-presses": AWAY,

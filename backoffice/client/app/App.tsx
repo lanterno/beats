@@ -223,7 +223,7 @@ function Nav() {
 	const counts: Record<Badge, number> = {
 		queue: queue.data ? waiting(queue.data) : 0,
 		jobs: queue.data ? jobsOn(queue.data) : 0,
-		plan: plan.data?.plan ? waitingForOwner(plan.data.plan).length : 0,
+		plan: plan.data?.plan ? waitingForOwner(plan.data.plan, plan.data.asked).length : 0,
 	};
 	const countOf = (entry: Entry) => (entry.badge ? counts[entry.badge] : 0);
 

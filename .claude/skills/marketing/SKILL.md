@@ -19,8 +19,9 @@ remote; your memory says where. Never give that repository a remote.
 ## A sitting
 
 1. From `api/`, `uv run python scripts/plan.py pull <folder>/plan.json`. It is
-   refused when the file here and the live one both changed: look at both.
-2. Take in what the owner says. A pasted "title: answer" is that step's answer:
+   refused when the file here and the live one both changed: look at both. It
+   prints what the owner answered on the page.
+2. Take in those answers and what the owner says. A pasted "title: answer" is an answer too:
    *it is out* makes the step `done` with `out_on`, *not this week* moves its
    `week`, and anything else is yours to act on.
 3. Bring the rest up to date: steps that went out, what waits for what, the
@@ -31,7 +32,8 @@ remote; your memory says where. Never give that repository a remote.
 5. Once a week, write the `note`: two or three plain sentences on what went out
    and what followed, and one row of `figures`.
 6. Set `written_at`, then `plan.py check`, then `plan.py push`, and commit the
-   file in its own repository. The page shows it at once, without a deploy.
+   file in its own repository. A push is refused when the owner answered since
+   the pull: pull again, and take that in first. The page shows it at once, without a deploy.
 
 ## What makes it a good plan
 

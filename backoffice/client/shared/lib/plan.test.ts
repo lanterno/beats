@@ -62,11 +62,28 @@ const bet = (over: Partial<PlanBet> = {}): PlanBet => ({
 describe("the plan's sentences", () => {
 	it("counts what waits for the owner and adds up its minutes", () => {
 		const others = [step("c", { holder: "claude" }), step("later", { state: "waiting" })];
-		expect(planHeadline(plan([step("a"), step("b"), ...others]), TODAY)).toBe(
+		expect(planHeadline(plan([step("a"), step("b"), ...others]), [], TODAY)).toBe(
 			"Two things wait for you, 40 minutes.",
 		);
-		expect(planHeadline(plan([step("a")]), TODAY)).toBe("One thing waits for you, 20 minutes.");
-		expect(planHeadline(plan(others), TODAY)).toBe("Nothing waits for you.");
+		expect(planHeadline(plan([step("a")]), [], TODAY)).toBe("One thing waits for you, 20 minutes.");
+		expect(planHeadline(plan(others), [], TODAY)).toBe("Nothing waits for you.");
+	});
+
+	it("stops counting a step once it is answered, and says the answer in its words", () => {
+		const answers = [
+			{ key: "out", label: "It is out", recommended: true },
+			{ key: "later", label: "Not this week", recommended: false },
+		];
+		const two = plan([step("a", { answers }), step("b", { answers })]);
+		const asked = [
+			{ step: "a", seen: "1", answer: "later" },
+			{ step: "b", seen: "2", answer: null },
+		];
+		expect(planHeadline(two, asked, TODAY)).toBe("One thing waits for you, 20 minutes.");
+		expect(two.steps.map((one) => standsAt(one, two, asked).said)).toEqual([
+			"You said: Not this week",
+			"Waits for you",
+		]);
 	});
 
 	it("rests after three weeks, and not on their last day", () => {
@@ -95,8 +112,8 @@ describe("the plan's sentences", () => {
 	it("says what a step waits for only while that is open", () => {
 		const first = step("first");
 		const then = step("then", { state: "waiting", waits_for: ["first"] });
-		expect(standsAt(then, plan([first, then])).said).toBe("Waits for another step");
-		expect(standsAt(then, plan([{ ...first, state: "done" }, then])).said).toBe("Later");
+		expect(standsAt(then, plan([first, then]), []).said).toBe("Waits for another step");
+		expect(standsAt(then, plan([{ ...first, state: "done" }, then]), []).said).toBe("Later");
 	});
 
 	it("leaves a dropped step out of what is owed", () => {

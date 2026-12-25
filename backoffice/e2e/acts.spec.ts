@@ -4,7 +4,7 @@
  */
 
 import { expect, type Page, type Route, test } from "@playwright/test";
-import type { AccountMatch } from "@/shared/api/schema";
+import type { AccountMatch, PlanState } from "@/shared/api/schema";
 import { inaccessible, open, settled, sticksOut } from "./backoffice";
 import { ACCOUNT, AWAY, busy, NOW, outage, quiet } from "./days";
 
@@ -117,6 +117,49 @@ test.describe("an act", () => {
 		await expect(page.locator("h1")).toHaveText("This may have happened all the same.");
 		await expect(page.getByText("Nothing has happened yet.")).toHaveCount(0);
 		await expect(page.getByRole("link", { name: "Jobs and windows" }).last()).toBeVisible();
+	});
+});
+
+test.describe("an answer to the plan", () => {
+	const read = busy.reads["/api/operator/plan"] as PlanState;
+	/** The plan as it reads once `answer` was given to the store's step. */
+	const answered = (answer: string | null) => ({
+		...read,
+		asked: read.asked.map((one) => (one.step === "store" ? { ...one, answer } : one)),
+	});
+
+	test("is kept where it is pressed, and can be taken back", async ({ page }) => {
+		const sent: unknown[] = [];
+		await open(page, busy, "/plan");
+		await expect(page.locator("h1")).toHaveText("One thing waits for you, 35 minutes.");
+		await page.route("**/commands/plan.answer", async (route) => {
+			const { args } = route.request().postDataJSON();
+			sent.push(args);
+			await page.route("**/api/operator/plan", (r) => r.fulfill({ json: answered(args.answer) }));
+			await route.fulfill({ json: { queued: false } });
+		});
+		await page.getByText("Send the timer to the store").first().click();
+		await page.getByRole("button", { name: "Not this week" }).click();
+		await expect(page.locator("h1")).toHaveText("Nothing waits for you.");
+		await expect(page.getByText("You said: Not this week").first()).toBeVisible();
+
+		await page.getByRole("button", { name: "Take it back (Send the timer to the store)" }).click();
+		await expect(page.locator("h1")).toHaveText("One thing waits for you, 35 minutes.");
+		const step = { step: "store", seen: "a07e4419d2c6b85f" };
+		expect(sent).toEqual([
+			{ ...step, answer: "later" },
+			{ ...step, answer: null },
+		]);
+	});
+
+	test("that was refused says why, and the step waits on", async ({ page }) => {
+		await open(page, busy, "/plan");
+		const refusal = { detail: "The plan changed since this page was opened", code: "PLAN_MOVED" };
+		await page.route("**/commands/plan.answer", (r) => r.fulfill({ status: 409, json: refusal }));
+		await page.getByText("Send the timer to the store").first().click();
+		await page.getByRole("button", { name: "It is out" }).click();
+		await expect(page.getByRole("alert").filter({ hasText: refusal.detail })).toBeVisible();
+		await expect(page.locator("h1")).toHaveText("One thing waits for you, 35 minutes.");
 	});
 });
 

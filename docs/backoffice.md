@@ -159,6 +159,7 @@ either is the signal it was put in the wrong place.
 | `organisation.begin_closing` / `cancel_closing` | inline | the name / — | the twins (start or move / cancel) |
 | `organisation.delete` | job, 1 day | the name | the twin of `delete_organisation` |
 | `retention.purge` | job, 1 day | the name, or `all` | `purge_expired_records(organisation_id=…)` |
+| `plan.answer` | inline, where it stands | — | the answers' bucket (§ The plan) |
 | `job.cancel` | inline | — | the job store; lifts a suspension only when it was the erasure's |
 
 **The operator API's schema names what each command takes**: `x-command-args`
@@ -426,8 +427,8 @@ a reason) and `deploy.unfreeze` — the runner and the audit like every act.
 What is tried to bring people in, and who does what next, is one page, `/plan`, over one
 file (2026-12-25). Claude writes the file and the owner reads it, so the center where
 marketing and selling are planned is a page of the back office and not a tool beside it.
-The page only reads. The plan is changed in the chat, and a press on one of a step's
-answers copies it for there.
+The plan is changed in the chat. On the page the owner answers the steps that wait for them,
+and Claude reads the answers with the next `pull`.
 
 **What it holds** is four kinds of thing (`operator/plan.py` has the fields):
 
@@ -469,6 +470,20 @@ This repository is public and the plan is not: the script refuses a folder in a 
 remote, and the pre-commit hook refuses a file called `plan.json`. How Claude goes about it is
 `.claude/skills/marketing/SKILL.md`. Locally `OPERATOR_PLAN_FILE` names a file on disk, which
 the settings refuse outside the development stand-in.
+
+**Where an answer is kept.** `answers.json`, in a second private bucket that the operator's
+account may write (`operator/plan_answers.py`), so that it can never write the plan it draws.
+A press runs `plan.answer {step, answer or none, seen}` through the runner, and pressing *Take it
+back* sends none. The audit gets the step and the answer's key, never text.
+
+- `seen` is a hash of the step that the read gives out. A step that changed since the page was
+  opened is 409 `PLAN_MOVED`, and an answer to an older wording counts no more.
+- *Not this week* (`later`) is the one key with a meaning of its own: it counts until the week is
+  over, and then the step waits again. Any other answer takes the step off the owner's list and
+  leaves it to Claude.
+- `plan.py pull` prints the answers, and `push` refuses to go over one that no `pull` has shown.
+- Where no bucket is named, or it does not answer, the page says so and a press copies the answer
+  for the chat.
 
 | Instead of the bucket | Why not |
 |---|---|
@@ -714,9 +729,11 @@ cannot keep.
   whole address through the same `POST /accounts/lookup`. Pages are filtered
   by what is typed; people never are — a fragment finds no one. A command
   never runs from it, and an address is forgotten when the dialog closes.
-- **Review** (`/review/{command}/{subject}`): every command is carried out
-  from a page of its own, and every other page offers an act only as a link
-  there. It shows what the act would change (`POST /commands/{name}/preview`,
+- **Review** (`/review/{command}/{subject}`): every command but one is
+  carried out from a page of its own, and every other page offers an act only
+  as a link there. The one is `plan.answer`, which acts where it stands: it
+  touches no person, reaches nothing outside, and another press undoes it. A
+  review shows what the act would change (`POST /commands/{name}/preview`,
   which writes nothing and refuses a `viewer` as the act does), who notices
   and whether it can be undone (fixed text per command,
   `client/shared/commands.ts`), and the typed confirmation. A refused
@@ -796,7 +813,7 @@ cannot keep.
   one of them is shown, and carries the count of failed jobs while it is closed.
 - **Plan** (`GET /api/operator/plan`; § The plan): how many things wait for the owner and how
   long they take, each opening in place with why, the words to copy, the place's rules
-  and its answers; the bets, each with its count on a line that shows where we stop and go on;
+  and its answers, and below them what the owner answered, to be taken back; the bets, each with its count on a line that shows where we stop and go on;
   what Claude and others are on; the week's note. Closed below stand the whole roadmap by week,
   the words and the places. The menu's count is what waits for the owner.
 - **People** and **Results** (shipped 2026-11-16 as a group called *Growth*; Results was

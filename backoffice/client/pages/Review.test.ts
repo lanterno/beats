@@ -545,7 +545,9 @@ describe("what a review sends, against the API's schema", () => {
 
 	it("has a review for every command the API runs", () => {
 		expect(commands.length).toBeGreaterThan(0);
-		for (const [name] of commands) expect(commandSpec(name), name).toBeDefined();
+		// An answer to the plan is kept where it is pressed (docs/backoffice.md § The plan).
+		const reviewed = commands.filter(([name]) => name !== "plan.answer");
+		for (const [name] of reviewed) expect(commandSpec(name), name).toBeDefined();
 	});
 
 	it("sends, with every box filled, only arguments the command takes, each of its kind", () => {
