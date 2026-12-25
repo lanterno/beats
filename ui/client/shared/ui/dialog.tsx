@@ -95,7 +95,8 @@ export function Dialog({
 				<DialogPrimitive.Content
 					onCloseAutoFocus={handleCloseAutoFocus}
 					className={cn(
-						"fixed z-[71] bg-card text-foreground shadow-card",
+						// Opaque, unlike a card: over another dialog, 3 % of its text shows through.
+						"fixed z-[71] bg-[hsl(var(--card))] text-foreground shadow-card",
 						// Mobile: bottom-sheet, full-width, rounded top corners only.
 						"inset-x-0 bottom-0 rounded-t-[1.75rem] p-5",
 						"max-h-[90vh] overflow-y-auto",
