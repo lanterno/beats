@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { OrganisationSummary } from "@/shared/api/schema";
-import { deletionOf, deletionReady, highestRole, projectsFact, standing } from "./organisations";
+import {
+	deletionOf,
+	deletionReady,
+	highestRole,
+	projectsFact,
+	seats,
+	standing,
+} from "./organisations";
 
 const NOW = new Date("2026-11-14T12:00:00Z");
 
@@ -14,6 +21,8 @@ const org = (over: Partial<OrganisationSummary> = {}): OrganisationSummary => ({
 	members_by_role: { owner: 1, member: 4 },
 	active_assignments: 3,
 	retention_years: null,
+	months_approved: 0,
+	last_act_on: null,
 	...over,
 });
 
@@ -99,5 +108,12 @@ describe("projectsFact", () => {
 		expect(projectsFact(3, 0)).toBe("3");
 		expect(projectsFact(3, 1)).toBe("3, 1 brought in by a member");
 		expect(projectsFact(3, 2)).toBe("3, 2 brought in by members");
+	});
+});
+
+describe("seats", () => {
+	it("counts everybody who has joined, a viewer too, and the fifth is still free", () => {
+		expect(seats({ owner: 1, member: 3, viewer: 1 })).toBe("5 of 5 free");
+		expect(seats({ owner: 1, member: 4, viewer: 1 })).toBe("6, past the free 5");
 	});
 });

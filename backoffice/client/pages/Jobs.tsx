@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { get } from "@/shared/api/client";
+import { commandSpec, EVERY_ORGANISATION } from "@/shared/commands";
 import { minuteOf } from "@/shared/lib/format";
 import { isLate } from "@/shared/lib/queue";
 import {
@@ -69,6 +70,19 @@ function JobState({ state }: { state: unknown }) {
 	const name = text(state);
 	return <Chip>{name.charAt(0).toUpperCase() + name.slice(1)}</Chip>;
 }
+
+/** The command as its review calls it. */
+const titleOf = (row: Row): string => commandSpec(text(row.command))?.title ?? text(row.command);
+
+/** What it acts on: an organisation by its name, an account by its id. */
+const subjectOf = (row: Row) =>
+	row.organisation ? (
+		text(row.organisation)
+	) : row.subject_id === EVERY_ORGANISATION ? (
+		"Every organisation"
+	) : (
+		<Id>{text(row.subject_id)}</Id>
+	);
 
 /** "0 of 3", and the last error under a job that has one. */
 function Tries({ row }: { row: Row }) {
@@ -160,8 +174,8 @@ export function Jobs() {
 					]}
 					rows={rows.map((r) => [
 						minuteOf(r.queued_at),
-						text(r.command),
-						<Id key="subject">{text(r.subject_id)}</Id>,
+						titleOf(r),
+						subjectOf(r),
 						minuteOf(r.run_after),
 						<JobState key="state" state={r.state} />,
 						<Tries key="tries" row={r} />,
@@ -169,7 +183,7 @@ export function Jobs() {
 							<Link
 								key={`cancel-${text(r.id)}`}
 								to={`/review/job.cancel/${text(r.id)}`}
-								aria-label={`Cancel ${text(r.command)} for ${text(r.subject_id)}`}
+								aria-label={`Cancel: ${titleOf(r)}, ${text(r.organisation ?? r.subject_id)}`}
 								className={buttonClass("secondary")}
 							>
 								Cancel

@@ -466,6 +466,8 @@ function CommandReview() {
 	const blocked = preview.data?.already_queued === true;
 	const needsTyping = preview.data?.confirmation_required === true;
 	const withId = preview.data?.confirm_with_id === true;
+	/** An account whose id is what has to be typed. */
+	const hidden = needsTyping && withId && spec.family === "account";
 	// The act runs only what was reviewed: typing has settled, and the
 	// preview has answered for these arguments — not still loading, and not
 	// the previous one kept on screen meanwhile.
@@ -522,7 +524,10 @@ function CommandReview() {
 					"Nothing has happened yet."
 				) : (
 					<>
-						Acting on <Id>{subject}</Id>. Nothing has happened yet.
+						{/* Never what is to be typed below: read off the page, it would prove
+						nothing. */}
+						Acting on {hidden ? "the account ending " : null}
+						<Id>{hidden ? subject.slice(-6) : subject}</Id>. Nothing has happened yet.
 					</>
 				)
 			}

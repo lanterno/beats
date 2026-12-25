@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueueRow } from "@/shared/api/schema";
-import { bucketOf, dueLabel, KINDS, kindOf, worthKnowing, yours } from "./queue";
+import { bucketOf, dueLabel, jobName, KINDS, kindOf, worthKnowing, yours } from "./queue";
 
 const NOW = new Date("2026-11-14T12:00:00Z");
 const at = (iso: string) => ({ since: "2026-11-01T00:00:00Z", due: iso });
@@ -42,6 +42,8 @@ describe("whose a row is", () => {
 		since: null,
 		due: "2026-11-20T00:00:00Z",
 		count: 1,
+		organisation: null,
+		command: "account.erase",
 	});
 
 	it("is the operator's for what only they can settle, and each row is on one list", () => {
@@ -64,12 +66,16 @@ describe("a job's row", () => {
 		since: due,
 		due,
 		count: 1,
+		organisation: null,
+		command: "account.erase",
 	});
 
 	// The runner takes what is due every 15 minutes.
 	it("is in its window until two ticks past its time, and then needs somebody", () => {
 		const next = job("2026-11-14T11:31:00Z");
-		expect(kindOf(next, NOW).title(next)).toBe("Job 439011 is waiting out its window");
+		expect(kindOf(next, NOW).title(next)).toBe(
+			"The erasure of an account is waiting out its window",
+		);
 		expect([bucketOf(next, NOW), yours([next], NOW), worthKnowing([next], NOW)]).toEqual([
 			"today",
 			[],
@@ -77,7 +83,7 @@ describe("a job's row", () => {
 		]);
 		const late = job("2026-11-14T11:29:00Z");
 		expect(kindOf(late, NOW).title(late)).toBe(
-			"Job 439011 was to run at 2026-11-14 11:29 UTC and is not done",
+			"The erasure of an account was to run at 2026-11-14 11:29 UTC and is not done",
 		);
 		expect([bucketOf(late, NOW), yours([late], NOW), worthKnowing([late], NOW)]).toEqual([
 			"overdue",
@@ -113,5 +119,18 @@ describe("a control's row", () => {
 		expect(title(control("control_slowed_network", "signups", 3))).toBe(
 			"Sign-ups from 3 networks are slowed",
 		);
+	});
+});
+
+describe("what a job is called", () => {
+	it("names an organisation, and never a person", () => {
+		const said = (command: string, organisation: string | null) =>
+			jobName({ command, organisation });
+		expect(said("organisation.delete", "Acme")).toBe("The deletion of Acme");
+		expect(said("retention.purge", "Acme")).toBe("The purge of Acme's old records");
+		// Of the whole platform, whose subject is no organisation.
+		expect(said("retention.purge", null)).toBe("The purge of old records");
+		expect(said("account.erase", null)).toBe("The erasure of an account");
+		expect(said("made.up", null)).toBe("A job");
 	});
 });

@@ -67,6 +67,22 @@ interface Kind {
 
 const short = (id: string) => id.slice(-6);
 
+/** The organisation a row is about, by its name. */
+const org = (row: QueueRow): string => row.organisation || `Organisation ${short(row.subject_id)}`;
+
+/** What a job does, and to which organisation. Never to whose account: a page
+ * of the queue names no person. */
+export function jobName({ command, organisation }: Pick<QueueRow, "command" | "organisation">) {
+	if (command === "account.erase") return "The erasure of an account";
+	if (command === "organisation.delete") {
+		return `The deletion of ${organisation || "an organisation"}`;
+	}
+	if (command === "retention.purge") {
+		return `The purge of ${organisation ? `${organisation}'s ` : ""}old records`;
+	}
+	return "A job";
+}
+
 /** "Coach is", "Sign-ups are": a control's title and the verb it takes. */
 function controlIs(name: string): string {
 	const control = CONTROLS[name as ControlName];
@@ -76,7 +92,7 @@ function controlIs(name: string): string {
 
 export const KINDS: Record<QueueRow["kind"], Kind> = {
 	organisation_without_owner: {
-		title: (row) => `Organisation ${short(row.subject_id)} has no owner`,
+		title: (row) => `${org(row)} has no owner`,
 		label: "Organisation",
 		why: "Nobody can manage its members or close it. You can step in only when the organisation asks.",
 		next: "Open the organisation",
@@ -84,7 +100,7 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		runbook: "organisation-owner",
 	},
 	organisation_all_owners_suspended: {
-		title: (row) => `Every owner of organisation ${short(row.subject_id)} is suspended`,
+		title: (row) => `Every owner of ${org(row)} is suspended`,
 		label: "Organisation",
 		why: "Its owners are there but cannot sign in, so in practice nobody manages it.",
 		next: "Open the organisation",
@@ -92,7 +108,7 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		runbook: "organisation-owners-suspended",
 	},
 	job_failed: {
-		title: (row) => `Job ${short(row.subject_id)} failed three times`,
+		title: (row) => `${jobName(row)} failed three times`,
 		label: "Job",
 		why: "It gave up after its third attempt and will not try again. Read its last error, then queue the command again or leave it.",
 		next: "Open the job queue",
@@ -100,7 +116,7 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 		runbook: "job-failed",
 	},
 	job_queued: {
-		title: (row) => `Job ${short(row.subject_id)} is waiting out its window`,
+		title: (row) => `${jobName(row)} is waiting out its window`,
 		label: "Job",
 		why: "It runs when its window ends. Until then it can still be cancelled, which is the reason the window exists.",
 		next: "Open the job queue",
@@ -109,7 +125,7 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 	},
 	approvals_superseded: {
 		title: (row) =>
-			`${row.count === 1 ? "An approved month was" : `${row.count} approved months were`} superseded in organisation ${short(row.subject_id)}`,
+			`${row.count === 1 ? "An approved month was" : `${row.count} approved months were`} superseded at ${org(row)}`,
 		label: "Organisation",
 		why: "A contract change moved figures inside an approved month. The organisation reopens it; this only says it has not, yet. No member is named here.",
 		next: "Open the organisation",
@@ -118,7 +134,7 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 	},
 	absence_requests_pending: {
 		title: (row) =>
-			`${row.count === 1 ? "An absence request is" : `${row.count} absence requests are`} waiting in organisation ${short(row.subject_id)}`,
+			`${row.count === 1 ? "An absence request is" : `${row.count} absence requests are`} waiting at ${org(row)}`,
 		label: "Organisation",
 		why: "Nobody there has decided them. Usually a decider is away; the organisation answers, not you. No member is named here.",
 		next: "Open the organisation",
@@ -188,8 +204,7 @@ export const KINDS: Record<QueueRow["kind"], Kind> = {
 
 /** A queued job past its time, which is another story than one in its window. */
 const LATE: Pick<Kind, "title" | "why" | "runbook"> = {
-	title: (row) =>
-		`Job ${short(row.subject_id)} was to run at ${minuteOf(row.due)} UTC and is not done`,
+	title: (row) => `${jobName(row)} was to run at ${minuteOf(row.due)} UTC and is not done`,
 	why: "Its window is over, and the job runner takes what is due every 15 minutes. So the runner has stopped, or its run of this job died: look at the runs of beats-operator-jobs in Cloud Run. Nothing else that waits will run either while it has stopped.",
 	runbook: "job-late",
 };

@@ -25,6 +25,7 @@ import type {
 	QueueRow,
 	ReleasesReport,
 } from "@/shared/api/schema";
+import { commandSpec } from "@/shared/commands";
 import { useConsole } from "@/shared/lib/console";
 import { dollars, formatBytes, minuteOf } from "@/shared/lib/format";
 import { growing, loggedTime, nextStep, signedUp } from "@/shared/lib/growing";
@@ -465,7 +466,7 @@ export function Today() {
 							head={[day("When"), "Command", "Subject", "By"]}
 							rows={rows.map((row) => [
 								minuteOf(row.at),
-								String(row.command ?? "—"),
+								commandSpec(String(row.command))?.title ?? String(row.command ?? "—"),
 								<Id key="s">{String(row.subject_id ?? "—")}</Id>,
 								String(row.operator_email ?? "—"),
 							])}

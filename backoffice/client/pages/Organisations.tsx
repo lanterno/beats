@@ -18,7 +18,7 @@ import type {
 	OrganisationDetail,
 	OrganisationSummary,
 } from "@/shared/api/schema";
-import { dayOf, minuteOf } from "@/shared/lib/format";
+import { dayOf, minuteOf, whole } from "@/shared/lib/format";
 import {
 	type Deletion,
 	deletionOf,
@@ -26,13 +26,13 @@ import {
 	eventWords,
 	highestRole,
 	keepsFor,
-	memberCount,
 	type OrgGroup,
 	organisationHeadline,
 	organisationsHeadline,
 	projectsFact,
 	rolesOnLadder,
 	type Standing,
+	seats,
 	standing,
 	timesheets,
 } from "@/shared/lib/organisations";
@@ -135,16 +135,24 @@ export function Organisations() {
 			<Panel raised>
 				<div className="pt-3">
 					<Table
-						head={["Organisation", figure("Members"), "Ownership", "Keeps records for", "State"]}
+						head={[
+							"Organisation",
+							"Seats",
+							figure("Months approved"),
+							day("Last act"),
+							"Ownership",
+							"State",
+						]}
 						rows={shown.map(({ o, s }) => [
 							<Link key={o.id} to={`/organisations/${o.id}`} className="link font-bold">
 								{o.name}
 							</Link>,
-							memberCount(o.members_by_role),
+							seats(o.members_by_role),
+							whole(o.months_approved),
+							o.last_act_on ?? "—",
 							<Chip key="ownership" tone={s.ownership.tone}>
 								{s.ownership.label}
 							</Chip>,
-							keepsFor(o.retention_years),
 							<Chip key="state" tone={s.state.tone}>
 								{s.state.label}
 							</Chip>,
@@ -189,9 +197,10 @@ export function Organisations() {
 				</Panel>
 				<Panel title="Rules that apply here">
 					<Prose>
-						While an organisation has an owner, nothing here can change it. A suspended owner still
-						counts. Project names, team names, clients and the reasons in their audit stay out of
-						this page, and so does who its members are.{" "}
+						A seat is anybody who has joined, whatever their role. While an organisation has an
+						owner, nothing here can change it. A suspended owner still counts. Project names, team
+						names, clients and the reasons in their audit stay out of this page, and so does who its
+						members are.{" "}
 						<Link to="/runbooks/organisation-owner" className="link">
 							Read the runbook
 						</Link>
@@ -307,12 +316,13 @@ export function Organisation() {
 					<Panel title="This organisation">
 						<Facts
 							items={[
-								["Members", `${memberCount(s.members_by_role)} active`],
+								["Seats", seats(s.members_by_role)],
 								["Highest active role", highestRole(s.members_by_role)],
 								["Keeps records for", keepsFor(s.retention_years)],
 								["Projects", projectsFact(data.projects, data.connected_projects)],
 								["Active assignments", s.active_assignments],
 								["Timesheets", timesheets(data.timesheets_by_status)],
+								["Last act in its log", s.last_act_on ?? "None"],
 								["Closing", s.closes_on ?? "Not closing"],
 								["Created", dayOf(s.created_at)],
 							]}

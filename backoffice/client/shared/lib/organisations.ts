@@ -124,6 +124,16 @@ export function memberCount(byRole: Record<string, number> | undefined): number 
 	return Object.values(byRole ?? {}).reduce((sum, n) => sum + n, 0);
 }
 
+/** The seats that cost nothing (docs/pricing.md). */
+export const FREE_SEATS = 5;
+
+/** "4 of 5 free", or "34, past the free 5". A seat is anybody who has joined,
+ * whatever their role, so the count is the members'. */
+export function seats(byRole: Record<string, number> | undefined): string {
+	const n = memberCount(byRole);
+	return n > FREE_SEATS ? `${n}, past the free ${FREE_SEATS}` : `${n} of ${FREE_SEATS} free`;
+}
+
 /** "Admin, 2 people": the highest role anyone active holds, and how many
  * hold it. Read off the ladder, not off the order the API listed them in. */
 export function highestRole(byRole: Record<string, number> | undefined): string {

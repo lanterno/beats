@@ -332,6 +332,8 @@ export const quiet: Day = {
 				active_assignments: 0,
 				retention_years: null,
 				closes_on: null,
+				months_approved: 0,
+				last_act_on: null,
 				owners: 1,
 				all_owners_suspended: false,
 			},
@@ -386,12 +388,19 @@ export const quiet: Day = {
 	},
 };
 
-const due = (kind: QueueRow["kind"], days: number, over: Partial<QueueRow> = {}): QueueRow => ({
+const LONG_NAME = "Bundesverband der Zeiterfassungsfreunde";
+const due = (
+	kind: QueueRow["kind"],
+	days: number,
+	over: Partial<Whole<QueueRow>> = {},
+): Whole<QueueRow> => ({
 	kind,
 	subject_id: ORGANISATION,
 	since: at(days - 14),
 	due: at(days),
 	count: 1,
+	organisation: kind.startsWith("organisation") || kind.startsWith("approvals") ? LONG_NAME : null,
+	command: kind.startsWith("job") ? "account.erase" : null,
 	...over,
 });
 
@@ -417,6 +426,7 @@ const job = (state: string, days: number, over = {}) => ({
 	attempts: 0,
 	error: null,
 	needs_somebody: state === "failed",
+	organisation: null,
 	...over,
 });
 
@@ -640,7 +650,7 @@ export const busy: Day = {
 			organisations: [
 				{
 					organisation_id: ORGANISATION,
-					organisation_name: "Bundesverband der Zeiterfassungsfreunde",
+					organisation_name: LONG_NAME,
 					role: "admin",
 					active: true,
 				},
@@ -655,12 +665,14 @@ export const busy: Day = {
 		"/api/operator/organisations": [
 			{
 				id: ORGANISATION,
-				name: "Bundesverband der Zeiterfassungsfreunde",
+				name: LONG_NAME,
 				created_at: at(-200),
 				members_by_role: { admin: 1, manager: 2, member: 31 },
 				active_assignments: 58,
 				retention_years: 10,
 				closes_on: on(40),
+				months_approved: 41,
+				last_act_on: on(-3),
 				owners: 0,
 				all_owners_suspended: false,
 			},
@@ -672,6 +684,8 @@ export const busy: Day = {
 				active_assignments: 6,
 				retention_years: null,
 				closes_on: null,
+				months_approved: 0,
+				last_act_on: null,
 				owners: 1,
 				all_owners_suspended: true,
 			},
@@ -679,12 +693,14 @@ export const busy: Day = {
 		"/api/operator/organisations/{organisation_id}": {
 			summary: {
 				id: ORGANISATION,
-				name: "Bundesverband der Zeiterfassungsfreunde",
+				name: LONG_NAME,
 				created_at: at(-200),
 				members_by_role: { admin: 1, manager: 2, member: 31 },
 				active_assignments: 58,
 				retention_years: 10,
 				closes_on: on(40),
+				months_approved: 41,
+				last_act_on: on(-3),
 				owners: 0,
 				all_owners_suspended: false,
 			},

@@ -110,7 +110,15 @@ const row = (
 	kind: QueueRow["kind"],
 	due: string,
 	since: string | null = "2026-12-01T00:00:00Z",
-): QueueRow => ({ kind, subject_id: "507f1f77bcf86cd799439011", since, due, count: 1 });
+): QueueRow => ({
+	kind,
+	subject_id: "507f1f77bcf86cd799439011",
+	since,
+	due,
+	count: 1,
+	organisation: null,
+	command: "account.erase",
+});
 
 const quiet: Checks = {
 	health: answered(health()),
@@ -220,7 +228,9 @@ describe("something is wrong", () => {
 		});
 		expect(said.title).toBe("47.2% of requests failed in the last hour.");
 		expect(said.lead).toContain("Up 96.20% over the last day, below the 99.5% target.");
-		expect(said.lead).toContain("First to do: Job 439011 failed three times. Overdue 2 d.");
+		expect(said.lead).toContain(
+			"First to do: The erasure of an account failed three times. Overdue 2 d.",
+		);
 		expect(said.runbook).toBe("api-5xx");
 		expect(said.about).toBe("trouble");
 	});
@@ -331,7 +341,7 @@ describe("something is wrong", () => {
 				// Of the title and of the line above, and not of what follows.
 				"That is as of 2026-12-22 11:59 UTC.",
 				"Customers are being told of an outage.",
-				"First to do: Job 439011 failed three times. Overdue 2 d.",
+				"First to do: The erasure of an account failed three times. Overdue 2 d.",
 				"That is as of 2026-12-22 11:00 UTC.",
 				"2 checks did not answer: live health and the work queue.",
 			].join(" "),
@@ -355,7 +365,9 @@ describe("a check did not answer", () => {
 			queue: answered([row("job_failed", "2026-12-20T00:00:00Z")]),
 		});
 		expect(said.title).toBe("One check did not answer: live health.");
-		expect(said.lead).toContain("First to do: Job 439011 failed three times. Overdue 2 d.");
+		expect(said.lead).toContain(
+			"First to do: The erasure of an account failed three times. Overdue 2 d.",
+		);
 		expect(said.about).toBe("silence");
 	});
 
@@ -424,7 +436,7 @@ describe("the queue", () => {
 
 	it("names the first, and says that the product itself is up", () => {
 		expect(say({ queue: answered([late, soon]) }).lead).toBe(
-			"First: Job 439011 failed three times. Overdue 2 d. Up 99.97% over the last day.",
+			"First: The erasure of an account failed three times. Overdue 2 d. Up 99.97% over the last day.",
 		);
 	});
 
@@ -441,7 +453,7 @@ describe("the queue", () => {
 		const said = say({ queue: answered([row("job_queued", "2026-12-19T12:00:00Z")]) });
 		expect(said.title).toBe("One thing is overdue.");
 		expect(said.lead).toContain(
-			"Job 439011 was to run at 2026-12-19 12:00 UTC and is not done. Overdue 3 d.",
+			"The erasure of an account was to run at 2026-12-19 12:00 UTC and is not done. Overdue 3 d.",
 		);
 	});
 });
