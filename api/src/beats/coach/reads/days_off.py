@@ -31,8 +31,15 @@ from beats.coach.reads.projects import ProjectRef
 from beats.coach.repos import fmt_hours
 from beats.domain.contracts import within_contract
 from beats.domain.exceptions import UnknownHolidayRegion, VacationYearOutOfRange
-from beats.domain.holidays import HolidaySource
-from beats.domain.models import Contract, Project, ProjectKind
+from beats.domain.holidays import Holiday, HolidaySource
+from beats.domain.models import (
+    Absence,
+    Contract,
+    Project,
+    ProjectKind,
+    VacationEntitlement,
+    VacationStanding,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +164,28 @@ def _vacation_line(row: VacationOfYear) -> str:
     )
 
 
+def vacation_of_year(
+    project: Project, entitlement: VacationEntitlement, standing: VacationStanding
+) -> VacationOfYear:
+    opening = standing.year.accrued is None
+    return VacationOfYear(
+        project_id=project.id or "",
+        project_name=project.name,
+        days_per_year=entitlement.days_per_year,
+        given_this_year_days=standing.year.accrued,
+        counted_from=entitlement.opening_on if opening else None,
+        opening_days=entitlement.opening_days if opening else None,
+        carried_in_days=standing.year.carried_in,
+        carry_over_rule=entitlement.carry_over.value,
+        carry_over_at_most_days=entitlement.carry_over_max_days,
+        available_days=standing.year.available,
+        booked_days=standing.year.booked,
+        taken_days=standing.taken,
+        planned_days=standing.planned,
+        left_days=standing.year.remaining,
+    )
+
+
 async def _get_vacation(ctx: ToolContext, tool_input: dict) -> Answer:
     year = year_argument(ctx, tool_input)
 
@@ -168,23 +197,7 @@ async def _get_vacation(ctx: ToolContext, tool_input: dict) -> Answer:
             standing = await ctx.repos.contracts.vacation_standing(project.id or "", year, ctx.tz)
         except VacationYearOutOfRange as exc:
             return str(exc)[0].lower() + str(exc)[1:]
-        opening = standing.year.accrued is None
-        return VacationOfYear(
-            project_id=project.id or "",
-            project_name=project.name,
-            days_per_year=entitlement.days_per_year,
-            given_this_year_days=standing.year.accrued,
-            counted_from=entitlement.opening_on if opening else None,
-            opening_days=entitlement.opening_days if opening else None,
-            carried_in_days=standing.year.carried_in,
-            carry_over_rule=entitlement.carry_over.value,
-            carry_over_at_most_days=entitlement.carry_over_max_days,
-            available_days=standing.year.available,
-            booked_days=standing.year.booked,
-            taken_days=standing.taken,
-            planned_days=standing.planned,
-            left_days=standing.year.remaining,
-        )
+        return vacation_of_year(project, entitlement, standing)
 
     rows, left_out = await _by_day_job(ctx, tool_input, "get_vacation", read)
     data = Vacation(**ctx.clock, year=year, projects=rows, left_out=left_out)
@@ -280,44 +293,51 @@ def _days_off_lines(row: DaysOffOfYear) -> list[str]:
     return lines
 
 
+async def days_off_of_year(
+    ctx: ToolContext, project: Project, contract: Contract, year: int
+) -> tuple[dict[date, Holiday | Absence], list[Holiday]]:
+    """The contract's days off in the year with what makes each one, by date,
+    and the region's holidays that are none. One per day: a holiday wins over a
+    day booked on it, which then costs nothing, and a whole day over a half."""
+    contracts, project_id = ctx.repos.contracts, project.id or ""
+    holidays = [
+        h
+        for h in await contracts.holidays(project_id, year, ctx.tz, include_not_given=True)
+        if within_contract(contract, h.date)
+    ]
+    booked = await contracts.list_absences(project_id, date(year, 1, 1), date(year, 12, 31), ctx.tz)
+    off: dict[date, Holiday | Absence] = {
+        a.date: a
+        for a in sorted(booked, key=lambda a: not a.half_day)
+        if within_contract(contract, a.date)
+    }
+    off |= {h.date: h for h in holidays if h.given}
+    return dict(sorted(off.items())), [h for h in holidays if h.date not in off]
+
+
+def _words(why: Holiday | Absence) -> str:
+    if isinstance(why, Absence):
+        return absence_words(half_day=why.half_day)
+    return holiday_words(why.name, company=why.source is HolidaySource.COMPANY)
+
+
 async def _get_days_off(ctx: ToolContext, tool_input: dict) -> Answer:
     year = year_argument(ctx, tool_input)
     first, last = date(year, 1, 1), date(year, 12, 31)
 
     async def read(project: Project, contract: Contract) -> DaysOffOfYear:
-        contracts, project_id = ctx.repos.contracts, project.id or ""
-        holidays = [
-            h
-            for h in await contracts.holidays(project_id, year, ctx.tz, include_not_given=True)
-            if within_contract(contract, h.date)
-        ]
-        # One per day: a holiday wins over a day booked on it, which then
-        # costs nothing, and a whole day over a half.
-        off = {
-            a.date: absence_words(half_day=a.half_day)
-            for a in sorted(
-                await contracts.list_absences(project_id, first, last, ctx.tz),
-                key=lambda a: not a.half_day,
-            )
-            if within_contract(contract, a.date)
-        }
-        off |= {
-            h.date: holiday_words(h.name, company=h.source is HolidaySource.COMPANY)
-            for h in holidays
-            if h.given
-        }
+        off, not_given = await days_off_of_year(ctx, project, contract, year)
         ended_on = contract.ended_on
         return DaysOffOfYear(
-            project_id=project_id,
+            project_id=project.id or "",
             project_name=project.name,
             contract_starts_on=contract.starts_on if contract.starts_on > first else None,
             contract_ends_on=ended_on if ended_on is not None and ended_on <= last else None,
             has_holiday_region=contract.holiday_country is not None,
-            days_off=[DayOff.of(day, off[day]) for day in sorted(off)],
+            days_off=[DayOff.of(day, _words(why)) for day, why in off.items()],
             public_holidays_not_given=[
                 NamedDay(date=h.date, weekday=DayOff.of(h.date, "").weekday, name=h.name)
-                for h in holidays
-                if h.date not in off
+                for h in not_given
             ],
         )
 

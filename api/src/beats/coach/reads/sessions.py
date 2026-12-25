@@ -139,7 +139,7 @@ def _minutes(beat: Beat) -> float:
 CURSOR = cursor_schema("sessions")
 
 
-async def _names(ctx: ToolContext, beats: Iterable[Beat]) -> dict[str | None, str]:
+async def names_of(ctx: ToolContext, beats: Iterable[Beat]) -> dict[str | None, str]:
     """The names these sessions need, by project id. The archived projects
     are read only when one of the sessions is on none of the others."""
     names = {p.id: p.name for p in ctx.projects}
@@ -191,7 +191,7 @@ async def _get_beats(ctx: ToolContext, tool_input: dict) -> Answer:
     )
     after = position(text_argument(tool_input, "cursor"), search)
     page = await ctx.repos.beat.completed_page(search, after=after, limit=BEATS_LISTED)
-    names = await _names(ctx, page.beats)
+    names = await names_of(ctx, page.beats)
     data = Sessions(
         **ctx.clock,
         start_date=start,
@@ -289,7 +289,7 @@ async def _search_beats(ctx: ToolContext, tool_input: dict) -> Answer:
     search = BeatSearch(text=query, newest_first=True)
     after = position(text_argument(tool_input, "cursor"), search)
     page = await ctx.repos.beat.completed_page(search, after=after, limit=SEARCH_LISTED)
-    names = await _names(ctx, page.beats)
+    names = await names_of(ctx, page.beats)
     data = Matches(
         **ctx.clock,
         query=query,
@@ -407,8 +407,8 @@ async def _get_today(ctx: ToolContext, _tool_input: dict) -> Answer:
     # no longer sees is not reported, as the late-timer nudge does.
     today = ctx.today
     beats = await _started_on(ctx, today)
-    names = await _names(ctx, beats)
-    timer = await _running_timer(ctx)
+    names = await names_of(ctx, beats)
+    timer = await running_timer(ctx)
 
     minutes: dict[str, float] = {}
     if timer is not None and timer.counted_today:
@@ -439,7 +439,7 @@ async def _started_on(ctx: ToolContext, day: date) -> list[Beat]:
     return sorted((b for b in beats if local_date(b.start, ctx.tz) == day), key=lambda b: b.start)
 
 
-async def _running_timer(ctx: ToolContext) -> RunningTimer | None:
+async def running_timer(ctx: ToolContext) -> RunningTimer | None:
     active = await ctx.repos.timer.get_active()
     name = next((p.name for p in ctx.projects if active and p.id == active.project_id), None)
     if active is None or name is None:
