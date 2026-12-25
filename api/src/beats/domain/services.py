@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
+from beats.domain.ceilings import check_contract_range, check_projects_fit
 from beats.domain.contracts import (
     contract_diverges_from,
     within_contract,
@@ -640,6 +641,7 @@ def _check_contract(project: Project) -> None:
     contract = project.contract
     if contract is None:
         return
+    check_contract_range(contract)
     if project.kind is not ProjectKind.DAY_JOB:
         raise NotADayJob()
     if contract.holiday_country is not None:
@@ -699,10 +701,20 @@ class ProjectService:
         self.marks = marks
 
     async def create_project(self, project: Project) -> Project:
-        """Create a new project. A new project has no balance adjustments, so
-        there is nothing to reconcile."""
+        """Create a new project, if the account has room for one. It has no
+        balance adjustments, so there is nothing to reconcile."""
         _check_contract(project)
+        await self.check_room([project])
         return await self.project_repo.create(project)
+
+    async def check_room(self, written: Iterable[Project]) -> None:
+        """Refuse what would take the account past what it can hold
+        (`domain/ceilings.py`)."""
+        held = [
+            *await self.project_repo.list(archived=False),
+            *await self.project_repo.list(archived=True),
+        ]
+        check_projects_fit(held, written)
 
     async def update_project(
         self, project: Project, *, previous_contract: Contract | None
@@ -727,6 +739,8 @@ class ProjectService:
                 and project.contract != existing.contract
             ):
                 raise ContractManaged()
+            if existing.contract is None and project.contract is not None:
+                await self.check_room([project])
         if (
             project.kind is not ProjectKind.FREELANCE
             and project.id is not None
@@ -761,7 +775,9 @@ class ProjectService:
         guard, and on an update the reconcile against the contract it
         replaces — so a backup cannot leave adjustments behind that a
         contract write would have purged or refused, nor billing on a
-        project that is no longer freelance."""
+        project that is no longer freelance. That the account has room is the
+        caller's to ask first, of the whole file (`check_room`): asked here,
+        a refusal would leave half of it written."""
         if project.id is not None:
             try:
                 existing = await self.project_repo.get_by_id(project.id)
@@ -769,7 +785,8 @@ class ProjectService:
                 pass
             else:
                 return await self.update_project(project, previous_contract=existing.contract)
-        return await self.create_project(project)
+        _check_contract(project)
+        return await self.project_repo.create(project)
 
     async def _reconcile_adjustments(
         self, project_id: str | None, previous: Contract | None, new: Contract | None

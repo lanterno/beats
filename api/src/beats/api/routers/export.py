@@ -437,6 +437,8 @@ async def import_full_json(
     - a billing whose project or client, an override whose session, or a
       billing budget whose client or project is in neither the file nor the
       account is a 422 that names it;
+    - more projects or contracts than an account can hold is the project
+      write's error (409 `PROJECT_LIMIT`, `CONTRACT_LIMIT`);
     - a client, a billing or a billing budget that its route would refuse,
       against the file over the account (a currency the API does not know,
       or one changed once priced or under a money budget; billing on a
@@ -504,6 +506,7 @@ async def import_full_json(
             len(foreign_projects), len(foreign_beats), len(foreign_clients), len(foreign_notes)
         )
     await _check_references(backup, project_repo, client_repo, beat_repo)
+    await project_service.check_room([*backup.projects, *organisation_projects])
     await billing_service.check_restore(
         backup.projects,
         backup.clients,

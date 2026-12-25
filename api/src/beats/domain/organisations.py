@@ -20,6 +20,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from beats.domain.addresses import invited_at, known_by, normal_form
 from beats.domain.billing import utc_midnight
+from beats.domain.ceilings import (
+    check_assigned_contract_fits,
+    check_organisation_fits,
+    check_organisation_project_fits,
+)
 from beats.domain.exceptions import (
     AlreadyAMember,
     CloseNoticeTooShort,
@@ -213,6 +218,7 @@ class OrganisationService:
 
     async def create(self, user_id: str, fields: OrganisationFields) -> Member:
         self._check_fields(fields)
+        check_organisation_fits(await self.store.memberships_of(user_id))
         identity = await self._identity(user_id)
         organisation = await self.store.create_organisation(
             Organisation(**fields.model_dump(), created_by=user_id, created_at=self._now())
@@ -815,6 +821,7 @@ class OrganisationService:
         self, organisation_id: str, actor: str, fields: dict[str, Any]
     ) -> ProjectMembers:
         await self._member(organisation_id, actor, OrgRole.ADMIN)
+        check_organisation_project_fits(await self.store.list_projects(organisation_id))
         project = await self.store.create_project(organisation_id, fields)
         await self._audit(
             organisation_id, actor, "project.created", project_id=project.id, name=project.name
@@ -852,6 +859,8 @@ class OrganisationService:
         existing = await self.store.assignment(organisation_id, project_id, user_id)
         if existing is not None and existing.active:
             return existing
+        if existing is not None and existing.contract is not None:
+            await check_assigned_contract_fits(self.store, user_id)
         now = self._now()
         # Reopening an ended assignment keeps its personal half — the goal,
         # the repo paths and the contract behind a balance the organisation
@@ -939,6 +948,7 @@ class OrganisationService:
             raise ProjectNotFound(project_id)
         if await self.billing.exists(project_id):
             raise ProjectHasBilling()
+        check_organisation_project_fits(await self.store.list_projects(organisation_id))
         now = self._now()
         today = local_date(now, tz)
         if share_from is not None and share_from > today:

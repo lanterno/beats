@@ -35,6 +35,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from beats.domain.billing import utc_range
+from beats.domain.ceilings import check_assigned_contract_fits
 from beats.domain.compliance import compliance_csv, read_span
 from beats.domain.contracts import absences_by_day, contract_diverges_from, expected_on
 from beats.domain.exceptions import (
@@ -294,6 +295,8 @@ class EmploymentService(OrganisationService):
         if contract is not None:
             contract = keep_unsent_contract_fields(contract, assignment.contract)
             check_contract_rules_for(contract)
+            if assignment.contract is None:
+                await check_assigned_contract_fits(self.store, user_id)
         written_contract = contract if contract is not None else assignment.contract
         purge_after = await reconcile_adjustments(
             adjustments, project_id, assignment.contract, written_contract

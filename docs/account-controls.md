@@ -964,6 +964,31 @@ account. `null` on a field means the global setting decides.
   same URL gets around nothing; `Webhook.active` stays the owner's own flag.
   Where a webhook may be sent at all is [webhooks.md](webhooks.md).
 
+## What an account can hold
+
+Many reads go over everything an account has, so without a ceiling one account decides how long
+a request takes, for itself and for everybody on the same instance. A contract is the dear part:
+its balance is counted from the first day at each read. So there is room for so much and no more
+(`domain/ceilings.py`, 2026-12-25), each past what anybody works with:
+
+| What | At most | Refused with 409 |
+|---|---|---|
+| Projects of one's own, archived ones included | 1,000 | `PROJECT_LIMIT` |
+| Work contracts of one person, archived projects included | 30 | `CONTRACT_LIMIT` |
+| A contract's terms, and its first day | 100, from 1950 on | `CONTRACT_OUT_OF_RANGE` |
+| Organisations one person owns | 20 | `ORGANISATION_LIMIT` |
+| Projects of an organisation, connected ones included | 1,000 | `PROJECT_LIMIT` |
+| Webhooks, each of which is called at every start and stop | 20 | `WEBHOOK_LIMIT` |
+
+- **Only what is new is refused.** An account past a ceiling keeps what it has and goes on editing
+  it, so lowering a number takes nothing away.
+- **A backup is asked as a whole** before its first write, so a refusal leaves nothing half
+  restored.
+- **An employer's contract counts too**, over every organisation the person is in, and is the
+  employer's 409.
+- They are code and not settings, on every deployment alike. Two writes at the same instant may
+  pass by one, which does no harm.
+
 ## What each client does with a refusal
 
 No client drops a write because the account is suspended: suspension can be

@@ -22,6 +22,7 @@ from beats.api.dependencies import (
     WebhookRepoDep,
 )
 from beats.auth import account_access
+from beats.domain.ceilings import MAX_WEBHOOKS, WebhookLimit
 from beats.domain.models import Webhook
 from beats.infrastructure import public_internet
 from beats.infrastructure.database import Database
@@ -79,6 +80,8 @@ async def create_webhook(
                 "message": "Webhooks are disabled on this account.",
             },
         )
+    if len(await repo.list_all()) >= MAX_WEBHOOKS:
+        raise WebhookLimit()
     await _check_address(request.url)
     webhook = Webhook(url=request.url, events=request.events)
     created = await repo.create(webhook)
