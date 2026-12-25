@@ -142,6 +142,7 @@ export {
 	ApiBillingBudgetStatusListSchema,
 	ApiClientListSchema,
 	ApiClientSchema,
+	ApiFrozenMonthSchema,
 	ApiInvitationListSchema,
 	ApiInviteListSchema,
 	ApiInvitePreviewSchema,

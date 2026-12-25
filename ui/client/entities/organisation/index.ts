@@ -51,6 +51,7 @@ export {
 	useSetMemberRole,
 	useSubmitTimesheet,
 	useTeams,
+	useTimesheetFigures,
 	useTimesheets,
 	useUnassignMember,
 	useUpdateOrganisation,

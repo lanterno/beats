@@ -26,8 +26,10 @@ import {
 	TIMESHEET_STATUS_TONE,
 	useDecideTimesheet,
 	useReopenTimesheet,
+	useTimesheetFigures,
 	useTimesheets,
 } from "@/entities/organisation";
+import { describeError } from "@/shared/api";
 import { formatDate } from "@/shared/lib";
 import { Button, Chip } from "@/shared/ui";
 import { CommentDialog } from "./CommentDialog";
@@ -56,6 +58,28 @@ const GROUPS = [
 function submittedWords(sheet: Timesheet): string {
 	const times = sheet.history.filter((h) => h.action === "submitted").length;
 	return `${times > 1 ? "submitted again" : "submitted"} ${formatDate(sheet.submittedAt)}`;
+}
+
+/** What pressing Approve would freeze. When it cannot be read — a timer still
+ * running in the month, for one — the API's reason stands in its place, and the
+ * approval is left to be refused or not by itself. */
+function FiguresToFreeze({ organisationId, sheetId }: { organisationId: string; sheetId: string }) {
+	const { data, error } = useTimesheetFigures(organisationId, sheetId);
+	if (error) {
+		return (
+			<p className={LEAD} role="alert">
+				{describeError(error, "The figures could not be read.")}
+			</p>
+		);
+	}
+	if (!data) return <p className={LEAD}>Working out the figures…</p>;
+	const off = data.absenceDays;
+	return (
+		<p className="text-[13px] font-medium font-mono text-foreground">
+			{frozenText(data)}
+			{off > 0 && ` · ${off} ${off === 1 ? "day" : "days"} off`}
+		</p>
+	);
 }
 
 export function TimesheetsSection({
@@ -212,12 +236,15 @@ export function TimesheetsSection({
 					title="Approve this month?"
 					context={`${who(action.sheet)} — its figures freeze as they stand and every day in it locks.`}
 					hint={
-						<p className={LEAD}>
-							{submittedWords(action.sheet)} ·{" "}
-							<RecordMonthLink organisationId={organisationId} month={action.sheet.month}>
-								See the month in the record
-							</RecordMonthLink>
-						</p>
+						<>
+							<FiguresToFreeze organisationId={organisationId} sheetId={action.sheet.id} />
+							<p className={LEAD}>
+								{submittedWords(action.sheet)} ·{" "}
+								<RecordMonthLink organisationId={organisationId} month={action.sheet.month}>
+									See the month in the record
+								</RecordMonthLink>
+							</p>
+						</>
 					}
 					commentLabel="Comment (optional)"
 					confirmLabel="Approve"

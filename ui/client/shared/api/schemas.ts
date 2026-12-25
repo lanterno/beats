@@ -1070,7 +1070,7 @@ export const TimesheetActionSchema = z.enum([
 	"terms_changed",
 ]);
 
-const FrozenMonthSchema = z.object({
+export const ApiFrozenMonthSchema = z.object({
 	worked: z.number(),
 	expected: z.number().nullable(),
 	balance_end: z.number().nullable(),
@@ -1091,7 +1091,7 @@ export const ApiTimesheetSchema = z.object({
 	decided_by: z.string().nullable().optional(),
 	decided_by_name: z.string().nullable().optional(),
 	comment: z.string().nullable().optional(),
-	frozen: FrozenMonthSchema.nullable().optional(),
+	frozen: ApiFrozenMonthSchema.nullable().optional(),
 	superseded_at: z.string().nullable().optional(),
 	superseded_by: z.string().nullable().optional(),
 	superseded_by_name: z.string().nullable().optional(),

@@ -8,6 +8,7 @@ export {
 	toArchive,
 	toAssignment,
 	toAuditEvent,
+	toFrozenMonth,
 	toInvitation,
 	toInvite,
 	toInvitePreview,

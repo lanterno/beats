@@ -5,14 +5,14 @@
  * viewer are shown this list and may not read the organisation's projects.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Timesheet } from "@/entities/organisation";
 import { TimesheetsSection } from "./TimesheetsSection";
 
 const { state, idle } = vi.hoisted(() => ({
-	state: { sheets: [] as unknown[] },
+	state: { sheets: [] as unknown[], figures: {} as { data?: unknown; error?: unknown } },
 	idle: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
 }));
 
@@ -22,6 +22,7 @@ vi.mock("@/entities/organisation", async () => {
 	return {
 		...actual,
 		useTimesheets: () => ({ data: state.sheets, error: null }),
+		useTimesheetFigures: () => ({ data: undefined, error: null, ...state.figures }),
 		// Neither list is read any more: this section's readers may not have them.
 		useMembers: () => {
 			throw new Error("the members are not read here");
@@ -122,6 +123,29 @@ describe("TimesheetsSection", () => {
 		expect(screen.getByText("Waiting on you")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: /^Approve/ })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: /^Ask for changes/ })).toBeInTheDocument();
+	});
+
+	it("says what would freeze before a month is approved", () => {
+		state.sheets = [sheet({ status: "submitted" })];
+		state.figures = {
+			data: { worked: 150, expected: 160, balanceEnd: -10, entries: 20, absenceDays: 1.5 },
+		};
+		renderSection("admin");
+		fireEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+
+		expect(
+			screen.getByText("150 h worked · 160 h expected · balance −10 h at the close · 1.5 days off"),
+		).toBeInTheDocument();
+	});
+
+	it("says why the figures cannot be read, and still lets the month be approved", () => {
+		state.sheets = [sheet({ status: "submitted" })];
+		state.figures = { error: new Error("A timer still runs in this month.") };
+		renderSection("admin");
+		fireEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+
+		expect(screen.getByRole("alert")).toHaveTextContent("A timer still runs in this month.");
+		expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
 	});
 
 	it("names a member the API could not, rather than showing their id", () => {

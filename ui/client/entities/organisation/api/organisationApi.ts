@@ -315,6 +315,7 @@ import {
 	ApiAbsenceRequestListSchema,
 	ApiAbsenceRequestSchema,
 	ApiAuditEventListSchema,
+	ApiFrozenMonthSchema,
 	ApiManagedContractSchema,
 	ApiMyAuditEventListSchema,
 	ApiTeamListSchema,
@@ -325,6 +326,7 @@ import {
 import type {
 	AbsenceRequest,
 	AuditEvent,
+	FrozenMonth,
 	ManagedContract,
 	MyAuditEvent,
 	Team,
@@ -335,6 +337,7 @@ import {
 	toAbsenceRequest,
 	toApiTeamInput,
 	toAuditEvent,
+	toFrozenMonth,
 	toManagedContract,
 	toMyAuditEvent,
 	toTeam,
@@ -489,6 +492,15 @@ export async function fetchTimesheets(
 	const params = month ? `?month=${month}` : "";
 	const data = await get<unknown>(`${BASE}/${organisationId}/timesheets${params}`);
 	return parseApiResponse(ApiTimesheetListSchema, data).map(toTimesheet);
+}
+
+/** What approving the month now would freeze; nothing is stored by asking. */
+export async function fetchTimesheetFigures(
+	organisationId: string,
+	sheetId: string,
+): Promise<FrozenMonth> {
+	const data = await get<unknown>(`${BASE}/${organisationId}/timesheets/${sheetId}/figures`);
+	return toFrozenMonth(parseApiResponse(ApiFrozenMonthSchema, data));
 }
 
 export async function decideTimesheet(

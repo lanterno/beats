@@ -49,6 +49,7 @@ import {
 	fetchOrgProjects,
 	fetchRecord,
 	fetchTeams,
+	fetchTimesheetFigures,
 	fetchTimesheets,
 	fetchVisible,
 	joinOrganisation,
@@ -84,6 +85,8 @@ export const organisationKeys = {
 		[...organisationKeys.one(id), "absence-requests", pending ? "pending" : "all"] as const,
 	timesheets: (id: string, month: string | undefined) =>
 		[...organisationKeys.one(id), "timesheets", month ?? "all"] as const,
+	timesheetFigures: (id: string, sheetId: string) =>
+		[...organisationKeys.one(id), "timesheet-figures", sheetId] as const,
 	managedContract: (id: string, projectId: string, userId: string) =>
 		[...organisationKeys.one(id), "managed-contract", projectId, userId] as const,
 	audit: (id: string) => [...organisationKeys.one(id), "audit"] as const,
@@ -591,6 +594,18 @@ export function useTimesheets(
 		queryKey: organisationKeys.timesheets(organisationId, options.month),
 		queryFn: () => fetchTimesheets(organisationId, options.month),
 		enabled: options.enabled ?? true,
+	});
+}
+
+/** The figures an approval would freeze, asked for afresh each time the
+ * dialog opens: an entry corrected since would make a kept answer wrong. */
+export function useTimesheetFigures(organisationId: string, sheetId: string) {
+	return useQuery({
+		queryKey: organisationKeys.timesheetFigures(organisationId, sheetId),
+		queryFn: () => fetchTimesheetFigures(organisationId, sheetId),
+		staleTime: 0,
+		gcTime: 0,
+		retry: false,
 	});
 }
 

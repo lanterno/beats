@@ -28,6 +28,7 @@ import type {
 	Archive,
 	Assignment,
 	AuditEvent,
+	FrozenMonth,
 	Invitation,
 	Invite,
 	InviteInput,
@@ -303,6 +304,16 @@ export function toAbsenceRequest(api: ApiAbsenceRequest): AbsenceRequest {
 	};
 }
 
+export function toFrozenMonth(api: NonNullable<ApiTimesheet["frozen"]>): FrozenMonth {
+	return {
+		worked: api.worked,
+		expected: api.expected,
+		balanceEnd: api.balance_end,
+		entries: api.entries,
+		absenceDays: api.absence_days,
+	};
+}
+
 export function toTimesheet(api: ApiTimesheet): Timesheet {
 	return {
 		id: api.id,
@@ -317,15 +328,7 @@ export function toTimesheet(api: ApiTimesheet): Timesheet {
 		decidedBy: api.decided_by ?? undefined,
 		decidedByName: api.decided_by_name ?? undefined,
 		comment: api.comment ?? undefined,
-		frozen: api.frozen
-			? {
-					worked: api.frozen.worked,
-					expected: api.frozen.expected,
-					balanceEnd: api.frozen.balance_end,
-					entries: api.frozen.entries,
-					absenceDays: api.frozen.absence_days,
-				}
-			: undefined,
+		frozen: api.frozen ? toFrozenMonth(api.frozen) : undefined,
 		supersededAt: api.superseded_at ?? undefined,
 		supersededBy: api.superseded_by ?? undefined,
 		supersededByName: api.superseded_by_name ?? undefined,
