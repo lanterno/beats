@@ -105,10 +105,22 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <h2 id="claude">Claude</h2>
 <p>On the web and in the desktop app:</p>
 <ol>
-<li><strong><a href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=LifePete&amp;connectorUrl=https%3A%2F%2Fapi.lifepete.com%2Fapi%2Fmcp">Add LifePete to Claude</a>.</strong> The link opens Claude with the name and the address filled in. By hand it is <em>Customize → Connectors → Add → Add custom connector</em>, and the address is <code>https://api.lifepete.com/api/mcp</code>.</li>
-<li>Continue, and add it.</li>
-<li>Press <em>Connect</em>. LifePete opens in your browser. Choose what Claude may see and do, and press <em>Connect</em> there too.</li>
+<li>
+<p>Open <a href="https://claude.ai/customize/connectors">Connectors in Claude</a>, press <em>Add</em>, then <em>Add custom connector</em>.</p>
+</li>
+<li>
+<p>Paste this address and press <em>Continue</em>. If Claude asks for a name, write <code>LifePete</code>.</p>
+<pre tabindex="0"><code>https://api.lifepete.com/api/mcp
+</code></pre>
+</li>
+<li>
+<p>Leave what Claude marks as <em>Detected</em> as it is, and press <em>Add</em>.</p>
+</li>
+<li>
+<p>Press <em>Connect</em>. LifePete opens in your browser. Choose what Claude may see and do, and press <em>Connect</em> there too.</p>
+</li>
 </ol>
+<p><a href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=LifePete&amp;connectorUrl=https%3A%2F%2Fapi.lifepete.com%2Fapi%2Fmcp">This link</a> is a shortcut that fills in the name and the address. If it doesn't open the window, go by the steps. On Claude's Free plan you can have one custom connector.</p>
 <p>Then ask: &quot;How is my week going?&quot;</p>
 <p>If your company or school runs your Claude, one of its owners adds the connector once for everybody. Each person then presses <em>Connect</em> and signs in to their own LifePete, so nobody sees anybody else's hours.</p>
 <h2 id="claude-code">Claude Code</h2>

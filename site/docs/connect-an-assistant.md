@@ -8,9 +8,17 @@ You need a LifePete account. Nothing is shared until you connect an assistant an
 
 On the web and in the desktop app:
 
-1. **[Add LifePete to Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=LifePete&connectorUrl=https%3A%2F%2Fapi.lifepete.com%2Fapi%2Fmcp).** The link opens Claude with the name and the address filled in. By hand it is *Customize → Connectors → Add → Add custom connector*, and the address is `https://api.lifepete.com/api/mcp`.
-2. Continue, and add it.
-3. Press *Connect*. LifePete opens in your browser. Choose what Claude may see and do, and press *Connect* there too.
+1. Open [Connectors in Claude](https://claude.ai/customize/connectors), press *Add*, then *Add custom connector*.
+2. Paste this address and press *Continue*. If Claude asks for a name, write `LifePete`.
+
+   ```
+   https://api.lifepete.com/api/mcp
+   ```
+
+3. Leave what Claude marks as *Detected* as it is, and press *Add*.
+4. Press *Connect*. LifePete opens in your browser. Choose what Claude may see and do, and press *Connect* there too.
+
+[This link](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=LifePete&connectorUrl=https%3A%2F%2Fapi.lifepete.com%2Fapi%2Fmcp) is a shortcut that fills in the name and the address. If it doesn't open the window, go by the steps. On Claude's Free plan you can have one custom connector.
 
 Then ask: "How is my week going?"
 
