@@ -19,6 +19,8 @@ from beats.infrastructure.repositories import (
 from beats.infrastructure.ways_in import MongoWaysIn
 from beats.operator.commands import CommandContext
 from beats.operator.deploy_freeze import DeployFreeze
+from beats.operator.plan import PlanStore
+from beats.operator.plan_answers import PlanAnswers
 from beats.operator.settings import OperatorIdentity
 from beats.operator.status_page import StatusStore
 
@@ -38,6 +40,8 @@ def build_command_context(
     *,
     freeze: DeployFreeze | None = None,
     status: StatusStore | None = None,
+    plan: PlanStore | None = None,
+    plan_answers: PlanAnswers | None = None,
 ) -> CommandContext:
     """The services a command delegates to — each owning the rule the command
     invokes, so the rule never lives in two places."""
@@ -55,4 +59,6 @@ def build_command_context(
         devices=MongoDeviceRegistrationRepository(db.device_registrations),
         freeze=freeze,
         status=status,
+        plan=plan,
+        plan_answers=plan_answers,
     )

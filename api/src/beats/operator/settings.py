@@ -127,6 +127,8 @@ class OperatorSettings(BaseSettings):
     # The marketing and sales plan's bucket (operator/plan.py), set by Terraform,
     # and the same file from disk for local development.
     plans_bucket: str = Field(default="", validation_alias="OPERATOR_PLANS_BUCKET")
+    # Where the owner's answers to it are kept (operator/plan_answers.py).
+    plan_answers_bucket: str = Field(default="", validation_alias="OPERATOR_PLAN_ANSWERS_BUCKET")
     plan_file: Path | None = Field(default=None, validation_alias="OPERATOR_PLAN_FILE")
     github_repository: str = Field(
         default="lanterno/beats", validation_alias="OPERATOR_GITHUB_REPOSITORY"

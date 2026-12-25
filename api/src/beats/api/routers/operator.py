@@ -25,7 +25,8 @@ from beats.operator.dependencies import CommandContextDep, CurrentOperator, Oper
 from beats.operator.deploy_freeze import FreezeUnreachable
 from beats.operator.deploy_state import DeployStateReport
 from beats.operator.health import HealthReport
-from beats.operator.plan import Plan, PlanUnreachable, PlanUnreadable
+from beats.operator.plan import Plan, PlanUnreachable, PlanUnreadable, today_utc
+from beats.operator.plan_answers import Asked, PlanAnswersUnreachable, asked
 from beats.operator.reads import (
     HOURS_DEFAULT_PERIODS,
     AbuseReport,
@@ -400,6 +401,11 @@ class PlanState(BaseModel):
     # As for the public status: "unreadable" is a file that is there and is no
     # plan, "unreachable" a Cloud Storage that did not answer.
     problem: Literal["unreadable", "unreachable"] | None = None
+    # Whether a press on an answer is kept here: "unknown" is the place for
+    # them not answering, when nobody can say which steps were answered.
+    answers: Literal["kept", "not_kept", "unknown"] = "not_kept"
+    # Each step that waits for the owner, with what a press on it has to send.
+    asked: list[Asked] = []
 
 
 @router.get("/plan", response_model=PlanState)
@@ -411,12 +417,22 @@ async def plan(request: Request, operator: CurrentOperator) -> PlanState:
     if store is None:
         return PlanState(available=False)
     try:
-        return PlanState(available=True, plan=await store.read())
+        found = await store.read()
     except PlanUnreadable as e:
         logger.warning("plan unreadable: %s", e)
         return PlanState(available=True, problem="unreadable")
     except PlanUnreachable:
         return PlanState(available=True, problem="unreachable")
+    answers = getattr(request.app.state, "plan_answers", None)
+    if found is None or answers is None:
+        return PlanState(available=True, plan=found)
+    try:
+        given, _ = await answers.read()
+    except PlanAnswersUnreachable:
+        return PlanState(available=True, plan=found, answers="unknown")
+    return PlanState(
+        available=True, plan=found, answers="kept", asked=asked(found, given, today_utc())
+    )
 
 
 @router.get("/erasure-requests", response_model=list[ErasureRequestState])

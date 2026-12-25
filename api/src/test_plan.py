@@ -80,6 +80,16 @@ GOOD = {
 }
 
 
+# What the page is told where there is no plan to show.
+NOTHING = {
+    "available": True,
+    "plan": None,
+    "problem": None,
+    "answers": "not_kept",
+    "asked": [],
+}
+
+
 def _with(change) -> dict:
     raw = copy.deepcopy(GOOD)
     change(raw)
@@ -207,12 +217,12 @@ class TestRead:
 
     def test_one_that_cannot_be_read_is_never_an_empty_plan(self, operator_client):
         cut = self._read(operator_client, self._holding(json.dumps(GOOD)[:-9]))
-        assert cut == {"available": True, "plan": None, "problem": "unreadable"}
+        assert cut == NOTHING | {"problem": "unreadable"}
         away = self._read(operator_client, lambda request: httpx.Response(403))
-        assert away == {"available": True, "plan": None, "problem": "unreachable"}
+        assert away == NOTHING | {"problem": "unreachable"}
 
     def test_none_written_yet_and_no_bucket_are_two_things(self, operator_client):
         none = self._read(operator_client, lambda request: httpx.Response(404))
-        assert none == {"available": True, "plan": None, "problem": None}
+        assert none == NOTHING
         operator_client.app.state.plan_store = None
         assert operator_client.get("/api/operator/plan").json()["available"] is False

@@ -2,16 +2,18 @@
 
 Usage: uv run python scripts/plan.py pull|check|push <path to plan.json>
 
-`pull` fetches the version the back office shows, `check` says which rules the
-file breaks (docs/backoffice.md § The plan), and `push` checks it and replaces
-the version that was pulled, and no other: one written since is refused, and
-has to be pulled first. `check` and `push` hold the bets to the pulled version,
-which is kept beside the file as `.plan-pulled.json`.
+`pull` fetches the version the back office shows and prints what the owner
+answered on its page, `check` says which rules the file breaks
+(docs/backoffice.md § The plan), and `push` checks it and replaces the version
+that was pulled, and no other: one written since is refused, and has to be
+pulled first, and so has an answer that no `pull` has shown. `check` and `push`
+hold the bets to the pulled version, which is kept beside the file as `.plan-pulled.json`.
 
 It goes through `gcloud storage`, with the sign-in of whoever runs it. The plan
 is private and this repository is not, so it works in no checkout that has a
 remote. The bucket is `<project>-plans` (terraform/plans.tf), or
-`OPERATOR_PLANS_BUCKET`.
+`OPERATOR_PLANS_BUCKET`; the answers' is `<project>-plan-answers`, or
+`OPERATOR_PLAN_ANSWERS_BUCKET`.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from beats.operator import plan_answers
 from beats.operator.plan import OBJECT, Plan, PlanUnreadable, parse, problems, today_utc
 
 PULLED = ".plan-pulled.json"
@@ -44,11 +47,35 @@ def _gcloud(*args: str) -> str:
     return done.stdout
 
 
+def _bucket(setting: str, suffix: str) -> str:
+    named = os.environ.get(setting)
+    return named or f"{_gcloud('config', 'get-value', 'project').strip()}-{suffix}"
+
+
 def _url() -> str:
-    bucket = os.environ.get("OPERATOR_PLANS_BUCKET")
-    if not bucket:
-        bucket = f"{_gcloud('config', 'get-value', 'project').strip()}-plans"
-    return f"gs://{bucket}/{OBJECT}"
+    return f"gs://{_bucket('OPERATOR_PLANS_BUCKET', 'plans')}/{OBJECT}"
+
+
+def _answers() -> tuple[int, plan_answers.Answers]:
+    bucket = _bucket("OPERATOR_PLAN_ANSWERS_BUCKET", "plan-answers")
+    url = f"gs://{bucket}/{plan_answers.OBJECT}"
+    generation = _generation(url)
+    if generation == 0:
+        return 0, plan_answers.Answers()
+    text = _gcloud("storage", "cat", f"{url}#{generation}")
+    return generation, plan_answers.Answers.model_validate_json(text)
+
+
+def _say_answers(plan: Plan, answers: plan_answers.Answers) -> None:
+    """What the owner pressed, for the steps that still wait. One given to an
+    older wording is said as well: the page asks again, and it was an answer."""
+    for step in plan.steps:
+        given = answers.given.get(step.id)
+        if given is None or not step.waits_for_owner:
+            continue
+        label = next((a.label for a in step.answers if a.key == given.key), given.key)
+        older = "" if given.seen == plan_answers.hash_of(step) else ", to an older wording"
+        print(f"{step.id}: {given.key} ({label}), {given.given_at:%Y-%m-%d %H:%M} UTC{older}")
 
 
 def _generation(url: str) -> int:
@@ -66,24 +93,27 @@ def _is_published(folder: Path) -> bool:
     return bool(_run("git", "-C", str(folder), "remote").stdout.strip())
 
 
-def _keep(folder: Path, generation: int, text: str | None) -> None:
-    kept = {"generation": generation, "text": text}
+def _keep(folder: Path, generation: int, text: str | None, answers: int) -> None:
+    kept = {"generation": generation, "text": text, "answers": answers}
     (folder / PULLED).write_text(json.dumps(kept), "utf-8")
 
 
-def _kept(folder: Path) -> tuple[int, Plan | None] | None:
+def _kept(folder: Path) -> tuple[int, Plan | None, int] | None:
+    """The version that was pulled, its plan, and the answers' version then."""
     path = folder / PULLED
     if not path.exists():
         return None
     kept = json.loads(path.read_text("utf-8"))
-    return kept["generation"], parse(kept["text"]) if kept["text"] else None
+    plan = parse(kept["text"]) if kept["text"] else None
+    return kept["generation"], plan, kept.get("answers", 0)
 
 
 def pull(path: Path) -> int:
     url = _url()
     generation = _generation(url)
+    answered, answers = _answers()
     if generation == 0:
-        _keep(path.parent, 0, None)
+        _keep(path.parent, 0, None, answered)
         print("No plan was ever written. The next push writes the first.")
         return 0
     text = _gcloud("storage", "cat", f"{url}#{generation}")
@@ -92,10 +122,11 @@ def pull(path: Path) -> int:
         if kept is None or kept[0] != generation:
             return fail(f"{path} differs from the live plan. Move it away, then pull.")
         print(f"{path} has changes of yours, and the live plan has not moved. Left as it is.")
-        return 0
-    path.write_text(text, "utf-8")
-    _keep(path.parent, generation, text)
-    print(f"Pulled version {generation}.")
+    else:
+        path.write_text(text, "utf-8")
+        print(f"Pulled version {generation}.")
+    _keep(path.parent, generation, text, answered)
+    _say_answers(parse(text), answers)
     return 0
 
 
@@ -125,6 +156,9 @@ def push(path: Path) -> int:
     kept = _kept(path.parent)
     if kept is None:
         return fail("Pull first: a push replaces the version that was pulled, and no other.")
+    answered, _ = _answers()
+    if answered != kept[2]:
+        return fail("The owner answered since you pulled. Pull first: your file is left as it is.")
     url = _url()
     done = _run(
         "gcloud",
@@ -141,7 +175,7 @@ def push(path: Path) -> int:
             return fail("The live plan is newer than the one you pulled. Pull it first.")
         return fail(done.stderr.strip())
     generation = _generation(url)
-    _keep(path.parent, generation, path.read_text("utf-8"))
+    _keep(path.parent, generation, path.read_text("utf-8"), answered)
     print(f"Pushed version {generation}. The back office shows it now.")
     return 0
 

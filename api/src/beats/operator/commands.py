@@ -43,6 +43,8 @@ from beats.operator.organisation_commands import (
     GrantOwner,
     organisation_name,
 )
+from beats.operator.plan import PlanStore
+from beats.operator.plan_answers import AnswerPlanStep, PlanAnswers
 from beats.operator.settings import OperatorIdentity
 from beats.operator.status_page import (
     MESSAGE_MAX,
@@ -68,6 +70,9 @@ class CommandContext:
     freeze: DeployFreeze | None = None
     # The public status file (operator/status_page.py); None with no bucket.
     status: StatusStore | None = None
+    # The marketing plan and the answers to it (operator/plan_answers.py).
+    plan: PlanStore | None = None
+    plan_answers: PlanAnswers | None = None
 
 
 class OperatorCommand(Protocol):
@@ -875,6 +880,7 @@ COMMANDS: dict[str, OperatorCommand] = {
         UnfreezeDeploys(),
         PublishStatus(),
         ClearStatus(),
+        AnswerPlanStep(),
         GrantOwner(),
         BeginClosing(),
         CancelClosing(),

@@ -66,6 +66,8 @@ def get_command_context(
         operator,
         freeze=getattr(request.app.state, "deploy_freeze", None),
         status=getattr(request.app.state, "status_store", None),
+        plan=getattr(request.app.state, "plan_store", None),
+        plan_answers=getattr(request.app.state, "plan_answers", None),
     )
 
 
