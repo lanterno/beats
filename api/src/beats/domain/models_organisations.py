@@ -141,11 +141,12 @@ class OrgMembership(TzNormalizedModel):
     document, with `left_at`, and joining again reopens it.
 
     `name` and `email` are what the organisation knew the person by, taken
-    from the account when they joined; the address is the one it invited, where
-    it invited one. They stay when the account is erased
-    and `user_id` becomes a tombstone (`erased:<membership id>`, which no
-    account ever has) — the one place a name outlives its account, as the
-    employer's record (docs/organisations.md, decision 3).
+    from the account when they joined, the name also as they change it while
+    they are in; the address is the one it invited, where it invited one. They
+    stay when the account is erased and `user_id` becomes a tombstone
+    (`erased:<membership id>`, which no account ever has) — the one place a
+    name outlives its account, as the employer's record
+    (docs/organisations.md, decision 3).
     """
 
     id: str | None = None

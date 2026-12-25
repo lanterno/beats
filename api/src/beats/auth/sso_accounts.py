@@ -172,11 +172,13 @@ class SSOAccountService:
         fresh = (identity.provider, identity.name, identity.email)
         if (linked.provider, linked.name, linked.email) == fresh:
             return user
+        was_called = linked.name
         linked.provider, linked.name, linked.email = fresh
         await self._users.refresh_identity(user.id or "", linked)
         # The identity it was made with is never newer than the account.
         made_with = user.sso_provisioned and linked.linked_at <= user.created_at
-        if made_with and identity.name:
+        # A name that is not the provider's last one was set here, by the person.
+        if made_with and identity.name and user.display_name == was_called:
             user.display_name = identity.name
             await self._users.update(user, "display_name")
         return user

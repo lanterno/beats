@@ -303,7 +303,8 @@ New collections, none scoped by `user_id`:
 - **`org_members`**: one per person per organisation, reopened on rejoining
   — `organisation_id`, `user_id` (a tombstone after erasure), `role`,
   `name`, `email` (what the organisation knows them by: the address it
-  invited, else the account's main one, as of joining), `email_proved`
+  invited, else the account's main one, as of joining; a member who changes
+  their name in Settings changes it here, until they leave), `email_proved`
   (decision 11), `joined_at`, `left_at`, `left_reason` (`left`,
   `removed`, `erased`). Unique on `(organisation_id, user_id)`.
 - **`org_invites`**: `organisation_id`, `token` (unique), `email` or null,

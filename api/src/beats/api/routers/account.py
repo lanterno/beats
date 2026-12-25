@@ -29,6 +29,7 @@ from beats.domain.accounts import AccountService
 from beats.domain.addresses import is_invented, normal_form
 from beats.domain.models import User
 from beats.domain.ways_in import WayIn, WayKind, goes_at, left_without
+from beats.infrastructure.addresses import MongoAddresses
 from beats.infrastructure.database import Database
 
 logger = logging.getLogger(__name__)
@@ -282,6 +283,21 @@ async def get_current_user(
         )
     info = second_factor_info(second_factor, app, ways_in)
     return _user_response(user, ways_in, registry, info, sends_mail=mail is not None)
+
+
+class NameRequest(BaseModel):
+    """What the person is called, to an organisation they are in and on a month they
+    print. Nothing in it takes the name away, and the address stands there again."""
+
+    display_name: str = Field(max_length=100)
+
+
+@router.put("/name", status_code=status.HTTP_204_NO_CONTENT)
+async def set_name(body: NameRequest, user_id: CurrentUserId) -> None:
+    """Set it, also where an organisation the person is in shows it."""
+    name = " ".join(body.display_name.split()) or None
+    if not await MongoAddresses(Database.get_db()).rename(user_id, name):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
 
 # Linking identities

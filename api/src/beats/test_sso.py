@@ -432,6 +432,14 @@ class TestWhoAnIdentityIs:
             "ada@new.example.com",
         )
 
+    async def test_a_name_set_here_is_kept_when_the_provider_changes_its_own(self):
+        sso = accounts(FakeUserRepo())
+        made = await sso.make(identity(name="ada"), user_id="u-1")
+        made.display_name = "Ada Lovelace"
+        user = await sso.known(identity(name="ada-codes"))
+        assert user
+        assert user.display_name == "Ada Lovelace"
+
     async def test_the_provider_does_not_rename_an_account_it_did_not_create(self):
         repo = FakeUserRepo([User(email="a@x.com", display_name="Mine", identities=[linked()])])
         user = await accounts(repo).known(identity(name="Theirs"))

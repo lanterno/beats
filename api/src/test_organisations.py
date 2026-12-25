@@ -284,6 +284,26 @@ class TestOrganisationLifecycle:
         assert left.json()["left_reason"] == "left"
         assert left.json()["left_at"] is not None
 
+    def test_a_members_new_name_reaches_those_they_are_in_and_no_other(self, client, auth_headers):
+        """Set in Settings; the address the organisation knows them by stays."""
+        here = _create_org(client, auth_headers)["id"]
+        left = _create_org(client, auth_headers, name="Before")["id"]
+        member = _new_user()
+        _member_of(client, auth_headers, here, member)
+        gone = _member_of(client, auth_headers, left, member)
+        resp = client.delete(f"/api/organisations/{left}/members/{gone}", headers=auth_headers)
+        assert resp.status_code < 300, resp.text
+
+        def known_as(org_id: str) -> str:
+            return _db().org_members.find_one({"organisation_id": org_id, "user_id": gone})["name"]
+
+        address = known_as(here)
+        for name, shown in (("$ Robin", "$ Robin"), ("", address)):
+            resp = client.put("/api/account/name", headers=member, json={"display_name": name})
+            assert resp.status_code == 204, resp.text
+            assert known_as(here) == shown
+            assert known_as(left) == address
+
     def test_device_tokens_cannot_reach_organisations(self, client, auth_headers):
         org = _create_org(client, auth_headers)
         code = client.post("/api/device/pair/code", headers=auth_headers).json()["code"]

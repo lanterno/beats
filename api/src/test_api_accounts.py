@@ -241,6 +241,18 @@ class TestAccountAPI:
         )
         sync_client.close()
 
+    def test_a_name_is_set_and_taken_away_again(self, client, auth_info):
+        headers = auth_info["headers"]
+
+        def named(name: str) -> str | None:
+            resp = client.put("/api/account/name", headers=headers, json={"display_name": name})
+            assert resp.status_code == 204, resp.text
+            return client.get("/api/account/me", headers=headers).json()["display_name"]
+
+        assert named("  Robin   Example ") == "Robin Example"
+        assert named(" ") is None
+        assert named("Test User") == "Test User"
+
     def test_me_returns_current_user(self, client, auth_info):
         resp = client.get("/api/account/me", headers=auth_info["headers"])
         assert resp.status_code == 200, resp.text

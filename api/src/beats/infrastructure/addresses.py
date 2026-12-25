@@ -96,6 +96,20 @@ class MongoAddresses:
                 kept = self._members if isinstance(row, OrgMembership) else self._requests
                 await kept.update_one({"_id": ObjectId(row.id)}, {"$set": {"email_proved": True}})
 
+    async def rename(self, user_id: str, name: str | None) -> bool:
+        """What the person is called from now on, here and in the organisations they are
+        in, which with no name go by the address they know them by. One they left keeps
+        the name it knew. False for nobody's account."""
+        user = await self._users.update_one(
+            {"_id": ObjectId(user_id)}, {"$set": {"display_name": name}}
+        )
+        # A name may begin with a dollar, which would read as a field.
+        shown = {"$literal": name} if name else "$email"
+        await self._members.update_many(
+            {"user_id": user_id, "left_at": None}, [{"$set": {"name": shown}}]
+        )
+        return user.matched_count == 1
+
     async def _keep(self, user_id: str, address: str, proved_at: datetime | None) -> None:
         """Written before it is taken off, so that it can't go unrecorded. What is on
         the account still isn't read as a former one. One proved again since it was last
