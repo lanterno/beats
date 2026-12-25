@@ -1781,7 +1781,8 @@ export interface paths {
         };
         /**
          * Calendar Status
-         * @description Check if a calendar integration is connected.
+         * @description Check if a calendar integration is connected. `available` is false on a
+         *     server without Google's client id and secret, where none can be.
          */
         get: operations["calendar_status_api_calendar_status_get"];
         put?: never;
@@ -2630,7 +2631,8 @@ export interface paths {
         };
         /**
          * Github Status
-         * @description Check if a GitHub integration is connected.
+         * @description Check if a GitHub integration is connected. `available` is false on a
+         *     server without GitHub's client id and secret, where none can be.
          */
         get: operations["github_status_api_github_status_get"];
         put?: never;
@@ -4510,7 +4512,8 @@ export interface paths {
          *     the terms that make it. Worked hours are bucketed by the local day each
          *     beat started on, in `tz`, and a running timer counts up to now, exactly
          *     as `/contract/week`. A project the contract does not govern carries its
-         *     goal and its hours and nulls for the rest.
+         *     goal and its hours and nulls for the rest. `first_week` is the Monday
+         *     from which there is something to judge: a week before it had no project.
          */
         get: operations["get_ledger_api_projects__project_id__ledger_get"];
         put?: never;
@@ -4556,7 +4559,9 @@ export interface paths {
         put?: never;
         /**
          * Start Project Timer
-         * @description Start a timer for a project.
+         * @description Start a timer for a project, now or at `time`. A `time` still to come,
+         *     beyond a few minutes for a clock that runs fast, is a 422
+         *     (START_IN_FUTURE), here and on `/switch`.
          */
         post: operations["start_project_timer_api_projects__project_id__start_post"];
         delete?: never;
@@ -7521,6 +7526,11 @@ export interface components {
         Ledger: {
             /** Ended Balance */
             ended_balance: number | null;
+            /**
+             * First Week
+             * Format: date
+             */
+            first_week: string;
             /** Since */
             since: string | null;
             totals: components["schemas"]["LedgerTotals"] | null;

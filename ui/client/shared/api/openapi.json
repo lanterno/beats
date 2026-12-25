@@ -5459,6 +5459,11 @@
             ],
             "title": "Ended Balance"
           },
+          "first_week": {
+            "format": "date",
+            "title": "First Week",
+            "type": "string"
+          },
           "since": {
             "anyOf": [
               {
@@ -5491,6 +5496,7 @@
         },
         "required": [
           "weeks",
+          "first_week",
           "since",
           "totals",
           "ended_balance"
@@ -16792,7 +16798,7 @@
     },
     "/api/calendar/status": {
       "get": {
-        "description": "Check if a calendar integration is connected.",
+        "description": "Check if a calendar integration is connected. `available` is false on a\nserver without Google's client id and secret, where none can be.",
         "operationId": "calendar_status_api_calendar_status_get",
         "responses": {
           "200": {
@@ -18494,7 +18500,7 @@
     },
     "/api/github/status": {
       "get": {
-        "description": "Check if a GitHub integration is connected.",
+        "description": "Check if a GitHub integration is connected. `available` is false on a\nserver without GitHub's client id and secret, where none can be.",
         "operationId": "github_status_api_github_status_get",
         "responses": {
           "200": {
@@ -23851,7 +23857,7 @@
     },
     "/api/projects/{project_id}/ledger": {
       "get": {
-        "description": "The last `weeks` weeks of any project, newest first, ending with the\ncurrent week in `tz` \u2014 worked hours by day, the goal in force, and on a\nday job the contract's adjusted expectation, the balance at each week's\nclose and its absences and holidays \u2014 plus the balance as of today with\nthe terms that make it. Worked hours are bucketed by the local day each\nbeat started on, in `tz`, and a running timer counts up to now, exactly\nas `/contract/week`. A project the contract does not govern carries its\ngoal and its hours and nulls for the rest.",
+        "description": "The last `weeks` weeks of any project, newest first, ending with the\ncurrent week in `tz` \u2014 worked hours by day, the goal in force, and on a\nday job the contract's adjusted expectation, the balance at each week's\nclose and its absences and holidays \u2014 plus the balance as of today with\nthe terms that make it. Worked hours are bucketed by the local day each\nbeat started on, in `tz`, and a running timer counts up to now, exactly\nas `/contract/week`. A project the contract does not govern carries its\ngoal and its hours and nulls for the rest. `first_week` is the Monday\nfrom which there is something to judge: a week before it had no project.",
         "operationId": "get_ledger_api_projects__project_id__ledger_get",
         "parameters": [
           {
@@ -24007,7 +24013,7 @@
     },
     "/api/projects/{project_id}/start": {
       "post": {
-        "description": "Start a timer for a project.",
+        "description": "Start a timer for a project, now or at `time`. A `time` still to come,\nbeyond a few minutes for a clock that runs fast, is a 422\n(START_IN_FUTURE), here and on `/switch`.",
         "operationId": "start_project_timer_api_projects__project_id__start_post",
         "parameters": [
           {
