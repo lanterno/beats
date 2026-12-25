@@ -26,6 +26,7 @@ import {
 	OrganisationMark,
 	ROLE_LABELS,
 	readsRecord,
+	requestRuns,
 	useAbsenceRequests,
 	useJoinRequests,
 	useLeaveOrganisation,
@@ -178,7 +179,7 @@ export default function Organisation() {
 	const waiting = {
 		people: waitingRequests.data?.length ?? 0,
 		approvals:
-			(waitingAbsences.data?.length ?? 0) +
+			requestRuns(waitingAbsences.data ?? []).length +
 			(allSheets.data?.filter((s) => s.status === "submitted").length ?? 0),
 	};
 	const tabs = tabsFor(data.role).map((t) =>
