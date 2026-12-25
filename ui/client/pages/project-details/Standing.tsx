@@ -367,7 +367,7 @@ function Average({
 	const known = !loading && !error && ledger !== undefined;
 	return (
 		<>
-			<p className={LABEL}>{!known || n === 4 ? "4-week average" : `${n}-week average`}</p>
+			<p className={LABEL}>{!known || n === 0 ? "4-week average" : `${n}-week average`}</p>
 			<div className="mt-2">
 				<p className="font-heading text-[26px] font-extrabold tracking-[-0.02em] text-foreground">
 					{!known ? (error ? "—" : "…") : avg === null ? "—" : `${avg.toFixed(1)} h / week`}
@@ -439,7 +439,10 @@ export function Standing(props: StandingProps) {
 				: (project.effectiveGoal ?? project.weeklyGoal ?? null);
 	const goalType =
 		ledgerWeek?.effectiveGoalType ?? project.effectiveGoalType ?? project.goalType ?? "target";
+	// Without a contract, a week from before the project began has no goal to miss.
+	const begun = !ledger?.firstWeek || ledger.since !== null || openWeekOf >= ledger.firstWeek;
 	const goalApplies =
+		begun &&
 		!governed &&
 		!weekPending &&
 		!ended &&

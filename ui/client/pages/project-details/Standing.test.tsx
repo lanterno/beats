@@ -398,7 +398,21 @@ describe("Standing on a side project", () => {
 			ledger: { ...ledger, firstWeek: "2026-09-07" },
 		});
 		const region = screen.getByRole("region", { name: "Where you stand" });
+		expect(region).toHaveTextContent("4-week average");
 		expect(region).toHaveTextContent("No weeks closed yet");
+		cleanup();
+
+		const opened = { project: loom, currentWeek: undefined, openWeek: undefined };
+		renderStanding({ ...opened, openWeekOf: "2026-08-24", ledger });
+		expect(screen.getByRole("region", { name: "Where you stand" })).toHaveTextContent("h short");
+		cleanup();
+		renderStanding({
+			...opened,
+			openWeekOf: "2026-08-24",
+			ledger: { ...ledger, firstWeek: "2026-08-31" },
+		});
+		expect(screen.getByRole("region", { name: "Where you stand" })).not.toHaveTextContent("short");
+		expect(screen.queryByText("Goal")).toBeNull();
 	});
 
 	it("shows the four-week average and the week against the goal", () => {
