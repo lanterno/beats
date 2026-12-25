@@ -1,7 +1,7 @@
 # The hourly summaries nobody sends
 
 **Blocks:** nothing. **Blocked by:** no companion in use may still read them: the one that counts for itself is
-built since 2026-12-25 and waits for a release.
+1.1.0, released on 2026-12-25 to Google Play's closed test.
 
 `/api/signals/summaries` takes and gives hourly summaries of what was in front: how many readings of each
 kind of app an hour held. They are kept in `signal_summaries`. No daemon in this repository sends one, and
@@ -19,7 +19,7 @@ nothing here reads them any more: the companion's *Where your attention went* is
 
 ## Work
 
-- [ ] **The summaries go** (S, a release of the companion later). Both routes, `SignalSummary`, its
+- [ ] **The summaries go** (S, once the testers' phones have 1.1.0). Both routes, `SignalSummary`, its
   repository and index, its place in the operator's list of collections, its count in the answer of
   `DELETE /api/signals/all` (`deleted_summaries`), and its line in [DATA.md](../DATA.md). A startup pass drops
   the collection, or its rows would outlive the code that deletes them.
