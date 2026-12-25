@@ -628,7 +628,7 @@ export function WeekDays({
 
 			{noSessionsAtAll && (
 				<p className="mt-3 px-3 text-[13px] text-muted-foreground">
-					No sessions yet — start the timer in the sidebar.
+					No sessions yet. Start the timer and the first one is here.
 				</p>
 			)}
 

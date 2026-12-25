@@ -32,7 +32,7 @@ export function OrgProjectDialog({ organisationId, project, onClose }: OrgProjec
 	const [name, setName] = useState(project?.name ?? "");
 	const [description, setDescription] = useState(project?.description ?? "");
 	const [color, setColor] = useState(project?.color ?? DEFAULT_COLOR);
-	const [kind, setKind] = useState<ProjectKind>(project?.kind ?? "side_project");
+	const [kind, setKind] = useState<ProjectKind>(project?.kind ?? "day_job");
 	const [category, setCategory] = useState(project?.category ?? "");
 	const [githubRepo, setGithubRepo] = useState(project?.githubRepo ?? "");
 	const [archived, setArchived] = useState(project?.archived ?? false);

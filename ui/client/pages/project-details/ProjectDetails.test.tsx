@@ -174,7 +174,7 @@ describe("ProjectDetails", () => {
 		expect(screen.queryByRole("region", { name: "Contract" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("region", { name: "Time off" })).not.toBeInTheDocument();
 		expect(
-			screen.getByText("No sessions yet — start the timer in the sidebar."),
+			screen.getByText("No sessions yet. Start the timer and the first one is here."),
 		).toBeInTheDocument();
 	});
 

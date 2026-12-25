@@ -381,7 +381,7 @@ export default function Organisation() {
 								and vacation days — and its balance.
 							</p>
 							<p className="text-[13px] leading-normal font-medium text-foreground">
-								It never sees your flow scores, apps, repositories or idle time; your biometrics,
+								It never sees your flow scores, apps, repositories or idle time; your biometrics,{" "}
 								{ASSISTANT_NAME}, your calendar or insights; your tags; or any personal project.
 								Nothing about now crosses: a running timer is not in its figures.
 							</p>
