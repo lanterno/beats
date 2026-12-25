@@ -806,11 +806,15 @@ class TestOrganisationWall:
             "expires_at": datetime.now(UTC) + timedelta(hours=24),
         }
         asked_id = _db().assistant_requests.insert_one(asked).inserted_id
-        assert _submit(client, member, org["id"], project["id"], "2026-03").status_code == 201
+        submitted = _submit(client, member, org["id"], project["id"], "2026-03")
+        assert submitted.status_code == 201
 
         pages = [
             path.format(
-                organisation_id=org["id"], project_id=project["id"], member_user_id=member_id
+                organisation_id=org["id"],
+                project_id=project["id"],
+                member_user_id=member_id,
+                sheet_id=submitted.json()["id"],
             )
             for path, methods in client.app.openapi()["paths"].items()
             if path.startswith("/api/organisations/{organisation_id}") and "get" in methods
