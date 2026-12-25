@@ -28,7 +28,7 @@ test("signing up or in from an invitation goes on to the invitation", async ({ p
 	await page.goto(invitation);
 	await expect(page).toHaveURL("/sign-in");
 
-	await page.getByRole("button", { name: "Create an account" }).click();
+	// It opens on making an account, since most who follow one have none.
 	await page.getByLabel("Email").fill(`e2e-${Date.now()}@example.com`);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
 	await page.getByRole("button", { name: "Set up a passkey" }).click();
@@ -42,6 +42,7 @@ test("signing up or in from an invitation goes on to the invitation", async ({ p
 	await page.goto("about:blank");
 	await page.goto(invitation);
 	await expect(page).toHaveURL("/sign-in");
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Continue with a passkey" }).click();
 	await expect(page).toHaveURL(invitation);
 	await page.waitForTimeout(1000);
