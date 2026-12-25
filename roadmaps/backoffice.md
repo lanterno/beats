@@ -1,6 +1,7 @@
 # The back office, second version
 
-**Blocks:** nothing. **Blocked by:** the owner's yes to a private bucket for steps 3 and 4, and to a sentence in PRIVACY.md for step 6.
+**Blocks:** nothing. **Blocked by:** the owner's yes to a drawing of Plan for step 3, and to a second private
+bucket for step 4.
 
 Asked for by the owner on 2026-12-22: a much better back office, with a marketing and sales
 center in it where Claude builds the plans. What is built is
@@ -329,7 +330,7 @@ sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a
   `shared/commands.ts`; this one acts where it stands, so the test names it as its exception. Its own
   tests go in a new file: `test_operator_commands.py` has 21 lines left under its ceiling. *Done when*
   an answer pressed on a phone is in the next `plan.py pull`.
-- [ ] **6. Results** (M, after its sentence in PRIVACY.md is live). `GET /api/operator/growth?since=` in
+- [ ] **6. Results** (M; its sentence in PRIVACY.md is live since 2026-12-25). `GET /api/operator/growth?since=` in
   a new `infrastructure/operator_cohorts.py`: `operator_reads.py` has 21 lines left under its ceiling,
   and `operator/growth.py` already means the database's pace. One aggregation from `users`: `$convert`
   on `created_at` first, which is text on newer rows and a date on older ones (`operator_usage.py:129`),
@@ -342,14 +343,6 @@ sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a
   with one chart that has a scale in place of `DayBars` (`shared/ui/index.tsx:342`), and a *Copy for
   Claude* button that puts the week's counts on the clipboard as plain text, no group under five. The
   four counts under the table are drawn here too, and one with no rows yet is left out.
-
-  The sentence for PRIVACY.md, after "None of it says what you worked on.": "I also count, in totals,
-  how people get on with LifePete: of everyone who made an account in the same week, or in neighbouring
-  weeks until there are at least five, how many logged time, came back on a second day, and still logged
-  time one and four weeks later; how many people in all, and how many of those who came since a day I
-  chose, logged time in three different weeks; and, from five people up, how many who logged time in the
-  last four weeks have a day job or do freelance work. The page never says which account it was. I may show
-  these totals, and never an account, to the AI I plan with."
 
   *Done when* it says "x of y came back on a second day", shows no group under five, and a wall test of
   its own finds no id, address or day of a session in the answer. That test plants five accounts made in
