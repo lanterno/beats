@@ -30,12 +30,16 @@ function paintBadge(running: Running | null): Promise<void> {
 		: setBadge("", APP_NAME);
 }
 
+/** The key was refused and the badge says so. The refresh that follows a refusal
+ * would paint over it before anybody looked. */
+let failed = false;
+
 const keeper = createKeeper({
 	read: stored,
 	write: (change) => chrome.storage.local.set(change),
 	remove: (...keys) => chrome.storage.local.remove(keys),
 	async paint(running) {
-		await paintBadge(running);
+		if (!failed) await paintBadge(running);
 		if (!running) {
 			await chrome.alarms.clear(TICK);
 			return;
@@ -58,6 +62,7 @@ const keeper = createKeeper({
 
 chrome.runtime.onMessage.addListener(
 	(ask: Ask, _sender, reply: (answer: Answer) => void): boolean => {
+		failed = false;
 		keeper.answer(ask).then(reply, (error) => {
 			console.error(error);
 			reply({ ok: false, error: "Something went wrong." });
@@ -70,12 +75,15 @@ chrome.commands.onCommand.addListener((command) => {
 	if (command !== "toggle-timer") return;
 	// Nothing is open to say why it failed: the badge says that it did, until
 	// the next tick, change or look at the popup.
+	failed = false;
 	void keeper.toggle().then((answer) => {
+		failed = !answer.ok;
 		if (!answer.ok) return setBadge("!", `${APP_NAME}: ${answer.error}`);
 	});
 });
 
 chrome.alarms.onAlarm.addListener(async ({ name }) => {
+	failed = false;
 	if (name === TICK) await paintBadge((await stored()).view?.running ?? null);
 	if (name === POLL) await keeper.poll();
 });
