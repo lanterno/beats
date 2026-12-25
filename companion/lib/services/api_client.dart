@@ -116,17 +116,6 @@ class ApiClient {
     }
   }
 
-  Future<Map<String, dynamic>> getFitbitAuthUrl() async {
-    final resp = await http.get(
-      Uri.parse('$baseUrl/api/fitbit/auth-url'),
-      headers: _headers,
-    );
-    if (resp.statusCode != 200) {
-      throw _apiError(resp, 'Failed to get Fitbit auth URL');
-    }
-    return jsonDecode(resp.body);
-  }
-
   Future<Map<String, dynamic>> getFitbitStatus() async {
     final resp = await http.get(
       Uri.parse('$baseUrl/api/fitbit/status'),
@@ -147,17 +136,6 @@ class ApiClient {
       throw _apiError(resp, 'Failed to get Oura status');
     }
     return jsonDecode(resp.body);
-  }
-
-  Future<void> connectOura(String pat) async {
-    final resp = await http.post(
-      Uri.parse('$baseUrl/api/oura/connect'),
-      headers: _headers,
-      body: jsonEncode({'access_token': pat}),
-    );
-    if (resp.statusCode != 200) {
-      throw _apiError(resp, 'Oura connection failed');
-    }
   }
 
   Future<void> disconnectOura() async {

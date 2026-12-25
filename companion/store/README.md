@@ -132,9 +132,9 @@ keeps the Families policy out of scope.
 `com.google.android.gms.permission.AD_ID` (check the bundle again after adding
 a Google SDK).
 
-**Health apps** — *Activity and fitness* and *Sleep management*: the app shows
-sleep, HRV, resting heart rate and steps that the person connected from Oura
-or Fitbit on their account. It doesn't read the phone's health stores, and
+**Health apps** — *Activity and fitness* and *Sleep management*: the app has
+a section for sleep, HRV, resting heart rate and steps, which nothing fills in
+yet ([roadmaps/biometric-sync.md](../../roadmaps/biometric-sync.md)). It doesn't read the phone's health stores, and
 nothing medical is ticked.
 
 **Data safety.** "Collected" means it leaves the phone; data the app only

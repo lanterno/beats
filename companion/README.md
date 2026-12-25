@@ -22,7 +22,8 @@ app's sky (afternoon or dusk):
 - **Pete** (the coach; `Section.coach` in code) — the brief as a letter (rate it; write today's when there is none), where
   each project's week stands, what Pete remembers, and streaming chat
 - **Body** — readiness, sleep, HRV, resting heart rate and steps over a week, and
-  sleep beside the next day's flow (Oura, Fitbit, HealthKit, Health Connect)
+  sleep beside the next day's flow (nothing sends any of it yet:
+  [roadmaps/biometric-sync.md](../roadmaps/biometric-sync.md))
 - **Quick start** (⌘K in the window, ⌃⌥T from any app) — type a project, and a
   time: "kite from 11:00", "spanish 25m ago", "stop at 17:30"
 - **Shortcuts from any app** — quick start, start the last project, stop, and add a line
@@ -219,9 +220,8 @@ decisions are in [docs/companion-offline.md](../docs/companion-offline.md).
 
 Read-only analytics methods (`getHeatmap`, `getFlowWindows`, `getBiometrics`) throw `ApiException` on non-200 — callers wrap in try/catch where graceful degradation is desired. `getFlowWindowsSummary` deliberately returns `Map?` for the empty-state render path. `getTodayBrief` returns null only for a day without a brief and throws like the rest, so Pete's section keeps the brief it shows when a read fails.
 
-Fitbit on desktop opens the consent URL in the browser; Fitbit redirects to the web's
-`/settings?fitbit=callback`, which exchanges the code, while the app polls the connection
-status every 4 s for up to 3 minutes. `postBiometricDay` (`POST /api/biometrics/daily`) is
+Fitbit and Oura can't be connected any more. Settings names them only to whoever still has a
+token kept from before, with a button that removes it. `postBiometricDay` (`POST /api/biometrics/daily`) is
 wired but nothing calls it until health ingestion exists.
 
 ## Testing

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -123,8 +122,8 @@ class _BodyScreenState extends State<BodyScreen> {
               child: EmptyNote(
                 icon: Icons.favorite_border_rounded,
                 title: 'No health data yet',
-                body: 'Connect Oura or Fitbit in Settings${Platform.isMacOS ? ' (⌘,)' : ''} and your sleep, '
-                    'HRV and readiness show up here.',
+                body: 'Your sleep, HRV and readiness will show up here once something can send them. '
+                    'Nothing can yet.',
               ),
             )
           else ...[

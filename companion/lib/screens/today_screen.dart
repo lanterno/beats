@@ -1030,7 +1030,7 @@ class _TodayScreenState extends State<TodayScreen> {
         const SizedBox(height: 12),
         if (_body.isEmpty)
           Expanded(
-            child: Text('No health data yet. Connect Oura or Fitbit in Settings.',
+            child: Text('No health data yet, and nothing that can send it.',
                 style: SkyType.body(14).copyWith(color: p.inkMuted)),
           )
         else ...[

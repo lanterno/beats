@@ -435,21 +435,8 @@ class SampleApi extends ApiClient {
   }
 
   @override
-  Future<Map<String, dynamic>> getOuraStatus() async => {'connected': true};
+  Future<Map<String, dynamic>> getOuraStatus() async => {'connected': false};
 
   @override
   Future<Map<String, dynamic>> getFitbitStatus() async => {'connected': false};
-
-  @override
-  Future<void> connectOura(String pat) async => throw ApiException(400, 'Pair your own account to connect Oura.');
-
-  @override
-  Future<void> disconnectOura() async => throw ApiException(400, 'Sample data stays connected.');
-
-  @override
-  Future<void> disconnectFitbit() async {}
-
-  @override
-  Future<Map<String, dynamic>> getFitbitAuthUrl() async =>
-      throw ApiException(400, 'Pair your own account to connect Fitbit.');
 }

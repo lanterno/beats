@@ -178,9 +178,8 @@ class _Row extends StatelessWidget {
   final Color? subtitleColor;
   final Widget? leading;
   final Widget? trailing;
-  final Widget? below;
 
-  const _Row({required this.title, this.subtitle, this.subtitleColor, this.leading, this.trailing, this.below});
+  const _Row({required this.title, this.subtitle, this.subtitleColor, this.leading, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +200,6 @@ class _Row extends StatelessWidget {
           ),
           if (trailing != null) ...[const SizedBox(width: 16), trailing!],
         ]),
-        if (below != null) ...[const SizedBox(height: 12), below!],
       ]),
     );
   }
@@ -553,32 +551,6 @@ class _NotificationsTabState extends State<_NotificationsTab> {
 
 // ─── Connections ────────────────────────────────────────────────────
 
-/// What a connection row knows: still asking, the answer, or why it failed.
-class _Status {
-  final bool loading;
-  final bool connected;
-  final String? detail;
-  final bool newerServer;
-  final String? error;
-
-  const _Status.loading()
-      : loading = true,
-        connected = false,
-        detail = null,
-        newerServer = false,
-        error = null;
-  const _Status(this.connected, {this.detail})
-      : loading = false,
-        newerServer = false,
-        error = null;
-  _Status.failed(Object e)
-      : loading = false,
-        connected = false,
-        detail = null,
-        newerServer = needsNewerServer(e),
-        error = shortError(e);
-}
-
 class _ConnectionsTab extends StatefulWidget {
   final ApiClient client;
   const _ConnectionsTab({required this.client});
@@ -590,9 +562,8 @@ class _ConnectionsTab extends StatefulWidget {
 class _ConnectionsTabState extends State<_ConnectionsTab> {
   List<Map<String, dynamic>>? _recent;
   List<Map<String, dynamic>>? _today;
-  _Status _oura = const _Status.loading();
-  _Status _fitbit = const _Status.loading();
-  final _pat = TextEditingController();
+  bool _oura = false;
+  bool _fitbit = false;
   bool _busy = false;
 
   @override
@@ -600,12 +571,6 @@ class _ConnectionsTabState extends State<_ConnectionsTab> {
     super.initState();
     _loadSignals();
     _loadHealth();
-  }
-
-  @override
-  void dispose() {
-    _pat.dispose();
-    super.dispose();
   }
 
   Future<void> _loadSignals() async {
@@ -631,20 +596,19 @@ class _ConnectionsTabState extends State<_ConnectionsTab> {
     });
   }
 
+  /// A read that fails shows no row: there is only something to say to whoever
+  /// has a token left.
   Future<void> _loadHealth() async {
-    _Status oura, fitbit;
-    try {
-      final s = await widget.client.getOuraStatus();
-      oura = _Status(s['connected'] == true);
-    } catch (e) {
-      oura = _Status.failed(e);
+    Future<bool> kept(Future<Map<String, dynamic>> Function() status) async {
+      try {
+        return (await status())['connected'] == true;
+      } catch (_) {
+        return false;
+      }
     }
-    try {
-      final s = await widget.client.getFitbitStatus();
-      fitbit = _Status(s['connected'] == true, detail: s['fitbit_user_id'] as String?);
-    } catch (e) {
-      fitbit = _Status.failed(e);
-    }
+
+    final oura = await kept(widget.client.getOuraStatus);
+    final fitbit = await kept(widget.client.getFitbitStatus);
     if (!mounted) return;
     setState(() {
       _oura = oura;
@@ -668,41 +632,6 @@ class _ConnectionsTabState extends State<_ConnectionsTab> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _connectOura() async {
-    final token = _pat.text.trim();
-    if (token.isEmpty) return;
-    await _run(() async {
-      await widget.client.connectOura(token);
-      _pat.clear();
-      _say('Oura connected');
-    }, 'Couldn\'t connect Oura');
-  }
-
-  Future<void> _connectFitbit() async {
-    final Uri? url;
-    try {
-      final raw = (await widget.client.getFitbitAuthUrl())['url'] as String?;
-      url = raw == null || raw.isEmpty ? null : Uri.tryParse(raw);
-    } catch (e) {
-      _say('Couldn\'t start Fitbit sign-in: ${shortError(e)}');
-      return;
-    }
-    if (url == null) {
-      _say('Couldn\'t start Fitbit sign-in');
-      return;
-    }
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      _say('Couldn\'t open the browser');
-      return;
-    }
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => _FitbitWaitDialog(client: widget.client),
-    );
-    await _loadHealth();
-  }
-
   Widget _dot(Color color, {bool hollow = false}) => Container(
         width: 10,
         height: 10,
@@ -713,41 +642,17 @@ class _ConnectionsTabState extends State<_ConnectionsTab> {
         ),
       );
 
-  Widget _healthRow({
-    required String name,
-    required _Status status,
-    required Widget connectControl,
-    required String connectedDetail,
-    required VoidCallback onDisconnect,
-    Widget? below,
-  }) {
-    final p = context.sky;
-    if (status.loading) {
-      return _Row(title: name, subtitle: 'Checking...', leading: _dot(p.inkMuted, hollow: true));
-    }
-    if (status.error != null) {
-      return _Row(
+  /// A service that can't be connected any more, for whoever still has a token
+  /// kept from before. Nobody else is told of it.
+  Widget _closedRow(String name, String why, Future<void> Function() remove) => _Row(
         title: name,
-        subtitle: status.newerServer ? 'Needs a newer server' : 'Couldn\'t check: ${status.error}',
-        leading: _dot(p.persimmon, hollow: true),
+        subtitle: why,
+        leading: _dot(context.sky.persimmon, hollow: true),
+        trailing: SkyButton(
+          label: 'Remove',
+          onPressed: _busy ? null : () => _run(remove, 'Couldn\'t remove $name'),
+        ),
       );
-    }
-    if (status.connected) {
-      return _Row(
-        title: name,
-        subtitle: connectedDetail,
-        leading: _dot(p.leaf),
-        trailing: SkyButton(label: 'Disconnect', onPressed: _busy ? null : onDisconnect),
-      );
-    }
-    return _Row(
-      title: name,
-      subtitle: 'Not connected',
-      leading: _dot(p.inkMuted, hollow: true),
-      trailing: below == null ? connectControl : null,
-      below: below,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -786,132 +691,24 @@ class _ConnectionsTabState extends State<_ConnectionsTab> {
               hollow: !(workspaces != null && workspaces > 0)),
         ),
       ]),
-      const _SectionLabel('Health'),
-      _Group([
-        _healthRow(
-          name: 'Oura',
-          status: _oura,
-          connectedDetail: 'Connected',
-          onDisconnect: () => _run(widget.client.disconnectOura, 'Couldn\'t disconnect Oura'),
-          connectControl: const SizedBox.shrink(),
-          below: Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _pat,
-                obscureText: true,
-                style: SkyType.body(14),
-                decoration: const InputDecoration(hintText: 'Personal access token'),
-                onSubmitted: (_) => _connectOura(),
-              ),
+      if (_oura || _fitbit) ...[
+        const _SectionLabel('Health'),
+        _Group([
+          if (_oura)
+            _closedRow(
+              'Oura',
+              'Oura ended the access tokens this connected with. $appName never read anything from it.',
+              widget.client.disconnectOura,
             ),
-            const SizedBox(width: 10),
-            SkyButton(
-              label: 'Connect',
-              kind: SkyButtonKind.primary,
-              onPressed: _busy ? null : _connectOura,
+          if (_fitbit)
+            _closedRow(
+              'Fitbit',
+              'Fitbit closed the service this connected to on 30 October 2026. $appName never read anything from it.',
+              widget.client.disconnectFitbit,
             ),
-          ]),
-        ),
-        _healthRow(
-          name: 'Fitbit',
-          status: _fitbit,
-          connectedDetail: _fitbit.detail == null ? 'Connected' : 'Connected as ${_fitbit.detail}',
-          onDisconnect: () => _run(widget.client.disconnectFitbit, 'Couldn\'t disconnect Fitbit'),
-          connectControl: SkyButton(
-            label: 'Connect',
-            kind: SkyButtonKind.primary,
-            onPressed: _busy ? null : _connectFitbit,
-          ),
-        ),
-      ]),
-      if (!_fitbit.connected && !_fitbit.loading && _fitbit.error == null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
-          child: Text('Fitbit opens in your browser; $appName notices when you\'re done.',
-              style: SkyType.body(13).copyWith(color: p.inkOnSky)),
-        ),
-    ]);
-  }
-}
-
-/// Waits for the Fitbit sign-in finished in the browser: checks every four
-/// seconds for up to three minutes and closes itself once Fitbit reports
-/// connected.
-class _FitbitWaitDialog extends StatefulWidget {
-  final ApiClient client;
-  const _FitbitWaitDialog({required this.client});
-
-  @override
-  State<_FitbitWaitDialog> createState() => _FitbitWaitDialogState();
-}
-
-class _FitbitWaitDialogState extends State<_FitbitWaitDialog> {
-  static const _every = Duration(seconds: 4);
-  static const _timeout = Duration(minutes: 3);
-  Timer? _poll;
-  Timer? _deadline;
-  bool _connected = false;
-  bool _gaveUp = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_check());
-    _poll = Timer.periodic(_every, (_) => _check());
-    _deadline = Timer(_timeout, () {
-      if (!mounted) return;
-      _poll?.cancel();
-      setState(() => _gaveUp = true);
-    });
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    _deadline?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _check() async {
-    try {
-      final s = await widget.client.getFitbitStatus();
-      if (s['connected'] != true) return;
-    } catch (_) {
-      return; // A blip; the next tick tries again.
-    }
-    if (!mounted || _connected) return;
-    _poll?.cancel();
-    _deadline?.cancel();
-    setState(() => _connected = true);
-    await Future.delayed(const Duration(milliseconds: 700));
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.sky;
-    final (color, title, body) = _connected
-        ? (p.leaf, 'Fitbit connected', 'You\'re all set.')
-        : _gaveUp
-            ? (p.persimmon, 'Still waiting?',
-                'Nothing back from Fitbit yet. If you authorised it, check now; otherwise close this and try Connect again.')
-            : (p.sun, 'Finish in your browser',
-                'A Fitbit page just opened. Once you choose Allow there, this closes on its own.');
-    return AlertDialog(
-      title: Row(children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 12),
-        Expanded(child: Text(title, style: SkyType.display(20))),
-      ]),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Text(body, style: SkyType.body(14, height: 1.6).copyWith(color: p.inkMuted)),
-      ),
-      actions: [
-        SkyButton(label: _connected ? 'Done' : 'Close', onPressed: () => Navigator.of(context).pop()),
-        if (!_connected) SkyButton(label: 'Check now', kind: SkyButtonKind.primary, onPressed: _check),
+        ]),
       ],
-    );
+    ]);
   }
 }
 

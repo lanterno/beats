@@ -13,10 +13,7 @@ FLOW
 When LifePete's desktop daemon runs on your computer, your phone shows how focused the day was: your best stretch in a sentence, five-minute flow bars to tap through, and the repo, language and app it happened in.
 
 A COACH, EACH MORNING
-A short brief written from your recent days, calendar and sleep, and a chat to ask about your time ("why did yesterday feel so choppy?"). Rate a brief and the next ones learn from it.
-
-BODY
-Readiness, sleep, HRV, resting heart rate and steps over the week from Oura or Fitbit, and how last night's sleep lined up with the next day's flow.
+A short brief written from your recent days and calendar, and a chat to ask about your time ("why did yesterday feel so choppy?"). Rate a brief and the next ones learn from it.
 
 FOCUS MODE
 The running clock, full screen, at dusk. Tap anywhere to leave.
