@@ -128,6 +128,8 @@ export {
 	type AdvancedFieldsProps,
 	type AdvancedFieldsValues,
 	BalanceChip,
+	ContractDialog,
+	type ContractDialogProps,
 	ContractTermDialog,
 	type ContractTermDialogProps,
 	ContractTermFields,

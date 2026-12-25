@@ -511,9 +511,11 @@ what only matters past a handful of people. Decisions 21–30:
     the contract: the API would take the write either way, but on an unmanaged
     assignment the terms are the member's, and writing them from the
     employer's side is the silent recomputation this decision refuses. Each
-    write sends the whole contract beside `managed`, so
-    `keep_unsent_contract_fields` holds the holiday lists and the entitlement
-    that only the member's own form edits.
+    write sends the whole contract beside `managed`. The first contract, where
+    the member recorded none, and what is around the terms (region, opening
+    balance, end, vacation) are written there too (`ContractDialog`), since the
+    member's own writes are refused by then; the member's page says who sets it
+    up and offers no form.
 22. **An absence on a managed assignment is a request.** The member asks
     (`org_absence_requests` — date, type, half day, and a note *addressed to
     the decider*, which the record never shows); an owner, admin or scoped

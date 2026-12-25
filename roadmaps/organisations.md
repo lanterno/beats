@@ -348,3 +348,13 @@ One step with the organisation's legal name, the whole text and one tick; the or
 version, the time and who accepted. An older web app must still be able to create one while the two
 halves deploy apart. Waits for the owner's word on whose name the interim agreement carries
 ([marketing.md](marketing.md), *Still the owner's*). Added 2026-12-22 (#352).
+
+### The organisation cannot write the holidays of a contract it manages
+Labels: ui, api, enhancement
+Where: ui/client/pages/organisations/ManagedContractDialog.tsx,
+ui/client/pages/project-details/HolidaysDialog.tsx, api/src/beats/api/routers/employment.py:~310
+A managed contract keeps its company holidays and the public holidays not given, but only the member's
+own dialog edits them, and the API refuses the member. So an employer that gives Christmas Eve off
+cannot say so. Move `HolidaysDialog` to where both pages can open it, with a read of the region's
+holidays for the organisation, and let one list be given to everybody on a project at once: a
+company's days are the same for all of them. Found 2026-12-25.

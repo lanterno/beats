@@ -39,7 +39,6 @@ import {
 	TrendingDown,
 } from "lucide-react";
 import { type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
-import { APP_NAME } from "@/shared/config";
 import { formatDateOnly, todayIso } from "@/shared/lib";
 import { Button, ColorPicker } from "@/shared/ui";
 import type {
@@ -55,13 +54,13 @@ import {
 	displayTermOn,
 	isTimeBased,
 	isTimeBasedOn,
-	MAX_BALANCE_HOURS,
 	PROJECT_COLORS,
 	termFormDefaults,
 	validateContractFrame,
 	validateTerm,
 } from "../model";
 import { AdvancedFields, isValidGithubRepo } from "./AdvancedFields";
+import { ContractFrameFields, regionName } from "./ContractFrameFields";
 import { ContractTermFields } from "./ContractTermFields";
 import {
 	emptyProjectFormErrors,
@@ -70,7 +69,6 @@ import {
 	projectFormFieldErrors,
 } from "./projectFormWire";
 import { RevivedNotGivenNotice } from "./RevivedNotGivenNotice";
-import { VacationFields } from "./VacationFields";
 
 // FF.11: rotate the default color through PROJECT_COLORS per ProjectForm
 // mount so consecutive new projects don't all open with the same first
@@ -357,27 +355,13 @@ export function ProjectForm({
 
 	const set = <K extends keyof ProjectFormValues>(k: K, v: ProjectFormValues[K]) =>
 		setValues((s) => ({ ...s, [k]: v }));
-	const setFrame = <K extends keyof ContractFrameValues>(k: K, v: ContractFrameValues[K]) =>
-		setValues((s) => ({ ...s, contract: { ...s.contract, [k]: v } }));
-
-	const selectedRegion = holidayRegions?.find((r) => r.code === values.contract.holidayCountry);
-	const selectedRegionName = values.contract.holidaySubdivision
-		? (selectedRegion?.subdivisions.find((sd) => sd.code === values.contract.holidaySubdivision)
-				?.name ?? values.contract.holidaySubdivision)
-		: (selectedRegion?.name ?? values.contract.holidayCountry);
-	// Until the list arrives, keep whatever code the contract already has
-	// selectable so a re-render cannot blank it.
-	const countryOptions: HolidayRegion[] =
-		holidayRegions ??
-		(values.contract.holidayCountry
-			? [
-					{
-						code: values.contract.holidayCountry,
-						name: values.contract.holidayCountry,
-						subdivisions: [],
-					},
-				]
-			: []);
+	// Marks to clear were chosen against one region: another one drops them.
+	const setFrame = (change: Partial<ContractFrameValues>) =>
+		setValues((s) => ({
+			...s,
+			contract: { ...s.contract, ...change },
+			clearedNotGiven: "holidaySubdivision" in change ? [] : s.clearedNotGiven,
+		}));
 
 	return (
 		<form ref={formRef} onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -598,171 +582,28 @@ export function ProjectForm({
 					)}
 
 					{editsContract && (
-						<>
-							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-								<div>
-									<label htmlFor="project-form-holiday-country" className={labelCls}>
-										Holiday region
-									</label>
-									<select
-										id="project-form-holiday-country"
-										value={values.contract.holidayCountry}
-										onChange={(e) =>
-											setValues((s) => ({
-												...s,
-												contract: {
-													...s.contract,
-													holidayCountry: e.target.value,
-													holidaySubdivision: "",
-												},
-												clearedNotGiven: [],
-											}))
-										}
-										autoFocus={autoFocusField === "holidayCountry"}
-										aria-invalid={errors.contract.holidayCountry ? true : undefined}
-										aria-describedby={
-											errors.contract.holidayCountry
-												? "project-form-holiday-country-error"
-												: undefined
-										}
-										className={inputCls}
-									>
-										<option value="">
-											{holidayRegions ? "No region — holidays not counted" : "Loading regions…"}
-										</option>
-										{countryOptions.map((r) => (
-											<option key={r.code} value={r.code}>
-												{r.name}
-											</option>
-										))}
-									</select>
-									{errors.contract.holidayCountry && (
-										<p id="project-form-holiday-country-error" className={errorCls}>
-											{errors.contract.holidayCountry}
-										</p>
-									)}
-								</div>
-								{selectedRegion && selectedRegion.subdivisions.length > 0 && (
-									<div>
-										<label htmlFor="project-form-holiday-subdivision" className={labelCls}>
-											Region within {selectedRegion.name}
-										</label>
-										<select
-											id="project-form-holiday-subdivision"
-											value={values.contract.holidaySubdivision}
-											onChange={(e) =>
-												setValues((s) => ({
-													...s,
-													contract: { ...s.contract, holidaySubdivision: e.target.value },
-													clearedNotGiven: [],
-												}))
-											}
-											aria-invalid={errors.contract.holidaySubdivision ? true : undefined}
-											aria-describedby={
-												errors.contract.holidaySubdivision
-													? "project-form-holiday-subdivision-error"
-													: undefined
-											}
-											className={inputCls}
-										>
-											<option value="">Whole country</option>
-											{selectedRegion.subdivisions.map((sd) => (
-												<option key={sd.code} value={sd.code}>
-													{sd.name}
-												</option>
-											))}
-										</select>
-										{errors.contract.holidaySubdivision && (
-											<p id="project-form-holiday-subdivision-error" className={errorCls}>
-												{errors.contract.holidaySubdivision}
-											</p>
-										)}
-									</div>
-								)}
-							</div>
-							{existingContract && changesMarkedRegion && (
-								<RevivedNotGivenNotice
-									contract={existingContract}
-									country={values.contract.holidayCountry}
-									subdivision={values.contract.holidaySubdivision}
-									regionName={selectedRegionName}
-									cleared={values.clearedNotGiven.length > 0}
-									onClear={(dates) => set("clearedNotGiven", dates)}
-									onChecked={setRegionChecked}
-								/>
-							)}
-
-							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-								<div>
-									<label htmlFor="project-form-opening-balance" className={labelCls}>
-										Opening balance (hours)
-									</label>
-									<input
-										id="project-form-opening-balance"
-										type="number"
-										step="0.25"
-										min={-MAX_BALANCE_HOURS}
-										max={MAX_BALANCE_HOURS}
-										inputMode="decimal"
-										value={values.contract.openingBalanceHours}
-										onChange={(e) => setFrame("openingBalanceHours", e.target.value)}
-										placeholder="0"
-										aria-invalid={errors.contract.openingBalanceHours ? true : undefined}
-										aria-describedby={
-											errors.contract.openingBalanceHours
-												? "project-form-opening-balance-error"
-												: "project-form-opening-balance-hint"
-										}
-										className={inputCls}
+						<ContractFrameFields
+							values={values.contract}
+							onChange={setFrame}
+							errors={errors.contract}
+							holidayRegions={holidayRegions}
+							withEnd={existingContract !== undefined}
+							autoFocusRegion={autoFocusField === "holidayCountry"}
+							regionNotice={
+								existingContract &&
+								changesMarkedRegion && (
+									<RevivedNotGivenNotice
+										contract={existingContract}
+										country={values.contract.holidayCountry}
+										subdivision={values.contract.holidaySubdivision}
+										regionName={regionName(values.contract, holidayRegions)}
+										cleared={values.clearedNotGiven.length > 0}
+										onClear={(dates) => set("clearedNotGiven", dates)}
+										onChecked={setRegionChecked}
 									/>
-									{errors.contract.openingBalanceHours ? (
-										<p id="project-form-opening-balance-error" className={errorCls}>
-											{errors.contract.openingBalanceHours}
-										</p>
-									) : (
-										<p
-											id="project-form-opening-balance-hint"
-											className="mt-1 text-[11px] text-muted-foreground/70"
-										>
-											Hours banked before {APP_NAME} started counting; negative if owed. For a
-											payout or reset later, use Adjust balance on the project page.
-										</p>
-									)}
-								</div>
-								{existingContract && (
-									<div>
-										<label htmlFor="project-form-ended-on" className={labelCls}>
-											Ended on (optional)
-										</label>
-										<input
-											id="project-form-ended-on"
-											type="date"
-											value={values.contract.endedOn}
-											onChange={(e) => setFrame("endedOn", e.target.value)}
-											aria-invalid={errors.contract.endedOn ? true : undefined}
-											aria-describedby={
-												errors.contract.endedOn ? "project-form-ended-on-error" : undefined
-											}
-											className={inputCls}
-										/>
-										{errors.contract.endedOn && (
-											<p id="project-form-ended-on-error" className={errorCls}>
-												{errors.contract.endedOn}
-											</p>
-										)}
-									</div>
-								)}
-							</div>
-
-							<VacationFields
-								values={values.contract}
-								onChange={setFrame}
-								errors={errors.contract}
-								inputCls={inputCls}
-								labelCls={labelCls}
-								errorCls={errorCls}
-							/>
-						</>
+								)
+							}
+						/>
 					)}
 				</section>
 			)}

@@ -751,13 +751,15 @@ function GoalVariant({
 			{dayJobWithoutContract && (
 				<p className="mt-2.5 pt-2.5 border-t border-border text-xs text-muted-foreground font-medium leading-[1.6]">
 					No contract yet
-					<button
-						type="button"
-						onClick={() => onOpenSettings("scheduleType")}
-						className={CONST_BUTTON}
-					>
-						Add contract
-					</button>
+					{!project.organisation?.contractManaged && (
+						<button
+							type="button"
+							onClick={() => onOpenSettings("scheduleType")}
+							className={CONST_BUTTON}
+						>
+							Add contract
+						</button>
+					)}
 				</p>
 			)}
 		</Panel>
@@ -793,13 +795,15 @@ export function ContractRegister({
 				{/* The standing says what a contract brings; the rail only names the state. */}
 				<p className="mt-2.5 text-xs text-muted-foreground font-medium leading-[1.6]">
 					No contract yet
-					<button
-						type="button"
-						onClick={() => onOpenSettings("scheduleType")}
-						className={CONST_BUTTON}
-					>
-						Add contract
-					</button>
+					{!project.organisation?.contractManaged && (
+						<button
+							type="button"
+							onClick={() => onOpenSettings("scheduleType")}
+							className={CONST_BUTTON}
+						>
+							Add contract
+						</button>
+					)}
 				</p>
 			</Panel>
 		);

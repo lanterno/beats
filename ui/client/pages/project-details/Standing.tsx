@@ -173,6 +173,17 @@ function Balance({
 	onSetRegion: () => void;
 }) {
 	const contract = project.contract;
+	if (!contract && project.organisation?.contractManaged) {
+		return (
+			<>
+				<p className={LABEL}>Balance</p>
+				<p className="mt-2.5 text-[15.5px] leading-normal text-foreground text-pretty">
+					No contract yet. {project.organisation.name} sets it up, and the page keeps a balance from
+					its first day.
+				</p>
+			</>
+		);
+	}
 	if (!contract) {
 		return (
 			<>

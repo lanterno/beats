@@ -20,12 +20,20 @@ const { state, setContract } = vi.hoisted(() => ({
 	setContract: vi.fn(),
 }));
 
+vi.mock("@/entities/project/api", async () => ({
+	...(await vi.importActual<object>("@/entities/project/api")),
+	useHolidayRegions: () => ({ data: undefined }),
+}));
+
 vi.mock("@/entities/organisation", async () => {
 	const actual =
 		await vi.importActual<typeof import("@/entities/organisation")>("@/entities/organisation");
 	return {
 		...actual,
 		useManagedContract: () => ({ data: state.data, error: state.error }),
+		useMembership: () => ({
+			data: { organisation: { holidayCountry: "DE", holidaySubdivision: "BY" } },
+		}),
 		useSetManagedContract: () => ({ isPending: false, mutate: setContract }),
 	};
 });
@@ -62,6 +70,7 @@ function wireContract(): ApiContract {
 }
 
 function renderDialog() {
+	const onClose = vi.fn();
 	render(
 		<ManagedContractDialog
 			organisationId="o1"
@@ -69,9 +78,10 @@ function renderDialog() {
 			projectName="Platform"
 			userId="u1"
 			memberName="Mina"
-			onClose={vi.fn()}
+			onClose={onClose}
 		/>,
 	);
+	return onClose;
 }
 
 afterEach(() => {
@@ -126,6 +136,56 @@ describe("ManagedContractDialog", () => {
 		expect(args.contract.holidays_not_given).toEqual(["2026-05-01"]);
 		expect(args.contract.opening_balance_hours).toBe(12);
 		expect(args.contract.holiday_country).toBe("DE");
+	});
+
+	it("sets up the first contract, in the organisation's region", async () => {
+		state.data = { projectId: "p1", userId: "u1", managed: true, contract: null };
+		renderDialog();
+
+		fireEvent.click(screen.getByRole("button", { name: "Set up the contract…" }));
+		fireEvent.change(screen.getByLabelText(/^Full-time/, { selector: "input[type=number]" }), {
+			target: { value: "40" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save contract" }));
+
+		await waitFor(() => expect(setContract).toHaveBeenCalled());
+		const [args] = setContract.mock.calls[0];
+		expect(args.managed).toBe(true);
+		expect(args.contract.terms).toHaveLength(1);
+		expect(args.contract.holiday_country).toBe("DE");
+		expect(args.contract.holiday_subdivision).toBe("BY");
+	});
+
+	it("changes what is around the terms and leaves the terms and holiday lists alone", async () => {
+		const stored = wireContract();
+		state.data = { projectId: "p1", userId: "u1", managed: true, contract: stored };
+		renderDialog();
+
+		fireEvent.click(screen.getByRole("button", { name: "Region, balance and vacation…" }));
+		fireEvent.change(screen.getByLabelText("Opening balance (hours)"), { target: { value: "3" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save contract" }));
+
+		await waitFor(() => expect(setContract).toHaveBeenCalled());
+		const [args] = setContract.mock.calls[0];
+		expect(args.contract.opening_balance_hours).toBe(3);
+		expect(args.contract.terms.map((t: { effective_from: string }) => t.effective_from)).toEqual([
+			"2026-01-01",
+			"2026-06-01",
+		]);
+		expect(args.contract.company_holidays).toEqual(stored.company_holidays);
+		expect(args.contract.holidays_not_given).toEqual(stored.holidays_not_given);
+	});
+
+	it("stays open once the contract is taken, to write it", () => {
+		state.data = { projectId: "p1", userId: "u1", managed: false, contract: null };
+		const onClose = renderDialog();
+		setContract.mockImplementation((_args, { onSuccess }) => onSuccess());
+
+		fireEvent.click(screen.getByLabelText("Managed by the organisation"));
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+		expect(setContract).toHaveBeenCalled();
+		expect(onClose).not.toHaveBeenCalled();
 	});
 
 	it("refuses to remove the last term, since a contract needs one", () => {

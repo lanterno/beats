@@ -432,7 +432,9 @@ record. Contract… (`ManagedContractDialog`) toggles management and, where the
 organisation manages the contract, lists its terms with edit, remove and "Change
 contract from…" — through `ContractTermDialog`, the same dialog the member's register
 opens, so a term is validated and corrected the same way on both sides; it is offered
-only while managed, since the terms are otherwise the member's own. On a managed assignment the member's project page asks instead of booking
+only while managed, since the terms are otherwise the member's own. A first contract, and the
+region, opening balance, end and vacation of one, are `ContractDialog` there, on the same
+`ContractFrameFields` as the member's project form. On a managed assignment the member's project page asks instead of booking
 (`RequestAbsenceDialog`, the request list in `TimeOff`), the contract register names the
 organisation as the terms' owner, and the rail's Organisation panel carries the project's
 timesheets and submit; a decider-entered session wears "entered for you".

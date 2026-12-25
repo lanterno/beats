@@ -10,19 +10,23 @@
  * audited acts. So while unmanaged this dialog still toggles and nothing
  * more; taking the pen is a save of its own, and the terms open after it.
  *
- * Every term write PUTs the whole contract beside `managed`, as the member's
- * panel PUTs the whole contract: the API's `keep_unsent_contract_fields`
- * holds the holiday lists and the entitlement, which only the member's own
- * form edits. A write dated inside an approved month comes back 409
+ * While it manages the contract the organisation is the only one who can write
+ * it, so everything about it is written here: the first one, where the member
+ * recorded none, and the region, the opening balance, the end and the vacation
+ * of one that is there (`ContractDialog`).
+ *
+ * Every write PUTs the whole contract beside `managed`, as the member's
+ * panel PUTs the whole contract, the holiday lists among it as they were. A write dated inside an approved month comes back 409
  * PERIOD_APPROVED, which is shown as it is given.
  */
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { useManagedContract, useSetManagedContract } from "@/entities/organisation";
+import { useManagedContract, useMembership, useSetManagedContract } from "@/entities/organisation";
 import type { Contract, ContractTerm } from "@/entities/project";
 import {
+	ContractDialog,
 	ContractTermDialog,
 	describeTerm,
 	placeTerm,
@@ -38,7 +42,7 @@ import { formatDateOnly, todayIso } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
 import { LABEL, LEAD } from "./styles";
 
-type Editor = { mode: "add" } | { mode: "edit"; index: number };
+type Editor = { mode: "contract" } | { mode: "add" } | { mode: "edit"; index: number };
 
 export function ManagedContractDialog({
 	organisationId,
@@ -57,6 +61,7 @@ export function ManagedContractDialog({
 }) {
 	const read = useManagedContract(organisationId, projectId, userId);
 	const save = useSetManagedContract(organisationId);
+	const organisation = useMembership(organisationId).data?.organisation;
 	// Derived, not synced: the stored value with the user's unsent answer
 	// over it. An effect copying the query in would overwrite the toggle on
 	// any refetch an invalidation causes.
@@ -75,7 +80,8 @@ export function ManagedContractDialog({
 	// employer's to write only once the pen has actually changed hands, and
 	// the one on screen, because an unsaved "hand it back" is an intent to
 	// stop writing them.
-	const editable = contract !== null && (data?.managed ?? false) && managed;
+	const holdsThePen = (data?.managed ?? false) && managed;
+	const editable = contract !== null && holdsThePen;
 
 	const saveNow = () => {
 		if (!data) return;
@@ -86,7 +92,10 @@ export function ManagedContractDialog({
 					toast.success(
 						managed ? "The organisation manages the contract" : "Management handed back",
 					);
-					onClose();
+					// Taken, the contract is written here next; handed back, there is
+					// nothing left to do.
+					if (managed) setOverride(null);
+					else onClose();
 				},
 				onError: (err) => toast.error(describeError(err, "The contract could not be saved.")),
 			},
@@ -201,14 +210,26 @@ export function ManagedContractDialog({
 						</div>
 					)}
 
+					{holdsThePen && (
+						<Button
+							type="button"
+							variant={contract ? "outline" : "default"}
+							size="sm"
+							onClick={() => setEditor({ mode: "contract" })}
+							disabled={save.isPending}
+						>
+							{contract ? "Region, balance and vacation…" : "Set up the contract…"}
+						</Button>
+					)}
+
 					<p className={LEAD}>
 						While managed, the contract is the organisation's hand: {memberName}'s own writes to its
 						terms, absences and adjustments are refused, and their days off become requests a
 						decider answers. Handing it back returns all of that to them.{" "}
-						{editable
+						{holdsThePen
 							? "A term dated inside an approved month is refused until the month is reopened."
 							: managed && !(data.managed ?? false)
-								? "Save to take the contract under management; its terms can then be edited here."
+								? "Save to take the contract under management; it can then be written here."
 								: "Terms are the member's own while it is unmanaged, edited on their project page."}
 					</p>
 
@@ -229,7 +250,31 @@ export function ManagedContractDialog({
 				</div>
 			)}
 
-			{editor && contract && (
+			{editor?.mode === "contract" && (
+				<ContractDialog
+					title={contract ? "Region, balance and vacation" : `${memberName}'s contract`}
+					contract={contract ?? undefined}
+					region={{
+						holidayCountry: organisation?.holidayCountry ?? "",
+						holidaySubdivision: organisation?.holidaySubdivision ?? "",
+					}}
+					submitting={save.isPending}
+					onClose={() => setEditor(null)}
+					onSave={(next, onError) =>
+						save.mutate(
+							{ projectId, userId, contract: toApiContract(next), managed: true },
+							{
+								onSuccess: () => {
+									toast.success(contract ? "Contract saved" : "Contract set up");
+									setEditor(null);
+								},
+								onError,
+							},
+						)
+					}
+				/>
+			)}
+			{editor && editor.mode !== "contract" && contract && (
 				<ContractTermDialog
 					key={editor.mode === "edit" ? `edit-${editor.index}` : "add"}
 					title={editor.mode === "edit" ? "Edit term" : "Change contract from…"}
