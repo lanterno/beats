@@ -55,3 +55,6 @@ export type AccountRow = components["schemas"]["AccountRow"];
 export type HoursReport = components["schemas"]["HoursReport"];
 export type HoursBucket = components["schemas"]["HoursBucket"];
 export type HoursUnit = HoursReport["unit"];
+/** Who came and who stayed, in totals and in groups of five at least. */
+export type GrowthReport = components["schemas"]["GrowthReport"];
+export type SignupGroup = components["schemas"]["SignupGroup"];

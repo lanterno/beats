@@ -385,6 +385,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/growth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Growth
+         * @description Who came and who stayed (docs/backoffice.md § The pages, Results), in
+         *     totals and in groups of five people at least. `since` counts the regulars
+         *     over the accounts made from that day on, too.
+         */
+        get: operations["growth_api_operator_growth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operator/health": {
         parameters: {
             query?: never;
@@ -862,6 +884,16 @@ export interface components {
             /** Unfinished */
             unfinished: number;
         };
+        /** AppPaired */
+        AppPaired: {
+            /** Accounts */
+            accounts: number;
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "beatsd" | "companion" | "browser_extension" | "wall_clock";
+        };
         /**
          * AssistantTokenSummary
          * @description One way an outside assistant has into the account, as metadata: when it
@@ -1254,6 +1286,34 @@ export interface components {
             /** User Id */
             user_id: string;
         };
+        /**
+         * GrowthReport
+         * @description Who came and who stayed, in totals: no id, no address and no day
+         *     anybody worked on. The owner's accounts and whoever is or was in an
+         *     organisation are in no figure but the two that say how many they are.
+         */
+        GrowthReport: {
+            /** Apps */
+            apps: components["schemas"]["AppPaired"][];
+            /** Day Jobs */
+            day_jobs: number | null;
+            everybody: components["schemas"]["Regulars"];
+            /** Freelancers */
+            freelancers: number | null;
+            /** Groups */
+            groups: components["schemas"]["SignupGroup"][];
+            /** Members Left Out */
+            members_left_out: number;
+            /** Own Left Out */
+            own_left_out: number;
+            /** Since */
+            since: string | null;
+            since_then: components["schemas"]["Regulars"] | null;
+            /** Waiting */
+            waiting: number;
+            /** Waiting Since */
+            waiting_since: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1591,6 +1651,17 @@ export interface components {
             /** Subject Id */
             subject_id: string;
         };
+        /**
+         * Regulars
+         * @description People who logged time in three different weeks, the last within 14
+         *     days, of how many. `regulars` is null where too few have come to say.
+         */
+        Regulars: {
+            /** People */
+            people: number;
+            /** Regulars */
+            regulars: number | null;
+        };
         /** ReleaseRow */
         ReleaseRow: {
             /** Created At */
@@ -1736,6 +1807,25 @@ export interface components {
             week: string;
         };
         /**
+         * SignupGroup
+         * @description Everybody who made an account from `since`, a Monday, through `until`,
+         *     a Sunday, and how many of them logged time: ever, on two days of their
+         *     first seven, on the days 7 to 13, and on the days 28 to 34.
+         */
+        SignupGroup: {
+            fifth_week: components["schemas"]["Window"];
+            /** Logged */
+            logged: number;
+            /** People */
+            people: number;
+            second_day: components["schemas"]["Window"];
+            second_week: components["schemas"]["Window"];
+            /** Since */
+            since: string;
+            /** Until */
+            until: string;
+        };
+        /**
          * SignupWave
          * @description This hour's sign-ups against the usual for this hour of the week, and
          *     the largest network's share — the key is opaque and day-scoped, the page
@@ -1805,6 +1895,18 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * Window
+         * @description How many of a group logged time in some days after they signed up.
+         *     `people` is null until the days are over for the last who may have joined,
+         *     which they are on `closes`: a window still open is not a zero.
+         */
+        Window: {
+            /** Closes */
+            closes: string;
+            /** People */
+            people: number | null;
         };
     };
     responses: never;
@@ -2257,6 +2359,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErasureRequestState"][];
+                };
+            };
+        };
+    };
+    growth_api_operator_growth_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrowthReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

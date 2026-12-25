@@ -583,6 +583,30 @@
         "title": "AccountsReport",
         "type": "object"
       },
+      "AppPaired": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "app": {
+            "enum": [
+              "beatsd",
+              "companion",
+              "browser_extension",
+              "wall_clock"
+            ],
+            "title": "App",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "accounts"
+        ],
+        "title": "AppPaired",
+        "type": "object"
+      },
       "AssistantTokenSummary": {
         "description": "One way an outside assistant has into the account, as metadata: when it\nwas made, last used and stops working. A token made in Settings or an\nassistant that signed in, and not which: never its name or the site it is\nfrom, which say what the person uses, and never a hash.",
         "properties": {
@@ -1677,6 +1701,109 @@
         "title": "GrantOwnerArgs",
         "type": "object"
       },
+      "GrowthReport": {
+        "description": "Who came and who stayed, in totals: no id, no address and no day\nanybody worked on. The owner's accounts and whoever is or was in an\norganisation are in no figure but the two that say how many they are.",
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/AppPaired"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
+          "day_jobs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Jobs"
+          },
+          "everybody": {
+            "$ref": "#/components/schemas/Regulars"
+          },
+          "freelancers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freelancers"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SignupGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "members_left_out": {
+            "title": "Members Left Out",
+            "type": "integer"
+          },
+          "own_left_out": {
+            "title": "Own Left Out",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "since_then": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Regulars"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Since"
+          }
+        },
+        "required": [
+          "own_left_out",
+          "members_left_out",
+          "everybody",
+          "since",
+          "since_then",
+          "groups",
+          "waiting",
+          "waiting_since",
+          "day_jobs",
+          "freelancers",
+          "apps"
+        ],
+        "title": "GrowthReport",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2547,6 +2674,32 @@
         "title": "QueueRow",
         "type": "object"
       },
+      "Regulars": {
+        "description": "People who logged time in three different weeks, the last within 14\ndays, of how many. `regulars` is null where too few have come to say.",
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "regulars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regulars"
+          }
+        },
+        "required": [
+          "people",
+          "regulars"
+        ],
+        "title": "Regulars",
+        "type": "object"
+      },
       "ReleaseRow": {
         "properties": {
           "created_at": {
@@ -2933,6 +3086,47 @@
         "title": "SheetPresses",
         "type": "object"
       },
+      "SignupGroup": {
+        "description": "Everybody who made an account from `since`, a Monday, through `until`,\na Sunday, and how many of them logged time: ever, on two days of their\nfirst seven, on the days 7 to 13, and on the days 28 to 34.",
+        "properties": {
+          "fifth_week": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "logged": {
+            "title": "Logged",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "second_day": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "second_week": {
+            "$ref": "#/components/schemas/Window"
+          },
+          "since": {
+            "title": "Since",
+            "type": "string"
+          },
+          "until": {
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "people",
+          "logged",
+          "second_day",
+          "second_week",
+          "fifth_week"
+        ],
+        "title": "SignupGroup",
+        "type": "object"
+      },
       "SignupWave": {
         "description": "This hour's sign-ups against the usual for this hour of the week, and\nthe largest network's share \u2014 the key is opaque and day-scoped, the page\nsays \"Network A\", and no account is joined to it anywhere.\n\nNothing about a network below `SIGNUP_NETWORK_MIN_GROUP` is said, not\neven how many there are: a count of networks this hour, beside the\nhour's accounts, would tell small groups apart.",
         "properties": {
@@ -3083,6 +3277,32 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Window": {
+        "description": "How many of a group logged time in some days after they signed up.\n`people` is null until the days are over for the last who may have joined,\nwhich they are on `closes`: a window still open is not a zero.",
+        "properties": {
+          "closes": {
+            "title": "Closes",
+            "type": "string"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          }
+        },
+        "required": [
+          "people",
+          "closes"
+        ],
+        "title": "Window",
         "type": "object"
       }
     }
@@ -3700,6 +3920,57 @@
           }
         },
         "summary": "Erasure Requests",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/operator/growth": {
+      "get": {
+        "description": "Who came and who stayed (docs/backoffice.md \u00a7 The pages, Results), in\ntotals and in groups of five people at least. `since` counts the regulars\nover the accounts made from that day on, too.",
+        "operationId": "growth_api_operator_growth_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrowthReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Growth",
         "tags": [
           "operator"
         ]
