@@ -27,6 +27,7 @@ import type {
 	RuleRow,
 } from "@/entities/project";
 import {
+	AdjustmentDialog,
 	balanceTone,
 	contractGovernsWeek,
 	describeLedgerNote,
@@ -38,7 +39,6 @@ import {
 import { describeError } from "@/shared/api";
 import { addIsoDays, cn, mondayOfIso, parseIsoDate } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
-import { AdjustmentDialog } from "./AdjustmentDialog";
 import { hoursTotal, longDate, shortDate } from "./dates";
 import { GoalOverridePopover } from "./GoalOverridePopover";
 import { CELL_TINT, LABEL, LINKISH, SUB, TINT, TONE } from "./styles";
@@ -337,7 +337,8 @@ export function WeekLedger({
 			: null,
 	].filter((part): part is string => part !== null);
 	const allAdjustments = ledger ? ledger.weeks.flatMap((w) => w.adjustments) : [];
-	const canAdjust = withBalance && since !== null;
+	// While an organisation manages the contract, a new one is its to write.
+	const canAdjust = withBalance && since !== null && !project.organisation?.contractManaged;
 
 	return (
 		<Panel role="region" aria-label="Earlier weeks" padding="px-6 py-[22px]">

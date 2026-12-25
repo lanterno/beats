@@ -7,22 +7,25 @@
  * the whole contract and keeps management on — is the shape a 409 or a lost
  * holiday list would come from.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiContract } from "@/shared/api";
 import { ManagedContractDialog } from "./ManagedContractDialog";
 
-const { state, setContract } = vi.hoisted(() => ({
+const { state, setContract, adjust } = vi.hoisted(() => ({
 	state: {
 		data: undefined as unknown,
 		error: null as unknown,
 	},
 	setContract: vi.fn(),
+	adjust: vi.fn(async () => {}),
 }));
 
 vi.mock("@/entities/project/api", async () => ({
 	...(await vi.importActual<object>("@/entities/project/api")),
 	useHolidayRegions: () => ({ data: undefined }),
+	useRecordAdjustment: () => ({ mutateAsync: vi.fn() }),
+	useRemoveAdjustment: () => ({ mutateAsync: vi.fn() }),
 }));
 
 vi.mock("@/entities/organisation", async () => {
@@ -31,6 +34,7 @@ vi.mock("@/entities/organisation", async () => {
 	return {
 		...actual,
 		useManagedContract: () => ({ data: state.data, error: state.error }),
+		useAdjustManagedBalance: () => ({ mutateAsync: adjust }),
 		useMembership: () => ({
 			data: { organisation: { holidayCountry: "DE", holidaySubdivision: "BY" } },
 		}),
@@ -174,6 +178,24 @@ describe("ManagedContractDialog", () => {
 		]);
 		expect(args.contract.company_holidays).toEqual(stored.company_holidays);
 		expect(args.contract.holidays_not_given).toEqual(stored.holidays_not_given);
+	});
+
+	it("pays hours out of the balance through the organisation's own route", async () => {
+		state.data = { projectId: "p1", userId: "u1", managed: true, contract: wireContract() };
+		renderDialog();
+
+		fireEvent.click(screen.getByRole("button", { name: "Adjust balance…" }));
+		const dialog = within(screen.getByRole("dialog", { name: "Adjust balance" }));
+		fireEvent.change(dialog.getByLabelText("Hours"), { target: { value: "5" } });
+		fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+		await waitFor(() =>
+			expect(adjust).toHaveBeenCalledWith({
+				projectId: "p1",
+				userId: "u1",
+				input: expect.objectContaining({ kind: "delta", hours: -5 }),
+			}),
+		);
 	});
 
 	it("stays open once the contract is taken, to write it", () => {

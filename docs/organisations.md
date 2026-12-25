@@ -515,7 +515,8 @@ what only matters past a handful of people. Decisions 21–30:
     the member recorded none, and what is around the terms (region, opening
     balance, end, vacation) are written there too (`ContractDialog`), since the
     member's own writes are refused by then; the member's page says who sets it
-    up and offers no form.
+    up and offers no form. A payout, credit, reset or cap is entered there as
+    well, through `POST …/adjustments`.
 22. **An absence on a managed assignment is a request.** The member asks
     (`org_absence_requests` — date, type, half day, and a note *addressed to
     the decider*, which the record never shows); an owner, admin or scoped

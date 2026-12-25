@@ -406,6 +406,20 @@ export async function enterTime(
 	});
 }
 
+/** A payout, reset or cap on a balance whose contract the organisation manages:
+ * one a day, and never over the member's own (409 MEMBER_ADJUSTMENT). */
+export async function adjustManagedBalance(
+	organisationId: string,
+	projectId: string,
+	userId: string,
+	input: { date: string; kind: "delta" | "reset" | "cap"; hours: number; note?: string },
+): Promise<void> {
+	await post<unknown>(
+		`${BASE}/${organisationId}/projects/${projectId}/members/${userId}/adjustments`,
+		{ date: input.date, kind: input.kind, hours: input.hours, note: input.note?.trim() || null },
+	);
+}
+
 export async function requestAbsence(
 	organisationId: string,
 	input: {

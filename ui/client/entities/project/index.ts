@@ -125,6 +125,8 @@ export {
 
 // UI layer
 export {
+	AdjustmentDialog,
+	type AdjustmentDialogProps,
 	type AdvancedFieldsProps,
 	type AdvancedFieldsValues,
 	BalanceChip,

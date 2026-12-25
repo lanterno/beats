@@ -1,3 +1,4 @@
+export { AdjustmentDialog, type AdjustmentDialogProps } from "./AdjustmentDialog";
 export type {
 	AdvancedFieldsProps,
 	AdvancedFieldsValues,

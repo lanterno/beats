@@ -7,16 +7,16 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { LedgerAdjustment } from "@/entities/project";
 import { ApiError } from "@/shared/api";
+import type { LedgerAdjustment } from "../model";
 import { AdjustmentDialog, type AdjustmentDialogProps } from "./AdjustmentDialog";
 
 const { hooks } = vi.hoisted(() => ({
 	hooks: { record: vi.fn(), remove: vi.fn(), calls: [] as string[] },
 }));
 
-vi.mock("@/entities/project", async () => {
-	const actual = await vi.importActual<typeof import("@/entities/project")>("@/entities/project");
+vi.mock("../api", async () => {
+	const actual = await vi.importActual<typeof import("../api")>("../api");
 	return {
 		...actual,
 		useRecordAdjustment: () => ({ mutateAsync: hooks.record }),

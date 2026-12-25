@@ -2,6 +2,7 @@ export { archiveCsvUrl, complianceCsvUrl, recordCsvUrl, visibleCsvUrl } from "./
 export {
 	organisationKeys,
 	useAbsenceRequests,
+	useAdjustManagedBalance,
 	useArchive,
 	useAssignMembers,
 	useAuditLog,

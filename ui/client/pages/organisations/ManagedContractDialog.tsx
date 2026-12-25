@@ -23,9 +23,15 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { useManagedContract, useMembership, useSetManagedContract } from "@/entities/organisation";
+import {
+	useAdjustManagedBalance,
+	useManagedContract,
+	useMembership,
+	useSetManagedContract,
+} from "@/entities/organisation";
 import type { Contract, ContractTerm } from "@/entities/project";
 import {
+	AdjustmentDialog,
 	ContractDialog,
 	ContractTermDialog,
 	describeTerm,
@@ -42,7 +48,8 @@ import { formatDateOnly, todayIso } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
 import { LABEL, LEAD } from "./styles";
 
-type Editor = { mode: "contract" } | { mode: "add" } | { mode: "edit"; index: number };
+type Editor =
+	{ mode: "contract" } | { mode: "adjustment" } | { mode: "add" } | { mode: "edit"; index: number };
 
 export function ManagedContractDialog({
 	organisationId,
@@ -61,6 +68,7 @@ export function ManagedContractDialog({
 }) {
 	const read = useManagedContract(organisationId, projectId, userId);
 	const save = useSetManagedContract(organisationId);
+	const adjust = useAdjustManagedBalance(organisationId);
 	const organisation = useMembership(organisationId).data?.organisation;
 	// Derived, not synced: the stored value with the user's unsent answer
 	// over it. An effect copying the query in would overwrite the toggle on
@@ -211,15 +219,29 @@ export function ManagedContractDialog({
 					)}
 
 					{holdsThePen && (
-						<Button
-							type="button"
-							variant={contract ? "outline" : "default"}
-							size="sm"
-							onClick={() => setEditor({ mode: "contract" })}
-							disabled={save.isPending}
-						>
-							{contract ? "Region, balance and vacation…" : "Set up the contract…"}
-						</Button>
+						<div className="flex flex-wrap gap-2">
+							<Button
+								type="button"
+								variant={contract ? "outline" : "default"}
+								size="sm"
+								onClick={() => setEditor({ mode: "contract" })}
+								disabled={save.isPending}
+							>
+								{contract ? "Region, balance and vacation…" : "Set up the contract…"}
+							</Button>
+							{/* From the contract's first day on: before it there is no balance. */}
+							{terms.length > 0 && terms[0].effectiveFrom <= today && (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => setEditor({ mode: "adjustment" })}
+									disabled={save.isPending}
+								>
+									Adjust balance…
+								</Button>
+							)}
+						</div>
 					)}
 
 					<p className={LEAD}>
@@ -274,7 +296,17 @@ export function ManagedContractDialog({
 					}
 				/>
 			)}
-			{editor && editor.mode !== "contract" && contract && (
+			{editor?.mode === "adjustment" && terms.length > 0 && (
+				<AdjustmentDialog
+					projectId={projectId}
+					since={terms[0].effectiveFrom}
+					todayIso={today}
+					adjustments={[]}
+					onRecord={(input) => adjust.mutateAsync({ projectId, userId, input })}
+					onClose={() => setEditor(null)}
+				/>
+			)}
+			{(editor?.mode === "add" || editor?.mode === "edit") && contract && (
 				<ContractTermDialog
 					key={editor.mode === "edit" ? `edit-${editor.index}` : "add"}
 					title={editor.mode === "edit" ? "Edit term" : "Change contract from…"}

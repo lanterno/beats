@@ -12,6 +12,7 @@ export {
 	organisationKeys,
 	recordCsvUrl,
 	useAbsenceRequests,
+	useAdjustManagedBalance,
 	useArchive,
 	useAssignMembers,
 	useAuditLog,

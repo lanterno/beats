@@ -11,17 +11,19 @@
  * failure leaves the old one in place. No new balance is previewed here —
  * what a reset or a cap moves is the API's to work out (Decision 11); the
  * ledger's row says it once saved. A refusal is the API's message, inline.
+ *
+ * An organisation that manages the contract writes them through a route of its
+ * own (`onRecord`), and sees no ledger to change one from.
  */
 
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import type { AdjustmentKind, LedgerAdjustment } from "@/entities/project";
-import { MAX_BALANCE_HOURS, useRecordAdjustment, useRemoveAdjustment } from "@/entities/project";
 import { describeError } from "@/shared/api";
-import { cn, parseIsoDate } from "@/shared/lib";
+import { cn, formatDateOnly, parseIsoDate } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
-import { longDate } from "./dates";
-import { LABEL } from "./styles";
+import { type AdjustmentInput, useRecordAdjustment, useRemoveAdjustment } from "../api";
+import type { AdjustmentKind, LedgerAdjustment } from "../model";
+import { MAX_BALANCE_HOURS } from "../model";
 
 export interface AdjustmentDialogProps {
 	projectId: string;
@@ -32,6 +34,8 @@ export interface AdjustmentDialogProps {
 	adjustments: LedgerAdjustment[];
 	/** The adjustment to change or remove; a new one when left out. */
 	editing?: LedgerAdjustment;
+	/** Records it another way than on one's own project. */
+	onRecord?: (input: AdjustmentInput) => Promise<unknown>;
 	onClose: () => void;
 	/** Where focus goes on close when the row that opened the dialog has gone. */
 	returnFocus?: () => HTMLElement | null | undefined;
@@ -54,6 +58,7 @@ const MODES: { mode: Mode; label: string; hint: string }[] = [
 	},
 ];
 
+const LABEL = "font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground";
 const FIELD =
 	"w-full bg-secondary border-0 rounded-xl text-foreground px-3 py-2 text-[13.5px] font-mono font-bold focus:outline-hidden focus:ring-[3px] focus:ring-accent";
 
@@ -110,6 +115,7 @@ export function AdjustmentDialog({
 	todayIso,
 	adjustments,
 	editing,
+	onRecord,
 	onClose,
 	returnFocus,
 }: AdjustmentDialogProps) {
@@ -130,7 +136,7 @@ export function AdjustmentDialog({
 	const dateError = !parseIsoDate(date)
 		? "Enter the day."
 		: date < since
-			? `The contract starts ${longDate(since)}.`
+			? `The contract starts ${formatDateOnly(since)}.`
 			: date > todayIso
 				? "An adjustment can be dated today at the latest."
 				: null;
@@ -143,10 +149,8 @@ export function AdjustmentDialog({
 		setBusy(true);
 		setRefusal(null);
 		try {
-			await record.mutateAsync({
-				projectId,
-				input: { date, kind: KIND_OF[mode], hours: parsed.hours, note },
-			});
+			const input = { date, kind: KIND_OF[mode], hours: parsed.hours, note };
+			await (onRecord ? onRecord(input) : record.mutateAsync({ projectId, input }));
 			// Moved to another day: the new one is on record, so the old can go.
 			if (editing && editing.date !== date) {
 				await remove.mutateAsync({ projectId, adjustmentId: editing.id });

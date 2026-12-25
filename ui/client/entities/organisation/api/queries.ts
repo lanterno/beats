@@ -19,6 +19,7 @@ import type { ApiContract } from "@/shared/api";
 import { assistantNotesRootKey, organisationsRootKey } from "@/shared/api";
 import type { InviteInput, OrganisationInput, OrgProjectInput, OrgRole, TeamInput } from "../model";
 import {
+	adjustManagedBalance,
 	assignMember,
 	beginClosing,
 	cancelClosing,
@@ -476,6 +477,23 @@ export function useSetManagedContract(organisationId: string) {
 			contract: ApiContract | null;
 			managed: boolean;
 		}) => setManagedContract(organisationId, projectId, userId, contract, managed),
+		onSuccess: invalidate,
+		retry: false,
+	});
+}
+
+export function useAdjustManagedBalance(organisationId: string) {
+	const invalidate = useInvalidateTimeline(organisationId);
+	return useMutation({
+		mutationFn: ({
+			projectId,
+			userId,
+			input,
+		}: {
+			projectId: string;
+			userId: string;
+			input: Parameters<typeof adjustManagedBalance>[3];
+		}) => adjustManagedBalance(organisationId, projectId, userId, input),
 		onSuccess: invalidate,
 		retry: false,
 	});

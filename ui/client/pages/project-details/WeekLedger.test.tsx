@@ -12,13 +12,17 @@ import type { Ledger, LedgerWeek, ProjectWithDuration } from "@/entities/project
 import { WeekLedger, type WeekLedgerProps } from "./WeekLedger";
 
 const overrides = vi.fn();
+// The adjustment dialog's own hooks: it lives in the entity.
+vi.mock("@/entities/project/api", async () => ({
+	...(await vi.importActual<object>("@/entities/project/api")),
+	useRecordAdjustment: () => ({ mutateAsync: vi.fn() }),
+	useRemoveAdjustment: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock("@/entities/project", async () => {
 	const actual = await vi.importActual<typeof import("@/entities/project")>("@/entities/project");
 	return {
 		...actual,
 		useUpdateGoalOverrides: () => ({ mutate: overrides, isPending: false }),
-		useRecordAdjustment: () => ({ mutateAsync: vi.fn() }),
-		useRemoveAdjustment: () => ({ mutateAsync: vi.fn() }),
 	};
 });
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
