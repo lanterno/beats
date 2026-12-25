@@ -202,6 +202,12 @@ resource "google_cloud_run_v2_service" "beats_operator" {
         name  = "OPERATOR_PLANS_BUCKET"
         value = google_storage_bucket.plans[0].name
       }
+
+      # Where the answers pressed on that page are kept (plans.tf).
+      env {
+        name  = "OPERATOR_PLAN_ANSWERS_BUCKET"
+        value = google_storage_bucket.plan_answers[0].name
+      }
     }
   }
 
