@@ -95,4 +95,5 @@ export { notifySyncWork, type SyncSnapshot, useSyncEngine, useSyncStatus } from 
 export type { Density, PageLayout, ThemeName } from "./useTheme";
 export { DENSITIES, LAYOUTS, THEMES, useTheme } from "./useTheme";
 export { useTimerNotification } from "./useTimerNotification";
+export { useToday } from "./useToday";
 export { useUrlParam } from "./useUrlParam";

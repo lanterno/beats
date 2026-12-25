@@ -164,6 +164,10 @@ account existed. `e2e/first-timer.spec.ts` goes through it. For two weeks after 
 finished, `HeardOf` asks in one line where the person heard of the product, on lifepete.com alone and not where
 the browser asks not to be tracked; that it was answered or skipped is kept in this browser, never on the account.
 
+The day's and the week's figures there, in the sidebar and in Insights are worked out from the one read of all
+beats with `select` (`useFigure` in `entities/session`) and have no cache entry of their own, so they follow
+every write; the local day comes from `useToday`, which renders again at midnight.
+
 While no timer runs, the Inbox on that page asks once a minute for the timers the daemon found
 worth offering (`useTimerOffers`, daemon/README.md § *The timer offer*) and shows the newest
 with a button that starts it. An answered one is remembered in this browser; the API drops

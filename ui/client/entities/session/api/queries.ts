@@ -2,10 +2,18 @@
  * Session TanStack Query Hooks
  * Data fetching with caching for sessions.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import type { ProjectWithDuration } from "@/entities/project";
 import { projectKeys } from "@/entities/project";
-import type { FlowWindow, FlowWindowSummary, Gap, HeatmapDay, RhythmSlot } from "@/shared/api";
+import type {
+	ApiBeat,
+	FlowWindow,
+	FlowWindowSummary,
+	Gap,
+	HeatmapDay,
+	RhythmSlot,
+} from "@/shared/api";
 import {
 	assistantNotesRootKey,
 	billingRootKey,
@@ -13,14 +21,15 @@ import {
 	retryWhileUnreachable,
 } from "@/shared/api";
 import {
+	addIsoDays,
 	formatDateShort,
-	getCurrentWeekRange,
 	getDayName,
-	getWeekRange,
+	mondayOfIso,
 	parseIsoDate,
 	parseUtcIso,
 	startOfDay,
 	toIsoDate,
+	useToday,
 } from "@/shared/lib";
 import type { DayProjectBreakdown, DaySummary, Session } from "../model";
 import { groupSessionsByLocalDay, toApiBeat, toSession } from "../model";
@@ -45,19 +54,40 @@ export const sessionKeys = {
 	detail: (id: string) => [...sessionKeys.all, "detail", id] as const,
 };
 
-/**
- * Shared base query: fetches all beats once and caches them.
- * Other hooks select/derive from this to avoid duplicate HTTP requests.
- */
+const allBeatsQuery = queryOptions({
+	queryKey: sessionKeys.allBeats(),
+	queryFn: () => fetchBeats(),
+	staleTime: 15_000,
+	// The sidebar's totals come from it, so it keeps trying a server it
+	// cannot reach rather than giving up (shared/api/reach.ts).
+	retry: retryWhileUnreachable,
+});
+
+/** Every beat, fetched once and cached; the figures below are worked out from it. */
 export function useAllBeats() {
-	return useQuery({
-		queryKey: sessionKeys.allBeats(),
-		queryFn: () => fetchBeats(),
-		staleTime: 15_000,
-		// The sidebar's totals come from it, so it keeps trying a server it
-		// cannot reach rather than giving up (shared/api/reach.ts).
-		retry: retryWhileUnreachable,
-	});
+	return useQuery(allBeatsQuery);
+}
+
+/**
+ * A figure worked out from all beats, and again whenever they or `figure`
+ * change. It has no cache entry of its own, which would keep the old figure
+ * after a write. `figure` is memoised by the caller, over the local day where
+ * it depends on one.
+ */
+function useFigure<T>(figure: (beats: ApiBeat[]) => T) {
+	return useQuery({ ...allBeatsQuery, select: figure });
+}
+
+const finishedSessions = (beats: ApiBeat[]): Session[] =>
+	beats.filter((beat) => beat.start && beat.end).map(toSession);
+
+/** The local day a session counts on: the one it started on. */
+const dayOf = (session: Session): string => toIsoDate(parseUtcIso(session.startTime));
+
+/** The sessions from a Monday to its Sunday. */
+function ofWeek(sessions: Session[], mondayIso: string): Session[] {
+	const nextMonday = addIsoDays(mondayIso, 7);
+	return sessions.filter((s) => dayOf(s) >= mondayIso && dayOf(s) < nextMonday);
 }
 
 export function useSessions(projectId: string | undefined) {
@@ -106,14 +136,8 @@ export function useUpdateSession() {
 			});
 			return updatedSession;
 		},
-		onSuccess: (_, variables) => {
-			// Invalidate related queries
-			queryClient.invalidateQueries({
-				queryKey: sessionKeys.list(variables.session.projectId),
-			});
-			queryClient.invalidateQueries({
-				queryKey: sessionKeys.list(variables.projectId),
-			});
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: sessionKeys.all });
 			queryClient.invalidateQueries({ queryKey: projectKeys.all });
 			// An entry's times and project are what the month's billing is made of.
 			queryClient.invalidateQueries({ queryKey: billingRootKey });
@@ -147,26 +171,22 @@ export function useDeleteSession() {
 }
 
 /**
- * Hook to fetch aggregated daily summary across all projects for the current week
+ * Hook for the daily summary across all projects for the current week
  */
 export function useAllCurrentWeekSessions() {
-	const { data: allBeats } = useAllBeats();
-	return useQuery({
-		queryKey: [...sessionKeys.all, "all-week"],
-		queryFn: (): DaySummary[] => {
-			const sessions = (allBeats ?? []).filter((beat) => beat.start && beat.end).map(toSession);
-			return calculateDailySummary(sessions);
-		},
-		enabled: !!allBeats,
-		staleTime: 30_000,
-	});
+	const today = useToday();
+	return useFigure(
+		useCallback(
+			(beats: ApiBeat[]) => calculateDailySummary(finishedSessions(beats), today),
+			[today],
+		),
+	);
 }
 
 /** The current week's sessions by local day — `groupSessionsByLocalDay` for the sidebar's shape. */
-function calculateDailySummary(sessions: Session[]): DaySummary[] {
-	const { start: weekStart } = getCurrentWeekRange();
-	return groupSessionsByLocalDay(sessions, toIsoDate(weekStart)).map((day) => {
-		const date = startOfDay(parseIsoDate(day.date) ?? weekStart);
+function calculateDailySummary(sessions: Session[], today: string): DaySummary[] {
+	return groupSessionsByLocalDay(sessions, mondayOfIso(today)).map((day) => {
+		const date = startOfDay(parseIsoDate(day.date) ?? undefined);
 		return {
 			date,
 			dayName: getDayName(date, "long"),
@@ -178,120 +198,86 @@ function calculateDailySummary(sessions: Session[]): DaySummary[] {
 }
 
 /**
- * Hook to fetch weekly sessions grouped by project per day (for stacked bar chart)
+ * Hook for the weekly sessions grouped by project per day (for stacked bar chart)
  * @param weekOffset 0 = current week, -1 = last week, etc.
  */
 export function useWeeklySessionsByProject(
 	projects: ProjectWithDuration[] | undefined,
 	weekOffset = 0,
 ) {
-	const { data: allBeats } = useAllBeats();
-	return useQuery({
-		queryKey: [
-			...sessionKeys.all,
-			"weekly-by-project",
-			weekOffset,
-			projects?.map((p) => p.id).join(","),
-		],
-		queryFn: (): DayProjectBreakdown[] => {
-			const sessions = (allBeats ?? []).filter((beat) => beat.start && beat.end).map(toSession);
+	const today = useToday();
+	return useFigure(
+		useCallback(
+			(beats: ApiBeat[]): DayProjectBreakdown[] | undefined => {
+				if (!projects?.length) return undefined;
+				const projectMap = new Map(projects.map((p) => [p.id, { name: p.name, color: p.color }]));
+				const monday = addIsoDays(mondayOfIso(today), 7 * weekOffset);
 
-			const { start: weekStart, end: weekEnd } = getWeekRange(weekOffset);
-			const weeklySessions = sessions.filter((session) => {
-				const d = parseUtcIso(session.startTime);
-				return d >= weekStart && d <= weekEnd;
-			});
+				return groupSessionsByLocalDay(finishedSessions(beats), monday).map((day) => {
+					const date = startOfDay(parseIsoDate(day.date) ?? undefined);
 
-			const projectMap = new Map(
-				(projects || []).map((p) => [p.id, { name: p.name, color: p.color }]),
-			);
+					// Group by project
+					const byProject = new Map<string, number>();
+					for (const s of day.sessions) {
+						byProject.set(s.projectId, (byProject.get(s.projectId) || 0) + s.duration);
+					}
 
-			const today = startOfDay();
+					const segments = Array.from(byProject.entries())
+						.map(([projectId, minutes]) => {
+							const info = projectMap.get(projectId);
+							return {
+								projectId,
+								projectName: info?.name || "Unknown",
+								projectColor: info?.color || "var(--color-muted-foreground)",
+								minutes,
+							};
+						})
+						.sort((a, b) => b.minutes - a.minutes);
 
-			return Array.from({ length: 7 }, (_, i) => {
-				const dayDate = new Date(weekStart);
-				dayDate.setDate(weekStart.getDate() + i);
-				dayDate.setHours(0, 0, 0, 0);
-
-				const dayEnd = new Date(dayDate);
-				dayEnd.setHours(23, 59, 59, 999);
-
-				const daySessions = weeklySessions.filter((s) => {
-					const d = parseUtcIso(s.startTime);
-					return d >= dayDate && d <= dayEnd;
+					return {
+						date,
+						dayName: getDayName(date, "short"),
+						isToday: day.date === today,
+						segments,
+						totalMinutes: day.totalMinutes,
+					};
 				});
-
-				// Group by project
-				const byProject = new Map<string, number>();
-				for (const s of daySessions) {
-					byProject.set(s.projectId, (byProject.get(s.projectId) || 0) + s.duration);
-				}
-
-				const segments = Array.from(byProject.entries())
-					.map(([projectId, minutes]) => {
-						const info = projectMap.get(projectId);
-						return {
-							projectId,
-							projectName: info?.name || "Unknown",
-							projectColor: info?.color || "var(--color-muted-foreground)",
-							minutes,
-						};
-					})
-					.sort((a, b) => b.minutes - a.minutes);
-
-				return {
-					date: dayDate,
-					dayName: getDayName(dayDate, "short"),
-					isToday: dayDate.getTime() === today.getTime(),
-					segments,
-					totalMinutes: segments.reduce((sum, s) => sum + s.minutes, 0),
-				};
-			});
-		},
-		enabled: !!projects?.length && !!allBeats,
-		staleTime: 30_000,
-	});
+			},
+			[projects, weekOffset, today],
+		),
+	);
 }
 
 /**
- * Hook to fetch today's sessions across all projects, sorted chronologically
+ * Hook for today's sessions across all projects, sorted chronologically
  */
 export function useTodaySessions() {
-	const { data: allBeats } = useAllBeats();
-	return useQuery({
-		queryKey: [...sessionKeys.all, "today"],
-		queryFn: (): Session[] => {
-			const sessions = (allBeats ?? []).filter((beat) => beat.start && beat.end).map(toSession);
-			const today = startOfDay();
-			return sessions
-				.filter((s) => parseUtcIso(s.startTime) >= today)
-				.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
-		},
-		enabled: !!allBeats,
-		staleTime: 15_000,
-	});
+	const today = useToday();
+	return useFigure(
+		useCallback(
+			(beats: ApiBeat[]) =>
+				finishedSessions(beats)
+					.filter((s) => dayOf(s) >= today)
+					.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()),
+			[today],
+		),
+	);
 }
 
 /**
- * Hook to fetch this week's sessions across all projects, sorted desc
+ * Hook for this week's sessions across all projects, sorted desc
  */
 export function useThisWeekSessions() {
-	const { data: allBeats } = useAllBeats();
-	return useQuery({
-		queryKey: [...sessionKeys.all, "this-week"],
-		queryFn: (): Session[] => {
-			const sessions = (allBeats ?? []).filter((beat) => beat.start && beat.end).map(toSession);
-			const { start, end } = getCurrentWeekRange();
-			return sessions
-				.filter((s) => {
-					const d = parseUtcIso(s.startTime);
-					return d >= start && d <= end;
-				})
-				.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
-		},
-		enabled: !!allBeats,
-		staleTime: 30_000,
-	});
+	const today = useToday();
+	return useFigure(
+		useCallback(
+			(beats: ApiBeat[]) =>
+				ofWeek(finishedSessions(beats), mondayOfIso(today)).sort(
+					(a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime(),
+				),
+			[today],
+		),
+	);
 }
 
 /**
@@ -559,127 +545,80 @@ export function useDailyRhythm(period: string, projectId?: string, tag?: string)
  * Hook to compute per-project time breakdown for a period
  */
 export function useProjectBreakdown(period: "week" | "month" | "year" | "all", tag?: string) {
-	const { data: allBeats } = useAllBeats();
-	return useQuery({
-		queryKey: [...sessionKeys.all, "project-breakdown", period, tag ?? "all"],
-		queryFn: () => {
-			const sessions = (allBeats ?? []).filter((b) => b.start && b.end).map(toSession);
+	const today = useToday();
+	return useFigure(
+		useCallback(
+			(beats: ApiBeat[]) => {
+				const sessions = finishedSessions(beats);
+				let filtered = sessions;
+				if (period === "week") filtered = ofWeek(sessions, mondayOfIso(today));
+				// "YYYY-MM" and "YYYY": what the days of a month and of a year begin with.
+				if (period === "month")
+					filtered = sessions.filter((s) => dayOf(s).startsWith(today.slice(0, 7)));
+				if (period === "year")
+					filtered = sessions.filter((s) => dayOf(s).startsWith(today.slice(0, 4)));
 
-			const now = new Date();
-			let filtered = sessions.filter((s) => {
-				const d = parseUtcIso(s.startTime);
-				if (period === "week") {
-					const { start, end } = getCurrentWeekRange();
-					return d >= start && d <= end;
+				if (tag) {
+					filtered = filtered.filter((s) => s.tags.includes(tag));
 				}
-				if (period === "month") {
-					return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+
+				const byProject = new Map<string, number>();
+				for (const s of filtered) {
+					byProject.set(s.projectId, (byProject.get(s.projectId) || 0) + s.duration);
 				}
-				if (period === "year") {
-					return d.getFullYear() === now.getFullYear();
-				}
-				return true;
-			});
 
-			if (tag) {
-				filtered = filtered.filter((s) => s.tags.includes(tag));
-			}
-
-			const byProject = new Map<string, number>();
-			for (const s of filtered) {
-				byProject.set(s.projectId, (byProject.get(s.projectId) || 0) + s.duration);
-			}
-
-			return Array.from(byProject.entries())
-				.map(([projectId, minutes]) => ({ projectId, minutes }))
-				.sort((a, b) => b.minutes - a.minutes);
-		},
-		enabled: !!allBeats,
-		staleTime: 60_000,
-	});
+				return Array.from(byProject.entries())
+					.map(([projectId, minutes]) => ({ projectId, minutes }))
+					.sort((a, b) => b.minutes - a.minutes);
+			},
+			[period, tag, today],
+		),
+	);
 }
 
 /**
  * Hook to compute streak data from all beats
  */
 export function useStreaks() {
-	const { data: allBeats } = useAllBeats();
-	return useQuery({
-		queryKey: [...sessionKeys.all, "streaks"],
-		queryFn: () => {
-			const sessions = (allBeats ?? []).filter((b) => b.start && b.end);
+	const today = useToday();
+	return useFigure(
+		useCallback((beats: ApiBeat[]) => calculateStreaks(finishedSessions(beats), today), [today]),
+	);
+}
 
-			// Collect unique dates with sessions
-			const datesSet = new Set<string>();
-			for (const s of sessions) {
-				const d = parseUtcIso(s.start);
-				datesSet.add(d.toDateString());
-			}
+/** The days in a row with a session: the run that ends today, and the longest there was. */
+function calculateStreaks(sessions: Session[], today: string) {
+	const days = new Set(sessions.map(dayOf));
 
-			// Sort dates ascending
-			const dates = Array.from(datesSet)
-				.map((d) => new Date(d))
-				.sort((a, b) => a.getTime() - b.getTime());
+	let current = 0;
+	while (days.has(addIsoDays(today, -current))) current++;
 
-			if (dates.length === 0) return { current: 0, longest: 0 };
+	let longest = 0;
+	let run = 0;
+	for (const day of [...days].sort()) {
+		run = days.has(addIsoDays(day, -1)) ? run + 1 : 1;
+		longest = Math.max(longest, run);
+	}
 
-			// Calculate current streak (working backwards from today)
-			const today = startOfDay();
-
-			let current = 0;
-			const cursor = new Date(today);
-			while (true) {
-				if (datesSet.has(cursor.toDateString())) {
-					current++;
-					cursor.setDate(cursor.getDate() - 1);
-				} else {
-					break;
-				}
-			}
-
-			// Calculate longest streak
-			let longest = 1;
-			let run = 1;
-			for (let i = 1; i < dates.length; i++) {
-				const diff = (dates[i].getTime() - dates[i - 1].getTime()) / (1000 * 60 * 60 * 24);
-				if (Math.round(diff) === 1) {
-					run++;
-					longest = Math.max(longest, run);
-				} else {
-					run = 1;
-				}
-			}
-
-			return { current, longest };
-		},
-		enabled: !!allBeats,
-		staleTime: 60_000,
-	});
+	return { current, longest };
 }
 
 /**
- * Hook to fetch last week's total minutes for comparison
+ * Hook for last week's total minutes, for comparison
  */
 export function useLastWeekTotal() {
-	const { data: allBeats } = useAllBeats();
-	return useQuery({
-		queryKey: [...sessionKeys.all, "last-week-total"],
-		queryFn: () => {
-			const sessions = (allBeats ?? []).filter((b) => b.start && b.end).map(toSession);
-			const { start, end } = getWeekRange(-1);
-
-			const lastWeekMinutes = sessions
-				.filter((s) => {
-					const d = parseUtcIso(s.startTime);
-					return d >= start && d <= end;
-				})
-				.reduce((sum, s) => sum + s.duration, 0);
-
-			return { lastWeekMinutes };
-		},
-		enabled: !!allBeats,
-		staleTime: 60_000,
-	});
+	const today = useToday();
+	return useFigure(
+		useCallback(
+			(beats: ApiBeat[]) => ({
+				lastWeekMinutes: ofWeek(finishedSessions(beats), addIsoDays(mondayOfIso(today), -7)).reduce(
+					(sum, s) => sum + s.duration,
+					0,
+				),
+			}),
+			[today],
+		),
+	);
 }
 
 export function useAllTags() {
@@ -707,7 +646,8 @@ export function useRecentDrift(since?: string, limit = 100) {
  * Hook to fetch untracked gaps for a given date (defaults to today)
  */
 export function useGaps(targetDate?: string) {
-	const dateStr = targetDate ?? new Date().toISOString().slice(0, 10);
+	const today = useToday();
+	const dateStr = targetDate ?? today;
 	return useQuery<Gap[]>({
 		queryKey: [...sessionKeys.all, "gaps", dateStr],
 		queryFn: () => fetchGaps(dateStr),
