@@ -35,9 +35,8 @@ enum _Day { today, yesterday }
 /// One day of the slice the screen shows, loaded together.
 class _DayData {
   final List<FlowSample> samples;
-  final Map<String, int> categories;
   final FlowHeadline? headline;
-  const _DayData(this.samples, this.categories, this.headline);
+  const _DayData(this.samples, this.headline);
 }
 
 /// Flow: how focused the day was, in a sentence, a chart of five-minute
@@ -92,16 +91,8 @@ class _FlowScreenState extends State<FlowScreen> {
       final webUrl = await TokenStorage().loadWebUrl();
       final results = await Future.wait([
         widget.client.getFlowWindows(start, end),
-        widget.client.getSignalSummaries(start, end).catchError((_) => <Map<String, dynamic>>[]),
         widget.client.getFlowWindowsSummary(start, end),
       ]);
-      final categories = <String, int>{};
-      for (final s in results[1] as List<Map<String, dynamic>>) {
-        final c = s['categories'] as Map<String, dynamic>? ?? const {};
-        for (final e in c.entries) {
-          if (e.value is num) categories[e.key] = (categories[e.key] ?? 0) + (e.value as num).toInt();
-        }
-      }
       FlowHeadline? yesterday = _yesterdaySummary;
       if (day == _Day.today && yesterday == null) {
         final (yFrom, yTo) = _range(_Day.yesterday);
@@ -111,8 +102,7 @@ class _FlowScreenState extends State<FlowScreen> {
       if (!mounted || day != _day) return;
       final data = _DayData(
         FlowSample.listFrom(results[0] as List<Map<String, dynamic>>),
-        categories,
-        parseFlowSummary(results[2] as Map<String, dynamic>?),
+        parseFlowSummary(results[1] as Map<String, dynamic>?),
       );
       setState(() {
         _webUrl = webUrl;
@@ -147,6 +137,7 @@ class _FlowScreenState extends State<FlowScreen> {
   @override
   Widget build(BuildContext context) {
     final data = _data[_day];
+    final shares = data == null ? const <(String, int)>[] : categoryShares(categoryCounts(data.samples));
     return ListView(
       padding: pagePadding(context),
       children: [
@@ -166,9 +157,9 @@ class _FlowScreenState extends State<FlowScreen> {
             _chart(context, data),
             const SizedBox(height: 18),
             _tiles(context, data),
-            if (categoryShares(data.categories).isNotEmpty) ...[
+            if (shares.isNotEmpty) ...[
               const SizedBox(height: 18),
-              _attention(context, data),
+              _attention(context, shares),
             ],
           ],
         ]),
@@ -473,9 +464,8 @@ class _FlowScreenState extends State<FlowScreen> {
     });
   }
 
-  Widget _attention(BuildContext context, _DayData data) {
+  Widget _attention(BuildContext context, List<(String, int)> shares) {
     final p = context.sky;
-    final shares = categoryShares(data.categories);
     return Panel(
       padding: const EdgeInsets.fromLTRB(26, 22, 26, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

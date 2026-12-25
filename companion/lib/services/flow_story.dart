@@ -21,6 +21,10 @@ class FlowSample {
   final String? language;
   final String? bundle;
 
+  /// The kind of app in front ("coding", "browser"), or "drift" on the row
+  /// a distraction is stored as.
+  final String? category;
+
   const FlowSample({
     required this.start,
     required this.end,
@@ -28,6 +32,7 @@ class FlowSample {
     this.repo,
     this.language,
     this.bundle,
+    this.category,
   });
 
   /// Parses a `/api/signals/flow-windows` row, or null when it has no
@@ -45,6 +50,7 @@ class FlowSample {
       repo: text(j['editor_repo']),
       language: text(j['editor_language']),
       bundle: text(j['dominant_bundle_id']),
+      category: text(j['dominant_category']),
     );
   }
 
@@ -213,6 +219,17 @@ String? comparedWithYesterday(int avg, int? yesterday) {
   if (d == 0) return 'The same average as yesterday.';
   final points = d.abs() == 1 ? 'point' : 'points';
   return '${d.abs()} $points ${d > 0 ? 'above' : 'below'} yesterday\'s $yesterday.';
+}
+
+/// How many readings had each kind of app in front. A drift row is no
+/// reading: the minutes it spans have their own.
+Map<String, int> categoryCounts(Iterable<FlowSample> samples) {
+  final counts = <String, int>{};
+  for (final s in samples) {
+    final c = s.category;
+    if (c != null && c != 'drift') counts[c] = (counts[c] ?? 0) + 1;
+  }
+  return counts;
 }
 
 /// Category shares as whole percentages that add up to 100 (largest

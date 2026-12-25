@@ -151,6 +151,18 @@ void main() {
     });
   });
 
+  test('categoryCounts leaves out a drift row, whose minutes have readings of their own', () {
+    FlowSample of(int m, String? category) => FlowSample.fromJson({
+          'window_start': t(9, m).toIso8601String(),
+          'flow_score': 0.5,
+          'dominant_category': category,
+        })!;
+    expect(
+      categoryCounts([of(0, 'coding'), of(1, 'social'), of(1, 'drift'), of(2, 'coding'), of(3, ''), of(4, null)]),
+      {'coding': 2, 'social': 1},
+    );
+  });
+
   group('categoryShares', () {
     test('three equal thirds still add up to 100', () {
       final shares = categoryShares({'coding': 1, 'browser': 1, 'design': 1});

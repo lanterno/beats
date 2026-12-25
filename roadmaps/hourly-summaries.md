@@ -1,15 +1,12 @@
 # The hourly summaries nobody sends
 
-**Blocks:** nothing. **Blocked by:** nothing for step 1; step 2 waits until no companion in use reads them.
+**Blocks:** nothing. **Blocked by:** no companion in use may still read them: the one that counts for itself is
+built since 2026-12-25 and waits for a release.
 
 `/api/signals/summaries` takes and gives hourly summaries of what was in front: how many readings of each
 kind of app an hour held. They are kept in `signal_summaries`. No daemon in this repository sends one, and
-the companion only reads them. So *Where your attention went* on its Flow screen, which is drawn from them
-(`companion/lib/screens/flow_screen.dart:95`), never shows for anybody: only the companion's sample data has
-any (`companion/lib/services/sample_api.dart:287`).
-
-The same is in every reading the daemon does send: `dominant_category`, once a minute. The Flow screen has
-loaded those readings already, for the chart above.
+nothing here reads them any more: the companion's *Where your attention went* is counted from
+`dominant_category`, which every reading the daemon sends carries.
 
 ## What must not happen
 
@@ -22,10 +19,7 @@ loaded those readings already, for the chart above.
 
 ## Work
 
-- [ ] **1. The companion counts the readings** (S). `flow_screen.dart` adds up `dominant_category` over the
-  day's readings, and `getSignalSummaries` goes, with its sample. *Done when* *Where your attention went*
-  shows in a widget test that has readings and no summary.
-- [ ] **2. The summaries go** (S, a release of the companion later). Both routes, `SignalSummary`, its
+- [ ] **The summaries go** (S, a release of the companion later). Both routes, `SignalSummary`, its
   repository and index, its place in the operator's list of collections, its count in the answer of
   `DELETE /api/signals/all` (`deleted_summaries`), and its line in [DATA.md](../DATA.md). A startup pass drops
   the collection, or its rows would outlive the code that deletes them.

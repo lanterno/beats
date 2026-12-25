@@ -49,6 +49,14 @@ class SampleApi extends ApiClient {
     'spanish': (null, null, 'com.apple.Safari'),
   };
 
+  /// The kind of app each one is, as the daemon files it.
+  static const _categories = {
+    'com.microsoft.VSCode': 'coding',
+    'com.apple.Safari': 'browser',
+    'com.tinyspeck.slackmacgap': 'communication',
+    'com.figma.Desktop': 'design',
+  };
+
   String? _running = 'northwind';
   String? _runningNote;
   late DateTime _since;
@@ -233,13 +241,21 @@ class SampleApi extends ApiClient {
         final settle = min(m / 30, 1.0);
         final wobble = sin(t.millisecondsSinceEpoch / 600000.0) * 0.08 + sin(m / 7.0) * 0.05;
         final score = (0.32 + 0.52 * settle + wobble).clamp(0.12, 0.96);
+        // Now and then something other than the project's own app is in front.
+        final front = switch (m ~/ 5 % 12) {
+          3 || 9 => 'com.apple.Safari',
+          6 => 'com.tinyspeck.slackmacgap',
+          11 => 'com.figma.Desktop',
+          _ => bundle,
+        };
         out.add({
           'window_start': t.toIso8601String(),
           'window_end': t.add(const Duration(minutes: 5)).toIso8601String(),
           'flow_score': double.parse(score.toStringAsFixed(2)),
           'editor_repo': repo,
           'editor_language': language,
-          'dominant_bundle_id': bundle,
+          'dominant_bundle_id': front,
+          'dominant_category': _categories[front],
         });
       }
     }
@@ -281,23 +297,6 @@ class SampleApi extends ApiClient {
       'top_language': top('editor_language'),
       'top_bundle': top('dominant_bundle_id'),
     };
-  }
-
-  @override
-  Future<List<Map<String, dynamic>>> getSignalSummaries(String start, String end) async {
-    final n = _windows(DateTime.parse(start), DateTime.parse(end)).length;
-    if (n == 0) return [];
-    return [
-      {
-        'categories': {
-          'coding': (n * 2.9).round(),
-          'browser': (n * 0.85).round(),
-          'communication': (n * 0.7).round(),
-          'design': (n * 0.3).round(),
-          'other': (n * 0.25).round(),
-        },
-      },
-    ];
   }
 
   @override

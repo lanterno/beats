@@ -355,19 +355,6 @@ class ApiClient {
     }
   }
 
-  /// Throws [ApiException] on non-200. See [getProjects] for the rationale.
-  Future<List<Map<String, dynamic>>> getSignalSummaries(String start, String end) async {
-    final resp = await http.get(
-      Uri.parse('$baseUrl/api/signals/summaries?start=$start&end=$end'),
-      headers: _headers,
-    );
-    if (resp.statusCode != 200) {
-      throw _apiError(resp, 'Signal summaries failed');
-    }
-    final list = jsonDecode(resp.body) as List;
-    return list.cast<Map<String, dynamic>>();
-  }
-
   // ---- Coach ----
   //
   // The API reads the coach's days and weeks in the request's `tz` and falls

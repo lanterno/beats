@@ -217,7 +217,7 @@ was made against (`expected`), so the API refuses it with 409 `TIMER_CHANGED` or
 `BEAT_CHANGED` rather than stop or rewrite what another device changed meanwhile. The
 decisions are in [docs/companion-offline.md](../docs/companion-offline.md).
 
-Read-only analytics methods (`getHeatmap`, `getFlowWindows`, `getSignalSummaries`, `getBiometrics`) throw `ApiException` on non-200 — callers wrap in try/catch where graceful degradation is desired. `getFlowWindowsSummary` and `getTodayBrief` deliberately return `Map?` for the empty-state render path.
+Read-only analytics methods (`getHeatmap`, `getFlowWindows`, `getBiometrics`) throw `ApiException` on non-200 — callers wrap in try/catch where graceful degradation is desired. `getFlowWindowsSummary` and `getTodayBrief` deliberately return `Map?` for the empty-state render path.
 
 Fitbit on desktop opens the consent URL in the browser; Fitbit redirects to the web's
 `/settings?fitbit=callback`, which exchanges the code, while the app polls the connection
