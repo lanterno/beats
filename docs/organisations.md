@@ -526,6 +526,9 @@ what only matters past a handful of people. Decisions 21–30:
     `REQUEST_DECIDED`), atomically, so two deciders cannot both book it.
     Unmanaged assignments book directly, as before (409 `NOT_MANAGED` on a
     request there).
+    A request is one day, on the wire and in the store. The pages ask for a
+    range and show, answer and withdraw it as one: requests that agree in all
+    but the date, with nothing but a weekend between them (`requestRuns`).
 23. **Approval freezes, and a frozen month refuses edits.** A member submits
     a month once it has ended in the organisation's timezone
     (`org_timesheets`, one per project · member · month, with a history). A

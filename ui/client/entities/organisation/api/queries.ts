@@ -528,17 +528,26 @@ export function useAbsenceRequests(
 	});
 }
 
+/** One write a day, in order: the first refusal ends the run, and what landed
+ * before it stays, so the lists are read again either way. */
+async function inOrder<T>(items: T[], write: (item: T) => Promise<unknown>): Promise<void> {
+	for (const item of items) await write(item);
+}
+
 export function useRequestAbsence(organisationId: string) {
 	const invalidate = useInvalidateOrganisation(organisationId);
 	return useMutation({
-		mutationFn: (input: {
+		mutationFn: ({
+			dates,
+			...ask
+		}: {
 			projectId: string;
-			date: string;
+			dates: string[];
 			type: "vacation" | "sick" | "other";
 			halfDay: boolean;
 			note?: string;
-		}) => requestAbsence(organisationId, input),
-		onSuccess: invalidate,
+		}) => inOrder(dates, (date) => requestAbsence(organisationId, { ...ask, date })),
+		onSettled: invalidate,
 		retry: false,
 	});
 }
@@ -548,15 +557,18 @@ export function useDecideAbsenceRequest(organisationId: string) {
 	const invalidate = useInvalidateTimeline(organisationId);
 	return useMutation({
 		mutationFn: ({
-			requestId,
+			requestIds,
 			approve,
 			comment,
 		}: {
-			requestId: string;
+			requestIds: string[];
 			approve: boolean;
 			comment?: string;
-		}) => decideAbsenceRequest(organisationId, requestId, approve, comment),
-		onSuccess: invalidate,
+		}) =>
+			inOrder(requestIds, (requestId) =>
+				decideAbsenceRequest(organisationId, requestId, approve, comment),
+			),
+		onSettled: invalidate,
 		retry: false,
 	});
 }
@@ -564,8 +576,9 @@ export function useDecideAbsenceRequest(organisationId: string) {
 export function useWithdrawAbsenceRequest(organisationId: string) {
 	const invalidate = useInvalidateOrganisation(organisationId);
 	return useMutation({
-		mutationFn: (requestId: string) => withdrawAbsenceRequest(organisationId, requestId),
-		onSuccess: invalidate,
+		mutationFn: (requestIds: string[]) =>
+			inOrder(requestIds, (requestId) => withdrawAbsenceRequest(organisationId, requestId)),
+		onSettled: invalidate,
 		retry: false,
 	});
 }

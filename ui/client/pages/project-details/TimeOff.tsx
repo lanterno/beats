@@ -23,7 +23,11 @@ import { toast } from "sonner";
 import type { Absence, AbsenceType } from "@/entities/absence";
 import { ABSENCE_TYPE_LABELS, useAbsences } from "@/entities/absence";
 import type { AbsenceRequest } from "@/entities/organisation";
-import { useAbsenceRequests, useWithdrawAbsenceRequest } from "@/entities/organisation";
+import {
+	requestRuns,
+	useAbsenceRequests,
+	useWithdrawAbsenceRequest,
+} from "@/entities/organisation";
 import type { Holiday, ProjectWithDuration, VacationYearWords } from "@/entities/project";
 import {
 	describeVacationYear,
@@ -185,19 +189,23 @@ const REQUESTS_SHOWN = 5;
 function RequestList({ organisationId, projectId }: { organisationId: string; projectId: string }) {
 	const { data: requests } = useAbsenceRequests(organisationId);
 	const withdraw = useWithdrawAbsenceRequest(organisationId);
-	const mine = (requests ?? [])
-		.filter((r) => r.projectId === projectId)
-		.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
-		.slice(0, REQUESTS_SHOWN);
+	const mine = requestRuns(
+		(requests ?? [])
+			.filter((r) => r.projectId === projectId)
+			.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
+	).slice(0, REQUESTS_SHOWN);
 	if (mine.length === 0) return null;
 
 	return (
 		<div className="mt-2.5 pt-2.5 border-t border-border">
 			<h4 className={LABEL}>Requests</h4>
 			<ul className="mt-1 flex flex-col" aria-label="Time off requests">
-				{mine.map((r) => {
+				{mine.map((run) => {
+					const r = run.first;
+					const many = run.requests.length > 1;
 					const what = [
 						`${ABSENCE_TYPE_LABELS[r.type]}${r.halfDay ? " ½" : ""}`,
+						many ? `${run.requests.length} days` : null,
 						r.status === "pending" ? null : r.status,
 						r.comment ? `“${r.comment}”` : null,
 					]
@@ -209,7 +217,10 @@ function RequestList({ organisationId, projectId }: { organisationId: string; pr
 							className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center py-[7px] border-t border-border first:border-t-0 text-[12.5px]"
 						>
 							<span className="min-w-0 text-foreground">
-								<b className="font-extrabold">{shortDate(r.date)}</b>
+								<b className="font-extrabold">
+									{shortDate(r.date)}
+									{many && ` – ${shortDate(run.through)}`}
+								</b>
 								<small className="block text-muted-foreground text-[11.5px] font-medium">
 									{what}
 								</small>
@@ -221,11 +232,15 @@ function RequestList({ organisationId, projectId }: { organisationId: string; pr
 										type="button"
 										disabled={withdraw.isPending}
 										onClick={() =>
-											withdraw.mutate(r.id, {
-												onSuccess: () => toast.success("Request withdrawn"),
-												onError: (err) =>
-													toast.error(describeError(err, "Failed to withdraw the request")),
-											})
+											withdraw.mutate(
+												run.requests.map((day) => day.id),
+												{
+													onSuccess: () =>
+														toast.success(many ? "Requests withdrawn" : "Request withdrawn"),
+													onError: (err) =>
+														toast.error(describeError(err, "Failed to withdraw the request")),
+												},
+											)
 										}
 										className={LINKISH}
 									>

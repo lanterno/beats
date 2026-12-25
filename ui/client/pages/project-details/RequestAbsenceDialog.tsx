@@ -2,18 +2,20 @@
  * RequestAbsenceDialog — asking for a day off on a managed assignment
  * (docs/organisations.md, stage 3). The contract is the organisation's to
  * write, so the member does not book: they ask, and a decider approves the
- * request into a real absence. One day, the same type wording as the booking
- * dialog, a half-day, and a note only its deciders read — the organisation's
+ * request into a real absence. A day or a range, one request a weekday that is no
+ * holiday, the same type wording as the booking dialog, a half-day, and a note only its deciders read — the organisation's
  * record never shows it, and the dialog says so.
  */
 
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { ABSENCE_TYPE_LABELS, type AbsenceType } from "@/entities/absence";
-import { useRequestAbsence } from "@/entities/organisation";
+import { useAbsenceRequests, useRequestAbsence } from "@/entities/organisation";
+import { useProjectHolidays } from "@/entities/project";
 import { describeError } from "@/shared/api";
-import { cn } from "@/shared/lib";
+import { addIsoDays, cn, parseIsoDate } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
+import { isWeekdayIso } from "./dates";
 import { LABEL } from "./styles";
 
 export interface RequestAbsenceDialogProps {
@@ -28,6 +30,9 @@ export interface RequestAbsenceDialogProps {
 
 const TYPES: AbsenceType[] = ["vacation", "sick", "other"];
 
+/** Longer than a quarter is a typo in the date, or a talk to have first. */
+const MAX_DAYS = 92;
+
 const FIELD =
 	"w-full bg-secondary border-0 rounded-xl text-foreground px-3 py-2 text-[13.5px] font-mono font-bold focus:outline-hidden focus:ring-[3px] focus:ring-accent";
 
@@ -40,20 +45,57 @@ export function RequestAbsenceDialog({
 }: RequestAbsenceDialogProps) {
 	const id = useId();
 	const [date, setDate] = useState(defaultDate);
+	const [through, setThrough] = useState(defaultDate);
 	const [type, setType] = useState<AbsenceType>("vacation");
 	const [halfDay, setHalfDay] = useState(false);
 	const [note, setNote] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const request = useRequestAbsence(organisationId);
 
+	const yearOf = (iso: string) => (parseIsoDate(iso) ?? new Date()).getFullYear();
+	const first = useProjectHolidays(projectId, yearOf(date));
+	const last = useProjectHolidays(projectId, yearOf(through));
+	const holidays = new Set([...(first.data ?? []), ...(last.data ?? [])].map((h) => h.date));
+
+	// A day already waiting is not asked for twice: a refusal midway through a
+	// range leaves the days before it asked.
+	const waiting = new Set(
+		(useAbsenceRequests(organisationId).data ?? [])
+			.filter((r) => r.projectId === projectId && r.status === "pending")
+			.map((r) => r.date),
+	);
+
+	// One day is asked for as it is, a Saturday too; a range is its working days.
+	const range: string[] = [];
+	if (parseIsoDate(date) && parseIsoDate(through)) {
+		for (let d = date; d <= through && range.length <= MAX_DAYS; d = addIsoDays(d, 1)) {
+			range.push(d);
+		}
+	}
+	const working =
+		range.length === 1 ? range : range.filter((d) => isWeekdayIso(d) && !holidays.has(d));
+	const dates = working.filter((d) => !waiting.has(d));
+
 	const submit = () => {
-		if (!date) {
-			setError("Enter a day.");
+		if (range.length === 0) {
+			setError("Enter the first day, and a last one on or after it.");
+			return;
+		}
+		if (range.length > MAX_DAYS) {
+			setError(`Ask for ${MAX_DAYS} days at most at once.`);
+			return;
+		}
+		if (dates.length === 0) {
+			setError(
+				working.length > 0
+					? "You have asked for that already."
+					: "No working day in there: weekends and holidays are off already.",
+			);
 			return;
 		}
 		setError(null);
 		request.mutate(
-			{ projectId, date, type, halfDay, note: note.trim() || undefined },
+			{ projectId, dates, type, halfDay, note: note.trim() || undefined },
 			{
 				onSuccess: () => {
 					toast.success("Time off requested");
@@ -101,18 +143,44 @@ export function RequestAbsenceDialog({
 					</div>
 				</fieldset>
 
-				<div className="mt-3">
-					<label htmlFor={`${id}-date`} className={cn(LABEL, "block mb-[5px]")}>
-						Day
-					</label>
-					<input
-						id={`${id}-date`}
-						type="date"
-						value={date}
-						onChange={(e) => setDate(e.target.value)}
-						className={FIELD}
-					/>
+				<div className="mt-3 grid grid-cols-2 gap-3">
+					<div className="min-w-0">
+						<label htmlFor={`${id}-date`} className={cn(LABEL, "block mb-[5px]")}>
+							From
+						</label>
+						<input
+							id={`${id}-date`}
+							type="date"
+							value={date}
+							onChange={(e) => {
+								const day = e.target.value;
+								// The last day follows until it is set apart from the first.
+								if (through === date || through < day) setThrough(day);
+								setDate(day);
+							}}
+							className={FIELD}
+						/>
+					</div>
+					<div className="min-w-0">
+						<label htmlFor={`${id}-through`} className={cn(LABEL, "block mb-[5px]")}>
+							Through
+						</label>
+						<input
+							id={`${id}-through`}
+							type="date"
+							value={through}
+							min={date}
+							onChange={(e) => setThrough(e.target.value)}
+							className={FIELD}
+						/>
+					</div>
 				</div>
+				{range.length > 1 && range.length <= MAX_DAYS && (
+					<p className="mt-1.5 text-xs text-muted-foreground font-medium">
+						{dates.length === 1 ? "1 day" : `${dates.length} days`}; weekends and holidays are
+						skipped.
+					</p>
+				)}
 
 				<label className="flex items-center gap-2 text-[13px] text-foreground mt-3.5 font-medium">
 					<input
@@ -158,7 +226,11 @@ export function RequestAbsenceDialog({
 					>
 						Cancel
 					</Button>
-					<Button type="submit" size="sm" disabled={request.isPending}>
+					<Button
+						type="submit"
+						size="sm"
+						disabled={request.isPending || first.isLoading || last.isLoading}
+					>
 						{request.isPending ? "Asking…" : "Ask"}
 					</Button>
 				</div>

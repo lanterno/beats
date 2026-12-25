@@ -6,7 +6,7 @@
  * as one, and what a row opens. With a vacation entitlement the tally is the
  * API's year of it, read only for a year the entitlement counts.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Absence } from "@/entities/absence";
@@ -305,7 +305,7 @@ describe("TimeOff", () => {
 		expect(rows[1]).toContain("come in anyway");
 
 		await userEvent.click(within(region).getByRole("button", { name: "Withdraw" }));
-		expect(hooks.withdraw).toHaveBeenCalledWith("r1", expect.anything());
+		expect(hooks.withdraw).toHaveBeenCalledWith(["r1"], expect.anything());
 
 		// An absence row no longer opens the change dialog.
 		expect(
@@ -321,10 +321,18 @@ describe("TimeOff", () => {
 		await userEvent.click(within(dialog).getByRole("button", { name: "Sick" }));
 		await userEvent.click(within(dialog).getByRole("checkbox", { name: "Half day" }));
 		await userEvent.type(within(dialog).getByLabelText("Note"), "flu");
+		// Over a weekend, and up to the day already waiting: neither is asked for.
+		fireEvent.change(within(dialog).getByLabelText("Through"), { target: { value: "2026-09-21" } });
+		fireEvent.change(within(dialog).getByLabelText("From"), { target: { value: "2026-09-17" } });
 		await userEvent.click(within(dialog).getByRole("button", { name: "Ask" }));
 		expect(hooks.requestAbsence).toHaveBeenCalledWith(
-			// Tomorrow is the default day.
-			{ projectId: "p1", date: "2026-09-11", type: "sick", halfDay: true, note: "flu" },
+			{
+				projectId: "p1",
+				dates: ["2026-09-17", "2026-09-18"],
+				type: "sick",
+				halfDay: true,
+				note: "flu",
+			},
 			expect.anything(),
 		);
 		expect(props.onBook).not.toHaveBeenCalled();
