@@ -463,10 +463,11 @@ export function ClientPanel({
 										<th scope="col" className={cn(TH, "px-1")}>
 											Project
 										</th>
-										<th scope="col" className={cn(TH, "px-1")}>
+										{/* Rate and days go under the project's name on a phone: the run is what
+										    tells two lines apart, and five columns leave no room for a name. */}
+										<th scope="col" className={cn(TH, "px-1 hidden sm:table-cell")}>
 											Rate
 										</th>
-										{/* Under the project's name on a phone: the run is what tells two lines apart. */}
 										<th scope="col" className={cn(TH, "px-1 hidden sm:table-cell")}>
 											Days
 										</th>
@@ -488,9 +489,15 @@ export function ClientPanel({
 												{line.projectName}
 												<span className="sm:hidden block font-mono text-[11px] text-muted-foreground">
 													{days(line.first, line.last)}
+													{" · "}
+													{line.rateMinor !== undefined ? (
+														formatRate(line.rateMinor, currency, minorUnits)
+													) : (
+														<span className="text-destructive-ink">No rate</span>
+													)}
 												</span>
 											</td>
-											<td className="px-1 py-2 whitespace-nowrap">
+											<td className="px-1 py-2 whitespace-nowrap hidden sm:table-cell">
 												{line.rateMinor !== undefined ? (
 													<>
 														<span className="font-mono font-bold text-foreground">
@@ -507,7 +514,7 @@ export function ClientPanel({
 											<td className="px-1 py-2 whitespace-nowrap font-mono text-muted-foreground font-bold hidden sm:table-cell">
 												{days(line.first, line.last)}
 											</td>
-											<td className="px-1 py-2 text-right font-mono font-bold text-foreground">
+											<td className="px-1 py-2 text-right font-mono font-bold text-foreground whitespace-nowrap">
 												{line.hours.toFixed(2)}
 											</td>
 											<td className="px-1 py-2 text-right font-mono font-bold text-foreground whitespace-nowrap">

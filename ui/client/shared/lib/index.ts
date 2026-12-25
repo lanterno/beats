@@ -59,6 +59,7 @@ export {
 // Fuzzy matching (command palette)
 export { fuzzyRank } from "./fuzzyMatch";
 // Landing-page analytics (AHM-110)
+export { keepOnScreen } from "./keepOnScreen";
 export { leaveLanding, loadLandingAnalytics, visitorDeclined } from "./landingAnalytics";
 // Money: integer minor units shown, and a typed rate, budget or hours read
 export {

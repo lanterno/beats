@@ -368,6 +368,8 @@ export function WeekDays({
 					const opened = expandable && isOpen(day.date);
 					const closed = day.date < todayIso;
 					const count = day.sessions.length;
+					// A day off with figures of its own has no room for its name beside them on a phone.
+					const offBelow = day.off && (day.worked > 0 || (day.expected ?? 0) > 0);
 					const mid = day.off ? (
 						<>
 							{/* The kind never gives way: under 560 px only the note, or a holiday's
@@ -396,8 +398,11 @@ export function WeekDays({
 						</>
 					) : expandable ? (
 						<span className="min-w-0 truncate">
-							{count > 0 ? `${count} session${count === 1 ? "" : "s"}` : ""}
-							{count > 0 && day.live ? " · " : ""}
+							{/* Beside a contract's figures a phone has no room for it; the row opens on them. */}
+							<span className={cn(day.expected !== undefined && "@max-[420px]/content:sr-only")}>
+								{count > 0 ? `${count} session${count === 1 ? "" : "s"}` : ""}
+								{count > 0 && day.live ? " · " : ""}
+							</span>
 							{day.live ? "running" : ""}
 						</span>
 					) : null;
@@ -441,7 +446,12 @@ export function WeekDays({
 							) : (
 								name
 							)}
-							<div className="text-[12.5px] text-muted-foreground font-medium flex gap-2 items-center min-w-0 flex-wrap @max-[560px]/content:flex-nowrap @max-[560px]/content:overflow-x-clip @max-[560px]/content:whitespace-nowrap">
+							<div
+								className={cn(
+									"text-[12.5px] text-muted-foreground font-medium flex gap-2 items-center min-w-0 flex-wrap @max-[560px]/content:flex-nowrap @max-[560px]/content:overflow-x-clip @max-[560px]/content:whitespace-nowrap",
+									offBelow && "@max-[560px]/content:row-start-2 @max-[560px]/content:col-span-full",
+								)}
+							>
 								{mid}
 								{day.bookable && onBookTimeOff && !managed && (
 									// On a hover device it waits for the row's hover or its own focus;
@@ -463,7 +473,7 @@ export function WeekDays({
 									</button>
 								)}
 							</div>
-							<div className="text-[13.5px] font-bold text-foreground whitespace-nowrap flex gap-2 items-center font-mono">
+							<div className="col-start-3 row-start-1 text-[13.5px] font-bold text-foreground whitespace-nowrap flex gap-2 items-center font-mono">
 								<Figure day={day} closed={closed} />
 								<span
 									className={cn(

@@ -74,7 +74,7 @@ export default function PlanPage() {
 				Set time budgets for the week. Week of {thisMonday}.
 			</p>
 
-			<div className="grid md:grid-cols-2 gap-6">
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 				{/* Last week summary */}
 				<div>
 					<h2 className={SKY_HEADING}>
@@ -85,11 +85,11 @@ export default function PlanPage() {
 							lastWeekPlan.budgets.map((b) => {
 								const project = activeProjects.find((p) => p.id === b.project_id);
 								return (
-									<div key={b.project_id} className="flex items-center justify-between">
-										<span className="text-[13.5px] font-bold text-foreground">
+									<div key={b.project_id} className="flex items-center justify-between gap-3">
+										<span className="text-[13.5px] font-bold text-foreground min-w-0">
 											{project?.name ?? "Unknown"}
 										</span>
-										<span className="text-[12.5px] font-mono font-bold text-muted-foreground">
+										<span className="text-[12.5px] font-mono font-bold text-muted-foreground whitespace-nowrap">
 											{b.planned_hours}h planned
 										</span>
 									</div>
@@ -111,11 +111,15 @@ export default function PlanPage() {
 									className="w-2 h-2 rounded-full shrink-0"
 									style={{ backgroundColor: p.color ?? NO_COLOR }}
 								/>
-								<span className="text-[13.5px] font-bold text-foreground flex-1 truncate">
+								<span
+									className="text-[13.5px] font-bold text-foreground flex-1 min-w-0 truncate"
+									title={p.name}
+								>
 									{p.name}
 								</span>
 								<input
 									type="number"
+									aria-label={`Hours planned for ${p.name}`}
 									min={0}
 									max={80}
 									step={0.5}

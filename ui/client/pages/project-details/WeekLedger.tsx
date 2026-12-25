@@ -379,7 +379,7 @@ export function WeekLedger({
 			{isLoading ? (
 				<p className="mt-3 text-[13px] text-muted-foreground">Loading…</p>
 			) : error ? (
-				<p className="mt-3 text-[13px] text-destructive" role="alert">
+				<p className="mt-3 text-[13px] text-destructive-ink" role="alert">
 					{describeError(error, "Could not load the earlier weeks")}
 				</p>
 			) : weekRows.length === 0 ? (

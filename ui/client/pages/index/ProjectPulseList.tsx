@@ -153,7 +153,7 @@ export function ProjectPulseList() {
 				Projects
 			</h2>
 
-			<Panel padding="px-4 py-2.5">
+			<Panel padding="px-4 py-2.5" className="@container">
 				<div className="flex flex-col">
 					{sorted.map((project) => {
 						const summary = summaries?.[project.id];
@@ -168,11 +168,13 @@ export function ProjectPulseList() {
 						const goalPct = week.goal ? Math.min((week.hours / week.goal) * 100, 100) : null;
 
 						const pinned = isPinned(project.id);
+						// Beside the balance chip and the day's hours the bars would take the name's room.
+						const crowded = week.balance !== null && todayHours > 0;
 						return (
 							<div key={project.id} className="border-t border-border first:border-t-0">
 								<div
 									className={cn(
-										"group w-full flex items-center gap-2.5 px-2 py-2 -mx-1.5 my-0.5 rounded-xl hover:bg-secondary transition-colors",
+										"group relative flex items-center gap-2.5 pl-3 pr-5 py-2 -mx-2.5 my-0.5 rounded-xl hover:bg-secondary transition-colors",
 									)}
 								>
 									<button
@@ -191,6 +193,7 @@ export function ProjectPulseList() {
 												"text-[13.5px] font-bold truncate min-w-0 flex-1",
 												isInactive ? "text-muted-foreground" : "text-foreground",
 											)}
+											title={project.name}
 										>
 											{project.name}
 										</span>
@@ -198,18 +201,18 @@ export function ProjectPulseList() {
 										{summary && (
 											<MiniSparkline
 												data={summary}
-												className={cn("hidden sm:flex", isInactive && "opacity-45")}
+												className={cn(
+													crowded ? "hidden @md:flex" : "hidden sm:flex",
+													isInactive && "opacity-45",
+												)}
 											/>
 										)}
 
-										<span
-											className={cn(
-												"text-xs font-mono font-bold shrink-0 w-10 text-right",
-												todayHours > 0 ? "text-foreground" : "text-muted-foreground font-medium",
-											)}
-										>
-											{todayHours > 0 ? `${todayHours.toFixed(1)}h` : "—"}
-										</span>
+										{todayHours > 0 && (
+											<span className="text-xs font-mono font-bold shrink-0 text-right text-foreground">
+												{todayHours.toFixed(1)}h
+											</span>
+										)}
 
 										{goalPct !== null && (
 											<GoalRing
@@ -222,6 +225,7 @@ export function ProjectPulseList() {
 										{week.balance !== null && <BalanceChip hours={week.balance} />}
 									</button>
 									<ProjectTimerButton project={project} timer={timer} />
+									{/* In the row's right padding, so a hidden pin takes no room from the name. */}
 									<button
 										type="button"
 										onClick={() => togglePinId(project.id)}
@@ -229,7 +233,7 @@ export function ProjectPulseList() {
 										aria-pressed={pinned}
 										title={pinned ? "Unpin from top" : "Pin to top"}
 										className={cn(
-											"p-1 rounded-full transition-all shrink-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+											"absolute right-0.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
 											pinned
 												? "text-accent-ink"
 												: "text-muted-foreground/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-accent-ink",

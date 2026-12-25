@@ -106,29 +106,46 @@ function SessionRow({
 	return (
 		<div>
 			<div className="group w-full flex flex-col px-3 py-1.5 hover:bg-secondary rounded-xl transition-colors">
-				<div className="flex items-center gap-2">
+				<div
+					className={cn(
+						"flex items-center gap-2",
+						// The question takes a line of its own on a phone.
+						confirming && "flex-wrap justify-end sm:flex-nowrap",
+					)}
+				>
 					<button
 						type="button"
 						onClick={() => navigate(`/project/${projectId}`)}
-						className="flex items-center gap-2 flex-1 min-w-0 text-left rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+						className={cn(
+							"flex items-center gap-2 flex-1 min-w-0 text-left rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+							confirming && "basis-full sm:basis-0",
+						)}
 					>
 						<div
 							className="w-2 h-2 rounded-full shrink-0"
 							style={{ backgroundColor: projectColor }}
 						/>
-						<span className="text-[13px] font-bold text-foreground truncate flex-1 min-w-0">
-							{projectName}
-						</span>
-						{projectArchived && (
-							<span
-								className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full bg-secondary text-muted-foreground shrink-0"
-								title="This project is archived"
-							>
-								Archived
+						{/* On a phone the times go under the name: beside it they left it one letter. */}
+						<span className="flex flex-1 flex-col min-w-0 sm:flex-row sm:items-center sm:gap-2">
+							<span className="flex items-center gap-2 min-w-0 sm:flex-1">
+								<span
+									className="text-[13px] font-bold text-foreground truncate sm:flex-1 min-w-0"
+									title={projectName}
+								>
+									{projectName}
+								</span>
+								{projectArchived && (
+									<span
+										className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full bg-secondary text-muted-foreground shrink-0"
+										title="This project is archived"
+									>
+										Archived
+									</span>
+								)}
 							</span>
-						)}
-						<span className="text-xs font-mono font-bold text-muted-foreground shrink-0">
-							{formatTime(session.startTime)} → {formatTime(session.endTime)}
+							<span className="text-xs font-mono font-bold text-muted-foreground whitespace-nowrap shrink-0">
+								{formatTime(session.startTime)} → {formatTime(session.endTime)}
+							</span>
 						</span>
 						{focusScore && (
 							<div

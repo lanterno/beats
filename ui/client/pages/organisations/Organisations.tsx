@@ -199,7 +199,7 @@ export default function Organisations() {
 						</p>
 					</div>
 				) : (
-					<div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(340px,1fr))]">
+					<div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))]">
 						{active.map((m) => (
 							<OrganisationCard key={m.organisation.id} membership={m} />
 						))}

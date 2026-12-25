@@ -110,10 +110,13 @@ function ReportBody({ report }: { report: ReportData }) {
 						<thead>
 							<tr className="text-left border-b border-border">
 								<th className={TH}>Project</th>
-								<th className={TH}>Days</th>
-								<th className={`${TH} text-right`}>Hours</th>
-								{report.showAmounts && <th className={`${TH} text-right`}>Rate</th>}
-								{report.showAmounts && <th className={`${TH} text-right`}>Amount</th>}
+								{/* Under the project's name on a phone, as the rate is. */}
+								<th className={`${TH} pl-3 hidden sm:table-cell`}>Days</th>
+								<th className={`${TH} pl-3 text-right`}>Hours</th>
+								{report.showAmounts && (
+									<th className={`${TH} pl-3 text-right hidden sm:table-cell`}>Rate</th>
+								)}
+								{report.showAmounts && <th className={`${TH} pl-3 text-right`}>Amount</th>}
 							</tr>
 						</thead>
 						<tbody>
@@ -122,20 +125,26 @@ function ReportBody({ report }: { report: ReportData }) {
 									key={`${line.projectName}-${line.first}-${line.rateMinor ?? "none"}`}
 									className="border-b border-border last:border-b-0"
 								>
-									<td className="py-2 font-medium text-foreground">{line.projectName}</td>
-									<td className="py-2 text-muted-foreground whitespace-nowrap">
+									<td className="py-2 font-medium text-foreground">
+										{line.projectName}
+										<span className="sm:hidden block text-[11px] text-muted-foreground">
+											{range(line.first, line.last)}
+											{line.rateMinor !== undefined && <> · {rate(line.rateMinor)}</>}
+										</span>
+									</td>
+									<td className="py-2 pl-3 text-muted-foreground whitespace-nowrap hidden sm:table-cell">
 										{range(line.first, line.last)}
 									</td>
-									<td className="py-2 text-right font-mono font-bold text-foreground">
+									<td className="py-2 pl-3 text-right font-mono font-bold text-foreground whitespace-nowrap">
 										{hoursText(line.hours)}
 									</td>
 									{report.showAmounts && (
-										<td className="py-2 text-right font-mono text-muted-foreground whitespace-nowrap">
+										<td className="py-2 pl-3 text-right font-mono text-muted-foreground whitespace-nowrap hidden sm:table-cell">
 											{line.rateMinor !== undefined ? rate(line.rateMinor) : "—"}
 										</td>
 									)}
 									{report.showAmounts && (
-										<td className="py-2 text-right font-mono font-bold text-foreground whitespace-nowrap">
+										<td className="py-2 pl-3 text-right font-mono font-bold text-foreground whitespace-nowrap">
 											{line.amountMinor !== undefined ? amount(line.amountMinor) : "—"}
 										</td>
 									)}

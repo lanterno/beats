@@ -2,7 +2,8 @@
  * GoalOverridePopover — inline editor for per-week goal overrides.
  * Opens when user clicks a goal value in the week history table.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { keepOnScreen } from "@/shared/lib";
 
 interface GoalOverridePopoverProps {
 	/** Current effective goal for this week; null when no goal applies */
@@ -39,6 +40,8 @@ export function GoalOverridePopover({
 	const [noGoal, setNoGoal] = useState(existingOverrideIsNull);
 	const ref = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
+
+	useLayoutEffect(() => keepOnScreen(ref.current), []);
 
 	useEffect(() => {
 		if (!noGoal) inputRef.current?.select();
@@ -105,6 +108,7 @@ export function GoalOverridePopover({
 						<input
 							ref={inputRef}
 							type="number"
+							aria-label="Hours a week"
 							min="0.5"
 							step="0.5"
 							value={hours}
@@ -146,7 +150,7 @@ export function GoalOverridePopover({
 			)}
 
 			{/* Scope selector. "Temporary shift" (renamed from "From here on")
-			    is de-emphasized — for routine adjustments, editing the project's
+			    says so in the line under it: for routine adjustments, editing the project's
 			    DEFAULT weekly goal in Settings is the better path. P3.4 of the
 			    project-management revamp. */}
 			<div className="flex gap-1 p-1 mb-1 rounded-full bg-secondary">
@@ -168,14 +172,14 @@ export function GoalOverridePopover({
 					className={`flex-1 text-[11px] font-bold py-1 rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
 						scope === "permanent"
 							? "bg-accent text-accent-foreground"
-							: "text-muted-foreground/70 hover:text-foreground"
+							: "text-muted-foreground hover:text-foreground"
 					}`}
 				>
 					Temporary shift
 				</button>
 			</div>
 			{scope === "permanent" && (
-				<p className="text-[10px] text-muted-foreground/70 mb-2 leading-tight">
+				<p className="text-[10px] text-muted-foreground mb-2 leading-tight">
 					For lasting changes, edit the default weekly goal in Settings.
 				</p>
 			)}

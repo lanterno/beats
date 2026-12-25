@@ -72,7 +72,8 @@ export function ClientsOverview({
 						<th scope="col" className={TH}>
 							Client
 						</th>
-						<th scope="col" className={TH}>
+						{/* Under the client's name on a phone, where four columns leave the name no room. */}
+						<th scope="col" className={`${TH} hidden sm:table-cell`}>
 							State
 						</th>
 						<th scope="col" className={`${TH} text-right`}>
@@ -89,6 +90,13 @@ export function ClientsOverview({
 							(budgets ?? []).filter((b) => b.clientId === client.clientId),
 							now,
 						);
+						const chips = (client.archived || state || client.running) && (
+							<>
+								{client.archived && <Chip tone="wait">Archived</Chip>}
+								{state && <Chip tone={BUDGET_CHIP[state].tone}>{BUDGET_CHIP[state].word}</Chip>}
+								{client.running && <Chip tone="warn">Timer running</Chip>}
+							</>
+						);
 						const priced = client.lines.some((line) => line.amountMinor !== undefined);
 						return (
 							<tr key={client.clientId} className="border-t border-border align-middle">
@@ -99,15 +107,11 @@ export function ClientsOverview({
 									>
 										{client.name}
 									</a>
+									{chips && <span className="sm:hidden mt-1 flex gap-1.5 flex-wrap">{chips}</span>}
 								</td>
-								<td className="px-2 py-2">
+								<td className="px-2 py-2 hidden sm:table-cell">
 									<span className="inline-flex items-center gap-1.5 flex-wrap">
-										{client.archived && <Chip tone="wait">Archived</Chip>}
-										{state && <Chip tone={BUDGET_CHIP[state].tone}>{BUDGET_CHIP[state].word}</Chip>}
-										{client.running && <Chip tone="warn">Timer running</Chip>}
-										{!client.archived && !state && !client.running && (
-											<span className="text-muted-foreground font-medium">—</span>
-										)}
+										{chips || <span className="text-muted-foreground font-medium">—</span>}
 									</span>
 								</td>
 								<td className="px-2 py-2 text-right font-mono font-bold text-foreground whitespace-nowrap">

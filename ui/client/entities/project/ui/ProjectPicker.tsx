@@ -22,7 +22,7 @@
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { OrganisationMark } from "@/entities/organisation";
-import { cn, formatDuration } from "@/shared/lib";
+import { cn, formatDuration, keepOnScreen } from "@/shared/lib";
 import { useSessionUserKey } from "@/shared/session";
 import type { ProjectWithDuration } from "../model";
 import {
@@ -224,7 +224,10 @@ export function ProjectPicker({
 			</button>
 
 			{open && (
-				<div className="absolute z-50 mt-1 w-full min-w-56 rounded-2xl bg-popover shadow-card overflow-hidden">
+				<div
+					ref={keepOnScreen}
+					className="absolute z-50 mt-1 w-full min-w-56 rounded-2xl bg-popover shadow-card overflow-hidden"
+				>
 					<div className="relative border-b border-border">
 						<Search
 							className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/60 pointer-events-none"
@@ -245,7 +248,7 @@ export function ProjectPicker({
 							}}
 							onKeyDown={handleKeyDown}
 							placeholder={searchPlaceholder}
-							className="w-full bg-transparent py-2 pl-9 pr-8 text-sm text-foreground placeholder:text-muted-foreground/50 focus-visible:outline-hidden"
+							className="w-full bg-transparent py-2 pl-9 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden"
 						/>
 						{query !== "" && (
 							<button
@@ -271,7 +274,7 @@ export function ProjectPicker({
 						className="max-h-64 overflow-y-auto py-1"
 					>
 						{items.length === 0 ? (
-							<li className="px-3 py-2 text-sm text-muted-foreground/60">No projects match</li>
+							<li className="px-3 py-2 text-sm text-muted-foreground">No projects match</li>
 						) : (
 							items.map((p, i) => {
 								const isHighlighted = i === highlight;

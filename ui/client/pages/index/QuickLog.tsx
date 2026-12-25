@@ -96,6 +96,7 @@ export function QuickLog() {
 				<button
 					type="button"
 					onClick={() => setOpen(false)}
+					aria-label="Close"
 					className="grid place-items-center w-6 h-6 -my-1 rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					<X className="w-3 h-3" />
@@ -110,7 +111,7 @@ export function QuickLog() {
 				ariaLabel="Project"
 			/>
 
-			<div className="grid grid-cols-2 gap-2">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 				<div>
 					<label htmlFor={`${fieldId}-start`} className={`${LABEL} block mb-1`}>
 						Start

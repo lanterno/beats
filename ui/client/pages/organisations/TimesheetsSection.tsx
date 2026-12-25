@@ -141,7 +141,7 @@ export function TimesheetsSection({
 				</Chip>
 				{supersededText(sheet) && <Chip tone="warn">Terms changed since</Chip>}
 				{mayDecide && (
-					<span className="ml-auto flex items-center gap-2">
+					<span className="ml-auto flex flex-wrap items-center justify-end gap-2">
 						{sheet.status === "approved" ? (
 							<button
 								type="button"
@@ -181,7 +181,7 @@ export function TimesheetsSection({
 							type="button"
 							onClick={() => setAct({ sheet, kind: "contract" })}
 							aria-label={`Contract of ${memberLabel(sheet.memberName)} on ${projectLabel(sheet.projectName)}`}
-							className={LINKISH}
+							className={`${LINKISH} whitespace-nowrap`}
 						>
 							Contract…
 						</button>
@@ -189,7 +189,7 @@ export function TimesheetsSection({
 							type="button"
 							onClick={() => setAct({ sheet, kind: "time" })}
 							aria-label={`Enter time for ${memberLabel(sheet.memberName)} on ${projectLabel(sheet.projectName)}`}
-							className={LINKISH}
+							className={`${LINKISH} whitespace-nowrap`}
 						>
 							Enter time…
 						</button>

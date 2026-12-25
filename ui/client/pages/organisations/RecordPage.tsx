@@ -302,7 +302,7 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 					</span>
 				)}
 				{variant === "visible" && record && (
-					<span className="ml-auto flex items-center gap-2">
+					<span className="ml-auto flex flex-wrap items-center justify-end gap-2">
 						<Button
 							type="button"
 							variant="secondary"
@@ -323,7 +323,7 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 					</span>
 				)}
 				{variant === "record" && record && (
-					<span className="ml-auto flex items-center gap-2">
+					<span className="ml-auto flex flex-wrap items-center justify-end gap-2">
 						<Button
 							type="button"
 							variant="secondary"
