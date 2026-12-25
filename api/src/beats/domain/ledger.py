@@ -73,6 +73,10 @@ is therefore not the balance's move: the hours before the first day, after
 the last or under an objective or 0-hour term are shown, and charged
 nothing. `balance_moved` is the move.
 
+`first_week` is the Monday of the week the project first had something to
+judge: the earliest of the day it was created, its first beat, its earliest
+dated goal override and its contract's first day. The rows before it are of
+weeks without the project, and a reader leaves them out of an average.
 `since` is the contract's first day, or None. `totals` is the balance as of
 today with the three terms that move it, or None when there is no balance
 today — the same rule as the week route's `balance`. `ended_balance` is the
@@ -85,7 +89,8 @@ from one `running_balance` pass, so no two of them can disagree.
 """
 
 from collections.abc import Iterable, Mapping
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from beats.domain.contracts import (
     absences_by_day,
@@ -108,8 +113,33 @@ from beats.domain.models import (
     LedgerWeek,
     Project,
 )
+from beats.domain.utils import created_on, local_date
 
 _SUNDAY = timedelta(days=6)
+
+
+def first_week(
+    project: Project,
+    contract: Contract | None,
+    first_beat: datetime | None,
+    today: date,
+    tz: ZoneInfo,
+) -> date:
+    """The Monday of the project's first week (`first_week` above), in `tz`."""
+    days = [today]
+    created = created_on(project.id, tz)
+    if created is not None:
+        days.append(created)
+    if first_beat is not None:
+        days.append(local_date(first_beat, tz))
+    for override in project.goal_overrides:
+        day = override.week_of or override.effective_from
+        if day is not None:
+            days.append(day)
+    if contract is not None:
+        days.append(contract.starts_on)
+    first = min(days)
+    return first - timedelta(days=first.weekday())
 
 
 def assemble_ledger(
@@ -121,8 +151,10 @@ def assemble_ledger(
     adjustments: Iterable[BalanceAdjustment],
     today: date,
     weeks: int,
+    first: date,
 ) -> Ledger:
-    """The last `weeks` weeks ending with the one `today` is in, newest first."""
+    """The last `weeks` weeks ending with the one `today` is in, newest first.
+    `first` is the project's `first_week`."""
     monday = today - timedelta(days=today.weekday())
     mondays = [monday - timedelta(weeks=n) for n in range(weeks)]
     by_day = absences_by_day(absences)
@@ -200,6 +232,7 @@ def assemble_ledger(
     ]
     return Ledger(
         weeks=rows,
+        first_week=first,
         since=contract.starts_on if contract is not None else None,
         totals=totals,
         ended_balance=ended_balance,

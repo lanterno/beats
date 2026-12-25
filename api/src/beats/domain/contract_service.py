@@ -40,7 +40,7 @@ from beats.domain.holidays import (
     contract_calendar,
     contract_holidays,
 )
-from beats.domain.ledger import assemble_ledger
+from beats.domain.ledger import assemble_ledger, first_week
 from beats.domain.models import (
     Absence,
     AbsenceType,
@@ -164,13 +164,14 @@ class ContractService:
         terms that make it — the project page's one read for every week
         figure (`domain/ledger.py`).
 
-        One beats read, and on a day job with a contract one absence read,
-        one adjustment read and one calendar build, over the union of the
-        weeks shown and the contract's life so far: each week's closing
-        balance needs every day since the contract started. A project of another kind, or a day job
-        without a contract, gets its goal and its hours and nothing is read
-        for a contract. A region the calendar library has stopped knowing is
-        this project's own error (400), as it is on the week route.
+        One beats read, the start of the project's first beat, and on a day
+        job with a contract one absence read, one adjustment read and one
+        calendar build, over the union of the weeks shown and the contract's
+        life so far: each week's closing balance needs every day since the
+        contract started. A project of another kind, or a day job without a
+        contract, gets its goal and its hours and nothing is read for a
+        contract. A region the calendar library has stopped knowing is this
+        project's own error (400), as it is on the week route.
         """
         project = await self.project_repo.get_by_id(project_id)
         today = self._now(tz).date()
@@ -201,8 +202,10 @@ class ContractService:
             )
             holidays = contract_holidays(contract, start, end)
         worked = worked_by_local_day(beats, tz)
+        first_beat = await self.beat_repo.first_start(project_id)
+        first = first_week(project, contract, first_beat, today, tz)
         return assemble_ledger(
-            project, contract, absences, holidays, worked, adjustments, today, weeks
+            project, contract, absences, holidays, worked, adjustments, today, weeks, first
         )
 
     async def timesheet(self, project_id: str, month: date, tz: ZoneInfo) -> Timesheet:

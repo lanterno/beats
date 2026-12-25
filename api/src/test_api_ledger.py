@@ -181,6 +181,41 @@ class TestLedgerAPI:
         assert ledger["weeks"][0]["effective_goal"] == 5
         assert ledger["weeks"][0]["worked"] == 1.5
 
+    def test_the_first_week_is_the_earliest_the_project_has(self, client, auth_headers):
+        monday = self._this_monday()
+        project = _create_project(client, auth_headers, weekly_goal=5)
+
+        def first_week(project_id: str, **params) -> str:
+            # One week shown: a session before it still counts.
+            ledger = self._ledger(client, auth_headers, project_id, weeks=1, **params)
+            return ledger["first_week"]
+
+        # Made just now.
+        assert first_week(project["id"]) == monday.isoformat()
+
+        # A session logged for before it was made, late on a Sunday in UTC
+        # and on the Monday in Zürich.
+        logged = monday - timedelta(weeks=10)
+        sunday = logged - timedelta(days=1)
+        _log(client, auth_headers, project["id"], f"{sunday}T23:30:00+00:00", 60)
+        assert first_week(project["id"], tz="Europe/Zurich") == logged.isoformat()
+        assert first_week(project["id"]) == (logged - timedelta(weeks=1)).isoformat()
+
+        # A goal dated earlier still.
+        dated = (monday - timedelta(weeks=20)).isoformat()
+        resp = client.put(
+            f"/api/projects/{project['id']}/goal-overrides",
+            json=[{"effective_from": dated, "weekly_goal": 3}],
+            headers=auth_headers,
+        )
+        assert resp.status_code == 200, resp.text
+        assert first_week(project["id"]) == dated
+
+        job = _day_job(client, auth_headers)
+        starts_on = date.fromisoformat(CONTRACT_START)
+        contracts = starts_on - timedelta(days=starts_on.weekday())
+        assert first_week(job["id"]) == contracts.isoformat()
+
     def test_someone_elses_project_is_404(self, client, auth_headers, other_auth_headers):
         mine = _day_job(client, auth_headers)
         resp = client.get(f"/api/projects/{mine['id']}/ledger", headers=other_auth_headers)

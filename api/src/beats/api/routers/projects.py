@@ -287,7 +287,8 @@ async def get_ledger(
     the terms that make it. Worked hours are bucketed by the local day each
     beat started on, in `tz`, and a running timer counts up to now, exactly
     as `/contract/week`. A project the contract does not govern carries its
-    goal and its hours and nulls for the rest."""
+    goal and its hours and nulls for the rest. `first_week` is the Monday
+    from which there is something to judge: a week before it had no project."""
     return await service.ledger(project_id, weeks, tz)
 
 

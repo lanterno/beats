@@ -62,6 +62,7 @@ class BeatRepository(Protocol):
     async def list_by_project(
         self, project_id: str, since: datetime | None = None
     ) -> builtins.list[Beat]: ...
+    async def first_start(self, project_id: str) -> datetime | None: ...
     async def list_grouped_by_project_ids(
         self, project_ids: builtins.list[str]
     ) -> dict[str, builtins.list[Beat]]: ...
@@ -208,6 +209,14 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         if since is not None:
             query["start"] = {"$gte": since}
         return await self._find_many(query)
+
+    async def first_start(self, project_id: str) -> datetime | None:
+        """When the project's first session started, read off the same index;
+        None without a session."""
+        doc = await self.collection.find_one(
+            self._q({"project_id": project_id}), sort=[("start", 1)]
+        )
+        return None if doc is None else self._load(doc).start
 
     async def list_grouped_by_project_ids(
         self, project_ids: builtins.list[str]

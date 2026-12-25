@@ -249,6 +249,9 @@ class _FakeBeatRepoForServices:
             out = [b for b in out if normalize_tz(b.start) >= since]
         return out
 
+    async def first_start(self, project_id: str) -> datetime | None:
+        return min((b.start for b in self._beats if b.project_id == project_id), default=None)
+
     async def list_grouped_by_project_ids(
         self, project_ids: builtins.list[str]
     ) -> dict[str, builtins.list[Beat]]:

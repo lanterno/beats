@@ -544,6 +544,7 @@ null.
     "adjustments": [ {"id": "…", "date": "2026-08-31", "kind": "delta", "hours": -40.0,
                       "note": "Paid out with August", "applied": -40.0} ]   // any day of the week
   } ],
+  "first_week": "2026-01-05",             // the Monday of the project's first week
   "since": "2026-01-05",                  // contract.starts_on, or null
   "totals": {"expected": 840.0, "worked": 848.5, "adjusted": -40.0, "balance": -29.5} | null,
   "ended_balance": null }                 // the close on ended_on once it has passed, before a settlement
@@ -592,6 +593,10 @@ What the shape settles:
   every close after its day), and `contract_expected` is 0 there (owed
   nothing by circumstance; the term still governs). Hours tracked after
   the end appear in `worked` and move nothing.
+- **`first_week` is where the project begins**: the week, in `tz`, of the
+  earliest of its creation, its first beat, its earliest dated goal
+  override and its contract's first day. The route still answers N weeks;
+  one before `first_week` is no missed goal, since there was no project.
 - **`totals` is null on the week route's rule for today's balance**, so
   the standing and the ledger's foot go blank together.
 - **The proof holds to the cent, not to the bit.** `balance` is

@@ -404,7 +404,7 @@ class _Timer:
 
 
 def _ledger(week: LedgerWeek) -> Ledger:
-    return Ledger(weeks=[week], since=None, totals=None, ended_balance=None)
+    return Ledger(weeks=[week], first_week=MONDAY, since=None, totals=None, ended_balance=None)
 
 
 class TestGather:

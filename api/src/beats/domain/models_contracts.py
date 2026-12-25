@@ -615,6 +615,9 @@ class Ledger(BaseModel):
     Typed because it crosses the wire, as `ContractWeek` is."""
 
     weeks: list[LedgerWeek]
+    # The Monday of the first week there is something to judge
+    # (`domain/ledger.py`). `weeks` may reach back before it.
+    first_week: date_type
     since: date_type | None  # contract.starts_on, or None
     totals: LedgerTotals | None  # None when there is no balance today
     # The close on `ended_on`, before any adjustment after it — the final

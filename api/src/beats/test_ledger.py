@@ -105,6 +105,7 @@ def _ledger(
         adjustments,
         today,
         weeks,
+        MONDAY,
     )
 
 

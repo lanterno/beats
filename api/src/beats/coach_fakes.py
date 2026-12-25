@@ -178,6 +178,9 @@ class _FakeBeatRepoForTools:
         out = [b for b in self._beats if b.project_id == project_id]
         return out if since is None else [b for b in out if b.start >= since]
 
+    async def first_start(self, project_id):
+        return min((b.start for b in self._beats if b.project_id == project_id), default=None)
+
 
 class _FakeAbsenceStoreForCoach:
     """In-memory AbsenceStore. The coach only reads; the writes are here
