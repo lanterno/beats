@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { get } from "@/shared/api/client";
-import { commandSpec, EVERY_ORGANISATION } from "@/shared/commands";
+import { commandTitle, EVERY_ORGANISATION } from "@/shared/commands";
 import { minuteOf } from "@/shared/lib/format";
 import { isLate } from "@/shared/lib/queue";
 import {
@@ -72,7 +72,7 @@ function JobState({ state }: { state: unknown }) {
 }
 
 /** The command as its review calls it. */
-const titleOf = (row: Row): string => commandSpec(text(row.command))?.title ?? text(row.command);
+const titleOf = (row: Row): string => commandTitle(text(row.command));
 
 /** What it acts on: an organisation by its name, an account by its id. */
 const subjectOf = (row: Row) =>

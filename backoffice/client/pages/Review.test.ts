@@ -11,6 +11,7 @@ import {
 	noticesOf,
 	startingArgs,
 	unanswered,
+	WITHOUT_REVIEW,
 } from "@/shared/commands";
 import { actArgs, changedNothing, maybeDone, refusalOf, requestArgs, sent, whenOf } from "./Review";
 
@@ -546,7 +547,7 @@ describe("what a review sends, against the API's schema", () => {
 	it("has a review for every command the API runs", () => {
 		expect(commands.length).toBeGreaterThan(0);
 		// An answer to the plan is kept where it is pressed (docs/backoffice.md § The plan).
-		const reviewed = commands.filter(([name]) => name !== "plan.answer");
+		const reviewed = commands.filter(([name]) => !WITHOUT_REVIEW[name]);
 		for (const [name] of reviewed) expect(commandSpec(name), name).toBeDefined();
 	});
 

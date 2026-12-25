@@ -1148,6 +1148,15 @@ const EVERY_COMMAND = [
 export const commandSpec = (name: string): CommandSpec | undefined =>
 	EVERY_COMMAND.find((c) => c.name === name);
 
+/** The commands with no review, since they are kept where they are pressed. */
+export const WITHOUT_REVIEW: Record<string, string> = {
+	"plan.answer": "Answer a step of the plan",
+};
+
+/** A command as its review calls it, in the lists of what was done. */
+export const commandTitle = (name: string): string =>
+	commandSpec(name)?.title ?? WITHOUT_REVIEW[name] ?? name;
+
 /** The commands that share a subject with `spec`, for swapping one for
  * another. A subjectless command stands alone: nothing shares its subject. */
 export const familyOf = (spec: CommandSpec): CommandSpec[] =>

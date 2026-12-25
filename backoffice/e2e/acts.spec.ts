@@ -161,6 +161,18 @@ test.describe("an answer to the plan", () => {
 		await expect(page.getByRole("alert").filter({ hasText: refusal.detail })).toBeVisible();
 		await expect(page.locator("h1")).toHaveText("One thing waits for you, 35 minutes.");
 	});
+
+	test("that nothing came back for says so, with the plan still there", async ({ page }) => {
+		await open(page, busy, "/plan");
+		await page.getByText("Send the timer to the store").first().click();
+		await page.route("**/api/operator/**", (route) => route.abort());
+		await page.clock.setFixedTime(new Date(NOW.getTime() + 60_000));
+		await page.getByRole("button", { name: "It is out" }).click();
+		await expect(page.getByRole("alert").filter({ hasText: "No answer came back" })).toBeVisible();
+		// The read after it fails too, and takes neither away.
+		await expect(page.getByText("It has not answered since.")).toBeVisible({ timeout: 20_000 });
+		await expect(page.getByRole("alert").filter({ hasText: "No answer came back" })).toBeVisible();
+	});
 });
 
 for (const width of [360, 1440]) {

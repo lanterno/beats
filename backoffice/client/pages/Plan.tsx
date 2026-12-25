@@ -37,6 +37,7 @@ import {
 	writtenWhen,
 } from "@/shared/lib/plan";
 import { buttonClass, Chip, Empty, Failed, Loading, Page, Pair, Panel, Prose } from "@/shared/ui";
+import { AsOf } from "@/shared/ui/Answer";
 import { CopyButton } from "@/shared/ui/Copy";
 
 const WHO_WRITES: Record<PlanPlace["who_writes"], string> = {
@@ -109,12 +110,15 @@ function useAnswers({ plan, asked, answers }: Pick<Drawn, "plan" | "asked" | "an
 				answer,
 				seen: asked.find((one) => one.step === step)?.seen ?? "",
 			}),
-		// After a refusal too: the plan moved, and the page shows the new one.
-		onSettled: () =>
-			Promise.all([
+		// After a refusal too: the plan moved, and the page shows the new one. Only
+		// a press that was kept waits for it, since what went wrong is said at once.
+		onSettled: (_kept, error) => {
+			const read = Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["plan"] }),
 				queryClient.invalidateQueries({ queryKey: ["operator-audit"] }),
-			]),
+			]);
+			return error ? undefined : read;
+		},
 	});
 	const { error, variables } = press;
 	return {
@@ -525,15 +529,24 @@ function Written(read: Pick<Drawn, "plan" | "asked" | "answers">) {
 }
 
 export function Plan() {
-	const { data, error, refetch } = useQuery({
+	const read = useQuery({
 		queryKey: ["plan"],
 		queryFn: () => get<PlanState>("/api/operator/plan"),
 		// Claude writes it while this page stands open in another window.
 		refetchOnWindowFocus: true,
 	});
-	if (error) return <Failed error={error} onRetry={() => refetch()} />;
+	const { data, error, refetch } = read;
+	// A plan that was read stays while a later read fails, and with it what
+	// became of a press.
+	if (error && !data) return <Failed error={error} onRetry={() => refetch()} />;
 	if (!data) return <Loading />;
-	if (data.plan) return <Written plan={data.plan} asked={data.asked} answers={data.answers} />;
+	if (data.plan)
+		return (
+			<>
+				<AsOf of={read} />
+				<Written plan={data.plan} asked={data.asked} answers={data.answers} />
+			</>
+		);
 	if (data.problem === "unreachable")
 		return (
 			<Page

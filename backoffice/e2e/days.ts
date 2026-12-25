@@ -539,6 +539,7 @@ export const busy: Day = {
 			job("cancelled", -40),
 		],
 		"/api/operator/audit": [
+			act(1, "plan.answer", { subject_kind: "plan", subject_id: "store" }),
 			act(2, "account.suspend"),
 			act(26, "control.set", { subject_kind: "control", subject_id: "signups" }),
 			act(50, "retention.purge", { subject_kind: "retention", subject_id: "all" }),
