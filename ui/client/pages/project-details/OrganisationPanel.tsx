@@ -23,7 +23,7 @@ import {
 	useSubmitTimesheet,
 	useTimesheets,
 } from "@/entities/organisation";
-import type { ProjectWithDuration } from "@/entities/project";
+import { type ProjectWithDuration, workSince } from "@/entities/project";
 import { describeError } from "@/shared/api";
 import { hoursText } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
@@ -58,10 +58,12 @@ function TimesheetsBlock({
 	organisationId,
 	projectId,
 	todayIso,
+	since,
 }: {
 	organisationId: string;
 	projectId: string;
 	todayIso: string;
+	since?: string;
 }) {
 	const id = useId();
 	const { data: timesheets } = useTimesheets(organisationId);
@@ -72,7 +74,7 @@ function TimesheetsBlock({
 	const settled = new Set(
 		mine.filter((t) => t.status === "submitted" || t.status === "approved").map((t) => t.month),
 	);
-	const open = endedMonths(todayIso, 6).filter((m) => !settled.has(m));
+	const open = endedMonths(todayIso, 6, since).filter((m) => !settled.has(m));
 	const [month, setMonth] = useState("");
 	const chosen = month || open[0] || "";
 
@@ -90,6 +92,11 @@ function TimesheetsBlock({
 							className="py-[5px] border-t border-border first:border-t-0 text-[12.5px] font-medium text-foreground"
 						>
 							{sheetMonthTitle(sheet.month)} — {sheetWords(sheet)}
+							{sheet.comment && (
+								<small className="block text-muted-foreground text-[11.5px] font-medium">
+									“{sheet.comment}”
+								</small>
+							)}
 						</li>
 					))}
 				</ul>
@@ -167,6 +174,7 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 					organisationId={organisation.id}
 					projectId={project.id}
 					todayIso={todayIso}
+					since={workSince(project)}
 				/>
 			</Panel>
 		);

@@ -70,14 +70,15 @@ export function frozenText(frozen: NonNullable<Timesheet["frozen"]>): string {
  * first, as the sheet-month "YYYY-MM-01". Which day "today" is decides
  * whether a month has ended, and the API decides in the organisation's
  * timezone — so give this `organisationToday`, not the browser's clock.
+ * None is before the month of `since`: there is nothing to submit from it.
  */
-export function endedMonths(todayIso: string, n: number): string[] {
+export function endedMonths(todayIso: string, n: number, since?: string): string[] {
 	const year = Number(todayIso.slice(0, 4));
 	const month = Number(todayIso.slice(5, 7));
 	return Array.from({ length: n }, (_, i) => {
 		const d = new Date(year, month - 1 - (i + 1), 1, 12);
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-	});
+	}).filter((month) => !since || month.slice(0, 7) >= since.slice(0, 7));
 }
 
 /**

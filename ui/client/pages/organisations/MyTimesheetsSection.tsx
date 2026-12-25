@@ -24,7 +24,7 @@ import {
 	useSubmitTimesheet,
 	useTimesheets,
 } from "@/entities/organisation";
-import { useProjects } from "@/entities/project";
+import { useProjects, workSince } from "@/entities/project";
 import { describeError } from "@/shared/api";
 import { Button, Chip } from "@/shared/ui";
 import { projectLabel } from "./labels";
@@ -62,7 +62,8 @@ export function MyTimesheetsSection({
 				.filter((s) => s.projectId === pid && (s.status === "submitted" || s.status === "approved"))
 				.map((s) => s.month),
 		);
-	const ended = endedMonths(organisationToday(timezone), 6);
+	const project = mine.find((p) => p.id === projectId);
+	const ended = endedMonths(organisationToday(timezone), 6, project && workSince(project));
 	const settled = projectId ? settledOn(projectId) : new Set<string>();
 	const openMonths = ended.filter((m) => !settled.has(m));
 	const chosen = openMonths.includes(month) ? month : (openMonths[0] ?? "");

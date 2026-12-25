@@ -21,6 +21,7 @@ export {
 	termHoursPerWeek,
 	termOn,
 	toPercent,
+	workSince,
 } from "./contract";
 // Contract form values ↔ domain
 export {

@@ -6,7 +6,7 @@
  * today, which decides whether the personal goal is shown.
  */
 
-import type { Contract, ContractTerm, ScheduleType } from "./types";
+import type { Contract, ContractTerm, Project, ScheduleType } from "./types";
 
 const WORKDAYS_PER_WEEK = 5;
 
@@ -203,4 +203,13 @@ export function describeTerm(term: ContractTerm): string {
 			return `${label} · ${pct}% of ${formatHours(term.fullTimeHours)} · ${formatHours(weekly)}/week`;
 		}
 	}
+}
+
+/**
+ * The first day an organisation's project can hold a working month to submit:
+ * the contract's first, or without one the day its hours began to be shared.
+ */
+export function workSince(project: Pick<Project, "contract" | "organisation">): string | undefined {
+	if (project.contract) return sortTerms(project.contract.terms)[0]?.effectiveFrom;
+	return project.organisation?.sharedFrom;
 }

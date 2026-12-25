@@ -121,6 +121,7 @@ export {
 	weekNumber,
 	weekRange,
 	weekSentence,
+	workSince,
 } from "./model";
 
 // UI layer
