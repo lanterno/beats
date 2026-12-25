@@ -13,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from slowapi.errors import RateLimitExceeded
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
@@ -577,6 +578,7 @@ app.state.limiter = limiter
 # Exception, and these take the one they are for.
 app.exception_handler(RateLimitExceeded)(rate_limit_exceeded_handler)
 app.exception_handler(HTTPException)(http_exception_handler)
+app.exception_handler(StarletteHTTPException)(http_exception_handler)
 app.exception_handler(RequestValidationError)(validation_exception_handler)
 
 

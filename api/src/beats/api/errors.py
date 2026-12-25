@@ -19,10 +19,11 @@ import math
 import time
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +70,9 @@ def envelope(
     return JSONResponse(status_code=status_code, content=body)
 
 
-async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
-    """Wrap raises of ``HTTPException`` into the standard envelope.
+async def http_exception_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """Wrap raises of ``HTTPException`` into the standard envelope, the
+    framework's own too: an address that isn't there, a method it doesn't take.
 
     The ``detail`` argument is normally a string. If a router raises with a
     dict (e.g. ``{"code": "FOO", "message": "..."}``) we honor those keys so
@@ -86,12 +88,15 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
         code = None
         detail = str(raw) if raw is not None else ""
         fields = None
-    return envelope(
+    response = envelope(
         status_code=exc.status_code,
         detail=detail,
         code=code,
         fields=fields,
     )
+    # The `Allow` of a 405, which a client may go by.
+    response.headers.update(exc.headers or {})
+    return response
 
 
 async def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
