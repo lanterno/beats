@@ -3591,6 +3591,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organisations/{organisation_id}/projects/{project_id}/company-holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Company Holidays
+         * @description The company holidays that every contract the organisation manages on a
+         *     day job has in `year`, and who is left out. Deciders; a manager reads
+         *     the people of their teams alone. 409 NOT_A_DAY_JOB on another kind.
+         */
+        get: operations["read_company_holidays_api_organisations__organisation_id__projects__project_id__company_holidays_get"];
+        /**
+         * Set Company Holidays
+         * @description Give everybody on a day job the same company holidays: one contract
+         *     write, checked and audited, for each person whose contract the
+         *     organisation manages (docs/organisations.md, decision 21). Deciders; a
+         *     manager for their teams. Where one contract would refuse, none is
+         *     written. A day somebody's contract lists as a public holiday not given
+         *     is a day off while the company day is on it, and that list is kept.
+         */
+        put: operations["set_company_holidays_api_organisations__organisation_id__projects__project_id__company_holidays_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}": {
         parameters: {
             query?: never;
@@ -6435,6 +6466,50 @@ export interface components {
             date: string;
             /** Name */
             name: string;
+        };
+        /** CompanyHolidaysChanged */
+        CompanyHolidaysChanged: {
+            /** Changed */
+            changed: number;
+        };
+        /**
+         * CompanyHolidaysLeftOut
+         * @description Somebody on the project whose contract is not written: it is their own,
+         *     or there is none.
+         */
+        CompanyHolidaysLeftOut: {
+            /** Has Contract */
+            has_contract: boolean;
+            /** Name */
+            name: string | null;
+        };
+        /**
+         * CompanyHolidaysRequest
+         * @description What to change of one year: `days` are added, or renamed where the date
+         *     is there already, and `remove` taken away. A day in neither is left alone.
+         */
+        CompanyHolidaysRequest: {
+            /** Days */
+            days?: components["schemas"]["CompanyHoliday"][];
+            /** Remove */
+            remove?: string[];
+            /** Year */
+            year: number;
+        };
+        /**
+         * CompanyHolidaysResponse
+         * @description The days every contract written here has in the year, how many
+         *     contracts that is, and who is left out.
+         */
+        CompanyHolidaysResponse: {
+            /** Days */
+            days: components["schemas"]["CompanyHoliday"][];
+            /** Left Out */
+            left_out: components["schemas"]["CompanyHolidaysLeftOut"][];
+            /** People */
+            people: number;
+            /** Year */
+            year: number;
         };
         /**
          * ConnectProjectRequest
@@ -16541,6 +16616,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrgProjectResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_company_holidays_api_organisations__organisation_id__projects__project_id__company_holidays_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyHolidaysResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_company_holidays_api_organisations__organisation_id__projects__project_id__company_holidays_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyHolidaysRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyHolidaysChanged"];
                 };
             };
             /** @description Not found */

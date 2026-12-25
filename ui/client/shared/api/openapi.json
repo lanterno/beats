@@ -2972,6 +2972,113 @@
         "title": "CompanyHoliday",
         "type": "object"
       },
+      "CompanyHolidaysChanged": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "CompanyHolidaysChanged",
+        "type": "object"
+      },
+      "CompanyHolidaysLeftOut": {
+        "description": "Somebody on the project whose contract is not written: it is their own,\nor there is none.",
+        "properties": {
+          "has_contract": {
+            "title": "Has Contract",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "name",
+          "has_contract"
+        ],
+        "title": "CompanyHolidaysLeftOut",
+        "type": "object"
+      },
+      "CompanyHolidaysRequest": {
+        "description": "What to change of one year: `days` are added, or renamed where the date\nis there already, and `remove` taken away. A day in neither is left alone.",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyHoliday"
+            },
+            "maxItems": 366,
+            "title": "Days",
+            "type": "array"
+          },
+          "remove": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 366,
+            "title": "Remove",
+            "type": "array"
+          },
+          "year": {
+            "maximum": 9999.0,
+            "minimum": 1.0,
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "title": "CompanyHolidaysRequest",
+        "type": "object"
+      },
+      "CompanyHolidaysResponse": {
+        "description": "The days every contract written here has in the year, how many\ncontracts that is, and who is left out.",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyHoliday"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyHolidaysLeftOut"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "days",
+          "people",
+          "left_out"
+        ],
+        "title": "CompanyHolidaysResponse",
+        "type": "object"
+      },
       "ConnectProjectRequest": {
         "description": "Connect one of the caller's own projects: from `share_from` (a local\nday in `tz`) the hours and absences on it are the organisation's; null\nstarts fresh from now.",
         "properties": {
@@ -21056,6 +21163,135 @@
         "summary": "Update Project",
         "tags": [
           "Organisations"
+        ]
+      }
+    },
+    "/api/organisations/{organisation_id}/projects/{project_id}/company-holidays": {
+      "get": {
+        "description": "The company holidays that every contract the organisation manages on a\nday job has in `year`, and who is left out. Deciders; a manager reads\nthe people of their teams alone. 409 NOT_A_DAY_JOB on another kind.",
+        "operationId": "read_company_holidays_api_organisations__organisation_id__projects__project_id__company_holidays_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyHolidaysResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Company Holidays",
+        "tags": [
+          "Employment"
+        ]
+      },
+      "put": {
+        "description": "Give everybody on a day job the same company holidays: one contract\nwrite, checked and audited, for each person whose contract the\norganisation manages (docs/organisations.md, decision 21). Deciders; a\nmanager for their teams. Where one contract would refuse, none is\nwritten. A day somebody's contract lists as a public holiday not given\nis a day off while the company day is on it, and that list is kept.",
+        "operationId": "set_company_holidays_api_organisations__organisation_id__projects__project_id__company_holidays_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyHolidaysRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyHolidaysChanged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Company Holidays",
+        "tags": [
+          "Employment"
         ]
       }
     },
