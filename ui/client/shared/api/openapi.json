@@ -7245,19 +7245,6 @@
         "title": "OrganisationResponse",
         "type": "object"
       },
-      "OuraConnectRequest": {
-        "properties": {
-          "access_token": {
-            "title": "Access Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "access_token"
-        ],
-        "title": "OuraConnectRequest",
-        "type": "object"
-      },
       "OverlappingSession": {
         "properties": {
           "end": {
@@ -18318,19 +18305,14 @@
     },
     "/api/fitbit/auth-url": {
       "get": {
-        "description": "Get the Fitbit OAuth consent URL.",
+        "deprecated": true,
+        "description": "410 FITBIT_CLOSED: there is no sign-in at Fitbit to send anybody to.",
         "operationId": "get_auth_url_api_fitbit_auth_url_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Get Auth Url Api Fitbit Auth Url Get",
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
@@ -18344,57 +18326,17 @@
     },
     "/api/fitbit/connect": {
       "post": {
-        "description": "Exchange an OAuth code for Fitbit tokens.",
+        "deprecated": true,
+        "description": "410 FITBIT_CLOSED: there is nobody to exchange a code with.",
         "operationId": "connect_api_fitbit_connect_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "code",
-            "required": true,
-            "schema": {
-              "title": "Code",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "state",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "State"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Connect Api Fitbit Connect Post",
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Connect",
@@ -18405,7 +18347,7 @@
     },
     "/api/fitbit/disconnect": {
       "delete": {
-        "description": "Remove the Fitbit integration.",
+        "description": "Remove the Fitbit tokens kept from before.",
         "operationId": "disconnect_api_fitbit_disconnect_delete",
         "responses": {
           "200": {
@@ -18431,7 +18373,7 @@
     },
     "/api/fitbit/status": {
       "get": {
-        "description": "Check if Fitbit is connected.",
+        "description": "Whether Fitbit tokens are still kept from before.",
         "operationId": "get_status_api_fitbit_status_get",
         "responses": {
           "200": {
@@ -22762,40 +22704,17 @@
     },
     "/api/oura/connect": {
       "post": {
-        "description": "Connect Oura by validating a personal access token.",
+        "deprecated": true,
+        "description": "410 OURA_TOKENS_ENDED: a token sent here is neither read nor kept.",
         "operationId": "connect_api_oura_connect_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OuraConnectRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Connect Api Oura Connect Post",
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Connect",
@@ -22806,7 +22725,7 @@
     },
     "/api/oura/disconnect": {
       "delete": {
-        "description": "Remove the Oura integration.",
+        "description": "Remove the Oura token kept from before.",
         "operationId": "disconnect_api_oura_disconnect_delete",
         "responses": {
           "200": {
@@ -22832,7 +22751,7 @@
     },
     "/api/oura/status": {
       "get": {
-        "description": "Check if Oura is connected.",
+        "description": "Whether an Oura token is still kept from before.",
         "operationId": "get_status_api_oura_status_get",
         "responses": {
           "200": {

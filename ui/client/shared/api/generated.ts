@@ -2488,7 +2488,8 @@ export interface paths {
         };
         /**
          * Get Auth Url
-         * @description Get the Fitbit OAuth consent URL.
+         * @deprecated
+         * @description 410 FITBIT_CLOSED: there is no sign-in at Fitbit to send anybody to.
          */
         get: operations["get_auth_url_api_fitbit_auth_url_get"];
         put?: never;
@@ -2510,7 +2511,8 @@ export interface paths {
         put?: never;
         /**
          * Connect
-         * @description Exchange an OAuth code for Fitbit tokens.
+         * @deprecated
+         * @description 410 FITBIT_CLOSED: there is nobody to exchange a code with.
          */
         post: operations["connect_api_fitbit_connect_post"];
         delete?: never;
@@ -2531,7 +2533,7 @@ export interface paths {
         post?: never;
         /**
          * Disconnect
-         * @description Remove the Fitbit integration.
+         * @description Remove the Fitbit tokens kept from before.
          */
         delete: operations["disconnect_api_fitbit_disconnect_delete"];
         options?: never;
@@ -2548,7 +2550,7 @@ export interface paths {
         };
         /**
          * Get Status
-         * @description Check if Fitbit is connected.
+         * @description Whether Fitbit tokens are still kept from before.
          */
         get: operations["get_status_api_fitbit_status_get"];
         put?: never;
@@ -4103,7 +4105,8 @@ export interface paths {
         put?: never;
         /**
          * Connect
-         * @description Connect Oura by validating a personal access token.
+         * @deprecated
+         * @description 410 OURA_TOKENS_ENDED: a token sent here is neither read nor kept.
          */
         post: operations["connect_api_oura_connect_post"];
         delete?: never;
@@ -4124,7 +4127,7 @@ export interface paths {
         post?: never;
         /**
          * Disconnect
-         * @description Remove the Oura integration.
+         * @description Remove the Oura token kept from before.
          */
         delete: operations["disconnect_api_oura_disconnect_delete"];
         options?: never;
@@ -4141,7 +4144,7 @@ export interface paths {
         };
         /**
          * Get Status
-         * @description Check if Oura is connected.
+         * @description Whether an Oura token is still kept from before.
          */
         get: operations["get_status_api_oura_status_get"];
         put?: never;
@@ -8196,11 +8199,6 @@ export interface components {
             timezone: string;
             /** @default monday */
             week_start: components["schemas"]["WeekStart"];
-        };
-        /** OuraConnectRequest */
-        OuraConnectRequest: {
-            /** Access Token */
-            access_token: string;
         };
         /** OverlappingSession */
         OverlappingSession: {
@@ -14674,19 +14672,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
         };
     };
     connect_api_fitbit_connect_post: {
         parameters: {
-            query: {
-                code: string;
-                state?: string | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -14699,18 +14692,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": unknown;
                 };
             };
         };
@@ -17714,11 +17696,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OuraConnectRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -17726,18 +17704,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": unknown;
                 };
             };
         };
