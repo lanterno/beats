@@ -96,6 +96,10 @@ pre-push:
       glob: "{api/src/**/*.py,api/scripts/dump_mcp.py,site/docs/*}"
       # The diff from the root: in a worktree, git takes a hook's folder for the whole tree.
       run: (cd api && BEATS_ENV_FILE=.env.test uv run python scripts/dump_mcp.py ../site/docs/mcp.json) && git diff --exit-code site/docs/mcp.json
+    # The public API's promise as well as its reference: a field that is gone stops here.
+    docs-api:
+      glob: "{api/src/**/*.py,api/scripts/dump_public_api.py,site/docs/*}"
+      run: (cd api && BEATS_ENV_FILE=.env.test uv run python scripts/dump_public_api.py ../site/docs/api.json) && git diff --exit-code site/docs/api.json
     docs-pages:
       run: uv run scripts/gen_docs.py --check
     # The daemon's tests cover the Go client, the cmd/beatsd dispatch
