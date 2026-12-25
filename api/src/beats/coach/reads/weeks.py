@@ -46,6 +46,7 @@ from beats.domain.models import (
     LedgerAdjustment,
     LedgerNoteKind,
     LedgerWeek,
+    Project,
 )
 from beats.domain.services import worked_by_local_day
 
@@ -217,28 +218,17 @@ def _balance_today(contract: Contract | None, ledger: Ledger) -> BalanceToday | 
     )
 
 
-async def _get_ledger(ctx: ToolContext, tool_input: dict) -> Answer:
-    weeks = whole_argument(tool_input, "weeks", least=1, most=WEEKS_AT_MOST) or WEEKS_DEFAULT
-    project = await project_argument(ctx, tool_input)
+async def project_ledger(ctx: ToolContext, project: Project, weeks: int) -> ProjectLedger:
     contract = project.contract
-    try:
-        ledger = await ctx.repos.contracts.ledger(project.id or "", weeks, ctx.tz)
-        company = (
-            company_holidays(
-                contract, ledger.weeks[-1].week_of, ledger.weeks[0].week_of + timedelta(days=6)
-            )
-            if contract is not None and ledger.weeks
-            else set()
+    ledger = await ctx.repos.contracts.ledger(project.id or "", weeks, ctx.tz)
+    company = (
+        company_holidays(
+            contract, ledger.weeks[-1].week_of, ledger.weeks[0].week_of + timedelta(days=6)
         )
-    except UnknownHolidayRegion:
-        # Its message names the country, which is not sent (PRIVACY.md).
-        logger.warning("get_ledger: unknown holiday region for %s", project.id)
-        return Answer(
-            f"{project.name}: its weeks cannot be worked out, because the holidays of its "
-            "contract's region are not known.",
-            None,
-        )
-    data = ProjectLedger(
+        if contract is not None and ledger.weeks
+        else set()
+    )
+    return ProjectLedger(
         **ctx.clock,
         project=ProjectRef(project_id=project.id or "", project_name=project.name),
         weeks=[_worked_week(ctx, contract, week, company) for week in ledger.weeks],
@@ -252,6 +242,21 @@ async def _get_ledger(ctx: ToolContext, tool_input: dict) -> Answer:
             Balance.of(ledger.ended_balance) if ledger.ended_balance is not None else None
         ),
     )
+
+
+async def _get_ledger(ctx: ToolContext, tool_input: dict) -> Answer:
+    weeks = whole_argument(tool_input, "weeks", least=1, most=WEEKS_AT_MOST) or WEEKS_DEFAULT
+    project = await project_argument(ctx, tool_input)
+    try:
+        data = await project_ledger(ctx, project, weeks)
+    except UnknownHolidayRegion:
+        # Its message names the country, which is not sent (PRIVACY.md).
+        logger.warning("get_ledger: unknown holiday region for %s", project.id)
+        return Answer(
+            f"{project.name}: its weeks cannot be worked out, because the holidays of its "
+            "contract's region are not known.",
+            None,
+        )
     lines = [f"{project.name}, week by week from each Monday, newest first:"]
     lines += [_ledger_line(week) for week in data.weeks]
     today = data.balance_today

@@ -33,6 +33,7 @@ from beats.api.routers.account import router as account_router
 from beats.api.routers.addresses import router as addresses_router
 from beats.api.routers.adjustments import router as adjustments_router
 from beats.api.routers.analytics import router as analytics_router
+from beats.api.routers.api_keys import router as api_keys_router
 from beats.api.routers.assistant_changes import router as assistant_changes_router
 from beats.api.routers.assistant_notes import router as assistant_notes_router
 from beats.api.routers.assistant_requests import router as assistant_requests_router
@@ -59,6 +60,7 @@ from beats.api.routers.organisations import router as organisations_router
 from beats.api.routers.oura import router as oura_router
 from beats.api.routers.planning import router as planning_router
 from beats.api.routers.projects import router as projects_router
+from beats.api.routers.public_api import router as public_api_router
 from beats.api.routers.reports import router as reports_router
 from beats.api.routers.second_factor import router as second_factor_router
 from beats.api.routers.sheet_presses import router as sheet_presses_router
@@ -70,7 +72,13 @@ from beats.api.routers.ways_in import router as ways_in_router
 from beats.api.routers.webhooks import router as webhooks_router
 from beats.auth import account_access, device_access
 from beats.auth import oauth as assistant_sign_in
-from beats.auth.mcp_tokens import ASSISTANT_PREFIXES, is_mcp_path
+from beats.auth.mcp_tokens import (
+    API_KEY_PREFIX,
+    ASSISTANT_PREFIXES,
+    PUBLIC_API_PATH,
+    find_key,
+    is_mcp_path,
+)
 from beats.auth.oauth_grants import find_presented
 from beats.auth.session import session_id_of
 from beats.domain.accounts import suspension_detail
@@ -318,32 +326,37 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         )
         account_access.note_seen(user_id, today)
 
-    async def _mcp_token(self, request: Request, call_next: Callable, token: str) -> Response:
+    async def _kept_token(self, request: Request, call_next: Callable, token: str) -> Response:
         """An outside assistant's token (docs/mcp.md), pasted from Settings or
-        given to it when it signed in: found by its hash, refused for a
-        suspended or erased account as the other branches refuse, and let
-        through to `/api/mcp` and nowhere else. Not cached: an assistant calls
-        a few times a question, and a revoked token must stop at once."""
+        given to it when it signed in, or a key for the person's own scripts
+        (docs/public-api.md): found by its hash, refused for a suspended or
+        erased account as the other branches refuse, and let through to
+        `/api/mcp`, or a key to the public API, and nowhere else. Not cached:
+        an assistant calls a few times a question, and a revoked token must
+        stop at once."""
         db = Database.get_db()
         repo = MongoMcpTokenRepository(db.mcp_tokens)
-        stored = await find_presented(db, token)
+        is_key = token.startswith(API_KEY_PREFIX)
+        stored = await (find_key(db, token) if is_key else find_presented(db, token))
+        unknown = error_envelope(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid or revoked {'API key' if is_key else 'assistant token'}",
+            code="INVALID_TOKEN",
+        )
         if stored is None or stored.id is None:
-            return error_envelope(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or revoked assistant token",
-                code="INVALID_TOKEN",
-            )
+            return unknown
         # Its lifetime over, or unused too long (`McpToken.ends_at`). Checked
         # here as well as by the TTL index, which runs once a minute and knows
         # nothing of idleness; deleted, so the Settings list agrees.
         now = datetime.now(UTC)
         if stored.has_lapsed(now):
             await repo.delete(stored.id, stored.user_id)
+            what = "API key" if is_key else "assistant token"
             return error_envelope(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="This assistant's access has ended. Connect it again."
                 if stored.client_id
-                else "This assistant token has expired. Make a new one in Settings.",
+                else f"This {what} has expired. Make a new one in Settings.",
                 code="INVALID_TOKEN",
             )
         access = await account_access.resolve(db, stored.user_id)
@@ -352,18 +365,20 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
             # A sign-out everywhere ended it; deleted, so nothing lists it.
             await repo.delete(stored.id, stored.user_id)
         if ended or not access.exists:
-            return error_envelope(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or revoked assistant token",
-                code="INVALID_TOKEN",
-            )
+            return unknown
         if access.suspended:
             return error_envelope(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=suspension_detail(access.suspended_kind, access.suspended_at),
                 code="ACCOUNT_SUSPENDED",
             )
-        if not is_mcp_path(request.url.path):
+        if is_key and not request.url.path.startswith(PUBLIC_API_PATH):
+            return error_envelope(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"An API key reaches the addresses under {PUBLIC_API_PATH} only",
+                code="API_KEY_PATH_FORBIDDEN",
+            )
+        if not is_key and not is_mcp_path(request.url.path):
             return error_envelope(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="An assistant token reaches the MCP server only",
@@ -373,6 +388,9 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         await self._stamp_last_seen(stored.user_id, access)
         await platform_controls.resolve(db)
         request.state.user_id = stored.user_id
+        if is_key:
+            request.state.api_key = stored
+            return await call_next(request)
         request.state.mcp_token_id = stored.id
         request.state.mcp_token_name = stored.name
         request.state.mcp_client_domain = stored.client_domain
@@ -405,8 +423,8 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
             token = auth_header[7:]
-            if token.startswith(ASSISTANT_PREFIXES):
-                return await self._mcp_token(request, call_next, token)
+            if token.startswith((*ASSISTANT_PREFIXES, API_KEY_PREFIX)):
+                return await self._kept_token(request, call_next, token)
             # The MCP server takes its own tokens and nothing else: a session
             # would work, but then what an assistant reads would not be on the
             # token page the person revokes it from.
@@ -415,6 +433,13 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="The MCP server takes an assistant's token, not a session or a device's",
                     code="MCP_TOKEN_REQUIRED",
+                )
+            # So with the public API: what reads there is on the list of keys.
+            if request.url.path.startswith(PUBLIC_API_PATH):
+                return error_envelope(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="The API takes a key, which you make in Settings",
+                    code="API_KEY_REQUIRED",
                 )
             session_manager = get_session_manager()
 
@@ -603,6 +628,7 @@ app.include_router(ways_in_router)
 app.include_router(second_factor_router)
 app.include_router(addresses_router)
 app.include_router(mcp_tokens_router)
+app.include_router(api_keys_router)
 app.include_router(oauth_router)
 app.include_router(assistant_changes_router)
 app.include_router(assistant_notes_router)
@@ -634,6 +660,7 @@ app.include_router(biometrics_router)
 app.include_router(fitbit_router)
 app.include_router(oura_router)
 app.include_router(mcp_router)
+app.include_router(public_api_router)
 
 # Idempotency runs INSIDE authentication (it needs request.state.user_id), so
 # it is added to the stack first — add_middleware wraps from inside out.

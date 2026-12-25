@@ -108,6 +108,7 @@ AccountNews = Literal[
     "way_in_kept",
     "way_in_kept_spent",
     "assistant_connected",
+    "api_key_made",
     "device_paired",
     "second_factor_on",
     "second_factor_off",
@@ -191,6 +192,14 @@ _NEWS: dict[AccountNews, tuple[str, str, str]] = {
         f"""If it wasn't you, somebody else is signed in to your account. Open {APP_NAME},
 revoke the assistant in Settings, look at the ways into your account and remove what
 isn't yours, then sign out everywhere.""",
+    ),
+    "api_key_made": (
+        "An API key was made",
+        f"A key was made for your {APP_NAME} account. A script that has it can read what the key\n"
+        "was given.",
+        f"""If it wasn't you, somebody else is signed in to your account. Open {APP_NAME},
+revoke the key in Settings, look at the ways into your account and remove what isn't
+yours, then sign out everywhere.""",
     ),
     "device_paired": (
         "A device was paired",

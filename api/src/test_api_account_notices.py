@@ -110,6 +110,12 @@ class TestWhatIsAdded:
         assert made.status_code == 201, made.text
         assert _told(outbox) == _both("assistant_connected")
 
+    def test_an_api_key(self, client, ana, outbox):
+        body = {"name": CHOSEN, "tz": "UTC"}
+        made = client.post("/api/account/api-keys", json=body, headers=signed_in(ana))
+        assert made.status_code == 201, made.text
+        assert _told(outbox) == _both("api_key_made")
+
     def test_an_assistant_that_signs_in_once_it_is_in(self, client, ana, outbox):
         with describing(client, _document(client_name=CHOSEN)):
             allowed = _approve(client, signed_in(ana))

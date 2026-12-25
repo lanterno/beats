@@ -1,4 +1,5 @@
-"""The tokens outside assistants present to the MCP server (docs/mcp.md).
+"""The tokens outside assistants present to the MCP server (docs/mcp.md), and
+the keys a person's own scripts present to the public API (docs/public-api.md).
 
 Opaque, not a JWT: a token is a prefix, 256 random bits and a checksum, and
 only its SHA-256 is stored. A fast hash is enough for a value with that much
@@ -23,7 +24,7 @@ from datetime import UTC, datetime
 from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.auth import account_access
-from beats.domain.models import McpToken
+from beats.domain.models import McpToken, McpTokenKind
 from beats.infrastructure.repositories import MongoMcpTokenRepository
 
 MCP_TOKEN_PREFIX = "lpm_"
@@ -33,6 +34,10 @@ CODE_PREFIX = "lpc_"
 ASSISTANT_PREFIXES = (MCP_TOKEN_PREFIX, ACCESS_PREFIX, REFRESH_PREFIX, CODE_PREFIX)
 """A token from Settings, and the three kinds an assistant that signed in gets."""
 
+API_KEY_PREFIX = "lpk_"
+"""A key for the person's own scripts. Never among `ASSISTANT_PREFIXES`: the
+two open different doors, and neither opens the other's."""
+
 MCP_PATH = "/api/mcp"
 """The one path an MCP token reaches, and the one path that takes nothing else."""
 
@@ -40,11 +45,19 @@ MAX_MCP_TOKENS = 10
 """One for each assistant a person uses, with room to spare: past this, a
 script minting tokens is more likely than a person."""
 
+PUBLIC_API_PATH = "/api/v1/"
+"""What a key reaches, and what takes nothing else. One router has every route
+under it (`api/routers/public_api.py`), all of which only read."""
+
+MAX_API_KEYS = 10
+"""Counted apart from the assistants, for the same reason."""
+
 _RANDOM_LENGTH = 43  # secrets.token_urlsafe(32): 32 bytes, base64url, unpadded
 _CHECKSUM_LENGTH = 6
 _BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 _WELL_FORMED = re.compile(
-    rf"(?:{'|'.join(ASSISTANT_PREFIXES)})([A-Za-z0-9_-]{{{_RANDOM_LENGTH}}})([0-9A-Za-z]{{{_CHECKSUM_LENGTH}}})"
+    rf"(?:{'|'.join((*ASSISTANT_PREFIXES, API_KEY_PREFIX))})"
+    rf"([A-Za-z0-9_-]{{{_RANDOM_LENGTH}}})([0-9A-Za-z]{{{_CHECKSUM_LENGTH}}})"
 )
 
 
@@ -75,7 +88,7 @@ def is_well_formed(token: str) -> bool:
 
     A secret scanner finds candidates with
 
-        lp[macr]_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])
+        lp[ackmr]_[A-Za-z0-9_-]{43}[0-9A-Za-z]{6}(?![A-Za-z0-9_-])
 
     and keeps the ones this accepts, without asking the API: a lookalike or a
     token with one character changed fails the checksum. Tokens made before
@@ -106,8 +119,16 @@ def _token(prefix: str, random_part: str) -> tuple[str, str]:
     return token, hash_token(token)
 
 
-async def live_tokens(db: AsyncDatabase, user_id: str) -> list[McpToken]:
-    """The account's tokens that still work, oldest first. Those that have
+async def find_key(db: AsyncDatabase, token: str) -> McpToken | None:
+    """The row behind an API key a script presents."""
+    stored = await MongoMcpTokenRepository(db.mcp_tokens).get_by_hash(hash_token(token))
+    return stored if stored is not None and stored.kind == "key" else None
+
+
+async def live_tokens(
+    db: AsyncDatabase, user_id: str, kind: McpTokenKind = "assistant"
+) -> list[McpToken]:
+    """The account's tokens of one kind that still work, oldest first. Those that have
     lapsed, or that a sign-out everywhere ended, are deleted on the way: the
     TTL index removes a token whose lifetime is over, but nothing else removes
     these, and a token Settings does not show must not count against the
@@ -120,6 +141,6 @@ async def live_tokens(db: AsyncDatabase, user_id: str) -> list[McpToken]:
     for token in await tokens.list_by_user(user_id):
         if token.has_lapsed(now) or token.revoked_by(cut):
             await tokens.delete(token.id or "", user_id)
-        else:
+        elif token.kind == kind:
             live.append(token)
     return live

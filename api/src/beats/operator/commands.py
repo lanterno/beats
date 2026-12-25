@@ -233,7 +233,7 @@ class UnsuspendAccount(_AccountCommand):
 
 async def _live_assistant_tokens(ctx: CommandContext, user_id: str) -> int:
     """The account's assistants that still get in, by a token made in Settings
-    or by having signed in: one past its idle deadline, or ended by a sign-out
+    or by having signed in, and its API keys: one past its idle deadline, or ended by a sign-out
     everywhere, is stored until something meets it, and is no way in."""
     now = datetime.now(UTC)
     user = await ctx.accounts.find(user_id)
@@ -244,7 +244,7 @@ async def _live_assistant_tokens(ctx: CommandContext, user_id: str) -> int:
 
 class SignOutEverywhere(_AccountCommand):
     """The answer to a taken-over account: every session ends and every
-    assistant is cut off, whether it has a token from Settings or signed in,
+    assistant and API key is cut off, whether made in Settings or signed in,
     with no choice to keep them, since one connected by whoever took the
     account would be among them. A cut on the account, never a write to
     `mcp_tokens` or `oauth_tokens`, which the operator's database role does not

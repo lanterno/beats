@@ -234,7 +234,8 @@ def assemble_timesheet(
 
 
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-_TIMESHEET_COLUMNS = [
+# Promised to scripts too (docs/public-api.md): a new one goes last.
+TIMESHEET_COLUMNS = [
     "date",
     "weekday",
     "expected",
@@ -264,7 +265,7 @@ def timesheet_csv(sheet: Timesheet, *, absence_word: str | None = None) -> str:
     reader whom the type is not for (docs/mcp.md)."""
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(_TIMESHEET_COLUMNS)
+    writer.writerow(TIMESHEET_COLUMNS)
     writer.writerow(["brought forward", *[""] * 9, _hours(sheet.brought_forward)])
     for day in sheet.days:
         writer.writerow(

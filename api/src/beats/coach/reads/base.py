@@ -171,7 +171,8 @@ class Tool:
 
 class ToolContext:
     """Shared state for a single tool execution round. The projects carry
-    their names as a tool prints them (`one_line`)."""
+    their names as a tool prints them (`one_line`), or with `as_written` as
+    they are, for the public API, whose answers no model reads."""
 
     def __init__(
         self,
@@ -181,14 +182,20 @@ class ToolContext:
         now: datetime,
         writer: AssistantWriter | None = None,
         billing: BillingSource | None = None,
+        *,
+        as_written: bool = False,
     ) -> None:
         self.repos = repos
-        self.projects = [printable(p) for p in projects]
+        self._as_written = as_written
+        self.projects = self._named(projects)
         self.tz = tz
         self.now = now.astimezone(UTC)
         self._every_project: list[Project] | None = None
         self._writer = writer
         self._billing = billing
+
+    def _named(self, projects: list[Project]) -> list[Project]:
+        return projects if self._as_written else [printable(p) for p in projects]
 
     @property
     def writer(self) -> AssistantWriter:
@@ -230,9 +237,9 @@ class ToolContext:
         if self._every_project is None:
             known = {p.id for p in self.projects}
             archived = await self.repos.project.list(archived=True)
-            self._every_project = self.projects + [
-                printable(p) for p in archived if p.id not in known
-            ]
+            self._every_project = self.projects + self._named(
+                [p for p in archived if p.id not in known]
+            )
         return self._every_project
 
 

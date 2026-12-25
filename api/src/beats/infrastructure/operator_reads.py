@@ -640,8 +640,8 @@ class MongoOperatorReads:
             )
         ]
 
-        # A token made in Settings and an assistant that signed in are one row
-        # each, not told apart here. Only those that still work: one past its
+        # A token made in Settings, an assistant that signed in and an API key are
+        # one row each, not told apart here. Only those that still work: one past its
         # idle deadline, or ended by a sign-out everywhere, stays stored until
         # its owner's list or an assistant next meets it, and an operator
         # reading a takeover must not count it as a way in.

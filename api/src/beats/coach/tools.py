@@ -130,6 +130,7 @@ async def tool_context(
     now: datetime | None = None,
     writer: AssistantWriter | None = None,
     billing: BillingSource | None = None,
+    as_written: bool = False,
 ) -> ToolContext:
     """What one read of the person's data runs in, a tool's or a resource's
     (coach/resources.py): their repositories, projects and clock.
@@ -143,7 +144,9 @@ async def tool_context(
         repos = await build_repos(user_id)
     if projects is None:
         projects = await repos.project.list()
-    return ToolContext(repos, projects, tz, now or datetime.now(UTC), writer, billing)
+    return ToolContext(
+        repos, projects, tz, now or datetime.now(UTC), writer, billing, as_written=as_written
+    )
 
 
 async def answer_tool(

@@ -1,6 +1,7 @@
 """Outside assistants: the tokens they present to the MCP server, how one signs
 in for them, what a token may do, what its assistant changed or asked to, and
-the notes it left (docs/mcp.md).
+the notes it left (docs/mcp.md). A person's own API key is one of the tokens
+(docs/public-api.md).
 
 Split out of `models.py` at the size ceiling (CLAUDE.md § Conventions) and
 re-exported from it, so every import site still names `beats.domain.models`.
@@ -52,6 +53,10 @@ MCP_TOKEN_IDLE_DAYS = 90
 deleted: nobody would miss it, and a forgotten token is the one that leaks."""
 
 
+McpTokenKind = Literal["assistant", "key"]
+"""Whose a token is: an outside assistant's, or the person's own scripts'."""
+
+
 class McpToken(BaseModel):
     """A token an outside assistant presents to the MCP server (docs/mcp.md).
 
@@ -82,11 +87,17 @@ class McpToken(BaseModel):
     itself at, None for a token pasted from Settings; `tz` is the person's, for
     an address with no `?tz=`. Its `token_hash` is no token's hash: what it
     presents are `OAuthToken`s, each of which names this row.
+
+    A key for the person's own scripts (docs/public-api.md) is a row here as
+    well, of the other `kind`, for the same reason. It reaches `/api/v1` and
+    never `/api/mcp`, only reads, and has the `tz` it was made in. Whoever
+    lists or counts assistants has to leave it out.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
     id: str | None = None
+    kind: McpTokenKind = "assistant"
     user_id: str
     name: str
     token_hash: str

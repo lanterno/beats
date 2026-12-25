@@ -408,7 +408,7 @@ async def _get_today(ctx: ToolContext, _tool_input: dict) -> Answer:
     today = ctx.today
     beats = await _started_on(ctx, today)
     names = await names_of(ctx, beats)
-    timer = await running_timer(ctx)
+    timer = await _running_timer(ctx)
 
     minutes: dict[str, float] = {}
     if timer is not None and timer.counted_today:
@@ -439,7 +439,7 @@ async def _started_on(ctx: ToolContext, day: date) -> list[Beat]:
     return sorted((b for b in beats if local_date(b.start, ctx.tz) == day), key=lambda b: b.start)
 
 
-async def running_timer(ctx: ToolContext) -> RunningTimer | None:
+async def _running_timer(ctx: ToolContext) -> RunningTimer | None:
     active = await ctx.repos.timer.get_active()
     name = next((p.name for p in ctx.projects if active and p.id == active.project_id), None)
     if active is None or name is None:

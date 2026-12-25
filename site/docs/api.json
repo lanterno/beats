@@ -1,0 +1,2605 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LifePete API",
+    "description": "Reads a person's own hours with a key they made. New fields, and new words in a field that says one of a few, can appear at any time: ignore what you don't know.",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "https://api.lifepete.com"
+    }
+  ],
+  "paths": {
+    "/api/v1/projects": {
+      "get": {
+        "summary": "List Projects",
+        "description": "Your projects, each with its goal. Other addresses take the id from here.",
+        "operationId": "list_projects",
+        "parameters": [
+          {
+            "name": "include_archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Archived projects too. Default false.",
+              "default": false,
+              "title": "Include Archived"
+            },
+            "description": "Archived projects too. Default false."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Projects"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sessions": {
+      "get": {
+        "summary": "List Sessions",
+        "description": "The finished sessions that started in a range of days, oldest first, 100 at a time.",
+        "operationId": "list_sessions",
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The first day. Default seven days before end_date.",
+              "title": "Start Date"
+            },
+            "description": "The first day. Default seven days before end_date."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last day. Default today.",
+              "title": "End Date"
+            },
+            "description": "The last day. Default today."
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this project.",
+              "title": "Project Id"
+            },
+            "description": "Only this project."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The next_cursor of the answer before.",
+              "title": "Cursor"
+            },
+            "description": "The next_cursor of the answer before."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/timer": {
+      "get": {
+        "summary": "Get Timer",
+        "description": "The timer that runs, if one does.",
+        "operationId": "get_timer",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimerStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/week": {
+      "get": {
+        "summary": "Get Week",
+        "description": "This week so far: each project's hours against its goal, and the overtime balance of a day job.",
+        "operationId": "get_week",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Week"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/weeks": {
+      "get": {
+        "summary": "List Project Weeks",
+        "description": "One project week by week: the hours against the goal and, on a day job, how each week moved the overtime balance, with the balance today and what it is made of.",
+        "operationId": "list_project_weeks",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project's id.",
+              "title": "Project Id"
+            },
+            "description": "The project's id."
+          },
+          {
+            "name": "weeks",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 26,
+              "minimum": 1,
+              "description": "How many, this one included. Default 8.",
+              "default": 8,
+              "title": "Weeks"
+            },
+            "description": "How many, this one included. Default 8."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weeks"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plan": {
+      "get": {
+        "summary": "Get Plan",
+        "description": "The hours you planned for each project in one week, against the hours worked in it.",
+        "operationId": "get_plan",
+        "parameters": [
+          {
+            "name": "week",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the week. Default this week.",
+              "title": "Week"
+            },
+            "description": "Any day of the week. Default this week."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/vacation": {
+      "get": {
+        "summary": "Get Project Vacation",
+        "description": "A day job's vacation in one year, in days: given, carried over, taken, planned and left.",
+        "operationId": "get_project_vacation",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project's id.",
+              "title": "Project Id"
+            },
+            "description": "The project's id."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 1970
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The calendar year. Default this year.",
+              "title": "Year"
+            },
+            "description": "The calendar year. Default this year."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vacation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/days-off": {
+      "get": {
+        "summary": "List Project Days Off",
+        "description": "A day job's holidays and booked days off in one year.",
+        "operationId": "list_project_days_off",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project's id.",
+              "title": "Project Id"
+            },
+            "description": "The project's id."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 1970
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The calendar year. Default this year.",
+              "title": "Year"
+            },
+            "description": "The calendar year. Default this year."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaysOff"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/timesheet.csv": {
+      "get": {
+        "summary": "Get Project Timesheet",
+        "description": "One month of a day job as CSV, a row for each finished day under the contract: hours expected and worked, holidays, days off, adjustments and the balance. A row called `brought forward` comes first and one called `total` last.",
+        "operationId": "get_project_timesheet",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project's id.",
+              "title": "Project Id"
+            },
+            "description": "The project's id."
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "examples": [
+                "2026-09"
+              ],
+              "title": "Month"
+            },
+            "description": "The month wanted, as YYYY-MM."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The month as CSV.",
+            "content": {
+              "text/csv": {
+                "x-columns": [
+                  "date",
+                  "weekday",
+                  "expected",
+                  "worked",
+                  "difference",
+                  "holiday",
+                  "absence",
+                  "half_day",
+                  "adjustment",
+                  "adjusted",
+                  "balance"
+                ]
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing": {
+      "get": {
+        "summary": "Get Billing",
+        "description": "What each client owes for one month of freelance work, line by line. It doesn't know what you invoiced or were paid.",
+        "operationId": "get_billing",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                  "examples": [
+                    "2026-09"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The month, as YYYY-MM. Default this month.",
+              "title": "Month"
+            },
+            "description": "The month, as YYYY-MM. Default this month."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BilledMonth"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/budgets": {
+      "get": {
+        "summary": "List Billing Budgets",
+        "description": "How much is left of every billing budget as of today. A key for some projects reads a client's budget only if it was given every project billed to that client.",
+        "operationId": "list_billing_budgets",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingBudgets"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProjectRef": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "type": "string",
+            "title": "Project Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_name"
+        ],
+        "title": "ProjectRef"
+      },
+      "Adjustment": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "delta adds hours, reset sets the balance to hours, cap takes it down to hours if it is above.",
+            "x-known-values": [
+              "delta",
+              "reset",
+              "cap"
+            ]
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "moved_balance_by_hours": {
+            "type": "number",
+            "title": "Moved Balance By Hours"
+          },
+          "entered_by_organisation": {
+            "type": "boolean",
+            "title": "Entered By Organisation",
+            "description": "Whether somebody in your organisation entered it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "kind",
+          "hours",
+          "moved_balance_by_hours",
+          "entered_by_organisation"
+        ],
+        "title": "Adjustment",
+        "description": "A change made to an overtime balance by hand, such as a payout."
+      },
+      "Balance": {
+        "properties": {
+          "hours": {
+            "type": "number",
+            "title": "Hours",
+            "description": "Above zero is time over, below zero is time owed."
+          },
+          "counted_since": {
+            "type": "string",
+            "format": "date",
+            "title": "Counted Since"
+          },
+          "opening_hours": {
+            "type": "number",
+            "title": "Opening Hours"
+          },
+          "worked_hours": {
+            "type": "number",
+            "title": "Worked Hours",
+            "description": "Those the contract counts."
+          },
+          "expected_hours": {
+            "type": "number",
+            "title": "Expected Hours",
+            "description": "Through yesterday: a day counts once it is over."
+          },
+          "adjusted_hours": {
+            "type": "number",
+            "title": "Adjusted Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours",
+          "counted_since",
+          "opening_hours",
+          "worked_hours",
+          "expected_hours",
+          "adjusted_hours"
+        ],
+        "title": "Balance",
+        "description": "An overtime balance and what it is made of: opening + worked - expected + adjusted."
+      },
+      "BilledClient": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "title": "Client Id"
+          },
+          "client_name": {
+            "type": "string",
+            "title": "Client Name"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "minor_units": {
+            "type": "integer",
+            "title": "Minor Units",
+            "description": "The digits after the decimal point. With 2, an amount of 8500 is 85.00."
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running",
+            "description": "Whether a billable timer runs. It is in no figure until it stops."
+          },
+          "billable_hours": {
+            "type": "number",
+            "title": "Billable Hours"
+          },
+          "non_billable_hours": {
+            "type": "number",
+            "title": "Non Billable Hours"
+          },
+          "unpriced_hours": {
+            "type": "number",
+            "title": "Unpriced Hours",
+            "description": "The part of billable_hours with no rate, so in no amount."
+          },
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor",
+            "description": "In the currency's smallest unit, such as cents."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BilledLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "client_name",
+          "archived",
+          "currency",
+          "minor_units",
+          "running",
+          "billable_hours",
+          "non_billable_hours",
+          "unpriced_hours",
+          "amount_minor",
+          "lines"
+        ],
+        "title": "BilledClient",
+        "description": "What one client owes for the month, in its one currency."
+      },
+      "BilledCurrency": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "minor_units": {
+            "type": "integer",
+            "title": "Minor Units",
+            "description": "The digits after the decimal point. With 2, an amount of 8500 is 85.00."
+          },
+          "billable_hours": {
+            "type": "number",
+            "title": "Billable Hours"
+          },
+          "unpriced_hours": {
+            "type": "number",
+            "title": "Unpriced Hours"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor",
+            "description": "In the currency's smallest unit, such as cents."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "minor_units",
+          "billable_hours",
+          "unpriced_hours",
+          "amount_minor"
+        ],
+        "title": "BilledCurrency",
+        "description": "Every client in one currency, added up."
+      },
+      "BilledLine": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "rate_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Minor",
+            "description": "For an hour. In the currency's smallest unit, such as cents. Null without a rate."
+          },
+          "rate_set_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-known-values": [
+                  "project",
+                  "client"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Set On",
+            "description": "Whether it is the project's own rate or the client's."
+          },
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First",
+            "description": "The first day of the month that this rate held, worked or not."
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last",
+            "description": "The last one, or today while the month runs."
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          },
+          "amount_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Minor",
+            "description": "In the currency's smallest unit, such as cents. Null without a rate."
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_name",
+          "rate_minor",
+          "rate_set_on",
+          "first",
+          "last",
+          "hours",
+          "amount_minor"
+        ],
+        "title": "BilledLine",
+        "description": "A run of days of one project at one rate."
+      },
+      "BilledMonth": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "YYYY-MM."
+          },
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last",
+            "description": "The last day counted: today while the month runs."
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/BilledCurrency"
+            },
+            "type": "array",
+            "title": "Totals",
+            "description": "Never add two currencies."
+          },
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/BilledClient"
+            },
+            "type": "array",
+            "title": "Clients",
+            "description": "Every client that isn't archived, and an archived one with hours."
+          },
+          "unbilled": {
+            "items": {
+              "$ref": "#/components/schemas/UnbilledProject"
+            },
+            "type": "array",
+            "title": "Unbilled",
+            "description": "Freelance hours billed to nobody, in no other figure here."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "month",
+          "first",
+          "last",
+          "totals",
+          "clients",
+          "unbilled"
+        ],
+        "title": "BilledMonth"
+      },
+      "BillingBudget": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "x-known-values": [
+              "client",
+              "project"
+            ]
+          },
+          "client_id": {
+            "type": "string",
+            "title": "Client Id"
+          },
+          "client_name": {
+            "type": "string",
+            "title": "Client Name"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id",
+            "description": "Null on a client's budget."
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name",
+            "description": "Null on a client's budget."
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "False when the client or the project is archived."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "minor_units": {
+            "type": "integer",
+            "title": "Minor Units",
+            "description": "The digits after the decimal point. With 2, an amount of 8500 is 85.00."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "What the limit is in.",
+            "x-known-values": [
+              "hours",
+              "money"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "title": "Period",
+            "x-known-values": [
+              "monthly",
+              "total"
+            ]
+          },
+          "limit_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Hours"
+          },
+          "limit_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Minor"
+          },
+          "warn_at_percent": {
+            "type": "integer",
+            "title": "Warn At Percent"
+          },
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First",
+            "description": "The first day counted, still to come on a total that hasn't begun."
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last",
+            "description": "Null on a total, which has no end."
+          },
+          "billable_hours": {
+            "type": "number",
+            "title": "Billable Hours",
+            "description": "Spent so far, whatever the unit."
+          },
+          "unpriced_hours": {
+            "type": "number",
+            "title": "Unpriced Hours",
+            "description": "The part of billable_hours with no rate, so in no amount."
+          },
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor",
+            "description": "Spent so far, whatever the unit. In the currency's smallest unit, such as cents."
+          },
+          "remaining_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Hours",
+            "description": "Of a limit in hours, below zero when it is passed."
+          },
+          "remaining_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minor",
+            "description": "Of a limit in money, below zero when it is passed."
+          },
+          "percent_used": {
+            "type": "integer",
+            "title": "Percent Used",
+            "description": "Rounded down, so 100 only once the limit is reached. Above 100 when it is passed."
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "near from the warning on, used_up from the limit on.",
+            "x-known-values": [
+              "under",
+              "near",
+              "used_up"
+            ]
+          },
+          "runs_out_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs Out On",
+            "description": "About when, at the pace of the last four weeks. Null when that can't be said, or when it lasts."
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "client_id",
+          "client_name",
+          "project_id",
+          "project_name",
+          "active",
+          "currency",
+          "minor_units",
+          "unit",
+          "period",
+          "limit_hours",
+          "limit_minor",
+          "warn_at_percent",
+          "first",
+          "last",
+          "billable_hours",
+          "unpriced_hours",
+          "amount_minor",
+          "remaining_hours",
+          "remaining_minor",
+          "percent_used",
+          "state",
+          "runs_out_on"
+        ],
+        "title": "BillingBudget",
+        "description": "One billing budget as of today, for all of a client's projects or for one project."
+      },
+      "BillingBudgets": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "budgets": {
+            "items": {
+              "$ref": "#/components/schemas/BillingBudget"
+            },
+            "type": "array",
+            "title": "Budgets",
+            "description": "A running timer is in no figure until it stops."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "budgets"
+        ],
+        "title": "BillingBudgets"
+      },
+      "DayOff": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "A day you booked is a day off whatever it was for: the API doesn't say whether you were on vacation or ill.",
+            "x-known-values": [
+              "public_holiday",
+              "company_holiday",
+              "day_off",
+              "half_day_off"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Of a holiday."
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "kind",
+          "name"
+        ],
+        "title": "DayOff",
+        "description": "A day on which the contract expects less, or nothing."
+      },
+      "DaysOff": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "days_off": {
+            "items": {
+              "$ref": "#/components/schemas/DayOff"
+            },
+            "type": "array",
+            "title": "Days Off",
+            "description": "By date, one for a day, those on a weekend included."
+          },
+          "public_holidays_not_given": {
+            "items": {
+              "$ref": "#/components/schemas/Holiday"
+            },
+            "type": "array",
+            "title": "Public Holidays Not Given",
+            "description": "Public holidays of the region that this employer doesn't give, so they are no days off."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "project",
+          "year",
+          "days_off",
+          "public_holidays_not_given"
+        ],
+        "title": "DaysOff"
+      },
+      "Holiday": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "name"
+        ],
+        "title": "Holiday",
+        "description": "A public holiday."
+      },
+      "PastWeek": {
+        "properties": {
+          "week_of": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Of",
+            "description": "The week's Monday."
+          },
+          "in_progress": {
+            "type": "boolean",
+            "title": "In Progress",
+            "description": "Whether it is this week, whose hours are so far."
+          },
+          "worked_hours": {
+            "type": "number",
+            "title": "Worked Hours"
+          },
+          "goal_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Hours"
+          },
+          "goal_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-known-values": [
+                  "target",
+                  "cap"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Type",
+            "description": "A target is hours to reach in the week, a cap is hours not to go over."
+          },
+          "goal_set_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-known-values": [
+                  "contract",
+                  "person"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Set By",
+            "description": "Whether a work contract sets the goal, or you did."
+          },
+          "balance_at_close_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance At Close Hours",
+            "description": "The overtime balance at the end of Sunday. Null without a contract that sets hours, and in the week in progress."
+          },
+          "balance_moved_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Moved Hours",
+            "description": "What the week's work did to the balance, adjustments apart. Not always worked_hours less goal_hours, where the contract counts only some of the week's days."
+          },
+          "adjustments": {
+            "items": {
+              "$ref": "#/components/schemas/Adjustment"
+            },
+            "type": "array",
+            "title": "Adjustments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_of",
+          "in_progress",
+          "worked_hours",
+          "goal_hours",
+          "goal_type",
+          "goal_set_by",
+          "balance_at_close_hours",
+          "balance_moved_hours",
+          "adjustments"
+        ],
+        "title": "PastWeek",
+        "description": "One week of a project, Monday to Sunday."
+      },
+      "Plan": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "week_of": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Of",
+            "description": "The week's Monday."
+          },
+          "planned": {
+            "type": "boolean",
+            "title": "Planned",
+            "description": "Whether any project was planned that week."
+          },
+          "planned_hours_in_all": {
+            "type": "number",
+            "title": "Planned Hours In All"
+          },
+          "worked_hours_in_all": {
+            "type": "number",
+            "title": "Worked Hours In All",
+            "description": "On every project, planned or not."
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedProject"
+            },
+            "type": "array",
+            "title": "Projects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "week_of",
+          "planned",
+          "planned_hours_in_all",
+          "worked_hours_in_all",
+          "projects"
+        ],
+        "title": "Plan"
+      },
+      "PlannedProject": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name",
+            "description": "Null on a project you can no longer open."
+          },
+          "planned_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Hours",
+            "description": "Null when none were planned."
+          },
+          "worked_hours": {
+            "type": "number",
+            "title": "Worked Hours",
+            "description": "So far, a running timer included."
+          },
+          "left_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Hours",
+            "description": "Of what was planned, 0 once it is reached."
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_name",
+          "planned_hours",
+          "worked_hours",
+          "left_hours"
+        ],
+        "title": "PlannedProject",
+        "description": "One project's hours in the week, planned and worked."
+      },
+      "Project": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "It stays when the project is renamed or archived. A project of an organisation gets another if the organisation merges it into one, or closes."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "x-known-values": [
+              "day_job",
+              "freelance",
+              "side_project"
+            ]
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "weekly_goal_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Goal Hours",
+            "description": "The goal in force today, null without one. A contract's is its weekly hours, before holidays and days off, and null once it has ended. What is asked of this week is goal_hours of the week."
+          },
+          "goal_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-known-values": [
+                  "target",
+                  "cap"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Type",
+            "description": "A target is hours to reach in the week, a cap is hours not to go over."
+          },
+          "goal_set_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-known-values": [
+                  "contract",
+                  "person"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Set By",
+            "description": "Whether a work contract sets the goal, or you did."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "archived",
+          "weekly_goal_hours",
+          "goal_type",
+          "goal_set_by"
+        ],
+        "title": "Project",
+        "description": "One project."
+      },
+      "ProjectWeek": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "worked_hours": {
+            "type": "number",
+            "title": "Worked Hours",
+            "description": "A running timer included."
+          },
+          "goal_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Hours",
+            "description": "Null without a goal. A contract's is after holidays and days off, so 0 in a week with nothing else, and once the contract has ended."
+          },
+          "goal_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-known-values": [
+                  "target",
+                  "cap"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Type",
+            "description": "A target is hours to reach in the week, a cap is hours not to go over."
+          },
+          "goal_set_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-known-values": [
+                  "contract",
+                  "person"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Set By",
+            "description": "Whether a work contract sets the goal, or you did."
+          },
+          "left_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Hours",
+            "description": "Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, so not always goal_hours less worked_hours."
+          },
+          "goal_met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Met",
+            "description": "Null where left_hours is."
+          },
+          "balance_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Hours",
+            "description": "A day job's overtime balance as of today, also once its contract has ended. Above zero is time over, below zero is time owed. Null without one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_name",
+          "worked_hours",
+          "goal_hours",
+          "goal_type",
+          "goal_set_by",
+          "left_hours",
+          "goal_met",
+          "balance_hours"
+        ],
+        "title": "ProjectWeek",
+        "description": "One project's week so far."
+      },
+      "Projects": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array",
+            "title": "Projects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "projects"
+        ],
+        "title": "Projects"
+      },
+      "Session": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name",
+            "description": "Null on a project you can no longer open."
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "title": "Duration Seconds"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Your note, as you wrote it."
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "entered_by_organisation": {
+            "type": "boolean",
+            "title": "Entered By Organisation",
+            "description": "Whether somebody in your organisation entered it for you."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "project_name",
+          "start",
+          "end",
+          "duration_seconds",
+          "note",
+          "tags",
+          "entered_by_organisation"
+        ],
+        "title": "Session",
+        "description": "One finished session."
+      },
+      "Sessions": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            },
+            "type": "array",
+            "title": "Sessions",
+            "description": "At most 100, oldest first."
+          },
+          "sessions_in_all": {
+            "type": "integer",
+            "title": "Sessions In All",
+            "description": "In the whole range, not only those listed here."
+          },
+          "hours_in_all": {
+            "type": "number",
+            "title": "Hours In All",
+            "description": "In the whole range, not only those listed here."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send it as cursor, with the same other parameters, for the next ones. Null when these are the last."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "start_date",
+          "end_date",
+          "sessions",
+          "sessions_in_all",
+          "hours_in_all",
+          "next_cursor"
+        ],
+        "title": "Sessions"
+      },
+      "Timer": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "started": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started"
+          },
+          "seconds_so_far": {
+            "type": "integer",
+            "title": "Seconds So Far"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_name",
+          "session_id",
+          "started",
+          "seconds_so_far"
+        ],
+        "title": "Timer",
+        "description": "The session that is still open."
+      },
+      "TimerStatus": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Now"
+          },
+          "timer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no timer runs on a project the key reads."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "now",
+          "timer"
+        ],
+        "title": "TimerStatus"
+      },
+      "UnbilledProject": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_name",
+          "hours"
+        ],
+        "title": "UnbilledProject",
+        "description": "A freelance project with hours in the month and no client."
+      },
+      "Vacation": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "days_per_year": {
+            "type": "number",
+            "title": "Days Per Year"
+          },
+          "given_this_year_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given This Year Days",
+            "description": "days_per_year, less where the contract ends during the year. Null in the year counting started, which has opening_days instead."
+          },
+          "counted_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted From",
+            "description": "The day counting started, if that is in this year."
+          },
+          "opening_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Days",
+            "description": "What was left for the rest of the year on that day."
+          },
+          "carried_in_days": {
+            "type": "number",
+            "title": "Carried In Days",
+            "description": "From the year before, below zero when that was overdrawn."
+          },
+          "carry_over_rule": {
+            "type": "string",
+            "title": "Carry Over Rule",
+            "x-known-values": [
+              "all",
+              "capped",
+              "none"
+            ]
+          },
+          "carry_over_at_most_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carry Over At Most Days",
+            "description": "Where the rule is capped."
+          },
+          "available_days": {
+            "type": "number",
+            "title": "Available Days"
+          },
+          "booked_days": {
+            "type": "number",
+            "title": "Booked Days",
+            "description": "taken_days and planned_days together."
+          },
+          "taken_days": {
+            "type": "number",
+            "title": "Taken Days",
+            "description": "Through today."
+          },
+          "planned_days": {
+            "type": "number",
+            "title": "Planned Days",
+            "description": "Booked after today."
+          },
+          "left_days": {
+            "type": "number",
+            "title": "Left Days",
+            "description": "Below zero when overdrawn."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "project",
+          "year",
+          "days_per_year",
+          "given_this_year_days",
+          "counted_from",
+          "opening_days",
+          "carried_in_days",
+          "carry_over_rule",
+          "carry_over_at_most_days",
+          "available_days",
+          "booked_days",
+          "taken_days",
+          "planned_days",
+          "left_days"
+        ],
+        "title": "Vacation",
+        "description": "In days of a five-day week."
+      },
+      "Week": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "week_of": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Of",
+            "description": "The week's Monday."
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectWeek"
+            },
+            "type": "array",
+            "title": "Projects",
+            "description": "Every project that isn't archived, also without hours or a goal."
+          },
+          "unreadable": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            },
+            "type": "array",
+            "title": "Unreadable",
+            "description": "Projects that could not be worked out just now and so aren't in projects. Empty when all is well."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "week_of",
+          "projects",
+          "unreadable"
+        ],
+        "title": "Week"
+      },
+      "Weeks": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/PastWeek"
+            },
+            "type": "array",
+            "title": "Weeks",
+            "description": "Newest first."
+          },
+          "balance_today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Balance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As of today, also once the contract has ended, with any later payout in it. Null without a contract, before it starts, and while its term sets no hours."
+          },
+          "contract_ended_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Ended On",
+            "description": "Null until that day is over."
+          },
+          "balance_when_the_contract_ended_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance When The Contract Ended Hours",
+            "description": "On its last day, before any later payout."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "project",
+          "weeks",
+          "balance_today",
+          "contract_ended_on",
+          "balance_when_the_contract_ended_hours"
+        ],
+        "title": "Weeks"
+      },
+      "Error": {
+        "type": "object",
+        "description": "What every refusal says.",
+        "required": [
+          "detail",
+          "code"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "For a person to read."
+          },
+          "code": {
+            "type": "string",
+            "description": "For a script to go by."
+          },
+          "fields": {
+            "type": "array",
+            "description": "With VALIDATION_ERROR, each parameter that could not be read.",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "message"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "key": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "key": []
+    }
+  ],
+  "x-calls-per-minute": {
+    "key": "60/minute",
+    "account": "180/minute"
+  }
+}
