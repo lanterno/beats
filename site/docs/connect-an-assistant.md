@@ -101,7 +101,7 @@ To disconnect one, open *Settings → Integrations → Assistants* in LifePete a
 - **LifePete asks you to confirm that it's you.** Letting an assistant in takes a sign-in from the last ten minutes. Confirm, and it goes on where you were.
 - **It can't start your timer or leave a note.** You didn't switch that on when you connected it. That can't be changed afterwards: revoke it and connect it again.
 - **It mixes up yesterday and today.** With a token, the address needs your time zone at its end, as in `?tz=Europe/Zurich`. An assistant that signed in keeps the time zone you had then: if you have moved, revoke it and connect it again.
-- **It has stopped working.** Its time is over, nobody used it for 90 days, or you signed out everywhere without ticking *Keep my assistants connected*. Connect it again.
+- **It has stopped working.** Its time is over, nobody used it for 90 days, or you signed out everywhere without ticking *Keep my assistants and API keys*. Connect it again.
 - **You can't connect another one.** Ten is the most. Revoke one you no longer use.
 - **Anything else:** [write to me](mailto:[[contact]]) or [open an issue](https://github.com/lanterno/beats/issues).
 

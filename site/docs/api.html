@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<!-- Written by scripts/gen_docs.py from site/docs/api.md. Edit that. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REST API · LifePete</title>
+<meta name="description" content="Read your own hours in LifePete from a script: making a key, every address, and what it answers with.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: light dark; --page: hsl(45 56% 96%); --ink: hsl(204 23% 20%); --link: hsl(37 77% 31%); --wash: hsl(203 35% 85%); }
+@media (prefers-color-scheme: dark) {
+  :root { --page: hsl(225 41% 21%); --ink: hsl(210 36% 95%); --link: hsl(41 89% 66%); --wash: hsl(225 30% 33%); }
+}
+body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; overflow-wrap: break-word; }
+h1, h2 { line-height: 1.25; text-wrap: balance; }
+h2 { margin-top: 2.5rem; }
+li { margin: .4rem 0; }
+a { color: var(--link); }
+code { background: var(--wash); border-radius: .3rem; padding: .1em .3em; font-size: .9em; }
+main { max-width: 72rem; }
+.top { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; padding-bottom: .9rem; border-bottom: 1px solid var(--wash); }
+.top a { text-decoration: none; padding: .35rem 0; }
+.top a:hover { text-decoration: underline; }
+.top a:first-child { font-weight: 700; font-size: 1.15rem; color: inherit; margin-right: .5rem; }
+.top a[aria-current] { color: inherit; box-shadow: 0 2px var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: .2rem; }
+.text { max-width: 46rem; min-width: 0; }
+.text > h1:first-child { margin-top: 1.5rem; }
+.contents ul { list-style: none; margin: 0; padding: 0; }
+.contents li { margin: 0; }
+.contents a { display: block; padding: .28rem 0; text-decoration: none; font-size: .92rem; line-height: 1.35; }
+.contents a:hover { text-decoration: underline; }
+.contents li li a { padding-left: .8rem; font-family: ui-monospace, monospace; font-size: .82rem; }
+.contents summary { cursor: pointer; font-weight: 700; padding: .5rem 0; }
+@media (min-width: 64rem) {
+  .columns { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; }
+  .contents { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 1.6rem .5rem 1.5rem 0; }
+}
+@supports selector(::details-content) {
+  @media (min-width: 64rem) {
+    .contents summary { display: none; }
+    .contents details::details-content { content-visibility: visible; }
+  }
+}
+h3 { margin: 2.2rem 0 .4rem; line-height: 1.3; }
+h2, h3 { scroll-margin-top: 1rem; }
+.table { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: .5rem .9rem .5rem 0; border-bottom: 1px solid var(--wash); overflow-wrap: normal; }
+th { font-size: .82rem; }
+td code { overflow-wrap: anywhere; }
+pre { background: var(--wash); border-radius: .7rem; padding: .9rem 1.1rem; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: .85rem; }
+.tool { border-top: 1px solid var(--wash); padding-top: .2rem; margin-top: 2.2rem; }
+.tool h3 { margin-top: 1.2rem; }
+.tool h3 code { font-size: 1.05rem; }
+.tool .called { font-weight: 400; margin-left: .4rem; }
+.tool p { margin: .5rem 0; }
+h4 { margin: 1.3rem 0 .2rem; font-size: .92rem; }
+details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
+.listed { margin: .3rem 0; font-size: .92rem; }
+.listed > div { padding: .5rem 0; border-bottom: 1px solid var(--wash); }
+.listed dt span { font-size: .85rem; margin-left: .3rem; }
+.listed dd { margin: .15rem 0 0; }
+.listed code { overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  td:first-child code { white-space: nowrap; }
+  .listed > div { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; }
+  .listed dt span { display: block; margin: .15rem 0 0; }
+  .listed dd { margin: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+<nav class="top" aria-label="Documentation">
+<a href="/">LifePete</a>
+<a href="index.html">Documentation</a>
+<a href="connect-an-assistant.html">Connect an assistant</a>
+<a href="mcp.html">MCP server</a>
+<a href="api.html" aria-current="page">REST API</a>
+</nav>
+<!--email_off-->
+<div class="columns">
+<nav class="contents" aria-label="On this page">
+<details><summary>On this page</summary>
+<ul>
+<li><a href="#start-here">Start here</a></li>
+<li><a href="#your-key">Your key</a></li>
+<li><a href="#what-every-answer-has">What every answer has</a></li>
+<li><a href="#every-session-of-a-year">Every session of a year</a></li>
+<li><a href="#when-something-is-refused">When something is refused</a></li>
+<li><a href="#what-is-promised">What is promised</a></li>
+<li><a href="#addresses">Addresses</a><ul><li><a href="#list_projects">/projects</a></li><li><a href="#list_sessions">/sessions</a></li><li><a href="#get_timer">/timer</a></li><li><a href="#get_week">/week</a></li><li><a href="#list_project_weeks">/projects/…/weeks</a></li><li><a href="#get_plan">/plan</a></li><li><a href="#get_project_vacation">/projects/…/vacation</a></li><li><a href="#list_project_days_off">/projects/…/days-off</a></li><li><a href="#get_project_timesheet">/projects/…/timesheet.csv</a></li><li><a href="#get_billing">/billing</a></li><li><a href="#list_billing_budgets">/billing/budgets</a></li></ul></li>
+<li><a href="#the-timesheets-cells">The timesheet's cells</a></li>
+</ul>
+</details>
+</nav>
+<div class="text">
+<h1 id="the-rest-api">The REST API</h1>
+<p>Read your own hours from a script, a spreadsheet or a display on the wall. The API answers in JSON with the figures the app shows. It only reads: nothing in LifePete can be changed through it. To let an AI assistant read them, <a href="connect-an-assistant.html">connect it instead</a>.</p>
+<h2 id="start-here">Start here</h2>
+<ol>
+<li>In LifePete, open Settings → Integrations → API keys.</li>
+<li>Say what the key is for, whether it reads every project or only some, and how long it works.</li>
+<li>Copy the key. It is shown once.</li>
+</ol>
+<p>Send it with each request:</p>
+<pre tabindex="0"><code class="language-sh">curl &quot;https://api.lifepete.com/api/v1/week&quot; \
+  -H &quot;Authorization: Bearer $LIFEPETE_KEY&quot;
+</code></pre>
+<pre tabindex="0"><code class="language-json">{
+  &quot;timezone&quot;: &quot;Europe/Zurich&quot;,
+  &quot;today&quot;: &quot;2026-12-24&quot;,
+  &quot;covers&quot;: &quot;every_project&quot;,
+  &quot;week_of&quot;: &quot;2026-12-21&quot;,
+  &quot;projects&quot;: [
+    {
+      &quot;project_id&quot;: &quot;6b2b8f0e4c1d2a3b4c5d6e7f&quot;,
+      &quot;project_name&quot;: &quot;Harbour&quot;,
+      &quot;worked_hours&quot;: 19.5,
+      &quot;goal_hours&quot;: 25.6,
+      &quot;goal_type&quot;: &quot;target&quot;,
+      &quot;goal_set_by&quot;: &quot;contract&quot;,
+      &quot;left_hours&quot;: 6.1,
+      &quot;goal_met&quot;: false,
+      &quot;balance_hours&quot;: 4.25
+    }
+  ],
+  &quot;unreadable&quot;: []
+}
+</code></pre>
+<p>If you run your own LifePete, the paths are the same on your own address.</p>
+<h2 id="your-key">Your key</h2>
+<ul>
+<li><strong>Whoever has the key can read what you gave it.</strong> Keep it out of web pages, shared sheets and code that others see. If one gets out, revoke it in Settings, and the next request with it is refused.</li>
+<li>A key works for 30 days, 90 days or a year, as you choose. One that nothing uses for 90 days stops by itself.</li>
+<li>Signing out everywhere revokes your keys too, unless you keep them.</li>
+<li>An account has at most ten keys. Give each script its own, so that you can revoke one and leave the rest.</li>
+<li>A key opens the addresses below and nothing else. It can't be used from a web page on another site: browsers refuse that.</li>
+</ul>
+<p>A key for some projects reads those alone. Every total is of those, and a timer on another project reads as no timer.</p>
+<h2 id="what-every-answer-has">What every answer has</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>timezone</code></td>
+<td>The time zone that days, weeks and times are in</td>
+</tr>
+<tr>
+<td><code>today</code></td>
+<td>Today's date there</td>
+</tr>
+<tr>
+<td><code>covers</code></td>
+<td><code>&quot;every_project&quot;</code>, or <code>&quot;given_projects&quot;</code> for a key that reads only some</td>
+</tr>
+</tbody>
+</table></div>
+<p>Your time zone decides where a day begins. A key has the one your browser was in when you made it. Add <code>tz</code> to any address to use another, such as <code>?tz=Asia/Tokyo</code>.</p>
+<ul>
+<li>A session belongs to the day it started on.</li>
+<li>A project's <code>id</code> stays when you rename or archive it. A project of an organisation gets another if the organisation merges it into one or closes: its sessions then carry the new <code>id</code>, and the old one is a 404.</li>
+<li>A unit is in the name: <code>worked_hours</code>, <code>duration_seconds</code>.</li>
+<li>An amount of money is a whole number of the currency's smallest unit, and <code>minor_units</code> says how many digits those are: with 2, <code>8500</code> is 85.00. Never add two currencies.</li>
+<li>Hours are rounded to the hundredth, each figure by itself, so parts can miss their sum by a few hundredths. An amount is its line's rounded hours times the rate, rounded half up to a whole unit, and a total is the sum of its lines.</li>
+</ul>
+<h2 id="every-session-of-a-year">Every session of a year</h2>
+<p>A list of sessions comes 100 at a time. While <code>next_cursor</code> isn't null, send it back with the same parameters:</p>
+<pre tabindex="0"><code class="language-python">import json, os, urllib.parse, urllib.request
+
+def ask(path, **query):
+    url = f&quot;https://api.lifepete.com/api/v1/{path}?{urllib.parse.urlencode(query)}&quot;
+    key = {&quot;Authorization&quot;: f&quot;Bearer {os.environ['LIFEPETE_KEY']}&quot;}
+    with urllib.request.urlopen(urllib.request.Request(url, headers=key)) as answer:
+        return json.load(answer)
+
+query = {&quot;start_date&quot;: &quot;2026-01-01&quot;, &quot;end_date&quot;: &quot;2026-12-31&quot;}
+while True:
+    page = ask(&quot;sessions&quot;, **query)
+    for session in page[&quot;sessions&quot;]:
+        print(session[&quot;start&quot;], session[&quot;project_name&quot;], session[&quot;duration_seconds&quot;])
+    if not page[&quot;next_cursor&quot;]:
+        break
+    query[&quot;cursor&quot;] = page[&quot;next_cursor&quot;]
+</code></pre>
+<h2 id="when-something-is-refused">When something is refused</h2>
+<p>A refusal is JSON with a <code>code</code> for your script and a <code>detail</code> for you:</p>
+<pre tabindex="0"><code class="language-json">{ &quot;detail&quot;: &quot;Project not found&quot;, &quot;code&quot;: &quot;NOT_FOUND&quot; }
+</code></pre>
+<div class="table"><table>
+<thead>
+<tr>
+<th>What comes back</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400 <code>INVALID_TIMEZONE</code></td>
+<td><code>tz</code> is not the name of a time zone</td>
+</tr>
+<tr>
+<td>400 <code>UNKNOWN_HOLIDAY_REGION</code></td>
+<td>The holidays of a contract's region aren't known, so its figures can't be worked out</td>
+</tr>
+<tr>
+<td>401 <code>MISSING_TOKEN</code>, <code>INVALID_TOKEN</code></td>
+<td>No key, or one that has expired or was revoked</td>
+</tr>
+<tr>
+<td>403 <code>API_KEY_REQUIRED</code></td>
+<td>Something other than a key</td>
+</tr>
+<tr>
+<td>403 <code>API_KEY_PATH_FORBIDDEN</code></td>
+<td>A key sent to an address outside <code>/api/v1/</code></td>
+</tr>
+<tr>
+<td>403 <code>ACCOUNT_SUSPENDED</code></td>
+<td>The account is suspended</td>
+</tr>
+<tr>
+<td>404 <code>NOT_FOUND</code></td>
+<td>No such address, no such project, or a project the key wasn't given</td>
+</tr>
+<tr>
+<td>409 <code>NOT_A_DAY_JOB</code>, <code>NO_CONTRACT</code>, <code>NO_VACATION_ENTITLEMENT</code></td>
+<td>The project has none of what was asked for</td>
+</tr>
+<tr>
+<td>409 <code>VACATION_YEAR_OUT_OF_RANGE</code>, <code>OUTSIDE_CONTRACT</code>, <code>MONTH_NOT_STARTED</code></td>
+<td>It has, but not for that year or month</td>
+</tr>
+<tr>
+<td>422 <code>VALIDATION_ERROR</code></td>
+<td>A parameter that can't be read. <code>fields</code> is a list of them, each with its name in <code>path</code> and the reason in <code>message</code></td>
+</tr>
+<tr>
+<td>422 <code>INVALID_CURSOR</code></td>
+<td>A <code>cursor</code> that isn't from the answer before, or was sent with other parameters</td>
+</tr>
+<tr>
+<td>429 <code>RATE_LIMITED</code></td>
+<td>More than 60 requests a minute with one key, or 180 with all of yours. <code>Retry-After</code> says how many seconds to wait</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-is-promised">What is promised</h2>
+<ul>
+<li><strong>Nothing here goes, or changes its type or meaning, without a year's notice on this page.</strong> What is there now stays.</li>
+<li><strong>New things can appear at any time</strong>: an address, a parameter, a field, another word in a field that says one of a few, such as <code>kind</code>, <code>period</code> or <code>state</code>, a column at the end of a CSV file. Your script should ignore what it doesn't know.</li>
+<li>An address that is to go will be named here with its last day.</li>
+</ul>
+<p>There are no such notices now.</p>
+<h2 id="addresses">Addresses</h2>
+<p>The same as an <a href="api.json">OpenAPI document</a>, for tools that read one. Every address also takes <code>tz</code>.</p>
+<section class="tool">
+<h3 id="list_projects"><code>GET /api/v1/projects</code></h3>
+<p>Your projects, each with its goal. Other addresses take the id from here.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>include_archived</code> <span>true or false</span></dt><dd>Archived projects too. Default false.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>projects</code> <span>list of Project</span></dt><dd></dd></div>
+</dl>
+<h4>Project</h4>
+<p>One project.</p>
+<dl class="listed">
+<div><dt><code>id</code> <span>text</span></dt><dd>It stays when the project is renamed or archived. A project of an organisation gets another if the organisation merges it into one, or closes.</dd></div>
+<div><dt><code>name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>kind</code> <span><code>"day_job"</code> or <code>"freelance"</code> or <code>"side_project"</code></span></dt><dd></dd></div>
+<div><dt><code>archived</code> <span>true or false</span></dt><dd></dd></div>
+<div><dt><code>weekly_goal_hours</code> <span>number or null</span></dt><dd>The goal in force today, null without one. A contract's is its weekly hours, before holidays and days off, and null once it has ended. What is asked of this week is <code>goal_hours</code> of the week.</dd></div>
+<div><dt><code>goal_type</code> <span><code>"target"</code> or <code>"cap"</code> or null</span></dt><dd>A target is hours to reach in the week, a cap is hours not to go over.</dd></div>
+<div><dt><code>goal_set_by</code> <span><code>"contract"</code> or <code>"person"</code> or null</span></dt><dd>Whether a work contract sets the goal, or you did.</dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="list_sessions"><code>GET /api/v1/sessions</code></h3>
+<p>The finished sessions that started in a range of days, oldest first, 100 at a time.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>start_date</code> <span>date</span></dt><dd>The first day. Default seven days before <code>end_date</code>.</dd></div>
+<div><dt><code>end_date</code> <span>date</span></dt><dd>The last day. Default today.</dd></div>
+<div><dt><code>project_id</code> <span>text</span></dt><dd>Only this project.</dd></div>
+<div><dt><code>cursor</code> <span>text</span></dt><dd>The <code>next_cursor</code> of the answer before.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>start_date</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>end_date</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>sessions</code> <span>list of Session</span></dt><dd>At most 100, oldest first.</dd></div>
+<div><dt><code>sessions_in_all</code> <span>whole number</span></dt><dd>In the whole range, not only those listed here.</dd></div>
+<div><dt><code>hours_in_all</code> <span>number</span></dt><dd>In the whole range, not only those listed here.</dd></div>
+<div><dt><code>next_cursor</code> <span>text or null</span></dt><dd>Send it as cursor, with the same other parameters, for the next ones. Null when these are the last.</dd></div>
+</dl>
+<h4>Session</h4>
+<p>One finished session.</p>
+<dl class="listed">
+<div><dt><code>id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text or null</span></dt><dd>Null on a project you can no longer open.</dd></div>
+<div><dt><code>start</code> <span>date and time</span></dt><dd></dd></div>
+<div><dt><code>end</code> <span>date and time</span></dt><dd></dd></div>
+<div><dt><code>duration_seconds</code> <span>whole number</span></dt><dd></dd></div>
+<div><dt><code>note</code> <span>text or null</span></dt><dd>Your note, as you wrote it.</dd></div>
+<div><dt><code>tags</code> <span>list of text</span></dt><dd></dd></div>
+<div><dt><code>entered_by_organisation</code> <span>true or false</span></dt><dd>Whether somebody in your organisation entered it for you.</dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="get_timer"><code>GET /api/v1/timer</code></h3>
+<p>The timer that runs, if one does.</p>
+<p>It takes no parameter but <code>tz</code>.</p>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>now</code> <span>date and time</span></dt><dd></dd></div>
+<div><dt><code>timer</code> <span>Timer or null</span></dt><dd>Null when no timer runs on a project the key reads.</dd></div>
+</dl>
+<h4>Timer</h4>
+<p>The session that is still open.</p>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>session_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>started</code> <span>date and time</span></dt><dd></dd></div>
+<div><dt><code>seconds_so_far</code> <span>whole number</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="get_week"><code>GET /api/v1/week</code></h3>
+<p>This week so far: each project's hours against its goal, and the overtime balance of a day job.</p>
+<p>It takes no parameter but <code>tz</code>.</p>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>week_of</code> <span>date</span></dt><dd>The week's Monday.</dd></div>
+<div><dt><code>projects</code> <span>list of ProjectWeek</span></dt><dd>Every project that isn't archived, also without hours or a goal.</dd></div>
+<div><dt><code>unreadable</code> <span>list of ProjectRef</span></dt><dd>Projects that could not be worked out just now and so aren't in projects. Empty when all is well.</dd></div>
+</dl>
+<h4>ProjectWeek</h4>
+<p>One project's week so far.</p>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>worked_hours</code> <span>number</span></dt><dd>A running timer included.</dd></div>
+<div><dt><code>goal_hours</code> <span>number or null</span></dt><dd>Null without a goal. A contract's is after holidays and days off, so 0 in a week with nothing else, and once the contract has ended.</dd></div>
+<div><dt><code>goal_type</code> <span><code>"target"</code> or <code>"cap"</code> or null</span></dt><dd>A target is hours to reach in the week, a cap is hours not to go over.</dd></div>
+<div><dt><code>goal_set_by</code> <span><code>"contract"</code> or <code>"person"</code> or null</span></dt><dd>Whether a work contract sets the goal, or you did.</dd></div>
+<div><dt><code>left_hours</code> <span>number or null</span></dt><dd>Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, so not always <code>goal_hours</code> less <code>worked_hours</code>.</dd></div>
+<div><dt><code>goal_met</code> <span>true or false or null</span></dt><dd>Null where <code>left_hours</code> is.</dd></div>
+<div><dt><code>balance_hours</code> <span>number or null</span></dt><dd>A day job's overtime balance as of today, also once its contract has ended. Above zero is time over, below zero is time owed. Null without one.</dd></div>
+</dl>
+<h4>ProjectRef</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="list_project_weeks"><code>GET /api/v1/projects/{project_id}/weeks</code></h3>
+<p>One project week by week: the hours against the goal and, on a day job, how each week moved the overtime balance, with the balance today and what it is made of.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text, <b>required</b></span></dt><dd>The project's id.</dd></div>
+<div><dt><code>weeks</code> <span>whole number (1 to 26)</span></dt><dd>How many, this one included. Default 8.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>project</code> <span>ProjectRef</span></dt><dd></dd></div>
+<div><dt><code>weeks</code> <span>list of PastWeek</span></dt><dd>Newest first.</dd></div>
+<div><dt><code>balance_today</code> <span>Balance or null</span></dt><dd>As of today, also once the contract has ended, with any later payout in it. Null without a contract, before it starts, and while its term sets no hours.</dd></div>
+<div><dt><code>contract_ended_on</code> <span>date or null</span></dt><dd>Null until that day is over.</dd></div>
+<div><dt><code>balance_when_the_contract_ended_hours</code> <span>number or null</span></dt><dd>On its last day, before any later payout.</dd></div>
+</dl>
+<h4>ProjectRef</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+</dl>
+<h4>PastWeek</h4>
+<p>One week of a project, Monday to Sunday.</p>
+<dl class="listed">
+<div><dt><code>week_of</code> <span>date</span></dt><dd>The week's Monday.</dd></div>
+<div><dt><code>in_progress</code> <span>true or false</span></dt><dd>Whether it is this week, whose hours are so far.</dd></div>
+<div><dt><code>worked_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>goal_hours</code> <span>number or null</span></dt><dd></dd></div>
+<div><dt><code>goal_type</code> <span><code>"target"</code> or <code>"cap"</code> or null</span></dt><dd>A target is hours to reach in the week, a cap is hours not to go over.</dd></div>
+<div><dt><code>goal_set_by</code> <span><code>"contract"</code> or <code>"person"</code> or null</span></dt><dd>Whether a work contract sets the goal, or you did.</dd></div>
+<div><dt><code>balance_at_close_hours</code> <span>number or null</span></dt><dd>The overtime balance at the end of Sunday. Null without a contract that sets hours, and in the week in progress.</dd></div>
+<div><dt><code>balance_moved_hours</code> <span>number or null</span></dt><dd>What the week's work did to the balance, adjustments apart. Not always <code>worked_hours</code> less <code>goal_hours</code>, where the contract counts only some of the week's days.</dd></div>
+<div><dt><code>adjustments</code> <span>list of Adjustment</span></dt><dd></dd></div>
+</dl>
+<h4>Adjustment</h4>
+<p>A change made to an overtime balance by hand, such as a payout.</p>
+<dl class="listed">
+<div><dt><code>date</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>kind</code> <span><code>"delta"</code> or <code>"reset"</code> or <code>"cap"</code></span></dt><dd>delta adds hours, reset sets the balance to hours, cap takes it down to hours if it is above.</dd></div>
+<div><dt><code>hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>moved_balance_by_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>entered_by_organisation</code> <span>true or false</span></dt><dd>Whether somebody in your organisation entered it.</dd></div>
+</dl>
+<h4>Balance</h4>
+<p>An overtime balance and what it is made of: opening + worked - expected + adjusted.</p>
+<dl class="listed">
+<div><dt><code>hours</code> <span>number</span></dt><dd>Above zero is time over, below zero is time owed.</dd></div>
+<div><dt><code>counted_since</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>opening_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>worked_hours</code> <span>number</span></dt><dd>Those the contract counts.</dd></div>
+<div><dt><code>expected_hours</code> <span>number</span></dt><dd>Through yesterday: a day counts once it is over.</dd></div>
+<div><dt><code>adjusted_hours</code> <span>number</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="get_plan"><code>GET /api/v1/plan</code></h3>
+<p>The hours you planned for each project in one week, against the hours worked in it.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>week</code> <span>date</span></dt><dd>Any day of the week. Default this week.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>week_of</code> <span>date</span></dt><dd>The week's Monday.</dd></div>
+<div><dt><code>planned</code> <span>true or false</span></dt><dd>Whether any project was planned that week.</dd></div>
+<div><dt><code>planned_hours_in_all</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>worked_hours_in_all</code> <span>number</span></dt><dd>On every project, planned or not.</dd></div>
+<div><dt><code>projects</code> <span>list of PlannedProject</span></dt><dd></dd></div>
+</dl>
+<h4>PlannedProject</h4>
+<p>One project's hours in the week, planned and worked.</p>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text or null</span></dt><dd>Null on a project you can no longer open.</dd></div>
+<div><dt><code>planned_hours</code> <span>number or null</span></dt><dd>Null when none were planned.</dd></div>
+<div><dt><code>worked_hours</code> <span>number</span></dt><dd>So far, a running timer included.</dd></div>
+<div><dt><code>left_hours</code> <span>number or null</span></dt><dd>Of what was planned, 0 once it is reached.</dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="get_project_vacation"><code>GET /api/v1/projects/{project_id}/vacation</code></h3>
+<p>A day job's vacation in one year, in days: given, carried over, taken, planned and left.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text, <b>required</b></span></dt><dd>The project's id.</dd></div>
+<div><dt><code>year</code> <span>whole number (1970 to 2100)</span></dt><dd>The calendar year. Default this year.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>project</code> <span>ProjectRef</span></dt><dd></dd></div>
+<div><dt><code>year</code> <span>whole number</span></dt><dd></dd></div>
+<div><dt><code>days_per_year</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>given_this_year_days</code> <span>number or null</span></dt><dd><code>days_per_year</code>, less where the contract ends during the year. Null in the year counting started, which has <code>opening_days</code> instead.</dd></div>
+<div><dt><code>counted_from</code> <span>date or null</span></dt><dd>The day counting started, if that is in this year.</dd></div>
+<div><dt><code>opening_days</code> <span>number or null</span></dt><dd>What was left for the rest of the year on that day.</dd></div>
+<div><dt><code>carried_in_days</code> <span>number</span></dt><dd>From the year before, below zero when that was overdrawn.</dd></div>
+<div><dt><code>carry_over_rule</code> <span><code>"all"</code> or <code>"capped"</code> or <code>"none"</code></span></dt><dd></dd></div>
+<div><dt><code>carry_over_at_most_days</code> <span>number or null</span></dt><dd>Where the rule is capped.</dd></div>
+<div><dt><code>available_days</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>booked_days</code> <span>number</span></dt><dd><code>taken_days</code> and <code>planned_days</code> together.</dd></div>
+<div><dt><code>taken_days</code> <span>number</span></dt><dd>Through today.</dd></div>
+<div><dt><code>planned_days</code> <span>number</span></dt><dd>Booked after today.</dd></div>
+<div><dt><code>left_days</code> <span>number</span></dt><dd>Below zero when overdrawn.</dd></div>
+</dl>
+<h4>ProjectRef</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="list_project_days_off"><code>GET /api/v1/projects/{project_id}/days-off</code></h3>
+<p>A day job's holidays and booked days off in one year.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text, <b>required</b></span></dt><dd>The project's id.</dd></div>
+<div><dt><code>year</code> <span>whole number (1970 to 2100)</span></dt><dd>The calendar year. Default this year.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>project</code> <span>ProjectRef</span></dt><dd></dd></div>
+<div><dt><code>year</code> <span>whole number</span></dt><dd></dd></div>
+<div><dt><code>days_off</code> <span>list of DayOff</span></dt><dd>By date, one for a day, those on a weekend included.</dd></div>
+<div><dt><code>public_holidays_not_given</code> <span>list of Holiday</span></dt><dd>Public holidays of the region that this employer doesn't give, so they are no days off.</dd></div>
+</dl>
+<h4>ProjectRef</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+</dl>
+<h4>DayOff</h4>
+<p>A day on which the contract expects less, or nothing.</p>
+<dl class="listed">
+<div><dt><code>date</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>kind</code> <span><code>"public_holiday"</code> or <code>"company_holiday"</code> or <code>"day_off"</code> or <code>"half_day_off"</code></span></dt><dd>A day you booked is a day off whatever it was for: the API doesn't say whether you were on vacation or ill.</dd></div>
+<div><dt><code>name</code> <span>text or null</span></dt><dd>Of a holiday.</dd></div>
+</dl>
+<h4>Holiday</h4>
+<p>A public holiday.</p>
+<dl class="listed">
+<div><dt><code>date</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>name</code> <span>text</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="get_project_timesheet"><code>GET /api/v1/projects/{project_id}/timesheet.csv</code></h3>
+<p>One month of a day job as CSV, a row for each finished day under the contract: hours expected and worked, holidays, days off, adjustments and the balance. A row called <code>brought forward</code> comes first and one called <code>total</code> last.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text, <b>required</b></span></dt><dd>The project's id.</dd></div>
+<div><dt><code>month</code> <span>text, <b>required</b></span></dt><dd>The month wanted, as YYYY-MM.</dd></div>
+</dl>
+<p>It answers with a CSV file. Its columns are <code>date</code>, <code>weekday</code>, <code>expected</code>, <code>worked</code>, <code>difference</code>, <code>holiday</code>, <code>absence</code>, <code>half_day</code>, <code>adjustment</code>, <code>adjusted</code>, <code>balance</code>.</p>
+</section>
+<section class="tool">
+<h3 id="get_billing"><code>GET /api/v1/billing</code></h3>
+<p>What each client owes for one month of freelance work, line by line. It doesn't know what you invoiced or were paid.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>month</code> <span>text</span></dt><dd>The month, as YYYY-MM. Default this month.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>month</code> <span>text</span></dt><dd>YYYY-MM.</dd></div>
+<div><dt><code>first</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>last</code> <span>date</span></dt><dd>The last day counted: today while the month runs.</dd></div>
+<div><dt><code>totals</code> <span>list of BilledCurrency</span></dt><dd>Never add two currencies.</dd></div>
+<div><dt><code>clients</code> <span>list of BilledClient</span></dt><dd>Every client that isn't archived, and an archived one with hours.</dd></div>
+<div><dt><code>unbilled</code> <span>list of UnbilledProject</span></dt><dd>Freelance hours billed to nobody, in no other figure here.</dd></div>
+</dl>
+<h4>BilledCurrency</h4>
+<p>Every client in one currency, added up.</p>
+<dl class="listed">
+<div><dt><code>currency</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>minor_units</code> <span>whole number</span></dt><dd>The digits after the decimal point. With 2, an amount of 8500 is 85.00.</dd></div>
+<div><dt><code>billable_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>unpriced_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>amount_minor</code> <span>whole number</span></dt><dd>In the currency's smallest unit, such as cents.</dd></div>
+</dl>
+<h4>BilledClient</h4>
+<p>What one client owes for the month, in its one currency.</p>
+<dl class="listed">
+<div><dt><code>client_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>client_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>archived</code> <span>true or false</span></dt><dd></dd></div>
+<div><dt><code>currency</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>minor_units</code> <span>whole number</span></dt><dd>The digits after the decimal point. With 2, an amount of 8500 is 85.00.</dd></div>
+<div><dt><code>running</code> <span>true or false</span></dt><dd>Whether a billable timer runs. It is in no figure until it stops.</dd></div>
+<div><dt><code>billable_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>non_billable_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>unpriced_hours</code> <span>number</span></dt><dd>The part of <code>billable_hours</code> with no rate, so in no amount.</dd></div>
+<div><dt><code>amount_minor</code> <span>whole number</span></dt><dd>In the currency's smallest unit, such as cents.</dd></div>
+<div><dt><code>lines</code> <span>list of BilledLine</span></dt><dd></dd></div>
+</dl>
+<h4>BilledLine</h4>
+<p>A run of days of one project at one rate.</p>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>rate_minor</code> <span>whole number or null</span></dt><dd>For an hour. In the currency's smallest unit, such as cents. Null without a rate.</dd></div>
+<div><dt><code>rate_set_on</code> <span><code>"project"</code> or <code>"client"</code> or null</span></dt><dd>Whether it is the project's own rate or the client's.</dd></div>
+<div><dt><code>first</code> <span>date</span></dt><dd>The first day of the month that this rate held, worked or not.</dd></div>
+<div><dt><code>last</code> <span>date</span></dt><dd>The last one, or today while the month runs.</dd></div>
+<div><dt><code>hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>amount_minor</code> <span>whole number or null</span></dt><dd>In the currency's smallest unit, such as cents. Null without a rate.</dd></div>
+</dl>
+<h4>UnbilledProject</h4>
+<p>A freelance project with hours in the month and no client.</p>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>hours</code> <span>number</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="list_billing_budgets"><code>GET /api/v1/billing/budgets</code></h3>
+<p>How much is left of every billing budget as of today. A key for some projects reads a client's budget only if it was given every project billed to that client.</p>
+<p>It takes no parameter but <code>tz</code>.</p>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>budgets</code> <span>list of BillingBudget</span></dt><dd>A running timer is in no figure until it stops.</dd></div>
+</dl>
+<h4>BillingBudget</h4>
+<p>One billing budget as of today, for all of a client's projects or for one project.</p>
+<dl class="listed">
+<div><dt><code>scope</code> <span><code>"client"</code> or <code>"project"</code></span></dt><dd></dd></div>
+<div><dt><code>client_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>client_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_id</code> <span>text or null</span></dt><dd>Null on a client's budget.</dd></div>
+<div><dt><code>project_name</code> <span>text or null</span></dt><dd>Null on a client's budget.</dd></div>
+<div><dt><code>active</code> <span>true or false</span></dt><dd>False when the client or the project is archived.</dd></div>
+<div><dt><code>currency</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>minor_units</code> <span>whole number</span></dt><dd>The digits after the decimal point. With 2, an amount of 8500 is 85.00.</dd></div>
+<div><dt><code>unit</code> <span><code>"hours"</code> or <code>"money"</code></span></dt><dd>What the limit is in.</dd></div>
+<div><dt><code>period</code> <span><code>"monthly"</code> or <code>"total"</code></span></dt><dd></dd></div>
+<div><dt><code>limit_hours</code> <span>number or null</span></dt><dd></dd></div>
+<div><dt><code>limit_minor</code> <span>whole number or null</span></dt><dd></dd></div>
+<div><dt><code>warn_at_percent</code> <span>whole number</span></dt><dd></dd></div>
+<div><dt><code>first</code> <span>date</span></dt><dd>The first day counted, still to come on a total that hasn't begun.</dd></div>
+<div><dt><code>last</code> <span>date or null</span></dt><dd>Null on a total, which has no end.</dd></div>
+<div><dt><code>billable_hours</code> <span>number</span></dt><dd>Spent so far, whatever the unit.</dd></div>
+<div><dt><code>unpriced_hours</code> <span>number</span></dt><dd>The part of <code>billable_hours</code> with no rate, so in no amount.</dd></div>
+<div><dt><code>amount_minor</code> <span>whole number</span></dt><dd>Spent so far, whatever the unit. In the currency's smallest unit, such as cents.</dd></div>
+<div><dt><code>remaining_hours</code> <span>number or null</span></dt><dd>Of a limit in hours, below zero when it is passed.</dd></div>
+<div><dt><code>remaining_minor</code> <span>whole number or null</span></dt><dd>Of a limit in money, below zero when it is passed.</dd></div>
+<div><dt><code>percent_used</code> <span>whole number</span></dt><dd>Rounded down, so 100 only once the limit is reached. Above 100 when it is passed.</dd></div>
+<div><dt><code>state</code> <span><code>"under"</code> or <code>"near"</code> or <code>"used_up"</code></span></dt><dd>near from the warning on, <code>used_up</code> from the limit on.</dd></div>
+<div><dt><code>runs_out_on</code> <span>date or null</span></dt><dd>About when, at the pace of the last four weeks. Null when that can't be said, or when it lasts.</dd></div>
+</dl>
+</details>
+</section>
+<h2 id="the-timesheets-cells">The timesheet's cells</h2>
+<p>A figure is in hours with two decimals, and empty where the contract asks for none.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>date</code></td>
+<td>The day, or <code>brought forward</code> in the first row and <code>total</code> in the last</td>
+</tr>
+<tr>
+<td><code>weekday</code></td>
+<td><code>Mon</code> to <code>Sun</code></td>
+</tr>
+<tr>
+<td><code>expected</code>, <code>worked</code>, <code>difference</code></td>
+<td>The day's hours</td>
+</tr>
+<tr>
+<td><code>holiday</code></td>
+<td>A public holiday's name, or <code>company holiday</code></td>
+</tr>
+<tr>
+<td><code>absence</code></td>
+<td><code>day off</code>, or empty</td>
+</tr>
+<tr>
+<td><code>half_day</code></td>
+<td><code>yes</code> or <code>no</code> on a day off</td>
+</tr>
+<tr>
+<td><code>adjustment</code></td>
+<td><code>delta</code>, <code>reset</code> or <code>cap</code>, or empty</td>
+</tr>
+<tr>
+<td><code>adjusted</code></td>
+<td>What the adjustment moved the balance by</td>
+</tr>
+<tr>
+<td><code>balance</code></td>
+<td>The overtime balance at the end of the day</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the <code>total</code> row, <code>holiday</code> and <code>absence</code> are numbers of days, so leave that row out when you count.</p>
+</div>
+</div>
+<!--/email_off-->
+</main>
+</body>
+</html>

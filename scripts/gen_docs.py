@@ -5,10 +5,11 @@
 """Render lifepete.com's documentation, `site/docs/*.md`, into the pages beside it.
 
 The words are Markdown. The lists of the MCP server's tools, resources and prompts are
-written from `site/docs/mcp.json`, which the server's own code gives, so neither can say
-what the other does not. After a change to either:
+written from `site/docs/mcp.json` and the API's addresses from `site/docs/api.json`, which
+the code itself gives, so neither can say what the other does not. After a change to one:
 
     (cd api && BEATS_ENV_FILE=.env.test uv run python scripts/dump_mcp.py ../site/docs/mcp.json)
+    (cd api && BEATS_ENV_FILE=.env.test uv run python scripts/dump_public_api.py ../site/docs/api.json)
     uv run scripts/gen_docs.py
 
 Run with --check to fail when a page is stale, as CI and pre-push do. The pages are
@@ -30,7 +31,7 @@ DOCS = ROOT / "site" / "docs"
 
 # (file, title, what a search engine shows). The navigation has them in this order.
 PAGES = [
-    ("index", "Documentation", f"How to connect an AI assistant to {NAME}, and its MCP server."),
+    ("index", "Documentation", f"How to connect an AI assistant to {NAME}, and its REST API and MCP server."),
     (
         "connect-an-assistant",
         "Connect an assistant",
@@ -42,6 +43,12 @@ PAGES = [
         "MCP server",
         f"Reference of {NAME}'s MCP server: address, signing in, and every tool, resource and "
         "prompt.",
+    ),
+    (
+        "api",
+        "REST API",
+        f"Read your own hours in {NAME} from a script: making a key, every address, and what it "
+        "answers with.",
     ),
 ]
 
@@ -127,6 +134,8 @@ def kind(schema: dict) -> str:
         return esc(schema["$ref"].rsplit("/", 1)[1])
     if "anyOf" in schema:
         return " or ".join(kind(one) for one in schema["anyOf"])
+    if "x-known-values" in schema:
+        return " or ".join(f"<code>{esc(json.dumps(v))}</code>" for v in schema["x-known-values"])
     if "enum" in schema:
         return " or ".join(f"<code>{esc(json.dumps(v))}</code>" for v in schema["enum"])
     if "const" in schema:
@@ -147,7 +156,7 @@ def kind(schema: dict) -> str:
         case "object":
             return "object"
         case other:
-            sys.exit(f"mcp.json has a kind of value this script does not know: {other}, {schema}")
+            sys.exit(f"there is a kind of value here that this script does not know: {other}, {schema}")
 
 
 def limits(schema: dict) -> str:
@@ -167,7 +176,7 @@ def limits(schema: dict) -> str:
     return f" ({', '.join(said)})" if said else ""
 
 
-def arguments(schema: dict) -> str:
+def arguments(schema: dict, called: str = "Arguments") -> str:
     rows = []
 
     def add(within: str, properties: dict, required: list[str]) -> None:
@@ -180,7 +189,9 @@ def arguments(schema: dict) -> str:
             add(f"{name}[].", inner.get("properties", {}), inner.get("required", []))
 
     add("", schema.get("properties", {}), schema.get("required", []))
-    return f"<h4>Arguments</h4>\n{listed(rows)}" if rows else "<p>It takes no arguments.</p>\n"
+    if not rows:
+        return f"<p>It takes no {called.lower()}.</p>\n"
+    return f"<h4>{called}</h4>\n{listed(rows)}"
 
 
 def fields(properties: dict) -> str:
@@ -233,36 +244,115 @@ def prompts(reference: dict) -> str:
     )
 
 
-def contents(sections: list[tuple[str, str]], reference: dict | None) -> str:
+# ── The REST API ─────────────────────────────────────────────────────
+
+BASE = "/api/v1"
+# Said once on the page: a parameter of every address, and fields of every answer.
+EVERYWHERE = {"tz", "timezone", "today", "covers"}
+
+
+def without_null(schema: dict) -> dict:
+    """A parameter that may be left out, as what it is when it is there."""
+    if "anyOf" not in schema:
+        return schema
+    (one,) = [s for s in schema["anyOf"] if s.get("type") != "null"]
+    return one
+
+
+def reached(schema: dict, models: dict, found: dict) -> dict:
+    """The models an answer is made of, in the order it names them."""
+    for value in schema.values() if isinstance(schema, dict) else schema:
+        if isinstance(value, dict | list):
+            reached(value, models, found)
+    if isinstance(schema, dict) and "$ref" in schema:
+        name = schema["$ref"].rsplit("/", 1)[1]
+        if name not in found:
+            found[name] = models[name]
+            reached(models[name], models, found)
+    return found
+
+
+def but_everywhere(properties: dict) -> dict:
+    return {name: one for name, one in properties.items() if name not in EVERYWHERE}
+
+
+def addresses(api: dict) -> list[tuple[str, str, dict]]:
+    """Each address, without what all of them begin with, and what is said of it."""
+    return [(path, path.removeprefix(BASE), one["get"]) for path, one in api["paths"].items()]
+
+
+def routes(api: dict) -> str:
+    models, parts = api["components"]["schemas"], []
+    for path, _, one in addresses(api):
+        asked = {
+            p["name"]: {**without_null(p["schema"]), "description": p.get("description", "")}
+            for p in one.get("parameters", [])
+        }
+        required = [p["name"] for p in one.get("parameters", []) if p["required"]]
+        (content,) = one["responses"]["200"]["content"].items()
+        columns = ", ".join(f"<code>{esc(c)}</code>" for c in content[1].get("x-columns", []))
+        said = f"<p>It answers with a CSV file. Its columns are {columns}.</p>\n"
+        if content[0] == "application/json":
+            (top, *_), *_ = found = list(reached(content[1]["schema"], models, {}).items())
+            said = answer(
+                {
+                    "properties": but_everywhere(models[top]["properties"]),
+                    "$defs": dict(found[1:]),
+                }
+            )
+        its_own = but_everywhere(asked)
+        listed_parameters = (
+            arguments({"properties": its_own, "required": required}, "Parameters")
+            if its_own
+            else "<p>It takes no parameter but <code>tz</code>.</p>\n"
+        )
+        parts.append(
+            f'<section class="tool">\n<h3 id="{one["operationId"]}"><code>GET {esc(path)}</code>'
+            f"</h3>\n<p>{words(one['description'])}</p>\n{listed_parameters}{said}</section>\n"
+        )
+    return "".join(parts)
+
+
+def contents(sections: list[tuple[str, str]], inside: dict[str, list[tuple[str, str]]]) -> str:
     items = []
     for name, said in sections:
-        inner = ""
-        if reference and name == "tools":
-            inner = "".join(
-                f'<li><a href="#{t["name"]}">{t["name"]}</a></li>' for t in reference["tools"]
-            )
-            inner = f"<ul>{inner}</ul>"
+        inner = "".join(
+            f'<li><a href="#{anchor}">{esc(called)}</a></li>'
+            for anchor, called in inside.get(name, [])
+        )
+        inner = f"<ul>{inner}</ul>" if inner else ""
         items.append(f'<li><a href="#{name}">{esc(said)}</a>{inner}</li>\n')
     return f"<ul>\n{''.join(items)}</ul>\n"
 
 
 def rendered(name: str, title: str, description: str) -> str:
     text = (DOCS / f"{name}.md").read_text().replace("[[contact]]", BRAND["contact_email"])
-    reference = json.loads((DOCS / "mcp.json").read_text()) if name == "mcp" else None
-    if reference:
-        for key, rate in reference["calls_per_minute"].items():
-            text = text.replace(f"[[calls_{key}]]", rate.split("/")[0])
+    lists, inside, calls = {}, {}, {}
+    if name == "mcp":
+        mcp = json.loads((DOCS / "mcp.json").read_text())
+        lists = {"tools": tools(mcp), "resources": resources(mcp), "prompts": prompts(mcp)}
+        inside = {"tools": [(t["name"], t["name"]) for t in mcp["tools"]]}
+        calls = mcp["calls_per_minute"]
+    if name == "api":
+        api = json.loads((DOCS / "api.json").read_text())
+        lists = {"routes": routes(api)}
+        inside = {"addresses": [
+                (one["operationId"], short.replace("{project_id}", "…"))
+                for _, short, one in addresses(api)
+            ]}
+        calls = api["x-calls-per-minute"]
+    for key, rate in calls.items():
+        text = text.replace(f"[[calls_{key}]]", rate.split("/")[0])
 
     def link(href: str) -> str:
         file = href.partition("#")[0]
-        if file not in {f"{other}.html" for other, _, _ in PAGES}:
+        if file not in {*(f"{other}.html" for other, _, _ in PAGES), "api.json"}:
             sys.exit(f"{name}.md links to {href}, which is no page")
         return href
 
     body, sections = render(text, source=f"{name}.md", link=link)
-    if reference:
-        for key, write in (("tools", tools), ("resources", resources), ("prompts", prompts)):
-            body = body.replace(f"<p>[[{key}]]</p>\n", write(reference))
+    for key, written in lists.items():
+        body = body.replace(f"<p>[[{key}]]</p>\n", written)
     if left := re.search(r"\[\[\w+\]\]", body):
         sys.exit(f"{name}.md has a {left[0]} that nothing fills")
     # A table with nothing in its head has none: Markdown knows no table without one.
@@ -280,7 +370,7 @@ def rendered(name: str, title: str, description: str) -> str:
     if len(sections) > 2:
         body = (
             '<div class="columns">\n<nav class="contents" aria-label="On this page">\n'
-            f"<details><summary>On this page</summary>\n{contents(sections, reference)}</details>\n"
+            f"<details><summary>On this page</summary>\n{contents(sections, inside)}</details>\n"
             f'</nav>\n<div class="text">\n{body}</div>\n</div>\n'
         )
     else:

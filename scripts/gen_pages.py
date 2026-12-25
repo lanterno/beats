@@ -117,6 +117,8 @@ def main() -> int:
     (site / "docs").mkdir(exist_ok=True)
     for one in DOCS:
         shutil.copyfile(one, site / "docs" / one.name)
+    # The API's page offers it, for tools that read such a document.
+    shutil.copyfile(ROOT / "site" / "docs" / "api.json", site / "docs" / "api.json")
     for path in listed()[1:]:
         if not (site / path.removeprefix("/")).exists():
             sys.exit(f"the site has no {path}, which the sitemap would name")

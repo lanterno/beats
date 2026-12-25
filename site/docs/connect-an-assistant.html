@@ -80,6 +80,7 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <a href="index.html">Documentation</a>
 <a href="connect-an-assistant.html" aria-current="page">Connect an assistant</a>
 <a href="mcp.html">MCP server</a>
+<a href="api.html">REST API</a>
 </nav>
 <!--email_off-->
 <div class="columns">
@@ -178,7 +179,7 @@ url = &quot;https://api.lifepete.com/api/mcp&quot;
 <li><strong>LifePete asks you to confirm that it's you.</strong> Letting an assistant in takes a sign-in from the last ten minutes. Confirm, and it goes on where you were.</li>
 <li><strong>It can't start your timer or leave a note.</strong> You didn't switch that on when you connected it. That can't be changed afterwards: revoke it and connect it again.</li>
 <li><strong>It mixes up yesterday and today.</strong> With a token, the address needs your time zone at its end, as in <code>?tz=Europe/Zurich</code>. An assistant that signed in keeps the time zone you had then: if you have moved, revoke it and connect it again.</li>
-<li><strong>It has stopped working.</strong> Its time is over, nobody used it for 90 days, or you signed out everywhere without ticking <em>Keep my assistants connected</em>. Connect it again.</li>
+<li><strong>It has stopped working.</strong> Its time is over, nobody used it for 90 days, or you signed out everywhere without ticking <em>Keep my assistants and API keys</em>. Connect it again.</li>
 <li><strong>You can't connect another one.</strong> Ten is the most. Revoke one you no longer use.</li>
 <li><strong>Anything else:</strong> <a href="mailto:ahmed.elghareeb@proton.me">write to me</a> or <a href="https://github.com/lanterno/beats/issues">open an issue</a>.</li>
 </ul>
