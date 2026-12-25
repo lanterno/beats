@@ -13,6 +13,7 @@ in the **body** — an address in a URL is in Cloud Run's request log for 30
 days, the reason `/api/reports` takes its token in a header.
 """
 
+import logging
 from datetime import UTC, date, datetime
 from typing import Literal
 
@@ -24,6 +25,7 @@ from beats.operator.dependencies import CommandContextDep, CurrentOperator, Oper
 from beats.operator.deploy_freeze import FreezeUnreachable
 from beats.operator.deploy_state import DeployStateReport
 from beats.operator.health import HealthReport
+from beats.operator.plan import Plan, PlanUnreachable, PlanUnreadable
 from beats.operator.reads import (
     HOURS_DEFAULT_PERIODS,
     AbuseReport,
@@ -48,6 +50,8 @@ from beats.operator.reads import (
 from beats.operator.releases import ReleasesReport
 from beats.operator.runner import CommandPreview, preview_command, run_command
 from beats.operator.status_page import StatusUnreachable, StatusUnreadable, state_of
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/operator", tags=["operator"])
 
@@ -387,6 +391,32 @@ async def public_status(request: Request, operator: CurrentOperator) -> PublicSt
             available=True, state=None, message="", affected=[], problem="unreachable"
         )
     return PublicStatus(available=True, **state_of(doc))
+
+
+class PlanState(BaseModel):
+    available: bool
+    # Null with no `problem` is a plan nobody has written yet.
+    plan: Plan | None = None
+    # As for the public status: "unreadable" is a file that is there and is no
+    # plan, "unreachable" a Cloud Storage that did not answer.
+    problem: Literal["unreadable", "unreachable"] | None = None
+
+
+@router.get("/plan", response_model=PlanState)
+async def plan(request: Request, operator: CurrentOperator) -> PlanState:
+    """The marketing and sales plan, from its private bucket. This deployment
+    cannot write it. One that cannot be read is said, never shown as an
+    empty plan."""
+    store = getattr(request.app.state, "plan_store", None)
+    if store is None:
+        return PlanState(available=False)
+    try:
+        return PlanState(available=True, plan=await store.read())
+    except PlanUnreadable as e:
+        logger.warning("plan unreadable: %s", e)
+        return PlanState(available=True, problem="unreadable")
+    except PlanUnreachable:
+        return PlanState(available=True, problem="unreachable")
 
 
 @router.get("/erasure-requests", response_model=list[ErasureRequestState])

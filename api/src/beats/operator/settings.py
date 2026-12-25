@@ -124,6 +124,10 @@ class OperatorSettings(BaseSettings):
     freeze_bucket: str = Field(default="", validation_alias="OPERATOR_FREEZE_BUCKET")
     # The public status file's bucket (operator/status_page.py), set by Terraform.
     status_bucket: str = Field(default="", validation_alias="OPERATOR_STATUS_BUCKET")
+    # The marketing and sales plan's bucket (operator/plan.py), set by Terraform,
+    # and the same file from disk for local development.
+    plans_bucket: str = Field(default="", validation_alias="OPERATOR_PLANS_BUCKET")
+    plan_file: Path | None = Field(default=None, validation_alias="OPERATOR_PLAN_FILE")
     github_repository: str = Field(
         default="lanterno/beats", validation_alias="OPERATOR_GITHUB_REPOSITORY"
     )
@@ -136,6 +140,8 @@ class OperatorSettings(BaseSettings):
                 "the audience is production's wall, the stand-in is local development's, and "
                 "neither means no way in"
             )
+        if self.plan_file and not self.dev_operator:
+            raise ValueError("OPERATOR_PLAN_FILE is for local development, beside the stand-in")
         subs = [i.sub for i in self.allowlist]
         duplicates = sorted({s for s in subs if subs.count(s) > 1})
         if duplicates:

@@ -54,6 +54,7 @@ from beats.operator.deploy_state import DeployStateCache, LiveCloudRun
 from beats.operator.headers import BrowserHeaders, content_policy
 from beats.operator.health import GoogleMonitoring, HealthCache, ProjectId
 from beats.operator.iap import IAPRejected, IAPUnavailable, IAPVerifier
+from beats.operator.plan import FilePlan, GcsPlan
 from beats.operator.releases import LiveReleases, ReleasesCache
 from beats.operator.settings import OperatorSettings
 from beats.operator.status_page import GcsStatusStore
@@ -108,6 +109,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.status_store = (
         GcsStatusStore(settings.status_bucket) if settings.status_bucket else None
     )
+    if settings.plan_file:
+        app.state.plan_store = FilePlan(settings.plan_file)
+    else:
+        app.state.plan_store = GcsPlan(settings.plans_bucket) if settings.plans_bucket else None
     logger.info("Database connected.")
     yield
     logger.info("Disconnecting from database...")

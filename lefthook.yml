@@ -1,6 +1,13 @@
 pre-commit:
   parallel: true
   commands:
+    # The marketing plan is private and this repository is not
+    # (api/src/beats/operator/plan.py). `**/plan.json` would let the one at the root through.
+    no-plan:
+      glob: "*plan.json"
+      run: |
+        echo "The plan stays out of this repository: {staged_files}"
+        exit 1
     api-lint:
       root: api/
       glob: "*.py"
