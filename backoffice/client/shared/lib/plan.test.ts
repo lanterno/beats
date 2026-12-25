@@ -116,6 +116,7 @@ describe("what a bet's figure says", () => {
 		[{ now: 2, come: 50 }, "In between: Work on their first week."],
 		[{ stop: null, at_least: null }, "It can say yes or not yet"],
 		[{ state: "stopped" }, "Decided: we stop."],
+		[{ state: "proposed", now: 9 }, "Proposed, and not begun."],
 	] as Array<[Partial<PlanBet>, string]>)("%o", (over, said) => {
 		expect(betSays(bet(over))).toContain(said);
 	});

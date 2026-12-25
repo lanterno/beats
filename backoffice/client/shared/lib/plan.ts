@@ -104,6 +104,7 @@ export function betSays(bet: PlanBet): string {
 	if (bet.state === "kept") return "Decided: we go on.";
 	if (bet.state === "changed") return "Decided: we change it.";
 	if (bet.state === "stopped") return "Decided: we stop.";
+	if (bet.state === "proposed") return `Proposed, and not begun. Why: ${bet.why}`;
 	const decided = `Decided on ${bet.decide_on}.`;
 	const { now, stop, at_least: needed, come } = bet;
 	if (now == null) return `Not read yet. First read on ${bet.read_from}. ${decided}`;

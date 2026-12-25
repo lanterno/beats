@@ -267,7 +267,8 @@ function Roadmap({ plan, today }: { plan: PlanFile; today: string }) {
 								<span className="whitespace-nowrap text-ink-muted md:w-14">
 									{step.minutes ? `${step.minutes} min` : ""}
 								</span>
-								<span className="ml-auto md:ml-0 md:w-48">
+								{/* Where it stands can be a whole sentence of Claude's. */}
+								<span className="ml-auto md:ml-0 md:w-48 [&>span]:rounded-[14px] [&>span]:whitespace-normal">
 									<Chip tone={tone === "yours" ? "warn" : tone === "done" ? "good" : "quiet"}>
 										{said}
 									</Chip>
@@ -359,7 +360,7 @@ function Written({ plan }: { plan: PlanFile }) {
 	return (
 		<Page
 			title={planHeadline(plan, today)}
-			lead={`Claude wrote this plan ${writtenWhen(plan, today)}. You said ${plan.minutes_a_week} minutes a week.`}
+			lead={`Claude wrote this plan ${writtenWhen(plan, today)}. It asks at most ${plan.minutes_a_week} minutes of you in a week.`}
 		>
 			<Waiting steps={isResting(plan, today) ? waiting.slice(0, 1) : waiting} plan={plan} />
 			{plan.bets.length > 0 ? (

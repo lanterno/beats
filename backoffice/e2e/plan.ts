@@ -123,7 +123,7 @@ export const plan: Whole<Plan> = {
 			holder: "other",
 			other: "The other store",
 			state: "ready",
-			stands: "Day 2 of about 3",
+			stands: "Day 2 of about 3, and then a second look by a person",
 		}),
 		step({
 			id: "forum",
