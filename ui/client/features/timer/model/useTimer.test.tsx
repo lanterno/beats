@@ -3,7 +3,7 @@
  * wall clock — reaches an open page through the polled status alone, so the
  * lists it changed are read again from there.
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -40,24 +40,32 @@ beforeEach(() => {
 	apiMutate.mockReset();
 });
 
-const clients: QueryClient[] = [];
+// A query tells its readers at once here and not a tick later, so no test waits for a clock.
+notifyManager.setScheduler((tell) => tell());
 
+/** The hook on a page of its own, once it has shown what the server says runs. */
 async function open(status: typeof IDLE | typeof RUNNING) {
 	fetchTimerStatus.mockResolvedValue(status);
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	clients.push(client);
-	const { result } = renderHook(() => useTimer(), {
+	const { result, unmount } = renderHook(() => useTimer(), {
 		wrapper: ({ children }: { children: ReactNode }) => (
 			<QueryClientProvider client={client}>{children}</QueryClientProvider>
 		),
 	});
 	await waitFor(() => expect(client.getQueryData(timerStatusKey)).toEqual(status));
 	await waitFor(() => expect(result.current.isRunning).toBe(status.isBeating));
-	return result;
+	return { timer: result, client, close: unmount };
+}
+
+/** A write whose answer the test gives when it wants to. */
+function unanswered() {
+	let answer = (_: unknown) => {};
+	apiMutate.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+	return () => answer({ status: "sent" });
 }
 
 it("keeps the project picked after a stop, so that Start goes on with it", async () => {
-	const timer = await open(RUNNING);
+	const { timer } = await open(RUNNING);
 	apiMutate.mockResolvedValue({ status: "sent" });
 	fetchTimerStatus.mockResolvedValue(IDLE);
 	await act(() => timer.current.stopTimer());
@@ -65,7 +73,7 @@ it("keeps the project picked after a stop, so that Start goes on with it", async
 });
 
 it("switches in one write that says when, and starts when nothing runs", async () => {
-	const timer = await open(RUNNING);
+	const { timer, close } = await open(RUNNING);
 	const running = { project_id: "b", start: "2026-12-15T11:00:00Z" };
 	apiMutate.mockResolvedValue({ status: "sent", data: { running, changed: true } });
 	await act(async () => expect(await timer.current.playTimer("b")).toBe(true));
@@ -73,7 +81,9 @@ it("switches in one write that says when, and starts when nothing runs", async (
 		["POST", "/api/projects/b/switch", { time: expect.any(String) }],
 	]);
 
-	const idle = await open(IDLE);
+	close();
+
+	const { timer: idle } = await open(IDLE);
 	apiMutate.mockClear();
 	await act(() => idle.current.playTimer("b"));
 	expect(apiMutate.mock.calls[0][1]).toBe("/api/projects/b/start");
@@ -81,7 +91,7 @@ it("switches in one write that says when, and starts when nothing runs", async (
 
 it("shows what was there before when the server says no", async () => {
 	const refusal = new ApiError(409, "This month is approved.");
-	const running = await open(RUNNING);
+	const { timer: running, close } = await open(RUNNING);
 	apiMutate.mockRejectedValue(refusal);
 	// Not even what runs can be read again.
 	fetchTimerStatus.mockRejectedValue(new TypeError("Failed to fetch"));
@@ -89,13 +99,14 @@ it("shows what was there before when the server says no", async () => {
 	expect(running.current).toMatchObject({ isRunning: true, selectedProjectId: "a" });
 
 	// An idle status that stays idle would never have taken a refused start back.
-	const idle = await open(IDLE);
+	close();
+	const { timer: idle } = await open(IDLE);
 	await act(() => idle.current.startTimer("b"));
 	expect(idle.current.isRunning).toBe(false);
 });
 
 it("shows what the server says after a refused stop, not a clock nobody runs", async () => {
-	const timer = await open(IDLE);
+	const { timer } = await open(IDLE);
 	// Waits for a connection, and is refused later out of sight of this page.
 	apiMutate.mockResolvedValueOnce({ status: "queued" });
 	await act(() => timer.current.startTimer("b"));
@@ -106,9 +117,8 @@ it("shows what the server says after a refused stop, not a clock nobody runs", a
 });
 
 it("sends a stop only after the start before it", async () => {
-	const timer = await open(IDLE);
-	let answer = (_: unknown) => {};
-	apiMutate.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+	const { timer } = await open(IDLE);
+	const answer = unanswered();
 	apiMutate.mockResolvedValue({ status: "sent" });
 	let both: Promise<unknown> = Promise.resolve();
 	await act(async () => {
@@ -116,7 +126,7 @@ it("sends a stop only after the start before it", async () => {
 	});
 	expect(apiMutate).toHaveBeenCalledTimes(1);
 	await act(async () => {
-		answer({ status: "sent" });
+		answer();
 		await both;
 	});
 	expect(apiMutate.mock.calls.map(([, path]) => path)).toEqual([
@@ -127,39 +137,35 @@ it("sends a stop only after the start before it", async () => {
 });
 
 it("shows no status read while a write has no answer yet", async () => {
-	const timer = await open(IDLE);
-	let answer = (_: unknown) => {};
-	apiMutate.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+	const { timer, client } = await open(IDLE);
+	const answer = unanswered();
 	let start: Promise<unknown> = Promise.resolve();
 	await act(async () => {
 		start = timer.current.playTimer("b");
 	});
 	// The poll was on its way before the start was.
 	fetchTimerStatus.mockResolvedValue(RUNNING);
-	await act(async () => {
-		await clients[clients.length - 1].refetchQueries({ queryKey: timerStatusKey });
-		// A query tells its readers a tick after it has its answer.
-		await new Promise((resolve) => setTimeout(resolve, 20));
-	});
+	await act(() => client.refetchQueries({ queryKey: timerStatusKey }));
+	expect(client.getQueryData(timerStatusKey)).toEqual(RUNNING);
 	expect(timer.current.selectedProjectId).toBe("b");
 
 	const now = { ...RUNNING, project: { id: "b", name: "Beta" }, since: "2026-12-15T11:00:00Z" };
 	fetchTimerStatus.mockResolvedValue(now);
 	await act(async () => {
-		answer({ status: "sent" });
+		answer();
 		await start;
 	});
 	await waitFor(() => expect(timer.current.customStartTime).toBe(now.since));
 });
 
 it("leaves the running project alone when another is picked", async () => {
-	const timer = await open(RUNNING);
+	const { timer } = await open(RUNNING);
 	act(() => timer.current.selectProject("b"));
 	expect(timer.current.selectedProjectId).toBe("a");
 });
 
 it("says so when only the stop of a switch could be made", async () => {
-	const timer = await open(RUNNING);
+	const { timer } = await open(RUNNING);
 	apiMutate.mockResolvedValue({ status: "sent", data: { running: null, changed: true } });
 	fetchTimerStatus.mockResolvedValue(IDLE);
 	await act(async () => expect(await timer.current.playTimer("b")).toBe(false));
@@ -167,27 +173,21 @@ it("says so when only the stop of a switch could be made", async () => {
 });
 
 it("reads the lists again once a status shows a change made elsewhere, and not before", async () => {
-	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	const invalidate = vi.spyOn(client, "invalidateQueries");
-	const wrapper = ({ children }: { children: ReactNode }) => (
-		<QueryClientProvider client={client}>{children}</QueryClientProvider>
-	);
-
-	fetchTimerStatus.mockResolvedValue(RUNNING);
-	const { result } = renderHook(() => useTimer(), { wrapper });
-	await waitFor(() => expect(result.current.selectedProjectId).toBe("a"));
+	const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+	const { timer, client } = await open(RUNNING);
+	expect(timer.current.selectedProjectId).toBe("a");
 	expect(invalidate).not.toHaveBeenCalled();
 
 	fetchTimerStatus.mockResolvedValue(IDLE);
 	await act(() => client.refetchQueries({ queryKey: timerStatusKey }));
-	await waitFor(() => expect(result.current.isRunning).toBe(false));
-	expect(result.current.selectedProjectId).toBe("a");
+	expect(timer.current).toMatchObject({ isRunning: false, selectedProjectId: "a" });
 	expect(invalidate).toHaveBeenCalledWith({ queryKey: projectKeys.all });
 	expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionKeys.all });
+	invalidate.mockRestore();
 });
 
 it("remembers a pause over a reload, until the timer runs or another project is picked", async () => {
-	const timer = await open(RUNNING);
+	const { timer } = await open(RUNNING);
 	apiMutate.mockResolvedValue({ status: "sent" });
 	fetchTimerStatus.mockResolvedValue(IDLE);
 	await act(() => timer.current.pauseTimer());
@@ -195,7 +195,7 @@ it("remembers a pause over a reload, until the timer runs or another project is 
 	const at = apiMutate.mock.calls[0][2].time;
 	expect(timer.current).toMatchObject({ isRunning: false, selectedProjectId: "a", pausedAt: at });
 
-	const again = await open(IDLE);
+	const { timer: again } = await open(IDLE);
 	expect(again.current.pausedAt).toBe(at);
 	act(() => again.current.selectProject("a"));
 	expect(again.current.pausedAt).toBe(at);
