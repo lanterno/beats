@@ -117,7 +117,9 @@ flash, and repeats the keys and the dusk sky's hex — change them in both place
 - **The accent is sunlight** and marks today, the running timer and a page's primary
   action. As text it is `text-accent-ink`, never the raw accent, which is under 2:1
   on a panel by day; small text in a tone takes `--success-ink` or
-  `--destructive-ink`, and big figures and fills the tone itself. Vacation, sick,
+  `--destructive-ink`, and big figures and fills the tone itself, but a fill with small
+  text on it (a Delete button, a count) is `--destructive-ink`. No text takes the muted
+  ink at part opacity: it is chosen to be just readable whole. Vacation, sick,
   holiday and other are the `tint-*` tokens.
 - **Fonts**, the app's own files (`client/fonts.css`, from `@fontsource`: Latin, Greek and
   Cyrillic; any other script is the system's): M PLUS Rounded 1c

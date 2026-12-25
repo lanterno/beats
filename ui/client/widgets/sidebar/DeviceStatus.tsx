@@ -61,7 +61,7 @@ export function DeviceStatus() {
 						{heartbeat.battery_voltage.toFixed(1)}V
 					</span>
 					{heartbeat.wifi_rssi && (
-						<span className="text-[10px] font-mono text-muted-foreground/70 ml-auto">
+						<span className="text-[10px] font-mono text-muted-foreground ml-auto">
 							{heartbeat.wifi_rssi}dBm
 						</span>
 					)}

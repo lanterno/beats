@@ -120,7 +120,7 @@ export function CommandPalette({
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						placeholder="Search projects, actions..."
-						className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
+						className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
 					/>
 					<kbd className="text-[10px] text-muted-foreground bg-secondary rounded-full px-2 py-0.5">
 						ESC

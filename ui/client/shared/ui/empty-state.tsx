@@ -15,7 +15,7 @@ export function EmptyState({ variant, message }: EmptyStateProps) {
 				{variant === "seedling" && <SproutingSeedling />}
 				{variant === "chart" && <GrowingChart />}
 			</div>
-			<p className="text-xs text-muted-foreground/50 text-center max-w-[200px]">{message}</p>
+			<p className="text-xs text-muted-foreground text-center max-w-[200px]">{message}</p>
 		</div>
 	);
 }

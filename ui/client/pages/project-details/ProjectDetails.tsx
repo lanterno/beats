@@ -190,7 +190,7 @@ export default function ProjectDetails() {
 			{/* Mobile back-link breadcrumb. Hidden on >= lg because the sidebar is the nav surface there. */}
 			<Link
 				to="/app"
-				className="lg:hidden inline-flex items-center gap-1 text-xs font-bold text-foreground/70 pt-3 pb-1 hover:text-foreground transition-colors"
+				className="lg:hidden inline-flex items-center gap-1 text-xs font-bold text-foreground/80 pt-3 pb-1 hover:text-foreground transition-colors"
 			>
 				<ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
 				Back

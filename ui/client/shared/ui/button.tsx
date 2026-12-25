@@ -10,7 +10,7 @@ const buttonVariants = cva(
 		variants: {
 			variant: {
 				default: "bg-accent text-accent-foreground hover:bg-accent/90",
-				destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+				destructive: "bg-destructive-ink text-destructive-foreground hover:bg-destructive-ink/90",
 				// The mockup's `.btn`: the heavier wash (28 %, the token the
 				// sidebar's active row also uses), so a button reads heavier
 				// than a chip on the lighter wash. Translucent, so a hover

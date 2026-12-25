@@ -636,7 +636,7 @@ mockup's colours.
 | `--card`, `--popover` | `#FFFDF7` at 93 % | `#243049` at 94 % |
 | `--foreground` | `#2B3A44` | `#ECF1F6` |
 | `--muted` | a sky-grey, `203 35% 85%` | `218 19% 28%` |
-| `--muted-foreground` | `206 10% 40%`, a step darker than the mockup's `#66737D` | `#A6B1BF` |
+| `--muted-foreground` | `206 10% 40%`, a step darker than the mockup's `#66737D` | `214 18% 79%`, a step lighter than the mockup's `#A6B1BF` |
 | `--secondary` (washes) | `rgb(114 176 214 / .16)` | `rgb(140 190 230 / .14)` |
 | `--border` | `rgb(43 58 68 / .09)` | `rgb(236 241 246 / .10)` |
 | `--accent` / `--primary` | `#F2B233`, foreground `#2B3A44` | `#F5C55B`, foreground `#2B3A44` |
@@ -682,7 +682,8 @@ The rules every page follows:
   accent; at dusk the two tokens are one colour.
 - **Small text in a tone takes the ink**: `--success-ink` and
   `--destructive-ink` for small figures, chips and alerts; the tone itself
-  only on big figures (large text passes at 3:1), fills and icons.
+  only on big figures (large text passes at 3:1), fills and icons. A fill with
+  small text on it, as a Delete button or a count, is `--destructive-ink`.
 - **The accent where it means something**: today, the running timer, one
   primary action a page, links in accent ink, and the pressed option of a
   segmented control (the mockup's `.seg`: the accent as a fill with ink on

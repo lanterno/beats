@@ -28,7 +28,7 @@ export interface VacationFieldsProps {
 	errorCls: string;
 }
 
-const hintCls = "mt-1 text-[11px] text-muted-foreground/70";
+const hintCls = "mt-1 text-[11px] text-muted-foreground";
 
 export function VacationFields({
 	values,

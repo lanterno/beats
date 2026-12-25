@@ -90,7 +90,7 @@ function goalHours(hours: number): string {
 	return `${Math.round(hours * 100) / 100} h`;
 }
 
-const ALERT = "mt-2.5 text-[13px] leading-normal text-destructive text-pretty";
+const ALERT = "mt-2.5 text-[13px] leading-normal text-destructive-ink text-pretty";
 
 /** "+2.0 h" for a balance term, "0.0 h" where the chip would say "even". */
 function signed(hours: number): string {
@@ -373,7 +373,7 @@ function Average({
 					{!known ? (error ? "—" : "…") : avg === null ? "—" : `${avg.toFixed(1)} h / week`}
 				</p>
 				{error ? (
-					<p role="alert" className="text-[13px] text-destructive mt-0.5">
+					<p role="alert" className="text-[13px] text-destructive-ink mt-0.5">
 						{describeError(error, "Could not load the earlier weeks")}
 					</p>
 				) : known ? (

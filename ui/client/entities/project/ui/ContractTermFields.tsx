@@ -54,7 +54,7 @@ const inputCls =
 	"w-full rounded-xl bg-secondary py-2 px-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-[3px] focus:ring-accent aria-invalid:ring-2 aria-invalid:ring-destructive/60";
 const labelCls =
 	"block font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground mb-1.5";
-const errorCls = "mt-1 text-xs text-destructive";
+const errorCls = "mt-1 text-xs text-destructive-ink";
 
 export function ContractTermFields({
 	values,

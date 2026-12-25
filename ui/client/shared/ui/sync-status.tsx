@@ -58,7 +58,7 @@ export function SyncStatus({ className, verbose = false }: SyncStatusProps) {
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1.5 text-[11px] text-muted-foreground/70",
+				"inline-flex items-center gap-1.5 text-[11px] text-muted-foreground",
 				className,
 			)}
 			title="All changes synced"

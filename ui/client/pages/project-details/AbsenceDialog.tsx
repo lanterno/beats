@@ -524,7 +524,7 @@ export function AbsenceDialog({
 							type="button"
 							variant="ghost"
 							size="sm"
-							className="text-destructive hover:text-destructive"
+							className="text-destructive-ink hover:text-destructive-ink"
 							disabled={busy}
 							onClick={() => void removeAll()}
 						>

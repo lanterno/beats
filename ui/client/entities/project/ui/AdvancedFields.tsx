@@ -146,11 +146,11 @@ export function AdvancedFields({
 					))}
 				</datalist>
 				{errors.category ? (
-					<p id="project-form-category-error" className="text-[11px] text-destructive mt-1">
+					<p id="project-form-category-error" className="text-[11px] text-destructive-ink mt-1">
 						{errors.category}
 					</p>
 				) : (
-					<p className="text-[11px] text-muted-foreground/60 mt-1">
+					<p className="text-[11px] text-muted-foreground mt-1">
 						Used by the daemon's flow-score category-fit matcher.
 					</p>
 				)}
@@ -184,7 +184,7 @@ export function AdvancedFields({
 					<p
 						id="project-form-github-repo-error"
 						role="alert"
-						className="text-[11px] text-destructive mt-1"
+						className="text-[11px] text-destructive-ink mt-1"
 					>
 						{errors.githubRepo ?? (
 							<>
@@ -194,10 +194,7 @@ export function AdvancedFields({
 					</p>
 				)}
 				{!repoInvalid && githubConnected === false && (
-					<p
-						id="project-form-github-repo-hint"
-						className="text-[11px] text-muted-foreground/70 mt-1"
-					>
+					<p id="project-form-github-repo-hint" className="text-[11px] text-muted-foreground mt-1">
 						Connect GitHub in Settings to populate commit counts for this project.
 					</p>
 				)}
@@ -207,7 +204,7 @@ export function AdvancedFields({
 				<span id="project-form-autostart-label" className={labelCls}>
 					Folders on your computer
 				</span>
-				<p id="project-form-autostart-hint" className="text-[11px] text-muted-foreground/60 mb-2">
+				<p id="project-form-autostart-hint" className="text-[11px] text-muted-foreground mb-2">
 					After eight focused minutes in one of them in VS Code, with the {APP_NAME} extension and
 					no timer running, the daemon can offer you one for this project. Only on Mac and Windows
 					for now. It never starts a timer by itself.
@@ -252,7 +249,7 @@ export function AdvancedFields({
 					</button>
 				</div>
 				{errors.autostartRepos && (
-					<p id="project-form-autostart-error" className="text-[11px] text-destructive mt-1">
+					<p id="project-form-autostart-error" className="text-[11px] text-destructive-ink mt-1">
 						{errors.autostartRepos}
 					</p>
 				)}

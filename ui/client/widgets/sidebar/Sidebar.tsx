@@ -237,10 +237,10 @@ export function Sidebar(props: SidebarProps) {
 												<span
 													aria-hidden="true"
 													className={cn(
-														"absolute -top-0.5 -right-0.5 rounded-full bg-destructive ring-2 ring-sidebar",
+														"absolute -top-0.5 -right-0.5 rounded-full ring-2 ring-sidebar",
 														attention.count
-															? "min-w-4 px-1 font-heading text-[10px] font-bold leading-4 text-destructive-foreground"
-															: "w-2.5 h-2.5",
+															? "bg-destructive-ink min-w-4 px-1 font-heading text-[10px] font-bold leading-4 text-destructive-foreground"
+															: "bg-destructive w-2.5 h-2.5",
 													)}
 												>
 													{attention.count}

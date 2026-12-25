@@ -533,7 +533,7 @@ export function ProjectForm({
 								Set up the contract now
 								<span
 									id="project-form-add-contract-hint"
-									className="block text-[11px] text-muted-foreground/70"
+									className="block text-[11px] text-muted-foreground"
 								>
 									A day job can wait for its contract — add it later from the project page.
 								</span>

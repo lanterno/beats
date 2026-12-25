@@ -232,7 +232,7 @@ export function ProjectHeader({ project, todayIso, onOpenSettings }: ProjectHead
 
 			{project.archived && (
 				<span
-					className="inline-flex items-center gap-2 rounded-full bg-destructive/20 px-[11px] py-[3px] text-xs font-bold text-destructive whitespace-nowrap"
+					className="inline-flex items-center gap-2 rounded-full bg-destructive/20 px-[11px] py-[3px] text-xs font-bold text-destructive-ink whitespace-nowrap"
 					title="This project is archived. Hidden from active pickers and lists."
 				>
 					{/* An organisation archives its own projects, and /unarchive

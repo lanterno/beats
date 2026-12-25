@@ -109,12 +109,8 @@ export function SidebarProjectList({ projects, timer, limit }: SidebarProjectLis
 								<span
 									className={cn(
 										"text-xs font-mono font-bold shrink-0",
-										project.weeklyMinutes === 0
-											? "text-muted-foreground/50"
-											: // On the heavier wash the muted ink is 3.4:1 at dusk.
-												isActive
-												? "text-foreground/80"
-												: "text-muted-foreground",
+										// On the heavier wash the muted ink is under 4.5:1 at dusk.
+										isActive ? "text-foreground/80" : "text-muted-foreground",
 									)}
 								>
 									{project.weeklyMinutes > 0 ? formatDuration(project.weeklyMinutes) : "—"}

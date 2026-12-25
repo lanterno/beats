@@ -233,7 +233,8 @@
 		--destructive-foreground: 45 100% 98%;
 		/*
 		  the owed tone as small text on a panel (#A84924, 5.4:1); #D2683F is
-		  3.4:1 there, so --destructive stays for figures and fills
+		  3.4:1 there, so --destructive stays for big figures and for fills with no
+		  small text on them
 		*/
 		--destructive-ink: 17 65% 40%;
 
@@ -306,7 +307,7 @@
 		--tint-vacation: #d9ebf6;
 		--tint-vacation-ink: #276a8e;
 		--tint-sick: #fbe3d9;
-		--tint-sick-ink: #b04e33;
+		--tint-sick-ink: #a94b31;
 		--tint-holiday: #e3f1d3;
 		--tint-holiday-ink: #356f3e;
 		--tint-other: #eeebe2;
@@ -337,7 +338,8 @@
 		--secondary-foreground: 210 36% 95%;
 
 		--muted: 218 19% 28%;
-		--muted-foreground: 214 18% 74%;
+		/* 4.5:1 on a wash, on a tab strip over the sky and on the row of today */
+		--muted-foreground: 214 18% 79%;
 
 		--accent: 41 89% 66%;
 		--accent-foreground: 204 23% 22%;
@@ -492,7 +494,8 @@
 		letter-spacing: -0.02em;
 	}
 
-	:where(p, span, li, h1, h2, h3, h4, h5, h6, a, button, label, td, th) {
+	/* Not `th`: a column takes its width from its heading, which must stay a word. */
+	:where(p, span, li, h1, h2, h3, h4, h5, h6, a, button, label, td) {
 		overflow-wrap: anywhere;
 		word-break: break-word;
 	}

@@ -86,7 +86,7 @@ export function FocusMode({
 				<button
 					type="button"
 					onClick={onClose}
-					className="px-3 py-1.5 rounded-full text-xs font-bold text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+					className="px-3 py-1.5 rounded-full text-xs font-bold text-muted-foreground hover:text-foreground transition-colors"
 				>
 					ESC
 				</button>
@@ -112,26 +112,25 @@ export function FocusMode({
 			{/* Pulse indicator */}
 			<div className="mt-6 flex items-center gap-2">
 				<span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-				<span className="text-muted-foreground/60 text-sm">Recording</span>
+				<span className="text-muted-foreground text-sm">Recording</span>
 			</div>
 
 			{/* Stop button */}
 			<button
 				type="button"
 				onClick={onStop}
-				className="mt-12 flex items-center gap-2.5 px-8 py-3 rounded-full text-sm font-bold bg-destructive text-destructive-foreground hover:bg-destructive/85 transition-colors"
+				className="mt-12 flex items-center gap-2.5 px-8 py-3 rounded-full text-sm font-bold bg-destructive-ink text-destructive-foreground hover:bg-destructive-ink/85 transition-colors"
 			>
 				<Square className="w-4 h-4" />
 				Stop
 			</button>
 
 			{/* Keyboard hint */}
-			<p className="absolute bottom-6 text-muted-foreground/20 text-xs">
+			<p className="absolute bottom-6 text-muted-foreground text-xs">
 				Press{" "}
-				<kbd className="px-2 py-0.5 rounded-full bg-secondary/30 text-muted-foreground/30">F</kbd>{" "}
-				or{" "}
-				<kbd className="px-2 py-0.5 rounded-full bg-secondary/30 text-muted-foreground/30">ESC</kbd>{" "}
-				to exit
+				<kbd className="px-2 py-0.5 rounded-full bg-secondary/30 text-muted-foreground">F</kbd> or{" "}
+				<kbd className="px-2 py-0.5 rounded-full bg-secondary/30 text-muted-foreground">ESC</kbd> to
+				exit
 			</p>
 		</div>
 	);

@@ -166,7 +166,7 @@ function VacationTally({
 	return (
 		<>
 			<p>{[`${year}: ${words.headline}`, ...others].join(" · ")}</p>
-			<p className="text-xs text-muted-foreground/80">{words.detail}</p>
+			<p className="text-xs text-muted-foreground">{words.detail}</p>
 		</>
 	);
 }
