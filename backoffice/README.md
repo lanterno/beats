@@ -66,7 +66,7 @@ client/
 ├── app/App.tsx        the shell: the grouped sidebar, the mark, the
 │                      deployment label, the /me badge, the routes
 ├── app/Palette.tsx    ⌘K: pages, a command's review, one exact account
-├── pages/             Today, Queue, Accounts, Account, Review, Organisations,
+├── pages/             Today, Accounts, Account, Review, Organisations,
 │                      Trust, People, Plan, Results, Capacity, Releases,
 │                      Jobs, Compliance, Audit, Access, Runbooks — one file per
 │                      operator job
@@ -75,7 +75,7 @@ client/
     │                  credential), the command POST, generated types + schema
     ├── lib/           renderings (bytes, days, counts), the hour, which
     │                  deployment this is, what a failure says to the
-    │                  operator, Today's sentence, and the queue's, the
+    │                  operator, Today's two sentences, and the queue's, the
     │                  plan's, the palette's and the organisations' rules
     ├── commands.ts    every command in the operator's words, as its review
     │                  shows it: who notices, the undo, the boxes, the change

@@ -1,8 +1,9 @@
 /**
  * Today's sentence (docs/backoffice.md § The pages, Today), apart from the
  * page so it can be tested. In this order: what is wrong, in its figures; a
- * check that did not answer, by name; what the queue holds; and only then that
- * nothing needs anybody.
+ * check that did not answer, by name; what is the operator's to do; and only
+ * then that the product is running fine. The other half, whether it grows, is
+ * `growing.ts`.
  *
  * That last one is said only while every check behind it has answered in the
  * last two minutes. A page that says all is well when it does not know is
@@ -18,7 +19,7 @@ import type {
 } from "@/shared/api/schema";
 import { minuteOf, whole } from "./format";
 import { healthHeadline, percent } from "./health";
-import { bucketOf, dueLabel, kindOf, needing, waitingOut } from "./queue";
+import { bucketOf, dueLabel, kindOf, worthKnowing, yours } from "./queue";
 import { isBad, rerunAdvice, short } from "./releases";
 
 /** One read behind the sentence, as TanStack Query holds it. */
@@ -236,9 +237,9 @@ export function today(checks: Checks, now: Date, frozen?: boolean): Said {
 			? null
 			: `That is as of ${lastKnown(checks, name)} UTC.`;
 
-	const rows = needing(checks.queue.data ?? [], now);
+	const rows = yours(checks.queue.data ?? [], now);
 	const first = rows[0] ? `${kindOf(rows[0], now).title(rows[0])}. ${dueLabel(rows[0], now)}.` : "";
-	const inQueue = first ? [`First in the queue: ${first}`, dated("queue")] : [];
+	const inQueue = first ? [`First to do: ${first}`, dated("queue")] : [];
 
 	const wrong = troubles(checks, frozen);
 	const worst = wrong[0];
@@ -298,16 +299,16 @@ export function today(checks: Checks, now: Date, frozen?: boolean): Said {
 			lead: `First: ${first} ${up}.`,
 		};
 	}
-	const waiting = waitingOut(checks.queue.data ?? [], now).length;
+	const others = worthKnowing(checks.queue.data ?? [], now).length;
 	return {
 		about: "nothing",
-		title: "Nothing needs you right now.",
+		title: "The product is running fine.",
 		lead: joined([
 			`${up}, and ${failures(figures)}.`,
 			checks.deploy.data?.deploy?.newest === "starting" ? "A new release is starting." : null,
-			waiting === 0
+			others === 0
 				? null
-				: `${waiting === 1 ? "One job is waiting out its window, and needs" : `${waiting} jobs are waiting out their windows, and need`} nothing until you want to stop ${waiting === 1 ? "it" : "one"}.`,
+				: `${others === 1 ? "One thing is" : `${others} things are`} worth knowing, below.`,
 		]),
 	};
 }

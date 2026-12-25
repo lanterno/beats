@@ -26,7 +26,6 @@ import { NotFound } from "@/pages/NotFound";
 import { Organisation, Organisations } from "@/pages/Organisations";
 import { People } from "@/pages/People";
 import { Plan } from "@/pages/Plan";
-import { Queue } from "@/pages/Queue";
 import { Releases } from "@/pages/Releases";
 import { Results } from "@/pages/Results";
 import { Review } from "@/pages/Review";
@@ -38,10 +37,9 @@ import type { OperatorMe, PlanState, QueueRow } from "@/shared/api/schema";
 import { APP_NAME } from "@/shared/config/brand";
 import { applyHour, type Hour, readHour } from "@/shared/lib/hour";
 import { waitingForOwner } from "@/shared/lib/plan";
-import { jobsOn, waiting } from "@/shared/lib/queue";
+import { jobsOn, yours } from "@/shared/lib/queue";
 import { deployment } from "@/shared/lib/where";
 import {
-	BellIcon,
 	BrandMark,
 	BuildingIcon,
 	ChevronIcon,
@@ -62,11 +60,10 @@ const queryClient = new QueryClient({
 	defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
-/** What a nav entry's badge counts. The queue's rows and not the Attention
- * counts summed: those count approvals where the queue has one row per
- * organisation, and leave out what the queue lists before it is due. Jobs are
- * those unfinished; done ones are history and belong on their page. */
-type Badge = "queue" | "jobs" | "plan";
+/** What a nav entry's badge counts. Today's is what is the operator's to
+ * do, as its sentence and its list say it. Jobs are those unfinished; done ones
+ * are history and belong on their page. */
+type Badge = "yours" | "jobs" | "plan";
 
 interface Entry {
 	to: string;
@@ -78,10 +75,7 @@ interface Entry {
 const GROUPS: Array<{ label: string; items: Entry[] }> = [
 	{
 		label: "Now",
-		items: [
-			{ to: "/", label: "Today", Icon: SunIcon },
-			{ to: "/queue", label: "Work queue", Icon: BellIcon, badge: "queue" },
-		],
+		items: [{ to: "/", label: "Today", Icon: SunIcon, badge: "yours" }],
 	},
 	{
 		label: "Marketing and sales",
@@ -221,7 +215,7 @@ function Nav() {
 		queryFn: () => get<PlanState>("/api/operator/plan"),
 	});
 	const counts: Record<Badge, number> = {
-		queue: queue.data ? waiting(queue.data) : 0,
+		yours: queue.data ? yours(queue.data, new Date()).length : 0,
 		jobs: queue.data ? jobsOn(queue.data) : 0,
 		plan: plan.data?.plan ? waitingForOwner(plan.data.plan, plan.data.asked).length : 0,
 	};
@@ -297,7 +291,8 @@ function Shell() {
 					<Topbar />
 					<Routes>
 						<Route path="/" element={<Today />} />
-						<Route path="/queue" element={<Queue />} />
+						{/* Its rows stand on Today since 2026-12-25. */}
+						<Route path="/queue" element={<Navigate to="/" replace />} />
 						<Route path="/accounts" element={<Accounts />} />
 						<Route path="/accounts/:id" element={<Account />} />
 						<Route path="/review/:command/:subject" element={<Review />} />

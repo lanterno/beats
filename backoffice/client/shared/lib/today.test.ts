@@ -122,10 +122,10 @@ const quiet: Checks = {
 const say = (over: Partial<Checks> = {}, frozen?: boolean) =>
 	today({ ...quiet, ...over }, NOW, frozen);
 
-describe("nothing needs you", () => {
+describe("running fine", () => {
 	it("is said when every check answered and none asks for anything, with the figures behind it", () => {
 		expect(say()).toEqual({
-			title: "Nothing needs you right now.",
+			title: "The product is running fine.",
 			lead: "Up 99.97% over the last day, and 2 of the last hour's requests failed (0.04%).",
 			about: "nothing",
 		});
@@ -176,10 +176,14 @@ describe("nothing needs you", () => {
 		);
 	});
 
-	it("names a job in its window, which needs nothing", () => {
-		const said = say({ queue: answered([row("job_queued", "2026-12-28T00:00:00Z")]) });
+	it("counts what is not the operator's to do as worth knowing, and no more", () => {
+		const others = [
+			row("job_queued", "2026-12-28T00:00:00Z"),
+			row("organisation_without_owner", "2026-12-22T00:00:00Z", null),
+		];
+		const said = say({ queue: answered(others) });
 		expect(said.about).toBe("nothing");
-		expect(said.lead).toContain("One job is waiting out its window");
+		expect(said.lead).toContain("2 things are worth knowing, below.");
 	});
 
 	it("takes a deployment with no status page, or nothing published yet, as it is", () => {
@@ -212,11 +216,11 @@ describe("something is wrong", () => {
 	it("opens on the share of requests that failed, whatever the queue holds", () => {
 		const said = say({
 			health: answered(health({ error_share: 0.472, errors: 1190, availability: 0.962 })),
-			queue: answered([row("organisation_without_owner", "2026-12-22T00:00:00Z", null)]),
+			queue: answered([row("job_failed", "2026-12-20T00:00:00Z")]),
 		});
 		expect(said.title).toBe("47.2% of requests failed in the last hour.");
 		expect(said.lead).toContain("Up 96.20% over the last day, below the 99.5% target.");
-		expect(said.lead).toContain("First in the queue: Organisation 439011 has no owner. Today.");
+		expect(said.lead).toContain("First to do: Job 439011 failed three times. Overdue 2 d.");
 		expect(said.runbook).toBe("api-5xx");
 		expect(said.about).toBe("trouble");
 	});
@@ -327,7 +331,7 @@ describe("something is wrong", () => {
 				// Of the title and of the line above, and not of what follows.
 				"That is as of 2026-12-22 11:59 UTC.",
 				"Customers are being told of an outage.",
-				"First in the queue: Job 439011 failed three times. Overdue 2 d.",
+				"First to do: Job 439011 failed three times. Overdue 2 d.",
 				"That is as of 2026-12-22 11:00 UTC.",
 				"2 checks did not answer: live health and the work queue.",
 			].join(" "),
@@ -351,7 +355,7 @@ describe("a check did not answer", () => {
 			queue: answered([row("job_failed", "2026-12-20T00:00:00Z")]),
 		});
 		expect(said.title).toBe("One check did not answer: live health.");
-		expect(said.lead).toContain("First in the queue: Job 439011 failed three times. Overdue 2 d.");
+		expect(said.lead).toContain("First to do: Job 439011 failed three times. Overdue 2 d.");
 		expect(said.about).toBe("silence");
 	});
 

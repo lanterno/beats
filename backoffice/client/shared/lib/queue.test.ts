@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { QueueRow } from "@/shared/api/schema";
-import { bucketOf, dueLabel, KINDS, kindOf, needing, queueHeadline, waitingOut } from "./queue";
+import { bucketOf, dueLabel, KINDS, kindOf, worthKnowing, yours } from "./queue";
 
 const NOW = new Date("2026-11-14T12:00:00Z");
 const at = (iso: string) => ({ since: "2026-11-01T00:00:00Z", due: iso });
@@ -35,28 +35,25 @@ describe("dueLabel", () => {
 	});
 });
 
-describe("queueHeadline", () => {
-	const row = (due: string) => ({
-		kind: "job_failed" as const,
+describe("whose a row is", () => {
+	const row = (kind: QueueRow["kind"]): QueueRow => ({
+		kind,
 		subject_id: "x",
-		since: due,
-		due,
+		since: null,
+		due: "2026-11-20T00:00:00Z",
 		count: 1,
 	});
 
-	it("says nothing is waiting on an empty queue", () => {
-		expect(queueHeadline([], NOW)).toBe("Nothing is waiting.");
-	});
-
-	it("names how many are overdue", () => {
-		expect(queueHeadline([row("2026-11-13T00:00:00Z"), row("2026-11-20T00:00:00Z")], NOW)).toBe(
-			"Two things are waiting. One is overdue.",
-		);
-	});
-
-	it("falls back to figures past the words it has", () => {
-		const many = Array.from({ length: 5 }, () => row("2026-11-20T00:00:00Z"));
-		expect(queueHeadline(many, NOW)).toBe("5 things are waiting.");
+	it("is the operator's for what only they can settle, and each row is on one list", () => {
+		const rows = (Object.keys(KINDS) as Array<QueueRow["kind"]>).map(row);
+		expect(yours(rows, NOW).map(({ kind }) => kind)).toEqual([
+			"job_failed",
+			"erasure_request_open",
+			"account_near_coach_cap",
+			"coach_near_ceiling",
+			"database_near_storage_limit",
+		]);
+		expect(yours(rows, NOW).length + worthKnowing(rows, NOW).length).toBe(rows.length);
 	});
 });
 
@@ -73,7 +70,7 @@ describe("a job's row", () => {
 	it("is in its window until two ticks past its time, and then needs somebody", () => {
 		const next = job("2026-11-14T11:31:00Z");
 		expect(kindOf(next, NOW).title(next)).toBe("Job 439011 is waiting out its window");
-		expect([bucketOf(next, NOW), needing([next], NOW), waitingOut([next], NOW)]).toEqual([
+		expect([bucketOf(next, NOW), yours([next], NOW), worthKnowing([next], NOW)]).toEqual([
 			"today",
 			[],
 			[next],
@@ -82,7 +79,7 @@ describe("a job's row", () => {
 		expect(kindOf(late, NOW).title(late)).toBe(
 			"Job 439011 was to run at 2026-11-14 11:29 UTC and is not done",
 		);
-		expect([bucketOf(late, NOW), needing([late], NOW), waitingOut([late], NOW)]).toEqual([
+		expect([bucketOf(late, NOW), yours([late], NOW), worthKnowing([late], NOW)]).toEqual([
 			"overdue",
 			[late],
 			[],

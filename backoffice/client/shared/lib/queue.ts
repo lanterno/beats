@@ -1,5 +1,5 @@
 /**
- * The queue's rules, apart from the page so they can be tested: which bucket a
+ * The queue's rules, apart from Today so they can be tested: which bucket a
  * row is in, how its due date reads, and what each kind of row says and
  * links to. The API answers ids and dates only (`GET /api/operator/queue`);
  * every word here is the control plane's own.
@@ -200,32 +200,27 @@ export function kindOf(row: QueueRow, now: Date): Kind {
 	return row.kind === "job_queued" && isLate(row.due, now) ? { ...kind, ...LATE } : kind;
 }
 
-/** The rows that need somebody: all but a job in its window, which is there
- * so that it can still be stopped. */
-export const needing = (rows: readonly QueueRow[], now: Date): QueueRow[] =>
-	rows.filter((row) => row.kind !== "job_queued" || isLate(row.due, now));
+/** The kinds that are the operator's to act on. The others are somebody
+ * else's to settle, or a brake that lifts itself. */
+const YOURS: ReadonlySet<QueueRow["kind"]> = new Set([
+	"job_failed",
+	"erasure_request_open",
+	"account_near_coach_cap",
+	"coach_near_ceiling",
+	"database_near_storage_limit",
+]);
 
-/** The jobs in their window. */
-export const waitingOut = (rows: readonly QueueRow[], now: Date): QueueRow[] =>
-	rows.filter((row) => row.kind === "job_queued" && !isLate(row.due, now));
+/** What is the operator's to do, which the sentence, the list and the badge
+ * on Today all count. A job past its time is, since its runner stopped. */
+export const yours = (rows: readonly QueueRow[], now: Date): QueueRow[] =>
+	rows.filter((row) => YOURS.has(row.kind) || (row.kind === "job_queued" && isLate(row.due, now)));
+
+/** The rest: a job in its window among them, which can still be stopped. */
+export const worthKnowing = (rows: readonly QueueRow[], now: Date): QueueRow[] => {
+	const own = new Set(yours(rows, now));
+	return rows.filter((row) => !own.has(row));
+};
 
 /** The jobs on the queue, for the badge of the page that lists them. */
 export const jobsOn = (rows: readonly QueueRow[]): number =>
 	rows.filter((row) => row.kind === "job_queued" || row.kind === "job_failed").length;
-
-/** How many things are waiting: one a row, as the queue lists them. The
- * sidebar's badge counts this, so it says what the page will show. */
-export function waiting(rows: readonly QueueRow[]): number {
-	return rows.length;
-}
-
-const WORDS = ["Nothing is", "One thing is", "Two things are", "Three things are"];
-
-/** The page's sentence: how many are waiting, and how many are overdue. */
-export function queueHeadline(rows: QueueRow[], now: Date): string {
-	const n = waiting(rows);
-	const over = rows.filter((row) => bucketOf(row, now) === "overdue").length;
-	const head = `${WORDS[n] ?? `${n} things are`} waiting.`;
-	if (over === 0) return head;
-	return `${head} ${over === 1 ? "One is" : `${over} are`} overdue.`;
-}

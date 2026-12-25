@@ -11,8 +11,8 @@ What a stranger meets on the way in is [shop-window.md](shop-window.md).
 **The short version.** The back office was built to run the platform. It is thorough about what
 can go wrong and says little about who comes and who stays. So it gets a second half:
 
-- **Today** says how both halves stand, running the product and growing it, and names one next
-  step.
+- **Today** says how both halves stand, running the product and growing it, and names the next
+  step. It is built ([docs/backoffice.md](../docs/backoffice.md) § *The pages*).
 - **Plan** is the marketing and sales center: one page over one private file that Claude writes.
   It is built, and keeps the owner's answers
   ([docs/backoffice.md](../docs/backoffice.md) § *The plan*).
@@ -32,11 +32,8 @@ Measured on 2026-12-22 on two copies with made-up data, a small one and one with
 sentences that were not true and the pages that slid sideways on a phone were mended the same day
 ([docs/backoffice.md](../docs/backoffice.md) § *Deployment* and § *The pages*).
 
-- **Nothing on it says whether anybody came.** After 131 sign-ups in a month it said "One thing
-  needs you. First: Organisation e00b01 has no owner.", on which the operator may act only when
-  somebody there writes in.
-- **Rows show ids where a name is allowed and already served.** "Waiting out a window" shows a
-  job's id, and never says that somebody's account is about to be erased.
+- **Rows show ids where a name is allowed and already served.** A job in its window shows its
+  id, and never says that somebody's account is about to be erased.
 - **It can hardly be used on a phone.** The menu is a strip 2,074 px long with three entries in
   view, and the link that cancels a job is off the screen. The phone design approved in
   [docs/backoffice-mock/](../docs/backoffice-mock/) was never built.
@@ -59,7 +56,7 @@ Records (opens)         Jobs and windows · Privacy and compliance · Audit log 
 
 | Entry | Takes in | Answers |
 |---|---|---|
-| Today | Work queue | Is it running, is it growing, what do I do next? |
+| Today | built 2026-12-25 | Is it running, is it growing, what do I do next? |
 | Plan | built 2026-12-25 | What are we trying, what waits for me, what is Claude on? |
 | Results | built 2026-12-25 | Who came, and who stayed? |
 | People | Accounts, its lookup on top | Who is this, and what can I do about it? |
@@ -69,39 +66,9 @@ Records (opens)         Jobs and windows · Privacy and compliance · Audit log 
 | Records | five pages, unchanged | What was done, what was promised, what waits |
 
 Sales has no page of its own: a list of organisations by how far they have got would be the list
-on Organisations a second time. Old addresses redirect (`/queue`, `/accounts`). Merging
+on Organisations a second time. Old addresses redirect (`/queue` does, `/accounts` will). Merging
 health with releases, tabs inside Records and a bar of four places on the phone are the better end
 state, and wait until the owner uses it from a phone.
-
-The names and figures in the drawings on this page are made up.
-
-### What Today says
-
-```
-The product is running fine. One listing is ready to send.
-
-YOUR NEXT STEP
-  Send the timer to a browser's store                 about 35 minutes
-  The build, the text and the pictures are ready.
-  [Open the step]   Not this week
-
-RUNNING IT                            GROWING IT
-  Yours to do: nothing                  13 signed up in 7 days, 41 in the 7 before
-  Worth knowing:                        75 people logged time last week, 85 before
-    Northwind has no owner              29 of the 64 from the week of 7 December
-    An account is erased in 5 days        came back
-  Up 99.7% · errors 0.04% · 412 ms      The plan: step 4 of 11
-```
-
-**Running it** is the sentence Today opens on already ([docs/backoffice.md](../docs/backoffice.md)
-§ *The pages*, Today), with only the operator's own rows counted as due and "The product is running
-fine." at its end. **Growing it** is the first of these that is true: something went out in the last 48
-hours, and what followed; a step waits for the owner; nothing waits, and what Claude is on.
-
-Only four kinds of queue row are the operator's to act on: a failed job, an open erasure request,
-an account near its coach cap, the database near its limit. A fifth is Pete's spending near
-its ceiling. Those are *Yours to do* and the badge. The other kinds are *Worth knowing*, which ends
-the row that reads "Today" for ever.
 
 ## The marketing and sales center
 
@@ -131,10 +98,6 @@ changed there when its step ships:
 
 | Under | Says today | Becomes |
 |---|---|---|
-| *Today* | One sentence, about running the product | Two, side by side. A launch makes "is it up?" and "did anyone come?" the first two questions |
-| *Work queue* | It has a page | Its rows stand on Today. A second page only makes the counts disagree |
-| *Work queue* | The badge counts every row the queue lists | It counts only the kinds that are the operator's to act on, so a row nobody can act on no longer keeps it lit |
-| *Work queue* | "Nothing is stored" about a row | Holds for the platform's rows. A plan's step is a task, so it has a state |
 | *People* and *Hours logged* | They are for the people who market the product, not for its operator | They are the owner's, so they sit in the owner's menu |
 
 ## What must not happen
@@ -163,13 +126,9 @@ changed there when its step ships:
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
 sentences that were not true, shipped on 2026-12-22, steps 3 and 4, Plan with the owner's answers and the *Records* entry of the menu, on 2026-12-25, step 5, the brake for a day with many people
-([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and step 6, Results, on 2026-12-25.
+([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and steps 6 and 7, Results and Today, on 2026-12-25.
 
-- [ ] **7. Today, both halves** (M). `shared/lib/today.ts` with three pure functions:
-  what is running, what is growing, what is next. The queue's rows with their reasons, `/queue`
-  redirecting. The figures' age is printed. *Done when* the badge, the sentence and the list agree on
-  all three fixture days.
-- [ ] **8. One list of people, names, seats, nine entries** (L, after 7). The lookup moves on top
+- [ ] **8. One list of people, names, seats, nine entries** (L). The lookup moves on top
   of People; pills instead of typing, from what a row already holds (new this week, no session yet,
   suspended), 50 rows at a time, kept in the URL. No *came back* and no *quiet* there: that would take
   each person's working days, and Results says how many, in groups. The queue and the job list carry an
@@ -177,8 +136,8 @@ sentences that were not true, shipped on 2026-12-22, steps 3 and 4, Plan with th
   to type. Organisations gains its columns, with the organisation reads carved out of
   `operator_reads.py`. *Limits and abuse* keeps `/trust` and gains the two switch panels of
   `pages/Access.tsx`; what is left of that page becomes *Who can get in* and keeps `/access`, and the
-  links to the switches move along (`shared/lib/queue.ts:133`, `:141` and `:152`, `pages/Today.tsx:352`,
-  `shared/commands.ts:126`). The menu, the phone and ⌘K read one list, where today two are kept by hand
+  links to the switches move along (`shared/lib/queue.ts:133`, `:141`, `:152` and `:176`, `pages/Today.tsx:497`,
+  `shared/commands.ts:188`). The menu, the phone and ⌘K read one list, where today two are kept by hand
   (`app/App.tsx:64`, `shared/lib/palette.ts:38`). *Done when* nine entries fit 1,280 by 800 and every old
   address lands.
 - [ ] **9. The phone** (M, after 8, and only if the owner opens it there; Plan and the sign-up review

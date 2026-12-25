@@ -38,7 +38,6 @@ export interface Destination {
 
 export const PAGES: Destination[] = [
 	{ label: "Today", to: "/" },
-	{ label: "Work queue", to: "/queue" },
 	{ label: "Plan", to: "/plan" },
 	{ label: "Results", to: "/results" },
 	{ label: "Accounts", to: "/accounts" },

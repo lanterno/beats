@@ -13,7 +13,7 @@ test.describe("Today opens on", () => {
 
 	test("nothing, on a quiet day, with the figures behind it", async ({ page }) => {
 		await open(page, quiet, "/");
-		await expect(page.locator(title)).toHaveText("Nothing needs you right now.");
+		await expect(page.locator(title)).toHaveText("The product is running fine.");
 		await expect(page.getByText("Up 99.97% over the last day, and 2 of")).toBeVisible();
 	});
 
@@ -38,12 +38,12 @@ test.describe("Today opens on", () => {
 
 	test("nothing no longer, once its answers have aged", async ({ page }) => {
 		await open(page, quiet, "/");
-		await expect(page.locator(title)).toHaveText("Nothing needs you right now.");
+		await expect(page.locator(title)).toHaveText("The product is running fine.");
 		// The API stops answering while the page stays open.
 		await page.unroute("**/api/operator/**");
 		await page.route("**/api/operator/**", (route) => route.abort());
 		await page.clock.setFixedTime(new Date(NOW.getTime() + 3 * 60_000));
-		await expect(page.locator(title)).not.toHaveText("Nothing needs you right now.", {
+		await expect(page.locator(title)).not.toHaveText("The product is running fine.", {
 			timeout: 40_000,
 		});
 	});
@@ -199,3 +199,20 @@ for (const width of [360, 1440]) {
 		expect(problems).toEqual([]);
 	});
 }
+
+test.describe("what is the operator's to do", () => {
+	test("is one count in the menu and on the list, and an old link leads to it", async ({
+		page,
+	}) => {
+		await open(page, busy, "/queue");
+		await expect(page).toHaveURL("/");
+		await expect(page.getByRole("link", { name: "Today" }).first()).toHaveText(/4/);
+		const list = page.locator("section", {
+			has: page.getByRole("heading", { name: "Yours to do" }),
+		});
+		// The plan's step stands after them, and has a count of its own.
+		await expect(list.getByRole("listitem")).toHaveCount(5);
+		await list.getByRole("link", { name: "Open the step" }).click();
+		await expect(page.locator("details[open]")).toHaveCount(1);
+	});
+});

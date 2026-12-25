@@ -1,30 +1,38 @@
 /**
- * Today: the reason to open the control plane (docs/backoffice.md § The
- * pages). One sentence saying what matters, off the checks and then the queue
- * (shared/lib/today.ts); the next things due; whether the product is up and
- * what customers are told; the jobs waiting out a window; the last few things
- * the back office did; and what the platform costs. Every figure is one of
- * the reads the other pages already make, and Shipped says whether the API's
- * newest revision became ready.
+ * Today: the reason to open the back office (docs/backoffice.md § The
+ * pages). One sentence on how both halves stand, running the product
+ * (shared/lib/today.ts) and growing it (shared/lib/growing.ts); what is the
+ * operator's to do, with the plan's next step after it; what is only worth
+ * knowing, beside who came and who stayed; whether the product is up and what
+ * customers are told; what it costs, what shipped, and the last few things the
+ * back office did. Every figure is one of the reads the other pages make.
  */
 
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { get } from "@/shared/api/client";
 import type {
+	AbuseReport,
 	CapacityReport,
 	DeployStateReport,
 	FreezeState,
+	GrowthReport,
+	HoursReport,
+	PlanState,
+	PlanStep,
 	PublicStatus,
 	QueueRow,
 	ReleasesReport,
 } from "@/shared/api/schema";
 import { useConsole } from "@/shared/lib/console";
 import { dollars, formatBytes, minuteOf } from "@/shared/lib/format";
+import { growing, loggedTime, nextStep, signedUp } from "@/shared/lib/growing";
 import { LIVE, useHealth } from "@/shared/lib/health";
-import { bucketOf, dueLabel, kindOf, needing, waitingOut } from "@/shared/lib/queue";
+import { doneSaid } from "@/shared/lib/plan";
+import { bucketOf, dueLabel, kindOf, worthKnowing, yours } from "@/shared/lib/queue";
 import { deploySentence, releasesHeadline } from "@/shared/lib/releases";
+import { groupSentence } from "@/shared/lib/results";
 import { today } from "@/shared/lib/today";
 import { useNow } from "@/shared/lib/useNow";
 import {
@@ -43,12 +51,12 @@ import {
 import { Answer } from "@/shared/ui/Answer";
 import { HealthPanel } from "@/shared/ui/HealthPanel";
 
-/** How many of the queue's rows Today shows before "Open the queue". */
+/** How many of a list's rows are shown until all are asked for. */
 const NEXT = 4;
 /** How many audit rows. */
 const RECENT = 5;
 /** How often the sentence is worked out again with nothing new read, so that
- * "nothing needs you" does not outlive the answers behind it. */
+ * "running fine" does not outlive the answers behind it. */
 const TICK = 5_000;
 
 type Row = Record<string, unknown>;
@@ -129,53 +137,162 @@ function StatusPanel({ status }: { status: UseQueryResult<PublicStatus> }) {
 	);
 }
 
-/** The next few rows of the queue, each with the way to it; nothing when
- * nothing is due. */
-function DueNext({ queue, now }: { queue: UseQueryResult<QueueRow[]>; now: Date }) {
-	const due = queue.data ? needing(queue.data, now) : null;
-	// Nothing due, or the first read still on its way and never failed.
-	if (due ? due.length === 0 : queue.errorUpdatedAt === 0) return null;
+/** One of the queue's rows: what it is, why it is here, and the way to it. */
+function Row({ row, now, first }: { row: QueueRow; now: Date; first: boolean }) {
+	const kind = kindOf(row, now);
 	return (
-		<Panel raised title="Due next">
+		<li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hairline py-3 first:border-0">
+			<div className="min-w-0 flex-1 basis-60">
+				<p className="text-[15px]">{kind.title(row)}</p>
+				<p className="text-[14px] text-ink-muted">
+					{kind.why}{" "}
+					<Link to={`/runbooks/${kind.runbook}`} className="link">
+						Runbook<span className="sr-only">: {kind.title(row)}</span>
+					</Link>
+				</p>
+			</div>
+			{/* Nothing says how long a row without a day has been true. */}
+			{row.since ? (
+				<Chip tone={bucketOf(row, now) === "overdue" ? "owed" : "quiet"}>{dueLabel(row, now)}</Chip>
+			) : null}
+			<Link to={kind.to(row)} className={buttonClass(first ? "primary" : "secondary")}>
+				{kind.next}
+			</Link>
+		</li>
+	);
+}
+
+function Rows({
+	rows,
+	now,
+	lead = false,
+	children,
+}: {
+	rows: QueueRow[];
+	now: Date;
+	/** Whether the first is the thing to do. */
+	lead?: boolean;
+	children?: ReactNode;
+}) {
+	const [all, setAll] = useState(false);
+	const shown = all ? rows : rows.slice(0, NEXT);
+	return (
+		<>
+			<ul className="px-6 pb-3">
+				{shown.map((row, i) => (
+					<Row key={`${row.kind}:${row.subject_id}`} row={row} now={now} first={lead && i === 0} />
+				))}
+				{children}
+			</ul>
+			{rows.length > shown.length ? (
+				<div className="px-6 pb-5">
+					<button type="button" onClick={() => setAll(true)} className={buttonClass("secondary")}>
+						Show all {rows.length}
+					</button>
+				</div>
+			) : null}
+		</>
+	);
+}
+
+/** What is the operator's to do, and after it the plan's next step. Nothing
+ * when there is neither. */
+function YoursToDo({
+	queue,
+	step,
+	now,
+}: {
+	queue: UseQueryResult<QueueRow[]>;
+	step: PlanStep | null;
+	now: Date;
+}) {
+	const due = queue.data ? yours(queue.data, now) : null;
+	const next = step ? (
+		<li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hairline py-3 first:border-0">
+			<div className="min-w-0 flex-1 basis-60">
+				<p className="text-[15px]">{step.title}</p>
+				<p className="text-[14px] text-ink-muted">{step.why}</p>
+			</div>
+			{step.minutes ? <Chip>About {step.minutes} min</Chip> : null}
+			<Link
+				to={`/plan#${step.id}`}
+				className={buttonClass(due && due.length === 0 ? "primary" : "secondary")}
+			>
+				Open the step
+			</Link>
+		</li>
+	) : null;
+	// Nothing to do, or the first read still on its way and never failed.
+	if (!next && (due ? due.length === 0 : queue.errorUpdatedAt === 0)) return null;
+	return (
+		<Panel raised title="Yours to do">
 			<Answer of={queue}>
 				{(rows) => (
-					<>
-						<ul className="px-6 pb-3">
-							{needing(rows, now)
-								.slice(0, NEXT)
-								.map((row, i) => (
-									<li
-										key={`${row.kind}:${row.subject_id}`}
-										className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hairline py-3 first:border-0"
-									>
-										<span className="min-w-[14rem] flex-1 text-[15px]">
-											{kindOf(row, now).title(row)}
-										</span>
-										<Chip tone={bucketOf(row, now) === "overdue" ? "owed" : "quiet"}>
-											{dueLabel(row, now)}
-										</Chip>
-										<Link
-											to={kindOf(row, now).to(row)}
-											className={buttonClass(i === 0 ? "primary" : "secondary")}
-										>
-											{kindOf(row, now).next}
-										</Link>
-									</li>
-								))}
-						</ul>
-						{(due?.length ?? 0) > NEXT ? (
-							<p className="px-6 pb-4 text-[14px]">
-								<Link to="/queue" className="link">
-									{(due?.length ?? 0) - NEXT} more in the queue
-								</Link>
-							</p>
-						) : null}
-					</>
+					<Rows rows={yours(rows, now)} now={now} lead>
+						{next}
+					</Rows>
 				)}
 			</Answer>
+			{due ? null : <ul className="px-6 pb-3">{next}</ul>}
 		</Panel>
 	);
 }
+
+/** One figure of the growing half: what it says, or that it was not read. */
+const figure = <T,>(read: UseQueryResult<T>, say: (data: T) => string): string =>
+	read.data !== undefined ? say(read.data) : read.errorUpdatedAt > 0 ? "Did not answer" : "…";
+
+/** Who came, who used it, who came back, and how far the plan is. */
+function Growing({ plan }: { plan: UseQueryResult<PlanState> }) {
+	const abuse = useQuery({
+		queryKey: ["abuse"],
+		queryFn: () => get<AbuseReport>("/api/operator/abuse"),
+	});
+	const hours = useQuery({
+		queryKey: ["hours", "week", 3],
+		queryFn: () => get<HoursReport>("/api/operator/hours?unit=week&periods=3"),
+	});
+	const growth = useQuery({
+		queryKey: ["growth", ""],
+		queryFn: () => get<GrowthReport>("/api/operator/growth"),
+	});
+	const reads = [abuse, hours, growth, plan].map((read) => read.dataUpdatedAt).filter(Boolean);
+	const day = new Date().toISOString().slice(0, 10);
+	return (
+		<Panel
+			title="Growing it"
+			note={
+				reads.length > 0
+					? `As of ${minuteOf(new Date(Math.min(...reads)).toISOString())} UTC.`
+					: undefined
+			}
+		>
+			<Facts
+				items={[
+					["Signed up", figure(abuse, (report) => signedUp(report.signups_per_day, day))],
+					["Logged time", figure(hours, loggedTime)],
+					[
+						"Came back",
+						figure(growth, ({ groups }) => groupSentence(groups) ?? "No group of five yet"),
+					],
+					[
+						"The plan",
+						figure(plan, (state) => (state.plan ? doneSaid(state.plan) : NO_PLAN(state))),
+					],
+				]}
+			/>
+			<Prose>
+				<Link to="/results" className="link">
+					Results
+				</Link>{" "}
+				has the rest.
+			</Prose>
+		</Panel>
+	);
+}
+
+const NO_PLAN = ({ problem }: PlanState): string =>
+	problem ? "It could not be read" : "There is none yet";
 
 /** What each half runs, and whether the API's newest revision became ready. */
 function Shipped({
@@ -267,7 +384,31 @@ export function Today() {
 		queryFn: () => get<CapacityReport>("/api/operator/capacity"),
 	});
 	const links = useConsole();
-	const due = <DueNext key="due" queue={queue} now={now} />;
+	const plan = useQuery({
+		queryKey: ["plan"],
+		queryFn: () => get<PlanState>("/api/operator/plan"),
+	});
+	const due = <YoursToDo key="due" queue={queue} step={nextStep(plan.data)} now={now} />;
+	const halves = (
+		<Pair key="halves">
+			<Panel title="Worth knowing" note={queue.data ? "Nothing here is yours to do." : undefined}>
+				<Answer of={queue}>
+					{(rows) => {
+						const others = worthKnowing(rows, now);
+						return others.length === 0 ? (
+							<Empty title="Nothing else is going on." />
+						) : (
+							<Rows rows={others} now={now} />
+						);
+					}}
+				</Answer>
+			</Panel>
+			<Growing plan={plan} />
+		</Pair>
+	);
+	// Said beside "running fine" alone: with something wrong or due, that is the title.
+	const grows =
+		said.about === "nothing" ? growing(plan.data, now.toISOString().slice(0, 10)) : null;
 	const product = (
 		<Fragment key="product">
 			<HealthPanel />
@@ -279,7 +420,7 @@ export function Today() {
 	// hides what the others say.
 	return (
 		<Page
-			title={said.title}
+			title={grows ? `${said.title} ${grows}` : said.title}
 			lead={
 				<>
 					{said.lead}{" "}
@@ -298,22 +439,8 @@ export function Today() {
 		>
 			{/* With something wrong, its figures and the way to tell customers come
 			before what is merely due. */}
-			{said.about === "trouble" ? [product, due] : [due, product]}
+			{said.about === "trouble" ? [product, due, halves] : [due, halves, product]}
 			<Pair>
-				<Panel title="Waiting out a window">
-					<Answer of={queue}>
-						{(rows) => (
-							<Table
-								head={["Job", day("Runs")]}
-								rows={waitingOut(rows, now).map((row) => [
-									<Id key="id">{row.subject_id}</Id>,
-									minuteOf(row.due),
-								])}
-								empty={<Empty title="No job is waiting." />}
-							/>
-						)}
-					</Answer>
-				</Panel>
 				<Panel title="Storage and coach spend">
 					<Answer of={capacity}>
 						{(report) => (
@@ -329,6 +456,7 @@ export function Today() {
 						)}
 					</Answer>
 				</Panel>
+				<Shipped releases={releases} deploy={deploy} />
 			</Pair>
 			<Panel title="Done lately" note="The back office's last few commands. Times are UTC.">
 				<Answer of={audit}>
@@ -346,32 +474,29 @@ export function Today() {
 					)}
 				</Answer>
 			</Panel>
-			<Pair>
-				<Panel title="Writes refused by a per-account limit">
-					{/* Not a count: nothing stores a refusal, by the decision in
+			<Panel title="Writes refused by a per-account limit">
+				{/* Not a count: nothing stores a refusal, by the decision in
 					docs/backoffice.md § *Abuse* — the account is in the log line and
 					in no document, so "which accounts, this week" is a log query. */}
-					<Prose>
-						These live in the log, never in a document, so it's a query rather than a count
-						{links ? (
-							<>
-								:{" "}
-								<a href={links.apiLog("WRITE_LIMIT_REFUSED", 7)} className="link">
-									the accounts refused in the last 7 days
-								</a>
-							</>
-						) : (
-							", in the API's log on Google Cloud"
-						)}
-						. It stays empty until a write ceiling is in force: one set on{" "}
-						<Link to="/access" className="link">
-							Access
-						</Link>
-						, an account's own, or a <code>WRITES_PER_MINUTE_*</code> setting.
-					</Prose>
-				</Panel>
-				<Shipped releases={releases} deploy={deploy} />
-			</Pair>
+				<Prose>
+					These live in the log, never in a document, so it's a query rather than a count
+					{links ? (
+						<>
+							:{" "}
+							<a href={links.apiLog("WRITE_LIMIT_REFUSED", 7)} className="link">
+								the accounts refused in the last 7 days
+							</a>
+						</>
+					) : (
+						", in the API's log on Google Cloud"
+					)}
+					. It stays empty until a write ceiling is in force: one set on{" "}
+					<Link to="/access" className="link">
+						Access
+					</Link>
+					, an account's own, or a <code>WRITES_PER_MINUTE_*</code> setting.
+				</Prose>
+			</Panel>
 		</Page>
 	);
 }

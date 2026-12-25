@@ -645,20 +645,37 @@ drawn from is in [backoffice-mock/](backoffice-mock/)). A page appears in the si
 built: a nav entry to a screen that does not exist is a promise the API
 cannot keep.
 
-- **Today**, the landing page: one sentence saying what matters
-  (`client/shared/lib/today.ts`); the next few rows due, each with the way to
-  it; whether the product is up, and what customers are told; the jobs waiting
-  out a window; the back office's last few commands; storage and this month's
-  coach spend; and one link — the accounts a per-account write limit refused,
-  which is a log query because nothing stores a refusal (see *Trust and
-  safety* below).
+- **Today**, the landing page: how both halves stand, running the product and
+  growing it (2026-12-25). Its title is a sentence. Below it is *Yours to do*, every
+  row only the operator can settle, with why, its runbook and the way to it, and
+  after them the plan's next step; then *Worth knowing* beside *Growing it*;
+  whether the product is up, and what customers are told; storage and this month's
+  coach spend; what shipped; the back office's last few commands; and one link —
+  the accounts a per-account write limit refused, which is a log query because
+  nothing stores a refusal (see *Trust and safety* below).
 
-  The sentence is read off five checks: live health, the API's deploy state, its
+  *Yours to do* is five kinds of row: a failed job, an open erasure request, an
+  account near its coach cap, the coach near the month's ceiling, and the database
+  near its limit; and a queued job past its time, whose runner has stopped. The rest
+  is *Worth knowing*: an organisation without an owner is acted on only when somebody
+  there writes in, a slowed control lifts itself, and a job in its window runs by
+  itself and can still be stopped. The sentence, the list and the menu's count
+  read one function, `yours` (`client/shared/lib/queue.ts`), so they cannot disagree.
+
+  With nothing wrong and nothing of the operator's due, the title says a second
+  thing, off the marketing plan (`client/shared/lib/growing.ts`): a step with a place
+  that went out today or yesterday, else how many steps wait for the owner. With no
+  plan read it says nothing. *Growing it* has the sign-ups of the last seven days
+  against the seven before, the people who logged time last week against the week
+  before, how many of a group came back, and how far the plan is, with when that was
+  read. They are the reads *Results* and *Trust and safety* make already.
+
+  The first sentence (`client/shared/lib/today.ts`) is read off five checks: live health, the API's deploy state, its
   builds, the public status file and the queue. Until 2026-12-22 it was read off the queue
   alone, so with half of the API's requests failing it said that nothing needed
   anybody. It says the first of these that is true: what is wrong, in its figures;
-  a check that did not answer, by name; what the queue holds, the overdue first;
-  and only then "Nothing needs you right now". Wrong is, at the alerts' own lines
+  a check that did not answer, by name; what is the operator's to do, the
+  overdue first; and only then "The product is running fine." Wrong is, at the alerts' own lines
   in `terraform/alerts.tf` though over an hour here: a host failing its uptime
   check from two places or more, on each place's last try; more than 2% of
   requests failing and at least three of them; a p95 over 5 s; mail the server did
@@ -669,7 +686,7 @@ cannot keep.
   availability is one figure over both hosts, so a web app that went down ten
   minutes ago hardly moves it; that is why each host is asked after by itself.
 
-  "Nothing" is said only while each of the five has answered in the last two
+  "Fine" is said only while each of the five has answered in the last two
   minutes, so each is read again every minute while the page is in view. What an
   older answer said is followed by when that was. A panel shows its last answer,
   dated the same way once a later try has failed, and says that it failed only
@@ -698,7 +715,8 @@ cannot keep.
   cannot be read or reached rather than offer a publish. A file put right by hand
   in a state the public page does not know counts as unreadable, since that page
   shows it as no status at all.
-- **Work queue** (`GET /api/operator/queue`): the rows behind the Attention
+- **The queue's rows** (`GET /api/operator/queue`), which had a page of their own until
+  2026-12-25 and stand on Today since (`/queue` leads there): the rows behind the Attention
   counts (`GET /api/operator/attention`), ids and dates only, each with a due date from the constants in
   `operator/reads.py` (`queue_due`). The conditions are organisations with no
   owner, and those whose every owner is suspended (the operator doesn't act
@@ -721,9 +739,9 @@ cannot keep.
   request the operator logged (see *Privacy and compliance*) is a row too,
   due 14 days after the mail arrived, until an erasure is queued for the
   account it names or it is closed (one that names none waits to be closed); a paused or slowed control is a row due when it
-  ends. The sidebar's badge counts the rows the queue lists, off the same
-  query; the Attention counts summed would count approvals where the queue
-  has one row per organisation, and miss what it lists before it is due.
+  ends. Today's count in
+  the menu is the operator's own rows alone, so one that nobody can act on does not
+  keep it lit.
 - **The palette** (⌘K, in the top bar): goes to a page, opens a command's
   review for an account named by its whole id, and finds one account by its
   whole address through the same `POST /accounts/lookup`. Pages are filtered

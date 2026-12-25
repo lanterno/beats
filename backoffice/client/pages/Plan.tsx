@@ -2,12 +2,14 @@
  * Plan (docs/backoffice.md § The plan): what is tried, what waits for the
  * owner and what Claude is on, over one private file that Claude writes. A
  * press on an answer keeps it for Claude, through the one command that acts
- * where it stands; nothing here sends or posts anything. Plan text is a stranger's text on a site that can erase
- * accounts, so it is drawn as text alone, and a link says where it goes.
+ * where it stands; nothing here sends or posts anything. Plan text is a
+ * stranger's text on a site that can erase accounts, so it is drawn as text
+ * alone, and a link says where it goes.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
 import { get, OperatorApiError } from "@/shared/api/client";
 import { runCommand } from "@/shared/api/commands";
 import type {
@@ -270,6 +272,8 @@ function StepBody({ step, drawn }: { step: PlanStep; drawn: Drawn }) {
 
 function Waiting({ steps, drawn }: { steps: PlanStep[]; drawn: Drawn }) {
 	const answered = answeredByOwner(drawn.plan, drawn.asked);
+	// The step Today led to, which stands open.
+	const led = useLocation().hash.slice(1);
 	return (
 		<Panel raised title="Waiting for you">
 			{steps.length === 0 ? (
@@ -278,7 +282,7 @@ function Waiting({ steps, drawn }: { steps: PlanStep[]; drawn: Drawn }) {
 				<ul className="px-6 pb-3">
 					{steps.map((step) => (
 						<li key={step.id} className="border-t border-hairline py-3">
-							<details className="group/fold">
+							<details className="group/fold" open={step.id === led}>
 								<summary
 									className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${SUMMARY}`}
 								>
