@@ -1665,10 +1665,14 @@ export interface components {
             created_at: string | null;
             /** Id */
             id: string;
+            /** Last Act On */
+            last_act_on: string | null;
             /** Members By Role */
             members_by_role: {
                 [key: string]: number;
             };
+            /** Months Approved */
+            months_approved: number;
             /** Name */
             name: string;
             /** Owners */
@@ -1803,7 +1807,7 @@ export interface components {
         /**
          * QueueRow
          * @description One row behind an Attention count: what it is, which id, since when,
-         *     and when it is due. Ids and dates only. Nothing stores that a row was
+         *     and when it is due. Nothing stores that a row was
          *     handled; it leaves when its condition clears.
          *
          *     Superseded approvals and absence requests are one row per organisation
@@ -1816,6 +1820,8 @@ export interface components {
          *     the soonest end, with no network named.
          */
         QueueRow: {
+            /** Command */
+            command?: string | null;
             /**
              * Count
              * @default 1
@@ -1831,6 +1837,8 @@ export interface components {
              * @enum {string}
              */
             kind: "organisation_without_owner" | "organisation_all_owners_suspended" | "job_failed" | "job_queued" | "approvals_superseded" | "absence_requests_pending" | "account_near_coach_cap" | "coach_near_ceiling" | "control_paused" | "control_slowed" | "control_slowed_network" | "erasure_request_open" | "database_near_storage_limit";
+            /** Organisation */
+            organisation?: string | null;
             /** Since */
             since: string | null;
             /** Subject Id */

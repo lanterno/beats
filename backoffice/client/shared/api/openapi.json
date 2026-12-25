@@ -2694,12 +2694,28 @@
             "title": "Id",
             "type": "string"
           },
+          "last_act_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Act On"
+          },
           "members_by_role": {
             "additionalProperties": {
               "type": "integer"
             },
             "title": "Members By Role",
             "type": "object"
+          },
+          "months_approved": {
+            "title": "Months Approved",
+            "type": "integer"
           },
           "name": {
             "title": "Name",
@@ -2727,6 +2743,8 @@
           "created_at",
           "members_by_role",
           "active_assignments",
+          "months_approved",
+          "last_act_on",
           "retention_years",
           "closes_on",
           "owners",
@@ -3081,8 +3099,19 @@
         "type": "object"
       },
       "QueueRow": {
-        "description": "One row behind an Attention count: what it is, which id, since when,\nand when it is due. Ids and dates only. Nothing stores that a row was\nhandled; it leaves when its condition clears.\n\nSuperseded approvals and absence requests are one row per organisation\n(`count` of them, `since` the oldest), with no member named.\n\nA control in force is a row by what it does and to whom:\n`control_paused` stops one kind of work for everyone, `control_slowed`\nholds every sign-up to a ceiling, and `control_slowed_network` is the\nnetworks slowed one by one \u2014 a single row, `count` of them and `since`\nthe soonest end, with no network named.",
+        "description": "One row behind an Attention count: what it is, which id, since when,\nand when it is due. Nothing stores that a row was\nhandled; it leaves when its condition clears.\n\nSuperseded approvals and absence requests are one row per organisation\n(`count` of them, `since` the oldest), with no member named.\n\nA control in force is a row by what it does and to whom:\n`control_paused` stops one kind of work for everyone, `control_slowed`\nholds every sign-up to a ceiling, and `control_slowed_network` is the\nnetworks slowed one by one \u2014 a single row, `count` of them and `since`\nthe soonest end, with no network named.",
         "properties": {
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
           "count": {
             "default": 1,
             "title": "Count",
@@ -3111,6 +3140,17 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation"
           },
           "since": {
             "anyOf": [
