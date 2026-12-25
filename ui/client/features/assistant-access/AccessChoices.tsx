@@ -30,42 +30,22 @@ const CHANGES: readonly { change: Change; label: string }[] = [
  * then only those can be switched on; left out, each can.
  */
 export function AccessChoices({
-	choices: { choice, projects, change },
+	choices,
 	asked,
 }: {
 	choices: AccessChoicesState;
 	asked?: readonly string[];
 }) {
 	const offered = CHANGES.filter((c) => asked?.includes(c.change) ?? true);
-	const { changes, limited, picked } = choice;
-
-	const toggle = <T,>(list: readonly T[], item: T) =>
-		list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
+	const { choice, change } = choices;
+	const { changes } = choice;
 
 	return (
 		<>
-			<fieldset className="flex flex-wrap items-center gap-2">
-				<legend className={LABEL}>On</legend>
-				<ChoicePill
-					label="Every project"
-					chosen={!limited}
-					onChoose={() => change({ limited: false })}
-				/>
-				<ChoicePill label="Only some" chosen={limited} onChoose={() => change({ limited: true })} />
-			</fieldset>
-			{limited && (
-				<div className="space-y-2">
-					<p className={LEAD}>
-						It can't see your focus, score, patterns or nudges, which take in all your work.
-					</p>
-					<ProjectChecklist
-						projects={projects.data}
-						failed={projects.isError}
-						picked={picked}
-						onToggle={(id) => change({ picked: toggle(picked, id) })}
-					/>
-				</div>
-			)}
+			<ProjectsChoice
+				choices={choices}
+				limitedTo="It can't see your focus, score, patterns or nudges, which take in all your work."
+			/>
 			{offered.length > 0 && (
 				<fieldset className="flex flex-wrap items-center gap-2">
 					<legend className={LABEL}>Also let it</legend>
@@ -103,18 +83,62 @@ export function AccessChoices({
 					</div>
 				</fieldset>
 			)}
-			<fieldset className="flex flex-wrap items-center gap-2">
-				<legend className={LABEL}>Works for</legend>
-				{LIFETIMES.map((l) => (
-					<ChoicePill
-						key={l.days}
-						label={l.label}
-						chosen={choice.lifetime === l.days}
-						onChoose={() => change({ lifetime: l.days })}
-					/>
-				))}
-			</fieldset>
+			<LifetimeChoice choices={choices} />
 		</>
+	);
+}
+
+const toggle = <T,>(list: readonly T[], item: T) =>
+	list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
+
+/** Every project or some, and which. `limitedTo` says what else the second takes away. */
+export function ProjectsChoice({
+	choices: { choice, projects, change },
+	limitedTo,
+}: {
+	choices: AccessChoicesState;
+	limitedTo?: string;
+}) {
+	const { limited, picked } = choice;
+	return (
+		<>
+			<fieldset className="flex flex-wrap items-center gap-2">
+				<legend className={LABEL}>On</legend>
+				<ChoicePill
+					label="Every project"
+					chosen={!limited}
+					onChoose={() => change({ limited: false })}
+				/>
+				<ChoicePill label="Only some" chosen={limited} onChoose={() => change({ limited: true })} />
+			</fieldset>
+			{limited && (
+				<div className="space-y-2">
+					{limitedTo && <p className={LEAD}>{limitedTo}</p>}
+					<ProjectChecklist
+						projects={projects.data}
+						failed={projects.isError}
+						picked={picked}
+						onToggle={(id) => change({ picked: toggle(picked, id) })}
+					/>
+				</div>
+			)}
+		</>
+	);
+}
+
+export function LifetimeChoice({ choices: { choice, change } }: { choices: AccessChoicesState }) {
+	return (
+		<fieldset className="flex flex-wrap items-center gap-2">
+			<legend className={LABEL}>Works for</legend>
+			{LIFETIMES.map((l) => (
+				<ChoicePill
+					key={l.days}
+					label={l.label}
+					chosen={choice.lifetime === l.days}
+					onChoose={() => change({ lifetime: l.days })}
+				/>
+			))}
+		</fieldset>
 	);
 }
 

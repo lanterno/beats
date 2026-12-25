@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { apiKeysQuery } from "@/features/api-keys";
 import { assistantsQuery } from "@/features/assistant-access";
 import {
 	type AccessKind,
@@ -22,6 +23,7 @@ import {
 	fromAddress,
 	fromApp,
 	fromAssistant,
+	fromKey,
 	fromLink,
 	fromPasskey,
 	saidOnce,
@@ -33,9 +35,10 @@ const RECENT = 14 * DAY;
 /** Once as the app opens; a tab left open for days reads again on coming back to it. */
 export const SELDOM = { staleTime: DAY, refetchOnWindowFocus: true };
 
-const KINDS: AccessKind[] = ["assistant", "passkey", "link", "address", "app"];
+const KINDS: AccessKind[] = ["assistant", "key", "passkey", "link", "address", "app"];
 const byKind = <T>(of: (kind: AccessKind) => T): Record<AccessKind, T> => ({
 	assistant: of("assistant"),
+	key: of("key"),
 	passkey: of("passkey"),
 	link: of("link"),
 	address: of("address"),
@@ -50,8 +53,8 @@ const isSame = (a: Access, way: WayIn) =>
 type Connected = Record<AccessKind, Access[] | undefined>;
 
 /**
- * The assistants, passkeys, linked sign-ins, addresses and authenticator app of the
- * account this browser has not told the person of, the newest first, and the way to
+ * The assistants, API keys, passkeys, linked sign-ins, addresses and authenticator app
+ * of the account this browser has not told the person of, the newest first, and the way to
  * say they have been told. One that can't be read is left for another time and hides no other.
  */
 export function useNewAccess(account: string): {
@@ -65,6 +68,7 @@ export function useNewAccess(account: string): {
 	dismiss: () => void;
 } {
 	const { data: assistants } = useQuery({ ...assistantsQuery(), ...SELDOM });
+	const { data: keys } = useQuery({ ...apiKeysQuery(), ...SELDOM });
 	const { data: passkeys } = useQuery({ ...passkeysQuery(), ...SELDOM });
 	const { data: links } = useQuery({ ...linkedSignInsQuery(), ...SELDOM });
 	const { data: owned } = useQuery({ ...addressesQuery(), ...SELDOM });
@@ -73,13 +77,15 @@ export function useNewAccess(account: string): {
 	const connected = useMemo<Connected>(
 		() => ({
 			assistant: assistants?.map(fromAssistant),
+			// None, from an API older than they are.
+			key: keys === undefined ? undefined : (keys ?? []).map(fromKey),
 			passkey: passkeys?.map(fromPasskey),
 			link: links?.map(fromLink),
 			address: owned?.addresses?.flatMap(fromAddress),
 			// None, from an API older than it is.
 			app: app === undefined ? undefined : app ? fromApp(app) : [],
 		}),
-		[assistants, passkeys, links, owned, app],
+		[assistants, keys, passkeys, links, owned, app],
 	);
 
 	// Held here as well as stored, so that a dismissal counts where storage fails.

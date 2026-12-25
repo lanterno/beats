@@ -16,7 +16,7 @@ client/
 │                  not-found
 ├── widgets/       Cross-page composite UI — sidebar (desktop) + mobile header,
 │                  new-access (the notice of a new way into the account)
-├── features/      User interactions — timer, auth, assistant-access
+├── features/      User interactions — timer, auth, assistant-access, api-keys
 ├── entities/      Business objects — project, absence, session, planning,
 │                  coach, intelligence, calendar, github, client, billing,
 │                  organisation, assistant-note, assistant-request
@@ -258,6 +258,13 @@ to give out, come from `/.well-known/oauth-protected-resource/api/mcp`, read wit
 `fetch`: an older API answers 401 there, which through the API client would end the
 session. Without it the section shows the token alone. The list has both kinds.
 
+## API keys
+
+Settings → Integrations → API keys (`ApiKeysSection`, `features/api-keys`) makes the keys a
+person's own scripts read the public API with (docs/public-api.md). The choices of projects and
+of how long are the assistants' (`ProjectsChoice`, `LifetimeChoice`), and so is the fresh
+sign-in. A key is shown once. An API older than keys answers 404, which is no section.
+
 ## Connecting the browser extension
 
 `/connect-browser` (`pages/connect-browser`) is opened by the extension in a window of its own.
@@ -267,12 +274,12 @@ part of its address (docs/browser-extension.md, decision 4).
 
 ## Telling the person what was let into the account
 
-`NewAccessNotice` (`widgets/new-access`) says that an assistant was connected, a passkey
+`NewAccessNotice` (`widgets/new-access`) says that an assistant was connected, an API key made, a passkey
 added, a sign-in linked, an email address confirmed or let sign in, or an authenticator app turned on which
 this browser has not told the account of, until *It was me* or until it is revoked, removed or unlinked. `Layout` shows it on every page but the
 two where the person is answering an assistant; it floats, and `<main>` leaves room under
-the page for it. The five kinds are one shape (`access.ts`), and it shares its reads with
-the lists in Settings (`assistantsQuery`, `passkeysQuery`, `linkedSignInsQuery`,
+the page for it. The six kinds are one shape (`access.ts`), and it shares its reads with
+the lists in Settings (`assistantsQuery`, `apiKeysQuery`, `passkeysQuery`, `linkedSignInsQuery`,
 `addressesQuery`, kept apart by account), which take what is removed out of the cache, so it leaves the notice too.
 
 What was told is kept in localStorage per account and per kind (`told.ts` in
@@ -282,7 +289,7 @@ that does says any it does not know. The id is always the server's: a passkey's 
 `created_at`, since whoever adds one chooses its credential id, and a linked sign-in, which
 has none, goes by its `linked_at`, as an address does by its `proved_at` and, for having been let sign in, by its `signs_in_since` (`saidOnce` makes one line of the two). What the person makes in this browser is remembered as
 the API says yes, and kept apart while the browser remembers none of the kind: `rememberOwn`
-in the token form, `SsoCallback` and `useProveAddress`, `rememberOwnPasskey` in
+in the token and key forms, `SsoCallback` and `useProveAddress`, `rememberOwnPasskey` in
 `PasskeysSection`, and `rememberSignUp` at a sign-up. Never skip "the oldest" as the one the account was made with: a stranger
 may have removed it. An assistant that signs in gets its row only after the browser has
 left, so it is said too, and is never matched by name. A passkey or linked sign-in survives

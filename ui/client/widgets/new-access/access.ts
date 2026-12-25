@@ -9,7 +9,7 @@ import type {
 	SecondFactorInfo,
 	WayIn,
 } from "@/features/auth";
-import type { ApiMcpToken } from "@/shared/api";
+import type { ApiKey, ApiMcpToken } from "@/shared/api";
 import { formatDate, parseUtcIso } from "@/shared/lib";
 
 export interface Access {
@@ -21,7 +21,7 @@ export interface Access {
 	/** Chosen by whoever added it, or by the provider: text to show, and nothing to rely on. */
 	name: string | null;
 	how: string;
-	/** Which way into the account it is. An assistant is none, nor is the app, nor an address
+	/** Which way into the account it is. An assistant or a key is none, nor is the app, nor an address
 	 * that signs nobody in. */
 	way?: Pick<WayIn, "kind" | "id">;
 	/** Another that is said with it, known by this. */
@@ -45,6 +45,17 @@ export function fromAssistant(a: ApiMcpToken): Access {
 		what: "Assistant",
 		name: a.name,
 		how,
+	};
+}
+
+export function fromKey(k: ApiKey): Access {
+	return {
+		kind: "key",
+		id: k.id,
+		at: k.created_at,
+		what: "API key",
+		name: k.name,
+		how: "was made",
 	};
 }
 

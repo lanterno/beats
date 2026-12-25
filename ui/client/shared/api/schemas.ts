@@ -1182,6 +1182,24 @@ export const ApiMcpTokenListSchema = z.array(ApiMcpTokenSchema);
 export const ApiMcpTokenCreatedSchema = ApiMcpTokenSchema.extend({ token: z.string() });
 export type ApiMcpTokenCreated = z.infer<typeof ApiMcpTokenCreatedSchema>;
 
+/** A key for a script of the person's own (docs/public-api.md). */
+export const ApiKeySchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	created_at: z.string(), // ISO datetime
+	last_used_on: z.string().nullable(), // YYYY-MM-DD
+	expires_at: z.string(), // ISO datetime
+	expires_on: z.string(), // YYYY-MM-DD
+	project_ids: z.array(z.string()).nullable(),
+	tz: z.string(),
+});
+export type ApiKey = z.infer<typeof ApiKeySchema>;
+export const ApiKeyListSchema = z.array(ApiKeySchema);
+
+/** The answer to making one, the only place the key itself is ever given. */
+export const ApiKeyCreatedSchema = ApiKeySchema.extend({ key: z.string() });
+export type ApiKeyCreated = z.infer<typeof ApiKeyCreatedSchema>;
+
 // One change an assistant made. `action` is a string, so that a newer API's
 // list holding one this page does not know still reads. `from_project_id` is
 // the project a switch left. `client_domain` is where an assistant that signed

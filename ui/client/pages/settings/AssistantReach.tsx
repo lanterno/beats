@@ -11,17 +11,22 @@ export function TokenReach({ token }: { token: ApiMcpToken }) {
 	const projectIds = token.project_ids;
 	return (
 		<p className="text-[11.5px] font-medium text-muted-foreground break-words">
-			{projectIds ? (
-				<NamedReach projectIds={projectIds} />
-			) : (
-				describeReach(projectIds, new Map(), true)
-			)}
+			<ProjectsReach projectIds={projectIds} />
 			{describeChanges(token).map((words) => ` · ${words}`)}
 		</p>
 	);
 }
 
-/** Apart from `TokenReach` so that the archived projects are read only for a limited token. */
+/** What it reads, in words alone. */
+export function ProjectsReach({ projectIds }: { projectIds: string[] | null | undefined }) {
+	return projectIds ? (
+		<NamedReach projectIds={projectIds} />
+	) : (
+		describeReach(projectIds, new Map(), true)
+	);
+}
+
+/** Apart from `ProjectsReach` so that the archived projects are read only for a limited token. */
 function NamedReach({ projectIds }: { projectIds: string[] }) {
 	const { names, complete } = useProjectNames();
 	return describeReach(projectIds, names, complete);

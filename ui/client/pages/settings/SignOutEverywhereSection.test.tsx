@@ -55,7 +55,7 @@ describe("SignOutEverywhereSection", () => {
 	it("keeps them when the person ticks the box", async () => {
 		signOutEverywhere.mockResolvedValue(0);
 		renderSection();
-		fireEvent.click(screen.getByRole("checkbox", { name: "Keep my assistants connected" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Keep my assistants and API keys" }));
 		await signOutAndConfirm();
 		await waitFor(() => expect(signOutEverywhere).toHaveBeenCalledWith(true));
 	});

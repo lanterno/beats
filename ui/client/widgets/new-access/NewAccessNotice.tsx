@@ -1,4 +1,4 @@
-import { Bot, DoorOpen, Fingerprint, KeyRound, Mail, Smartphone } from "lucide-react";
+import { Bot, DoorOpen, FileCode, Fingerprint, KeyRound, Mail, Smartphone } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { CONTACT_EMAIL } from "@/shared/config";
 import { formatDate } from "@/shared/lib";
@@ -13,7 +13,7 @@ import { useGoing } from "./useGoing";
 import { useNewAccess } from "./useNewAccess";
 
 /**
- * Says that an assistant was connected to the account, a passkey added, a sign-in
+ * Says that an assistant was connected to the account, an API key made, a passkey added, a sign-in
  * linked, an address confirmed or an authenticator app turned on, until the person says it was them or takes it
  * away. Somebody who got hold of a session soon after its sign-in could leave any of
  * them behind (docs/account-controls.md § Fresh sign-in), and not every account has
@@ -35,6 +35,7 @@ export function NewAccessNotice() {
 
 const WORDS = {
 	assistant: { Icon: Bot, one: "assistant", many: "assistants" },
+	key: { Icon: FileCode, one: "API key", many: "API keys" },
 	passkey: { Icon: Fingerprint, one: "passkey", many: "passkeys" },
 	link: { Icon: KeyRound, one: "linked sign-in", many: "linked sign-ins" },
 	address: { Icon: Mail, one: "email address", many: "email addresses" },
@@ -81,6 +82,7 @@ function Notice({ account }: { account: string }) {
 						{onlyWayIn ? (
 							<>
 								{has("assistant") && "If an assistant wasn't you, revoke it. "}
+								{has("key") && "If an API key wasn't you, revoke it. "}
 								{added.some((a) => a.kind === "address" && a !== onlyWayIn) &&
 									`If ${onlyWayIn.kind === "address" ? "another" : "an"} email address wasn't you, remove it. `}
 								{has("app") && "If the authenticator app wasn't you, turn it off. "}
@@ -94,9 +96,11 @@ function Notice({ account }: { account: string }) {
 						<Button variant="secondary" size="sm" onClick={dismiss}>
 							{several ? "They were all me" : "It was me"}
 						</Button>
-						{has("assistant") && (
+						{(has("assistant") || has("key")) && (
 							<Button variant="link" size="sm" asChild>
-								<Link to="/settings?tab=integrations">Your assistants</Link>
+								<Link to="/settings?tab=integrations">
+									{has("assistant") ? "Your assistants" : "Your API keys"}
+								</Link>
 							</Button>
 						)}
 						<Button variant="link" size="sm" asChild>
@@ -126,7 +130,7 @@ function whatToDo(added: Access[]): string {
 }
 
 function removeIt(added: Access[], has: (kind: Access["kind"]) => boolean): string {
-	const remove = has("assistant") ? "remove or revoke" : "remove";
+	const remove = has("assistant") || has("key") ? "remove or revoke" : "remove";
 	if (added.some((a) => a.way)) {
 		const opens = added.some((a) => a.kind === "address" && a.way);
 		// It can't be removed before, and once it is stopped it could be forgotten there.
@@ -139,7 +143,7 @@ function removeIt(added: Access[], has: (kind: Access["kind"]) => boolean): stri
 	if (has("address")) {
 		return `${remove} it and sign out everywhere: whoever added it may still be signed in.`;
 	}
-	return "revoke it and sign out everywhere: whoever connected it may still be signed in.";
+	return `revoke it and sign out everywhere: whoever ${has("assistant") ? "connected" : "made"} it may still be signed in.`;
 }
 
 /** Nothing here can tell who did it, so it is said to whoever this browser is. */

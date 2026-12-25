@@ -50,6 +50,8 @@ const link = (days: number, email = "ann@gmail.com") => ({
 });
 
 let connected: object[];
+/** The API keys, or none from an API older than they are. */
+let keys: object[] | null;
 let passkeys: ReturnType<typeof passkey>[];
 let links: (ReturnType<typeof link> & { gone?: boolean })[];
 /** When each is to go, by its id. */
@@ -108,7 +110,7 @@ async function openApp(
 			</QueryClientProvider>
 		</MemoryRouter>,
 	);
-	await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+	await waitFor(() => expect(get).toHaveBeenCalledTimes(4));
 	await waitFor(() => expect(client.isFetching()).toBe(0));
 	// The cache tells its readers in a task of its own, and a "not shown" read
 	// before it would pass for nothing.
@@ -131,6 +133,7 @@ const itWasMe = () =>
 beforeEach(() => {
 	localStorage.clear();
 	connected = [];
+	keys = [];
 	passkeys = [];
 	links = [];
 	going = {};
@@ -139,6 +142,10 @@ beforeEach(() => {
 	get.mockImplementation(async (path: string) => {
 		if (down.includes(path)) throw new Error("down");
 		if (path === "/api/account/credentials") return passkeys;
+		if (path === "/api/account/api-keys") {
+			if (keys === null) throw new ApiError(404, "Not found");
+			return keys;
+		}
 		if (path === "/api/account/me") {
 			return { identities: links, ways_in: waysIn(), ...owned };
 		}
@@ -222,6 +229,37 @@ describe("a new assistant", () => {
 	});
 });
 
+describe("a new API key", () => {
+	const key = {
+		id: "k1",
+		name: "Spreadsheet",
+		created_at: daysAgo(1),
+		last_used_on: null,
+		expires_at: daysAgo(-89),
+		expires_on: "2027-03-15",
+		project_ids: null,
+		tz: "UTC",
+	};
+
+	it("is said, with where to revoke it, until the person answers", async () => {
+		keys = [key];
+		await openApp();
+		expect(named()).toEqual([expect.stringMatching(/^API key Spreadsheet was made on .*\d{4}\.$/)]);
+		expect(shown()).toHaveTextContent("revoke it and sign out everywhere: whoever made it");
+		expect(screen.getByRole("link", { name: "Your API keys" })).toBeTruthy();
+		itWasMe();
+		await openApp();
+		expect(shown()).toBeNull();
+	});
+
+	it("doesn't hold up the rest where the API has none", async () => {
+		keys = null;
+		owned = { sends_mail: true, addresses: [address("ann@example.com", null, true)] };
+		await openApp();
+		expect(screen.queryByText(/ann@example\.com/)).not.toBeNull();
+	});
+});
+
 describe("what the browser remembers", () => {
 	it("is nothing on a first visit, which says the recent ones alone", async () => {
 		connected = [old, claude];
@@ -295,7 +333,12 @@ describe("what the browser remembers", () => {
 });
 
 it("says nothing when nothing can be read", async () => {
-	down = ["/api/account/mcp-tokens", "/api/account/credentials", "/api/account/me"];
+	down = [
+		"/api/account/api-keys",
+		"/api/account/mcp-tokens",
+		"/api/account/credentials",
+		"/api/account/me",
+	];
 	await openApp();
 	expect(shown()).toBeNull();
 	expect(localStorage).toHaveLength(0);

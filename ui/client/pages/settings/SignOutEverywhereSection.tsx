@@ -9,8 +9,8 @@ import { HEADING, HEADING_ICON, LEAD } from "./styles";
 
 /**
  * Ending every sign-in of the account at once, for a device lost or a session
- * that may have been taken (docs/account-controls.md). The assistants go with
- * them unless the person keeps them, since one left connected reads the same
+ * that may have been taken (docs/account-controls.md). The assistants and API
+ * keys go with them unless the person keeps them, since one left connected reads the same
  * hours a session does; paired devices stay paired. This session ends too,
  * so the page leaves for the start once the API has answered.
  */
@@ -24,8 +24,8 @@ export function SignOutEverywhereSection() {
 		const ok = await confirm({
 			title: "Sign out everywhere?",
 			detail: keepAssistants
-				? "Every browser and app signed in to this account is signed out, this one included. Your assistants stay connected."
-				: "Every browser and app signed in to this account is signed out, this one included, and every assistant is disconnected.",
+				? "Every browser and app signed in to this account is signed out, this one included. Your assistants and API keys go on working."
+				: "Every browser and app signed in to this account is signed out, this one included, and every assistant is disconnected and every API key revoked.",
 			confirmLabel: "Sign out everywhere",
 			tone: "danger",
 		});
@@ -36,7 +36,7 @@ export function SignOutEverywhereSection() {
 			toast.success(
 				revoked === 0
 					? "Signed out everywhere."
-					: `Signed out everywhere, and ${revoked === 1 ? "one assistant" : `${revoked} assistants`} disconnected.`,
+					: `Signed out everywhere, and ${revoked === 1 ? "one assistant or API key" : `${revoked} assistants and API keys`} cut off.`,
 			);
 			navigate("/sign-in");
 		} catch (err) {
@@ -53,9 +53,9 @@ export function SignOutEverywhereSection() {
 			</h2>
 			<Panel padding="p-5" className="space-y-3">
 				<p className={LEAD}>
-					Ends every sign-in of this account, this one included, and disconnects your assistants
-					unless you keep them. Devices you paired, such as the daemon or the wall clock, stay
-					paired.
+					Ends every sign-in of this account, this one included, disconnects your assistants and
+					revokes your API keys, unless you keep them. Devices you paired, such as the daemon or the
+					wall clock, stay paired.
 				</p>
 				<label
 					htmlFor="keep-assistants"
@@ -68,7 +68,7 @@ export function SignOutEverywhereSection() {
 						onChange={(event) => setKeepAssistants(event.target.checked)}
 						className="w-3.5 h-3.5 rounded accent-accent"
 					/>
-					Keep my assistants connected
+					Keep my assistants and API keys
 				</label>
 				<div>
 					<Button variant="secondary" size="sm" onClick={handleSignOut} disabled={busy}>

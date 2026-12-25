@@ -39,6 +39,7 @@ import {
 	Tabs,
 } from "@/shared/ui";
 import { AccountIdSection } from "./AccountIdSection";
+import { ApiKeysSection } from "./ApiKeysSection";
 import { AssistantsSection } from "./AssistantsSection";
 import { AuthenticatorSection } from "./AuthenticatorSection";
 import { CalendarSection } from "./CalendarSection";
@@ -272,6 +273,7 @@ export default function Settings() {
 				</div>
 				<WebhooksSection />
 				<AssistantsSection />
+				<ApiKeysSection />
 			</TabPanel>
 
 			<TabPanel value="daemon" current={tab}>

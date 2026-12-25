@@ -1,20 +1,21 @@
 /**
- * Which assistants, passkeys, linked sign-ins, addresses and authenticator apps this
- * browser has told the account about (`widgets/new-access`), by id and each kind apart. It is kept
+ * Which assistants, API keys, passkeys, linked sign-ins, addresses and authenticator
+ * apps this browser has told the account about (`widgets/new-access`), by id and each kind apart. It is kept
  * here and never on the server, so that somebody signed in to the account
  * elsewhere cannot dismiss the notice of what they added.
  *
- * An id is always the server's own. All but an assistant's is the moment it was
- * added: whoever adds a passkey chooses its credential id, so a
+ * An id is always the server's own. All but an assistant's and a key's is the
+ * moment it was added: whoever adds a passkey chooses its credential id, so a
  * stranger could take one away and add their own under an id that is known here.
  */
 import { accountIdOf, sessionAccountId } from "@/shared/session";
 import { getCurrentUser, listCredentials } from "../api/authApi";
 
-export type AccessKind = "assistant" | "passkey" | "link" | "address" | "app";
+export type AccessKind = "assistant" | "key" | "passkey" | "link" | "address" | "app";
 
 const PREFIX: Record<AccessKind, string> = {
 	assistant: "beats:assistants-told:v1",
+	key: "beats:api-keys-told:v1",
 	passkey: "beats:passkeys-told:v1",
 	link: "beats:linked-sign-ins-told:v1",
 	address: "beats:addresses-told:v1",
