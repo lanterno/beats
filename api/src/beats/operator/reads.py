@@ -14,10 +14,12 @@ every response for it, so a field added here that leaks is a failing test,
 not a review comment.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Literal, Protocol
 
+from beats.domain.models import DeviceApp
 from beats.domain.ways_in import WayKind
 from beats.platform_controls import Control
 
@@ -620,6 +622,75 @@ class SheetPresses:
     presses: int
 
 
+# Fewer people than this are shown as no group: weeks of sign-ups are joined
+# until they hold as many, and a count under it is left out (PRIVACY.md).
+GROUP_FLOOR = 5
+
+
+@dataclass(frozen=True)
+class Window:
+    """How many of a group logged time in some days after they signed up.
+    `people` is null until the days are over for the last who may have joined,
+    which they are on `closes`: a window still open is not a zero."""
+
+    people: int | None
+    closes: str
+
+
+@dataclass(frozen=True)
+class SignupGroup:
+    """Everybody who made an account from `since`, a Monday, through `until`,
+    a Sunday, and how many of them logged time: ever, on two days of their
+    first seven, on the days 7 to 13, and on the days 28 to 34."""
+
+    since: str
+    until: str
+    people: int
+    logged: int
+    second_day: Window
+    second_week: Window
+    fifth_week: Window
+
+
+@dataclass(frozen=True)
+class Regulars:
+    """People who logged time in three different weeks, the last within 14
+    days, of how many. `regulars` is null where too few have come to say."""
+
+    people: int
+    regulars: int | None
+
+
+@dataclass(frozen=True)
+class AppPaired:
+    app: DeviceApp
+    accounts: int
+
+
+@dataclass(frozen=True)
+class GrowthReport:
+    """Who came and who stayed, in totals: no id, no address and no day
+    anybody worked on. The owner's accounts and whoever is or was in an
+    organisation are in no figure but the two that say how many they are."""
+
+    own_left_out: int
+    members_left_out: int
+    everybody: Regulars
+    # The same over the accounts made since the day asked for, if one was.
+    since: str | None
+    since_then: Regulars | None
+    # Newest first.
+    groups: list[SignupGroup]
+    # Who signed up after the last group and is too few to be one yet, and the
+    # Monday they are counted from.
+    waiting: int
+    waiting_since: str | None
+    # Of the people who logged time in the last 28 days; null under the floor.
+    day_jobs: int | None
+    freelancers: int | None
+    apps: list[AppPaired]
+
+
 class OperatorReads(Protocol):
     """The aggregates the operator's pages read, and nothing else."""
 
@@ -641,5 +712,6 @@ class OperatorReads(Protocol):
     async def capacity(self) -> CapacityReport: ...
     async def accounts(self, limit: int = 500) -> AccountsReport: ...
     async def hours(self, unit: HoursUnit, periods: int) -> HoursReport: ...
+    async def growth(self, own: Collection[str], since: date | None) -> GrowthReport: ...
     async def heard_of(self) -> list[HeardOf]: ...
     async def sheet_presses(self) -> list[SheetPresses]: ...

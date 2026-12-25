@@ -15,7 +15,8 @@ a pace needs a size from before today and nothing else keeps one.
 """
 
 import logging
-from datetime import UTC, datetime, timedelta
+from collections.abc import Collection
+from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlparse
 
 from bson import ObjectId
@@ -26,13 +27,14 @@ from pymongo.errors import PyMongoError
 
 from beats.coach.pricing import cache_saving_usd
 from beats.domain.ways_in import standing, still_there
-from beats.infrastructure import account_addresses, operator_usage
+from beats.infrastructure import account_addresses, operator_cohorts, operator_usage
 from beats.infrastructure.database_sizes import (
     MongoDatabaseSizes,
     collection_stats,
     counted_bytes,
 )
 from beats.infrastructure.operator_jobs import MongoOperatorJobs, its_run_died, unfinished
+from beats.infrastructure.operator_usage import as_date, as_datetime
 from beats.infrastructure.repositories import MCP_TOKEN_DATE_FIELDS, mcp_token_works
 from beats.infrastructure.ways_in import MongoWaysIn
 from beats.operator.growth import database_growth, with_growth
@@ -61,6 +63,7 @@ from beats.operator.reads import (
     DeviceSummary,
     DomainFigure,
     ErasureRequestState,
+    GrowthReport,
     HeardOf,
     HoursReport,
     HoursUnit,
@@ -122,24 +125,6 @@ INTEGRATION_COLLECTIONS = {
 }
 
 _TOP = 20
-
-
-def _as_datetime(value: object) -> datetime | None:
-    if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=UTC)
-    if isinstance(value, str):
-        try:
-            return datetime.fromisoformat(value)
-        except ValueError:
-            return None
-    return None
-
-
-def _as_date(value: object):
-    dt = _as_datetime(value)
-    if dt is not None:
-        return dt.date()
-    return None
 
 
 def url_domain(url: str) -> str:
@@ -339,7 +324,7 @@ class MongoOperatorReads:
                     if job_state in ("queued", "running")
                     else "open"
                 )
-            received = _as_date(d.get("received_on"))
+            received = as_date(d.get("received_on"))
             if received is None:
                 continue
             out.append(
@@ -349,7 +334,7 @@ class MongoOperatorReads:
                     received_on=received,
                     subject_id=d.get("subject_id"),
                     status=status,
-                    closed_at=_as_datetime(d.get("closed_at")),
+                    closed_at=as_datetime(d.get("closed_at")),
                     closed_reason=d.get("closed_reason"),
                 )
             )
@@ -379,10 +364,10 @@ class MongoOperatorReads:
                 row("organisation_all_owners_suspended", org, None)
 
         for job in await MongoOperatorJobs(self._db).failures(owners):
-            row("job_failed", job["id"], _as_datetime(job.get("finished_at")))
+            row("job_failed", job["id"], as_datetime(job.get("finished_at")))
         cursor = self._db.operator_jobs.find(unfinished(now), projection=["run_after"])
         async for doc in cursor:
-            row("job_queued", str(doc["_id"]), _as_datetime(doc.get("run_after")))
+            row("job_queued", str(doc["_id"]), as_datetime(doc.get("run_after")))
 
         for kind, collection, match, date_field in (
             (
@@ -411,7 +396,7 @@ class MongoOperatorReads:
                 ]
             )
             async for doc in grouped:
-                row(kind, str(doc["_id"]), _as_datetime(doc["oldest"]), int(doc["count"]))
+                row(kind, str(doc["_id"]), as_datetime(doc["oldest"]), int(doc["count"]))
 
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         spend = await self._coach_spend_by_user(month_start)
@@ -560,6 +545,9 @@ class MongoOperatorReads:
     async def hours(self, unit: HoursUnit, periods: int) -> HoursReport:
         return await operator_usage.hours(self._db, unit, periods)
 
+    async def growth(self, own: Collection[str], since: date | None) -> GrowthReport:
+        return await operator_cohorts.growth(self._db, own, since)
+
     async def heard_of(self) -> list[HeardOf]:
         return await operator_usage.heard_of(self._db)
 
@@ -630,8 +618,8 @@ class MongoOperatorReads:
         devices = [
             DeviceSummary(
                 device_id=d.get("device_id", ""),
-                created_at=_as_datetime(d.get("created_at")),
-                last_seen=_as_datetime(d.get("last_seen")),
+                created_at=as_datetime(d.get("created_at")),
+                last_seen=as_datetime(d.get("last_seen")),
                 revoked=bool(d.get("revoked", False)),
             )
             async for d in self._db.device_registrations.find(
@@ -645,12 +633,12 @@ class MongoOperatorReads:
         # idle deadline, or ended by a sign-out everywhere, stays stored until
         # its owner's list or an assistant next meets it, and an operator
         # reading a takeover must not count it as a way in.
-        assistants_cut = _as_datetime(doc.get("assistants_valid_after"))
+        assistants_cut = as_datetime(doc.get("assistants_valid_after"))
         assistant_tokens = [
             AssistantTokenSummary(
-                created_at=_as_datetime(t.get("created_at")),
-                last_used_on=_as_date(t.get("last_used_on")),
-                expires_at=_as_datetime(t.get("expires_at")),
+                created_at=as_datetime(t.get("created_at")),
+                last_used_on=as_date(t.get("last_used_on")),
+                expires_at=as_datetime(t.get("expires_at")),
             )
             async for t in self._db.mcp_tokens.find(
                 {"user_id": user_id}, projection=MCP_TOKEN_DATE_FIELDS
@@ -708,15 +696,15 @@ class MongoOperatorReads:
             id=user_id,
             email=doc.get("email", ""),
             addresses=await account_addresses.addresses_of(self._db, doc),
-            created_at=_as_datetime(doc.get("created_at")),
-            last_seen_on=_as_date(doc.get("last_seen_on")),
+            created_at=as_datetime(doc.get("created_at")),
+            last_seen_on=as_date(doc.get("last_seen_on")),
             finished=operator_usage.finished(
                 doc, opens=bool(stored), holds=bool(projects or sessions)
             ),
-            suspended_at=_as_datetime(doc.get("suspended_at")),
+            suspended_at=as_datetime(doc.get("suspended_at")),
             suspended_kind=doc.get("suspended_kind"),
             suspended_by=doc.get("suspended_by"),
-            sessions_valid_after=_as_datetime(doc.get("sessions_valid_after")),
+            sessions_valid_after=as_datetime(doc.get("sessions_valid_after")),
             passkeys=sum(way.kind == "passkey" for way in ways_in),
             email_sign_ins=sum(way.kind == "address" for way in ways_in),
             sso_providers=[way.id for way in ways_in if way.kind == "provider"],
@@ -778,11 +766,11 @@ class MongoOperatorReads:
                 OrganisationSummary(
                     id=org_id,
                     name=org.get("name", ""),
-                    created_at=_as_datetime(org.get("created_at")),
+                    created_at=as_datetime(org.get("created_at")),
                     members_by_role=members.get(org_id, {}),
                     active_assignments=assignments.get(org_id, 0),
                     retention_years=org.get("retention_years"),
-                    closes_on=_as_date(org.get("closes_on")),
+                    closes_on=as_date(org.get("closes_on")),
                     owners=len(org_owners),
                     all_owners_suspended=bool(org_owners)
                     and all(u in suspended for u in org_owners),
@@ -846,7 +834,7 @@ class MongoOperatorReads:
         )
         return [
             OrgAuditRow(
-                at=_as_datetime(doc.get("at")) or datetime.now(UTC),
+                at=as_datetime(doc.get("at")) or datetime.now(UTC),
                 event=doc.get("event", ""),
                 actor_user_id=doc.get("actor_user_id"),
                 actor_kind=doc.get("actor_kind")

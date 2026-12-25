@@ -13,7 +13,7 @@ in the **body** — an address in a URL is in Cloud Run's request log for 30
 days, the reason `/api/reports` takes its token in a header.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -35,6 +35,7 @@ from beats.operator.reads import (
     ControlState,
     DayFigure,
     ErasureRequestState,
+    GrowthReport,
     HeardOf,
     HoursReport,
     HoursUnit,
@@ -146,6 +147,19 @@ async def hours(
     buckets of a day, a week or a month ending on today's, UTC, as many as
     asked for within the unit's bound. A running timer is in no figure."""
     return await reads.hours(unit, periods or HOURS_DEFAULT_PERIODS[unit])
+
+
+@router.get("/growth", response_model=GrowthReport)
+async def growth(
+    request: Request,
+    operator: CurrentOperator,
+    reads: OperatorReadsDep,
+    since: date | None = Query(default=None),
+) -> GrowthReport:
+    """Who came and who stayed (docs/backoffice.md § The pages, Results), in
+    totals and in groups of five people at least. `since` counts the regulars
+    over the accounts made from that day on, too."""
+    return await reads.growth(request.app.state.operator_settings.own_accounts, since)
 
 
 @router.get("/heard-of", response_model=list[HeardOf])

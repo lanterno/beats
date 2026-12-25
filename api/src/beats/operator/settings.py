@@ -75,6 +75,11 @@ class OperatorSettings(BaseSettings):
         default_factory=list, validation_alias="OPERATOR_ALLOWLIST"
     )
 
+    # The owner's own accounts, by id as JSON, which are in no figure of the
+    # Results page (infrastructure/operator_cohorts.py): somebody who builds the
+    # product would otherwise count as a person who stayed.
+    own_accounts: list[str] = Field(default_factory=list, validation_alias="OPERATOR_OWN_ACCOUNTS")
+
     # The app's own origin, which the command check compares `Origin`
     # against: the run.app URL in production, the Vite dev server locally.
     origin: str = Field(default="http://localhost:8081", validation_alias="OPERATOR_ORIGIN")

@@ -375,6 +375,7 @@ class TestOperatorWall:
             ("GET", "/api/operator/capacity", None),
             ("GET", "/api/operator/accounts", None),
             ("GET", "/api/operator/hours?unit=month&periods=120", None),
+            ("GET", "/api/operator/growth?since=1999-01-01", None),
             ("GET", "/api/operator/audit", None),
             ("GET", "/api/operator/jobs", None),
         ]

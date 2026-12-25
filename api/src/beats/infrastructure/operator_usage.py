@@ -41,7 +41,7 @@ _BUCKET = {
 }
 
 
-def _as_datetime(value: object) -> datetime | None:
+def as_datetime(value: object) -> datetime | None:
     if isinstance(value, datetime):
         return value if value.tzinfo else value.replace(tzinfo=UTC)
     if isinstance(value, str):
@@ -52,8 +52,8 @@ def _as_datetime(value: object) -> datetime | None:
     return None
 
 
-def _as_date(value: object) -> date | None:
-    dt = _as_datetime(value)
+def as_date(value: object) -> date | None:
+    dt = as_datetime(value)
     return dt.date() if dt is not None else None
 
 
@@ -122,7 +122,7 @@ async def has_finished(db: AsyncDatabase, user: dict) -> bool:
     return False
 
 
-async def _everyone(
+async def everyone(
     db: AsyncDatabase,
 ) -> tuple[list[AccountRow], Counter[tuple[WayKind, str | None]]]:
     """A row for each document in `users`, and how many open through one door
@@ -149,8 +149,8 @@ async def _everyone(
             AccountRow(
                 id=uid,
                 email=doc.get("email", ""),
-                created_at=_as_datetime(doc.get("created_at")),
-                last_seen_on=_as_date(doc.get("last_seen_on")),
+                created_at=as_datetime(doc.get("created_at")),
+                last_seen_on=as_date(doc.get("last_seen_on")),
                 suspended=doc.get("suspended_at") is not None,
                 projects=projects.get(uid, 0),
                 sessions=sessions.get(uid, 0),
@@ -162,7 +162,7 @@ async def _everyone(
 
 async def signups_per_day(db: AsyncDatabase, since: datetime) -> list[DayFigure]:
     """How many made an account on each UTC day, the days nobody did left out."""
-    rows, _ = await _everyone(db)
+    rows, _ = await everyone(db)
     days = Counter(
         r.created_at.date().isoformat()
         for r in rows
@@ -176,7 +176,7 @@ async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
     the sign-ups nobody finished among them, marked and in no count."""
     now = datetime.now(UTC)
     today = now.date()
-    rows, only = await _everyone(db)
+    rows, only = await everyone(db)
     rows.sort(key=lambda r: r.created_at or datetime.min.replace(tzinfo=UTC), reverse=True)
     people = [r for r in rows if r.finished]
     month_ago = now - timedelta(days=30)
@@ -201,7 +201,7 @@ async def accounts(db: AsyncDatabase, limit: int) -> AccountsReport:
 
 # Finished sessions with BSON dates on both ends: a running timer is not yet
 # hours, and a row stored otherwise would stop `$dateTrunc`.
-_FINISHED = {"start": {"$type": "date"}, "end": {"$type": "date"}}
+FINISHED = {"start": {"$type": "date"}, "end": {"$type": "date"}}
 _HOURS = {"$divide": [{"$subtract": ["$end", "$start"]}, 3_600_000]}
 
 
@@ -218,7 +218,7 @@ def _midnight(day: date) -> datetime:
 
 async def _totals(db: AsyncDatabase, match: dict) -> tuple[float, int, int]:
     pipeline = [
-        {"$match": {**_FINISHED, **match}},
+        {"$match": {**FINISHED, **match}},
         {
             "$group": {
                 "_id": None,
@@ -251,7 +251,7 @@ async def hours(db: AsyncDatabase, unit: HoursUnit, periods: int) -> HoursReport
     recent_hours, _, accounts_recent = await _totals(db, from_day(periods_back(today, "day", 30)))
 
     pipeline = [
-        {"$match": {**_FINISHED, **from_day(since)}},
+        {"$match": {**FINISHED, **from_day(since)}},
         {
             "$group": {
                 "_id": {"$dateTrunc": {"date": "$start", **_BUCKET[unit]}},
