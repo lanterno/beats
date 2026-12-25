@@ -29,7 +29,7 @@ The operator's job never requires reading what someone tracked.
 | Assistants that get in, by a token or by signing in, and API keys: when each was made, last used and expires | Which of the three it is, what it is called, the site it comes from, its hashes, what it may do, or what it changed, asked to change or wrote down |
 | Webhook destinations, by domain | A webhook's full URL, or what was sent to it |
 | Coach spend, tokens, model | Any coach conversation or memory |
-| Organisation name, settings, roles and how many hold each, months approved, the day of the last act there | Clients, rates, amounts, report contents |
+| Organisation name, settings, roles and how many hold each, months approved, how many requests for days off wait and since when, the day of the last act there | Clients, rates, amounts, report contents |
 | An organisation's audit events: what, by whom, to whom, when | Their details: a reopen's reason, a project's or a team's name |
 | Biometric *row counts* | Any biometric value |
 
