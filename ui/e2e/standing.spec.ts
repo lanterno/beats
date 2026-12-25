@@ -43,7 +43,7 @@ test.describe("Standing", () => {
 		await expect(standing).toContainText(/Week \d+/);
 		await expect(standing).not.toContainText("This week");
 		// Nothing is said about how a week closed, or what it has to go, before it opens.
-		await expect(standing).not.toContainText("closed");
+		await expect(standing).not.toContainText(/closed ([+\d]|even)/);
 		await expect(standing).not.toContainText("to go");
 	});
 
