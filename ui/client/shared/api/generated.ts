@@ -133,6 +133,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Api Keys
+         * @description The account's keys that still work, oldest first.
+         */
+        get: operations["list_api_keys_api_account_api_keys_get"];
+        put?: never;
+        /**
+         * Create Api Key
+         * @description Make a key that reads every project, or those named in `project_ids`.
+         *     The response is the only place the key is ever shown. Refused with 403
+         *     REAUTH_REQUIRED unless the session signed in within the last ten minutes.
+         */
+        post: operations["create_api_key_api_account_api_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/api-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Api Key
+         * @description Revoke a key: it is deleted, and the next call that presents it is refused.
+         */
+        delete: operations["revoke_api_key_api_account_api_keys__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/assistant-changes": {
         parameters: {
             query?: never;
@@ -4966,6 +5012,232 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Billing
+         * @description What each client owes for one month of freelance work, line by line. It doesn't know what
+         *     you invoiced or were paid.
+         */
+        get: operations["get_billing_api_v1_billing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Billing Budgets
+         * @description How much is left of every billing budget as of today. A key for some projects reads a
+         *     client's budget only if it was given every project billed to that client.
+         */
+        get: operations["list_billing_budgets_api_v1_billing_budgets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan
+         * @description The hours you planned for each project in one week, against the hours worked in it.
+         */
+        get: operations["get_plan_api_v1_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Projects
+         * @description Your projects, each with its goal. Other addresses take the id from here.
+         */
+        get: operations["list_projects_api_v1_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/days-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Days Off
+         * @description A day job's holidays and booked days off in one year.
+         */
+        get: operations["list_project_days_off_api_v1_projects__project_id__days_off_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/timesheet.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Timesheet
+         * @description One month of a day job as CSV, a row for each finished day under the contract: hours
+         *     expected and worked, holidays, days off, adjustments and the balance. A row called
+         *     `brought forward` comes first and one called `total` last.
+         */
+        get: operations["get_project_timesheet_api_v1_projects__project_id__timesheet_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/vacation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Vacation
+         * @description A day job's vacation in one year, in days: given, carried over, taken, planned and left.
+         */
+        get: operations["get_project_vacation_api_v1_projects__project_id__vacation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/weeks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Weeks
+         * @description One project week by week: the hours against the goal and, on a day job, how each week moved
+         *     the overtime balance, with the balance today and what it is made of.
+         */
+        get: operations["list_project_weeks_api_v1_projects__project_id__weeks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description The finished sessions that started in a range of days, oldest first, 100 at a time.
+         */
+        get: operations["list_sessions_api_v1_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Timer
+         * @description The timer that runs, if one does.
+         */
+        get: operations["get_timer_api_v1_timer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Week
+         * @description This week so far: each project's hours against its goal, and the overtime balance of a
+         *     day job.
+         */
+        get: operations["get_week_api_v1_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/": {
         parameters: {
             query?: never;
@@ -5232,6 +5504,79 @@ export interface components {
             note?: string | null;
             /** Project Id */
             project_id: string;
+        };
+        /** ApiKeyCreate */
+        ApiKeyCreate: {
+            /**
+             * Lifetime Days
+             * @default 90
+             * @enum {integer}
+             */
+            lifetime_days: 30 | 90 | 365;
+            /** Name */
+            name: string;
+            /** Project Ids */
+            project_ids?: string[] | null;
+            /** Tz */
+            tz: string;
+        };
+        /** ApiKeyCreated */
+        ApiKeyCreated: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /** Id */
+            id: string;
+            /** Key */
+            key: string;
+            /** Last Used On */
+            last_used_on: string | null;
+            /** Name */
+            name: string;
+            /** Project Ids */
+            project_ids: string[] | null;
+            /** Tz */
+            tz: string;
+        };
+        /** ApiKeyInfo */
+        ApiKeyInfo: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /** Id */
+            id: string;
+            /** Last Used On */
+            last_used_on: string | null;
+            /** Name */
+            name: string;
+            /** Project Ids */
+            project_ids: string[] | null;
+            /** Tz */
+            tz: string;
         };
         /** ArchiveProjectResponse */
         ArchiveProjectResponse: {
@@ -8068,6 +8413,13 @@ export interface components {
             members: components["schemas"]["MemberRecordResponse"][];
             project: components["schemas"]["OrgProject"];
         };
+        /** ProjectRef */
+        ProjectRef: {
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+        };
         /**
          * ProjectResponse
          * @description Canonical response shape for a project — every field of the domain
@@ -8188,6 +8540,927 @@ export interface components {
              * Format: date-time
              */
             proved_at: string;
+        };
+        /**
+         * PublicAdjustment
+         * @description A change made to an overtime balance by hand, such as a payout.
+         */
+        PublicAdjustment: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Entered By Organisation
+             * @description Whether somebody in your organisation entered it.
+             */
+            entered_by_organisation: boolean;
+            /** Hours */
+            hours: number;
+            /**
+             * Kind
+             * @description delta adds hours, reset sets the balance to hours, cap takes it down to hours if it is above.
+             * @enum {string}
+             */
+            kind: "delta" | "reset" | "cap";
+            /** Moved Balance By Hours */
+            moved_balance_by_hours: number;
+        };
+        /**
+         * PublicBalance
+         * @description An overtime balance and what it is made of: opening + worked - expected + adjusted.
+         */
+        PublicBalance: {
+            /** Adjusted Hours */
+            adjusted_hours: number;
+            /**
+             * Counted Since
+             * Format: date
+             */
+            counted_since: string;
+            /**
+             * Expected Hours
+             * @description Through yesterday: a day counts once it is over.
+             */
+            expected_hours: number;
+            /**
+             * Hours
+             * @description Above zero is time over, below zero is time owed.
+             */
+            hours: number;
+            /** Opening Hours */
+            opening_hours: number;
+            /**
+             * Worked Hours
+             * @description Those the contract counts.
+             */
+            worked_hours: number;
+        };
+        /**
+         * PublicBilledClient
+         * @description What one client owes for the month, in its one currency.
+         */
+        PublicBilledClient: {
+            /**
+             * Amount Minor
+             * @description In the currency's smallest unit, such as cents.
+             */
+            amount_minor: number;
+            /** Archived */
+            archived: boolean;
+            /** Billable Hours */
+            billable_hours: number;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /** Lines */
+            lines: components["schemas"]["PublicBilledLine"][];
+            /**
+             * Minor Units
+             * @description The digits after the decimal point. With 2, an amount of 8500 is 85.00.
+             */
+            minor_units: number;
+            /** Non Billable Hours */
+            non_billable_hours: number;
+            /**
+             * Running
+             * @description Whether a billable timer runs. It is in no figure until it stops.
+             */
+            running: boolean;
+            /**
+             * Unpriced Hours
+             * @description The part of billable_hours with no rate, so in no amount.
+             */
+            unpriced_hours: number;
+        };
+        /**
+         * PublicBilledCurrency
+         * @description Every client in one currency, added up.
+         */
+        PublicBilledCurrency: {
+            /**
+             * Amount Minor
+             * @description In the currency's smallest unit, such as cents.
+             */
+            amount_minor: number;
+            /** Billable Hours */
+            billable_hours: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Minor Units
+             * @description The digits after the decimal point. With 2, an amount of 8500 is 85.00.
+             */
+            minor_units: number;
+            /** Unpriced Hours */
+            unpriced_hours: number;
+        };
+        /**
+         * PublicBilledLine
+         * @description A run of days of one project at one rate.
+         */
+        PublicBilledLine: {
+            /**
+             * Amount Minor
+             * @description In the currency's smallest unit, such as cents. Null without a rate.
+             */
+            amount_minor: number | null;
+            /**
+             * First
+             * Format: date
+             * @description The first day of the month that this rate held, worked or not.
+             */
+            first: string;
+            /** Hours */
+            hours: number;
+            /**
+             * Last
+             * Format: date
+             * @description The last one, or today while the month runs.
+             */
+            last: string;
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /**
+             * Rate Minor
+             * @description For an hour. In the currency's smallest unit, such as cents. Null without a rate.
+             */
+            rate_minor: number | null;
+            /**
+             * Rate Set On
+             * @description Whether it is the project's own rate or the client's.
+             */
+            rate_set_on: ("project" | "client") | null;
+        };
+        /** PublicBilledMonth */
+        PublicBilledMonth: {
+            /**
+             * Clients
+             * @description Every client that isn't archived, and an archived one with hours.
+             */
+            clients: components["schemas"]["PublicBilledClient"][];
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             * @description The last day counted: today while the month runs.
+             */
+            last: string;
+            /**
+             * Month
+             * @description YYYY-MM.
+             */
+            month: string;
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+            /**
+             * Totals
+             * @description Never add two currencies.
+             */
+            totals: components["schemas"]["PublicBilledCurrency"][];
+            /**
+             * Unbilled
+             * @description Freelance hours billed to nobody, in no other figure here.
+             */
+            unbilled: components["schemas"]["PublicUnbilledProject"][];
+        };
+        /**
+         * PublicBillingBudget
+         * @description One billing budget as of today, for all of a client's projects or for one project.
+         */
+        PublicBillingBudget: {
+            /**
+             * Active
+             * @description False when the client or the project is archived.
+             */
+            active: boolean;
+            /**
+             * Amount Minor
+             * @description Spent so far, whatever the unit. In the currency's smallest unit, such as cents.
+             */
+            amount_minor: number;
+            /**
+             * Billable Hours
+             * @description Spent so far, whatever the unit.
+             */
+            billable_hours: number;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /**
+             * First
+             * Format: date
+             * @description The first day counted, still to come on a total that hasn't begun.
+             */
+            first: string;
+            /**
+             * Last
+             * @description Null on a total, which has no end.
+             */
+            last: string | null;
+            /** Limit Hours */
+            limit_hours: number | null;
+            /** Limit Minor */
+            limit_minor: number | null;
+            /**
+             * Minor Units
+             * @description The digits after the decimal point. With 2, an amount of 8500 is 85.00.
+             */
+            minor_units: number;
+            /**
+             * Percent Used
+             * @description Rounded down, so 100 only once the limit is reached. Above 100 when it is passed.
+             */
+            percent_used: number;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "monthly" | "total";
+            /**
+             * Project Id
+             * @description Null on a client's budget.
+             */
+            project_id: string | null;
+            /**
+             * Project Name
+             * @description Null on a client's budget.
+             */
+            project_name: string | null;
+            /**
+             * Remaining Hours
+             * @description Of a limit in hours, below zero when it is passed.
+             */
+            remaining_hours: number | null;
+            /**
+             * Remaining Minor
+             * @description Of a limit in money, below zero when it is passed.
+             */
+            remaining_minor: number | null;
+            /**
+             * Runs Out On
+             * @description About when, at the pace of the last four weeks. Null when that can't be said, or when it lasts.
+             */
+            runs_out_on: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "client" | "project";
+            /**
+             * State
+             * @description near from the warning on, used_up from the limit on.
+             * @enum {string}
+             */
+            state: "under" | "near" | "used_up";
+            /**
+             * Unit
+             * @description What the limit is in.
+             * @enum {string}
+             */
+            unit: "hours" | "money";
+            /**
+             * Unpriced Hours
+             * @description The part of billable_hours with no rate, so in no amount.
+             */
+            unpriced_hours: number;
+            /** Warn At Percent */
+            warn_at_percent: number;
+        };
+        /** PublicBillingBudgets */
+        PublicBillingBudgets: {
+            /**
+             * Budgets
+             * @description A running timer is in no figure until it stops.
+             */
+            budgets: components["schemas"]["PublicBillingBudget"][];
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+        };
+        /**
+         * PublicDayOff
+         * @description A day on which the contract expects less, or nothing.
+         */
+        PublicDayOff: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Kind
+             * @description A day you booked is a day off whatever it was for: the API doesn't say whether you were on vacation or ill.
+             * @enum {string}
+             */
+            kind: "public_holiday" | "company_holiday" | "day_off" | "half_day_off";
+            /**
+             * Name
+             * @description Of a holiday.
+             */
+            name: string | null;
+        };
+        /** PublicDaysOff */
+        PublicDaysOff: {
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * Days Off
+             * @description By date, one for a day, those on a weekend included.
+             */
+            days_off: components["schemas"]["PublicDayOff"][];
+            project: components["schemas"]["ProjectRef"];
+            /**
+             * Public Holidays Not Given
+             * @description Public holidays of the region that this employer doesn't give, so they are no days off.
+             */
+            public_holidays_not_given: components["schemas"]["PublicHoliday"][];
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+            /** Year */
+            year: number;
+        };
+        /**
+         * PublicHoliday
+         * @description A public holiday.
+         */
+        PublicHoliday: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * PublicPastWeek
+         * @description One week of a project, Monday to Sunday.
+         */
+        PublicPastWeek: {
+            /** Adjustments */
+            adjustments: components["schemas"]["PublicAdjustment"][];
+            /**
+             * Balance At Close Hours
+             * @description The overtime balance at the end of Sunday. Null without a contract that sets hours, and in the week in progress.
+             */
+            balance_at_close_hours: number | null;
+            /**
+             * Balance Moved Hours
+             * @description What the week's work did to the balance, adjustments apart. Not always worked_hours less goal_hours, where the contract counts only some of the week's days.
+             */
+            balance_moved_hours: number | null;
+            /** Goal Hours */
+            goal_hours: number | null;
+            /**
+             * Goal Set By
+             * @description Whether a work contract sets the goal, or you did.
+             */
+            goal_set_by: ("contract" | "person") | null;
+            /**
+             * Goal Type
+             * @description A target is hours to reach in the week, a cap is hours not to go over.
+             */
+            goal_type: ("target" | "cap") | null;
+            /**
+             * In Progress
+             * @description Whether it is this week, whose hours are so far.
+             */
+            in_progress: boolean;
+            /**
+             * Week Of
+             * Format: date
+             * @description The week's Monday.
+             */
+            week_of: string;
+            /** Worked Hours */
+            worked_hours: number;
+        };
+        /** PublicPlan */
+        PublicPlan: {
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * Planned
+             * @description Whether any project was planned that week.
+             */
+            planned: boolean;
+            /** Planned Hours In All */
+            planned_hours_in_all: number;
+            /** Projects */
+            projects: components["schemas"]["PublicPlannedProject"][];
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+            /**
+             * Week Of
+             * Format: date
+             * @description The week's Monday.
+             */
+            week_of: string;
+            /**
+             * Worked Hours In All
+             * @description On every project, planned or not.
+             */
+            worked_hours_in_all: number;
+        };
+        /**
+         * PublicPlannedProject
+         * @description One project's hours in the week, planned and worked.
+         */
+        PublicPlannedProject: {
+            /**
+             * Left Hours
+             * @description Of what was planned, 0 once it is reached.
+             */
+            left_hours: number | null;
+            /**
+             * Planned Hours
+             * @description Null when none were planned.
+             */
+            planned_hours: number | null;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Project Name
+             * @description Null on a project you can no longer open.
+             */
+            project_name: string | null;
+            /**
+             * Worked Hours
+             * @description So far, a running timer included.
+             */
+            worked_hours: number;
+        };
+        /**
+         * PublicProject
+         * @description One project.
+         */
+        PublicProject: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Goal Set By
+             * @description Whether a work contract sets the goal, or you did.
+             */
+            goal_set_by: ("contract" | "person") | null;
+            /**
+             * Goal Type
+             * @description A target is hours to reach in the week, a cap is hours not to go over.
+             */
+            goal_type: ("target" | "cap") | null;
+            /**
+             * Id
+             * @description It stays when the project is renamed or archived. A project of an organisation gets another if the organisation merges it into one, or closes.
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "day_job" | "freelance" | "side_project";
+            /** Name */
+            name: string;
+            /**
+             * Weekly Goal Hours
+             * @description The goal in force today, null without one. A contract's is its weekly hours, before holidays and days off, and null once it has ended. What is asked of this week is goal_hours of the week.
+             */
+            weekly_goal_hours: number | null;
+        };
+        /**
+         * PublicProjectWeek
+         * @description One project's week so far.
+         */
+        PublicProjectWeek: {
+            /**
+             * Balance Hours
+             * @description A day job's overtime balance as of today, also once its contract has ended. Above zero is time over, below zero is time owed. Null without one.
+             */
+            balance_hours: number | null;
+            /**
+             * Goal Hours
+             * @description Null without a goal. A contract's is after holidays and days off, so 0 in a week with nothing else, and once the contract has ended.
+             */
+            goal_hours: number | null;
+            /**
+             * Goal Met
+             * @description Null where left_hours is.
+             */
+            goal_met: boolean | null;
+            /**
+             * Goal Set By
+             * @description Whether a work contract sets the goal, or you did.
+             */
+            goal_set_by: ("contract" | "person") | null;
+            /**
+             * Goal Type
+             * @description A target is hours to reach in the week, a cap is hours not to go over.
+             */
+            goal_type: ("target" | "cap") | null;
+            /**
+             * Left Hours
+             * @description Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, so not always goal_hours less worked_hours.
+             */
+            left_hours: number | null;
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /**
+             * Worked Hours
+             * @description A running timer included.
+             */
+            worked_hours: number;
+        };
+        /** PublicProjects */
+        PublicProjects: {
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /** Projects */
+            projects: components["schemas"]["PublicProject"][];
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+        };
+        /**
+         * PublicSession
+         * @description One finished session.
+         */
+        PublicSession: {
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Entered By Organisation
+             * @description Whether somebody in your organisation entered it for you.
+             */
+            entered_by_organisation: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Note
+             * @description Your note, as you wrote it.
+             */
+            note: string | null;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Project Name
+             * @description Null on a project you can no longer open.
+             */
+            project_name: string | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Tags */
+            tags: string[];
+        };
+        /** PublicSessions */
+        PublicSessions: {
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Hours In All
+             * @description In the whole range, not only those listed here.
+             */
+            hours_in_all: number;
+            /**
+             * Next Cursor
+             * @description Send it as cursor, with the same other parameters, for the next ones. Null when these are the last.
+             */
+            next_cursor: string | null;
+            /**
+             * Sessions
+             * @description At most 100, oldest first.
+             */
+            sessions: components["schemas"]["PublicSession"][];
+            /**
+             * Sessions In All
+             * @description In the whole range, not only those listed here.
+             */
+            sessions_in_all: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+        };
+        /**
+         * PublicTimer
+         * @description The session that is still open.
+         */
+        PublicTimer: {
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Seconds So Far */
+            seconds_so_far: number;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Started
+             * Format: date-time
+             */
+            started: string;
+        };
+        /** PublicTimerStatus */
+        PublicTimerStatus: {
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** @description Null when no timer runs on a project the key reads. */
+            timer: components["schemas"]["PublicTimer"] | null;
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+        };
+        /**
+         * PublicUnbilledProject
+         * @description A freelance project with hours in the month and no client.
+         */
+        PublicUnbilledProject: {
+            /** Hours */
+            hours: number;
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+        };
+        /**
+         * PublicVacation
+         * @description In days of a five-day week.
+         */
+        PublicVacation: {
+            /** Available Days */
+            available_days: number;
+            /**
+             * Booked Days
+             * @description taken_days and planned_days together.
+             */
+            booked_days: number;
+            /**
+             * Carried In Days
+             * @description From the year before, below zero when that was overdrawn.
+             */
+            carried_in_days: number;
+            /**
+             * Carry Over At Most Days
+             * @description Where the rule is capped.
+             */
+            carry_over_at_most_days: number | null;
+            /**
+             * Carry Over Rule
+             * @enum {string}
+             */
+            carry_over_rule: "all" | "capped" | "none";
+            /**
+             * Counted From
+             * @description The day counting started, if that is in this year.
+             */
+            counted_from: string | null;
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /** Days Per Year */
+            days_per_year: number;
+            /**
+             * Given This Year Days
+             * @description days_per_year, less where the contract ends during the year. Null in the year counting started, which has opening_days instead.
+             */
+            given_this_year_days: number | null;
+            /**
+             * Left Days
+             * @description Below zero when overdrawn.
+             */
+            left_days: number;
+            /**
+             * Opening Days
+             * @description What was left for the rest of the year on that day.
+             */
+            opening_days: number | null;
+            /**
+             * Planned Days
+             * @description Booked after today.
+             */
+            planned_days: number;
+            project: components["schemas"]["ProjectRef"];
+            /**
+             * Taken Days
+             * @description Through today.
+             */
+            taken_days: number;
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+            /** Year */
+            year: number;
+        };
+        /** PublicWeek */
+        PublicWeek: {
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * Projects
+             * @description Every project that isn't archived, also without hours or a goal.
+             */
+            projects: components["schemas"]["PublicProjectWeek"][];
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+            /**
+             * Unreadable
+             * @description Projects that could not be worked out just now and so aren't in projects. Empty when all is well.
+             */
+            unreadable: components["schemas"]["ProjectRef"][];
+            /**
+             * Week Of
+             * Format: date
+             * @description The week's Monday.
+             */
+            week_of: string;
+        };
+        /** PublicWeeks */
+        PublicWeeks: {
+            /** @description As of today, also once the contract has ended, with any later payout in it. Null without a contract, before it starts, and while its term sets no hours. */
+            balance_today: components["schemas"]["PublicBalance"] | null;
+            /**
+             * Balance When The Contract Ended Hours
+             * @description On its last day, before any later payout.
+             */
+            balance_when_the_contract_ended_hours: number | null;
+            /**
+             * Contract Ended On
+             * @description Null until that day is over.
+             */
+            contract_ended_on: string | null;
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            project: components["schemas"]["ProjectRef"];
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
+            /**
+             * Weeks
+             * @description Newest first.
+             */
+            weeks: components["schemas"]["PublicPastWeek"][];
         };
         /**
          * RateSource
@@ -9644,6 +10917,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SigningAddress"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_api_keys_api_account_api_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyInfo"][];
+                };
+            };
+        };
+    };
+    create_api_key_api_account_api_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_key_api_account_api_keys__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -17806,6 +19161,392 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_billing_api_v1_billing_get: {
+        parameters: {
+            query?: {
+                /** @description The month, as YYYY-MM. Default this month. */
+                month?: string | null;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBilledMonth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_billing_budgets_api_v1_billing_budgets_get: {
+        parameters: {
+            query?: {
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBillingBudgets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_api_v1_plan_get: {
+        parameters: {
+            query?: {
+                /** @description Any day of the week. Default this week. */
+                week?: string | null;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_projects_api_v1_projects_get: {
+        parameters: {
+            query?: {
+                /** @description Archived projects too. Default false. */
+                include_archived?: boolean;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProjects"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_days_off_api_v1_projects__project_id__days_off_get: {
+        parameters: {
+            query?: {
+                /** @description The calendar year. Default this year. */
+                year?: number | null;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The project's id. */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDaysOff"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_timesheet_api_v1_projects__project_id__timesheet_csv_get: {
+        parameters: {
+            query: {
+                /** @description The month wanted, as YYYY-MM. */
+                month: string;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The project's id. */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month as CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_vacation_api_v1_projects__project_id__vacation_get: {
+        parameters: {
+            query?: {
+                /** @description The calendar year. Default this year. */
+                year?: number | null;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The project's id. */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicVacation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_weeks_api_v1_projects__project_id__weeks_get: {
+        parameters: {
+            query?: {
+                /** @description How many, this one included. Default 8. */
+                weeks?: number;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The project's id. */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicWeeks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sessions_api_v1_sessions_get: {
+        parameters: {
+            query?: {
+                /** @description The first day. Default seven days before end_date. */
+                start_date?: string | null;
+                /** @description The last day. Default today. */
+                end_date?: string | null;
+                /** @description Only this project. */
+                project_id?: string | null;
+                /** @description The next_cursor of the answer before. */
+                cursor?: string | null;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSessions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_timer_api_v1_timer_get: {
+        parameters: {
+            query?: {
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTimerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_week_api_v1_week_get: {
+        parameters: {
+            query?: {
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicWeek"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
