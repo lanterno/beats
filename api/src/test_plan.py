@@ -74,7 +74,9 @@ GOOD = {
             "read_on": "2030-05-10",
         }
     ],
-    "words": [{"id": "line", "label": "In one line", "text": "Ask hello@lifepete.com"}],
+    "words": [
+        {"id": "line", "label": "In one line", "text": "npx pnpm@12.30.1 or hello@lifepete.com"}
+    ],
 }
 
 

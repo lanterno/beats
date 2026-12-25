@@ -204,7 +204,8 @@ def parse(text: str) -> Plan:
 
 # --- What makes a plan a good one --------------------------------------------
 
-_ADDRESS = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
+# A host ends in letters: `pnpm@12.30.1` is a version and nobody's address.
+_ADDRESS = re.compile(r"[\w.+-]+@((?:[\w-]+\.)+[^\W\d][\w-]+)")
 _MARKUP = re.compile(r"</?[a-zA-Z][^>]*>|!\[[^\]]*\]\(")
 # Moved after the first reading, any of these would let the figure draw its line.
 _STANDS = ("count", "counts_from", "go", "between", "stop", "at_least", "read_from", "decide_on")
