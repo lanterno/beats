@@ -251,8 +251,8 @@ export function TeamsSection({
 			</QueryBody>
 			{members.data && teams.data && teamless.length > 0 && (
 				<p className={`${LEAD} py-2`}>
-					{teamless.map((uid) => names.get(uid) ?? "A manager").join(", ")}{" "}
-					{teamless.length === 1 ? "manages" : "manage"} no team yet, so their scope is empty.
+					In no team yet: {teamless.map((uid) => names.get(uid) ?? "a manager").join(", ")}. A
+					manager sees and decides only for the teams they are in.
 				</p>
 			)}
 			{editor && (
