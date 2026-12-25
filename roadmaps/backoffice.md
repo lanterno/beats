@@ -32,8 +32,6 @@ Measured on 2026-12-22 on two copies with made-up data, a small one and one with
 sentences that were not true and the pages that slid sideways on a phone were mended the same day
 ([docs/backoffice.md](../docs/backoffice.md) § *Deployment* and § *The pages*).
 
-- **Rows show ids where a name is allowed and already served.** A job in its window shows its
-  id, and never says that somebody's account is about to be erased.
 - **It can hardly be used on a phone.** The menu is a strip 2,074 px long with three entries in
   view, and the link that cancels a job is off the screen. The phone design approved in
   [docs/backoffice-mock/](../docs/backoffice-mock/) was never built.
@@ -59,7 +57,7 @@ Records (opens)         Jobs and windows · Privacy and compliance · Audit log 
 | Plan | built 2026-12-25 | What are we trying, what waits for me, what is Claude on? |
 | Results | built 2026-12-25 | Who came, and who stayed? |
 | People | built 2026-12-25, with Accounts in it | Who is this, and what can I do about it? |
-| Organisations | gains seats, months approved, last act | Which teams rely on it, and who would pay? |
+| Organisations | seats, months approved, last act: built 2026-12-25 | Which teams rely on it, and who would pay? |
 | Releases, Capacity and cost | | What shipped before it broke? Will the database and the money last? |
 | Limits and abuse | built 2026-12-25 | Who uses far more than the rest, and where is the brake? |
 | Records | five pages, unchanged | What was done, what was promised, what waits |
@@ -81,11 +79,11 @@ database user there.
 
 ### Sales
 
-Selling is a bet like the others, with its steps. Organisations gains what the price is counted in:
+Selling is a bet like the others, with its steps. Organisations has what the price is counted in:
 seats (counted as [docs/pricing.md](../docs/pricing.md) defines one, everybody who has joined),
 past the free ones or not, how many months are approved, and the day of the last act in its log.
 Those are counts and days from `org_members`, `org_assignments`, `org_timesheets` and `org_audit`,
-**never an entry**, and [legal/dpa.md](legal/dpa.md) § 2 names each read before it ships. Whom one
+**never an entry**, and [legal/dpa.md](legal/dpa.md) § 2 names each read. Whom one
 may write to, by country and by means, is a set of places. No prospect is stored anywhere. When
 somebody writes in, the owner says so in the next sitting, and the note says what about, with no
 name.
@@ -109,9 +107,8 @@ changed there when its step ships:
   asks each route as that role.
 - Two pages never list the same people or organisations.
 - A new count ships after the PRIVACY.md sentence that describes it, never before, and enters the
-  *Sees* column of docs/backoffice.md in the same change. Before anybody signs,
-  [legal/dpa.md](legal/dpa.md) § 2 and [legal/dpia-template.md](legal/dpia-template.md) § 3 also name
-  what step 8 will add: seats, months approved, the last act.
+  *Sees* column of docs/backoffice.md in the same change.
+  [legal/dpa.md](legal/dpa.md) § 2 and [legal/dpia-template.md](legal/dpia-template.md) § 3 name it too.
 - Every new route joins the wall test (`api/src/test_operator.py`), the center's included.
 - The Terraform goes in a commit of its own, after checking that Cloud Build's account still holds
   its wide roles (terraform/README.md § *Operator Deployment*): a failed apply blocks every API
@@ -125,13 +122,9 @@ changed there when its step ships:
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
 sentences that were not true, shipped on 2026-12-22, steps 3 and 4, Plan with the owner's answers and the *Records* entry of the menu, on 2026-12-25, step 5, the brake for a day with many people
-([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and steps 6 and 7, Results and Today, on 2026-12-25, as did the first half of step 8.
+([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and steps 6 to 8, Results, Today, and one list of people with names and seats, on 2026-12-25.
 
-- [ ] **8. Names and seats** (M; one list of people and nine entries, the first half of this step, are
-  built). The queue and the job list carry an organisation's name and a command's own title instead of
-  ids; a review never prints what it asks you to type. Organisations gains its columns, with the
-  organisation reads carved out of `operator_reads.py`.
-- [ ] **9. The phone** (M, after 8, and only if the owner opens it there; Plan and the sign-up review
+- [ ] **9. The phone** (M, only if the owner opens it there; Plan and the sign-up review
   work on one before this). A Menu button in place of the strip, tables as cards under 640 px in the one
   shared `Table` (`shared/ui/index.tsx:170`), a title and a skip link per page. *Done when* every act can
   be reached at 360 px without sliding a table.

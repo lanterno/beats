@@ -29,7 +29,7 @@ The operator's job never requires reading what someone tracked.
 | Assistants that get in, by a token or by signing in, and API keys: when each was made, last used and expires | Which of the three it is, what it is called, the site it comes from, its hashes, what it may do, or what it changed, asked to change or wrote down |
 | Webhook destinations, by domain | A webhook's full URL, or what was sent to it |
 | Coach spend, tokens, model | Any coach conversation or memory |
-| Organisation name, settings, members, roles | Clients, rates, amounts, report contents |
+| Organisation name, settings, roles and how many hold each, months approved, the day of the last act there | Clients, rates, amounts, report contents |
 | An organisation's audit events: what, by whom, to whom, when | Their details: a reopen's reason, a project's or a team's name |
 | Biometric *row counts* | Any biometric value |
 
@@ -717,7 +717,8 @@ cannot keep.
   shows it as no status at all.
 - **The queue's rows** (`GET /api/operator/queue`), which had a page of their own until
   2026-12-25 and stand on Today since (`/queue` leads there): the rows behind the Attention
-  counts (`GET /api/operator/attention`), ids and dates only, each with a due date from the constants in
+  counts (`GET /api/operator/attention`): ids and dates, an organisation's name and a job's
+  command, so that a row says what it is about and never whose account; each with a due date from the constants in
   `operator/reads.py` (`queue_due`). The conditions are organisations with no
   owner, and those whose every owner is suspended (the operator doesn't act
   for the latter — they have an owner — but somebody should know); failed
@@ -754,7 +755,8 @@ cannot keep.
   review shows what the act would change (`POST /commands/{name}/preview`,
   which writes nothing and refuses a `viewer` as the act does), who notices
   and whether it can be undone (fixed text per command,
-  `client/shared/commands.ts`), and the typed confirmation. A refused
+  `client/shared/commands.ts`), and the typed confirmation, which the page never
+  prints: where an account's id is what is asked, it shows the last six characters. A refused
   argument is said beside its box in the API's words, read off the 422's
   `fields`; "fill in the boxes" is said only for a required box that is
   empty. A preview that fails otherwise keeps the form, with the failure and
@@ -819,7 +821,10 @@ cannot keep.
   surface built never to.
 - **Organisations**: each one's state — needs you (no owner, and nothing
   under way), watching (every owner suspended), closing or deleting, active —
-  with counts by role, timesheet counts, its retention, and its audit
+  with its seats against the free five ([pricing.md](pricing.md): everybody who has
+  joined), how many months are approved and the day of the last event in its audit log that
+  was not the operator's, which say whether anybody there relies on it (2026-12-25);
+  counts by role, timesheet counts, its retention, and its audit
   without each event's `details`. **Never a roster**: the API answers how
   many hold each role, not who, so the page says how to find the requester
   (by the address the mail came from) and the grant's review says where
