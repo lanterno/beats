@@ -43,16 +43,15 @@ import { ApiKeysSection } from "./ApiKeysSection";
 import { AssistantsSection } from "./AssistantsSection";
 import { AuthenticatorSection } from "./AuthenticatorSection";
 import { CalendarSection } from "./CalendarSection";
+import { ClosedServiceSection } from "./ClosedServiceSection";
 import { CoachUsage } from "./CoachUsage";
 import { DaemonPrivacySection } from "./DaemonPrivacySection";
 import { DaemonSection } from "./DaemonSection";
 import { EmailAddressesSection } from "./EmailAddressesSection";
-import { FitbitSection } from "./FitbitSection";
 import { GitHubSection } from "./GitHubSection";
 import { describeImport, type ImportResult } from "./importSummary";
 import { NameSection } from "./NameSection";
 import { NudgesSection } from "./NudgesSection";
-import { OuraSection } from "./OuraSection";
 import { PasskeysSection } from "./PasskeysSection";
 import { SignOutEverywhereSection } from "./SignOutEverywhereSection";
 import { SingleSignOnSection } from "./SingleSignOnSection";
@@ -268,8 +267,8 @@ export default function Settings() {
 				<div className="grid gap-x-6 md:grid-cols-2 items-start">
 					<CalendarSection />
 					<GitHubSection />
-					<FitbitSection />
-					<OuraSection />
+					<ClosedServiceSection service="fitbit" />
+					<ClosedServiceSection service="oura" />
 				</div>
 				<WebhooksSection />
 				<AssistantsSection />
