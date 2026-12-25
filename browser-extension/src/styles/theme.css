@@ -42,6 +42,7 @@
 	--leaf: #3e8e50;
 	--shadow: 0 22px 48px -26px rgb(43 84 110 / 0.4);
 	--sky: linear-gradient(180deg, #7fb4d8 0, #a9d0e4 42%, #cfe3e8 78%, #d6e5d4 100%);
+	--sky-foot: #d6e5d4;
 	--sun: rgb(255 236 170 / 0.75);
 	--hill-far: #b9d9a8;
 	--hill-near: #8ac07c;
@@ -62,6 +63,7 @@
 		--leaf: #8ad69d;
 		--shadow: 0 22px 48px -26px rgb(5 10 25 / 0.8);
 		--sky: linear-gradient(180deg, #1a2446 0, #2e3e6e 45%, #6a5a82 85%, #c98a63 115%);
+		--sky-foot: #9a7273;
 		--sun: rgb(255 170 100 / 0.35);
 		--hill-far: #3b5470;
 		--hill-near: #2c4a44;

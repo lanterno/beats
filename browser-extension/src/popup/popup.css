@@ -1,3 +1,9 @@
+/* The browser may give a popup a line more than it asked for. With a colour of its own
+   there, the sky is the body's and doesn't begin again under it. */
+html:has(body.popup) {
+	background: var(--sky-foot);
+}
+
 body.popup {
 	width: 360px;
 	background:
@@ -62,6 +68,8 @@ main > .panel {
 
 .first {
 	display: grid;
+	/* In Firefox a field asks for its natural width here, and pushed Start off the panel. */
+	grid-template-columns: minmax(0, 1fr);
 	gap: 10px;
 }
 
