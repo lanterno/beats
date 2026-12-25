@@ -397,3 +397,50 @@ def archive_csv(archive: Archive) -> str:
                 ]
             )
     return out.getvalue()
+
+
+def record_csv(record: Record) -> str:
+    """The month's record as RFC 4180 CSV — the report an accountant files: a
+    row per entry, then a row per day off, project by project and member by
+    member. A day off has its type in `day_off` and how much of the day in
+    `days`, no clock, and no hours worked. Clock times are the organisation's
+    own, each with its offset, as in the compliance CSV. The spreadsheet for a
+    bill (scripts/gen_bill_sheet.py) reads the columns by their place and tells
+    a day off by `day_off`, so a new column goes last."""
+    tz = organisation_zone(record.organisation)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(
+        ["project", "member", "day", "start", "end", "hours", "note", "day_off", "days"]
+    )
+    for project in record.projects:
+        for member in project.members:
+            for e in member.entries:
+                writer.writerow(
+                    [
+                        project.project.name,
+                        member.name,
+                        e.day.isoformat(),
+                        e.start.astimezone(tz).isoformat(),
+                        e.end.astimezone(tz).isoformat(),
+                        f"{e.hours:.2f}",
+                        e.note or "",
+                        "",
+                        "",
+                    ]
+                )
+            for a in member.absences:
+                writer.writerow(
+                    [
+                        project.project.name,
+                        member.name,
+                        a.date.isoformat(),
+                        "",
+                        "",
+                        "0.00",
+                        "",
+                        a.type,
+                        "0.5" if a.half_day else "1",
+                    ]
+                )
+    return out.getvalue()

@@ -77,8 +77,8 @@ from beats.domain.utils import normalize_tz
 from beats.infrastructure.account_addresses import theirs_alone
 from beats.infrastructure.erased_names import forget_invited, unname_in_audit
 from beats.infrastructure.operator_store import MongoErasureRequests
+from beats.infrastructure.organisation_audit import record_org_audit
 from beats.infrastructure.organisation_records import MongoOrganisationRecords
-from beats.infrastructure.organisations import record_org_audit
 from beats.infrastructure.repositories import serialize_from_document
 
 logger = logging.getLogger(__name__)

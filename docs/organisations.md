@@ -394,6 +394,7 @@ and viewers, and managers narrowed to their teams (decision 25).
 | `GET /{id}/archive`, `/archive.csv` | members, former members | My own entries and absences that are its record |
 | `GET`, `POST /{id}/teams`, `PUT`, `DELETE /{id}/teams/{tid}` | readers / admins | Teams: a manager's scope |
 | `GET`, `PUT /{id}/projects/{pid}/members/{uid}/contract` | deciders | The contract on an assignment, managed or not (decision 32); `managed` takes or returns the pen |
+| `GET` (`?year=`), `PUT /{id}/projects/{pid}/company-holidays` | deciders | One year's company holidays for everybody on a day job whose contract is managed: what they all have, how many they are and who is left out; add, rename and take away |
 | `POST /{id}/projects/{pid}/members/{uid}/adjustments` | deciders | A payout, reset or cap on a managed assignment |
 | `POST /{id}/projects/{pid}/members/{uid}/entries` | deciders | Enter a finished session for a member, marked `entered_by` |
 | `POST`, `GET /{id}/absence-requests` (`?pending=`), `POST …/{rid}/decision`, `DELETE /{rid}` | members / deciders | Ask; list (my own, or a decider's scope); decide (approve books the absence); withdraw |
@@ -427,7 +428,9 @@ anything of the member's. Codes: `ORGANISATION_NOT_FOUND`
 `PROJECT_HAS_BILLING` 409 on connect, `UNKNOWN_HOLIDAY_REGION` 400 and
 `INVALID_TIMEZONE` 400 on the settings and the employer's contract, and the
 contract's own 409s (`ADJUSTMENT_OUTSIDE_BALANCE`,
-`VACATION_OPENING_OUTSIDE_CONTRACT`) on the employer's writes.
+`VACATION_OPENING_OUTSIDE_CONTRACT`) on the employer's writes, with
+`COMPANY_HOLIDAY_LIMIT` 409 where a project's list would take a contract
+past the 400 days it holds.
 
 On the member's own routes, a `Project` gains `organisation` (`id`, `name`,
 `logo_url`, `shared_from`, `private_before`, `contract_managed`), a beat and an absence
@@ -518,6 +521,21 @@ what only matters past a handful of people. Decisions 21–30:
     member's own writes are refused by then; the member's page says who sets it
     up and offers no form. A payout, credit, reset or cap is entered there as
     well, through `POST …/adjustments`.
+    The contract's holidays are written there as well, in the member's own
+    Holidays dialog. A company's days are the same for all of its people, so
+    `PUT …/projects/{pid}/company-holidays` gives one list to everybody on a
+    day job: it adds, renames and takes away the days sent, in one year, on
+    each contract the organisation manages and the caller decides for, and
+    `GET` says which days all of those have and who is left out, by name (an
+    unmanaged contract is the member's, decision 32). Each is a contract write
+    like any other: the same checks, the same marks on approved months
+    (decision 23), an audit entry about each person changed
+    (`contract.holidays`). They are all checked before the first is stored, so
+    a refusal changes nobody, and somebody taken off the project or handed
+    their contract back while it runs is passed over. A date a contract has among its holidays not
+    given stays there: the company day wins while it is on it
+    (`docs/work-contracts.md` decision 12), and taken away it leaves the
+    working day the contract had.
 22. **An absence on a managed assignment is a request.** The member asks
     (`org_absence_requests` — date, type, half day, and a note *addressed to
     the decider*, which the record never shows); an owner, admin or scoped

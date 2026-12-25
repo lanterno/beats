@@ -37,6 +37,7 @@ from beats.domain.models import (
     BillingBudget,
     BillingBudgetScope,
     Client,
+    Contract,
     ContractWeek,
     FlowWindow,
     JoinDecision,
@@ -703,6 +704,9 @@ class OrganisationStore(Protocol):
     async def open_assignment(
         self, assignment: OrgAssignment, *, keep_personal: bool, reopen: bool = True
     ) -> OrgAssignment: ...
+    async def write_assigned_contract(
+        self, read: OrgAssignment, contract: Contract | None, *, managed: bool
+    ) -> OrgAssignment | None: ...
     async def end_assignments(
         self, organisation_id: str, user_id: str, at: datetime, project_id: str | None = None
     ) -> int: ...

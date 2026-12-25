@@ -16,7 +16,7 @@ from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator
 
 from beats.api.dependencies import (
     CurrentUserId,
@@ -29,12 +29,12 @@ from beats.api.instants import Instant
 from beats.api.params import MonthQuery
 from beats.api.schemas import AdjustmentResponse
 from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
-from beats.domain.employment import record_csv
 from beats.domain.models import (
     AbsenceType,
     ActorKind,
     BalanceAdjustment,
     BalanceAdjustmentFields,
+    CompanyHoliday,
     Contract,
     FrozenMonth,
     OrgAbsenceRequest,
@@ -44,6 +44,7 @@ from beats.domain.models import (
     TimesheetEvent,
     TimesheetStatus,
 )
+from beats.domain.organisation_record import record_csv
 from beats.domain.organisations import OrgLabels
 
 router = APIRouter(
@@ -81,6 +82,62 @@ class ManagedContractResponse(BaseModel):
     user_id: str
     managed: bool
     contract: Contract | None
+
+
+class CompanyHolidaysLeftOut(BaseModel):
+    """Somebody on the project whose contract is not written: it is their own,
+    or there is none."""
+
+    name: str | None
+    has_contract: bool
+
+
+class CompanyHolidaysResponse(BaseModel):
+    """The days every contract written here has in the year, how many
+    contracts that is, and who is left out."""
+
+    year: int
+    days: list[CompanyHoliday]
+    people: int
+    left_out: list[CompanyHolidaysLeftOut]
+
+
+class CompanyHolidaysRequest(BaseModel):
+    """What to change of one year: `days` are added, or renamed where the date
+    is there already, and `remove` taken away. A day in neither is left alone."""
+
+    year: int = Field(ge=1, le=9999)
+    days: list[CompanyHoliday] = Field(default_factory=list, max_length=366)
+    remove: list[date] = Field(default_factory=list, max_length=366)
+
+    @field_validator("days")
+    @classmethod
+    def one_a_day_in_the_year(
+        cls, days: list[CompanyHoliday], info: ValidationInfo
+    ) -> list[CompanyHoliday]:
+        _check_in_year([day.date for day in days], info)
+        if len({day.date for day in days}) != len(days):
+            raise ValueError("two company holidays on one date")
+        return days
+
+    @field_validator("remove")
+    @classmethod
+    def removed_in_the_year(cls, remove: list[date], info: ValidationInfo) -> list[date]:
+        _check_in_year(remove, info)
+        if {day.date for day in info.data.get("days", [])} & set(remove):
+            raise ValueError("a date is both given and taken away")
+        return remove
+
+
+def _check_in_year(dates: list[date], info: ValidationInfo) -> None:
+    # `year` is missing only when it failed itself, and then its error is the answer.
+    year = info.data.get("year")
+    if year is not None and any(day.year != year for day in dates):
+        raise ValueError(f"every date must be in {year}")
+
+
+class CompanyHolidaysChanged(BaseModel):
+    changed: int  # contracts written; one that already had it all is not
 
 
 class EnterTimeRequest(BaseModel):
@@ -328,6 +385,62 @@ async def set_managed_contract(
         user_id=member_user_id,
         managed=assignment.contract_managed,
         contract=assignment.contract,
+    )
+
+
+@router.get(
+    "/{organisation_id}/projects/{project_id}/company-holidays",
+    response_model=CompanyHolidaysResponse,
+)
+async def read_company_holidays(
+    organisation_id: str,
+    project_id: str,
+    year: Annotated[int, Query(ge=1, le=9999)],
+    user_id: CurrentUserId,
+    service: OrganisationServiceDep,
+):
+    """The company holidays that every contract the organisation manages on a
+    day job has in `year`, and who is left out. Deciders; a manager reads
+    the people of their teams alone. 409 NOT_A_DAY_JOB on another kind."""
+    found = await service.company_holidays(organisation_id, user_id, project_id, year)
+    return CompanyHolidaysResponse(
+        year=year,
+        days=found.days,
+        people=found.people,
+        left_out=[
+            CompanyHolidaysLeftOut(name=name, has_contract=has_contract)
+            for name, has_contract in found.left_out
+        ],
+    )
+
+
+@router.put(
+    "/{organisation_id}/projects/{project_id}/company-holidays",
+    response_model=CompanyHolidaysChanged,
+)
+async def set_company_holidays(
+    organisation_id: str,
+    project_id: str,
+    body: CompanyHolidaysRequest,
+    user_id: CurrentUserId,
+    service: OrganisationServiceDep,
+):
+    """Give everybody on a day job the same company holidays: one contract
+    write, checked and audited, for each person whose contract the
+    organisation manages (docs/organisations.md, decision 21). Deciders; a
+    manager for their teams. Where one contract would refuse, none is
+    written. A day somebody's contract lists as a public holiday not given
+    is a day off while the company day is on it, and that list is kept."""
+    return CompanyHolidaysChanged(
+        changed=await service.set_company_holidays(
+            organisation_id,
+            user_id,
+            project_id,
+            body.year,
+            body.days,
+            body.remove,
+            adjustment_repository_for,
+        )
     )
 
 

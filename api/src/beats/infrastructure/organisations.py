@@ -15,7 +15,7 @@ call site why the account did not come from a token.
 """
 
 from collections.abc import Collection, Iterable
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Any
 
 from bson import ObjectId
@@ -28,7 +28,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from beats.domain.models import (
     ORGANISATION_FIELDS,
     PERSONAL_FIELDS,
-    ActorKind,
+    Contract,
     JoinDecision,
     MembershipEnd,
     OrgAbsenceRequest,
@@ -86,35 +86,6 @@ def member_row_collections(db: AsyncDatabase) -> tuple[tuple[str, AsyncCollectio
 
 def _org_project(doc: dict[str, Any]) -> OrgProject:
     return OrgProject(**{**serialize_from_document(doc), "id": str(doc["_id"])})
-
-
-async def record_org_audit(
-    db: AsyncDatabase,
-    organisation_id: str,
-    event: str,
-    *,
-    actor_kind: ActorKind,
-    subject_user_id: str | None = None,
-    project_id: str | None = None,
-    at: str | None = None,
-    details: dict[str, object] | None = None,
-) -> None:
-    """The one writer for an audit row whose actor is not a member: erasure's
-    tombstoning and the retention purge write through it (`system` when run by
-    hand, `operator` when the job runner runs them), so the kind cannot be
-    forgotten the way the raw inserts used to leave it implied."""
-    await db.org_audit.insert_one(
-        {
-            "organisation_id": organisation_id,
-            "at": at or datetime.now(UTC).isoformat(),
-            "actor_user_id": None,
-            "actor_kind": actor_kind,
-            "event": event,
-            "subject_user_id": subject_user_id,
-            "project_id": project_id,
-            "details": dict(details or {}),
-        }
-    )
 
 
 class MongoOrganisationStore:
@@ -505,6 +476,33 @@ class MongoOrganisationStore:
         if doc is None:
             raise RuntimeError("upsert of OrgAssignment returned no document")
         return _load(OrgAssignment, doc)
+
+    async def write_assigned_contract(
+        self, read: OrgAssignment, contract: Contract | None, *, managed: bool
+    ) -> OrgAssignment | None:
+        """Store the contract of an open assignment that still has the one it
+        was read with, and no other field; None, writing nothing, otherwise."""
+        query: dict[str, Any] = {
+            "organisation_id": read.organisation_id,
+            "project_id": read.project_id,
+            "user_id": read.user_id,
+            "ended_at": None,
+        }
+        doc = await self.assignments.find_one(query)
+        now = _load(OrgAssignment, doc) if doc else None
+        if (
+            doc is None
+            or now is None
+            or (now.contract, now.contract_managed) != (read.contract, read.contract_managed)
+        ):
+            return None
+        # As stored rather than as dumped: an older document has fewer fields.
+        query.update({field: doc.get(field) for field in ("contract", "contract_managed")})
+        fields = {"contract": _dump(contract) if contract else None, "contract_managed": managed}
+        saved = await self.assignments.find_one_and_update(
+            query, {"$set": fields}, return_document=ReturnDocument.AFTER
+        )
+        return _load(OrgAssignment, saved) if saved else None
 
     async def end_assignments(
         self, organisation_id: str, user_id: str, at: datetime, project_id: str | None = None

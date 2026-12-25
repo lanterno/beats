@@ -7,7 +7,7 @@
     uv run scripts/gen_bill_sheet.py
 
 The person pastes the file "Record CSV" gives (`record_csv` in
-api/src/beats/domain/employment.py) into one sheet and types a rate per project
+api/src/beats/domain/organisation_record.py) into one sheet and types a rate per project
 into another; a third has a line per project and person. The rates stay in the
 file: the product has nowhere to send them. Plain formulas, so that it opens in
 any Excel and in LibreOffice, and no macro.

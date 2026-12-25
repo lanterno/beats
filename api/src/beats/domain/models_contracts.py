@@ -186,6 +186,10 @@ class ContractTerm(BaseModel):
         return self.hours_per_week is not None
 
 
+# As many days as one contract lists, over all its years.
+MAX_COMPANY_HOLIDAYS = 400
+
+
 class CompanyHoliday(BaseModel):
     """A day off the employer gives that the region's calendar does not —
     Christmas Eve, a bridge day, a company day. A whole day, on one date."""
@@ -321,7 +325,9 @@ class Contract(BaseModel):
         le=_BALANCE_HOURS_BOUND,
     )
     ended_on: date_type | None = None
-    company_holidays: list[CompanyHoliday] = Field(default_factory=list, max_length=400)
+    company_holidays: list[CompanyHoliday] = Field(
+        default_factory=list, max_length=MAX_COMPANY_HOLIDAYS
+    )
     holidays_not_given: list[date_type] = Field(default_factory=list, max_length=400)
     vacation: VacationEntitlement | None = None
 

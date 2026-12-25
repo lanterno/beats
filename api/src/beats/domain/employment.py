@@ -31,11 +31,20 @@ compliance day all bucket by it, so two deciders in two countries agree on
 what "September" was.
 """
 
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from beats.domain.billing import utc_range
 from beats.domain.ceilings import check_assigned_contract_fits
+from beats.domain.company_holidays import (
+    CompanyDaysChange,
+    CompanyHolidays,
+    CompanyHolidayScope,
+    change_company_days,
+    common_company_days,
+    company_holiday_scope,
+)
 from beats.domain.compliance import compliance_csv, read_span
 from beats.domain.contracts import absences_by_day, contract_diverges_from, expected_on
 from beats.domain.exceptions import (
@@ -56,9 +65,11 @@ from beats.domain.exceptions import (
     TimesheetNotFound,
 )
 from beats.domain.holidays import contract_holidays
+from beats.domain.member_audit import member_facing
 from beats.domain.models import (
     Absence,
     Beat,
+    CompanyHoliday,
     Contract,
     FrozenMonth,
     OrgAbsenceRequest,
@@ -101,60 +112,32 @@ def month_of(day: date) -> date:
     return day.replace(day=1)
 
 
-# The details a member may read on an entry about them, by event: an
-# allowlist, so an event added later shows its member nothing until someone
-# decides what of it is theirs. Every key here is about the member's own
-# record — dates, hours, a role, a count — or something they already read
-# elsewhere: a reopen's reason is the sheet's comment on their timesheet, a
-# connected project's name is their own. What is left out is an internal id
-# (`member.joined`'s invite) or a repeat of what the entry already says (the
-# organisation's own name on `project.connected`). Events with a subject and
-# no row here (left, removed, requested, a join request decided, assigned,
-# unassigned, a withdrawn absence, an erased account) carry nothing else.
-MEMBER_AUDIT_DETAILS: dict[str, tuple[str, ...]] = {
-    "contract.managed": ("terms", "superseded_timesheets"),
-    "contract.released": ("terms", "superseded_timesheets"),
-    "adjustment.entered": ("date", "kind", "hours"),
-    "time.entered": ("start", "end"),
-    "timer.stopped_on_leave": ("start", "end"),
-    "absence.requested": ("date",),
-    "absence.approved": ("date",),
-    "absence.declined": ("date",),
-    "timesheet.submitted": ("month",),
-    "timesheet.approved": ("month",),
-    "timesheet.changes_requested": ("month",),
-    "timesheet.reopened": ("month", "reason"),
-    "member.role_changed": ("role", "was"),
-    "member.joined": ("role",),
-    "project.connected": ("shared_from", "name"),
-}
-
-
-def member_facing(event: OrgAuditEvent) -> OrgAuditEvent:
-    """The entry as its subject reads it: the allowlisted details only."""
-    keep = MEMBER_AUDIT_DETAILS.get(event.event, ())
-    details = {k: v for k, v in event.details.items() if k in keep}
-    return event.model_copy(update={"details": details})
-
-
 class EmploymentService(OrganisationService):
     """Stage 3 and 4 on top of the stage 2 service: same store, same record
     reads, same audit trail."""
 
     # --- who may act on whom -------------------------------------------------
 
-    async def _decider(self, organisation_id: str, actor: str, target: str) -> Member:
-        """The actor's membership, provided they decide for `target`: an
-        owner or admin for anyone, a manager for the members of their teams.
-        A viewer or member is 403 whoever the target is."""
+    async def _decider_scope(
+        self, organisation_id: str, actor: str
+    ) -> tuple[Member, set[str] | None]:
+        """The actor's membership and who they decide for: None for everyone
+        (owner, admin), a set for a manager, 403 for a viewer or member."""
         member = await self._member(organisation_id, actor)
         role = member.membership.role
         if not role.decides:
             raise OrganisationRoleRequired(OrgRole.MANAGER.value)
         if role is OrgRole.MANAGER:
-            scope = await self.store.manager_scope(organisation_id, actor)
-            if target not in scope:
-                raise OutsideManagerScope()
+            return member, await self.store.manager_scope(organisation_id, actor)
+        return member, None
+
+    async def _decider(self, organisation_id: str, actor: str, target: str) -> Member:
+        """The actor's membership, provided they decide for `target`: an
+        owner or admin for anyone, a manager for the members of their teams.
+        A viewer or member is 403 whoever the target is."""
+        member, scope = await self._decider_scope(organisation_id, actor)
+        if scope is not None and target not in scope:
+            raise OutsideManagerScope()
         return member
 
     async def _reader_scope(self, organisation_id: str, actor: str) -> set[str] | None:
@@ -279,7 +262,7 @@ class EmploymentService(OrganisationService):
         adjustment is refused rather than dropping it from the balance.
         """
         await self._decider(organisation_id, actor, user_id)
-        assignment = await self._active_assignment(organisation_id, project_id, user_id)
+        await self._active_assignment(organisation_id, project_id, user_id)
         project = await self.store.get_project(organisation_id, project_id)
         if project is None:
             raise ProjectNotFound(project_id)
@@ -288,41 +271,165 @@ class EmploymentService(OrganisationService):
             # so without this the employer could put a contract on a
             # freelance or side project the member's own route refuses.
             raise NotADayJob()
-        if contract is not None:
-            contract = keep_unsent_contract_fields(contract, assignment.contract)
-            check_contract_rules_for(contract, assignment.contract)
-            if assignment.contract is None:
-                await check_assigned_contract_fits(self.store, user_id)
-        written_contract = contract if contract is not None else assignment.contract
-        purge_after = await reconcile_adjustments(
-            adjustments, project_id, assignment.contract, written_contract
+        while True:  # again from the start where the assignment changed under it
+            assignment = await self._active_assignment(organisation_id, project_id, user_id)
+            written = await self._checked_contract(assignment, contract, adjustments)
+            saved = await self._write_contract(
+                actor,
+                assignment,
+                written,
+                "contract.managed" if managed else "contract.released",
+                managed=managed,
+                terms=len(written.terms) if written is not None else 0,
+            )
+            if saved is not None:
+                return saved
+
+    async def _checked_contract(
+        self,
+        assignment: OrgAssignment,
+        contract: Contract | None,
+        adjustments: ContractAdjustments,
+    ) -> Contract | None:
+        """The contract to store on an assignment, or the refusal: every rule
+        an employer's contract write obeys, and no contract stored yet. None
+        keeps the one there is, so a contract never goes this way and its
+        adjustments are never purged after it."""
+        if contract is None:
+            return assignment.contract
+        contract = keep_unsent_contract_fields(contract, assignment.contract)
+        check_contract_rules_for(contract, assignment.contract)
+        if assignment.contract is None:
+            await check_assigned_contract_fits(self.store, assignment.user_id)
+        await reconcile_adjustments(
+            adjustments, assignment.project_id, assignment.contract, contract
         )
-        updated = assignment.model_copy(
-            update={"contract": written_contract, "contract_managed": managed}
-        )
-        saved = await self.store.open_assignment(updated, keep_personal=False)
-        if purge_after:
-            await adjustments.delete_by_project(project_id)
-        # Never refused for an approved month; the approvals whose figures
-        # the new terms move are marked instead (decision 23), from the day
-        # the two contracts diverge.
+        return contract
+
+    async def _write_contract(
+        self,
+        actor: str,
+        assignment: OrgAssignment,
+        contract: Contract | None,
+        event: str,
+        *,
+        managed: bool,
+        **details: Any,
+    ) -> OrgAssignment | None:
+        """Store a checked contract, mark the approvals it moves and audit it.
+        None, with nothing done, when the assignment has ended or its contract
+        is no longer the one the check was made against.
+
+        Never refused for an approved month; the approvals whose figures
+        the new contract moves are marked instead (decision 23), from the day
+        the two contracts diverge."""
+        saved = await self.store.write_assigned_contract(assignment, contract, managed=managed)
+        if saved is None:
+            return None
         superseded = 0
-        from_day = contract_diverges_from(assignment.contract, written_contract)
+        from_day = contract_diverges_from(assignment.contract, contract)
         if from_day is not None:
             superseded = await self.store.mark_timesheets_superseded(
-                organisation_id, project_id, user_id, from_day=from_day, by=actor, at=self._now()
+                assignment.organisation_id,
+                assignment.project_id,
+                assignment.user_id,
+                from_day=from_day,
+                by=actor,
+                at=self._now(),
             )
-        written = contract or assignment.contract
         await self._audit(
-            organisation_id,
+            assignment.organisation_id,
             actor,
-            "contract.managed" if managed else "contract.released",
-            project_id=project_id,
-            subject_user_id=user_id,
-            terms=len(written.terms) if written is not None else 0,
+            event,
+            project_id=assignment.project_id,
+            subject_user_id=assignment.user_id,
+            **details,
             superseded_timesheets=superseded,
         )
         return saved
+
+    # --- the same company holidays for everybody on a project ----------------------
+
+    async def _company_holiday_scope(
+        self, organisation_id: str, actor: str, project_id: str
+    ) -> CompanyHolidayScope:
+        """The active assignments on a day job the actor decides for, by
+        whether the organisation manages their contract."""
+        _, scope = await self._decider_scope(organisation_id, actor)
+        project = await self.store.get_project(organisation_id, project_id)
+        if project is None:
+            raise ProjectNotFound(project_id)
+        if project.kind is not ProjectKind.DAY_JOB:
+            raise NotADayJob()
+        assignments = await self.store.list_assignments(organisation_id, project_id=project_id)
+        return company_holiday_scope(a for a in assignments if scope is None or a.user_id in scope)
+
+    async def company_holidays(
+        self, organisation_id: str, actor: str, project_id: str, year: int
+    ) -> CompanyHolidays:
+        """The company holidays every managed contract in the actor's scope
+        has in `year`, how many contracts that is, and who is left out."""
+        scope = await self._company_holiday_scope(organisation_id, actor, project_id)
+        names = (await self.labels(organisation_id)).members
+        return CompanyHolidays(
+            days=common_company_days((contract for _, contract in scope.managed), year),
+            people=len(scope.managed),
+            left_out=[(names.get(a.user_id), a.contract is not None) for a in scope.left_out],
+        )
+
+    async def set_company_holidays(
+        self,
+        organisation_id: str,
+        actor: str,
+        project_id: str,
+        year: int,
+        days: list[CompanyHoliday],
+        remove: list[date],
+        adjustments_for: Callable[[str], ContractAdjustments],
+    ) -> int:
+        """Add, rename and take away company holidays of `year` on every
+        managed contract in the actor's scope; how many it changed. Each is a
+        contract write under `set_contract`'s rules, and all are checked
+        before the first is stored, so a refusal leaves every one as it was.
+        A contract that changed since is worked out again, and passed over once
+        it is no longer the organisation's to write."""
+
+        async def write_for(
+            assignment: OrgAssignment, contract: Contract
+        ) -> tuple[OrgAssignment, Contract | None, CompanyDaysChange] | None:
+            change = change_company_days(contract, days, remove)
+            if change is None:
+                return None
+            adjustments = adjustments_for(assignment.user_id)
+            return (
+                assignment,
+                await self._checked_contract(assignment, change.contract, adjustments),
+                change,
+            )
+
+        scope = await self._company_holiday_scope(organisation_id, actor, project_id)
+        writes = [await write_for(*managed) for managed in scope.managed]
+        changed = 0
+        for write in writes:
+            while write is not None:
+                assignment, contract, change = write
+                if await self._write_contract(
+                    actor,
+                    assignment,
+                    contract,
+                    "contract.holidays",
+                    managed=True,
+                    year=year,
+                    added=change.added,
+                    renamed=change.renamed,
+                    removed=change.removed,
+                ):
+                    changed += 1
+                    break
+                now = await self.store.assignment(organisation_id, project_id, assignment.user_id)
+                still = company_holiday_scope([now] if now and now.active else []).managed
+                write = await write_for(*still[0]) if still else None
+        return changed
 
     async def enter_adjustment(
         self,
@@ -866,53 +973,3 @@ def check_contract_rules_for(contract: Contract, stored: Contract | None) -> Non
     check_contract_rules(Project(name="-", kind=ProjectKind.DAY_JOB, contract=contract), stored)
     if contract.holiday_country is not None:
         check_region(contract.holiday_country, contract.holiday_subdivision)
-
-
-def record_csv(record) -> str:
-    """The month's record as RFC 4180 CSV — the report an accountant files: a
-    row per entry, then a row per day off, project by project and member by
-    member. A day off has its type in `day_off` and how much of the day in
-    `days`, no clock, and no hours worked. Clock times are the organisation's
-    own, each with its offset, as in the compliance CSV. The spreadsheet for a
-    bill (scripts/gen_bill_sheet.py) reads the columns by their place and tells
-    a day off by `day_off`, so a new column goes last."""
-    import csv
-    import io
-
-    tz = organisation_zone(record.organisation)
-    out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(
-        ["project", "member", "day", "start", "end", "hours", "note", "day_off", "days"]
-    )
-    for project in record.projects:
-        for member in project.members:
-            for e in member.entries:
-                writer.writerow(
-                    [
-                        project.project.name,
-                        member.name,
-                        e.day.isoformat(),
-                        e.start.astimezone(tz).isoformat(),
-                        e.end.astimezone(tz).isoformat(),
-                        f"{e.hours:.2f}",
-                        e.note or "",
-                        "",
-                        "",
-                    ]
-                )
-            for a in member.absences:
-                writer.writerow(
-                    [
-                        project.project.name,
-                        member.name,
-                        a.date.isoformat(),
-                        "",
-                        "",
-                        "0.00",
-                        "",
-                        a.type,
-                        "0.5" if a.half_day else "1",
-                    ]
-                )
-    return out.getvalue()

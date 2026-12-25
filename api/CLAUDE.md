@@ -53,8 +53,10 @@ src/beats/
 │   ├── billing_service.py BillingService: clients, project billing, billable overrides, billing budgets and report links, their write-time rules, the month report, one client's range for a link (`client_period`), the budgets' reading, the backup's dry run
 │   ├── currencies.py    The ISO 4217 table: the one source of a currency's minor units
 │   ├── organisations.py OrganisationService: membership, roles, invites and requests, the organisation's projects and assignments, connecting a project, leaving, and who may read the record
-│   ├── organisation_record.py The record and archive shapes, and the two assemblies that fill them — given the store and the record reader, not a service
-│   ├── employment.py    EmploymentService (extends OrganisationService): managed contracts, absence requests, timesheets with the frozen month and its lock, admin-entered time, teams and manager scope, the audit read (the admin's, and the member's own `/audit/me`), the record and compliance CSVs
+│   ├── organisation_record.py The record and archive shapes, and the two assemblies that fill them — given the store and the record reader, not a service, and their CSVs
+│   ├── employment.py    EmploymentService (extends OrganisationService): managed contracts, absence requests, timesheets with the frozen month and its lock, admin-entered time, teams and manager scope, the audit read (the admin's, and the member's own `/audit/me`), the scoped record and the compliance CSV
+│   ├── company_holidays.py The company holidays everybody on an organisation's project has in common, and what a change to them does to one contract
+│   ├── member_audit.py  What a member reads of an organisation's audit log: `MEMBER_AUDIT_DETAILS`, the details allowed per event
 │   ├── holidays.py      The only importer of the `holidays` package: calendars, regions, and a contract's holiday set (`contract_calendar`, `contract_holidays`)
 │   ├── analytics.py     Heatmap, daily rhythm, untracked gaps
 │   ├── flow.py          Pure aggregation over the daemon's flow windows: the Insights page's average (the summary route and `get_focus`) and the coach's headline
@@ -103,6 +105,7 @@ src/beats/
 │   │                    features taken out had stored is dropped
 │   ├── plan_migration.py Startup pass: weekly plans stored under a Sunday move to their Monday
 │   ├── organisations.py MongoOrganisationStore — the organisation's own collections, scoped by organisation, never by user_id
+│   ├── organisation_audit.py The audit rows no member's act writes: the erasure's and the retention purge's
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
 │   ├── own_approvals.py MongoOwnApprovals — one person's own timesheets and absence requests over that store, the user bound where it is built, for the coach's tools
 │   ├── project_references.py Moves where a person names a project outside their rows (a plan's budgets, flow windows, an assistant token's list, the record of its changes, its notes) when it gives way to another
@@ -172,6 +175,7 @@ suite.
 - **`src/test_organisations_erasure.py`** — an account erased: what an organisation's record keeps under a tombstone, what goes, and whose an address in an invitation or the audit log is.
 - **`src/test_organisations_closing.py`** — closing and deleting an organisation (#347), the retention purge, and the project index's plan.
 - **`src/test_employment.py`** — employment (stages 3–4): managed contracts and the member's refused writes, absence requests end to end, timesheets (submit, approve-and-freeze, the lock on every write path, changes requested, reopen, the running-timer refusal), teams with manager scope, the viewer, the compliance CSV's breaks, the audit read and admin-entered time.
+- **`src/test_employment_holidays.py`** — one list of company holidays for everybody on a project: whose contracts it writes, what stays as it was, a refusal that writes none, a change landing while it writes, the marks on approved months, a manager's scope.
 - **`src/test_employment_close.py`** — the balance an approved month stores, against the member's own timesheet of it, over a year of month ends: weekdays, weekends, a holiday, a day off and half of one, and a payout on the 1st.
 - **`src/test_employment_audit.py`** — the member's own audit read (`/audit/me`): only entries about the caller, no ids, details through `MEMBER_AUDIT_DETAILS`, former members included.
 - **`src/beats/test_models.py`, `test_analytics.py`, `test_intelligence.py`, `test_planning.py`, `test_focus.py`, `test_services.py`, `test_project_service.py`, `test_project_aggregations.py`, `test_health_integrations.py`, `test_dev_integrations.py`** — pure-Python domain tests, one file per domain module under test, over the in-memory fakes in `domain_fakes.py`. `test_services.py` also holds the one timer stop against the real beat repository, for a write that lands while the stop reads the flow windows.

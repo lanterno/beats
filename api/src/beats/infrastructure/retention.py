@@ -47,7 +47,8 @@ from beats.domain.retention import (
     retention_cutoff,
     retention_floor_known,
 )
-from beats.infrastructure.organisations import member_row_collections, record_org_audit
+from beats.infrastructure.organisation_audit import record_org_audit
+from beats.infrastructure.organisations import member_row_collections
 
 _TOMBSTONE = {"$regex": "^erased:"}
 
