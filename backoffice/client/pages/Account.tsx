@@ -257,8 +257,8 @@ export function Account() {
 						/>
 					</Panel>
 					<Panel
-						title="Assistants"
-						note="What lets an outside assistant into this account: a token made in Settings, or the assistant signing in. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never which of the two it is, which assistant, what it may do, or what it changed, asked to change or wrote down."
+						title="Assistants and API keys"
+						note="What lets an outside assistant or a script into this account: a token or an API key made in Settings, or the assistant signing in. When each was made, last used and when its lifetime ends; 90 days unused also ends one. Never which of the three it is, which assistant or script, what it may do, or what it changed, asked to change or wrote down."
 					>
 						<Table
 							head={[day("Made"), day("Last used"), day("Lifetime ends")]}
@@ -268,8 +268,8 @@ export function Account() {
 								dayOf(t.expires_at),
 							])}
 							empty={
-								<Empty title="No assistants.">
-									A token made in Settings for an outside assistant, or one that signed in, shows up
+								<Empty title="No assistants or API keys.">
+									A token or an API key made in Settings, or an assistant that signed in, shows up
 									here.
 								</Empty>
 							}
@@ -283,7 +283,7 @@ export function Account() {
 									["Integrations", data.integrations?.join(", ") || "None"],
 									["Passkeys", whole(data.passkeys)],
 									["Addresses that sign in", whole(data.email_sign_ins)],
-									["Assistants", whole((data.assistant_tokens ?? []).length)],
+									["Assistants and keys", whole((data.assistant_tokens ?? []).length)],
 									["Single sign-on", data.sso_providers?.join(", ") || "None"],
 									["Signed out everywhere", dayOf(data.sessions_valid_after)],
 									["Limits overridden", data.limits_overridden ? "Yes" : "No"],
