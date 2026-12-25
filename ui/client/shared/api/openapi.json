@@ -6450,6 +6450,21 @@
         "title": "MyAuditEventResponse",
         "type": "object"
       },
+      "NameRequest": {
+        "description": "What the person is called, to an organisation they are in and on a month they\nprint. Nothing in it takes the name away, and the address stands there again.",
+        "properties": {
+          "display_name": {
+            "maxLength": 100,
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "title": "NameRequest",
+        "type": "object"
+      },
       "NudgeKind": {
         "enum": [
           "goal_slipping",
@@ -11539,6 +11554,41 @@
           }
         },
         "summary": "Get Current User",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/name": {
+      "put": {
+        "description": "Set it, also where an organisation the person is in shows it.",
+        "operationId": "set_name_api_account_name_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Name",
         "tags": [
           "account"
         ]

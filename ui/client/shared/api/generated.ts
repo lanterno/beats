@@ -335,6 +335,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Name
+         * @description Set it, also where an organisation the person is in shows it.
+         */
+        put: operations["set_name_api_account_name_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/reauth/code": {
         parameters: {
             query?: never;
@@ -7549,6 +7569,15 @@ export interface components {
             project_name: string | null;
         };
         /**
+         * NameRequest
+         * @description What the person is called, to an organisation they are in and on a month they
+         *     print. Nothing in it takes the name away, and the address stands there again.
+         */
+        NameRequest: {
+            /** Display Name */
+            display_name: string;
+        };
+        /**
          * NudgeKind
          * @enum {string}
          */
@@ -9856,6 +9885,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    set_name_api_account_name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
