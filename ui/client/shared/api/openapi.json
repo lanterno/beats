@@ -21587,7 +21587,7 @@
     },
     "/api/organisations/{organisation_id}/record.csv": {
       "get": {
-        "description": "The month's record as CSV, a row per entry \u2014 the report an accountant\nfiles. Whoever reads the record; a manager's is their teams'.\nThe month is bucketed in the organisation's own timezone, not the\ncaller's: a record two deciders read differently is not a record\n(#415). A `tz` the caller still sends is ignored.",
+        "description": "The month's record as CSV, a row per entry and per day off \u2014 the report\nan accountant files. Whoever reads the record; a manager's is their teams'.\nThe month is bucketed in the organisation's own timezone, not the\ncaller's: a record two deciders read differently is not a record\n(#415). A `tz` the caller still sends is ignored.",
         "operationId": "read_record_csv_api_organisations__organisation_id__record_csv_get",
         "parameters": [
           {
@@ -22219,6 +22219,61 @@
           }
         },
         "summary": "Decide Timesheet",
+        "tags": [
+          "Employment"
+        ]
+      }
+    },
+    "/api/organisations/{organisation_id}/timesheets/{sheet_id}/figures": {
+      "get": {
+        "description": "The figures an approval would freeze as the month stands, storing\nnothing, so that whoever decides reads them first. Refused as the approval\nwould be: 409 TIMESHEET_APPROVED for a month already approved, 409\nPERIOD_APPROVED while a timer still runs in it. Deciders.",
+        "operationId": "read_timesheet_figures_api_organisations__organisation_id__timesheets__sheet_id__figures_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sheet_id",
+            "required": true,
+            "schema": {
+              "title": "Sheet Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrozenMonth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Timesheet Figures",
         "tags": [
           "Employment"
         ]

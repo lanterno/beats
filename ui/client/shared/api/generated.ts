@@ -3760,8 +3760,8 @@ export interface paths {
         };
         /**
          * Read Record Csv
-         * @description The month's record as CSV, a row per entry — the report an accountant
-         *     files. Whoever reads the record; a manager's is their teams'.
+         * @description The month's record as CSV, a row per entry and per day off — the report
+         *     an accountant files. Whoever reads the record; a manager's is their teams'.
          *     The month is bucketed in the organisation's own timezone, not the
          *     caller's: a record two deciders read differently is not a record
          *     (#415). A `tz` the caller still sends is ignored.
@@ -3936,6 +3936,29 @@ export interface paths {
          *     PERIOD_APPROVED names it). Deciders.
          */
         post: operations["decide_timesheet_api_organisations__organisation_id__timesheets__sheet_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organisations/{organisation_id}/timesheets/{sheet_id}/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Timesheet Figures
+         * @description The figures an approval would freeze as the month stands, storing
+         *     nothing, so that whoever decides reads them first. Refused as the approval
+         *     would be: 409 TIMESHEET_APPROVED for a month already approved, 409
+         *     PERIOD_APPROVED while a timer still runs in it. Deciders.
+         */
+        get: operations["read_timesheet_figures_api_organisations__organisation_id__timesheets__sheet_id__figures_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17299,6 +17322,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimesheetResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_timesheet_figures_api_organisations__organisation_id__timesheets__sheet_id__figures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                sheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrozenMonth"];
                 };
             };
             /** @description Not found */
