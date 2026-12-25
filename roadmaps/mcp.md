@@ -88,15 +88,6 @@ The reads of vacation, days off, past weeks, the week's plan, focus, a
 member's own approvals, and billing's month and budgets are built (docs/mcp.md,
 What it reads). What is left:
 
-- **`get_brief`**, Pete's stored brief for a day: **waits for the owner.** It
-  was listed here as inside decision 3 of docs/mcp.md, and it is not. A brief
-  is written from a prompt that holds the day's calendar events, last night's
-  biometrics and coach memory, and `BRIEF_PROMPT` asks for a meeting and a
-  line on recovery by name, so its text repeats what decision 3 keeps from
-  assistants, for every past day asked about. A calendar title can also be a
-  stranger's words, from an invitation. The question is whether the exception
-  is worth it; and if it is, whether a token made before it, under a
-  PRIVACY.md that promised none of this, may read a brief too.
 - **Invoices** (decision 5), once [billing.md](billing.md) has built them: a
   read like the others, with its own sentence in PRIVACY.md, and never Pete's.
 
@@ -324,8 +315,7 @@ from another service is accepted.
 3. *Structured results and paging, with ranged queries and the per-account
    ceiling, done 2026-12-15 (docs/mcp.md).*
 4. *The new reads, resources and prompts, done 2026-12-15 (docs/mcp.md).* What
-   they leave is `get_brief`, for the owner to decide (*More to read*, above),
-   and two looks by hand: at Claude Code's `@` menu (*For agents*, above), and at
+   they leave is two looks by hand: at Claude Code's `@` menu (*For agents*, above), and at
    what claude.ai and Claude Desktop do with **a ledger's link** to its
    timesheet, which has been tried in Claude Code only.
 5. *A token limited to some projects, and the wall test, done 2026-12-15

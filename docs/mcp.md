@@ -482,6 +482,14 @@ Decided while linking a ledger to its timesheet, 2026-12-15:
      questions about weeks do not need them. Pete is sent the text alone and
      never sees a link.
 
+Decided by the owner, 2026-12-25:
+
+110. **Pete's brief is not an assistant's to read.** It is written from the
+     day's calendar events, last night's biometrics and coach memory, and says
+     so in words, so reading it would give what decision 3 keeps back, for
+     every past day asked about. A calendar event's title can also be a
+     stranger's words, from an invitation.
+
 ## The token
 
 For a client that cannot sign in, and for anybody who prefers one. Made, listed
