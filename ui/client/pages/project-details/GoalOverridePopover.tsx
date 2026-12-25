@@ -68,7 +68,8 @@ export function GoalOverridePopover({
 	return (
 		<div
 			ref={ref}
-			className="absolute z-50 right-0 top-full mt-1 rounded-2xl bg-popover shadow-card p-3 w-56"
+			// It hangs in a table cell whose nowrap and alignment would run its hint past the edge.
+			className="absolute z-50 right-0 top-full mt-1 rounded-2xl bg-popover shadow-card p-3 w-56 whitespace-normal text-left"
 			style={{ animation: "fadeSlideIn 100ms ease-out both" }}
 		>
 			<div className="font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground mb-2">
