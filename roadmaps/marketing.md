@@ -11,7 +11,7 @@ of research followed.
 
 **This file says what we do and what we promise. The when and the where are not here.** The repository is
 public, so days, targets, drafts, which communities and how we approach them live in the private plan,
-which becomes the *Plan* page of the back office ([backoffice.md](backoffice.md)). Neither holds the name
+which the back office shows as its *Plan* page ([docs/backoffice.md](../docs/backoffice.md) § *The plan*). Neither holds the name
 of a person or a company we might write to.
 
 ## Whom it is for, and what it says

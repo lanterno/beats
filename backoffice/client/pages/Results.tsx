@@ -40,7 +40,6 @@ import {
 	UNITS,
 } from "@/shared/lib/usage";
 import {
-	buttonClass,
 	DayBars,
 	Empty,
 	Facts,
@@ -53,6 +52,7 @@ import {
 	Table,
 	TextField,
 } from "@/shared/ui";
+import { CopyButton } from "@/shared/ui/Copy";
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
 	return (
@@ -233,28 +233,6 @@ function HoursPanel() {
 	);
 }
 
-function CopyForClaude({ text }: { text: () => string }) {
-	const [said, setSaid] = useState("");
-	const copy = async () => {
-		try {
-			await navigator.clipboard.writeText(text());
-			setSaid("Copied. Paste it into the chat.");
-		} catch {
-			setSaid("This browser did not let it be copied.");
-		}
-	};
-	return (
-		<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-			<button type="button" onClick={copy} className={buttonClass("primary")}>
-				Copy for Claude
-			</button>
-			<p role="status" className="text-[14px]">
-				{said}
-			</p>
-		</div>
-	);
-}
-
 export function Results() {
 	const [params, setParams] = useSearchParams();
 	const asked = params.get("since") ?? "";
@@ -289,7 +267,9 @@ export function Results() {
 			title={resultsHeadline(report.everybody)}
 			lead={`${sentence ? `${sentence} ` : ""}${leftOut(report)}`}
 		>
-			<CopyForClaude
+			<CopyButton
+				kind="primary"
+				done="Copied. Paste it into the chat."
 				text={() =>
 					forClaude({
 						report,
@@ -299,7 +279,9 @@ export function Results() {
 						today: new Date().toISOString().slice(0, 10),
 					})
 				}
-			/>
+			>
+				Copy for Claude
+			</CopyButton>
 			<RegularsPanel
 				report={report}
 				since={since}

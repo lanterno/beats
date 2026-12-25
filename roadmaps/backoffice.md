@@ -1,7 +1,6 @@
 # The back office, second version
 
-**Blocks:** nothing. **Blocked by:** the owner's yes to a drawing of Plan for step 3, and to a second private
-bucket for step 4.
+**Blocks:** nothing. **Blocked by:** the owner's yes to a second private bucket for step 4.
 
 Asked for by the owner on 2026-12-22: a much better back office, with a marketing and sales
 center in it where Claude builds the plans. What is built is
@@ -14,11 +13,12 @@ can go wrong and says little about who comes and who stays. So it gets a second 
 
 - **Today** says how both halves stand, running the product and growing it, and names one next
   step.
-- **Plan** is the marketing and sales center: one page over one private file that Claude writes
-  and the owner answers with a press.
+- **Plan** is the marketing and sales center: one page over one private file that Claude writes.
+  It is built, for reading ([docs/backoffice.md](../docs/backoffice.md) § *The plan*). That the
+  owner's answers are kept is step 4.
 - **Results** says who came and who stayed. It is built
   ([docs/backoffice.md](../docs/backoffice.md) § *The pages*).
-- The menu shrinks from fourteen entries to nine, so the center joins a smaller back office.
+- The menu, which had fourteen entries, shrinks to nine.
 
 Sizes below are Claude's work: S is one short session, M a long one, L several. Paths that begin with
 `app/`, `pages/` or `shared/` are in `backoffice/client/`, and those with `operator/`, `infrastructure/`
@@ -40,8 +40,7 @@ sentences that were not true and the pages that slid sideways on a phone were me
 - **It can hardly be used on a phone.** The menu is a strip 2,074 px long with three entries in
   view, and the link that cancels a job is off the screen. The phone design approved in
   [docs/backoffice-mock/](../docs/backoffice-mock/) was never built.
-- **Fourteen entries need 964 px** and run off a laptop's screen. People and Accounts draw the
-  same list.
+- **People and Accounts draw the same list.**
 
 Worth keeping: the title that is a sentence, a review before every act, empty states that say what
 fills them, the "Back office" mark on every page, and an accessible base (axe finds almost
@@ -61,7 +60,7 @@ Records (opens)         Jobs and windows · Privacy and compliance · Audit log 
 | Entry | Takes in | Answers |
 |---|---|---|
 | Today | Work queue | Is it running, is it growing, what do I do next? |
-| Plan | new | What are we trying, what waits for me, what is Claude on? |
+| Plan | built 2026-12-25 | What are we trying, what waits for me, what is Claude on? |
 | Results | built 2026-12-25 | Who came, and who stayed? |
 | People | Accounts, its lookup on top | Who is this, and what can I do about it? |
 | Organisations | gains seats, months approved, last act | Which teams rely on it, and who would pay? |
@@ -114,78 +113,6 @@ hand what a community wants from a person, signs, and talks to people. The back 
 plan, keeps the answers and counts what followed. Claude gets no role, no allowlist entry and no
 database user there.
 
-### What it holds
-
-Three things and one fixed part, in one file. Marketing and sales use the same three.
-
-| | What it is | Fields | States |
-|---|---|---|---|
-| **Bet** | What we try, and what would make us go on or stop | whom it is for, one count and the day it counts from, a line for *go on*, what follows in between, a line for *stop*, how many must have come before *stop* can be said, the day it is decided, why | proposed, running (three at most), then kept, changed or stopped |
-| **Step** | One thing one person does | its bet, title, why in a sentence, who holds it (the owner, Claude, somebody else), minutes, the week, what it waits for, the place, words to copy or facts only, two to four answers with one recommended, the day it went out | waiting, ready, done, dropped |
-| **Place** | Somewhere with rules of its own: a community, a store, a country's law on writing to companies | name, link, who writes (the owner by hand, Claude drafts and the owner sends, nobody), the rules, not before, the day they were read | fresh, or stale 14 days after it was read |
-| **The words** | What we say, approved once: a line, a paragraph, the price, the answers to the hard questions | the text, and its proof in this repository | |
-
-A decision is a step whose answers are its options. A post is a step with a place. A pilot team is
-a chain of steps. The weekly review is the file's own note, a few lines with one row of figures.
-Everything else a plan could hold (scores, a content calendar, a backlog, a pipeline, contacts) is
-upkeep for one person and changes no decision.
-
-With made-up values:
-
-```json
-{"format": 1, "written_at": "…", "minutes_a_week": 90,
- "note": ["Nine people signed up this week, usually two.", "…"],
- "bets": [{"id": "stay", "title": "People who stay", "for": "…", "count": "regulars",
-   "counts_from": "…", "now": 3, "go": 8, "between": "…", "stop": 2, "at_least": 50,
-   "read_from": "…", "decide_on": "…", "state": "running", "why": "…"}],
- "steps": [{"id": "store", "bet": "stay", "title": "Send the timer to a browser's store",
-   "why": "…", "holder": "owner", "minutes": 35, "week": "…", "waits_for": [], "place": "store-a",
-   "words": "…", "facts": [], "state": "ready", "out_on": null,
-   "answers": [{"key": "out", "label": "It is out", "recommended": true},
-     {"key": "later", "label": "Not this week"}, {"key": "back", "label": "Something is wrong"}]}],
- "places": [{"id": "store-a", "name": "…", "url": "https://…", "who_writes": "claude_drafts",
-   "rules": ["…"], "not_before": null, "read_on": "…"}],
- "words": [{"id": "price", "text": "…", "proof": "docs/pricing.md"}]}
-```
-
-`now` is written by Claude from what the owner copies off Results, or left empty. `minutes_a_week` is the owner's
-limit. `read_from` is the day of the first reading: from then on `check` compares with the version it
-pulled and refuses a changed `go`, `stop`, `at_least`, `counts_from`, `decide_on` or `read_from` itself.
-
-### What the owner sees and presses
-
-```
-Plan                                                     written 2 days ago
-Two things wait for you, 40 minutes.
-
-WAITING FOR YOU
- 1  Is this picture right?          5 min   (Use it) (Another one)
- 2  Send the timer to the store    35 min   [Open the step]
-
-THE BETS                                  now   go on at   decided
- People who stay                            3       8         …
- Teams that would switch                    0       2         …
-
-WITH CLAUDE     the page on overtime; images to pull
-WITH OTHERS     the store's review, day 2
-THIS WEEK       three sentences and one row of figures
-
-THE ROADMAP     4 of 11 steps done                                   (Open)
-THE WORDS       a line, a paragraph, the price, five answers         (Open)
-PLACES          nine, one to be read again                           (Open)
-```
-
-A step opens in place: why, the words in parts with a Copy button on each (or only facts with their
-sources, where the place wants the owner's own words), the place's rules and the day they were
-read, the link, and its answers. Three things wait for the owner at most. Nothing turns red: a
-missed week moves the open steps along, and after three the plan rests and offers one thing to
-start again with.
-
-Below, closed until opened, stands the whole roadmap: every step in order, by week, with its
-holder, its minutes and its state. Under it the words, each with a Copy button, and the places with
-their rules. This is where a plan Claude has built is read from end to end. The owner asks for a new
-plan, or a change to one, in the chat.
-
 ### Sales
 
 Selling is a bet like the others, with its steps. Organisations gains what the price is counted in:
@@ -197,39 +124,10 @@ may write to, by country and by means, is a set of places. No prospect is stored
 somebody writes in, the owner says so in the next sitting, and the note says what about, with no
 name.
 
-### Where it is kept
+### Where the answers are kept
 
-`plan.json` lies in a private Cloud Storage bucket, the shape the status file and the deploy freeze
-already have, with old versions kept, `public_access_prevention = "enforced"` and
-`force_destroy = false` (both existing buckets set it to true). The operator's account may only
-read it. Claude writes it from the owner's computer, with the owner's own sign-in to Google Cloud,
-through `api/scripts/plan.py` (`pull`, `check`, `push`), which checks with the module the page reads
-with and refuses to replace a version it has not read (`--if-generation-match`). The answers go into
-a second bucket, which the operator's account writes through the runner.
-`.claude/skills/marketing/SKILL.md` holds the routine and, being public, nothing private.
-
-Until the page opens, the plan is a private page outside this repository with the same content.
-
-| Instead of the bucket | Why not |
-|---|---|
-| Files in this repository, like `client/shared/runbooks.ts` | It is public, and each change would rebuild and redeploy the public API (`terraform/cloudbuild.tf:91`) |
-| Mongo, through a new role for Claude | The app looks at a role in one place, when a command runs (`operator/runner.py:85`), so whoever is on the allowlist can read every address. It would also take an Atlas grant made by hand |
-| An MCP server for the operator | A second door onto that same role |
-| A private GitHub repository | A writing token that expires, held by the one site that can erase accounts |
-| A model call in the job runner | That process can write every collection |
-
-### What it refuses
-
-- To post, mail, sign up or answer anybody. No step runs a command.
-- Words for a place that wants a person's own. There it holds facts and likely questions.
-- To hand over a step whose place was read more than 14 days ago.
-- A bet without a count, two lines and a day; a fourth running bet; a fourth thing waiting for the
-  owner; a line changed after its first reading; a week over the owner's limit of minutes.
-- A person: there is no field for one, and `check` turns away anything shaped like an address
-  outside lifepete.com.
-- HTML, pictures, and links that are not https. This site can erase accounts, so plan text is a
-  stranger's text and is shown as plain text.
-- A file it cannot read shown as an empty plan. It says so, as Today does for the status file.
+In a second private bucket, which the operator's account writes through the runner, while it may only read
+the plan's own. Until then a press copies the answer, and the owner pastes it into the chat.
 
 ## Decisions this reopens
 
@@ -270,30 +168,10 @@ changed there when its step ships:
 ## Work
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
-sentences that were not true, shipped on 2026-12-22, step 5, the brake for a day with many people
+sentences that were not true, shipped on 2026-12-22, step 3, Plan and the *Records* entry of the menu, on 2026-12-25, step 5, the brake for a day with many people
 ([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and step 6, Results, on 2026-12-25.
 
-- [ ] **3. Plan opens** (M). The owner approves a drawing
-  first. The bucket is made (`terraform/plans.tf`, 2026-12-25), and the service is told its
-  name as `OPERATOR_PLANS_BUCKET`. Then three commits:
-  - `operator/bucket.py`, taken out of the two copies in `status_page.py` and `deploy_freeze.py`, with
-    `operator/plan.py` (the shape and its rules), `GET /api/operator/plan` and `api/scripts/plan.py`.
-    The script goes through `gcloud storage`, since `bucket.py` takes its token from Google Cloud's
-    metadata server. It refuses to write inside a git checkout that has a remote, and `lefthook.yml`
-    refuses a commit that holds a `plan.json`, at the root or in any folder (`glob: "*plan.json"`;
-    `**/plan.json` lets the one at the root through).
-  - `pages/Plan.tsx` with `shared/lib/plan.ts`, the palette, and the menu, where four rare pages (Jobs and
-    windows, Privacy and compliance, Audit log, Runbooks) close into *Records* in the same change: Plan
-    would otherwise join a list that already runs off a laptop's screen. *Access and controls* stays in the
-    menu until step 8 takes the switches off it, since it holds the brake.
-  - The skill and the documents.
-
-  Locally `OPERATOR_PLAN_FILE` reads the same file from disk, which the settings refuse outside the
-  dev stand-in. The note holds what Claude can read itself (visits, GitHub, the stores) and what the
-  owner copies off Results. *Done when* a line changed on the owner's computer shows on a phone within a minute and
-  without a deploy, the whole roadmap can be read on the page at 360 px, `plan.py check` refuses a file
-  with four things waiting for the owner, and a commit with a `plan.json` in it is refused.
-- [ ] **4. Answers are kept** (S, after 3). The second bucket, with `objectUser` for the operator on it
+- [ ] **4. Answers are kept** (S). The second bucket, with `objectUser` for the operator on it
   alone, and `plan.answer {step, answer or none, seen}` through the runner, where `seen` is a hash the
   API gives with each step: 409 `PLAN_MOVED` if that step changed since the page loaded (the file's own
   generation moves with every push). The answer is kept with that hash and the day it was given. One
@@ -304,7 +182,7 @@ sentences that were not true, shipped on 2026-12-22, step 5, the brake for a day
   `shared/commands.ts`; this one acts where it stands, so the test names it as its exception. Its own
   tests go in a new file: `test_operator_commands.py` has 21 lines left under its ceiling. *Done when*
   an answer pressed on a phone is in the next `plan.py pull`.
-- [ ] **7. Today, both halves** (M, after 3). `shared/lib/today.ts` with three pure functions:
+- [ ] **7. Today, both halves** (M). `shared/lib/today.ts` with three pure functions:
   what is running, what is growing, what is next. The queue's rows with their reasons, `/queue`
   redirecting. The figures' age is printed. *Done when* the badge, the sentence and the list agree on
   all three fixture days.

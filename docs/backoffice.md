@@ -421,6 +421,63 @@ a reason) and `deploy.unfreeze` — the runner and the audit like every act.
   null`, `problem: "unreachable"`), and an act answers 503
   `FREEZE_UNREACHABLE` in the error envelope.
 
+## The plan
+
+What is tried to bring people in, and who does what next, is one page, `/plan`, over one
+file (2026-12-25). Claude writes the file and the owner reads it, so the center where
+marketing and selling are planned is a page of the back office and not a tool beside it.
+The page only reads. The plan is changed in the chat, and a press on one of a step's
+answers copies it for there.
+
+**What it holds** is four kinds of thing (`operator/plan.py` has the fields):
+
+- A **bet**: what is tried and for whom, one count and the day it counts from, the number at
+  which we go on, the number under which we stop and how many must have come before that
+  can be said, and the day it is decided.
+- A **step**: one thing one person does, held by the owner, Claude or somebody else, with
+  its minutes, its week, what it waits for, the words to copy or the facts to write from,
+  and two to four answers with one recommended.
+- A **place** with rules of its own, who writes there, and the day its rules were read.
+- **The words**: what we say, approved once, each with the file here that proves it.
+
+A decision is a step whose answers are its options, a post is a step with a place, and the
+weekly review is the file's note. A score, a calendar, a pipeline or a list of contacts
+would be upkeep for one person and change no decision.
+
+**What it refuses.** `api/scripts/plan.py check` and `push` hold a file to these, and the
+page does not, since time alone breaks some and a plan is worth reading then too:
+
+- a fourth thing waiting for the owner, a fourth running bet, or a week over the minutes the
+  owner gave;
+- a bet's count, lines or days changed from its first reading on, compared with the version
+  that was pulled, so that a figure never draws its own line;
+- a step handed over for a place whose rules were read more than 14 days ago, and a draft
+  for a place that wants a person's own words;
+- an address outside lifepete.com. There is no field for a person either;
+- markup. This site can erase accounts, so the plan is a stranger's text: it is drawn as
+  plain text, and a link is https or no plan at all.
+
+A file that cannot be read is said to be unreadable, and one that cannot be reached to be
+unreachable, neither shown as an empty plan. After three weeks without a new version the
+page says that the plan rests, and nothing turns red.
+
+**Where it is kept.** `plan.json` in a private bucket (`terraform/plans.tf`) that keeps old
+versions and that the operator's account may only read; `GET /api/operator/plan` reads it
+at each request. `scripts/plan.py` (`pull`, `check`, `push`) writes it from the owner's
+computer with the owner's own sign-in to Google Cloud, and only over the version it pulled.
+This repository is public and the plan is not: the script refuses a folder in a checkout with a
+remote, and the pre-commit hook refuses a file called `plan.json`. How Claude goes about it is
+`.claude/skills/marketing/SKILL.md`. Locally `OPERATOR_PLAN_FILE` names a file on disk, which
+the settings refuse outside the development stand-in.
+
+| Instead of the bucket | Why not |
+|---|---|
+| Files in this repository, like the runbooks | It is public, and each change would redeploy the API |
+| Mongo, through a role for Claude | A role is looked at when a command runs (`operator/runner.py`), so whoever is on the allowlist can read every address |
+| An MCP server for the operator | A second door onto that same role |
+| A private GitHub repository | A token that expires, held by the one site that can erase accounts |
+| A model called by the job runner | That process can write every collection |
+
 ## Postponed: rolling a release back
 
 Postponed by the owner on 2026-11-08. A rollback stays what it is: revert on
@@ -733,7 +790,16 @@ cannot keep.
   now would find its closing day come — are links into their reviews,
   offered only while no owner is left. A queued deletion is read off the job
   queue and shown on the list and the page, with the review that cancels it.
-- **People** and **Results** (shipped 2026-11-16, the *Growth* group; Results was
+- **The menu** is *Now*, *Marketing and sales* (Plan and Results), *People* and *Platform*, and
+  last *Records*, one entry that opens onto the four pages that are seldom needed: Jobs and
+  windows, Privacy and compliance, Audit log and Runbooks (2026-12-25). It stands open while
+  one of them is shown, and carries the count of failed jobs while it is closed.
+- **Plan** (`GET /api/operator/plan`; § The plan): how many things wait for the owner and how
+  long they take, each opening in place with why, the words to copy, the place's rules
+  and its answers; the bets, each with its count on a line that shows where we stop and go on;
+  what Claude and others are on; the week's note. Closed below stand the whole roadmap by week,
+  the words and the places. The menu's count is what waits for the owner.
+- **People** and **Results** (shipped 2026-11-16 as a group called *Growth*; Results was
   *Hours logged* until 2026-12-25, and `/hours` still leads to it):
   the two pages for the people who run and market the product rather than
   operate it, who need to know who the users are, whether they come back,

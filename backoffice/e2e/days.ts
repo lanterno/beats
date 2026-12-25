@@ -10,6 +10,7 @@
 import type { FieldProblem } from "@/shared/api/client";
 import type { paths } from "@/shared/api/generated";
 import type { CommandPreview, QueueRow } from "@/shared/api/schema";
+import { plan } from "./plan";
 
 export const NOW = new Date("2026-12-22T12:00:00Z");
 
@@ -18,7 +19,7 @@ export const AWAY = Symbol("away");
 
 /** An answer as it comes, with every field: the schema calls one that has a
  * default optional, and the API sends it all the same. */
-type Whole<T> =
+export type Whole<T> =
 	T extends Array<infer One>
 		? Array<Whole<One>>
 		: T extends object
@@ -286,6 +287,7 @@ export const quiet: Day = {
 		"/api/operator/jobs": [],
 		"/api/operator/audit": [],
 		"/api/operator/erasure-requests": [],
+		"/api/operator/plan": { available: true, plan: null, problem: null },
 		"/api/operator/growth": {
 			own_left_out: 0,
 			members_left_out: 0,
@@ -545,6 +547,7 @@ export const busy: Day = {
 				closed_reason: "No account",
 			},
 		],
+		"/api/operator/plan": { available: true, plan, problem: null },
 		"/api/operator/growth": (query) => ({
 			own_left_out: 2,
 			members_left_out: 8,
@@ -814,6 +817,7 @@ export const outage: Day = {
 		"/api/operator/jobs": AWAY,
 		"/api/operator/audit": AWAY,
 		"/api/operator/erasure-requests": AWAY,
+		"/api/operator/plan": { available: true, plan: null, problem: "unreachable" },
 		"/api/operator/growth": AWAY,
 		"/api/operator/heard-of": AWAY,
 		"/api/operator/sheet-presses": AWAY,

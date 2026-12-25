@@ -13,7 +13,7 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import { Palette } from "@/app/Palette";
 import { Access } from "@/pages/Access";
 import { Account } from "@/pages/Account";
@@ -25,6 +25,7 @@ import { Jobs } from "@/pages/Jobs";
 import { NotFound } from "@/pages/NotFound";
 import { Organisation, Organisations } from "@/pages/Organisations";
 import { People } from "@/pages/People";
+import { Plan } from "@/pages/Plan";
 import { Queue } from "@/pages/Queue";
 import { Releases } from "@/pages/Releases";
 import { Results } from "@/pages/Results";
@@ -33,18 +34,21 @@ import { RunbookPage, Runbooks } from "@/pages/Runbooks";
 import { Today } from "@/pages/Today";
 import { Trust } from "@/pages/Trust";
 import { get } from "@/shared/api/client";
-import type { OperatorMe, QueueRow } from "@/shared/api/schema";
+import type { OperatorMe, PlanState, QueueRow } from "@/shared/api/schema";
 import { APP_NAME } from "@/shared/config/brand";
 import { applyHour, type Hour, readHour } from "@/shared/lib/hour";
+import { waitingForOwner } from "@/shared/lib/plan";
 import { jobsOn, waiting } from "@/shared/lib/queue";
 import { deployment } from "@/shared/lib/where";
 import {
 	BellIcon,
 	BrandMark,
 	BuildingIcon,
+	ChevronIcon,
 	ClipboardIcon,
 	ClockIcon,
 	DatabaseIcon,
+	FlagIcon,
 	LinesIcon,
 	LockIcon,
 	MonitorIcon,
@@ -58,24 +62,32 @@ const queryClient = new QueryClient({
 	defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
-/** A nav entry's badge, off the queue's rows: under the key Today reads them
- * by, so that the badges and the pages are one cache and never disagree. */
-type Badge = (queue: QueueRow[]) => number;
+/** What a nav entry's badge counts. The queue's rows and not the Attention
+ * counts summed: those count approvals where the queue has one row per
+ * organisation, and leave out what the queue lists before it is due. Jobs are
+ * those unfinished; done ones are history and belong on their page. */
+type Badge = "queue" | "jobs" | "plan";
 
-const GROUPS = [
+interface Entry {
+	to: string;
+	label: string;
+	Icon: typeof SunIcon;
+	badge?: Badge;
+}
+
+const GROUPS: Array<{ label: string; items: Entry[] }> = [
 	{
 		label: "Now",
 		items: [
 			{ to: "/", label: "Today", Icon: SunIcon },
-			{
-				to: "/queue",
-				label: "Work queue",
-				Icon: BellIcon,
-				// The rows the queue lists, not the Attention counts summed: those
-				// count approvals where the queue has one row per organisation,
-				// and leave out what the queue lists before it is due.
-				badge: waiting satisfies Badge,
-			},
+			{ to: "/queue", label: "Work queue", Icon: BellIcon, badge: "queue" },
+		],
+	},
+	{
+		label: "Marketing and sales",
+		items: [
+			{ to: "/plan", label: "Plan", Icon: FlagIcon, badge: "plan" },
+			{ to: "/results", label: "Results", Icon: LinesIcon },
 		],
 	},
 	{
@@ -83,43 +95,27 @@ const GROUPS = [
 		items: [
 			{ to: "/accounts", label: "Accounts", Icon: PersonIcon },
 			{ to: "/organisations", label: "Organisations", Icon: BuildingIcon },
-			{ to: "/trust", label: "Trust and safety", Icon: ShieldIcon },
-		],
-	},
-	{
-		// How the product is doing, for the people who run and market it
-		// (decided 2026-11-16): who the users are and who stays.
-		label: "Growth",
-		items: [
 			{ to: "/people", label: "People", Icon: PersonIcon },
-			{ to: "/results", label: "Results", Icon: LinesIcon },
+			{ to: "/trust", label: "Trust and safety", Icon: ShieldIcon },
 		],
 	},
 	{
 		label: "Platform",
 		items: [
-			{
-				to: "/jobs",
-				label: "Jobs and windows",
-				Icon: ClockIcon,
-				// What is unfinished: waiting out a window, or stopped and needing
-				// somebody. Done jobs are history and belong on the page, not here.
-				badge: jobsOn satisfies Badge,
-			},
 			{ to: "/capacity", label: "Capacity and cost", Icon: DatabaseIcon },
 			{ to: "/releases", label: "Releases", Icon: LinesIcon },
-		],
-	},
-	{
-		label: "Governance",
-		items: [
-			{ to: "/compliance", label: "Privacy and compliance", Icon: LockIcon },
-			{ to: "/audit", label: "Audit log", Icon: LinesIcon },
-			{ to: "/runbooks", label: "Runbooks", Icon: ClipboardIcon },
 			{ to: "/access", label: "Access and controls", Icon: ShieldIcon },
 		],
 	},
-] as const;
+];
+
+/** The pages opened now and then, one entry until somebody opens it. */
+const RECORDS: Entry[] = [
+	{ to: "/jobs", label: "Jobs and windows", Icon: ClockIcon, badge: "jobs" },
+	{ to: "/compliance", label: "Privacy and compliance", Icon: LockIcon },
+	{ to: "/audit", label: "Audit log", Icon: LinesIcon },
+	{ to: "/runbooks", label: "Runbooks", Icon: ClipboardIcon },
+];
 
 const HOURS = [
 	{ id: "afternoon", label: "Afternoon", Icon: SunIcon },
@@ -188,11 +184,54 @@ function Topbar() {
 	);
 }
 
+const ENTRY =
+	"flex h-11 shrink-0 items-center gap-2.5 rounded-full px-3.5 text-[14px] whitespace-nowrap lg:h-10";
+
+function BadgeCount({ count }: { count: number }) {
+	return count > 0 ? (
+		<span className="ml-auto pl-2 font-heading text-[13px] font-bold">{count}</span>
+	) : null;
+}
+
+function NavEntry({ entry, count }: { entry: Entry; count: number }) {
+	return (
+		<NavLink
+			to={entry.to}
+			end={entry.to === "/"}
+			className={({ isActive }) =>
+				`${ENTRY} ${isActive ? "bg-wash-strong font-bold" : "hover:bg-wash"}`
+			}
+		>
+			<entry.Icon />
+			{entry.label}
+			<BadgeCount count={count} />
+		</NavLink>
+	);
+}
+
 function Nav() {
+	// Under the keys the pages read them by, so that the badges and the pages
+	// are one cache and never disagree.
 	const queue = useQuery({
 		queryKey: ["operator-queue"],
 		queryFn: () => get<QueueRow[]>("/api/operator/queue"),
 	});
+	const plan = useQuery({
+		queryKey: ["plan"],
+		queryFn: () => get<PlanState>("/api/operator/plan"),
+	});
+	const counts: Record<Badge, number> = {
+		queue: queue.data ? waiting(queue.data) : 0,
+		jobs: queue.data ? jobsOn(queue.data) : 0,
+		plan: plan.data?.plan ? waitingForOwner(plan.data.plan).length : 0,
+	};
+	const countOf = (entry: Entry) => (entry.badge ? counts[entry.badge] : 0);
+
+	const { pathname } = useLocation();
+	const inRecords = RECORDS.some(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
+	const [opened, setOpened] = useState(false);
+	// The page you are on is never hidden from the menu.
+	const open = opened || inRecords;
 	return (
 		<nav
 			aria-label="Back office"
@@ -201,27 +240,27 @@ function Nav() {
 			{GROUPS.map((group) => (
 				<div key={group.label} className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5">
 					<p className="hidden px-3.5 pb-1 text-[12px] text-ink-muted lg:block">{group.label}</p>
-					{group.items.map((item) => {
-						const count = "badge" in item && queue.data ? item.badge(queue.data) : 0;
-						return (
-							<NavLink
-								key={item.to}
-								to={item.to}
-								end={item.to === "/"}
-								className={({ isActive }) =>
-									`flex h-11 shrink-0 items-center gap-2.5 rounded-full px-3.5 text-[14px] lg:h-10 ${isActive ? "bg-wash-strong font-bold" : "hover:bg-wash"}`
-								}
-							>
-								<item.Icon />
-								{item.label}
-								{count > 0 ? (
-									<span className="ml-auto pl-2 font-heading text-[13px] font-bold">{count}</span>
-								) : null}
-							</NavLink>
-						);
-					})}
+					{group.items.map((entry) => (
+						<NavEntry key={entry.to} entry={entry} count={countOf(entry)} />
+					))}
 				</div>
 			))}
+			<div className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5">
+				<button
+					type="button"
+					aria-expanded={open}
+					disabled={inRecords}
+					onClick={() => setOpened(!opened)}
+					className={`${ENTRY} ${inRecords ? "" : "hover:bg-wash"}`}
+				>
+					<ChevronIcon className={`size-[18px] transition-transform ${open ? "" : "-rotate-90"}`} />
+					Records
+					<BadgeCount count={open ? 0 : RECORDS.reduce((sum, entry) => sum + countOf(entry), 0)} />
+				</button>
+				{open
+					? RECORDS.map((entry) => <NavEntry key={entry.to} entry={entry} count={countOf(entry)} />)
+					: null}
+			</div>
 		</nav>
 	);
 }
@@ -266,6 +305,7 @@ function Shell() {
 						<Route path="/organisations/:id" element={<Organisation />} />
 						<Route path="/trust" element={<Trust />} />
 						<Route path="/people" element={<People />} />
+						<Route path="/plan" element={<Plan />} />
 						<Route path="/results" element={<Results />} />
 						{/* Where the hours were until 2026-12-25. */}
 						<Route path="/hours" element={<Navigate to="/results" replace />} />

@@ -67,8 +67,8 @@ client/
 │                      deployment label, the /me badge, the routes
 ├── app/Palette.tsx    ⌘K: pages, a command's review, one exact account
 ├── pages/             Today, Queue, Accounts, Account, Review, Organisations,
-│                      Trust, People, Results, Capacity, Releases, Jobs,
-│                      Compliance, Audit, Access, Runbooks — one file per
+│                      Trust, People, Plan, Results, Capacity, Releases,
+│                      Jobs, Compliance, Audit, Access, Runbooks — one file per
 │                      operator job
 └── shared/
     ├── api/           same-origin fetch client (no token: IAP's cookie is the
@@ -76,7 +76,7 @@ client/
     ├── lib/           renderings (bytes, days, counts), the hour, which
     │                  deployment this is, what a failure says to the
     │                  operator, Today's sentence, and the queue's, the
-    │                  palette's and the organisations' rules
+    │                  plan's, the palette's and the organisations' rules
     ├── commands.ts    every command in the operator's words, as its review
     │                  shows it: who notices, the undo, the boxes, the change
     ├── runbooks.ts    the runbooks, each with its reviewed_on
@@ -87,8 +87,8 @@ client/
 e2e/                   the browser test, and the days it opens the pages on
 ```
 
-The sidebar is grouped by the question being asked — Now, People, Growth,
-Platform, Governance — and a place is listed only once its page exists, so the nav never
+The sidebar is grouped by the question being asked — Now, Marketing and
+sales, People, Platform, and Records, which opens onto the four pages seldom needed — and a place is listed only once its page exists, so the nav never
 offers a screen that is not there. What each page is for is in
 [docs/backoffice.md](../docs/backoffice.md) § *The pages*.
 

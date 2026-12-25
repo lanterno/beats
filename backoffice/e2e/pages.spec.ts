@@ -33,6 +33,7 @@ const PAGES: Record<string, string[]> = {
 	"/organisations/:id": [`/organisations/${ORGANISATION}`],
 	"/trust": ["/trust"],
 	"/people": ["/people"],
+	"/plan": ["/plan"],
 	"/results": ["/results", "/results?since=2026-12-01"],
 	"/hours": ["/hours"],
 	"/capacity": ["/capacity"],

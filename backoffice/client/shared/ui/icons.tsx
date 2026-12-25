@@ -147,6 +147,23 @@ export function CheckIcon(props: IconProps) {
 	);
 }
 
+export function FlagIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="M5 21V4h13l-3 5 3 5H5" />
+		</Icon>
+	);
+}
+
+/** Down; turned by whoever draws it. */
+export function ChevronIcon(props: IconProps) {
+	return (
+		<Icon {...props}>
+			<path d="M6 9l6 6 6-6" />
+		</Icon>
+	);
+}
+
 export function ArrowLeftIcon(props: IconProps) {
 	return (
 		<Icon {...props}>

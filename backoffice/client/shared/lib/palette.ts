@@ -39,18 +39,19 @@ export interface Destination {
 export const PAGES: Destination[] = [
 	{ label: "Today", to: "/" },
 	{ label: "Work queue", to: "/queue" },
+	{ label: "Plan", to: "/plan" },
+	{ label: "Results", to: "/results" },
 	{ label: "Accounts", to: "/accounts" },
 	{ label: "Organisations", to: "/organisations" },
-	{ label: "Trust and safety", to: "/trust" },
 	{ label: "People", to: "/people" },
-	{ label: "Results", to: "/results" },
-	{ label: "Jobs and windows", to: "/jobs" },
+	{ label: "Trust and safety", to: "/trust" },
 	{ label: "Capacity and cost", to: "/capacity" },
 	{ label: "Releases", to: "/releases" },
+	{ label: "Access and controls", to: "/access" },
+	{ label: "Jobs and windows", to: "/jobs" },
 	{ label: "Privacy and compliance", to: "/compliance" },
 	{ label: "Audit log", to: "/audit" },
 	{ label: "Runbooks", to: "/runbooks" },
-	{ label: "Access and controls", to: "/access" },
 ];
 
 /** Pages whose name contains the typed text; every page for nothing typed. */
