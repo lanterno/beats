@@ -139,8 +139,9 @@ account *(interim; for counsel)*.
     of the web app asks for about once a minute, seeing a member's IP address
     (PRIVACY.md § The status page)
   - Proton (the operator's mail, Switzerland): requests about an
-    organisation with no owner, and erasure requests, arrive at the
-    address PRIVACY.md names
+    organisation with no owner, and erasure requests, arrive there
+    from hello@lifepete.com, the address PRIVACY.md names, which Cloudflare
+    (US) receives and passes on
   - Cloudflare again (sends the service's mail, US): a member's email address,
     the text of a code or a security notice, and for 31 days a record of
     each mail (address, subject, time and whether it arrived). An address

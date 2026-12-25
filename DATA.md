@@ -518,7 +518,7 @@ does into one from before billing.
 
 ## Deletion
 
-Email <ahmed.elghareeb@proton.me> from the address on your account. I will:
+Email <hello@lifepete.com> from the address on your account. I will:
 
 1. Log the request the day it arrives (*Erasure requests*, above), and check that it
    came from an address on the account. Where two accounts have that address and neither
