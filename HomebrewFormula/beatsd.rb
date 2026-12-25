@@ -18,28 +18,28 @@
 class Beatsd < Formula
   desc "Ambient flow tracking daemon for Beats"
   homepage "https://github.com/lanterno/beats"
-  version "0.11.0"
+  version "0.12.0"
   license "MIT"
 
   on_macos do
     on_arm do
       url "https://github.com/lanterno/beats/releases/download/v#{version}/beatsd-darwin-arm64.tar.gz"
-      sha256 "cc10b0de9c1cdc016976c0f078099e8dc23a7561e4bb5526588c5ea0d2e72cce"
+      sha256 "f7a6d0ebc811c0f60379d8ae39a988f2a4b98690566a92c4d70328b4ef7af591"
     end
     on_intel do
       url "https://github.com/lanterno/beats/releases/download/v#{version}/beatsd-darwin-amd64.tar.gz"
-      sha256 "be60a764c5ef99a1a95860ce666d3bc045c318f6aa41286944766629bd0b9b05"
+      sha256 "13a00e070ecd6502c0846784630f69525f709770a05223b3d2be2b219a45d667"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/lanterno/beats/releases/download/v#{version}/beatsd-linux-arm64.tar.gz"
-      sha256 "14f6700295aa6fa338117a6e7deb25aee9f2a5e0f55b7575dd9855e6ff9ef63a"
+      sha256 "ebe50667c70b89d4c40ebff4fb16c7edc975a56e765db5d9b406bbbfd9fed86c"
     end
     on_intel do
       url "https://github.com/lanterno/beats/releases/download/v#{version}/beatsd-linux-amd64.tar.gz"
-      sha256 "2111ed469e45f35c64334054df65a3691b106225bbe123aa85a43025b3f8af9d"
+      sha256 "ee3c55037534f3f0182f2a1137dca0e526b745ee0cf9a28a1c71279bad1bfd2b"
     end
   end
 
