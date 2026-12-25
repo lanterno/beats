@@ -29,6 +29,7 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 - [ ] **Owner:** try both builds by hand, above all Connect. Chrome's own permission
   question is the one thing no test here has seen; Firefox's was answered in a driven Firefox 162 on 2026-12-25.
 - [ ] **Owner:** submit them, Firefox first, from `pnpm package` and `browser-extension/store/listing.md`.
+  A change to the extension's screens before that needs its pictures taken again (`pnpm store-images`).
   Edge takes the Chrome zip as it is. PRIVACY.md's section has to be live on lifepete.com before any upload,
   since every listing links to it.
 - [ ] After the first upload to Chrome and to Edge, and before the listing goes live: each store shows the id it
