@@ -2442,8 +2442,9 @@ export interface paths {
          *     - a billing whose project or client, an override whose session, or a
          *       billing budget whose client or project is in neither the file nor the
          *       account is a 422 that names it;
-         *     - more projects or contracts than an account can hold is the project
-         *       write's error (409 `PROJECT_LIMIT`, `CONTRACT_LIMIT`);
+         *     - more projects or contracts than an account can hold, or a contract
+         *       longer than one may be, is the project write's error (409
+         *       `PROJECT_LIMIT`, `CONTRACT_LIMIT`, `CONTRACT_OUT_OF_RANGE`);
          *     - a client, a billing or a billing budget that its route would refuse,
          *       against the file over the account (a currency the API does not know,
          *       or one changed once priced or under a money budget; billing on a
