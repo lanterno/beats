@@ -12,6 +12,7 @@ import { ProjectPicker, type ProjectWithDuration } from "@/entities/project";
 import type { TimerControls } from "@/features/timer";
 import {
 	cn,
+	describeWhen,
 	formatDuration,
 	formatSecondsToTime,
 	formatTime,
@@ -28,7 +29,7 @@ export interface TimerProps {
 	elapsedSeconds: number;
 	customStartTime: string | null;
 	startTimer: (projectId: string, startTime?: string) => void;
-	stopTimer: (customStopTime?: string) => void;
+	stopTimer: (customStopTime?: string) => Promise<boolean>;
 	/** When it was paused, if it is to go on. */
 	pausedAt: string | null;
 	pauseTimer: () => void;
@@ -98,6 +99,10 @@ export function SidebarTimer({
 	const handleStart = () => {
 		if (selectedProjectId) {
 			if (showStartTimeInput && customStartTime) {
+				if (new Date(customStartTime) > new Date()) {
+					toast.error("The start is still to come. Choose a time that has passed.");
+					return;
+				}
 				startTimer(selectedProjectId, customStartTime);
 			} else {
 				startTimer(selectedProjectId);
@@ -106,21 +111,27 @@ export function SidebarTimer({
 		}
 	};
 
-	const handleStop = () => {
+	const handleStop = async () => {
 		const project = selectedProject;
 		const stopTime = showStopTimeInput && customStopTime ? customStopTime : undefined;
 		const endDate = stopTime ? new Date(stopTime) : new Date();
 		let minutes = Math.floor(elapsedSeconds / 60);
 		if (customStartTime) {
 			const startDate = parseUtcIso(customStartTime);
+			if (stopTime && endDate < startDate) {
+				toast.error(
+					`The timer started ${describeWhen(customStartTime)}. Choose a time to stop after that.`,
+				);
+				return;
+			}
 			minutes = Math.floor((endDate.getTime() - startDate.getTime()) / 1000 / 60);
 		}
-		stopTimer(stopTime);
+		const stopping = stopTimer(stopTime);
 		setShowStartTimeInput(false);
 		setShowStopTimeInput(false);
 		setCustomStartTime(null);
 		setCustomStopTime(null);
-		if (project) {
+		if ((await stopping) && project) {
 			toast(
 				<div className="flex items-center gap-2.5">
 					<div

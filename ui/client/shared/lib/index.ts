@@ -91,7 +91,14 @@ export { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 export { useLinkSecret } from "./useLinkSecret";
 export { useNow } from "./useNow";
 export { useOAuthCallback } from "./useOAuthCallback";
-export { notifySyncWork, type SyncSnapshot, useSyncEngine, useSyncStatus } from "./useSyncEngine";
+export {
+	notifySyncWork,
+	onReplayed,
+	type SyncSnapshot,
+	timerWriteWaits,
+	useSyncEngine,
+	useSyncStatus,
+} from "./useSyncEngine";
 export type { Density, PageLayout, ThemeName } from "./useTheme";
 export { DENSITIES, LAYOUTS, THEMES, useTheme } from "./useTheme";
 export { useTimerNotification } from "./useTimerNotification";

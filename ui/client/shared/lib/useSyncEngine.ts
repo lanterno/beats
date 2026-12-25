@@ -20,6 +20,20 @@ const ACTIVE_POLL_MS = 5_000;
 
 type Listener = (snapshot: SyncSnapshot) => void;
 
+/** What a drain did, for whoever shows what the replayed writes changed. */
+export interface Replayed {
+	/** A stop was refused, because another timer ran by then than the one it was meant for. */
+	timerChanged: boolean;
+}
+
+/** A timer write of the signed-in account, or one from before rows were stamped (`drainPending`). */
+function isOwnTimerWrite({ path, accountId }: PendingMutation): boolean {
+	return (
+		/^\/api\/projects\/(.+\/)?(start|switch|stop)$/.test(path) &&
+		(accountId === undefined || accountId === sessionAccountId())
+	);
+}
+
 export interface SyncSnapshot {
 	pendingCount: number;
 	syncing: boolean;
@@ -29,6 +43,9 @@ export interface SyncSnapshot {
 
 class SyncController {
 	private listeners = new Set<Listener>();
+	private replayedListeners = new Set<(replayed: Replayed) => void>();
+	/** Not another account's: those can wait for ever in a shared browser. */
+	timerWriteWaits = false;
 	private snapshot: SyncSnapshot = {
 		pendingCount: 0,
 		syncing: false,
@@ -46,6 +63,13 @@ class SyncController {
 		};
 	}
 
+	onReplayed(listener: (replayed: Replayed) => void): () => void {
+		this.replayedListeners.add(listener);
+		return () => {
+			this.replayedListeners.delete(listener);
+		};
+	}
+
 	getSnapshot(): SyncSnapshot {
 		return this.snapshot;
 	}
@@ -58,6 +82,7 @@ class SyncController {
 	async refreshPending(): Promise<void> {
 		try {
 			const pending = await listPending();
+			this.timerWriteWaits = pending.some(isOwnTimerWrite);
 			this.emit({ pendingCount: pending.length });
 		} catch {
 			// IndexedDB unavailable (private mode, SSR, tests) — leave count as-is.
@@ -75,9 +100,21 @@ class SyncController {
 		try {
 			// Only the signed-in account's writes (and unstamped rows from
 			// before the stamp existed); another account's wait in place.
-			const result = await drainPending(replayPoisonAware, sessionAccountId());
+			const waited = this.timerWriteWaits;
+			let timerChanged = false;
+			const result = await drainPending(
+				(mutation) =>
+					replayPoisonAware(mutation, (refusal) => {
+						if (refusal.code === "TIMER_CHANGED") timerChanged = true;
+					}),
+				sessionAccountId(),
+			);
 			await this.refreshPending();
 			this.emit({ syncing: false, lastError: result.error });
+			// Nothing replayed here, yet nothing left: another tab sent it.
+			if (result.drained > 0 || (waited && !this.timerWriteWaits)) {
+				for (const l of this.replayedListeners) l({ timerChanged });
+			}
 		} finally {
 			this.draining = false;
 		}
@@ -181,9 +218,14 @@ function isRetryable(err: ApiError): boolean {
  * first error, attempts increment indefinitely, and mutations
  * after the bad one never get tried.
  *
+ * `onDropped` is given the refusal of a dropped one.
+ *
  * Exported for testing.
  */
-export async function replayPoisonAware(mutation: PendingMutation): Promise<void> {
+export async function replayPoisonAware(
+	mutation: PendingMutation,
+	onDropped?: (refusal: ApiError) => void,
+): Promise<void> {
 	try {
 		await replayMutation(mutation);
 	} catch (err) {
@@ -195,6 +237,7 @@ export async function replayPoisonAware(mutation: PendingMutation): Promise<void
 			console.warn(
 				`[sync] dropping poisoned mutation ${mutation.method} ${mutation.path}: ${err.message}`,
 			);
+			onDropped?.(err);
 			return;
 		}
 		throw err;
@@ -206,6 +249,19 @@ export function notifySyncWork(): void {
 	void controller.refreshPending().then(() => {
 		if (controller.getSnapshot().online) void controller.drain();
 	});
+}
+
+/** Tells the listener once a drain has sent queued writes; returns how to stop. */
+export function onReplayed(listener: (replayed: Replayed) => void): () => void {
+	return controller.onReplayed(listener);
+}
+
+/**
+ * Whether a start, switch or stop of this account is still queued. The server
+ * knows nothing of it, so its timer status is older than what the page shows.
+ */
+export function timerWriteWaits(): boolean {
+	return controller.timerWriteWaits;
 }
 
 /**

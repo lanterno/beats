@@ -151,8 +151,11 @@ the timer with `useTimerControls` (`features/timer`), which `Layout` hands down 
 `<Outlet context>`, and draws `ProjectTimerButton`: it starts a project's timer, switches to
 it while another runs, in one write (`/api/projects/{id}/switch`), or stops it. A refused
 write is followed by a read of what runs, shown by hand, since a polled status that has not
-changed sets nothing; writes go one after another. A
-stop keeps the project picked, and a pause is a stop that also keeps when it was (`pausedAt`,
+changed sets nothing; writes go one after another. A stop names the timer it is for
+(`expected`), so that one sent late, or queued offline, never ends a timer another device has
+started since (409 `TIMER_CHANGED`, said in a toast). While a start or a stop waits in the
+queue, the polled status is not shown, and what runs is read once the queue was sent
+(`onReplayed`). A stop keeps the project picked, and a pause is a stop that also keeps when it was (`pausedAt`,
 in this browser alone), so that the sidebar offers to go on for the rest of the day; `Layout` drops a pick that is gone and picks an only project.
 
 The home page (`pages/index`) of an account with no session is `FirstRun`: one name, three

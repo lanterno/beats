@@ -9,13 +9,14 @@ import { toast } from "sonner";
 import { projectKeys } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
 import {
+	ApiError,
 	apiMutate,
 	assistantNotesRootKey,
 	billingRootKey,
 	describeError,
 	organisationsRootKey,
 } from "@/shared/api";
-import { notifySyncWork, parseUtcIso } from "@/shared/lib";
+import { notifySyncWork, onReplayed, parseUtcIso, timerWriteWaits } from "@/shared/lib";
 import { fetchTimerStatus } from "../api";
 import type { TimerState, TimerSwitch } from "./types";
 
@@ -28,6 +29,10 @@ const STORAGE_KEY = "project_hours_timer";
 export const timerStatusKey = ["timer", "status"] as const;
 const REFETCH_WHILE_RUNNING_MS = 15_000;
 const REFETCH_WHILE_IDLE_MS = 30_000;
+const TIMER_CHANGED = "The timer had changed on another device, so your stop was not applied.";
+
+/** How a write ended: `queued` waits for a connection, and `refused` has been said in a toast. */
+type Change<T> = { status: "sent"; data?: T; latest: boolean } | { status: "queued" | "refused" };
 
 const runningOn = (projectId: string, since: string): TimerState => ({
 	isRunning: true,
@@ -72,6 +77,7 @@ export function useTimer() {
 	const seenSinceRef = useRef<string | null | undefined>(undefined);
 	// Writes without an answer yet: until they have one, a status read is older than the page.
 	const pendingRef = useRef(0);
+	const allAnswered = useCallback(() => pendingRef.current === 0 && !timerWriteWaits(), []);
 
 	// Fetch timer status from API. Interval adapts to running state and pauses
 	// on hidden tabs; TanStack Query also refetches on focus / reconnect, always,
@@ -139,8 +145,8 @@ export function useTimer() {
 
 	// Sync local state from fetched status
 	useEffect(() => {
-		if (status && pendingRef.current === 0) show(status);
-	}, [status, show]);
+		if (status && allAnswered()) show(status);
+	}, [status, show, allAnswered]);
 
 	// Update localStorage when timer state changes (but not from API sync)
 	useEffect(() => {
@@ -190,8 +196,8 @@ export function useTimer() {
 		const now = await queryClient
 			.fetchQuery({ queryKey: timerStatusKey, queryFn: fetchTimerStatus, staleTime: 0 })
 			.catch(() => null);
-		if (now && pendingRef.current === 0) show(now);
-	}, [queryClient, show]);
+		if (now && allAnswered()) show(now);
+	}, [queryClient, show, allAnswered]);
 
 	/**
 	 * Shows `next` at once and sends the write. After a refusal it shows what the server
@@ -203,7 +209,7 @@ export function useTimer() {
 			path: string,
 			body: unknown,
 			refusal: string,
-		): Promise<{ data?: T; latest: boolean } | null> => {
+		): Promise<Change<T>> => {
 			const before = latestRef.current;
 			const startedBefore = apiStartTimeRef.current;
 			changesRef.current += 1;
@@ -219,19 +225,23 @@ export function useTimer() {
 					pendingRef.current -= 1;
 				});
 				if (result.status === "sent") {
-					return { data: result.data, latest: changesRef.current === mine };
+					return { status: "sent", data: result.data, latest: changesRef.current === mine };
 				}
 				notifySyncWork();
-				return null;
+				return { status: "queued" };
 			} catch (err) {
-				toast.error(describeError(err, refusal));
+				toast.error(
+					err instanceof ApiError && err.code === "TIMER_CHANGED"
+						? TIMER_CHANGED
+						: describeError(err, refusal),
+				);
 				// A later change is on the page by now, and answers for itself.
-				if (changesRef.current !== mine) return null;
+				if (changesRef.current !== mine) return { status: "refused" };
 				latestRef.current = before;
 				apiStartTimeRef.current = startedBefore;
 				setTimerState(before);
 				await showWhatRuns();
-				return null;
+				return { status: "refused" };
 			}
 		},
 		[showWhatRuns],
@@ -251,6 +261,16 @@ export function useTimer() {
 		queryClient.invalidateQueries({ queryKey: sessionKeys.all });
 	}, [queryClient, refreshAfterStart]);
 
+	// The queue was sent: a status read before that showed a timer the queue has since stopped.
+	useEffect(
+		() =>
+			onReplayed(({ timerChanged }) => {
+				if (timerChanged) toast.error(TIMER_CHANGED);
+				refreshAfterStop();
+			}),
+		[refreshAfterStop],
+	);
+
 	const startTimer = useCallback(
 		async (projectId: string, startTime?: string) => {
 			const time = startTime || new Date().toISOString();
@@ -260,27 +280,35 @@ export function useTimer() {
 				{ time },
 				"The timer could not be started.",
 			);
-			if (sent) refreshAfterStart();
-			return sent !== null;
+			if (sent.status !== "sent") return false;
+			refreshAfterStart();
+			return true;
 		},
 		[change, refreshAfterStart],
 	);
 
 	const stop = useCallback(
-		async (time: string, paused: boolean) => {
-			const { isRunning, selectedProjectId } = latestRef.current;
-			if (!isRunning || !selectedProjectId) return;
-			const sent = await change<void>(
+		async (time: string, paused: boolean): Promise<boolean> => {
+			const { isRunning, selectedProjectId, customStartTime } = latestRef.current;
+			if (!isRunning || !selectedProjectId) return false;
+			// The timer it is meant for: another device may have started another since,
+			// all the more once this has waited for a connection.
+			const expected = customStartTime
+				? { project_id: selectedProjectId, start: customStartTime }
+				: undefined;
+			const stopped = await change<void>(
 				stoppedOn(selectedProjectId, paused ? time : null),
 				"/api/projects/stop",
-				{ time },
+				{ time, expected },
 				"The timer could not be stopped.",
 			);
-			if (sent) refreshAfterStop();
+			if (stopped.status === "sent") refreshAfterStop();
+			return stopped.status !== "refused";
 		},
 		[change, refreshAfterStop],
 	);
 
+	/** Whether the stop stands, sent or waiting for a connection: false once it was refused. */
 	const stopTimer = useCallback(
 		(customStopTime?: string) => stop(customStopTime || new Date().toISOString(), false),
 		[stop],
@@ -301,7 +329,7 @@ export function useTimer() {
 				{ time },
 				"The timer could not be switched.",
 			);
-			if (!sent) return false;
+			if (sent.status !== "sent") return false;
 			const started = !sent.data || sent.data.running !== null;
 			if (!started) {
 				toast.error("The timer was stopped, but could not be started on the other project.");
@@ -333,11 +361,6 @@ export function useTimer() {
 	const setCustomStartTime = useCallback((startTime: string | null) => {
 		setTimerState((prev) => ({ ...prev, customStartTime: startTime }));
 	}, []);
-
-	// The central sync engine (useSyncEngine in Layout) drains the queue on
-	// reconnect; timer invalidation happens below when that drain completes.
-	// We watch the server-side timer status query — it refetches on reconnect
-	// via TanStack Query and restores the authoritative state.
 
 	return {
 		isRunning: timerState.isRunning,

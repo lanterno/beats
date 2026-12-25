@@ -8,9 +8,11 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { fetchTimerStatus, apiMutate } = vi.hoisted(() => ({
+const { fetchTimerStatus, apiMutate, onReplayed, timerWriteWaits } = vi.hoisted(() => ({
 	fetchTimerStatus: vi.fn(),
 	apiMutate: vi.fn(),
+	onReplayed: vi.fn((_: (replayed: { timerChanged: boolean }) => void) => () => {}),
+	timerWriteWaits: vi.fn(() => false),
 }));
 vi.mock("../api", () => ({ fetchTimerStatus }));
 vi.mock("@/shared/api", async (actual) => ({
@@ -21,8 +23,12 @@ vi.mock("@/shared/api", async (actual) => ({
 vi.mock("@/shared/lib", async (actual) => ({
 	...(await actual<typeof import("@/shared/lib")>()),
 	notifySyncWork: vi.fn(),
+	onReplayed,
+	timerWriteWaits,
 }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
+import { toast } from "sonner";
 import { projectKeys } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
 import { ApiError } from "@/shared/api";
@@ -114,6 +120,36 @@ it("shows what the server says after a refused stop, not a clock nobody runs", a
 	apiMutate.mockRejectedValue(new ApiError(400, "No timer is running."));
 	await act(() => timer.current.stopTimer());
 	expect(timer.current.isRunning).toBe(false);
+});
+
+it("says which timer a stop is for, and whether it stands", async () => {
+	const { timer } = await open(RUNNING);
+	apiMutate.mockResolvedValue({ status: "queued" });
+	await act(async () => expect(await timer.current.stopTimer()).toBe(true));
+	const expected = { project_id: "a", start: RUNNING.since };
+	expect(apiMutate.mock.calls[0][2]).toEqual({ time: expect.any(String), expected });
+
+	await act(() => timer.current.startTimer("b"));
+	apiMutate.mockRejectedValue(new ApiError(409, "Another", "TIMER_CHANGED"));
+	await act(async () => expect(await timer.current.stopTimer()).toBe(false));
+	expect(timer.current).toMatchObject({ isRunning: true, selectedProjectId: "a" });
+});
+
+it("stays stopped until the queued stop was sent, and then reads what runs", async () => {
+	const { timer, client } = await open(RUNNING);
+	apiMutate.mockResolvedValue({ status: "queued" });
+	await act(() => timer.current.stopTimer());
+	timerWriteWaits.mockReturnValue(true);
+	// Read as the connection came back, before the queue was sent.
+	fetchTimerStatus.mockResolvedValue({ ...RUNNING, since: "2026-12-15T10:00:01Z" });
+	await act(() => client.refetchQueries({ queryKey: timerStatusKey }));
+	expect(timer.current.isRunning).toBe(false);
+
+	timerWriteWaits.mockReturnValue(false);
+	fetchTimerStatus.mockResolvedValue({ ...RUNNING, project: { id: "b", name: "Beta" } });
+	await act(async () => onReplayed.mock.lastCall?.[0]({ timerChanged: true }));
+	await waitFor(() => expect(timer.current.selectedProjectId).toBe("b"));
+	expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("your stop was not applied"));
 });
 
 it("sends a stop only after the start before it", async () => {
