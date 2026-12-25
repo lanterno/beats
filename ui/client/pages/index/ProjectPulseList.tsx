@@ -168,7 +168,8 @@ export function ProjectPulseList() {
 						const goalPct = week.goal ? Math.min((week.hours / week.goal) * 100, 100) : null;
 
 						const pinned = isPinned(project.id);
-						// Beside the balance chip and the day's hours the bars would take the name's room.
+						// The bars give way to the name in a narrow list, and sooner beside the
+						// balance chip and the day's hours.
 						const crowded = week.balance !== null && todayHours > 0;
 						return (
 							<div key={project.id} className="border-t border-border first:border-t-0">
@@ -202,7 +203,7 @@ export function ProjectPulseList() {
 											<MiniSparkline
 												data={summary}
 												className={cn(
-													crowded ? "hidden @md:flex" : "hidden sm:flex",
+													crowded ? "hidden @md:flex" : "hidden sm:@xs:flex",
 													isInactive && "opacity-45",
 												)}
 											/>
