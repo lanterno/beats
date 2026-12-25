@@ -50,7 +50,7 @@ async def erase(user_id: str) -> int:
     await Database.connect(settings.db_dsn, settings.db_name)
     try:
         db = Database.get_db()
-        report = await erase_account(db, user_id)
+        report = await erase_account(db, user_id, actor_kind="operator")
     finally:
         await Database.disconnect()
     print(f"erased {user_id}")

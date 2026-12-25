@@ -27,7 +27,7 @@ from beats.settings import settings
 async def run(apply: bool) -> int:
     await Database.connect(settings.db_dsn, settings.db_name)
     try:
-        report = await purge_expired_records(Database.get_db(), apply=apply)
+        report = await purge_expired_records(Database.get_db(), apply=apply, actor_kind="operator")
     finally:
         await Database.disconnect()
     mode = "purged" if report.applied else "would purge (dry run; pass --apply)"

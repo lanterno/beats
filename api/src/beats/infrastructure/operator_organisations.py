@@ -86,11 +86,17 @@ async def summaries(db: AsyncDatabase, match: dict | None = None) -> list[Organi
     async for doc in approved_cursor:
         approved[doc["_id"]] = doc["n"]
     # The day alone, since the hour would be a reading of when they work, and
-    # not the operator's own acts, which say nothing of whether they do.
+    # not the operator's own acts, which say nothing of whether they do. A purge
+    # is always one, and those from before 2026-12-25 may be written as the system's.
     last_act: dict[str, date | None] = {}
     act_cursor = await db.org_audit.aggregate(
         [
-            {"$match": {"actor_kind": {"$ne": "operator"}}},
+            {
+                "$match": {
+                    "actor_kind": {"$ne": "operator"},
+                    "event": {"$ne": "retention.purged"},
+                }
+            },
             {"$group": {"_id": "$organisation_id", "at": {"$max": "$at"}}},
         ]
     )

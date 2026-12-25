@@ -204,6 +204,13 @@ def test_how_much_an_organisation_relies_on_it(operator_client, mongo):
                 "at": "2026-12-01T09:00:00+00:00",
                 "actor_kind": "operator",
             },
+            # As the script wrote it before it said whose act it is.
+            {
+                "organisation_id": acme,
+                "event": "retention.purged",
+                "at": "2026-12-02T09:00:00+00:00",
+                "actor_kind": "system",
+            },
         ]
     )
     [row] = operator_client.get("/api/operator/organisations").json()
