@@ -296,12 +296,10 @@ In order. Each step ships on its own. Steps 1 and 2, the test that opens every p
 sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a day with many people
 ([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24.
 
-- [ ] **3. Plan opens** (M, after the owner's yes to the bucket). The owner approves a drawing
+- [ ] **3. Plan opens** (M). The owner approves a drawing
   first. `TestIAPVerifier` moves out of `api/src/test_operator.py` (1,036 lines) before the new route
-  joins the wall there. Then four commits:
-  - `terraform/plans.tf` (bucket, versioning, lifecycle, `objectViewer` for the operator) with the one
-    `env` block for `OPERATOR_PLANS_BUCKET` in `terraform/operator.tf`, where the service is, and
-    nothing else.
+  joins the wall there. The bucket is made (`terraform/plans.tf`, 2026-12-25), and the service is told its
+  name as `OPERATOR_PLANS_BUCKET`. Then three commits:
   - `operator/bucket.py`, taken out of the two copies in `status_page.py` and `deploy_freeze.py`, with
     `operator/plan.py` (the shape and its rules), `GET /api/operator/plan` and `api/scripts/plan.py`.
     The script goes through `gcloud storage`, since `bucket.py` takes its token from Google Cloud's

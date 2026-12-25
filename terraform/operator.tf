@@ -190,6 +190,12 @@ resource "google_cloud_run_v2_service" "beats_operator" {
         name  = "OPERATOR_STATUS_BUCKET"
         value = google_storage_bucket.status[0].name
       }
+
+      # The private plan's bucket (plans.tf), for the Plan page.
+      env {
+        name  = "OPERATOR_PLANS_BUCKET"
+        value = google_storage_bucket.plans[0].name
+      }
     }
   }
 
