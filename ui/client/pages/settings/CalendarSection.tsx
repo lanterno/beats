@@ -67,6 +67,10 @@ export function CalendarSection() {
 							Disconnect
 						</Button>
 					</div>
+				) : status?.available === false ? (
+					<p className={LEAD}>
+						This server has no Google access set up, so there is nothing to connect to here.
+					</p>
 				) : (
 					<Button variant="secondary" size="sm" onClick={handleConnect}>
 						Connect Google Calendar

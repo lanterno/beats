@@ -90,7 +90,8 @@ export function NewProjectDialog({ open, onClose, onCreated }: NewProjectDialogP
 				onSubmit={handleSubmit}
 				onCancel={handleClose}
 				categorySuggestions={extractCategories(projects)}
-				githubConnected={githubStatus?.connected}
+				// Unsaid where the server has no GitHub: Settings then has nothing to connect.
+				githubConnected={githubStatus?.available === false || githubStatus?.connected}
 				holidayRegions={holidayRegions}
 				submitError={submitError}
 			/>

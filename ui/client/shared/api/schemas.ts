@@ -792,6 +792,8 @@ export const ProjectHealthListSchema = z.array(ProjectHealthSchema);
 
 export const CalendarStatusSchema = z.object({
 	connected: z.boolean(),
+	/** Whether this server has Google credentials; absent from an older API, which means yes. */
+	available: z.boolean().optional(),
 	provider: z.string().nullable().optional(),
 });
 
@@ -799,6 +801,8 @@ export type CalendarStatus = z.infer<typeof CalendarStatusSchema>;
 
 export const GitHubStatusSchema = z.object({
 	connected: z.boolean(),
+	/** Whether this server has GitHub credentials; absent from an older API, which means yes. */
+	available: z.boolean().optional(),
 	github_username: z.string().nullable().optional(),
 });
 

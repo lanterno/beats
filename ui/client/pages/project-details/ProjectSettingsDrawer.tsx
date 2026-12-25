@@ -203,7 +203,8 @@ export function ProjectSettingsDrawer({
 				onCancel={handleClose}
 				autoFocusField={autoFocusField}
 				categorySuggestions={extractCategories(projects)}
-				githubConnected={githubStatus?.connected}
+				// Unsaid where the server has no GitHub: Settings then has nothing to connect.
+				githubConnected={githubStatus?.available === false || githubStatus?.connected}
 				existingContract={project.contract}
 				onChangeContract={onChangeContract ? handleChangeContract : undefined}
 				holidayRegions={holidayRegions}

@@ -82,6 +82,10 @@ export function GitHubSection() {
 							Disconnect
 						</Button>
 					</div>
+				) : status?.available === false ? (
+					<p className={LEAD}>
+						This server has no GitHub access set up, so there is nothing to connect to here.
+					</p>
 				) : (
 					<Button variant="secondary" size="sm" onClick={handleConnect}>
 						Connect GitHub

@@ -52,7 +52,8 @@ export function ProjectGitHubBadge({
 		);
 	}
 
-	if (hasRepo && isConnected) {
+	// The link needs no connection, and a server with no GitHub set up has none to offer.
+	if (hasRepo && (isConnected || status?.available === false)) {
 		return (
 			<a
 				href={`https://github.com/${repo}`}
