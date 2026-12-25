@@ -6,6 +6,7 @@ import type {
 	ApiArchive,
 	ApiAssignment,
 	ApiAuditEvent,
+	ApiCompanyHolidays,
 	ApiInvitation,
 	ApiInvite,
 	ApiInvitePreview,
@@ -28,6 +29,7 @@ import type {
 	Archive,
 	Assignment,
 	AuditEvent,
+	CompanyHolidays,
 	FrozenMonth,
 	Invitation,
 	Invite,
@@ -338,6 +340,14 @@ export function toTimesheet(api: ApiTimesheet): Timesheet {
 			action: h.action,
 			comment: h.comment ?? undefined,
 		})),
+	};
+}
+
+export function toCompanyHolidays(api: ApiCompanyHolidays): CompanyHolidays {
+	return {
+		days: api.days,
+		people: api.people,
+		leftOut: api.left_out.map((p) => ({ name: p.name ?? undefined, hasContract: p.has_contract })),
 	};
 }
 

@@ -12,10 +12,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiContract } from "@/shared/api";
 import { ManagedContractDialog } from "./ManagedContractDialog";
 
-const { state, setContract, adjust } = vi.hoisted(() => ({
+const { state, setContract, adjust, regionCalendar } = vi.hoisted(() => ({
+	regionCalendar: vi.fn((_country: string, _subdivision: string, _years: number[]) => ({
+		status: "success",
+		holidays: new Map([
+			["2026-05-01", "Labour Day"],
+			["2026-12-25", "Christmas Day"],
+		]),
+	})),
 	state: {
 		data: undefined as unknown,
 		error: null as unknown,
+		fresh: true,
 	},
 	setContract: vi.fn(),
 	adjust: vi.fn(async () => {}),
@@ -24,6 +32,7 @@ const { state, setContract, adjust } = vi.hoisted(() => ({
 vi.mock("@/entities/project/api", async () => ({
 	...(await vi.importActual<object>("@/entities/project/api")),
 	useHolidayRegions: () => ({ data: undefined }),
+	useRegionCalendar: regionCalendar,
 	useRecordAdjustment: () => ({ mutateAsync: vi.fn() }),
 	useRemoveAdjustment: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -33,7 +42,11 @@ vi.mock("@/entities/organisation", async () => {
 		await vi.importActual<typeof import("@/entities/organisation")>("@/entities/organisation");
 	return {
 		...actual,
-		useManagedContract: () => ({ data: state.data, error: state.error }),
+		useManagedContract: () => ({
+			data: state.data,
+			error: state.error,
+			isFetchedAfterMount: state.fresh,
+		}),
 		useAdjustManagedBalance: () => ({ mutateAsync: adjust }),
 		useMembership: () => ({
 			data: { organisation: { holidayCountry: "DE", holidaySubdivision: "BY" } },
@@ -93,6 +106,7 @@ afterEach(() => {
 	setContract.mockReset();
 	state.data = undefined;
 	state.error = null;
+	state.fresh = true;
 });
 
 describe("ManagedContractDialog", () => {
@@ -103,6 +117,16 @@ describe("ManagedContractDialog", () => {
 		expect(screen.getByText(/A contract with 2 dated terms is on record\./)).toBeTruthy();
 		expect(screen.queryByText("Change contract from…")).toBeNull();
 		expect(screen.getByText(/Terms are the member's own while it is unmanaged/)).toBeTruthy();
+	});
+
+	it("offers no write over a cached contract until it has been read again", () => {
+		// A save sends the whole contract, so a day given to everybody since would go.
+		state.data = { projectId: "p1", userId: "u1", managed: true, contract: wireContract() };
+		state.fresh = false;
+		renderDialog();
+
+		expect(screen.getByText("Loading…")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Holidays…" })).toBeNull();
 	});
 
 	it("lists the terms with the one in force once the organisation manages it", () => {
@@ -178,6 +202,55 @@ describe("ManagedContractDialog", () => {
 		]);
 		expect(args.contract.company_holidays).toEqual(stored.company_holidays);
 		expect(args.contract.holidays_not_given).toEqual(stored.holidays_not_given);
+	});
+
+	it("edits the holidays over the region's calendar, and sends the rest as it was", async () => {
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-15T10:00:00Z") });
+		try {
+			const stored = wireContract();
+			state.data = { projectId: "p1", userId: "u1", managed: true, contract: stored };
+			renderDialog();
+
+			fireEvent.click(screen.getByRole("button", { name: "Holidays…" }));
+			expect(regionCalendar).toHaveBeenLastCalledWith("DE", "BY", [2026]);
+			const dialog = within(screen.getByRole("dialog", { name: "Holidays" }));
+			// Given or not is the contract's to say: Labour Day is marked, Christmas is not.
+			expect(dialog.getByRole("checkbox", { name: /Labour Day/ })).not.toBeChecked();
+			expect(dialog.getByRole("checkbox", { name: /Christmas Day/ })).toBeChecked();
+
+			fireEvent.click(dialog.getByRole("checkbox", { name: /Labour Day/ }));
+			fireEvent.click(dialog.getByRole("button", { name: "Add a day" }));
+			fireEvent.change(dialog.getByLabelText("Company holiday 2: date"), {
+				target: { value: "2026-12-31" },
+			});
+			fireEvent.change(dialog.getByLabelText("Company holiday 2: name"), {
+				target: { value: "New Year's Eve" },
+			});
+			fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+			const [args] = setContract.mock.calls[0];
+			expect(args).toMatchObject({ projectId: "p1", userId: "u1", managed: true });
+			expect(args.contract).toEqual({
+				...stored,
+				company_holidays: [
+					{ date: "2026-12-24", name: "Christmas Eve" },
+					{ date: "2026-12-31", name: "New Year's Eve" },
+				],
+				holidays_not_given: [],
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("offers no holidays without a contract, or while the member holds it", () => {
+		state.data = { projectId: "p1", userId: "u1", managed: true, contract: null };
+		renderDialog();
+		expect(screen.queryByRole("button", { name: "Holidays…" })).toBeNull();
+		cleanup();
+		state.data = { projectId: "p1", userId: "u1", managed: false, contract: wireContract() };
+		renderDialog();
+		expect(screen.queryByRole("button", { name: "Holidays…" })).toBeNull();
 	});
 
 	it("pays hours out of the balance through the organisation's own route", async () => {

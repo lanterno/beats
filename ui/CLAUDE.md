@@ -178,7 +178,8 @@ share — `/contract/week` for the open week, the current week (the balance is p
 today) and the next, the ledger, the sessions and the running timer — and the open
 week, which is the URL's `?week=`, so ‹ ›, a ledger row and a time-off entry all move
 one navigator; it also owns the booking dialog every "Book time off" opens and the
-Holidays dialog (`HolidaysDialog`) the register's constants open. Under
+Holidays dialog (`ProjectHolidaysDialog`, around the project entity's `HolidaysDialog`)
+the register's constants open. Under
 `ProjectHeader` the main column is `Standing` ("Where you stand": the balance and its
 proof, or a side project's pace, beside the open week), `WeekDays` ("Days") and
 `WeekLedger` ("Earlier weeks", whose "Adjust balance" and adjustment rows open the
@@ -442,7 +443,11 @@ opens, so a term is validated and corrected the same way on both sides; it is of
 only while managed, since the terms are otherwise the member's own. A first contract, and the
 region, opening balance, end and vacation of one, are `ContractDialog` there, on the same
 `ContractFrameFields` as the member's project form, and a payout or a reset is the
-`AdjustmentDialog` of the project page, whose "Adjust balance" is then not offered. On a managed assignment the member's project page asks instead of booking
+`AdjustmentDialog` of the project page, whose "Adjust balance" is then not offered. "Holidays…" there is `ManagedHolidaysDialog`: the
+project entity's `HolidaysDialog`, which takes its calendar and its write from whoever opens
+it, over the region's calendar. A day job's "Company holidays…" (`CompanyHolidaysDialog`)
+gives everybody on it whose contract is managed the same days, and sends only what was
+changed. On a managed assignment the member's project page asks instead of booking
 (`RequestAbsenceDialog`, the request list in `TimeOff`), the contract register names the
 organisation as the terms' owner, and the rail's Organisation panel carries the project's
 timesheets and submit; a decider-entered session wears "entered for you".

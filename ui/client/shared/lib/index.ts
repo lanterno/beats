@@ -18,6 +18,7 @@ export {
 	getISOWeek,
 	getMondayOfWeeksAgo,
 	getWeekRange,
+	isWeekdayIso,
 	laterIso,
 	longDate,
 	mondayOfIso,

@@ -17,7 +17,14 @@ import { projectKeys } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
 import type { ApiContract } from "@/shared/api";
 import { assistantNotesRootKey, organisationsRootKey } from "@/shared/api";
-import type { InviteInput, OrganisationInput, OrgProjectInput, OrgRole, TeamInput } from "../model";
+import type {
+	CompanyDay,
+	InviteInput,
+	OrganisationInput,
+	OrgProjectInput,
+	OrgRole,
+	TeamInput,
+} from "../model";
 import {
 	adjustManagedBalance,
 	assignMember,
@@ -37,6 +44,7 @@ import {
 	fetchAbsenceRequests,
 	fetchArchive,
 	fetchAuditLog,
+	fetchCompanyHolidays,
 	fetchInvitations,
 	fetchInvitePreview,
 	fetchInvites,
@@ -59,6 +67,7 @@ import {
 	reopenTimesheet,
 	requestAbsence,
 	revokeInvite,
+	setCompanyHolidays,
 	setManagedContract,
 	setMemberRole,
 	submitTimesheet,
@@ -89,6 +98,8 @@ export const organisationKeys = {
 		[...organisationKeys.one(id), "timesheet-figures", sheetId] as const,
 	managedContract: (id: string, projectId: string, userId: string) =>
 		[...organisationKeys.one(id), "managed-contract", projectId, userId] as const,
+	companyHolidays: (id: string, projectId: string, year: number) =>
+		[...organisationKeys.one(id), "company-holidays", projectId, year] as const,
 	audit: (id: string) => [...organisationKeys.one(id), "audit"] as const,
 	myAudit: (id: string) => [...organisationKeys.one(id), "my-audit"] as const,
 	visible: (id: string, month: string) => [...organisationKeys.one(id), "visible", month] as const,
@@ -450,6 +461,10 @@ export function useDeleteTeam(organisationId: string) {
 	});
 }
 
+/**
+ * The contract on an assignment. Read again whenever it is opened, since a
+ * write sends the whole of it: the cached one may miss what was changed since.
+ */
 export function useManagedContract(
 	organisationId: string,
 	projectId: string,
@@ -459,6 +474,7 @@ export function useManagedContract(
 	return useQuery({
 		queryKey: organisationKeys.managedContract(organisationId, projectId, userId),
 		queryFn: () => fetchManagedContract(organisationId, projectId, userId),
+		refetchOnMount: "always",
 		enabled: options.enabled ?? true,
 		retry: false,
 	});
@@ -480,6 +496,33 @@ export function useSetManagedContract(organisationId: string) {
 			contract: ApiContract | null;
 			managed: boolean;
 		}) => setManagedContract(organisationId, projectId, userId, contract, managed),
+		onSuccess: invalidate,
+		retry: false,
+	});
+}
+
+/** One year of the company holidays everybody on a project has. */
+export function useCompanyHolidays(organisationId: string, projectId: string, year: number) {
+	return useQuery({
+		queryKey: organisationKeys.companyHolidays(organisationId, projectId, year),
+		queryFn: () => fetchCompanyHolidays(organisationId, projectId, year),
+		retry: false,
+	});
+}
+
+/** Writes a year's changes to every contract the organisation manages on a project. */
+export function useSetCompanyHolidays(organisationId: string) {
+	const invalidate = useInvalidateTimeline(organisationId);
+	return useMutation({
+		mutationFn: ({
+			projectId,
+			...input
+		}: {
+			projectId: string;
+			year: number;
+			days: CompanyDay[];
+			remove: string[];
+		}) => setCompanyHolidays(organisationId, projectId, input),
 		onSuccess: invalidate,
 		retry: false,
 	});

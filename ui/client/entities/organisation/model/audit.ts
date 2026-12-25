@@ -16,6 +16,7 @@ import type { MyAuditEvent, OrgRole } from "./types";
 export const MY_AUDIT_EVENT_WORDS: Record<string, string> = {
 	"contract.managed": "wrote your contract",
 	"contract.released": "handed your contract back to you",
+	"contract.holidays": "changed the company holidays on your contract",
 	"adjustment.entered": "adjusted your balance",
 	"time.entered": "entered time on your timeline",
 	"absence.requested": "asked for a day off",
@@ -67,6 +68,12 @@ function plural(n: number, one: string, many: string): string {
 	return `${n} ${n === 1 ? one : many}`;
 }
 
+/** "1 approved month changed by it", where a contract write moved any. */
+function monthsMoved(details: Record<string, unknown>): string | undefined {
+	const moved = count(details, "superseded_timesheets");
+	return moved ? `${plural(moved, "approved month", "approved months")} changed by it` : undefined;
+}
+
 function detailOf(event: MyAuditEvent): string | undefined {
 	const d = event.details;
 	switch (event.event) {
@@ -113,13 +120,17 @@ function detailOf(event: MyAuditEvent): string | undefined {
 		case "contract.managed":
 		case "contract.released": {
 			const terms = count(d, "terms");
-			const superseded = count(d, "superseded_timesheets") ?? 0;
-			const parts: string[] = [];
-			if (terms) parts.push(plural(terms, "term", "terms"));
-			if (superseded > 0) {
-				parts.push(`${plural(superseded, "approved month", "approved months")} changed by it`);
-			}
-			return parts.length > 0 ? parts.join(" · ") : undefined;
+			const parts = [terms ? plural(terms, "term", "terms") : undefined, monthsMoved(d)];
+			return parts.filter(Boolean).join(" · ") || undefined;
+		}
+		case "contract.holidays": {
+			const year = count(d, "year");
+			const changes = (["added", "renamed", "removed"] as const).flatMap((done) => {
+				const n = count(d, done);
+				return n ? [`${plural(n, "day", "days")} ${done}`] : [];
+			});
+			const what = [changes.join(", "), year && `in ${year}`].filter(Boolean).join(" ");
+			return [what, monthsMoved(d)].filter(Boolean).join(" · ") || undefined;
 		}
 		case "project.connected": {
 			const from = text(d, "shared_from");

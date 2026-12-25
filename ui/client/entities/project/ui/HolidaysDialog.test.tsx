@@ -1,7 +1,7 @@
 /**
  * The Holidays dialog: unticking a public holiday sends its date as not
  * given, a company day without a name, on another's date or on a date not
- * given is refused before anything is sent (the last with the mark cleared
+ * given is refused (but for a pair the contract had already) before anything is sent (the last with the mark cleared
  * from its row, and a refusal on another year's page opens that year),
  * another year's entries go out untouched, a date not given that is no
  * longer a holiday of the region is listed and can be removed — but only once
@@ -11,9 +11,11 @@
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Contract, Holiday } from "@/entities/project";
 import { ApiError } from "@/shared/api";
+import type { Contract, Holiday } from "../model";
+import { toApiContract } from "../model";
 import { HolidaysDialog } from "./HolidaysDialog";
 
 const { hooks } = vi.hoisted(() => ({
@@ -25,30 +27,12 @@ const { hooks } = vi.hoisted(() => ({
 	},
 }));
 
-vi.mock("@/entities/project", async () => {
-	const actual = await vi.importActual<typeof import("@/entities/project")>("@/entities/project");
-	return {
-		...actual,
-		useUpdateContract: () => ({ mutate: hooks.mutate, isPending: false }),
-		useHolidayRegions: () => ({
-			data: [{ code: "CH", name: "Switzerland", subdivisions: [{ code: "ZH", name: "Zürich" }] }],
-		}),
-		useProjectHolidays: (_id: string, year: number, options: { includeNotGiven?: boolean }) =>
-			hooks.read === "loaded"
-				? {
-						data: options.includeNotGiven ? hooks.holidays(year) : [],
-						isLoading: false,
-						error: null,
-					}
-				: hooks.read === "loading"
-					? { data: undefined, isLoading: true, error: null }
-					: { data: undefined, isLoading: false, error: hooks.read },
-	};
-});
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-
-// Thu Sep 10, 2026.
-const TODAY = "2026-09-10";
+vi.mock("../api", async () => ({
+	...(await vi.importActual<typeof import("../api")>("../api")),
+	useHolidayRegions: () => ({
+		data: [{ code: "CH", name: "Switzerland", subdivisions: [{ code: "ZH", name: "Zürich" }] }],
+	}),
+}));
 
 function holiday(date: string, name: string, given = true): Holiday {
 	return { date, name, source: "region", given };
@@ -70,15 +54,39 @@ const CONTRACT: Contract = {
 	holidaysNotGiven: [],
 };
 
+/** The dialog as a caller holds it: the year, that year's read, and the write. */
+function Harness({
+	contract,
+	nameReader,
+	onClose,
+}: {
+	contract: Contract;
+	nameReader?: string;
+	onClose: () => void;
+}) {
+	const [year, setYear] = useState(2026);
+	return (
+		<HolidaysDialog
+			contract={contract}
+			year={year}
+			onYear={setYear}
+			calendar={{
+				holidays: hooks.read === "loaded" ? hooks.holidays(year) : undefined,
+				loading: hooks.read === "loading",
+				error: hooks.read instanceof Error ? hooks.read : null,
+			}}
+			saving={false}
+			onSave={(next, onError) => hooks.mutate({ contract: toApiContract(next) }, { onError })}
+			onClose={onClose}
+			nameReader={nameReader}
+		/>
+	);
+}
+
 function renderDialog(contract: Partial<Contract> = {}, nameReader?: string) {
 	const onClose = vi.fn();
 	render(
-		<HolidaysDialog
-			project={{ id: "p1", contract: { ...CONTRACT, ...contract } }}
-			todayIso={TODAY}
-			onClose={onClose}
-			nameReader={nameReader}
-		/>,
+		<Harness contract={{ ...CONTRACT, ...contract }} onClose={onClose} nameReader={nameReader} />,
 	);
 	return onClose;
 }
@@ -171,8 +179,8 @@ describe("HolidaysDialog", () => {
 		);
 	});
 
-	it("shows a public holiday not given that a company day covers, and clears the mark from the row", async () => {
-		// The API accepts this shape and lists the date twice; the dialog never builds it.
+	it("keeps a company day on a date not given that the contract had already", async () => {
+		// One list given to everybody on a project makes this shape; the API lists the date twice.
 		hooks.holidays.mockReturnValue([
 			holiday("2026-12-25", "Christmas Day", false),
 			{ date: "2026-12-25", name: "Firm Christmas", source: "company", given: true },
@@ -185,6 +193,22 @@ describe("HolidaysDialog", () => {
 		expect(
 			within(dialog()).queryByRole("region", { name: "No longer a holiday here" }),
 		).not.toBeInTheDocument();
+		expect(dialog()).toHaveTextContent("Marked as a holiday not given — a day off all the same");
+
+		await userEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
+		expect(sentContract().holidays_not_given).toEqual(["2026-12-25"]);
+		expect(sentContract().company_holidays).toEqual([firm]);
+	});
+
+	it("refuses a company day put on a date not given, and clears the mark from the row", async () => {
+		const firm = { date: "2026-12-25", name: "Firm Christmas" };
+		renderDialog({
+			companyHolidays: [{ ...firm, date: "2026-12-24" }],
+			holidaysNotGiven: ["2026-12-25"],
+		});
+		fireEvent.change(within(dialog()).getByLabelText("Company holiday 1: date"), {
+			target: { value: firm.date },
+		});
 
 		await userEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
 		expect(hooks.mutate).not.toHaveBeenCalled();
@@ -205,17 +229,15 @@ describe("HolidaysDialog", () => {
 
 	it("moves to the year of a refused row on another page", async () => {
 		renderDialog({
-			companyHolidays: [{ date: "2027-12-24", name: "Christmas Eve" }],
-			holidaysNotGiven: ["2027-12-24"],
+			companyHolidays: [{ date: "2027-12-24", name: "" }],
 		});
-		expect(within(dialog()).queryByDisplayValue("Christmas Eve")).not.toBeInTheDocument();
+		expect(within(dialog()).queryByLabelText("Company holiday 1: name")).not.toBeInTheDocument();
 
 		await userEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
 
 		expect(hooks.mutate).not.toHaveBeenCalled();
 		expect(dialog()).toHaveTextContent("2027");
-		expect(within(dialog()).getByDisplayValue("Christmas Eve")).toBeInTheDocument();
-		expect(within(dialog()).getByLabelText("Company holiday 1: date")).toHaveAttribute(
+		expect(within(dialog()).getByLabelText("Company holiday 1: name")).toHaveAttribute(
 			"aria-invalid",
 			"true",
 		);
@@ -359,12 +381,15 @@ describe("HolidaysDialog", () => {
 		expect(within(dialog()).getByLabelText("Company holiday 1: date")).toHaveValue("2027-12-24");
 	});
 
-	it("puts a 422 on a company day's name beside that row", async () => {
+	it.each([
+		["the contract alone", "company_holidays.0.name"],
+		["the contract as one field of a body", "contract.company_holidays.0.name"],
+	])("puts a 422 on a company day's name beside that row, sent as %s", async (_body, path) => {
 		hooks.mutate.mockImplementation((_vars, options: { onError: (err: unknown) => void }) =>
 			options.onError(
 				new ApiError(422, "Validation failed", "VALIDATION_ERROR", [
 					{
-						path: "company_holidays.0.name",
+						path,
 						message: "String should have at most 80 characters",
 						type: "string_too_long",
 					},

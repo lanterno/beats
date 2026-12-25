@@ -4,9 +4,11 @@ export type {
 	AdvancedFieldsValues,
 } from "./AdvancedFields";
 export { BalanceChip } from "./BalanceChip";
+export { CompanyDayRow, type CompanyDayRowProps } from "./CompanyDayRow";
 export { ContractDialog, type ContractDialogProps } from "./ContractDialog";
 export { ContractTermDialog, type ContractTermDialogProps } from "./ContractTermDialog";
 export { ContractTermFields, type ContractTermFieldsProps } from "./ContractTermFields";
+export { HolidaysDialog, type HolidaysDialogProps } from "./HolidaysDialog";
 export { LoadingSpinner } from "./LoadingSpinner";
 export { isInlineFormError, NewProjectDialog } from "./NewProjectDialog";
 export {

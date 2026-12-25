@@ -13,11 +13,14 @@
  * While it manages the contract the organisation is the only one who can write
  * it, so everything about it is written here: the first one, where the member
  * recorded none, and the region, the opening balance, the end and the vacation
- * of one that is there (`ContractDialog`).
+ * of one that is there (`ContractDialog`), and its holidays
+ * (`ManagedHolidaysDialog`).
  *
  * Every write PUTs the whole contract beside `managed`, as the member's
- * panel PUTs the whole contract, the holiday lists among it as they were. A write dated inside an approved month comes back 409
- * PERIOD_APPROVED, which is shown as it is given.
+ * panel PUTs the whole contract, the holiday lists among it as they were. So
+ * nothing is offered over a cached contract until this opening's own read is
+ * in. A write dated inside an approved month comes back 409 PERIOD_APPROVED,
+ * which is shown as it is given.
  */
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -46,10 +49,15 @@ import type { ApiContract } from "@/shared/api";
 import { describeError } from "@/shared/api";
 import { formatDateOnly, todayIso } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
+import { ManagedHolidaysDialog } from "./ManagedHolidaysDialog";
 import { LABEL, LEAD } from "./styles";
 
 type Editor =
-	{ mode: "contract" } | { mode: "adjustment" } | { mode: "add" } | { mode: "edit"; index: number };
+	| { mode: "contract" }
+	| { mode: "holidays" }
+	| { mode: "adjustment" }
+	| { mode: "add" }
+	| { mode: "edit"; index: number };
 
 export function ManagedContractDialog({
 	organisationId,
@@ -147,7 +155,7 @@ export function ManagedContractDialog({
 				<p className={LEAD} role="alert">
 					{describeError(read.error, "The contract could not be read.")}
 				</p>
-			) : !data ? (
+			) : !data || !read.isFetchedAfterMount ? (
 				<p className={LEAD}>Loading…</p>
 			) : (
 				<div className="space-y-3">
@@ -229,6 +237,17 @@ export function ManagedContractDialog({
 							>
 								{contract ? "Region, balance and vacation…" : "Set up the contract…"}
 							</Button>
+							{contract && (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => setEditor({ mode: "holidays" })}
+									disabled={save.isPending}
+								>
+									Holidays…
+								</Button>
+							)}
 							{/* From the contract's first day on: before it there is no balance. */}
 							{terms.length > 0 && terms[0].effectiveFrom <= today && (
 								<Button
@@ -294,6 +313,25 @@ export function ManagedContractDialog({
 							},
 						)
 					}
+				/>
+			)}
+			{editor?.mode === "holidays" && contract && (
+				<ManagedHolidaysDialog
+					contract={contract}
+					saving={save.isPending}
+					onSave={(next, onError) =>
+						save.mutate(
+							{ projectId, userId, contract: toApiContract(next), managed: true },
+							{
+								onSuccess: () => {
+									toast.success("Holidays saved");
+									setEditor(null);
+								},
+								onError,
+							},
+						)
+					}
+					onClose={() => setEditor(null)}
 				/>
 			)}
 			{editor?.mode === "adjustment" && terms.length > 0 && (

@@ -28,3 +28,4 @@ export {
 	TooltipProvider,
 	TooltipTrigger,
 } from "./tooltip";
+export { YearStepper, type YearStepperProps } from "./year-stepper";

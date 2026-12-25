@@ -5,10 +5,11 @@
  * organisation's from now; a member who connected a project of their own
  * shows the date they chose (`describeShareFrom`). Taking a member off
  * stops their tracking to it and keeps the hours already shared, which is
- * why it asks first.
+ * why it asks first. A day job's company holidays are written for everybody
+ * on it at once (`CompanyHolidaysDialog`).
  */
 
-import { GitMerge, Layers, Pencil, Plus, X } from "lucide-react";
+import { CalendarOff, GitMerge, Layers, Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -20,8 +21,10 @@ import {
 	useUnassignMember,
 } from "@/entities/organisation";
 import { describeError } from "@/shared/api";
+import { cn } from "@/shared/lib";
 import { Button, useConfirm } from "@/shared/ui";
 import { AssignMembersDialog } from "./AssignMembersDialog";
+import { CompanyHolidaysDialog } from "./CompanyHolidaysDialog";
 import { EnterTimeDialog } from "./EnterTimeDialog";
 import { KIND_LABELS } from "./kinds";
 import { ManagedContractDialog } from "./ManagedContractDialog";
@@ -49,12 +52,14 @@ export function ProjectsSection({ organisationId }: { organisationId: string }) 
 	const [editor, setEditor] = useState<Editor | null>(null);
 	const [merging, setMerging] = useState<string | null>(null);
 	const [act, setAct] = useState<MemberAct | null>(null);
+	const [holidays, setHolidays] = useState<string | null>(null);
 	const [assigning, setAssigning] = useState<string | null>(null);
 	// `/members` answers active members; this tab is an admin's, who decides.
 	const active = members.data ?? [];
 	// The open dialog reads the project off the query, so an assignment that
 	// lands while it is open narrows its list rather than going stale.
 	const assigningProject = (projects.data ?? []).find((p) => p.id === assigning);
+	const holidaysProject = (projects.data ?? []).find((p) => p.id === holidays);
 	const mergingProject = (projects.data ?? []).find((p) => p.id === merging);
 
 	const takeOff = async (project: OrgProject, userId: string, name: string) => {
@@ -102,7 +107,7 @@ export function ProjectsSection({ organisationId }: { organisationId: string }) 
 						const free = active.filter((m) => !assigned.has(m.userId));
 						return (
 							<li key={project.id} className="py-3 space-y-2">
-								<div className="flex items-center gap-2 text-[12.5px]">
+								<div className="flex flex-wrap items-center gap-2 text-[12.5px]">
 									<span
 										className="w-2.5 h-2.5 rounded-full shrink-0"
 										style={{ backgroundColor: project.color ?? "var(--color-muted-foreground)" }}
@@ -121,6 +126,19 @@ export function ProjectsSection({ organisationId }: { organisationId: string }) 
 										<Pencil className="w-3 h-3" aria-hidden="true" />
 										Edit
 									</Button>
+									{project.kind === "day_job" && onIt.length > 0 && (
+										<Button
+											type="button"
+											variant="secondary"
+											size="sm"
+											className="h-7 px-2.5 text-xs"
+											onClick={() => setHolidays(project.id)}
+											aria-label={`Company holidays on ${project.name}`}
+										>
+											<CalendarOff className="w-3 h-3" aria-hidden="true" />
+											Company holidays…
+										</Button>
+									)}
 									{(projects.data?.length ?? 0) > 1 && (
 										<Button
 											type="button"
@@ -137,7 +155,7 @@ export function ProjectsSection({ organisationId }: { organisationId: string }) 
 								</div>
 								<div className="flex flex-wrap items-center gap-1.5">
 									{onIt.map((a) => (
-										<span key={a.userId} className={CHIP}>
+										<span key={a.userId} className={cn(CHIP, "flex-wrap *:whitespace-nowrap")}>
 											{a.name ?? "Member"}
 											<span className="font-medium text-muted-foreground">
 												{describeShareFrom(a.sharedFrom)}
@@ -223,6 +241,15 @@ export function ProjectsSection({ organisationId }: { organisationId: string }) 
 					organisationId={organisationId}
 					project={assigningProject}
 					onClose={() => setAssigning(null)}
+				/>
+			)}
+			{holidaysProject && (
+				<CompanyHolidaysDialog
+					key={holidaysProject.id}
+					organisationId={organisationId}
+					projectId={holidaysProject.id}
+					projectName={holidaysProject.name}
+					onClose={() => setHolidays(null)}
 				/>
 			)}
 			{merging && mergingProject && (

@@ -104,6 +104,22 @@ describe("ProjectsSection", () => {
 		expect(screen.getByText("Every member is on this project.")).toBeInTheDocument();
 	});
 
+	it("offers company holidays on a day job somebody is on, and nowhere else", () => {
+		state.members = [member("u1", "Nour")];
+		const left = { ...assignment("u1", "Nour"), endedAt: "2026-03-01T09:00:00Z" };
+		state.projects = [
+			project([assignment("u1", "Nour")]),
+			{ ...project([assignment("u1", "Nour")]), id: "p2", name: "Gig", kind: "freelance" },
+			{ ...project([left]), id: "p3", name: "Empty" },
+		];
+		renderSection();
+
+		const offered = screen.getAllByRole("button", { name: /^Company holidays on/ });
+		expect(offered.map((b) => b.getAttribute("aria-label"))).toEqual([
+			"Company holidays on Platform",
+		]);
+	});
+
 	it("points the only member at inviting people", () => {
 		state.members = [member("u1", "Nour")];
 		state.projects = [project([assignment("u1", "Nour")])];

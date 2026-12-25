@@ -36,9 +36,9 @@ import {
 	weekLabel,
 } from "@/entities/project";
 import { describeError } from "@/shared/api";
-import { addIsoDays, cn, mondayOfIso, parseIsoDate } from "@/shared/lib";
+import { addIsoDays, cn, isWeekdayIso, mondayOfIso, parseIsoDate } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
-import { isWeekdayIso, longDate } from "./dates";
+import { longDate } from "./dates";
 import { LABEL, TINT } from "./styles";
 
 export interface AbsenceDialogProps {

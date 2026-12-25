@@ -315,6 +315,8 @@ import {
 	ApiAbsenceRequestListSchema,
 	ApiAbsenceRequestSchema,
 	ApiAuditEventListSchema,
+	ApiCompanyHolidaysChangedSchema,
+	ApiCompanyHolidaysSchema,
 	ApiFrozenMonthSchema,
 	ApiManagedContractSchema,
 	ApiMyAuditEventListSchema,
@@ -326,6 +328,8 @@ import {
 import type {
 	AbsenceRequest,
 	AuditEvent,
+	CompanyDay,
+	CompanyHolidays,
 	FrozenMonth,
 	ManagedContract,
 	MyAuditEvent,
@@ -337,6 +341,7 @@ import {
 	toAbsenceRequest,
 	toApiTeamInput,
 	toAuditEvent,
+	toCompanyHolidays,
 	toFrozenMonth,
 	toManagedContract,
 	toMyAuditEvent,
@@ -394,6 +399,31 @@ export async function setManagedContract(
 		{ contract, managed },
 	);
 	return toManagedContract(parseApiResponse(ApiManagedContractSchema, data));
+}
+
+/** The days everybody on a day job has in `year`; 404 from an API without the route. */
+export async function fetchCompanyHolidays(
+	organisationId: string,
+	projectId: string,
+	year: number,
+): Promise<CompanyHolidays> {
+	const data = await get<unknown>(
+		`${BASE}/${organisationId}/projects/${projectId}/company-holidays?year=${year}`,
+	);
+	return toCompanyHolidays(parseApiResponse(ApiCompanyHolidaysSchema, data));
+}
+
+/** Adds or renames `days` and takes away `remove` for everybody; how many contracts changed. */
+export async function setCompanyHolidays(
+	organisationId: string,
+	projectId: string,
+	input: { year: number; days: CompanyDay[]; remove: string[] },
+): Promise<number> {
+	const data = await put<unknown>(
+		`${BASE}/${organisationId}/projects/${projectId}/company-holidays`,
+		input,
+	);
+	return parseApiResponse(ApiCompanyHolidaysChangedSchema, data).changed;
 }
 
 export async function enterTime(

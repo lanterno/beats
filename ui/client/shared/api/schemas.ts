@@ -1026,6 +1026,16 @@ export const ApiManagedContractSchema = z.object({
 	managed: z.boolean(),
 	contract: ContractSchema.nullable().optional(),
 });
+/** The company holidays everybody on a project has in a year, whose contract is managed. */
+export const ApiCompanyHolidaysSchema = z.object({
+	year: z.number(),
+	days: z.array(CompanyHolidaySchema),
+	people: z.number(),
+	left_out: z.array(z.object({ name: z.string().nullable(), has_contract: z.boolean() })),
+});
+export type ApiCompanyHolidays = z.infer<typeof ApiCompanyHolidaysSchema>;
+export const ApiCompanyHolidaysChangedSchema = z.object({ changed: z.number() });
+
 export type ApiManagedContract = z.infer<typeof ApiManagedContractSchema>;
 
 export const RequestStatusSchema = z.enum(["pending", "approved", "declined"]);

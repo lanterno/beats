@@ -339,6 +339,21 @@ export interface ManagedContract {
 	contract: ApiContract | null;
 }
 
+/** A day off the employer gives beside the public holidays. */
+export interface CompanyDay {
+	date: string; // YYYY-MM-DD
+	name: string;
+}
+
+/** What everybody on a project has in one year, whose contract the organisation manages. */
+export interface CompanyHolidays {
+	days: CompanyDay[];
+	/** How many people that is, and whom a write reaches. */
+	people: number;
+	/** The others on the project: with a contract of their own, or without one. */
+	leftOut: { name?: string; hasContract: boolean }[];
+}
+
 /** One line of the audit log. */
 export interface AuditEvent {
 	at: string;

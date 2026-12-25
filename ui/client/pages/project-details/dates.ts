@@ -6,7 +6,14 @@
  * browser's zone.
  */
 
-import { addIsoDays, formatDateShort, getDayName, parseIsoDate, parseUtcIso } from "@/shared/lib";
+import {
+	addIsoDays,
+	formatDateShort,
+	getDayName,
+	isWeekdayIso,
+	parseIsoDate,
+	parseUtcIso,
+} from "@/shared/lib";
 
 function day(iso: string): Date {
 	return parseIsoDate(iso) ?? new Date(0);
@@ -28,12 +35,6 @@ export function longDate(iso: string): string {
 export function plainDate(iso: string): string {
 	const d = day(iso);
 	return `${formatDateShort(d)}, ${d.getFullYear()}`;
-}
-
-/** Monday to Friday. */
-export function isWeekdayIso(iso: string): boolean {
-	const dow = day(iso).getDay();
-	return dow >= 1 && dow <= 5;
 }
 
 /** The first Monday-to-Friday day after `iso`. */

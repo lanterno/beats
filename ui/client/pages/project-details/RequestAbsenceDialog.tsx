@@ -13,9 +13,8 @@ import { ABSENCE_TYPE_LABELS, type AbsenceType } from "@/entities/absence";
 import { useAbsenceRequests, useRequestAbsence } from "@/entities/organisation";
 import { useProjectHolidays } from "@/entities/project";
 import { describeError } from "@/shared/api";
-import { addIsoDays, cn, parseIsoDate } from "@/shared/lib";
+import { addIsoDays, cn, isWeekdayIso, parseIsoDate } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
-import { isWeekdayIso } from "./dates";
 import { LABEL } from "./styles";
 
 export interface RequestAbsenceDialogProps {

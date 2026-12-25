@@ -5,8 +5,10 @@
  * company days with a name, and any date the contract still marks as not
  * given that is no longer a holiday of its region.
  *
- * Saving PUTs the whole contract with both lists; entries in other years go
- * out untouched. A weekend holiday costs nothing either way, so it has no
+ * Saving hands over the whole contract with both lists; entries in other years go
+ * out untouched. Whose contract it is decides who reads the calendar and writes
+ * it: the member from the project page, or the organisation that manages it.
+ * A weekend holiday costs nothing either way, so it has no
  * tick — unless the contract already stores it as not given (through the
  * API, say), when the tick stays so the date can be taken back. A date left
  * over from a region change — or kept with no region at all — is listed so
@@ -20,28 +22,33 @@
  * what it left out. It shows only while that year has a day to copy.
  */
 
-import { ChevronLeft, ChevronRight, CopyPlus, Plus, Trash2 } from "lucide-react";
+import { CopyPlus, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
-import type { Contract, Project } from "@/entities/project";
-import {
-	copyCompanyDays,
-	describeCompanyDaysCopy,
-	hasCompanyDaysIn,
-	toApiContract,
-	useHolidayRegions,
-	useProjectHolidays,
-	useUpdateContract,
-} from "@/entities/project";
 import { apiFieldErrors, describeError } from "@/shared/api";
-import { cn, parseIsoDate } from "@/shared/lib";
-import { Button, Dialog } from "@/shared/ui";
-import { isWeekdayIso, shortDate } from "./dates";
-import { LABEL, NAV_BUTTON } from "./styles";
+import { cn, formatShortDate, isWeekdayIso, parseIsoDate } from "@/shared/lib";
+import { Button, Dialog, YearStepper } from "@/shared/ui";
+import { useHolidayRegions } from "../api";
+import type { Contract, Holiday } from "../model";
+import { copyCompanyDays, describeCompanyDaysCopy, hasCompanyDaysIn } from "../model";
+import { CompanyDayRow } from "./CompanyDayRow";
+
+/** One year of the contract's holidays, as far as it is read. */
+export interface HolidaysCalendar {
+	/** By date, the region's the employer does not give among them; none until it is in. */
+	holidays: readonly Holiday[] | undefined;
+	loading: boolean;
+	error: unknown;
+}
 
 export interface HolidaysDialogProps {
-	project: Pick<Project, "id"> & { contract: Contract };
-	todayIso: string;
+	contract: Contract;
+	/** The year shown, the caller's to hold, since it is what the calendar is read for. */
+	year: number;
+	onYear: (year: number) => void;
+	calendar: HolidaysCalendar;
+	saving: boolean;
+	/** Writes the whole contract, closing on success; `onError` brings a refusal back to the rows. */
+	onSave: (contract: Contract, onError: (err: unknown) => void) => void;
 	onClose: () => void;
 	/**
 	 * The organisation whose deciders read the days' names, on one of its
@@ -62,8 +69,7 @@ interface CompanyRow {
 /** `notGiven`: refused for a date on the days not given, which the row offers to clear. */
 type RowErrors = Partial<Record<"date" | "name", string>> & { notGiven?: true };
 
-const FIELD =
-	"w-full min-w-0 bg-secondary border-0 rounded-xl text-foreground px-3 py-2 text-[13px] font-medium focus:outline-hidden focus:ring-[3px] focus:ring-accent";
+const LABEL = "font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground";
 const ROW = "border-t border-border py-2 text-[12.5px]";
 const REMOVE =
 	"grid place-items-center w-7 h-7 shrink-0 rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-destructive transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
@@ -72,8 +78,15 @@ function yearOf(iso: string, fallback: number): number {
 	return parseIsoDate(iso) ? Number(iso.slice(0, 4)) : fallback;
 }
 
-/** Each row's blocking problems: a missing name or date, a date twice, a date marked not given. */
-function validate(rows: CompanyRow[], notGiven: Set<string>): Map<number, RowErrors> {
+/**
+ * Each row's blocking problems: a missing name or date, a date twice, a date
+ * marked not given, but for those in `paired`.
+ */
+function validate(
+	rows: CompanyRow[],
+	notGiven: ReadonlySet<string>,
+	paired: ReadonlySet<string>,
+): Map<number, RowErrors> {
 	const errors = new Map<number, RowErrors>();
 	const seen = new Map<string, number>();
 	for (const row of rows) {
@@ -83,7 +96,7 @@ function validate(rows: CompanyRow[], notGiven: Set<string>): Map<number, RowErr
 			own.date = "Enter a date";
 		} else if (seen.has(row.date)) {
 			own.date = "Another company holiday is on this day";
-		} else if (notGiven.has(row.date)) {
+		} else if (notGiven.has(row.date) && !paired.has(row.date)) {
 			// The mark may sit on no row this page draws (a date the region has
 			// no holiday on, or a year that failed to load), so the row clears it.
 			own.date = "This day is marked as a holiday not given";
@@ -95,14 +108,26 @@ function validate(rows: CompanyRow[], notGiven: Set<string>): Map<number, RowErr
 	return errors;
 }
 
-export function HolidaysDialog({ project, todayIso, onClose, nameReader }: HolidaysDialogProps) {
+export function HolidaysDialog({
+	contract,
+	year,
+	onYear,
+	calendar: { holidays: calendar, loading, error: calendarError },
+	saving,
+	onSave,
+	onClose,
+	nameReader,
+}: HolidaysDialogProps) {
 	const id = useId();
-	const contract = project.contract;
-	const [year, setYear] = useState(Number(todayIso.slice(0, 4)));
 	const [notGiven, setNotGiven] = useState(() => new Set(contract.holidaysNotGiven));
 	// What the contract stored on opening: a weekend row keeps its tick while
 	// it is being taken back, rather than vanishing on the first click.
 	const [storedNotGiven] = useState(() => new Set(contract.holidaysNotGiven));
+	// Dates the contract had both ways on opening, as a list given to everybody on
+	// a project can make it: the company day wins, and the mark is kept under it.
+	const [paired] = useState(
+		() => new Set(contract.companyHolidays.map((h) => h.date).filter((d) => storedNotGiven.has(d))),
+	);
 	const [rows, setRows] = useState<CompanyRow[]>(() =>
 		contract.companyHolidays.map((h, i) => ({
 			key: i,
@@ -117,17 +142,7 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 	// What the last copy did, said on the page it was made on until a row is
 	// edited or removed, when it could name days no longer there.
 	const [copied, setCopied] = useState<{ year: number; words: string } | null>(null);
-	const [saving, setSaving] = useState(false);
-
-	const updateContract = useUpdateContract();
 	const { data: regions } = useHolidayRegions();
-	const {
-		data: calendar,
-		isLoading,
-		error: calendarError,
-	} = useProjectHolidays(project.id, year, {
-		includeNotGiven: true,
-	});
 
 	const country = regions?.find((r) => r.code === contract.holidayCountry);
 	const regionName = contract.holidaySubdivision
@@ -192,13 +207,13 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 	};
 
 	const save = () => {
-		const found = validate(rows, notGiven);
+		const found = validate(rows, notGiven, paired);
 		setErrors(found);
 		setGeneral([]);
 		if (found.size > 0) {
 			// A problem on another year's page would otherwise go unseen.
 			const first = rows.find((r) => found.has(r.key));
-			if (first && first.year !== year) setYear(first.year);
+			if (first && first.year !== year) onYear(first.year);
 			return;
 		}
 		const sent = [...rows];
@@ -207,37 +222,26 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 			companyHolidays: sent.map((r) => ({ date: r.date, name: r.name.trim() })),
 			holidaysNotGiven: [...notGiven].sort(),
 		};
-		setSaving(true);
-		updateContract.mutate(
-			{ projectId: project.id, contract: toApiContract(next) },
-			{
-				onSuccess: () => {
-					toast.success("Holidays saved");
-					onClose();
-				},
-				onError: (err) => {
-					// PUT /contract's body is the contract, so a row's path is
-					// `company_holidays.N.name`, N its place in what was sent.
-					const pinned = new Map<number, RowErrors>();
-					const messages: string[] = [];
-					for (const [path, message] of Object.entries(apiFieldErrors(err))) {
-						const [list, index, leaf] = path.split(".");
-						const row = list === "company_holidays" ? sent[Number(index)] : undefined;
-						if (row && (leaf === "name" || leaf === "date")) {
-							pinned.set(row.key, { ...pinned.get(row.key), [leaf]: message });
-						} else {
-							messages.push(message);
-						}
-					}
-					if (pinned.size === 0 && messages.length === 0) {
-						messages.push(describeError(err, "Failed to save the holidays"));
-					}
-					setErrors(pinned);
-					setGeneral(messages);
-				},
-				onSettled: () => setSaving(false),
-			},
-		);
+		onSave(next, (err) => {
+			// A row's path is `company_holidays.N.name`, N its place in what was
+			// sent, under `contract` where the contract is one field of the body.
+			const pinned = new Map<number, RowErrors>();
+			const messages: string[] = [];
+			for (const [path, message] of Object.entries(apiFieldErrors(err))) {
+				const [list, index, leaf] = path.replace(/^contract\./, "").split(".");
+				const row = list === "company_holidays" ? sent[Number(index)] : undefined;
+				if (row && (leaf === "name" || leaf === "date")) {
+					pinned.set(row.key, { ...pinned.get(row.key), [leaf]: message });
+				} else {
+					messages.push(message);
+				}
+			}
+			if (pinned.size === 0 && messages.length === 0) {
+				messages.push(describeError(err, "Failed to save the holidays"));
+			}
+			setErrors(pinned);
+			setGeneral(messages);
+		});
 	};
 
 	// Closed under a save, the write went on regardless.
@@ -250,7 +254,7 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 			open
 			onClose={close}
 			title="Holidays"
-			description="Where your employer's days off differ from the region's. Whole days only."
+			description="Where the employer's days off differ from the region's. Whole days only."
 			contentClassName="sm:w-full sm:max-w-[460px]"
 		>
 			<form
@@ -260,27 +264,7 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 				}}
 				noValidate
 			>
-				<div className="flex items-center justify-center gap-3">
-					<button
-						type="button"
-						onClick={() => setYear((y) => y - 1)}
-						aria-label="Previous year"
-						className={NAV_BUTTON}
-					>
-						<ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-					</button>
-					<span className="font-heading text-[15px] font-extrabold" aria-live="polite">
-						{year}
-					</span>
-					<button
-						type="button"
-						onClick={() => setYear((y) => y + 1)}
-						aria-label="Next year"
-						className={NAV_BUTTON}
-					>
-						<ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-					</button>
-				</div>
+				<YearStepper year={year} onChange={onYear} />
 
 				<section aria-labelledby={`${id}-public`} className="mt-4">
 					<h3 id={`${id}-public`} className={LABEL}>
@@ -290,7 +274,7 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 						<p className="mt-2 text-[12.5px] text-muted-foreground font-medium">
 							No region set — only company holidays apply.
 						</p>
-					) : isLoading ? (
+					) : loading ? (
 						<p className="mt-2 text-[12.5px] text-muted-foreground">Loading…</p>
 					) : calendarError ? (
 						<p className="mt-2 text-[12.5px] text-destructive-ink font-medium" role="alert">
@@ -306,7 +290,7 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 									className={cn(ROW, "grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center")}
 								>
 									<span className="min-w-0">
-										<b className="font-extrabold">{shortDate(h.date)}</b>
+										<b className="font-extrabold">{formatShortDate(h.date)}</b>
 										<small className="block text-muted-foreground text-[11.5px] font-medium">
 											{h.name}
 										</small>
@@ -317,7 +301,7 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 												type="checkbox"
 												checked={!notGiven.has(h.date)}
 												onChange={(e) => toggleGiven(h.date, e.target.checked)}
-												aria-label={`${h.name}, ${shortDate(h.date)}: day off at work`}
+												aria-label={`${h.name}, ${formatShortDate(h.date)}: day off at work`}
 												className="accent-[hsl(var(--accent))]"
 											/>
 											Day off at work
@@ -355,52 +339,20 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 									? "Already a public holiday — changes nothing"
 									: parseIsoDate(row.date) && !isWeekdayIso(row.date)
 										? "On a weekend — changes nothing"
-										: null;
-							const errorId = `${id}-row-${row.key}-error`;
+										: paired.has(row.date) && notGiven.has(row.date)
+											? "Marked as a holiday not given — a day off all the same"
+											: null;
 							return (
-								<li key={row.key} className={ROW}>
-									<div className="flex items-start gap-2">
-										<input
-											type="date"
-											value={row.date}
-											onChange={(e) => setRow(row.key, { date: e.target.value })}
-											aria-label={`Company holiday ${i + 1}: date`}
-											aria-invalid={own.date ? true : undefined}
-											aria-describedby={own.date || own.name || note ? errorId : undefined}
-											className={cn(FIELD, "font-mono font-bold w-[9.5rem] flex-none")}
-										/>
-										<input
-											type="text"
-											value={row.name}
-											maxLength={80}
-											onChange={(e) => setRow(row.key, { name: e.target.value })}
-											placeholder="e.g. Christmas Eve"
-											aria-label={`Company holiday ${i + 1}: name`}
-											aria-invalid={own.name ? true : undefined}
-											aria-describedby={own.date || own.name || note ? errorId : undefined}
-											className={FIELD}
-										/>
-										<button
-											type="button"
-											onClick={() => removeRow(row.key)}
-											disabled={saving}
-											aria-label={`Remove company holiday ${i + 1}`}
-											className={REMOVE}
-										>
-											<Trash2 className="w-[13px] h-[13px]" aria-hidden="true" />
-										</button>
-									</div>
-									{(own.date || own.name || note) && (
-										<p
-											id={errorId}
-											className={cn(
-												"mt-1 text-xs",
-												own.date || own.name ? "text-destructive-ink" : "text-muted-foreground",
-											)}
-										>
-											{[own.date, own.name, note].filter(Boolean).join(" · ")}
-										</p>
-									)}
+								<CompanyDayRow
+									key={row.key}
+									position={i + 1}
+									day={row}
+									errors={own}
+									note={note}
+									disabled={saving}
+									onChange={(patch) => setRow(row.key, patch)}
+									onRemove={() => removeRow(row.key)}
+								>
 									{own.notGiven && (
 										<button
 											type="button"
@@ -409,13 +361,13 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 												clearErrors(row.key);
 											}}
 											disabled={saving}
-											aria-label={`Clear the mark on ${shortDate(row.date)}`}
+											aria-label={`Clear the mark on ${formatShortDate(row.date)}`}
 											className="mt-1 text-xs font-bold text-accent-ink underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
 										>
 											Clear the mark
 										</button>
 									)}
-								</li>
+								</CompanyDayRow>
 							);
 						})}
 					</ul>
@@ -448,14 +400,14 @@ export function HolidaysDialog({ project, todayIso, onClose, nameReader }: Holid
 									className={cn(ROW, "grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-center")}
 								>
 									<span className="font-medium">
-										<b className="font-extrabold">{shortDate(date)}</b> ·{" "}
+										<b className="font-extrabold">{formatShortDate(date)}</b> ·{" "}
 										{contract.holidayCountry ? `not a holiday in ${regionName}` : "no region set"}
 									</span>
 									<button
 										type="button"
 										onClick={() => toggleGiven(date, true)}
 										disabled={saving}
-										aria-label={`Remove ${shortDate(date)} from the days not given`}
+										aria-label={`Remove ${formatShortDate(date)} from the days not given`}
 										className={REMOVE}
 									>
 										<Trash2 className="w-[13px] h-[13px]" aria-hidden="true" />

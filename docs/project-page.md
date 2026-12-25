@@ -334,8 +334,10 @@ yet — start the timer in the sidebar."
   library upgrade — is listed under "No longer a holiday here" so it can be
   seen and removed, but only once that year's calendar is in: until then,
   or when it fails to load, every date not given would look left over. A
-  company day on a date marked not given is refused, and its row offers
-  "Clear the mark". A company day on a public holiday or a weekend says on
+  company day put on a date marked not given is refused, and its row offers
+  "Clear the mark"; a pair the contract had already, as one list for
+  everybody on a project can make it, is kept, and its row says that the day
+  is off all the same. A company day on a public holiday or a weekend says on
   its row that it changes nothing. "Copy last year's company days", shown
   while the year before has one, adds that year's days as unsaved rows
   (`copyCompanyDays` in `entities/project/model`) and says under it what it
@@ -351,7 +353,10 @@ yet — start the timer in the sidebar."
   holiday on is left for "No longer a holiday here". The constants'
   "2 company days · 1 not given" are counted off
   `/holidays?include=not_given`, not the raw lists, so a leftover date is
-  never counted, nor a date not given that a company day covers.
+  never counted, nor a date not given that a company day covers. An
+  organisation that manages the contract opens the same dialog, over the
+  region's calendar from `/api/meta/holidays` (docs/organisations.md,
+  decision 21).
 - **The booking dialog records with `POST …/absences`**, the API's upsert,
   one weekday at a time, as one mutation with one invalidation at the end.
   The first failure stops the run and keeps the dialog open ("2 of 5 days

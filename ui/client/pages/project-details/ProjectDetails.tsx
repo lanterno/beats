@@ -41,9 +41,9 @@ import { AssistantNotesPanel } from "./AssistantNotesPanel";
 import { BillingPanel } from "./BillingPanel";
 import { ContractRegister } from "./ContractRegister";
 import { nextWeekdayAfter } from "./dates";
-import { HolidaysDialog } from "./HolidaysDialog";
 import { OrganisationPanel } from "./OrganisationPanel";
 import { ProjectHeader } from "./ProjectHeader";
+import { ProjectHolidaysDialog } from "./ProjectHolidaysDialog";
 import { ProjectSettingsDrawer } from "./ProjectSettingsDrawer";
 import { QuietFacts } from "./QuietFacts";
 import { Standing } from "./Standing";
@@ -313,10 +313,9 @@ export default function ProjectDetails() {
 			/>
 
 			{holidaysOpen && project.kind === "day_job" && project.contract && (
-				<HolidaysDialog
-					project={{ id: project.id, contract: project.contract }}
+				<ProjectHolidaysDialog
+					project={{ ...project, contract: project.contract }}
 					todayIso={today}
-					nameReader={project.organisation?.name}
 					onClose={() => setHolidaysOpen(false)}
 				/>
 			)}

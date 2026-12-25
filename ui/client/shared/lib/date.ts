@@ -216,6 +216,12 @@ export function formatShortDate(yyyyMmDd: string): string {
 	return `${getDayName(d)} ${formatDateShort(d)}`;
 }
 
+/** Whether a bare 'YYYY-MM-DD' is a Monday to Friday. */
+export function isWeekdayIso(yyyyMmDd: string): boolean {
+	const dow = (parseIsoDate(yyyyMmDd) ?? new Date(0)).getDay();
+	return dow >= 1 && dow <= 5;
+}
+
 /**
  * Get the Monday of the week that is `weeksAgo` weeks before the current week.
  */

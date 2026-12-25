@@ -37,10 +37,10 @@ import {
 	useVacationYear,
 } from "@/entities/project";
 import { describeError } from "@/shared/api";
-import { addIsoDays, cn } from "@/shared/lib";
+import { addIsoDays, cn, isWeekdayIso } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import type { AbsenceBooking } from "./AbsenceDialog";
-import { isWeekdayIso, longDate, shortDate } from "./dates";
+import { longDate, shortDate } from "./dates";
 import { RequestAbsenceDialog } from "./RequestAbsenceDialog";
 import { LABEL, LINKISH, SUB, TINT, TINT_PILL } from "./styles";
 

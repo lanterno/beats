@@ -65,6 +65,11 @@ describe("AboutYouLog", () => {
 				entry("member.joined", { byYou: true, details: { role: "member" } }),
 				// A member whose name is gone reads as the organisation.
 				entry("project.assigned", { projectName: "Platform" }),
+				entry("contract.holidays", {
+					actorName: "Ada Lovelace",
+					projectName: "Platform",
+					details: { year: 2026, added: 2, renamed: 0, removed: 1, superseded_timesheets: 1 },
+				}),
 			],
 		];
 		render(<AboutYouLog organisationId="o1" organisationName="Acme" />);
@@ -77,6 +82,12 @@ describe("AboutYouLog", () => {
 		expect(items[2]).toContain("You joined");
 		expect(items[2]).toContain("as Member");
 		expect(items[3]).toContain("Acme put you on a project · Platform");
+		expect(items[4]).toContain(
+			"Ada Lovelace changed the company holidays on your contract · Platform",
+		);
+		expect(items[4]).toContain(
+			"2 days added, 1 day removed in 2026 · 1 approved month changed by it",
+		);
 		expect(screen.queryByText(/timesheet\.reopened/)).toBeNull();
 	});
 
