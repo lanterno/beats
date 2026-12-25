@@ -253,6 +253,11 @@ export interface Ledger {
 	since: string | null;
 	totals: LedgerTotals | null;
 	endedBalance: number | null;
+	/**
+	 * The Monday of the week the project begins in: the weeks before it are no
+	 * missed goals (`countedWeeks`). Absent on an older API.
+	 */
+	firstWeek?: string;
 	weeks: LedgerWeek[];
 }
 

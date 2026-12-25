@@ -44,6 +44,7 @@ export { permanentOverrideOn, type StandingGoal, standingGoalOn } from "./goalOv
 // The ledger's rows: rule rows, adjustment rows, the quiet collapse, CSV
 export {
 	type AdjustmentRow,
+	countedWeeks,
 	describeLedgerNote,
 	type LedgerRow,
 	type LedgerWeekRow,

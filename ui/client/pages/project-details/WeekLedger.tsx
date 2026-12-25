@@ -30,6 +30,7 @@ import {
 	AdjustmentDialog,
 	balanceTone,
 	contractGovernsWeek,
+	countedWeeks,
 	describeLedgerNote,
 	formatSignedHours,
 	ledgerCsv,
@@ -241,21 +242,15 @@ export function WeekLedger({
 	const since = ledger?.since ?? null;
 	const thisMonday = mondayOfIso(todayIso);
 
-	// Back to the opening balance and no further: weeks before the contract
-	// carry no figure the ledger is for.
-	const shown: Ledger | undefined = ledger
-		? {
-				...ledger,
-				weeks: since ? ledger.weeks.filter((w) => addIsoDays(w.weekOf, 6) >= since) : ledger.weeks,
-			}
-		: undefined;
+	const shown = ledger ? { ...ledger, weeks: countedWeeks(ledger) } : undefined;
 	const rows = shown ? ledgerRows(shown, project, todayIso) : [];
 	const weekRows = rows.filter((r): r is LedgerWeekRow => r.type === "week");
 	const maxDay = Math.max(0.1, ...weekRows.flatMap((r) => r.week.days));
 
 	const oldest =
 		shown && shown.weeks.length > 0 ? shown.weeks[shown.weeks.length - 1].weekOf : null;
-	const moreBack = since && oldest ? Math.max(0, weeksBetween(mondayOfIso(since), oldest)) : null;
+	const begins = since ? mondayOfIso(since) : ledger?.firstWeek;
+	const moreBack = begins && oldest ? Math.max(0, weeksBetween(begins, oldest)) : null;
 	const canShowMore = weeks < MAX_WEEKS && (moreBack === null || moreBack > 0);
 
 	const saveOverrides = (overrides: GoalOverride[], done: string) => {
@@ -619,7 +614,7 @@ export function WeekLedger({
 					<button type="button" onClick={onShowMore} className={LINKISH}>
 						Show {STEP} more weeks
 					</button>
-					{moreBack !== null && (
+					{since && moreBack !== null && (
 						<span className="text-muted-foreground">
 							· {moreBack} more back to the opening balance
 						</span>

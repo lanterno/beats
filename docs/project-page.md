@@ -152,7 +152,9 @@ Rail        CONTRACT   Part time · 80% of 42 h / 33.6 h/week · since Mon Aug 3
 **Side project / freelance.** No balance: the left of the standing shows
 the 4-week average ("6.8 h / week · Goal met 2 of the last 4 weeks") and
 the line *"No contract on a side project — no balance, nothing owed. The
-goal is yours."* The week runs against the personal goal (Goal · Worked ·
+goal is yours."* The average and the ledger go back to the week the project
+began in, the ledger's `first_week`, and no further: the weeks before it are
+no missed goals. The week runs against the personal goal (Goal · Worked ·
 Remaining; a cap reads "Under cap"). Days show worked only. The ledger has
 Goal instead of Expected and no Balance; the goal cell opens the override
 popover; an overridden goal is italic, "No goal" when an override says so.
@@ -254,7 +256,7 @@ yet — start the timer in the sidebar."
 - **The ledger stops at the opening balance.** Weeks ending before `since`
   are dropped, so the opening rule is the last row. "Show 5 more weeks"
   hides once nothing is left before the opening balance, and at the API's
-  104.
+  104. Without a contract it stops at the week the project began in.
 - **A term's rule row sits under the week its date falls in**, so reading
   down, everything above the rule is under the new terms. The closing rule
   sits above the week the contract ended in, with the final balance from

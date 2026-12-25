@@ -251,6 +251,7 @@ export function toLedger(api: ApiLedger): Ledger {
 		since: api.since,
 		totals: api.totals,
 		endedBalance: api.ended_balance,
+		firstWeek: api.first_week ?? undefined,
 		weeks: api.weeks.map(toLedgerWeek),
 	};
 }

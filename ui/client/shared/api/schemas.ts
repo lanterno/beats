@@ -202,6 +202,8 @@ export const LedgerSchema = z.object({
 	totals: LedgerTotalsSchema.nullable(),
 	// The close on `ended_on`, before a settlement after it.
 	ended_balance: z.number().nullable(),
+	// The Monday of the week the project begins in, YYYY-MM-DD. An older API leaves it out.
+	first_week: z.string().nullable().optional(),
 	weeks: z.array(LedgerWeekSchema),
 });
 

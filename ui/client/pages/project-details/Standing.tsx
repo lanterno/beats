@@ -23,6 +23,7 @@ import type {
 import {
 	balanceIsFinal,
 	balanceTone,
+	countedWeeks,
 	formatSignedHours,
 	isFirstWeek,
 	isTimeBasedOn,
@@ -353,7 +354,9 @@ function Average({
 	todayIso: string;
 }) {
 	const thisMonday = mondayOfIso(todayIso);
-	const closed = (ledger?.weeks ?? []).filter((w) => w.weekOf < thisMonday).slice(0, 4);
+	const closed = (ledger ? countedWeeks(ledger) : [])
+		.filter((w) => w.weekOf < thisMonday)
+		.slice(0, 4);
 	const n = closed.length;
 	const avg = n > 0 ? closed.reduce((sum, w) => sum + w.worked, 0) / n : null;
 	const withGoal = closed.filter((w) => w.effectiveGoal !== null);

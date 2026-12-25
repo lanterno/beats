@@ -316,6 +316,16 @@ describe("WeekLedger on a side project", () => {
 		],
 	};
 
+	it("leaves out the weeks before the project began", () => {
+		renderLedger({ project: loom, ledger: { ...ledger, firstWeek: "2026-08-31" } });
+		expect(screen.getByText("W36")).toBeInTheDocument();
+		expect(screen.queryByText("W35")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Show 5 more weeks" })).toBeNull();
+		cleanup();
+		renderLedger({ project: loom, ledger: { ...ledger, firstWeek: "2026-09-07" } });
+		expect(screen.getByText("No earlier weeks yet.")).toBeInTheDocument();
+	});
+
 	it("heads the column Goal, drops Balance, and opens the override popover from the goal cell", async () => {
 		renderLedger({ project: loom, ledger });
 		const region = screen.getByRole("region", { name: "Earlier weeks" });

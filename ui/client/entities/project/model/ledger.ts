@@ -11,7 +11,7 @@
  * "·· 3 weeks away · Jul 6 – 26 · vacation ··".
  */
 
-import { formatShortDate, longDate, mondayOfIso } from "@/shared/lib";
+import { addIsoDays, formatShortDate, longDate, mondayOfIso } from "@/shared/lib";
 import {
 	balanceIsFinal,
 	formatHours,
@@ -299,6 +299,16 @@ function weekRow(week: LedgerWeek, delta: number | null): LedgerWeekRow {
 		range: weekRange(week.weekOf),
 		delta,
 	};
+}
+
+/**
+ * The weeks a project is judged by: under a contract back to its first day,
+ * since those before it carry no figure the ledger is for, and otherwise back
+ * to the week the project began in.
+ */
+export function countedWeeks({ since, firstWeek, weeks }: Ledger): LedgerWeek[] {
+	if (since) return weeks.filter((w) => addIsoDays(w.weekOf, 6) >= since);
+	return firstWeek ? weeks.filter((w) => w.weekOf >= firstWeek) : weeks;
 }
 
 /**

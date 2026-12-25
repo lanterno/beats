@@ -74,6 +74,7 @@ export {
 	contractFrameDefaults,
 	contractGovernsWeek,
 	copyCompanyDays,
+	countedWeeks,
 	describeCompanyDaysCopy,
 	describeEntitlement,
 	describeLedgerNote,

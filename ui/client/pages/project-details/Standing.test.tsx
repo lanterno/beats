@@ -390,6 +390,17 @@ describe("Standing on a side project", () => {
 		],
 	};
 
+	it("judges no week from before the project began", () => {
+		renderStanding({
+			project: loom,
+			currentWeek: undefined,
+			openWeek: undefined,
+			ledger: { ...ledger, firstWeek: "2026-09-07" },
+		});
+		const region = screen.getByRole("region", { name: "Where you stand" });
+		expect(region).toHaveTextContent("No weeks closed yet");
+	});
+
 	it("shows the four-week average and the week against the goal", () => {
 		const props = renderStanding({
 			project: loom,
