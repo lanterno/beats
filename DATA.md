@@ -94,7 +94,8 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   the account is keyed on, the `name` and `email` the provider asserts
   (refreshed on each sign-in, shown and never matched on) and `linked_at`;
   and `sso_provisioned` on the user when a provider created the account,
-  whose display name then follows the `name` that provider asserts
+  whose display name then follows the `name` that provider asserts, until you
+  set one of your own
 - On a credential, an identity or an address whose removal waits its seven days (`going`):
   when it goes, or stops signing in, and when each one it was confirmed with was added. Cleared if you keep it;
   left there, and counting for nothing, if what it was confirmed with goes first
