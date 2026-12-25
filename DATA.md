@@ -31,7 +31,7 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   account, its suspension (`suspended_at`, `suspended_kind`, who suspended it
   and the operator's reason — shown to nobody); the moment you or the operator
   last signed the account out everywhere (`sessions_valid_after`, and
-  `assistants_valid_after` for its assistants); and the
+  `assistants_valid_after` for its assistants and API keys); and the
   sign-ins a logout ended in about the last hour (`ended_sessions`: a random
   id per sign-in and when the entry lapses, nothing about the browser)
 - **Addresses taken off your account** (`former_addresses`): your account id, the address,
@@ -156,7 +156,8 @@ No passwords are stored — Beats does not have a password login path.
   which paired devices read. A month's billable hours and amounts are derived from it,
   the client and the sessions on request; none is stored. An outside assistant you
   connected can read those figures through `/api/mcp`, with each client's name and the
-  rates, and never a contact. Pete is sent none of it.
+  rates, and never a contact, and so can a script with an API key, through `/api/v1`. Pete is
+  sent none of it.
 - **Billing budgets**: one document per client or billed project you set a limit on —
   `user_id`, `scope` (`client` or `project`), `scope_id`, `unit` (`hours` or `money`),
   `period` (`monthly` or `total`), `limit_hours` or `limit_minor` (the one its unit takes;
@@ -164,8 +165,8 @@ No passwords are stored — Beats does not have a password login path.
   `starts_on` on a total, and `warn_at_percent`. Unique on `(user_id, scope, scope_id)`, so
   a second budget on a scope replaces the first. Only the limit is stored: what is spent,
   what is left, the warning and the projection are derived from it, the billing and the
-  sessions on request, and no alert is stored or sent. An outside assistant can read the
-  limit and those figures; one limited to some projects reads a client's own budget only
+  sessions on request, and no alert is stored or sent. An outside assistant, or a script
+  with an API key, can read the limit and those figures; one limited to some projects reads a client's own budget only
   if it was given every project billed to that client. Deleted with its project's billing
   when you stop billing it and say the budget goes too, or with its client.
 - **Billable marks**: one document per session you marked billable or not, against its
@@ -311,6 +312,12 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   your browser sent one. Which assistants, passkeys, addresses, linked sign-ins and authenticator apps the web
   app has told you of is not in the database: it keeps the assistants' ids, and when each of the others was added,
   in your browser (`localStorage`), for each account apart.
+- **API keys** (`mcp_tokens` too): a key you make in Settings → Integrations for a script of your
+  own is a document of the same shape, told apart by `kind` (`key`; absent or `assistant`
+  otherwise), with the SHA-256 of the key, `scopes` that are always `read`, and `tz`, the
+  timezone your browser was in when you made it, which your days are read in unless the script
+  names another. It ends and is deleted as a token is. Which keys the web app has told you of is
+  kept in your browser too, by their ids.
 - **What an assistant that signed in holds** (`oauth_tokens`): one document for each access
   token (an hour) and each refresh token (until the access you gave ends), the SHA-256 of the
   token as its id and never the token itself, with which of the two it is, the document above it
@@ -426,7 +433,7 @@ Kept only as long as it takes to finish one request, then deleted by a TTL index
 
 ## Retention
 
-Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, a connected assistant and what it holds at the end of the lifetime you chose, what an assistant asked you to approve, three days after it asked, the record of what assistants changed, after 90 days, an address taken off your account, after 30 days, and, once you delete the coach's data, that month's coach usage, when the month is over.
+Beats deletes none of your own records on its own. Beats, notes, the notes assistants left, coach history, and biometrics persist until you delete them or delete your account. The only things that expire are the short-lived records above, which exist to finish a request, a connected assistant and what it holds, and an API key, at the end of the lifetime you chose, what an assistant asked you to approve, three days after it asked, the record of what assistants changed, after 90 days, an address taken off your account, after 30 days, and, once you delete the coach's data, that month's coach usage, when the month is over.
 
 **One bounded exception, for an organisation's working-time record.** An
 organisation keeps the hours on its own projects for a retention period —
@@ -460,8 +467,8 @@ A day job with a contract also has a monthly timesheet,
 holds the hours worked and expected, the balance adjustment's kind and what it moved,
 the public holiday's name (a company holiday reads `company holiday`, not the name typed
 for it), the absence type and half-day flag (never the absence's note), and the balance.
-An outside assistant you connected can read the same sheet through `/api/mcp`, with
-`day off` in place of the absence type.
+An outside assistant you connected can read the same sheet through `/api/mcp`, and a script
+with an API key through `/api/v1`, both with `day off` in place of the absence type.
 
 The same month as a sheet to print comes from `GET /api/projects/{id}/month-sheet?month=`:
 those figures, with each day's first start, last end and breaks. An organisation reads such a
@@ -471,7 +478,7 @@ out from the sessions, absences, adjustments and contract each time.
 
 Plans, webhooks, signals, biometrics and coach history are in neither export; they stay in the
 database until deleted. Nor are an authenticator app and its recovery codes, which would be
-somebody's way past it in a file, connected assistants, what assistants asked you to approve and
+somebody's way past it in a file, connected assistants, API keys, what assistants asked you to approve and
 what they changed, which expire as above.
 
 `POST /api/export/import` takes a `/full` file back, a `1.3` one from before assistants'
