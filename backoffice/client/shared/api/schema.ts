@@ -58,3 +58,9 @@ export type HoursUnit = HoursReport["unit"];
 /** Who came and who stayed, in totals and in groups of five at least. */
 export type GrowthReport = components["schemas"]["GrowthReport"];
 export type SignupGroup = components["schemas"]["SignupGroup"];
+/** The marketing and sales plan (docs/backoffice.md § The plan). */
+export type PlanState = components["schemas"]["PlanState"];
+export type Plan = components["schemas"]["Plan"];
+export type PlanBet = components["schemas"]["Bet"];
+export type PlanStep = components["schemas"]["Step"];
+export type PlanPlace = components["schemas"]["Place"];

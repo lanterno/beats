@@ -583,6 +583,33 @@
         "title": "AccountsReport",
         "type": "object"
       },
+      "Answer": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "recommended": {
+            "default": false,
+            "title": "Recommended",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "Answer",
+        "type": "object"
+      },
       "AppPaired": {
         "properties": {
           "accounts": {
@@ -743,6 +770,141 @@
           "organisation_id"
         ],
         "title": "BeginClosingArgs",
+        "type": "object"
+      },
+      "Bet": {
+        "additionalProperties": false,
+        "description": "What is tried, and what would make us go on or stop.",
+        "properties": {
+          "at_least": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Least"
+          },
+          "between": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Between",
+            "type": "string"
+          },
+          "come": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Come"
+          },
+          "count": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Count",
+            "type": "string"
+          },
+          "counts_from": {
+            "format": "date",
+            "title": "Counts From",
+            "type": "string"
+          },
+          "decide_on": {
+            "format": "date",
+            "title": "Decide On",
+            "type": "string"
+          },
+          "go": {
+            "minimum": 0.0,
+            "title": "Go",
+            "type": "integer"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Now"
+          },
+          "read_from": {
+            "format": "date",
+            "title": "Read From",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "running",
+              "kept",
+              "changed",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "whom": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Whom",
+            "type": "string"
+          },
+          "why": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "whom",
+          "count",
+          "counts_from",
+          "go",
+          "between",
+          "read_from",
+          "decide_on",
+          "state",
+          "why"
+        ],
+        "title": "Bet",
         "type": "object"
       },
       "CancelJobArgs": {
@@ -1588,6 +1750,35 @@
           "closed_reason"
         ],
         "title": "ErasureRequestState",
+        "type": "object"
+      },
+      "Fact": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "text": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Fact",
         "type": "object"
       },
       "FreezeArgs": {
@@ -2480,6 +2671,197 @@
         "title": "OrganisationSummary",
         "type": "object"
       },
+      "Place": {
+        "additionalProperties": false,
+        "description": "Somewhere with rules of its own.",
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before"
+          },
+          "read_on": {
+            "format": "date",
+            "title": "Read On",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "pattern": "^https://[^\\s<>\\\"]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "who_writes": {
+            "enum": [
+              "owner",
+              "claude_drafts",
+              "nobody"
+            ],
+            "title": "Who Writes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "who_writes",
+          "rules",
+          "read_on"
+        ],
+        "title": "Place",
+        "type": "object"
+      },
+      "Plan": {
+        "additionalProperties": false,
+        "properties": {
+          "bets": {
+            "items": {
+              "$ref": "#/components/schemas/Bet"
+            },
+            "title": "Bets",
+            "type": "array"
+          },
+          "figures": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "format": {
+            "const": 1,
+            "title": "Format",
+            "type": "integer"
+          },
+          "minutes_a_week": {
+            "minimum": 0.0,
+            "title": "Minutes A Week",
+            "type": "integer"
+          },
+          "note": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Note",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/Said"
+            },
+            "title": "Words",
+            "type": "array"
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "written_at",
+          "minutes_a_week",
+          "note",
+          "bets",
+          "steps",
+          "places",
+          "words"
+        ],
+        "title": "Plan",
+        "type": "object"
+      },
+      "PlanState": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unreadable",
+                  "unreachable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "PlanState",
+        "type": "object"
+      },
       "PreviewRequest": {
         "properties": {
           "args": {
@@ -2908,6 +3290,49 @@
         "title": "RouteFigure",
         "type": "object"
       },
+      "Said": {
+        "additionalProperties": false,
+        "description": "What we say, approved once.",
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "text"
+        ],
+        "title": "Said",
+        "type": "object"
+      },
       "SetControlArgs": {
         "description": "A pause needs `until` (inside MAX_PAUSE) and a `reason` for the\noperator's own page; a limit needs a `value` and takes neither. `signups`\nmay carry a `value` too \u2014 a ceiling an hour \u2014 and is then slowed rather\nthan paused, until `until`. With a `network`, it slows that network\nalone, capped at the next UTC midnight, when the key stops matching. The\nsentence a user sees is fixed text; the reason never reaches them.",
         "properties": {
@@ -3210,6 +3635,189 @@
         "title": "SizeDay",
         "type": "object"
       },
+      "Step": {
+        "additionalProperties": false,
+        "description": "One thing one person does.",
+        "properties": {
+          "answers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "bet": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bet"
+          },
+          "facts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "holder": {
+            "enum": [
+              "owner",
+              "claude",
+              "other"
+            ],
+            "title": "Holder",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "pattern": "^https://[^\\s<>\\\"]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other"
+          },
+          "out_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out On"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "stands": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stands"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "ready",
+              "done",
+              "dropped"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "waits_for": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "type": "string"
+            },
+            "title": "Waits For",
+            "type": "array"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "why": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Why",
+            "type": "string"
+          },
+          "words": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Words"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "why",
+          "holder",
+          "state"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
       "SuspendArgs": {
         "properties": {
           "kind": {
@@ -3303,6 +3911,29 @@
           "closes"
         ],
         "title": "Window",
+        "type": "object"
+      },
+      "Words": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ],
+        "title": "Words",
         "type": "object"
       }
     }
@@ -4284,6 +4915,28 @@
           }
         },
         "summary": "Organisation Audit",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/operator/plan": {
+      "get": {
+        "description": "The marketing and sales plan, from its private bucket. This deployment\ncannot write it. One that cannot be read is said, never shown as an\nempty plan.",
+        "operationId": "plan_api_operator_plan_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Plan",
         "tags": [
           "operator"
         ]

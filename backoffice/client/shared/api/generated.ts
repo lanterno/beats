@@ -570,6 +570,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan
+         * @description The marketing and sales plan, from its private bucket. This deployment
+         *     cannot write it. One that cannot be read is said, never shown as an
+         *     empty plan.
+         */
+        get: operations["plan_api_operator_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operator/queue": {
         parameters: {
             query?: never;
@@ -884,6 +906,18 @@ export interface components {
             /** Unfinished */
             unfinished: number;
         };
+        /** Answer */
+        Answer: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Recommended
+             * @default false
+             */
+            recommended: boolean;
+        };
         /** AppPaired */
         AppPaired: {
             /** Accounts */
@@ -946,6 +980,54 @@ export interface components {
             closes_on: string | null;
             /** Organisation Id */
             organisation_id: string;
+        };
+        /**
+         * Bet
+         * @description What is tried, and what would make us go on or stop.
+         */
+        Bet: {
+            /** At Least */
+            at_least?: number | null;
+            /** Between */
+            between: string;
+            /** Come */
+            come?: number | null;
+            /** Count */
+            count: string;
+            /**
+             * Counts From
+             * Format: date
+             */
+            counts_from: string;
+            /**
+             * Decide On
+             * Format: date
+             */
+            decide_on: string;
+            /** Go */
+            go: number;
+            /** Id */
+            id: string;
+            /** Now */
+            now?: number | null;
+            /**
+             * Read From
+             * Format: date
+             */
+            read_from: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "proposed" | "running" | "kept" | "changed" | "stopped";
+            /** Stop */
+            stop?: number | null;
+            /** Title */
+            title: string;
+            /** Whom */
+            whom: string;
+            /** Why */
+            why: string;
         };
         /** CancelJobArgs */
         CancelJobArgs: {
@@ -1250,6 +1332,13 @@ export interface components {
             status: "open" | "erasure_queued" | "erasure_ran" | "closed";
             /** Subject Id */
             subject_id: string | null;
+        };
+        /** Fact */
+        Fact: {
+            /** Source */
+            source?: string | null;
+            /** Text */
+            text: string;
         };
         /**
          * FreezeArgs
@@ -1566,6 +1655,70 @@ export interface components {
             /** Retention Years */
             retention_years: number | null;
         };
+        /**
+         * Place
+         * @description Somewhere with rules of its own.
+         */
+        Place: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Not Before */
+            not_before?: string | null;
+            /**
+             * Read On
+             * Format: date
+             */
+            read_on: string;
+            /** Rules */
+            rules: string[];
+            /** Url */
+            url?: string | null;
+            /**
+             * Who Writes
+             * @enum {string}
+             */
+            who_writes: "owner" | "claude_drafts" | "nobody";
+        };
+        /** Plan */
+        Plan: {
+            /** Bets */
+            bets: components["schemas"]["Bet"][];
+            /**
+             * Figures
+             * @default []
+             */
+            figures: string[];
+            /**
+             * Format
+             * @constant
+             */
+            format: 1;
+            /** Minutes A Week */
+            minutes_a_week: number;
+            /** Note */
+            note: string[];
+            /** Places */
+            places: components["schemas"]["Place"][];
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /** Words */
+            words: components["schemas"]["Said"][];
+            /**
+             * Written At
+             * Format: date-time
+             */
+            written_at: string;
+        };
+        /** PlanState */
+        PlanState: {
+            /** Available */
+            available: boolean;
+            plan?: components["schemas"]["Plan"] | null;
+            /** Problem */
+            problem?: ("unreadable" | "unreachable") | null;
+        };
         /** PreviewRequest */
         PreviewRequest: {
             /** Args */
@@ -1723,6 +1876,20 @@ export interface components {
             value: number;
         };
         /**
+         * Said
+         * @description What we say, approved once.
+         */
+        Said: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Proof */
+            proof?: string | null;
+            /** Text */
+            text: string;
+        };
+        /**
          * SetControlArgs
          * @description A pause needs `until` (inside MAX_PAUSE) and a `reason` for the
          *     operator's own page; a limit needs a `value` and takes neither. `signups`
@@ -1870,6 +2037,64 @@ export interface components {
             /** Storage Bytes */
             storage_bytes: number;
         };
+        /**
+         * Step
+         * @description One thing one person does.
+         */
+        Step: {
+            /**
+             * Answers
+             * @default []
+             */
+            answers: components["schemas"]["Answer"][];
+            /** Bet */
+            bet?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * Holder
+             * @enum {string}
+             */
+            holder: "owner" | "claude" | "other";
+            /** Id */
+            id: string;
+            /** Link */
+            link?: string | null;
+            /** Minutes */
+            minutes?: number | null;
+            /** Other */
+            other?: string | null;
+            /** Out On */
+            out_on?: string | null;
+            /** Place */
+            place?: string | null;
+            /** Stands */
+            stands?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "ready" | "done" | "dropped";
+            /** Title */
+            title: string;
+            /**
+             * Waits For
+             * @default []
+             */
+            waits_for: string[];
+            /** Week */
+            week?: string | null;
+            /** Why */
+            why: string;
+            /**
+             * Words
+             * @default []
+             */
+            words: components["schemas"]["Words"][];
+        };
         /** SuspendArgs */
         SuspendArgs: {
             /**
@@ -1907,6 +2132,13 @@ export interface components {
             closes: string;
             /** People */
             people: number | null;
+        };
+        /** Words */
+        Words: {
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
         };
     };
     responses: never;
@@ -2599,6 +2831,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_api_operator_plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanState"];
                 };
             };
         };
