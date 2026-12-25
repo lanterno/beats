@@ -918,6 +918,15 @@ export interface components {
              */
             recommended: boolean;
         };
+        /** AnswerPlanStepArgs */
+        AnswerPlanStepArgs: {
+            /** Answer */
+            answer: string | null;
+            /** Seen */
+            seen: string;
+            /** Step */
+            step: string;
+        };
         /** AppPaired */
         AppPaired: {
             /** Accounts */
@@ -927,6 +936,18 @@ export interface components {
              * @enum {string}
              */
             app: "beatsd" | "companion" | "browser_extension" | "wall_clock";
+        };
+        /**
+         * Asked
+         * @description A step that waits for the owner, as the page needs it.
+         */
+        Asked: {
+            /** Answer */
+            answer: string | null;
+            /** Seen */
+            seen: string;
+            /** Step */
+            step: string;
         };
         /**
          * AssistantTokenSummary
@@ -1713,6 +1734,17 @@ export interface components {
         };
         /** PlanState */
         PlanState: {
+            /**
+             * Answers
+             * @default not_kept
+             * @enum {string}
+             */
+            answers: "kept" | "not_kept" | "unknown";
+            /**
+             * Asked
+             * @default []
+             */
+            asked: components["schemas"]["Asked"][];
             /** Available */
             available: boolean;
             plan?: components["schemas"]["Plan"] | null;

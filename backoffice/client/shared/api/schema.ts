@@ -60,6 +60,7 @@ export type GrowthReport = components["schemas"]["GrowthReport"];
 export type SignupGroup = components["schemas"]["SignupGroup"];
 /** The marketing and sales plan (docs/backoffice.md § The plan). */
 export type PlanState = components["schemas"]["PlanState"];
+export type PlanAsked = components["schemas"]["Asked"];
 export type Plan = components["schemas"]["Plan"];
 export type PlanBet = components["schemas"]["Bet"];
 export type PlanStep = components["schemas"]["Step"];

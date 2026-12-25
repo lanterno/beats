@@ -610,6 +610,39 @@
         "title": "Answer",
         "type": "object"
       },
+      "AnswerPlanStepArgs": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "seen": {
+            "maxLength": 64,
+            "title": "Seen",
+            "type": "string"
+          },
+          "step": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "answer",
+          "seen"
+        ],
+        "title": "AnswerPlanStepArgs",
+        "type": "object"
+      },
       "AppPaired": {
         "properties": {
           "accounts": {
@@ -632,6 +665,37 @@
           "accounts"
         ],
         "title": "AppPaired",
+        "type": "object"
+      },
+      "Asked": {
+        "description": "A step that waits for the owner, as the page needs it.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "seen",
+          "answer"
+        ],
+        "title": "Asked",
         "type": "object"
       },
       "AssistantTokenSummary": {
@@ -2826,6 +2890,24 @@
       },
       "PlanState": {
         "properties": {
+          "answers": {
+            "default": "not_kept",
+            "enum": [
+              "kept",
+              "not_kept",
+              "unknown"
+            ],
+            "title": "Answers",
+            "type": "string"
+          },
+          "asked": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Asked"
+            },
+            "title": "Asked",
+            "type": "array"
+          },
           "available": {
             "title": "Available",
             "type": "boolean"
@@ -5093,6 +5175,9 @@
     },
     "organisation.grant_owner": {
       "$ref": "#/components/schemas/GrantOwnerArgs"
+    },
+    "plan.answer": {
+      "$ref": "#/components/schemas/AnswerPlanStepArgs"
     },
     "retention.purge": {
       "$ref": "#/components/schemas/RetentionPurgeArgs"
