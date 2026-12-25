@@ -39,9 +39,11 @@ async def disconnect_github(service: GitHubServiceDep):
 
 @router.get("/status")
 async def github_status(service: GitHubServiceDep):
-    """Check if a GitHub integration is connected."""
+    """Check if a GitHub integration is connected. `available` is false on a
+    server without GitHub's client id and secret, where none can be."""
     integration = await service.repo.get()
     return {
+        "available": service.configured,
         "connected": integration is not None and integration.enabled,
         "github_username": integration.github_username if integration else None,
     }

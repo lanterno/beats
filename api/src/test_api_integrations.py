@@ -11,6 +11,7 @@ import pytest
 from bson import ObjectId
 
 from api_helpers import signed_in
+from beats.api.dependencies import get_settings
 from beats.auth import account_access
 from fake_idp import ISSUER, REDIRECT_URI, FakeIdP
 
@@ -87,6 +88,26 @@ class TestOAuthIntegrationRouters:
         url = client.get(f"/api/{service}/auth-url", headers=headers).json()["url"]
         (state,) = parse_qs(urlsplit(url).query)["state"]
         return state
+
+    @pytest.mark.parametrize(
+        ("service", "client_of"), [("calendar", "google"), ("github", "github")]
+    )
+    def test_a_service_is_available_with_its_id_and_its_secret(
+        self, client, auth_info, monkeypatch, service, client_of
+    ):
+        """Without them its address leads to the provider's error page."""
+        settings = get_settings()
+
+        def available() -> bool:
+            return client.get(f"/api/{service}/status", headers=auth_info["headers"]).json()[
+                "available"
+            ]
+
+        monkeypatch.setattr(settings, f"{client_of}_client_id", "an-id")
+        monkeypatch.setattr(settings, f"{client_of}_client_secret", "")
+        assert available() is False
+        monkeypatch.setattr(settings, f"{client_of}_client_secret", "a-secret")
+        assert available() is True
 
     @pytest.mark.parametrize("service", ["calendar", "github"])
     def test_a_service_is_connected_by_the_account_that_asked(

@@ -57,9 +57,11 @@ async def disconnect_calendar(service: CalendarServiceDep):
 
 @router.get("/status")
 async def calendar_status(service: CalendarServiceDep):
-    """Check if a calendar integration is connected."""
+    """Check if a calendar integration is connected. `available` is false on a
+    server without Google's client id and secret, where none can be."""
     integration = await service.repo.get()
     return {
+        "available": service.configured,
         "connected": integration is not None and integration.enabled,
         "provider": integration.provider if integration else None,
     }

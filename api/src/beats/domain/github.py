@@ -25,6 +25,11 @@ class GitHubService:
         self.settings = settings
         self.repo = repo
 
+    @property
+    def configured(self) -> bool:
+        """Whether this server has the OAuth client GitHub asks for."""
+        return bool(self.settings.github_client_id and self.settings.github_client_secret)
+
     def get_auth_url(self, state: str) -> str:
         """Generate the GitHub OAuth consent URL."""
         params = {

@@ -25,6 +25,11 @@ class CalendarService:
         self.settings = settings
         self.repo = repo
 
+    @property
+    def configured(self) -> bool:
+        """Whether this server has the OAuth client Google asks for."""
+        return bool(self.settings.google_client_id and self.settings.google_client_secret)
+
     def get_auth_url(self, state: str) -> str:
         """Generate the Google OAuth consent URL."""
         params = {
