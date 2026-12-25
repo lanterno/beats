@@ -10,7 +10,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { ProjectPicker, projectKeys, useProjects, visibleProjects } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
-import { billingRootKey, organisationsRootKey, post } from "@/shared/api";
+import { billingRootKey, describeError, organisationsRootKey, post } from "@/shared/api";
 import { isValidTimeRange, toLocalDatetimeLocalString } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 
@@ -63,8 +63,8 @@ export function QuickLog() {
 			queryClient.invalidateQueries({ queryKey: organisationsRootKey });
 			toast("Session logged");
 			setOpen(false);
-		} catch {
-			toast.error("Failed to log session");
+		} catch (err) {
+			toast.error(describeError(err, "Failed to log session"));
 		} finally {
 			setSaving(false);
 		}

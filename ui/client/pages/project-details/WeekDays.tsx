@@ -300,8 +300,8 @@ export function WeekDays({
 			refetch();
 			refreshFocusScores();
 			setEditing(null);
-		} catch {
-			toast.error("Failed to update session");
+		} catch (err) {
+			toast.error(describeError(err, "Failed to update session"));
 		}
 	};
 
