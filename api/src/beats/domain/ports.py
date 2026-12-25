@@ -199,6 +199,7 @@ class BeatStore(Protocol):
         project_id: str | None = None,
         date_filter: date | None = None,
         tz: ZoneInfo = UTC_TZ,
+        week_of: date | None = None,
     ) -> builtins.list[Beat]: ...
 
 

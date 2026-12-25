@@ -10,7 +10,7 @@ import builtins
 import re
 from collections.abc import Collection, Generator, Iterable
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, NamedTuple, Protocol
 from zoneinfo import ZoneInfo
 
@@ -57,6 +57,7 @@ class BeatRepository(Protocol):
         project_id: str | None = None,
         date_filter: date | None = None,
         tz: ZoneInfo = UTC_TZ,
+        week_of: date | None = None,
     ) -> builtins.list[Beat]: ...
     async def list_by_project(
         self, project_id: str, since: datetime | None = None
@@ -177,14 +178,18 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         project_id: str | None = None,
         date_filter: date | None = None,
         tz: ZoneInfo = UTC_TZ,
+        week_of: date | None = None,
     ) -> builtins.list[Beat]:
-        """The sessions: one project's if `project_id` is given, and if
-        `date_filter` is, only those that started on that day in `tz`."""
+        """The sessions: one project's if `project_id` is given, and only those
+        that started, in `tz`, on the day `date_filter` or in the seven days
+        from the Monday `week_of`, if either is. The week wins over the day."""
         extra: dict[str, Any] = {}
         if project_id:
             extra["project_id"] = project_id
-        if date_filter:
-            start, end = utc_range(date_filter, date_filter, tz)
+        first = week_of or date_filter
+        if first:
+            last = first + timedelta(days=6) if week_of else first
+            start, end = utc_range(first, last, tz)
             extra["start"] = {"$gte": start, "$lt": end}
         return await self._find_many(extra)
 

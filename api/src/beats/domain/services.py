@@ -609,9 +609,13 @@ class BeatService:
         project_id: str | None = None,
         date_filter: date | None = None,
         tz: ZoneInfo = UTC_TZ,
+        week_of: date | None = None,
     ) -> list[Beat]:
-        """List beats with optional filters. `date_filter` is a day in `tz`."""
-        return await self.beat_repo.list(project_id=project_id, date_filter=date_filter, tz=tz)
+        """List beats with optional filters. `date_filter` is a day in `tz`,
+        and `week_of` the Monday of a week in it, in place of a day."""
+        return await self.beat_repo.list(
+            project_id=project_id, date_filter=date_filter, tz=tz, week_of=week_of
+        )
 
 
 def _check_contract(project: Project) -> None:

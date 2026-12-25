@@ -115,8 +115,8 @@ class TestBeatsDirectAPI:
         assert isinstance(beats, list)
 
     def test_date_filter_is_a_day_in_the_callers_timezone(self, client, auth_headers):
-        """The day in `tz`, on which PRIVACY.md's "today's sessions" of the
-        browser extension rests, and the UTC day without one, on which the
+        """The day in `tz`, on which PRIVACY.md's "this week's and last
+        week's sessions" of the browser extension rests, and the UTC day without one, on which the
         daemon and the companion rely."""
         project = client.post(
             "/api/projects/", json={"name": "Night shifts"}, headers=auth_headers
@@ -133,10 +133,10 @@ class TestBeatsDirectAPI:
             )
             assert made.status_code == 201, made.text
 
-        def on(day: str, **params) -> list[str]:
+        def on(day: str, by: str = "date_filter", **params) -> list[str]:
             resp = client.get(
                 "/api/beats/",
-                params={"date_filter": day, "project_id": project["id"], **params},
+                params={by: day, "project_id": project["id"], **params},
                 headers=auth_headers,
             )
             assert resp.status_code == 200, resp.text
@@ -144,6 +144,10 @@ class TestBeatsDirectAPI:
 
         assert on("2026-10-26", tz="Europe/Berlin") == ["25T23:00", "26T22:59"]
         assert on("2026-10-26") == ["26T22:59", "26T23:00"]
+        # A week is cut the same way, Monday to Monday.
+        berlin = {"by": "week_of", "tz": "Europe/Berlin"}
+        assert on("2026-10-19", **berlin) == ["25T22:59"]
+        assert on("2026-10-26", **berlin) == ["25T23:00", "26T22:59", "26T23:00"]
         # The calendar's ends have no day beside them, and are no overflow.
         for day in ("0001-01-01", "9999-12-31"):
             for zone in ("Pacific/Kiritimati", "UTC", "Pacific/Pago_Pago"):

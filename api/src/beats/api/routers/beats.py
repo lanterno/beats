@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 
-from beats.api.dependencies import BeatServiceDep, TimezoneDep
+from beats.api.dependencies import BeatServiceDep, MondayDate, TimezoneDep
 from beats.api.rate_limits import account_key, beats_writes_limit, beats_writes_off
 from beats.api.routers.auth import limiter
 from beats.api.schemas import CreateBeatRequest, UpdateBeatRequest
@@ -54,9 +54,18 @@ async def list_beats(
     date_filter: Annotated[
         date | None, Query(description="Only the beats that started on this day in `tz`.")
     ] = None,
+    week_of: Annotated[
+        MondayDate,
+        Query(
+            description="Only the beats that started in the week of this Monday, in `tz`, "
+            "in place of `date_filter`."
+        ),
+    ] = None,
 ):
     """List beats with optional filters."""
-    beats = await service.list_beats(project_id=project_id, date_filter=date_filter, tz=tz)
+    beats = await service.list_beats(
+        project_id=project_id, date_filter=date_filter, tz=tz, week_of=week_of
+    )
     return [b.model_dump() for b in beats]
 
 

@@ -229,12 +229,15 @@ class _FakeBeatRepoForServices:
         project_id: str | None = None,
         date_filter: date | None = None,
         tz: ZoneInfo = UTC_TZ,
+        week_of: date | None = None,
     ) -> builtins.list[Beat]:
         out = list(self._beats)
         if project_id is not None:
             out = [b for b in out if b.project_id == project_id]
-        if date_filter is not None:
-            out = [b for b in out if local_date(b.start, tz) == date_filter]
+        first = week_of or date_filter
+        if first is not None:
+            days = 7 if week_of else 1
+            out = [b for b in out if 0 <= (local_date(b.start, tz) - first).days < days]
         return out
 
     async def list_by_project(
