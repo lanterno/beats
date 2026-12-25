@@ -76,8 +76,8 @@
   phone and Mac apps keep an offline copy on the device (the last 14
   days of sessions with their notes, each day job's weeks and balance),
   deleted on unpairing (PRIVACY.md, The apps); a browser extension
-  connected to an account keeps what it shows, today's sessions and the
-  week's totals, until it is disconnected (PRIVACY.md, The browser
+  connected to an account keeps what it shows, the sessions of this week
+  and last week, until it is disconnected (PRIVACY.md, The browser
   extension).
 - **Data subjects**: [employees / contractors assigned to projects]; those
   who run the organisation (owners, admins, managers, viewers), who may
