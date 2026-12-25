@@ -126,6 +126,12 @@ resource "google_cloud_run_v2_service" "beats_operator" {
         value = var.operator_allowlist
       }
 
+      # In no figure of the Results page (operator_cohorts.py).
+      env {
+        name  = "OPERATOR_OWN_ACCOUNTS"
+        value = var.operator_own_accounts
+      }
+
       # The one origin writes are accepted from: its own hostname. The run.app
       # URL stays up behind the same IAP, and a write from it answers 403
       # OPERATOR_BAD_ORIGIN.

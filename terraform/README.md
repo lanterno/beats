@@ -765,6 +765,8 @@ operator_allowlist = "[{\"sub\": \"accounts.google.com:<id>\", \"email\": \"you@
 ```
 
 `<id>` is the `sub` claim of `gcloud auth print-identity-token` for that account.
+`operator_own_accounts = "[\"<account id>\"]"` leaves your own accounts out of the
+figures on Results. An account's id is in its Settings, under Security.
 
 Nothing needs merging: re-run the latest `beats-api-build`, because the deploy
 lock re-applies a commit that is already live. Watch it. A failed apply blocks

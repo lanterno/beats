@@ -238,6 +238,12 @@ variable "operator_allowlist" {
   default     = "[]"
 }
 
+variable "operator_own_accounts" {
+  description = "The owner's own accounts, as a JSON list of ids, which the back office's Results page leaves out of every figure. Set in the tfvars secret: this repository is public."
+  type        = string
+  default     = "[]"
+}
+
 variable "operator_domain" {
   description = "The back office's hostname: mapped to the operator service, pointed at it in Cloudflare, and the one origin its writes are accepted from."
   type        = string
