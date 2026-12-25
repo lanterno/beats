@@ -49,8 +49,6 @@ api/src/
     │   ├── flow.py              # Pure aggregation over the daemon's flow windows, for the coach
     │   ├── calendar.py          # Google Calendar OAuth + events
     │   ├── github.py            # GitHub OAuth + commit correlation
-    │   ├── fitbit.py            # Fitbit OAuth + biometric sync
-    │   ├── oura.py              # Oura PAT + biometric sync
     │   └── utils.py             # Timezone normalization
     ├── coach/                   # AI coach: chat, gateway, context, tools, memory
     ├── infrastructure/
@@ -89,9 +87,9 @@ api/src/
             └── sso_sign_ups.py  # Somebody no account knows: make one, or link it to theirs
 ```
 
-`calendar.py`, `github.py`, `fitbit.py` and `oura.py` each have a router of the
-same name, omitted above; they follow one shape — OAuth (or a PAT) in, cached
-data out.
+`calendar.py` and `github.py` each have a router of the same name, omitted above;
+they follow one shape — OAuth in, cached data out. The `fitbit.py` and `oura.py`
+routers are only for removing a token kept from before.
 
 ### Domain Layer
 
@@ -286,8 +284,6 @@ environment variable of the same name:
 | `GOOGLE_REDIRECT_URI` | `http://localhost:8080/settings?calendar=callback` | Registered with that app |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | empty: GitHub off | GitHub's OAuth app |
 | `GITHUB_REDIRECT_URI` | `http://localhost:8080/settings?github=callback` | Registered with that app |
-| `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET` | empty: Fitbit off | Fitbit's OAuth app |
-| `FITBIT_REDIRECT_URI` | `http://localhost:8080/settings?fitbit=callback` | Registered with that app |
 | `OIDC_PROVIDERS` | empty: no single sign-on | The OpenID Connect providers, as JSON (shape in `api/.env.example`) |
 | `OIDC_REDIRECT_URI` | empty, and required once a provider is set | The web app's `/auth/callback`; https, except localhost. Each provider may name one of its own, `/auth/callback/<id>` |
 | `ANTHROPIC_API_KEY` | empty: the coach answers 503 `COACH_NOT_CONFIGURED` | The coach's Anthropic key |

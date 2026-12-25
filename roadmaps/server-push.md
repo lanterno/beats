@@ -154,7 +154,7 @@ job, not a task the request leaves behind.
   secrets and stay plain settings. The owner also asked that any other
   secret still outside Secret Manager move there: on 2026-12-08 none is —
   the API's four and the operator's are all read by reference, and the
-  Google Calendar, Fitbit and OIDC client secrets the API can read are not
+  Google Calendar and OIDC client secrets the API can read are not
   set in production. Whichever of those is turned on first gets a container
   of its own the same way. FCM needs no key
   if the Android app is registered in the Firebase project that already

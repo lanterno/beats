@@ -84,7 +84,7 @@ scores are for your own reflection, not for any medical decision.
 ## 7. Other services
 
 Some features connect you to services we do not run: Google Calendar,
-GitHub, Fitbit, Oura, single sign-on providers, the coach's provider, and
+GitHub, single sign-on providers, the coach's provider, and
 the address a webhook sends to. Their terms govern them, and we are not
 responsible for what they do or for their being available.
 

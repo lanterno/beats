@@ -92,11 +92,11 @@ The API runs on Google Cloud Run, which logs every request it serves: the time, 
 
 ## Third-party integrations (all optional)
 
-If you connect any of these, its token is stored in the database (an OAuth token, or for Oura a personal access token you paste in), with your GitHub username or Oura user id, and used only for what that integration is for:
+If you connect any of these, its token is stored in the database (an OAuth token), with your GitHub username, and used only for what that integration is for:
 
 - **GitHub** — read commit and repo activity to enrich beats
 - **Google Calendar** — read events to align beats with meetings
-- **Fitbit, Oura** — connecting stores the token and nothing more: LifePete does not fetch anything from them yet. When it does, this page will say what before the release that starts it.
+- **Fitbit, Oura** — neither can be connected any more: Fitbit closed the service on 30 October 2026, and Oura ended the tokens it was connected with. If you connected one before, its token and your user id there are still stored until you remove them, which Settings → Integrations offers. LifePete never fetched anything from either. If that ever changes, this page will say so before the release that starts it.
 
 The phone apps do not read Apple Health or Health Connect today. If they ever do, it will be opt-in, and this page will say so before the release that adds it.
 

@@ -70,8 +70,8 @@ it. [docs/self-hosting.md](docs/self-hosting.md) has the recipe, updates and bac
 - **Distraction shield.** The daemon gives you a nudge when a music, video, chat or
   social app stays in front while a timer runs.
 - **Pete, an AI coach.** A morning brief and a chat that know your week and your flow, from the assistant the product is named for.
-- **Body data, not yet.** Fitbit and Oura connect, but nothing fetches from them yet, and
-  the apps do not read HealthKit or Health Connect
+- **Body data, not yet.** Nothing sends sleep or heart rate yet: Fitbit and Oura
+  closed the way in LifePete used, and the apps do not read HealthKit or Health Connect
   ([roadmaps/biometric-sync.md](roadmaps/biometric-sync.md)).
 - **Insights.** Contribution heatmap, daily rhythm, streaks, tags derived from flow
   signals, monthly retrospectives and a year in review.

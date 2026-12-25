@@ -281,8 +281,8 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   needed and not stored
 - **GitHub**: an OAuth token and your username there. Commits are read when they are needed
   and not stored
-- **Fitbit**: OAuth tokens and your id there; nothing is fetched yet
-- **Oura**: a personal access token and your id there; nothing is fetched yet
+- **Fitbit**, **Oura**: neither can be connected any more. If you connected one before, its
+  tokens and your id there, until you remove them in Settings. Nothing was ever fetched
 - **Biometrics** (`biometric_days`): a day's sleep, heart rate, steps and the like, where a
   client sends one. No app of ours does yet
 
