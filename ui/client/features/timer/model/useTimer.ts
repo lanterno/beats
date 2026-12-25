@@ -31,6 +31,12 @@ const REFETCH_WHILE_RUNNING_MS = 15_000;
 const REFETCH_WHILE_IDLE_MS = 30_000;
 const TIMER_CHANGED = "The timer had changed on another device, so your stop was not applied.";
 
+function refusalText(err: unknown, fallback: string): string {
+	return err instanceof ApiError && err.code === "TIMER_CHANGED"
+		? TIMER_CHANGED
+		: describeError(err, fallback);
+}
+
 /** How a write ended: `queued` waits for a connection, and `refused` has been said in a toast. */
 type Change<T> = { status: "sent"; data?: T; latest: boolean } | { status: "queued" | "refused" };
 
@@ -230,11 +236,7 @@ export function useTimer() {
 				notifySyncWork();
 				return { status: "queued" };
 			} catch (err) {
-				toast.error(
-					err instanceof ApiError && err.code === "TIMER_CHANGED"
-						? TIMER_CHANGED
-						: describeError(err, refusal),
-				);
+				toast.error(refusalText(err, refusal));
 				// A later change is on the page by now, and answers for itself.
 				if (changesRef.current !== mine) return { status: "refused" };
 				latestRef.current = before;
@@ -264,8 +266,8 @@ export function useTimer() {
 	// The queue was sent: a status read before that showed a timer the queue has since stopped.
 	useEffect(
 		() =>
-			onReplayed(({ timerChanged }) => {
-				if (timerChanged) toast.error(TIMER_CHANGED);
+			onReplayed(({ refused }) => {
+				if (refused) toast.error(refusalText(refused, "The timer could not be changed."));
 				refreshAfterStop();
 			}),
 		[refreshAfterStop],

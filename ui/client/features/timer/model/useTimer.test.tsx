@@ -11,7 +11,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { fetchTimerStatus, apiMutate, onReplayed, timerWriteWaits } = vi.hoisted(() => ({
 	fetchTimerStatus: vi.fn(),
 	apiMutate: vi.fn(),
-	onReplayed: vi.fn((_: (replayed: { timerChanged: boolean }) => void) => () => {}),
+	onReplayed: vi.fn((_: (replayed: { refused: Error | null }) => void) => () => {}),
 	timerWriteWaits: vi.fn(() => false),
 }));
 vi.mock("../api", () => ({ fetchTimerStatus }));
@@ -147,7 +147,9 @@ it("stays stopped until the queued stop was sent, and then reads what runs", asy
 
 	timerWriteWaits.mockReturnValue(false);
 	fetchTimerStatus.mockResolvedValue({ ...RUNNING, project: { id: "b", name: "Beta" } });
-	await act(async () => onReplayed.mock.lastCall?.[0]({ timerChanged: true }));
+	await act(async () =>
+		onReplayed.mock.lastCall?.[0]({ refused: new ApiError(409, "Another", "TIMER_CHANGED") }),
+	);
 	await waitFor(() => expect(timer.current.selectedProjectId).toBe("b"));
 	expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("your stop was not applied"));
 });

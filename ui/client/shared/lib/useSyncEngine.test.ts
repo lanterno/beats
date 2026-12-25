@@ -152,7 +152,9 @@ describe("the queue and the timer", () => {
 		answer(409, "TIMER_CHANGED");
 		await vi.waitFor(() => {
 			notifySyncWork();
-			expect(replayed).toHaveBeenCalledWith({ timerChanged: true });
+			expect(replayed).toHaveBeenCalledWith({
+				refused: expect.objectContaining({ code: "TIMER_CHANGED" }),
+			});
 		});
 		expect(timerWriteWaits()).toBe(false);
 		off();

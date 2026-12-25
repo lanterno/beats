@@ -22,8 +22,9 @@ type Listener = (snapshot: SyncSnapshot) => void;
 
 /** What a drain did, for whoever shows what the replayed writes changed. */
 export interface Replayed {
-	/** A stop was refused, because another timer ran by then than the one it was meant for. */
-	timerChanged: boolean;
+	/** The last start, switch or stop the API refused for good, such as a stop after another
+	 *  device had changed the timer. */
+	refused: ApiError | null;
 }
 
 /** A timer write of the signed-in account, or one from before rows were stamped (`drainPending`). */
@@ -101,11 +102,11 @@ class SyncController {
 			// Only the signed-in account's writes (and unstamped rows from
 			// before the stamp existed); another account's wait in place.
 			const waited = this.timerWriteWaits;
-			let timerChanged = false;
+			let refused: ApiError | null = null;
 			const result = await drainPending(
 				(mutation) =>
 					replayPoisonAware(mutation, (refusal) => {
-						if (refusal.code === "TIMER_CHANGED") timerChanged = true;
+						if (isOwnTimerWrite(mutation)) refused = refusal;
 					}),
 				sessionAccountId(),
 			);
@@ -113,7 +114,7 @@ class SyncController {
 			this.emit({ syncing: false, lastError: result.error });
 			// Nothing replayed here, yet nothing left: another tab sent it.
 			if (result.drained > 0 || (waited && !this.timerWriteWaits)) {
-				for (const l of this.replayedListeners) l({ timerChanged });
+				for (const l of this.replayedListeners) l({ refused });
 			}
 		} finally {
 			this.draining = false;

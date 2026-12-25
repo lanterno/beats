@@ -115,6 +115,10 @@ export function SidebarTimer({
 		const project = selectedProject;
 		const stopTime = showStopTimeInput && customStopTime ? customStopTime : undefined;
 		const endDate = stopTime ? new Date(stopTime) : new Date();
+		if (endDate > new Date()) {
+			toast.error("That time is still to come. Choose a time that has passed.");
+			return;
+		}
 		let minutes = Math.floor(elapsedSeconds / 60);
 		if (customStartTime) {
 			const startDate = parseUtcIso(customStartTime);
