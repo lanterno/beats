@@ -92,7 +92,7 @@ class SkyPalette extends ThemeExtension<SkyPalette> {
 
   static const dusk = SkyPalette(
     ink: Color(0xFFEEF2F7),
-    inkMuted: Color(0xFFA9B4C2),
+    inkMuted: Color(0xFFC0C8D3),
     inkOnSky: Color(0xFFC9D3E0),
     panel: Color(0xF0232F48),
     sidebar: Color(0xDB232F48),
