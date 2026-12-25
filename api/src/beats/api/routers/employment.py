@@ -636,8 +636,8 @@ async def read_record_csv(
     user_id: CurrentUserId,
     service: OrganisationServiceDep,
 ) -> Response:
-    """The month's record as CSV, a row per entry — the report an accountant
-    files. Whoever reads the record; a manager's is their teams'.
+    """The month's record as CSV, a row per entry and per day off — the report
+    an accountant files. Whoever reads the record; a manager's is their teams'.
     The month is bucketed in the organisation's own timezone, not the
     caller's: a record two deciders read differently is not a record
     (#415). A `tz` the caller still sends is ignored.

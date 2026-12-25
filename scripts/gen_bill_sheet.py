@@ -13,7 +13,9 @@ file: the product has nowhere to send them. Plain formulas, so that it opens in
 any Excel and in LibreOffice, and no macro.
 
 The record comes sorted by project and person, so a new line is where either
-changes; two months pasted one under the other give each its own lines.
+changes; two months pasted one under the other give each its own lines. A day
+off comes after its person's entries, with `day_off` filled in, and is on no
+line.
 """
 
 from pathlib import Path
@@ -24,7 +26,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "files" / "month-to-bill.xlsx"
 
-COLUMNS = ["project", "member", "day", "start", "end", "hours", "note"]
+COLUMNS = ["project", "member", "day", "start", "end", "hours", "note", "day_off", "days"]
 ENTRIES = 5000  # rows of the record the formulas read
 LINES = 200
 RATES = 100
@@ -77,12 +79,17 @@ READ_ME = [
         "are more.",
         None,
     ),
+    (
+        "Days off are in the record and on no line. The sheet Record says who was off and why, so "
+        "send a client the lines and not this file.",
+        None,
+    ),
     ("It is not an invoice. It has no number, no address and no tax.", None),
 ]
 
 
 def widths(sheet: Worksheet, *sizes: int) -> None:
-    for column, size in zip("ABCDEFGH", sizes, strict=False):
+    for column, size in zip("ABCDEFGHI", sizes, strict=False):
         sheet.column_dimensions[column].width = size
 
 
@@ -99,7 +106,7 @@ def main() -> None:
             cell.font = font
 
     record = book.create_sheet("Record")
-    widths(record, 24, 24, 12, 28, 28, 10, 40)
+    widths(record, 24, 24, 12, 28, 28, 10, 40, 12, 8)
     for column, name in enumerate(COLUMNS, start=1):
         record.cell(1, column, name).font = BOLD
 
@@ -120,7 +127,8 @@ def main() -> None:
         rates.cell(row, 2).number_format = "#,##0.00"
 
     # A: the hours as a number, however they arrived. B: which line of the bill.
-    # C: 1 for a row whose hours could not be read.
+    # C: 1 for a row whose hours could not be read. E: the line again, on the
+    # rows that are entries and not days off.
     working = book.create_sheet("Working")
     working.sheet_state = "hidden"
     working["B1"] = 0
@@ -132,12 +140,14 @@ def main() -> None:
             f'=IF({hours}="",0,IF(ISNUMBER({hours}),{hours},'
             f'IFERROR(VALUE(SUBSTITUTE({hours},".",D$1)),0)))'
         )
+        off = f'Record!H{r}<>""'
         new = f"OR(ROW()=2,Record!A{r}<>Record!A{r - 1},Record!B{r}<>Record!B{r - 1})"
-        working[f"B{r}"] = f'=IF(Record!A{r}="",B{r - 1},IF({new},B{r - 1}+1,B{r - 1}))'
+        working[f"B{r}"] = f'=IF(OR(Record!A{r}="",{off}),B{r - 1},IF({new},B{r - 1}+1,B{r - 1}))'
         working[f"C{r}"] = (
             f'=IF(Record!A{r}="",0,IF(ISNUMBER({hours}),0,'
             f'IF(ISERROR(VALUE(SUBSTITUTE({hours},".",D$1))),1,IF({hours}="",1,0))))'
         )
+        working[f"E{r}"] = f'=IF(OR(Record!A{r}="",{off}),"",B{r})'
     end = ENTRIES + 1
 
     bill = book.create_sheet("Bill")
@@ -172,8 +182,8 @@ def main() -> None:
         r = top + n
         shown = f"{n}>MAX(Working!B$2:B${end})"
         at = f"MATCH({n},Working!B$2:B${end},0)"
-        # The rows with no entry carry the last line's number on: the count keeps them out.
-        until = f"MIN({at}+COUNTIF(Working!B$2:B${end},{n})-1,COUNTA(Record!A$2:A${end}))"
+        # Days off and empty rows carry a line's number on, so its entries are counted in E.
+        until = f"{at}+COUNTIF(Working!E$2:E${end},{n})-1"
         rate = f"INDEX(Rates!B$2:B${RATES + 1},MATCH(A{r},Rates!A$2:A${RATES + 1},0))"
         bill[f"A{r}"] = f'=IF({shown},"",INDEX(Record!A$2:A${end},{at}))'
         bill[f"B{r}"] = f'=IF({shown},"",INDEX(Record!B$2:B${end},{at}))'

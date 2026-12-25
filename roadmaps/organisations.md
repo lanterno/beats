@@ -358,17 +358,3 @@ own dialog edits them, and the API refuses the member. So an employer that gives
 cannot say so. Move `HolidaysDialog` to where both pages can open it, with a read of the region's
 holidays for the organisation, and let one list be given to everybody on a project at once: a
 company's days are the same for all of them. Found 2026-12-25.
-
-### Approving a month shows none of its figures first
-Labels: ui, api, enhancement
-Where: ui/client/pages/organisations/TimesheetsSection.tsx:~209, api/src/beats/domain/employment.py (`_freeze`)
-The dialog that freezes a month links to the record but does not say what is about to be frozen: worked,
-owed, balance. Work the figures out as an approval would, without storing them, and show them in the
-dialog. Found 2026-12-25.
-
-### The record's CSV has no days off
-Labels: api, enhancement
-Where: api/src/beats/domain/employment.py (`record_csv`)
-The record page shows the days off and the file does not, so a reader with the file alone sees a week
-with nothing in it. The spreadsheet for a bill reads this file, so a new kind of row must not become a
-line there. Found 2026-12-25.

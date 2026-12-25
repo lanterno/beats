@@ -399,7 +399,7 @@ and viewers, and managers narrowed to their teams (decision 25).
 | `POST`, `GET /{id}/absence-requests` (`?pending=`), `POST …/{rid}/decision`, `DELETE /{rid}` | members / deciders | Ask; list (my own, or a decider's scope); decide (approve books the absence); withdraw |
 | `POST`, `GET /{id}/timesheets` (`?month=`), `GET …/{tid}/figures`, `POST …/{tid}/decision`, `POST …/{tid}/reopen` | members / deciders | Submit a month; list (my own; a decider's scope; every sheet for a viewer); the figures an approval would freeze, stored nowhere, for a decider; approve (freeze) or send back; reopen with a reason |
 | `GET /{id}/audit?before=&limit=` | admins | The audit log, newest first (100 a page by default, at most 500) |
-| `GET /{id}/record.csv`, `/compliance.csv` (`month=&tz=`) | record readers | The month flat, and per day with breaks and warnings |
+| `GET /{id}/record.csv`, `/compliance.csv` (`month=&tz=`) | record readers | The month flat, entries and days off, and per day with breaks and warnings |
 | `GET /{id}/record/sheets` (`month=`) | record readers | The month to print: per project and person, each day's clock, breaks, hours owed and worked, and balance at its end (work-contracts.md, *The month, printed*) |
 
 The record's shape is written field by field (`RecordResponse`), as the
@@ -616,9 +616,10 @@ what only matters past a handful of people. Decisions 21–30:
     month are read too, by the same stamp and with no row of their own: the
     night into the 1st is judged, and a week the month cuts is whole in both
     months, its warning on the last day worked in it.
-    `record.csv` is the same month as flat entry rows, its clock the organisation's too. The spreadsheet
+    `record.csv` is the same month as flat rows, its clock the organisation's too: a person's entries, then
+    their days off with the type in `day_off` and the share of the day in `days`. The spreadsheet
     `docs/files/month-to-bill.xlsx` turns that file into lines for a bill, a rate per
-    project typed into it and kept there (`scripts/gen_bill_sheet.py` writes it).
+    project typed into it and kept there (`scripts/gen_bill_sheet.py` writes it); a day off is on no line.
 27. **Reminders are the surfaces, not emails.** The API mails nobody about
     an organisation (decision 11); what is missing or waiting shows where people already
     look — the member's timesheet list offers the ended months still to

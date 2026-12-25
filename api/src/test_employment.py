@@ -379,6 +379,14 @@ class TestAbsenceRequests:
         [row] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])
         assert [a["date"] for a in row["absences"]] == ["2026-03-06"]
         assert "long weekend" not in str(row)
+        # So does its file, as a row with no clock and no hours.
+        file = client.get(
+            f"/api/organisations/{org['id']}/record.csv",
+            params={"month": "2026-03"},
+            headers=auth_headers,
+        ).text
+        [off] = file.splitlines()[1:]
+        assert off.endswith(",2026-03-06,,,0.00,,vacation,1")
 
         # Decided once: a second decision is a 409.
         again = client.post(
@@ -461,14 +469,6 @@ class TestTimesheets:
         assert sheet["status"] == "submitted"
         assert sheet["frozen"] is None
 
-        approved = _decide_sheet(
-            client, auth_headers, org["id"], sheet["id"], approve=True, comment="looks right"
-        )
-        assert approved.status_code == 200, approved.text
-        frozen = approved.json()["frozen"]
-        assert frozen["worked"] == 2.0
-        assert frozen["entries"] == 2
-        # FULL_TIME expects 8 h per weekday of March 2026 (22 weekdays).
         # The decider reads what would freeze before anything does; the member,
         # whose month it is, decides nothing and is not asked.
         figures = f"/api/organisations/{org['id']}/timesheets/{sheet['id']}/figures"
@@ -480,13 +480,21 @@ class TestTimesheets:
         ).json()
         assert still == sheet
 
+        approved = _decide_sheet(
+            client, auth_headers, org["id"], sheet["id"], approve=True, comment="looks right"
+        )
+        assert approved.status_code == 200, approved.text
+        frozen = approved.json()["frozen"]
+        assert before.json() == frozen
+        assert client.get(figures, headers=auth_headers).json()["code"] == "TIMESHEET_APPROVED"
+        assert frozen["worked"] == 2.0
+        assert frozen["entries"] == 2
+        # FULL_TIME expects 8 h per weekday of March 2026 (22 weekdays).
         assert frozen["expected"] == 176.0
         # The close of 31 March, that Tuesday's hours owed too: 62 weekdays
         # since 5 January, against the opening 2 h and the 2 h worked.
         assert frozen["balance_end"] == 2.0 + 2.0 - 62 * 8
 
-        assert before.json() == frozen
-        assert client.get(figures, headers=auth_headers).json()["code"] == "TIMESHEET_APPROVED"
         # Every write dated inside the month is now refused, everywhere.
         for resp in (
             client.post(
@@ -1006,7 +1014,9 @@ class TestTeamsAndRoles:
             headers=viewer,
         )
         assert sheet_csv.status_code == 200
-        assert sheet_csv.text.splitlines()[0] == "project,member,day,start,end,hours,note"
+        assert sheet_csv.text.splitlines()[0] == (
+            "project,member,day,start,end,hours,note,day_off,days"
+        )
         assert len(sheet_csv.text.splitlines()) == 3
 
         compliance = client.get(
@@ -1048,7 +1058,7 @@ class TestTeamsAndRoles:
         )
         assert mine.status_code == 200, mine.text
         header, *rows = mine.text.splitlines()
-        assert header == "project,member,day,start,end,hours,note"
+        assert header == "project,member,day,start,end,hours,note,day_off,days"
         # One row: their own entry. The other member's is in no byte of it.
         assert len(rows) == 1
         outside_email = _me(client, outside)["email"]
