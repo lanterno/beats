@@ -683,3 +683,19 @@ function tellPasskeys(details: {
 		// It can be there and refuse.
 	}
 }
+
+/**
+ * The passkey a refused sign-up left on this device signs nobody in, so whatever keeps
+ * it is told to stop offering it. As above, not every browser can say so.
+ */
+export function forgetPasskey(options: PublicKeyCredentialCreationOptionsJSON, id: string): void {
+	const keeper = window.PublicKeyCredential as
+		| { signalUnknownCredential?: (gone: { rpId: string; credentialId: string }) => Promise<void> }
+		| undefined;
+	const rpId = options.rp?.id ?? window.location.hostname;
+	try {
+		keeper?.signalUnknownCredential?.({ rpId, credentialId: id })?.catch(() => {});
+	} catch {
+		// It can be there and refuse.
+	}
+}

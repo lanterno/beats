@@ -21,6 +21,7 @@ vi.mock("@simplewebauthn/browser", () => ({
 vi.mock("../api/authApi", () => ({
 	registerStart: vi.fn(),
 	confirmSignUp: vi.fn(),
+	forgetPasskey: vi.fn(),
 	signUpOptions: vi.fn(),
 	verifyRegistration: vi.fn(),
 	getLoginOptions: vi.fn(),
@@ -48,6 +49,7 @@ import { ApiError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import {
 	confirmSignUp,
+	forgetPasskey,
 	getLoginOptions,
 	getSsoProviders,
 	listCredentials,
@@ -315,10 +317,12 @@ describe("SignInForm", () => {
 			expect(await screen.findByText(/may be there already/)).toBeInTheDocument();
 			expect(screen.getByRole("button", { name: "Continue with a passkey" })).toBeInTheDocument();
 			expect(screen.queryByRole("button", { name: "Set up a passkey" })).toBeNull();
+			expect(forgetPasskey).not.toHaveBeenCalled();
 		});
 
-		it("starts over when the API refuses", async () => {
+		it("starts over when the API refuses, and has the device forget the passkey", async () => {
 			await failToVerify(new ApiError(409, "Email already registered"));
+			expect(forgetPasskey).toHaveBeenCalledWith({}, "cred-2");
 			expect(await screen.findByText("Email already registered")).toBeInTheDocument();
 			expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
 		});

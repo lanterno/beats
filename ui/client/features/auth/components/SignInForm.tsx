@@ -11,6 +11,7 @@ import { takeFocus } from "@/shared/lib";
 import { Button } from "@/shared/ui";
 import {
 	confirmSignUp,
+	forgetPasskey,
 	getEmailDoor,
 	getLoginOptions,
 	getSsoProviders,
@@ -239,6 +240,7 @@ export function SignInForm({
 		setError(null);
 		setIsProcessing(true);
 		let sent = false;
+		let forget = () => {};
 
 		try {
 			const started = waiting ? await signUpOptions(waiting.ticket) : registrationOptions;
@@ -246,6 +248,9 @@ export function SignInForm({
 			const credential = await startRegistration({ optionsJSON: started.options });
 
 			sent = true;
+			// With the address confirmed the account keeps its id, and the next
+			// passkey takes this one's place. Without, each start is another account.
+			if (!waiting) forget = () => forgetPasskey(started.options, credential.id);
 			const result = await verifyRegistration(credential, deviceName());
 
 			if (result.verified) {
@@ -256,6 +261,8 @@ export function SignInForm({
 				setError("Registration failed. Please try again.");
 			}
 		} catch (err) {
+			// Only on a refusal: an answer that got lost may have been a yes.
+			if (wasRefused(err)) forget();
 			// WebAuthn surfaces a user-cancellation as `NotAllowedError`
 			// — keep the friendly "cancelled or timed out" copy for that
 			// case rather than falling through to the API detail (which

@@ -279,11 +279,6 @@ comes after step 5.
 
 ### Left over from before (S)
 
-- Where no mail is sent, a sign-up that the API refuses after the device made its
-  passkey (the five minutes were over, say) leaves that passkey on the device, where
-  it is offered beside the working one and signs nobody in: each start makes a new
-  account id. With a code the id stays, and the next passkey takes its place.
-
 - The rows that sign-ups from before 2026-12-15 left undone, with no way in of any
   kind, are in nobody's way now but still hold an address each. They are deleted
   once, after the owner has seen how many there are, and `_was_abandoned`
