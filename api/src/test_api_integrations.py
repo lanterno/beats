@@ -16,10 +16,11 @@ from fake_idp import ISSUER, REDIRECT_URI, FakeIdP
 
 
 class TestOAuthIntegrationRouters:
-    """Cross-cutting tests for the four OAuth integration routers
-    (calendar, github, fitbit, oura). All four follow the same
-    pattern: auth-url, connect, status, disconnect, plus a
-    domain-specific fetch endpoint.
+    """Cross-cutting tests for the OAuth integration routers
+    (calendar, github), which follow one pattern: auth-url,
+    connect, status, disconnect, plus a domain-specific fetch
+    endpoint; and what is left of fitbit and oura, which can
+    only be removed.
 
     These routers were at 56-74% coverage — most uncovered lines
     are simple thin-wrapper endpoint bodies that only run when an
@@ -65,14 +66,12 @@ class TestOAuthIntegrationRouters:
     def exchanged(self, monkeypatch) -> list[str]:
         """The codes that reached a service: none does in a test."""
         from beats.domain.calendar import CalendarService
-        from beats.domain.fitbit import FitbitService
         from beats.domain.github import GitHubService
-        from beats.domain.models import CalendarIntegration, FitbitIntegration, GitHubIntegration
+        from beats.domain.models import CalendarIntegration, GitHubIntegration
 
         codes: list[str] = []
         for service, made in (
             (CalendarService, CalendarIntegration(access_token="t", refresh_token="r")),
-            (FitbitService, FitbitIntegration(access_token="t", refresh_token="r")),
             (GitHubService, GitHubIntegration(access_token="t")),
         ):
 
@@ -89,12 +88,12 @@ class TestOAuthIntegrationRouters:
         (state,) = parse_qs(urlsplit(url).query)["state"]
         return state
 
-    @pytest.mark.parametrize("service", ["calendar", "github", "fitbit"])
+    @pytest.mark.parametrize("service", ["calendar", "github"])
     def test_a_service_is_connected_by_the_account_that_asked(
         self, client, mongo, auth_info, exchanged, service
     ):
         """A link with a stranger's code would otherwise put the stranger's
-        calendar, commits or sleep on the account of whoever opened it."""
+        calendar or commits on the account of whoever opened it."""
         connect = f"/api/{service}/connect"
         mine = auth_info["headers"]
         another = "calendar" if service != "calendar" else "github"
@@ -232,8 +231,8 @@ class TestOAuthIntegrationRouters:
         """DELETE /api/github/disconnect with a connected integration
         → disconnected:True and the doc is gone. Pin so the
         Settings → Integrations panel's "Disconnect" button reflects
-        actual state change (mirrors the fitbit/calendar disconnect
-        contracts)."""
+        actual state change (mirrors the calendar disconnect
+        contract)."""
         sync_client, db = self._db()
         db.github_integrations.insert_one(
             {
@@ -254,11 +253,23 @@ class TestOAuthIntegrationRouters:
 
     # -------- /api/fitbit --------
 
-    def test_fitbit_auth_url_returns_fitbit_consent_url(self, client, auth_info):
-        resp = client.get("/api/fitbit/auth-url", headers=auth_info["headers"])
-        assert resp.status_code == 200
-        url = resp.json()["url"]
-        assert url.startswith("https://www.fitbit.com/oauth2/authorize?")
+    @pytest.mark.parametrize(
+        ("method", "path", "sent", "code"),
+        [
+            ("GET", "/api/fitbit/auth-url", {}, "FITBIT_CLOSED"),
+            ("POST", "/api/fitbit/connect", {"params": {"code": "c"}}, "FITBIT_CLOSED"),
+            ("POST", "/api/oura/connect", {"json": {"access_token": "pat"}}, "OURA_TOKENS_ENDED"),
+        ],
+    )
+    def test_a_service_that_closed_says_so(
+        self, client, mongo, auth_info, method, path, sent, code
+    ):
+        """The apps already installed still offer both, and show the API's words."""
+        gone = client.request(method, path, headers=auth_info["headers"], **sent)
+        assert gone.status_code == 410
+        assert gone.json()["code"] == code
+        assert "can't be connected any more" in gone.json()["detail"]
+        assert mongo.oura_integrations.count_documents({}) == 0
 
     def test_fitbit_status_connected_reports_user_id(self, client, auth_info):
         """GET /api/fitbit/status with a connected integration →

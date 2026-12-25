@@ -69,8 +69,6 @@ src/beats/
 │   ├── project_places.py Pure: the projects a directory or a GitHub repository belongs to, for the daemon's suggestion and `resolve_project`
 │   ├── calendar.py      Google Calendar OAuth + event fetching
 │   ├── github.py        GitHub OAuth + commit correlation; signing in with GitHub is `auth/github.py`
-│   ├── fitbit.py        Fitbit OAuth + biometric sync
-│   ├── oura.py          Oura PAT + biometric sync
 │   └── utils.py         Date helpers (week-of, ISO conversion)
 ├── coach/        AI coach — streaming chat, brief generation, memory
 │   ├── chat.py, gateway.py, context.py, tools.py, memory.py, …

@@ -242,14 +242,6 @@ class Settings(BaseSettings):
         validation_alias="GITHUB_REDIRECT_URI",
     )
 
-    # Fitbit OAuth (optional)
-    fitbit_client_id: str = Field(default="", validation_alias="FITBIT_CLIENT_ID")
-    fitbit_client_secret: str = Field(default="", validation_alias="FITBIT_CLIENT_SECRET")
-    fitbit_redirect_uri: str = Field(
-        default="http://localhost:8080/settings?fitbit=callback",
-        validation_alias="FITBIT_REDIRECT_URI",
-    )
-
     # Single sign-on through OpenID Connect (optional second front door)
     #
     # Beats keeps its own email + passkey login exactly as it is. Each entry

@@ -21,8 +21,7 @@ from beats.domain_fakes import (
 
 class TestGitHubAuthUrl:
     """get_auth_url builds the OAuth consent URL. Pin client_id +
-    redirect_uri + scope — same risk profile as the Fitbit URL test
-    (any missing param → silent rejection)."""
+    redirect_uri + scope (any missing param → silent rejection)."""
 
     def test_includes_client_id_redirect_and_scope(self, monkeypatch):
         from beats.domain.github import GitHubService
@@ -360,8 +359,7 @@ class TestCalendarEnsureFreshToken:
          on a refresh attempt that's guaranteed to fail)
       3. Expired with refresh_token → POST refresh grant, persist
 
-    Branch 2 is calendar-specific — Fitbit doesn't have it. Pin
-    so a regression doesn't fire a refresh request that would burn
+    Pin branch 2 so a regression doesn't fire a refresh request that would burn
     a request slot for no purpose."""
 
     async def test_returns_same_when_not_expired(self, monkeypatch):
@@ -442,7 +440,7 @@ class TestCalendarEnsureFreshToken:
 class TestCalendarFetchEvents:
     """fetch_events iterates calendar_ids (a user can have multiple
     calendars connected) and aggregates their events. Two distinct
-    risks vs Fitbit/GitHub:
+    risks vs GitHub:
       1. all-day events use {"date": "YYYY-MM-DD"} not {"dateTime"} —
          pin the all_day boolean derivation
       2. one calendar's failure must not drop the others"""

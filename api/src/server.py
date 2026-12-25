@@ -179,8 +179,8 @@ DEVICE_ALLOWED_PREFIXES = (
     "/api/analytics/heatmap",
     "/api/analytics/tags",
     # The Mac app's Body screen reads the week's biometrics (GET /api/biometrics/),
-    # not just the daily push above, and its Settings show and change the Fitbit
-    # and Oura connections.
+    # not just the daily push above, and its Settings remove a Fitbit
+    # or Oura token kept from before.
     "/api/biometrics",
     "/api/fitbit",
     "/api/oura",

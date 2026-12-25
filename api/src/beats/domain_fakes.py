@@ -529,25 +529,6 @@ class _FakeHTTPResponse:
         return self._json
 
 
-class _FakeOuraIntegrationRepo:
-    """In-memory OuraIntegrationRepository fake."""
-
-    def __init__(self, integration=None):
-        self._integration = integration
-
-    async def get(self):
-        return self._integration
-
-    async def upsert(self, integration):
-        self._integration = integration
-        return integration
-
-    async def delete(self) -> bool:
-        had = self._integration is not None
-        self._integration = None
-        return had
-
-
 def _patch_httpx(monkeypatch, route_map: dict):
     """Monkeypatch httpx.AsyncClient to return canned responses for
     URLs that contain any key in `route_map`. Values may be a
@@ -579,39 +560,6 @@ def _patch_httpx(monkeypatch, route_map: dict):
             return await self.get(url, headers=headers, params=params)
 
     monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
-
-
-class _FakeFitbitIntegrationRepo:
-    def __init__(self, integration=None):
-        self._integration = integration
-
-    async def get(self):
-        return self._integration
-
-    async def upsert(self, integration):
-        self._integration = integration
-        return integration
-
-    async def delete(self) -> bool:
-        had = self._integration is not None
-        self._integration = None
-        return had
-
-
-def _fitbit_settings(monkeypatch):
-    """Build a Settings instance with deterministic Fitbit creds.
-
-    BaseSettings fields use `validation_alias`, which means kwargs on
-    the field's Python name are silently ignored — the alias (env-var
-    casing) is the only populated path. We set env vars via
-    monkeypatch so the Settings constructor reads them, then reset
-    on test teardown."""
-    from beats.settings import Settings
-
-    monkeypatch.setenv("FITBIT_CLIENT_ID", "cid-fb")
-    monkeypatch.setenv("FITBIT_CLIENT_SECRET", "csec-fb")
-    monkeypatch.setenv("FITBIT_REDIRECT_URI", "https://beats.test/oauth/fitbit")
-    return Settings()
 
 
 def _no_op_raise_for_status(self):

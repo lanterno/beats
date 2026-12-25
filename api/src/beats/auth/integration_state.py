@@ -1,6 +1,6 @@
 """The `state` of connecting a service: which account asked for it.
 
-Google, GitHub and Fitbit send the browser back to the web app with a code, and
+Google and GitHub send the browser back to the web app with a code, and
 the web app posts it. Nothing in the code says who asked, so a link carrying a
 stranger's would put the stranger's account on whoever opened it. The address
 the browser is sent out with therefore carries a `state`, which the service
@@ -20,7 +20,7 @@ from fastapi import HTTPException, status
 
 from beats.settings import settings
 
-Service = Literal["calendar", "fitbit", "github"]
+Service = Literal["calendar", "github"]
 
 STATE_TTL_SECONDS = 15 * 60
 """Long enough to sign in to the service and read what it asks."""

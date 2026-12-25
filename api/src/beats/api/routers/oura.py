@@ -1,38 +1,41 @@
-"""Oura API router — personal access token connection and status."""
+"""Oura, which nobody can connect any more.
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+It was connected with a personal access token, and Oura has given those up.
+What is left is for whoever connected before: whether a token is still kept, and
+removing it. The address that took a token answers why it doesn't, since the
+apps already installed still call it (roadmaps/biometric-sync.md).
+"""
 
-from beats.api.dependencies import OuraServiceDep
+from fastapi import APIRouter, HTTPException, status
+
+from beats.api.dependencies import OuraIntegrationRepoDep
 
 router = APIRouter(prefix="/api/oura", tags=["oura"])
 
 
-class OuraConnectRequest(BaseModel):
-    access_token: str
-
-
-@router.post("/connect")
-async def connect(body: OuraConnectRequest, service: OuraServiceDep) -> dict:
-    """Connect Oura by validating a personal access token."""
-    integration = await service.connect(body.access_token)
-    return {
-        "connected": True,
-        "oura_user_id": integration.oura_user_id,
-    }
+@router.post("/connect", deprecated=True)
+async def connect() -> None:
+    """410 OURA_TOKENS_ENDED: a token sent here is neither read nor kept."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail={
+            "code": "OURA_TOKENS_ENDED",
+            "message": "Oura has ended the personal access tokens this connected with, "
+            "so it can't be connected any more.",
+        },
+    )
 
 
 @router.delete("/disconnect")
-async def disconnect(service: OuraServiceDep) -> dict[str, bool]:
-    """Remove the Oura integration."""
-    deleted = await service.disconnect()
-    return {"disconnected": deleted}
+async def disconnect(repo: OuraIntegrationRepoDep) -> dict[str, bool]:
+    """Remove the Oura token kept from before."""
+    return {"disconnected": await repo.delete()}
 
 
 @router.get("/status")
-async def get_status(service: OuraServiceDep) -> dict:
-    """Check if Oura is connected."""
-    integration = await service.repo.get()
+async def get_status(repo: OuraIntegrationRepoDep) -> dict:
+    """Whether an Oura token is still kept from before."""
+    integration = await repo.get()
     if integration and integration.enabled:
         return {
             "connected": True,

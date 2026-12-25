@@ -18,11 +18,9 @@ from beats.domain.calendar import CalendarService
 from beats.domain.contract_service import ContractService
 from beats.domain.employment import EmploymentService
 from beats.domain.exceptions import NoActiveTimer, TimerChanged
-from beats.domain.fitbit import FitbitService
 from beats.domain.github import GitHubService
 from beats.domain.intelligence import IntelligenceService
 from beats.domain.models import Beat, ExpectedBeat
-from beats.domain.oura import OuraService
 from beats.domain.services import BeatService, ProjectService, TimerService
 from beats.domain.utils import normalize_tz
 from beats.infrastructure.assistant_notes import (
@@ -651,22 +649,3 @@ FitbitIntegrationRepoDep = Annotated[
 OuraIntegrationRepoDep = Annotated[
     OuraIntegrationRepository, Depends(get_oura_integration_repository)
 ]
-
-
-def get_fitbit_service(
-    repo: Annotated[FitbitIntegrationRepository, Depends(get_fitbit_integration_repository)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> FitbitService:
-    """Get the Fitbit service with injected repository and settings."""
-    return FitbitService(settings=settings, repo=repo)
-
-
-def get_oura_service(
-    repo: Annotated[OuraIntegrationRepository, Depends(get_oura_integration_repository)],
-) -> OuraService:
-    """Get the Oura service with injected repository."""
-    return OuraService(repo=repo)
-
-
-FitbitServiceDep = Annotated[FitbitService, Depends(get_fitbit_service)]
-OuraServiceDep = Annotated[OuraService, Depends(get_oura_service)]
