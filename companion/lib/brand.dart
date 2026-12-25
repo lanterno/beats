@@ -13,4 +13,4 @@ const String assistantName = 'Pete';
 
 /// Where a person writes to reach the operator — the address PRIVACY.md
 /// gives for deletion. Stamped from the same `shared/brand.json`.
-const String contactEmail = 'ahmed.elghareeb@proton.me';
+const String contactEmail = 'hello@lifepete.com';
