@@ -108,6 +108,12 @@ build, test and publish it.
     notes and tags, and when the last session ended. The extension keeps what the popup shows and
     drops the rest.
 
+18. **The popup is wide, not tall** (asked for by the owner on 2026-12-25). It opens on a laptop, where
+    a phone's column was mostly scrolling: the timer lies across the top, and the projects, today and the
+    week stand side by side under it, each scrolling by itself. 760 px, where browsers stop at 800 by 600.
+    Before the first project it is one question, and narrower. It is measured in Firefox too, which sizes
+    a field and a grid in its own way: the first Start button stood outside its panel there and nowhere else.
+
 ## Limits accepted
 
 - A connected browser does not track offline: a start or a stop without a network fails and says

@@ -23,6 +23,7 @@ export function Today({ view, projects, now, act, busy }: Props) {
 			<Heading title="Today">
 				<Total minutes={minutes} />
 			</Heading>
+			{sessions.length === 0 && <p className="soft">Nothing finished yet.</p>}
 			<Sessions sessions={sessions} projects={projects} act={act} busy={busy} />
 		</section>
 	);

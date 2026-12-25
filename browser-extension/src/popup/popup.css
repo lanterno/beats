@@ -4,11 +4,31 @@ html:has(body.popup) {
 	background: var(--sky-foot);
 }
 
+/* A popup is as wide as its body asks, up to 800 px. */
 body.popup {
-	width: 360px;
+	width: 760px;
 	background:
-		radial-gradient(circle at 306px 6px, var(--sun) 0, transparent 150px),
+		radial-gradient(circle at calc(100% - 54px) 6px, var(--sun) 0, transparent 150px),
 		var(--sky);
+}
+
+/* Before the first project there is one question to answer. */
+body.popup:has(.first) {
+	width: 460px;
+}
+
+.beside {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1.08fr);
+	gap: 10px;
+}
+
+.beside > .panel {
+	min-width: 0;
+	max-height: 300px;
+	padding: 12px 14px;
+	overflow-y: auto;
+	scrollbar-width: thin;
 }
 
 .head {
@@ -96,22 +116,39 @@ main > .panel {
 }
 
 .timer .pair {
-	display: grid;
-	gap: 6px;
+	display: flex;
+	gap: 8px;
 }
 
-.timer .pair .btn {
-	min-height: 36px;
+.what {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: 20px;
 }
 
 .clock {
-	font-size: 40px;
-	line-height: 1.2;
+	grid-row: 1 / 3;
+	grid-column: 1;
+	align-self: center;
+	font-size: 46px;
+	line-height: 1.1;
+}
+
+.what .on {
+	align-self: end;
+	font-size: 15px;
+}
+
+.when {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
 }
 
 .heading {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
+	min-height: 26px;
 	justify-content: space-between;
 }
 
@@ -190,11 +227,21 @@ button.row:hover:not(:disabled) .go,
 	margin-top: 6px;
 }
 
+/* Under a list too long for its panel, which scrolls behind it. */
 .add {
-	display: inline-flex;
+	position: sticky;
+	bottom: -12px;
+	display: flex;
 	align-items: center;
 	gap: 6px;
-	margin-top: 4px;
+	width: 100%;
+	margin: 4px 0 -12px;
+	background: var(--panel);
+	box-shadow: 0 6px 0 var(--panel);
+}
+
+.link.add {
+	padding: 6px 0 12px;
 }
 
 .week {
@@ -265,14 +312,16 @@ button.row:hover:not(:disabled) .go,
 	gap: 4px;
 	margin: 0 -6px;
 	padding: 3px;
-	border-radius: 999px;
+	border-radius: 15px;
 	background: var(--wash);
 }
 
 .weeks button {
-	min-height: 28px;
-	padding: 0 10px;
-	border-radius: 999px;
+	display: grid;
+	justify-items: center;
+	padding: 4px 6px;
+	border-radius: 12px;
+	line-height: 1.3;
 	color: var(--ink-soft);
 }
 

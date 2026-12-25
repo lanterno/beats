@@ -43,7 +43,7 @@ export function Week({ view, projects, now, act, busy }: Props) {
 							setOpen(null);
 						}}
 					>
-						{name} <Total minutes={total(weekOf(now, i))} />
+						<span>{name}</span> <Total minutes={total(weekOf(now, i))} />
 					</button>
 				))}
 			</div>

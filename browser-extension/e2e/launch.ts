@@ -14,7 +14,7 @@ export async function launch(build: string, options: BrowserContextOptions = {})
 			? { executablePath: process.env.CHROMIUM_PATH }
 			: { channel: "chromium" }),
 		args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`],
-		viewport: { width: 360, height: 600 },
+		viewport: { width: 760, height: 560 },
 		locale: "en-GB",
 		...options,
 	});

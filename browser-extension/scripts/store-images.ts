@@ -52,7 +52,7 @@ async function takeAll(scheme: "light" | "dark") {
 		await page.waitForTimeout(300);
 		return (await page.screenshot({ fullPage: name === "popup" })).toString("base64");
 	};
-	const popup = await shot("popup", 360, 600);
+	const popup = await shot("popup", 760, 300);
 	await keep({ local: { ...local, running: null } });
 	const options = await shot("options", 640, 700);
 	await extension.close();
@@ -65,8 +65,8 @@ interface Picture {
 	scheme: "light" | "dark";
 	title: string;
 	text?: string;
-	/** The screenshot, and how wide it is drawn. */
-	image?: [string, number];
+	/** The screenshot, how wide it is drawn, and whether it stands under the words. */
+	image?: [string, number, "beside" | "under"];
 }
 
 const light = await takeAll("light");
@@ -79,7 +79,7 @@ const pictures: Picture[] = [
 		scheme: "light",
 		title: "One click, and the time counts",
 		text: "Name what you are working on and press Start. No account, nothing to set up.",
-		image: [light.popup, 430],
+		image: [light.popup, 960, "under"],
 	},
 	{
 		file: "2-week.png",
@@ -87,7 +87,7 @@ const pictures: Picture[] = [
 		scheme: "dark",
 		title: "This week beside the last",
 		text: "The hours of each project, and every day a click away. Left the timer on? End it earlier.",
-		image: [dark.popup, 380],
+		image: [dark.popup, 960, "under"],
 	},
 	{
 		file: "3-yours.png",
@@ -95,7 +95,7 @@ const pictures: Picture[] = [
 		scheme: "light",
 		title: "Your time stays in your browser",
 		text: "Take it away as a CSV. Or connect a free account when you want it on your other devices.",
-		image: [light.options, 640],
+		image: [light.options, 640, "beside"],
 	},
 	{ file: "promo-440x280.png", size: [440, 280], scheme: "light", title: APP_NAME },
 ];
@@ -116,10 +116,16 @@ for (const { file, size, scheme, title, text, image } of pictures) {
 		p { font-size: 23px; line-height: 1.5; margin: 0; }
 		img { align-self: flex-start; margin: 44px 84px 0 0; border-radius: 20px;
 			box-shadow: 0 34px 70px -24px rgb(10 25 45 / .55); }
+		.under { flex-direction: column; align-items: center; }
+		.under .words { flex: none; padding: 40px 0 0; text-align: center; }
+		.under .words svg { display: none; }
+		.under h1 { margin: 0 0 10px; }
+		.under img { align-self: center; margin: 34px 0 0; }
 		.small { flex: 1; display: grid; place-content: center; justify-items: center; }
 		.small svg { width: 104px; height: 104px; }
 		.small h1 { font-size: 46px; margin: 12px 0 0; }
 	</style>
+	<body class="${image?.[2] ?? ""}">
 	<div class="${image ? "words" : "small"}">${mark}<h1>${title}</h1>${text ? `<p>${text}</p>` : ""}</div>
 	${image ? `<img width="${image[1]}" src="data:image/png;base64,${image[0]}">` : ""}`);
 	await page.evaluate(() => document.fonts.ready);

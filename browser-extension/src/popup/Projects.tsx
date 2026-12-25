@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { dayOf, duration, minutesBetween } from "../lib/time.ts";
 import { NAME_LENGTH } from "../tracker/local.ts";
 import type { Project, View } from "../tracker/types.ts";
 import { Icon } from "../ui/icons.tsx";
@@ -49,10 +48,6 @@ export function Projects({ view, act, busy }: Props) {
 
 function StartRow({ project, view, act, busy }: Props & { project: Project }) {
 	const running = view.running?.projectId === project.id;
-	const today = dayOf(Date.now());
-	const minutes = view.sessions
-		.filter((s) => s.projectId === project.id && dayOf(s.start) === today)
-		.reduce((sum, s) => sum + minutesBetween(s.start, s.end), 0);
 	return (
 		<li>
 			<button
@@ -69,7 +64,6 @@ function StartRow({ project, view, act, busy }: Props & { project: Project }) {
 					{/* Its hours are read by somebody else, so the row says who. */}
 					{project.organisation && <small className="soft"> {project.organisation}</small>}
 				</span>
-				{minutes >= 0.5 && <span className="figures soft">{duration(minutes)}</span>}
 				<span className="go">
 					<Icon name={running ? "stop" : "play"} size={12} />
 				</span>

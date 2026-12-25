@@ -127,9 +127,11 @@ function Tracker({
 				/>
 			)}
 			{running && leftOn && <LeftOn start={running.start} now={now} act={act} busy={busy} />}
-			<Projects view={view} act={act} busy={busy} />
-			<Today view={view} projects={projects} now={now} act={act} busy={busy} />
-			<Week view={view} projects={projects} now={now} act={act} busy={busy} />
+			<div className="beside">
+				<Projects view={view} act={act} busy={busy} />
+				<Today view={view} projects={projects} now={now} act={act} busy={busy} />
+				<Week view={view} projects={projects} now={now} act={act} busy={busy} />
+			</div>
 		</>
 	);
 }
@@ -157,7 +159,7 @@ function Timer({ view, paused, projects, now, act, busy, onEarlier }: TimerProps
 	const project = id ? projects.get(id) : undefined;
 	return (
 		<section className="panel timer" aria-label="Timer">
-			<div className="grow">
+			<div className="grow what">
 				<div className={running ? "on" : "on soft"}>
 					<Dot color={project?.color} />
 					<span className="truncate">{project?.name ?? "A project"}</span>
@@ -165,18 +167,20 @@ function Timer({ view, paused, projects, now, act, busy, onEarlier }: TimerProps
 				<div className={running ? "figures clock" : "figures clock soft"} role="timer">
 					{clock(running ? now - running.start : 0)}
 				</div>
-				<p className="soft">
-					{running
-						? `since ${timeFrom(now, running.start)}`
-						: onBreak
-							? `paused at ${timeFrom(now, onBreak.at)}`
-							: "nothing running"}
-				</p>
-				{onEarlier && (
-					<button type="button" className="link" onClick={onEarlier}>
-						Started earlier?
-					</button>
-				)}
+				<div className="when">
+					<p className="soft">
+						{running
+							? `since ${timeFrom(now, running.start)}`
+							: onBreak
+								? `paused at ${timeFrom(now, onBreak.at)}`
+								: "nothing running"}
+					</p>
+					{onEarlier && (
+						<button type="button" className="link" onClick={onEarlier}>
+							Started earlier?
+						</button>
+					)}
+				</div>
 			</div>
 			{running ? (
 				<div className="pair">
