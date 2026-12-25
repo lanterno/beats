@@ -112,10 +112,10 @@ export const RUNBOOKS: Runbook[] = [
 		about:
 			"Somebody told many others, or the coach has cost 80% of what everybody may cost in a month. Most of it holds by itself; what can run out is the coach's money, the day's mail and the database.",
 		steps: [
-			"Before, if you know the day: set min_instances to 1 in the tfvars, so that nobody waits for a cold start, set a ceiling for the coach and everybody together on Access and controls, and lower coach_monthly_budget_usd for the week. Then freeze the API's deploys from Releases once the last build is live.",
-			"During, read Today for errors and latency, and Trust and safety for the hour's sign-ups. People from many networks who write something are people: leave them.",
+			"Before, if you know the day: set min_instances to 1 in the tfvars, so that nobody waits for a cold start, set a ceiling for the coach and everybody together on Limits and abuse, and lower coach_monthly_budget_usd for the week. Then freeze the API's deploys from Releases once the last build is live.",
+			"During, read Today for errors and latency, and Limits and abuse for the hour's sign-ups. People from many networks who write something are people: leave them.",
 			"If it is more than the service bears, slow sign-ups there: press Slow or pause all sign-ups, then a number, then Set this control. It ends by itself after four hours, and nobody who has an account is kept out.",
-			"The coach's ceiling: raise it on Access and controls if these are people using him. If a few accounts are far above the rest, lower theirs instead. Past the ceiling everybody reads that he is back on the 1st.",
+			"The coach's ceiling: raise it on Limits and abuse if these are people using him. If a few accounts are far above the rest, lower theirs instead. Past the ceiling everybody reads that he is back on the 1st.",
 			"The day's codes by mail are a limit of their own, shared with confirmations and security notices. Leave it; its runbook is The day's mail is running out.",
 			"After, take back what you set for the week, and lift the freeze.",
 		],
@@ -128,7 +128,7 @@ export const RUNBOOKS: Runbook[] = [
 			"What Atlas counts against the cluster's storage limit — the documents uncompressed, plus their indexes — has reached 80% of the limit the operator deployment is told. The cluster is resized by hand, so nothing grows it for you.",
 		steps: [
 			"Open Capacity and cost. The database tile says how much of the limit is used, the headline says when the pace reaches it, and the collections say which one is growing.",
-			"If one collection grows out of proportion, find out why before paying for room: Trust and safety shows the accounts furthest from the median.",
+			"If one collection grows out of proportion, find out why before paying for room: Limits and abuse shows the accounts furthest from the median.",
 			"Otherwise move the cluster to a larger tier in Atlas. In the same change set database_storage_limit_mb in the tfvars to the new tier's limit, or to null on a dedicated tier with no fixed ceiling, and deploy: until then the page measures against the old one.",
 		],
 	},
@@ -150,7 +150,7 @@ export const RUNBOOKS: Runbook[] = [
 		about:
 			"An operator threw one of the platform's switches: the coach, webhook delivery, imports or sign-ups. Users of that thing get a fixed 409 sentence; everything else works.",
 		steps: [
-			"Open access and controls and read who set it, when it ends and why. Every pause ends by itself within 7 days at most.",
+			"Open limits and abuse and read who set it, when it ends and why. Every pause ends by itself within 7 days at most.",
 			"If the incident is over, clear it: the public API notices within 30 seconds. If it is not, leave it, and set it again before it expires if it must outlast its end.",
 			"Webhooks paused were dropped, not held: the WEBHOOKS_PAUSED_DROPPED lines in the API's log count what was lost.",
 		],
@@ -276,7 +276,7 @@ export const RUNBOOKS: Runbook[] = [
 		steps: [
 			"The line in the API's log says which: MAIL_HALF_SPENT, MAIL_SPENT, CONFIRMS_SPENT or NOTICES_SPENT. CONFIRMS_SPENT is the codes by which signed-in people confirm that it is them, which are counted apart.",
 			"For the codes, see in the request log whether they were asked for at /api/auth/register/start, by people signing up, at /api/auth/email/start, by people signing in by email, or at /api/account/addresses/code, by accounts confirming an address.",
-			"Many sign-ups started and few finished, which are the ones Trust and safety counts, is a flood, and from several networks, since one gets 30 codes a day: pause sign-ups from Access and controls until it stops. That stops no code of an account's own, and none asked for at /api/auth/email/start: where those are the flood, setting email_sign_in_enabled to false in the tfvars stops them, and shuts out everybody whose only way in is email. People shows how many.",
+			"Many sign-ups started and few finished, which are the ones Limits and abuse counts, is a flood, and from several networks, since one gets 30 codes a day: pause sign-ups there until it stops. That stops no code of an account's own, and none asked for at /api/auth/email/start: where those are the flood, setting email_sign_in_enabled to false in the tfvars stops them, and shuts out everybody whose only way in is email. People shows how many.",
 			"Anything else is growth: raise the ceiling in api/src/beats/auth/email_codes.py, under what Cloudflare takes in a day.",
 			"NOTICES_SPENT has nothing to do with sign-ups: it is a few accounts changing what opens them back and forth, each told of 20 changes a day. The ceiling is in api/src/beats/api/notices.py.",
 		],

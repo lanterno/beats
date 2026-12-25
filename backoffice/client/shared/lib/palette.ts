@@ -5,11 +5,12 @@
  * address or id (docs/backoffice.md § The pages). A command never runs from
  * it. Pages and commands are a short static list, so they are filtered by what
  * was typed; **people are not**: an account is found only by a whole address,
- * through the same POST the Accounts page makes, or by a whole id. A fragment
+ * through the same POST People makes, or by a whole id. A fragment
  * finds no one, and there is no "did you mean".
  */
 
 import { ACCOUNT_COMMANDS } from "@/shared/commands";
+import { PAGES } from "./menu";
 
 const IDENTIFIER = /^[0-9a-f]{24}$/i;
 /** Something@something.something with no spaces: the shape of a whole
@@ -35,23 +36,6 @@ export interface Destination {
 	label: string;
 	to: string;
 }
-
-export const PAGES: Destination[] = [
-	{ label: "Today", to: "/" },
-	{ label: "Plan", to: "/plan" },
-	{ label: "Results", to: "/results" },
-	{ label: "Accounts", to: "/accounts" },
-	{ label: "Organisations", to: "/organisations" },
-	{ label: "People", to: "/people" },
-	{ label: "Trust and safety", to: "/trust" },
-	{ label: "Capacity and cost", to: "/capacity" },
-	{ label: "Releases", to: "/releases" },
-	{ label: "Access and controls", to: "/access" },
-	{ label: "Jobs and windows", to: "/jobs" },
-	{ label: "Privacy and compliance", to: "/compliance" },
-	{ label: "Audit log", to: "/audit" },
-	{ label: "Runbooks", to: "/runbooks" },
-];
 
 /** Pages whose name contains the typed text; every page for nothing typed. */
 export function pagesFor(intent: Intent): Destination[] {

@@ -293,7 +293,7 @@ controls*, each through its own review and the runner like every mutation.
   `signups`) and four limits (`writes_per_minute_beats`,
   `writes_per_minute_signals`, `imports_per_hour`, `coach_usd_per_month`), each with `network`
   null, for everyone; and beside the `signups` one, a document per network
-  slowed on its own (see *Trust and safety* under § The pages), carrying the
+  slowed on its own (see *Limits and abuse* under § The pages), carrying the
   network's key and an `expires_at` equal to its `until`, which a TTL index
   deletes, so a key lives no longer than its slow-down. The two kinds never
   overwrite each other: `control.clear` with a `network` lifts that network's
@@ -363,9 +363,9 @@ controls*, each through its own review and the runner like every mutation.
   row for it due when it ends, by what it does and to whom (`control_paused`;
   `control_slowed` for sign-ups slowed for everyone; one
   `control_slowed_network` row counting every network slowed, due when the
-  first ends), and *Access and controls* shows the allowlist read-only beside
-  the switches: the list is an environment value, and changing it is a
-  deploy. The page gives each network's slow-down a row of its own under
+  first ends), and *Limits and abuse* shows the switches. The allowlist is read-only on
+  *Who can get in*: it is an environment value, and changing it is a deploy.
+  The page of the switches gives each network's slow-down a row of its own under
   sign-ups, never showing its key, with its own Change and Clear. `GET
   /controls` is the one read that carries a key (`ControlState.network`), so
   the page can hand it back; `control.set` and `control.clear` record in
@@ -652,7 +652,7 @@ cannot keep.
   whether the product is up, and what customers are told; storage and this month's
   coach spend; what shipped; the back office's last few commands; and one link —
   the accounts a per-account write limit refused, which is a log query because
-  nothing stores a refusal (see *Trust and safety* below).
+  nothing stores a refusal (see *Limits and abuse* below).
 
   *Yours to do* is five kinds of row: a failed job, an open erasure request, an
   account near its coach cap, the coach near the month's ceiling, and the database
@@ -668,7 +668,7 @@ cannot keep.
   plan read it says nothing. *Growing it* has the sign-ups of the last seven days
   against the seven before, the people who logged time last week against the week
   before, how many of a group came back, and how far the plan is, with when that was
-  read. They are the reads *Results* and *Trust and safety* make already.
+  read. They are the reads *Results* and *Limits and abuse* make already.
 
   The first sentence (`client/shared/lib/today.ts`) is read off five checks: live health, the API's deploy state, its
   builds, the public status file and the queue. Until 2026-12-22 it was read off the queue
@@ -780,27 +780,30 @@ cannot keep.
   opened afresh. A reload keeps the state; a new tab or a copied link loses
   it, and the page then says to start again from where the network was
   chosen, rather than offering the act for everyone.
-- **Access and controls**: the switches and the global limits (§ Controls),
-  each thrown from its review page; who can get in, read off the allowlist;
-  what each role can do; and the access review as a list to read down, since
-  nothing records that it was done.
+- **Who can get in** (`/access`, *Access and controls* until 2026-12-25): the
+  allowlist as it was read; what each role can do; and the access review as a list to
+  read down, since nothing records that it was done.
 - **Runbooks**: static pages in the bundle (`client/shared/runbooks.ts`), each
   with a `reviewed_on` and marked stale after six months, linked from the
   queue rows they fit. The alert runbooks restate the `documentation` blocks
   in `terraform/alerts.tf`, and change with them. A bad release's says to
   revert on `main`. Nothing records when one was last used.
-- **Accounts**: found by exact email (compared in its normal form, over the main
-  address, every proved one and those taken off in the last 30 days) or by id. An
-  address can mean several accounts, so each match says when it proved it or that it
-  was taken off, and an account's page lists every address with both days, which a
-  request by mail is judged on ([account-controls.md](account-controls.md), *Addresses*);
-  no prefix search, which would serve fishing, and no search over anything
-  anyone wrote. Until 2026-11-16 there was no browsable list either; *People*
-  (below) is now that list, by decision, and since 2026-12-18 this page shows it
-  too, under the lookup (`shared/ui/Everyone.tsx`, one request for both pages),
-  so an account can be picked as well as typed. The lookup stays the way in from
-  a support mail: it finds an address that is not an account's main one, or was
-  taken off lately, which the list does not show. One account shows its states, counts, a storage estimate
+- **People** (`GET /api/operator/accounts`; one page with *Accounts* since 2026-12-25,
+  and `/accounts` leads to it). On top is the lookup, by exact email (compared in its
+  normal form, over the main address, every proved one and those taken off in the last
+  30 days) or by id. An address can mean several accounts, so each match says when it
+  proved it or that it was taken off, and an account's page lists every address with both
+  days, which a request by mail is judged on
+  ([account-controls.md](account-controls.md), *Addresses*); no prefix search, which
+  would serve fishing, and no search over anything anyone wrote. The lookup stays the way
+  in from a support mail: it finds an address that is not an account's main one, or was
+  taken off lately, which the list does not show.
+
+  Under it is every account, 50 at a time, cut down by a press: new this week, no session
+  yet, suspended. What is chosen is kept in the address, which names nobody. There is no
+  *came back* and no *went quiet*: those would read each person's working days, and
+  *Results* says how many, in groups. More on the list is under *People and Results*.
+- **An account** (`/accounts/{id}`). One account shows its states, counts, a storage estimate
   (`$bsonSize` summed per user-keyed collection, computed for one account on
   this page only, never for a list), coach spend against its cap, connected
   integrations, its paired devices and its assistants (when each was made, last
@@ -825,19 +828,22 @@ cannot keep.
   now would find its closing day come — are links into their reviews,
   offered only while no owner is left. A queued deletion is read off the job
   queue and shown on the list and the page, with the review that cancels it.
-- **The menu** is *Now*, *Marketing and sales* (Plan and Results), *People* and *Platform*, and
-  last *Records*, one entry that opens onto the four pages that are seldom needed: Jobs and
-  windows, Privacy and compliance, Audit log and Runbooks (2026-12-25). It stands open while
-  one of them is shown, and carries the count of failed jobs while it is closed.
+- **The menu** has nine entries (2026-12-25; it had fourteen): *Today*; *Marketing and sales*,
+  which is Plan and Results; *Customers*, which is People and Organisations; *Run*, which is
+  Releases, Capacity and cost, and Limits and abuse; and last *Records*, one entry that opens
+  onto the five pages that are seldom needed: Jobs and windows, Privacy and compliance, Audit
+  log, Runbooks and Who can get in. It stands open while one of them is shown, and carries the
+  count of failed jobs while it is closed. The menu, the phone's strip and the palette read one
+  list (`client/shared/lib/menu.ts`), and it fits 1,280 by 800 without sliding.
 - **Plan** (`GET /api/operator/plan`; § The plan): how many things wait for the owner and how
   long they take, each opening in place with why, the words to copy, the place's rules
   and its answers, and below them what the owner answered, to be taken back; the bets, each with its count on a line that shows where we stop and go on;
   what Claude and others are on; the week's note. Closed below stand the whole roadmap by week,
   the words and the places. The menu's count is what waits for the owner.
-- **People** and **Results** (shipped 2026-11-16 as a group called *Growth*; Results was
+- **People and Results** (shipped 2026-11-16 as a group called *Growth*; Results was
   *Hours logged* until 2026-12-25, and `/hours` still leads to it):
-  the two pages for the people who run and market the product rather than
-  operate it, who need to know who the users are, whether they come back,
+  what the people who run and market the product need, beside what its operator does:
+  to know who the users are, whether they come back,
   and how much the product is used — a reading the operator alone never
   needed, which is why the back office had no list of accounts until now.
   The owner decided to serve them from here, as `viewer`s on the
@@ -849,8 +855,8 @@ cannot keep.
   sessions it holds — under four counts (accounts, new in 30 days, seen in
   7 and in 30), sorted by the column the reader picks, each row opening the
   account's page; the API answers at most the `limit` asked for (500 by
-  default, 2000 at most) beside the whole count. Both pages ask for 2000, and
-  say when they show fewer. Its title says how many have an account and how many
+  default, 2000 at most) beside the whole count. The page asks for 2000, and
+  says when it shows fewer. Its title says how many have an account and how many
   of them logged time last week. Not how many were seen, which a daemon or an
   assistant left running is, and which after a good month is mostly everybody who
   signed up in it. A sign-up nobody finished is in the list, marked, and in no
@@ -905,7 +911,8 @@ cannot keep.
     a sign-up is never tied to where it came from, and the page says so.
   - *Copy for Claude* puts these counts on the clipboard as plain text, with no group under five,
     for the chat the marketing plan is made in.
-- **Trust and safety**: outliers rather than guessed thresholds — coach spend, flow
+- **Limits and abuse** (`/trust`, *Trust and safety* until 2026-12-25): the switches and the
+  global limits (§ Controls), each thrown from its review page, under outliers rather than guessed thresholds — coach spend, flow
   windows today, sessions created, report links minted (the only public path
   serving a user's data), webhook destinations by domain (outbound HTTP from
   our servers is ours to answer for), devices per account, signups per day.
@@ -974,7 +981,7 @@ cannot keep.
   Today page links to. The address-keyed doors in `routers/auth.py` are
   deliberately out of both: scanners exhaust them all day, and
   `api_rejections` already counts them. Until a write ceiling is in force —
-  a control set on *Access*, an account's own limit, or a
+  a control set on *Limits and abuse*, an account's own limit, or a
   `WRITES_PER_MINUTE_*` setting — the refusal signal counts nothing, which
   the page says.
 - **Capacity and cost** (rebuilt to the mock 2026-11-14, from what the API

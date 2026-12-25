@@ -142,6 +142,40 @@ export function peopleHeadline(total: number, lastWeek: number | undefined): str
 	return `${have} ${lastWeek === 0 ? "Nobody" : whole(lastWeek)} logged time last week.`;
 }
 
+/** What the list can be cut down to, from what a row already holds. Who came
+ * back or went quiet is not one: that would read each person's working days
+ * (docs/backoffice.md § The pages, People). */
+export const SHOWN = [
+	{ id: "all", label: "Everyone" },
+	{ id: "new", label: "New this week" },
+	{ id: "unused", label: "No session yet" },
+	{ id: "suspended", label: "Suspended" },
+] as const;
+export type Shown = (typeof SHOWN)[number]["id"];
+
+/** The rows of one of them. A sign-up nobody finished is among everyone and in
+ * no other, as it is in no count. */
+export function showing(rows: readonly AccountRow[], shown: Shown, now: Date): AccountRow[] {
+	const weekAgo = now.getTime() - 7 * 86_400_000;
+	const of: Record<Shown, (row: AccountRow) => boolean> = {
+		all: () => true,
+		new: (row) => row.finished && stamp(row.created_at) >= weekAgo,
+		unused: (row) => row.finished && row.sessions === 0,
+		suspended: (row) => row.suspended,
+	};
+	return rows.filter(of[shown]);
+}
+
+export const PER_PAGE = 50;
+
+/** One page of a list, by a number out of the address: any that is none of
+ * its pages is the nearest that is. */
+export function pageOf<T>(rows: readonly T[], asked: number) {
+	const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+	const page = Math.min(pages, Math.max(1, Math.trunc(asked) || 1));
+	return { page, pages, rows: rows.slice((page - 1) * PER_PAGE, page * PER_PAGE) };
+}
+
 /** Over the list of everyone: how many it shows, and that a sign-up nobody
  * finished is a row in it and not an account. */
 export function everyoneNote({

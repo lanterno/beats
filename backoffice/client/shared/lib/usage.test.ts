@@ -8,8 +8,10 @@ import {
 	hoursOf,
 	hoursSentence,
 	loggedLastWeek,
+	pageOf,
 	peopleHeadline,
 	SPANS,
+	showing,
 	sortRows,
 } from "./usage";
 
@@ -156,5 +158,44 @@ describe("sortRows", () => {
 	});
 	it("keeps the API's order on a tie", () => {
 		expect(sortRows(rows, "projects").map((r) => r.id)).toEqual(["b", "c", "a"]);
+	});
+});
+
+describe("the list of people cut down", () => {
+	const person = (id: string, over: Partial<AccountRow> = {}): AccountRow => ({
+		id,
+		email: `${id}@example.com`,
+		created_at: "2026-01-01T00:00:00Z",
+		last_seen_on: null,
+		suspended: false,
+		finished: true,
+		projects: 0,
+		sessions: 3,
+		...over,
+	});
+	const now = new Date("2026-12-22T12:00:00Z");
+	const rows = [
+		person("new", { created_at: "2026-12-15T12:00:00Z" }),
+		person("older", { created_at: "2026-12-15T11:59:00Z" }),
+		person("unused", { sessions: 0 }),
+		person("abandoned", { sessions: 0, created_at: "2026-12-22T09:00:00Z", finished: false }),
+		person("held", { suspended: true }),
+	];
+	const ids = (shown: Parameters<typeof showing>[1]) =>
+		showing(rows, shown, now).map(({ id }) => id);
+
+	it("counts a sign-up nobody finished as nobody new", () => {
+		expect(ids("new")).toEqual(["new"]);
+		expect(ids("unused")).toEqual(["unused"]);
+		expect(ids("suspended")).toEqual(["held"]);
+		expect(ids("all")).toHaveLength(5);
+	});
+
+	it("shows the nearest page for a number that is none", () => {
+		const many = Array.from({ length: 101 }, (_, i) => i);
+		expect(pageOf(many, 3)).toEqual({ page: 3, pages: 3, rows: [100] });
+		expect(pageOf(many, 9).page).toBe(3);
+		expect(pageOf(many, Number.NaN).page).toBe(1);
+		expect(pageOf([], 1)).toEqual({ page: 1, pages: 1, rows: [] });
 	});
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { intentOf, PAGES, pagesFor, reviewsFor } from "./palette";
+import { PAGES } from "./menu";
+import { intentOf, pagesFor, reviewsFor } from "./palette";
 
 const ID = "65a1f0c2b3d4e5f601234567";
 

@@ -185,7 +185,7 @@ export const FAMILIES: Record<
 	},
 	control: {
 		named: as("name"),
-		back: () => ({ to: "/access", label: "Back to access and controls" }),
+		back: () => ({ to: "/trust", label: "Back to Limits and abuse" }),
 		typedLabel: () => "Type the control's name to confirm",
 		missing: "There is no control by that name.",
 	},
@@ -845,7 +845,7 @@ export const CONTROL_COMMANDS: CommandSpec[] = [
 		title: "Set it",
 		action: "Set this control",
 		about:
-			"Takes effect within 30 seconds, on every instance, for everyone it covers: everyone, or the one network handed over from Trust and safety. A pause has an end and lifts itself; a limit stays until it is cleared.",
+			"Takes effect within 30 seconds, on every instance, for everyone it covers: everyone, or the one network handed over from Limits and abuse. A pause has an end and lifts itself; a limit stays until it is cleared.",
 		notices: (_, name) =>
 			isLimit(name)
 				? "Whoever goes past it, at once: the request is refused with 429 RATE_LIMITED, and the app tries again later."

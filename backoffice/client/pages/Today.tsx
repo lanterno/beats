@@ -491,8 +491,8 @@ export function Today() {
 						", in the API's log on Google Cloud"
 					)}
 					. It stays empty until a write ceiling is in force: one set on{" "}
-					<Link to="/access" className="link">
-						Access
+					<Link to="/trust" className="link">
+						Limits and abuse
 					</Link>
 					, an account's own, or a <code>WRITES_PER_MINUTE_*</code> setting.
 				</Prose>

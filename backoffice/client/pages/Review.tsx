@@ -410,10 +410,10 @@ function CommandReview() {
 
 	if (!spec) {
 		return (
-			<Page title="No such command" back={{ to: "/accounts", label: "Back to accounts" }}>
+			<Page title="No such command" back={{ to: "/people", label: "Back to people" }}>
 				<Panel>
 					<Empty title="This page reviews a command.">
-						Open an account, or access and controls, and choose one of its acts.
+						Open an account, or Limits and abuse, and choose one of its acts.
 					</Empty>
 				</Panel>
 			</Page>
@@ -427,9 +427,9 @@ function CommandReview() {
 			<Page title="Start again from where you chose this" back={back}>
 				<Panel>
 					<Empty title="This page arrived without what it was handed.">
-						The network a sign-up slow-down covers is handed to this page by Trust and safety, or
-						access and controls, and is never in an address, so a new tab or a copied link arrives
-						without it. Choose it there again.
+						The network a sign-up slow-down covers is handed to this page by Limits and abuse, and
+						is never in an address, so a new tab or a copied link arrives without it. Choose it
+						there again.
 					</Empty>
 				</Panel>
 			</Page>

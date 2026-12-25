@@ -18,7 +18,7 @@ can go wrong and says little about who comes and who stays. So it gets a second 
   ([docs/backoffice.md](../docs/backoffice.md) § *The plan*).
 - **Results** says who came and who stayed. It is built
   ([docs/backoffice.md](../docs/backoffice.md) § *The pages*).
-- The menu, which had fourteen entries, shrinks to nine.
+- The menu, which had fourteen entries, has nine.
 
 Sizes below are Claude's work: S is one short session, M a long one, L several. Paths that begin with
 `app/`, `pages/` or `shared/` are in `backoffice/client/`, and those with `operator/`, `infrastructure/`
@@ -37,7 +37,6 @@ sentences that were not true and the pages that slid sideways on a phone were me
 - **It can hardly be used on a phone.** The menu is a strip 2,074 px long with three entries in
   view, and the link that cancels a job is off the screen. The phone design approved in
   [docs/backoffice-mock/](../docs/backoffice-mock/) was never built.
-- **People and Accounts draw the same list.**
 
 Worth keeping: the title that is a sentence, a review before every act, empty states that say what
 fills them, the "Back office" mark on every page, and an accessible base (axe finds almost
@@ -59,14 +58,14 @@ Records (opens)         Jobs and windows · Privacy and compliance · Audit log 
 | Today | built 2026-12-25 | Is it running, is it growing, what do I do next? |
 | Plan | built 2026-12-25 | What are we trying, what waits for me, what is Claude on? |
 | Results | built 2026-12-25 | Who came, and who stayed? |
-| People | Accounts, its lookup on top | Who is this, and what can I do about it? |
+| People | built 2026-12-25, with Accounts in it | Who is this, and what can I do about it? |
 | Organisations | gains seats, months approved, last act | Which teams rely on it, and who would pay? |
 | Releases, Capacity and cost | | What shipped before it broke? Will the database and the money last? |
-| Limits and abuse | Trust and safety, and the switches of Access and controls | Who uses far more than the rest, and where is the brake? |
+| Limits and abuse | built 2026-12-25 | Who uses far more than the rest, and where is the brake? |
 | Records | five pages, unchanged | What was done, what was promised, what waits |
 
 Sales has no page of its own: a list of organisations by how far they have got would be the list
-on Organisations a second time. Old addresses redirect (`/queue` does, `/accounts` will). Merging
+on Organisations a second time. Old addresses redirect. Merging
 health with releases, tabs inside Records and a bar of four places on the phone are the better end
 state, and wait until the owner uses it from a phone.
 
@@ -126,20 +125,12 @@ changed there when its step ships:
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
 sentences that were not true, shipped on 2026-12-22, steps 3 and 4, Plan with the owner's answers and the *Records* entry of the menu, on 2026-12-25, step 5, the brake for a day with many people
-([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and steps 6 and 7, Results and Today, on 2026-12-25.
+([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and steps 6 and 7, Results and Today, on 2026-12-25, as did the first half of step 8.
 
-- [ ] **8. One list of people, names, seats, nine entries** (L). The lookup moves on top
-  of People; pills instead of typing, from what a row already holds (new this week, no session yet,
-  suspended), 50 rows at a time, kept in the URL. No *came back* and no *quiet* there: that would take
-  each person's working days, and Results says how many, in groups. The queue and the job list carry an
-  organisation's name and a command's own title instead of ids; a review never prints what it asks you
-  to type. Organisations gains its columns, with the organisation reads carved out of
-  `operator_reads.py`. *Limits and abuse* keeps `/trust` and gains the two switch panels of
-  `pages/Access.tsx`; what is left of that page becomes *Who can get in* and keeps `/access`, and the
-  links to the switches move along (`shared/lib/queue.ts:133`, `:141`, `:152` and `:176`, `pages/Today.tsx:497`,
-  `shared/commands.ts:188`). The menu, the phone and ⌘K read one list, where today two are kept by hand
-  (`app/App.tsx:64`, `shared/lib/palette.ts:38`). *Done when* nine entries fit 1,280 by 800 and every old
-  address lands.
+- [ ] **8. Names and seats** (M; one list of people and nine entries, the first half of this step, are
+  built). The queue and the job list carry an organisation's name and a command's own title instead of
+  ids; a review never prints what it asks you to type. Organisations gains its columns, with the
+  organisation reads carved out of `operator_reads.py`.
 - [ ] **9. The phone** (M, after 8, and only if the owner opens it there; Plan and the sign-up review
   work on one before this). A Menu button in place of the strip, tables as cards under 640 px in the one
   shared `Table` (`shared/ui/index.tsx:170`), a title and a skip link per page. *Done when* every act can

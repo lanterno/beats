@@ -1,8 +1,8 @@
 # Back office
 
 The operator's control plane UI ([docs/backoffice.md](../docs/backoffice.md)):
-today, accounts, organisations, trust and safety, capacity, jobs, privacy and
-the audit — operational metadata, never user content. Served by the operator
+today, the plan and its results, people, organisations, releases, capacity,
+limits, jobs, privacy and the audit — operational metadata, never user content. Served by the operator
 deployment itself (`operator_server.py` mounts the build), behind Google Cloud
 IAP, so the browser has one origin and the credential is IAP's cookie.
 
@@ -66,7 +66,7 @@ client/
 ├── app/App.tsx        the shell: the grouped sidebar, the mark, the
 │                      deployment label, the /me badge, the routes
 ├── app/Palette.tsx    ⌘K: pages, a command's review, one exact account
-├── pages/             Today, Accounts, Account, Review, Organisations,
+├── pages/             Today, Account, Review, Organisations,
 │                      Trust, People, Plan, Results, Capacity, Releases,
 │                      Jobs, Compliance, Audit, Access, Runbooks — one file per
 │                      operator job
@@ -87,9 +87,11 @@ client/
 e2e/                   the browser test, and the days it opens the pages on
 ```
 
-The sidebar is grouped by the question being asked — Now, Marketing and
-sales, People, Platform, and Records, which opens onto the four pages seldom needed — and a place is listed only once its page exists, so the nav never
-offers a screen that is not there. What each page is for is in
+The sidebar is grouped by the question being asked — Marketing and sales,
+Customers, Run, and Records, which opens onto the five pages seldom needed —
+and it, the phone's strip and ⌘K read one list, `shared/lib/menu.ts`. A place
+is listed only once its page exists, so the nav never offers a screen that is
+not there. What each page is for is in
 [docs/backoffice.md](../docs/backoffice.md) § *The pages*.
 
 A workspace of its own: `ui/`'s workspace reaches only its `tools/*`, so this

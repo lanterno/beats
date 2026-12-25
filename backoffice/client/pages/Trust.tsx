@@ -1,8 +1,9 @@
 /**
- * Trust and safety (docs/backoffice.md § The pages): who is using far more
+ * Limits and abuse (docs/backoffice.md § The pages): who is using far more
  * than everyone else, judged from counts alone. A sentence first, then the
  * sign-up signal with its one act, then a single table with a tab per axis,
- * then the two signals kept only in the logs. Drawn from
+ * the switches and limits that act on everybody (shared/ui/Switches.tsx), and
+ * the two signals kept only in the logs. Drawn from
  * docs/backoffice-mock/screens/Trust.png, less what nothing serves:
  *
  * - the sign-up chart is by day over 90 days, because the read serves
@@ -40,6 +41,7 @@ import {
 	Prose,
 	Table,
 } from "@/shared/ui";
+import { Switches } from "@/shared/ui/Switches";
 
 /** The page's first sentence. Only the sign-up signal is judged, and by the
  * API (`above_usual`), never here: the table is a ranking with nothing to
@@ -222,6 +224,7 @@ export function Trust() {
 		>
 			<SignupPanel report={data} />
 			<OutlierTable report={data} />
+			<Switches />
 			<Panel
 				title="Writes refused by the limits"
 				note="Counted by route and kept in the logs, never stored against an account."

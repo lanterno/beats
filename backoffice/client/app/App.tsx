@@ -13,11 +13,10 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { Palette } from "@/app/Palette";
 import { Access } from "@/pages/Access";
 import { Account } from "@/pages/Account";
-import { Accounts } from "@/pages/Accounts";
 import { Audit } from "@/pages/Audit";
 import { Capacity } from "@/pages/Capacity";
 import { Compliance } from "@/pages/Compliance";
@@ -36,6 +35,7 @@ import { get } from "@/shared/api/client";
 import type { OperatorMe, PlanState, QueueRow } from "@/shared/api/schema";
 import { APP_NAME } from "@/shared/config/brand";
 import { applyHour, type Hour, readHour } from "@/shared/lib/hour";
+import { type Badge, type Entry, GROUPS, isUnder, RECORDS } from "@/shared/lib/menu";
 import { waitingForOwner } from "@/shared/lib/plan";
 import { jobsOn, yours } from "@/shared/lib/queue";
 import { deployment } from "@/shared/lib/where";
@@ -60,56 +60,21 @@ const queryClient = new QueryClient({
 	defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
-/** What a nav entry's badge counts. Today's is what is the operator's to
- * do, as its sentence and its list say it. Jobs are those unfinished; done ones
- * are history and belong on their page. */
-type Badge = "yours" | "jobs" | "plan";
-
-interface Entry {
-	to: string;
-	label: string;
-	Icon: typeof SunIcon;
-	badge?: Badge;
-}
-
-const GROUPS: Array<{ label: string; items: Entry[] }> = [
-	{
-		label: "Now",
-		items: [{ to: "/", label: "Today", Icon: SunIcon, badge: "yours" }],
-	},
-	{
-		label: "Marketing and sales",
-		items: [
-			{ to: "/plan", label: "Plan", Icon: FlagIcon, badge: "plan" },
-			{ to: "/results", label: "Results", Icon: LinesIcon },
-		],
-	},
-	{
-		label: "People",
-		items: [
-			{ to: "/accounts", label: "Accounts", Icon: PersonIcon },
-			{ to: "/organisations", label: "Organisations", Icon: BuildingIcon },
-			{ to: "/people", label: "People", Icon: PersonIcon },
-			{ to: "/trust", label: "Trust and safety", Icon: ShieldIcon },
-		],
-	},
-	{
-		label: "Platform",
-		items: [
-			{ to: "/capacity", label: "Capacity and cost", Icon: DatabaseIcon },
-			{ to: "/releases", label: "Releases", Icon: LinesIcon },
-			{ to: "/access", label: "Access and controls", Icon: ShieldIcon },
-		],
-	},
-];
-
-/** The pages opened now and then, one entry until somebody opens it. */
-const RECORDS: Entry[] = [
-	{ to: "/jobs", label: "Jobs and windows", Icon: ClockIcon, badge: "jobs" },
-	{ to: "/compliance", label: "Privacy and compliance", Icon: LockIcon },
-	{ to: "/audit", label: "Audit log", Icon: LinesIcon },
-	{ to: "/runbooks", label: "Runbooks", Icon: ClipboardIcon },
-];
+const ICONS: Record<string, typeof SunIcon> = {
+	"/": SunIcon,
+	"/plan": FlagIcon,
+	"/results": LinesIcon,
+	"/people": PersonIcon,
+	"/organisations": BuildingIcon,
+	"/releases": LinesIcon,
+	"/capacity": DatabaseIcon,
+	"/trust": ShieldIcon,
+	"/jobs": ClockIcon,
+	"/compliance": LockIcon,
+	"/audit": LinesIcon,
+	"/runbooks": ClipboardIcon,
+	"/access": PersonIcon,
+};
 
 const HOURS = [
 	{ id: "afternoon", label: "Afternoon", Icon: SunIcon },
@@ -188,18 +153,18 @@ function BadgeCount({ count }: { count: number }) {
 }
 
 function NavEntry({ entry, count }: { entry: Entry; count: number }) {
+	const here = isUnder(entry, useLocation().pathname);
+	const Icon = ICONS[entry.to] ?? LinesIcon;
 	return (
-		<NavLink
+		<Link
 			to={entry.to}
-			end={entry.to === "/"}
-			className={({ isActive }) =>
-				`${ENTRY} ${isActive ? "bg-wash-strong font-bold" : "hover:bg-wash"}`
-			}
+			aria-current={here ? "page" : undefined}
+			className={`${ENTRY} ${here ? "bg-wash-strong font-bold" : "hover:bg-wash"}`}
 		>
-			<entry.Icon />
+			<Icon />
 			{entry.label}
 			<BadgeCount count={count} />
-		</NavLink>
+		</Link>
 	);
 }
 
@@ -222,7 +187,7 @@ function Nav() {
 	const countOf = (entry: Entry) => (entry.badge ? counts[entry.badge] : 0);
 
 	const { pathname } = useLocation();
-	const inRecords = RECORDS.some(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
+	const inRecords = RECORDS.some((entry) => isUnder(entry, pathname));
 	const [opened, setOpened] = useState(false);
 	// The page you are on is never hidden from the menu.
 	const open = opened || inRecords;
@@ -232,8 +197,10 @@ function Nav() {
 			className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:gap-3 lg:overflow-visible lg:px-0"
 		>
 			{GROUPS.map((group) => (
-				<div key={group.label} className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5">
-					<p className="hidden px-3.5 pb-1 text-[12px] text-ink-muted lg:block">{group.label}</p>
+				<div key={group.items[0]?.to} className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5">
+					{group.label ? (
+						<p className="hidden px-3.5 pb-1 text-[12px] text-ink-muted lg:block">{group.label}</p>
+					) : null}
 					{group.items.map((entry) => (
 						<NavEntry key={entry.to} entry={entry} count={countOf(entry)} />
 					))}
@@ -293,7 +260,8 @@ function Shell() {
 						<Route path="/" element={<Today />} />
 						{/* Its rows stand on Today since 2026-12-25. */}
 						<Route path="/queue" element={<Navigate to="/" replace />} />
-						<Route path="/accounts" element={<Accounts />} />
+						{/* One list of people since 2026-12-25, under the lookup. */}
+						<Route path="/accounts" element={<Navigate to="/people" replace />} />
 						<Route path="/accounts/:id" element={<Account />} />
 						<Route path="/review/:command/:subject" element={<Review />} />
 						<Route path="/organisations" element={<Organisations />} />

@@ -177,7 +177,7 @@ for (const width of [360, 1440]) {
 			suspended: false,
 			finished: true,
 		};
-		const problems = await open(page, busy, "/accounts", {
+		const problems = await open(page, busy, "/people", {
 			matches: [
 				match,
 				{
@@ -199,6 +199,16 @@ for (const width of [360, 1440]) {
 		expect(problems).toEqual([]);
 	});
 }
+
+test("the menu fits a small laptop, and marks where an account was opened from", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await open(page, busy, `/accounts/${ACCOUNT}`);
+	const menu = page.getByRole("navigation", { name: "Back office" });
+	await expect(menu.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+	await expect(menu.getByRole("button", { name: "Records" })).toBeInViewport({ ratio: 1 });
+});
 
 test.describe("what is the operator's to do", () => {
 	test("is one count in the menu and on the list, and an old link leads to it", async ({

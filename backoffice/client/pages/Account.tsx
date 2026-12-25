@@ -193,7 +193,7 @@ export function Account() {
 	return (
 		<Page
 			title={accountHeadline(data, asked)}
-			back={{ to: "/accounts", label: "Find another account" }}
+			back={{ to: "/people", label: "Find another account" }}
 			lead={
 				data.suspended_at
 					? `Suspended since ${dayOf(data.suspended_at)}${data.suspended_by ? ", by the back office" : ""}. ${data.suspended_kind === "erasure" ? "What it holds goes when the erasure runs." : "Nothing it holds has been touched."}`

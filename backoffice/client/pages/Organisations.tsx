@@ -274,7 +274,7 @@ export function Organisation() {
 								>
 									Make the requester owner
 								</Link>
-								<Link to="/accounts" className={`${buttonClass("secondary")} h-12`}>
+								<Link to="/people" className={`${buttonClass("secondary")} h-12`}>
 									Find their account
 								</Link>
 							</div>
