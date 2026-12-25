@@ -22,7 +22,15 @@ OWN = {"Origin": OPERATOR_ORIGIN}
 @pytest.fixture(autouse=True)
 def _clean(mongo):
     yield
-    for name in ("operator_jobs", "operator_audit", "organisations", "org_members", "users"):
+    for name in (
+        "operator_jobs",
+        "operator_audit",
+        "organisations",
+        "org_members",
+        "org_timesheets",
+        "org_audit",
+        "users",
+    ):
         mongo[name].delete_many({})
 
 
@@ -153,3 +161,50 @@ def test_a_job_whose_run_died_is_on_the_list_until_it_is_done_or_given_up(
     assert mongo.operator_jobs.find_one({"_id": ObjectId(job_id)})["state"] == "failed"
     assert [kind for kind, _ in listed()] == ["job_failed"]
     assert job_id in caplog.text
+
+
+def test_a_row_says_which_organisation_and_what_a_job_does(operator_client, mongo):
+    """An id's last six characters tell nobody what is about to be deleted."""
+    acme = str(mongo.organisations.insert_one({"name": "Acme"}).inserted_id)
+    _job(mongo, "queued", -1, "organisation.delete", acme)
+    _job(mongo, "queued", -2, "account.erase", str(ObjectId()))
+
+    rows = operator_client.get("/api/operator/queue").json()
+    assert [(r["kind"], r["organisation"], r["command"]) for r in rows] == [
+        ("organisation_without_owner", "Acme", None),
+        ("job_queued", "Acme", "organisation.delete"),
+        ("job_queued", None, "account.erase"),
+    ]
+    jobs = operator_client.get("/api/operator/jobs").json()
+    assert {j["command"]: j["organisation"] for j in jobs} == {
+        "organisation.delete": "Acme",
+        "account.erase": None,
+    }
+
+
+def test_how_much_an_organisation_relies_on_it(operator_client, mongo):
+    acme = str(mongo.organisations.insert_one({"name": "Acme"}).inserted_id)
+    mongo.org_timesheets.insert_many(
+        [
+            {"organisation_id": acme, "month": month, "status": status}
+            for month, status in (
+                ("2026-09", "approved"),
+                ("2026-10", "approved"),
+                ("2026-11", "submitted"),
+            )
+        ]
+    )
+    # Purging its old records is the operator's act, and no sign of life.
+    mongo.org_audit.insert_many(
+        [
+            {"organisation_id": acme, "event": "a", "at": "2026-11-02T16:40:00+00:00"},
+            {
+                "organisation_id": acme,
+                "event": "b",
+                "at": "2026-12-01T09:00:00+00:00",
+                "actor_kind": "operator",
+            },
+        ]
+    )
+    [row] = operator_client.get("/api/operator/organisations").json()
+    assert (row["months_approved"], row["last_act_on"]) == (2, "2026-11-02")

@@ -27,7 +27,12 @@ from pymongo.errors import PyMongoError
 
 from beats.coach.pricing import cache_saving_usd
 from beats.domain.ways_in import standing, still_there
-from beats.infrastructure import account_addresses, operator_cohorts, operator_usage
+from beats.infrastructure import (
+    account_addresses,
+    operator_cohorts,
+    operator_organisations,
+    operator_usage,
+)
 from beats.infrastructure.database_sizes import (
     MongoDatabaseSizes,
     collection_stats,
@@ -152,28 +157,6 @@ class MongoOperatorReads:
 
     # ── helpers ─────────────────────────────────────────────────────
 
-    async def _owners_by_org(self) -> dict[str, list[str]]:
-        """Active owner user ids per organisation."""
-        cursor = self._db.org_members.find(
-            {"role": "owner", "left_at": None}, projection=["organisation_id", "user_id"]
-        )
-        owners: dict[str, list[str]] = {}
-        async for doc in cursor:
-            owners.setdefault(doc["organisation_id"], []).append(doc["user_id"])
-        return owners
-
-    async def _suspended_of(self, user_ids: list[str]) -> set[str]:
-        oids = []
-        for uid in user_ids:
-            try:
-                oids.append(ObjectId(uid))
-            except InvalidId:
-                continue
-        cursor = self._db.users.find(
-            {"_id": {"$in": oids}, "suspended_at": {"$ne": None}}, projection=[]
-        )
-        return {str(doc["_id"]) async for doc in cursor}
-
     async def _coach_spend_by_user(self, since: datetime) -> dict[str, float]:
         pipeline = [
             {"$match": {"ts": {"$gte": since}}},
@@ -201,12 +184,12 @@ class MongoOperatorReads:
 
     async def attention(self) -> AttentionCounts:
         now = datetime.now(UTC)
-        owners = await self._owners_by_org()
+        owners = await operator_organisations.owners_by_org(self._db)
         org_ids = [str(doc["_id"]) async for doc in self._db.organisations.find({}, projection=[])]
         without_owner = sum(1 for org in org_ids if not owners.get(org))
 
         every_owner_user = sorted({uid for ids in owners.values() for uid in ids})
-        suspended = await self._suspended_of(every_owner_user)
+        suspended = await operator_organisations.suspended_of(self._db, every_owner_user)
         all_suspended = sum(
             1 for org in org_ids if owners.get(org) and all(u in suspended for u in owners[org])
         )
@@ -341,9 +324,10 @@ class MongoOperatorReads:
         return out
 
     async def queue(self) -> list[QueueRow]:
-        """The rows behind the Attention counts, soonest due first. Ids and
-        dates only; a row is the condition itself, so nothing here is stored
-        and a row leaves when its condition clears.
+        """The rows behind the Attention counts, soonest due first. Ids, dates,
+        an organisation's name and a job's command; a row is the condition
+        itself, so nothing here is stored and a row leaves when its condition
+        clears.
 
         Superseded approvals and pending absence requests are read whatever
         their age, so the queue can show them before they are due; they are
@@ -351,23 +335,46 @@ class MongoOperatorReads:
         now = datetime.now(UTC)
         rows: list[QueueRow] = []
 
-        def row(kind: QueueKind, subject: str, since: datetime | None, count: int = 1) -> None:
-            rows.append(QueueRow(kind, subject, since, queue_due(kind, since, now), count))
+        called = await operator_organisations.names(self._db)
 
-        owners = await self._owners_by_org()
-        org_ids = [str(doc["_id"]) async for doc in self._db.organisations.find({}, projection=[])]
-        suspended = await self._suspended_of(sorted({u for ids in owners.values() for u in ids}))
-        for org in org_ids:
+        def row(
+            kind: QueueKind,
+            subject: str,
+            since: datetime | None,
+            count: int = 1,
+            job: dict | None = None,
+        ) -> None:
+            # A job's own subject is what it acts on; any other row's is its own.
+            about = job.get("subject_id") if job else subject
+            rows.append(
+                QueueRow(
+                    kind,
+                    subject,
+                    since,
+                    queue_due(kind, since, now),
+                    count,
+                    organisation=called.get(about or ""),
+                    command=job.get("command") if job else None,
+                )
+            )
+
+        owners = await operator_organisations.owners_by_org(self._db)
+        suspended = await operator_organisations.suspended_of(
+            self._db, sorted({u for ids in owners.values() for u in ids})
+        )
+        for org in called:
             if not owners.get(org):
                 row("organisation_without_owner", org, None)
             elif all(u in suspended for u in owners[org]):
                 row("organisation_all_owners_suspended", org, None)
 
         for job in await MongoOperatorJobs(self._db).failures(owners):
-            row("job_failed", job["id"], as_datetime(job.get("finished_at")))
-        cursor = self._db.operator_jobs.find(unfinished(now), projection=["run_after"])
+            row("job_failed", job["id"], as_datetime(job.get("finished_at")), job=job)
+        cursor = self._db.operator_jobs.find(
+            unfinished(now), projection=["run_after", "command", "subject_id"]
+        )
         async for doc in cursor:
-            row("job_queued", str(doc["_id"]), as_datetime(doc.get("run_after")))
+            row("job_queued", str(doc["_id"]), as_datetime(doc.get("run_after")), job=doc)
 
         for kind, collection, match, date_field in (
             (
@@ -526,14 +533,22 @@ class MongoOperatorReads:
         return await self._own_rows("operator_audit", "at", limit, where)
 
     async def jobs(self, limit: int = 200) -> list[dict]:
-        """Every job, and which need somebody as the queue has it: a failure
-        that stands, and one whose run died."""
+        """Every job, which need somebody as the queue has it (a failure that
+        stands, and one whose run died), and what the organisation it acts on
+        is called."""
         now = datetime.now(UTC)
-        failures = await MongoOperatorJobs(self._db).failures(await self._owners_by_org())
+        failures = await MongoOperatorJobs(self._db).failures(
+            await operator_organisations.owners_by_org(self._db)
+        )
         standing = {job["id"] for job in failures}
         rows = await self._own_rows("operator_jobs", "queued_at", limit)
+        called = await operator_organisations.names(self._db)
         return [
-            row | {"needs_somebody": row["id"] in standing or its_run_died(row, now)}
+            row
+            | {
+                "needs_somebody": row["id"] in standing or its_run_died(row, now),
+                "organisation": called.get(row.get("subject_id") or ""),
+            }
             for row in rows
         ]
 
@@ -723,127 +738,14 @@ class MongoOperatorReads:
 
     # ── organisations ───────────────────────────────────────────────
 
-    async def _summaries(self, match: dict | None = None) -> list[OrganisationSummary]:
-        orgs = [
-            doc
-            async for doc in self._db.organisations.find(
-                match or {}, projection=["name", "created_at", "retention_years", "closes_on"]
-            )
-        ]
-        members: dict[str, dict[str, int]] = {}
-        member_cursor = await self._db.org_members.aggregate(
-            [
-                {"$match": {"left_at": None}},
-                {
-                    "$group": {
-                        "_id": {"org": "$organisation_id", "role": "$role"},
-                        "n": {"$sum": 1},
-                    }
-                },
-            ]
-        )
-        async for doc in member_cursor:
-            members.setdefault(doc["_id"]["org"], {})[doc["_id"]["role"]] = doc["n"]
-        assignments: dict[str, int] = {}
-        assignment_cursor = await self._db.org_assignments.aggregate(
-            [
-                {"$match": {"ended_at": None}},
-                {"$group": {"_id": "$organisation_id", "n": {"$sum": 1}}},
-            ]
-        )
-        async for doc in assignment_cursor:
-            assignments[doc["_id"]] = doc["n"]
-
-        owners = await self._owners_by_org()
-        every_owner = sorted({uid for ids in owners.values() for uid in ids})
-        suspended = await self._suspended_of(every_owner)
-
-        out = []
-        for org in orgs:
-            org_id = str(org["_id"])
-            org_owners = owners.get(org_id, [])
-            out.append(
-                OrganisationSummary(
-                    id=org_id,
-                    name=org.get("name", ""),
-                    created_at=as_datetime(org.get("created_at")),
-                    members_by_role=members.get(org_id, {}),
-                    active_assignments=assignments.get(org_id, 0),
-                    retention_years=org.get("retention_years"),
-                    closes_on=as_date(org.get("closes_on")),
-                    owners=len(org_owners),
-                    all_owners_suspended=bool(org_owners)
-                    and all(u in suspended for u in org_owners),
-                )
-            )
-        return out
-
     async def organisations(self) -> list[OrganisationSummary]:
-        return await self._summaries()
+        return await operator_organisations.summaries(self._db)
 
     async def organisation(self, organisation_id: str) -> OrganisationDetail | None:
-        try:
-            match = {"_id": ObjectId(organisation_id)}
-        except InvalidId:
-            return None
-        summaries = await self._summaries(match)
-        if not summaries:
-            return None
-        projects = await self._db.projects.count_documents({"organisation_id": organisation_id})
-        connected = len(
-            await self._db.org_assignments.distinct(
-                "project_id",
-                {"organisation_id": organisation_id, "private_before": {"$ne": None}},
-            )
-        )
-        by_status: dict[str, int] = {}
-        status_cursor = await self._db.org_timesheets.aggregate(
-            [
-                {"$match": {"organisation_id": organisation_id}},
-                {"$group": {"_id": "$status", "n": {"$sum": 1}}},
-            ]
-        )
-        async for doc in status_cursor:
-            by_status[doc["_id"]] = doc["n"]
-        return OrganisationDetail(
-            summary=summaries[0],
-            projects=projects,
-            connected_projects=connected,
-            timesheets_by_status=by_status,
-        )
+        return await operator_organisations.organisation(self._db, organisation_id)
 
     async def organisation_audit(self, organisation_id: str, limit: int = 200) -> list[OrgAuditRow]:
-        """The log without each event's `details`, which carry what the
-        organisation wrote — a reopen's reason, a project's or a team's
-        name. The projection is the wall here, and the wall test plants a
-        sentinel in a details field to hold it."""
-        cursor = (
-            self._db.org_audit.find(
-                {"organisation_id": organisation_id},
-                projection=[
-                    "at",
-                    "event",
-                    "actor_user_id",
-                    "actor_kind",
-                    "subject_user_id",
-                    "project_id",
-                ],
-            )
-            .sort("at", -1)
-            .limit(limit)
-        )
-        return [
-            OrgAuditRow(
-                at=as_datetime(doc.get("at")) or datetime.now(UTC),
-                event=doc.get("event", ""),
-                actor_user_id=doc.get("actor_user_id"),
-                actor_kind=doc.get("actor_kind")
-                or ("member" if doc.get("actor_user_id") else "system"),
-                subject_user_id=doc.get("subject_user_id"),
-                project_id=doc.get("project_id"),
-            )
-            async for doc in cursor
-        ]
+        return await operator_organisations.organisation_audit(self._db, organisation_id, limit)
 
     # ── abuse and capacity ──────────────────────────────────────────
 

@@ -107,7 +107,7 @@ QueueKind = Literal[
 @dataclass(frozen=True)
 class QueueRow:
     """One row behind an Attention count: what it is, which id, since when,
-    and when it is due. Ids and dates only. Nothing stores that a row was
+    and when it is due. Nothing stores that a row was
     handled; it leaves when its condition clears.
 
     Superseded approvals and absence requests are one row per organisation
@@ -124,6 +124,10 @@ class QueueRow:
     since: datetime | None
     due: datetime
     count: int = 1
+    # What the organisation is called, of a row or a job about one, and the
+    # command of a job: words for a reader, where the id is for a link.
+    organisation: str | None = None
+    command: str | None = None
 
 
 def queue_due(kind: QueueKind, since: datetime | None, now: datetime) -> datetime:
@@ -308,6 +312,11 @@ class OrganisationSummary:
     created_at: datetime | None
     members_by_role: dict[str, int]
     active_assignments: int
+    # Months whose sheets stand approved, and the day of the last event in the
+    # organisation's own audit log that is not the operator's: whether anybody
+    # there relies on it.
+    months_approved: int
+    last_act_on: date | None
     retention_years: int | None
     closes_on: date | None
     owners: int
