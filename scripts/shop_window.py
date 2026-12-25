@@ -27,8 +27,7 @@ from pathlib import Path
 REPOSITORY = "lanterno/beats"
 SITE = "https://lifepete.com"
 ARCHIVE = "beatsd-linux-amd64.tar.gz"
-# Every address that is no file answers with the app, and with 200.
-APP = b'<div id="root">'
+TITLE = re.compile(rb"<title>[^<]*")
 
 problems: list[str] = []
 
@@ -163,11 +162,15 @@ def pages() -> None:
         check(False, "the sitemap is XML", str(error))
     else:
         check(f"{SITE}/" in listed, "the sitemap is XML and lists the home page")
+    # An address that is no file answers with the app, the home page's file, and with
+    # 200. So a page that bears the home page's title is gone.
+    home = TITLE.search(get(f"{SITE}/")[2])
     for url in [*listed, f"{SITE}/imprint.html"]:
         status, _, page = get(url)
-        # Only the home page is the app; anywhere else the app means the file is gone.
-        there = status == 200 and (APP in page) == (url == f"{SITE}/")
-        check(there, f"{url} is there", f"{status}, {'the app' if APP in page else 'no app'}")
+        title = TITLE.search(page)
+        own = title is not None and (home is None or title[0] != home[0])
+        there = status == 200 and (own or (url == f"{SITE}/" and title is not None))
+        check(there, f"{url} is there", f"{status}, {'a page' if own else 'the app or no page'}")
 
 
 def main() -> int:

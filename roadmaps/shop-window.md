@@ -52,7 +52,7 @@ on 2026-12-22, and step 3, `beatsd` v0.10.0 that reaches lifepete.com, step 4, p
 step 5, a first screen that starts a timer, step 6, v0.11.0 with images to run your own, and step 8,
 typefaces of our own, on 2026-12-24, and with them step 10, the daily look from outside (CLAUDE.md, *The shop
 window*), step 7, a home page of what works in a browser, step 12, a timer offer that comes
-(daemon/README.md, *The timer offer*; on people's machines with the next `beatsd`), and
+(daemon/README.md, *The timer offer*; on people's machines since `beatsd` 0.12), and
 step 11, the one tap that asks where somebody heard of LifePete (PRIVACY.md). It is taken out again if it
 only names the same places as the visitor counts.
 
