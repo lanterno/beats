@@ -456,7 +456,9 @@ async def start_project_timer(
     time_validator: RecordTimeRequest,
     timer: TimerActionsDep,
 ):
-    """Start a timer for a project."""
+    """Start a timer for a project, now or at `time`. A `time` still to come,
+    beyond a few minutes for a clock that runs fast, is a 422
+    (START_IN_FUTURE), here and on `/switch`."""
     beat = await timer.start(project_id, time_validator.time)
     return beat.model_dump()
 

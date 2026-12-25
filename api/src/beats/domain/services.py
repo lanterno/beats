@@ -26,6 +26,7 @@ from beats.domain.exceptions import (
     PeriodApproved,
     ProjectHasBilling,
     ProjectNotFound,
+    StartInFuture,
     TimerAlreadyRunning,
     TimerChanged,
     VacationOpeningOutsideContract,
@@ -63,6 +64,11 @@ logger = logging.getLogger(__name__)
 # Cap on auto-derived tags per session — enough to capture the repos + languages
 # a focused session touches without turning the tag cloud into noise.
 _MAX_FLOW_TAGS = 6
+
+# How far ahead of this server's clock a timer may start. A device or an
+# offline queue sends its own clock's time, which can run a little fast, and
+# drops a start that is refused.
+_START_AHEAD = timedelta(minutes=5)
 
 
 async def derive_flow_tags(
@@ -230,6 +236,12 @@ def check_organisation_fields(existing: Project, project: Project) -> None:
             )
 
 
+def refuse_future_start(start: datetime) -> None:
+    """Refuse an open session that starts later than now, `_START_AHEAD` allowed."""
+    if normalize_tz(start) > datetime.now(UTC) + _START_AHEAD:
+        raise StartInFuture()
+
+
 async def already_running(active: Beat, projects: TimerProjectReader | None) -> TimerAlreadyRunning:
     """The refusal of a second open session, naming the project of the first
     where the caller can read it. One they cannot (an assignment that has
@@ -287,6 +299,7 @@ class TimerService:
         Raises:
             ProjectNotFound: If the project doesn't exist.
             TimerAlreadyRunning: If another timer is already active.
+            StartInFuture: If the start is still to come.
         """
         # Validate project exists — one the caller holds, their own or an
         # organisation's they are assigned to; an assignment that has ended
@@ -299,6 +312,7 @@ class TimerService:
             raise await already_running(active, self.project_repo)
 
         start = start_time or datetime.now(UTC)
+        refuse_future_start(start)
         await refuse_locked(self.locks, project, start)
         return await self._open(project_id, project, start)
 
@@ -332,7 +346,7 @@ class TimerService:
 
         Raises:
             ProjectNotFound: If the project doesn't exist.
-            PeriodApproved: If the month is approved, as for a start.
+            StartInFuture, PeriodApproved: As for a start.
             TimerAlreadyRunning: If the open session is on a project the
                 caller cannot read, which is not theirs to stop from here; or
                 if it was stopped from elsewhere and another start landed first.
@@ -344,6 +358,7 @@ class TimerService:
         if active is not None and active.project_id == project_id:
             return TimerSwitch(running=active, stopped=None, changed=False)
         instant = at or datetime.now(UTC)
+        refuse_future_start(instant)
         await refuse_locked(self.locks, project, instant)
         stopped: Beat | None = None
         if active is not None:
@@ -486,8 +501,9 @@ class BeatService:
         await refuse_locked(self.locks, project, beat.start)
         return beat
 
-    async def _refuse_second_timer(self, beat: Beat) -> None:
-        """One session open at a time, on the CRUD routes as on the timer.
+    async def _check_open(self, beat: Beat) -> None:
+        """One session open at a time, and none that starts later than now, on
+        the CRUD routes as on the timer.
 
         `start_timer` has always checked (TimerAlreadyRunning), but a beat
         written with no `end` is a running session too, whichever door it came
@@ -500,6 +516,7 @@ class BeatService:
         """
         if beat.end is not None:
             return
+        refuse_future_start(beat.start)
         active = await self.beat_repo.get_active()
         if active is None or active.id == beat.id:
             return
@@ -509,7 +526,7 @@ class BeatService:
         """What `create_beat` refuses, asked without writing: the beat as it
         would be stamped, or the refusal. A create that leaves `end` unset
         opens a session, and is refused while another is open."""
-        await self._refuse_second_timer(beat)
+        await self._check_open(beat)
         return await self._stamped(beat)
 
     async def create_beat(self, beat: Beat) -> Beat:
@@ -555,7 +572,7 @@ class BeatService:
         else:
             # Clearing `end` reopens the session, which is a start by another
             # name; it is refused while another session is open.
-            await self._refuse_second_timer(beat)
+            await self._check_open(beat)
         stored: Beat | None = None
         if expected is not None and beat.id is not None:
             stored = await self.beat_repo.get_by_id(beat.id)

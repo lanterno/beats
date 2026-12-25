@@ -203,6 +203,29 @@ class TestStopNamesItsTimer:
         again = switch("2026-04-16T11:00:00Z").json()
         assert (again["changed"], again["stopped"]) == (False, None)
 
+    def test_a_timer_does_not_start_at_a_time_still_to_come(self, client, auth_headers):
+        """It could not be stopped until then. By every door that opens a
+        session, and a refused switch leaves the timer running."""
+        northwind = self._project(client, auth_headers, "Northwind")
+        kite = self._project(client, auth_headers, "Studio Kite")
+        now = datetime.now(UTC)
+        later = (now + timedelta(minutes=10)).isoformat()
+
+        def refused(resp) -> None:
+            assert (resp.status_code, resp.json()["code"]) == (422, "START_IN_FUTURE"), resp.text
+
+        start = f"/api/projects/{northwind}/start"
+        refused(client.post(start, json={"time": later}, headers=auth_headers))
+        open_beat = {"project_id": northwind, "start": later}
+        refused(client.post("/api/beats/", json=open_beat, headers=auth_headers))
+
+        # A clock a few minutes fast is not refused.
+        self._start(client, auth_headers, northwind, (now + timedelta(minutes=3)).isoformat())
+        switch = f"/api/projects/{kite}/switch"
+        refused(client.post(switch, json={"time": later}, headers=auth_headers))
+        assert self._running(client, auth_headers)["project"]["id"] == northwind
+        self._stop(client, auth_headers, later)
+
     def test_a_replayed_switch_starts_nothing_again(self, client, auth_headers):
         """Its answer was lost and the timer stopped since: sent again under the
         same X-Client-Id, it is answered from the record."""

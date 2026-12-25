@@ -111,6 +111,15 @@ class InvalidEndTime(DomainException):
     message = "End time must be after start time"
 
 
+class StartInFuture(DomainException):
+    """Raised when a timer would start at a time still to come: it would run
+    with negative time, and could not be stopped until then."""
+
+    status_code = 422
+    message = "A timer can't start in the future. Choose a start time of now or earlier."
+    code = "START_IN_FUTURE"
+
+
 class TimerChanged(DomainException):
     """Raised when a stop names the timer it was meant for and a different
     one is running: another device changed the timer after the client last
