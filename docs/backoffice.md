@@ -23,6 +23,7 @@ The operator's job never requires reading what someone tracked.
 | Sees | Never sees |
 |---|---|
 | Account id, email, created, the day last seen, state | Sessions, their times, their notes |
+| How many came, came back and stayed, and with which kind of project or app of ours, from five people up | Who they are, or on which day anybody worked |
 | Counts: projects, sessions, devices, organisations | Project names, tags, absence notes |
 | Which integrations are connected | Any integration's token or fetched content |
 | Assistants that get in, by a token or by signing in, and API keys: when each was made, last used and expires | Which of the three it is, what it is called, the site it comes from, its hashes, what it may do, or what it changed, asked to change or wrote down |
@@ -732,7 +733,8 @@ cannot keep.
   now would find its closing day come — are links into their reviews,
   offered only while no owner is left. A queued deletion is read off the job
   queue and shown on the list and the page, with the review that cancels it.
-- **People** and **Hours logged** (shipped 2026-11-16, the *Growth* group):
+- **People** and **Results** (shipped 2026-11-16, the *Growth* group; Results was
+  *Hours logged* until 2026-12-25, and `/hours` still leads to it):
   the two pages for the people who run and market the product rather than
   operate it, who need to know who the users are, whether they come back,
   and how much the product is used — a reading the operator alone never
@@ -753,16 +755,13 @@ cannot keep.
   signed up in it. A sign-up nobody finished is in the list, marked, and in no
   count: starting one used to leave a row before its passkey was made. It is one
   by the sign-up door's own rule (`was_abandoned` in `routers/auth.py`: no way in,
-  and never used) and with nothing in it. Under them stands **where they heard of it** (`GET /api/operator/heard-of`,
-  2026-12-24): how many people named each place in a week, by one tap after a first finished
-  session. The answers are kept as those numbers alone (`infrastructure/weekly_counts.py`), so there is
-  no account to show. Beside it, counted the same way, stand the presses on the **month sheet's
-  three links** (`GET /api/operator/sheet-presses`), which come from visitors. Under that it says how many accounts have **only one way in**, per
+  and never used) and with nothing in it. Under them it says how many accounts have **only one way in**, per
   door (2026-12-16): passkeys, the addresses that sign in, and each provider. That is
   whom switching the door off would shut out, so it is read before anybody does. A
   total alone: no row says it, and an account's page says only how many passkeys,
   identities and addresses that sign in it has. An organisation's project, which has no
-  `user_id`, is in nobody's count. *Hours logged* (`GET /api/operator/hours?unit=&periods=`)
+  `user_id`, is in nobody's count. *Results* says who came and who stayed, and is described
+  under this list. Its *Hours logged* (`GET /api/operator/hours?unit=&periods=`)
   is what the product has tracked across everyone: hours all told, this UTC
   month and in the last 30 UTC days, which are the 30 its chart opens on;
   sessions all told; accounts that ever logged any and in those 30 days, an
@@ -780,6 +779,31 @@ cannot keep.
   on *People* (sessions are a count of rows, hours would be a reading of
   what is in them — the account page has the same count and no more), and
   a timezone other than UTC.
+- **What Results counts** (`GET /api/operator/growth?since=`, `infrastructure/operator_cohorts.py`,
+  2026-12-25). One number to steer by, the **regulars**: people who logged time in three different
+  weeks, the last within 14 days, over everybody and over those who came since a day the reader
+  picks. Under it the people of each week of sign-up: how many logged time, logged it on a second
+  day in their first week, in days 7 to 13, and in days 28 to 34.
+  - Left out, and the page says how many: the owner's own accounts (`OPERATOR_OWN_ACCOUNTS`, whose
+    ids are in the tfvars secret and never here) and everybody who is or was a member of an
+    organisation. They were asked to come, and their entries are their employer's record.
+    *Hours logged* leaves out nobody, and says so.
+  - Only finished sessions the person logged themselves count, begun after the account was made. The
+    browser extension brings in weeks of older time, which would make everybody look active on
+    arrival. The day last seen is never use: a paired daemon keeps it fresh with nobody there.
+  - **No group is under five people.** Weeks are joined until they hold five, and the API, not the
+    page, leaves out what is less. The regulars are no group and are shown from one up, but for those
+    since a day, which need five to have come. A window that is still open shows the day it closes,
+    never a zero, and it is "18 of 41", never a percentage.
+  - Then, each only where there is something to show: **where they heard of it**
+    (`GET /api/operator/heard-of`), one tap after a first finished session, by place from five up and the
+    smaller places as one figure; how many paired each app of ours, and how many who logged time in
+    the last four weeks have a day job or do freelance work, from five up; and the presses on the
+    **month sheet's three links** (`GET /api/operator/sheet-presses`), from one up, since they come from
+    visitors. The first and the last are kept as numbers alone (`infrastructure/weekly_counts.py`). So
+    a sign-up is never tied to where it came from, and the page says so.
+  - *Copy for Claude* puts these counts on the clipboard as plain text, with no group under five,
+    for the chat the marketing plan is made in.
 - **Trust and safety**: outliers rather than guessed thresholds — coach spend, flow
   windows today, sessions created, report links minted (the only public path
   serving a user's data), webhook destinations by domain (outbound HTTP from

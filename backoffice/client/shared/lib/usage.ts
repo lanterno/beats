@@ -1,5 +1,5 @@
 /**
- * The People and Hours pages' arithmetic and sentences, pure and tested:
+ * The People and Results pages' arithmetic and sentences, pure and tested:
  * every bucket of a span filled in (the API sends only the ones something
  * was logged in, and a chart that closed the gaps would draw a quiet quarter
  * as a busy week), the figures the page opens on, and how the rows sort.
@@ -8,7 +8,6 @@
 import type {
 	AccountRow,
 	AccountsReport,
-	HeardOf,
 	HoursBucket,
 	HoursReport,
 	HoursUnit,
@@ -91,7 +90,7 @@ function inHours(hours: number): string {
 	return `${whole(shown)} ${shown === 1 ? "hour" : "hours"}`;
 }
 
-/** The Hours page's first sentence: the hours and the people of the same 30 days. */
+/** The hours' own sentence: the hours and the people of the same 30 days. */
 export function hoursHeadline(
 	report: Pick<HoursReport, "total_hours" | "hours_last_30d" | "accounts_last_30d">,
 ): string {
@@ -182,15 +181,14 @@ const PLACES: Record<string, string> = {
 	elsewhere: "somewhere else",
 };
 
+export const placeName = (place: string): string => PLACES[place] ?? place;
+
 /** A line a week, in the API's order: newest first, the largest leading. */
 function byWeek<T extends { week: string }>(rows: readonly T[], say: (row: T) => string) {
 	const weeks = new Map<string, string[]>();
 	for (const row of rows) weeks.set(row.week, [...(weeks.get(row.week) ?? []), say(row)]);
 	return [...weeks].map(([week, said]) => ({ week, said: said.join(", ") }));
 }
-
-export const heardByWeek = (rows: readonly HeardOf[]) =>
-	byWeek(rows, (row) => `${whole(row.people)} ${PLACES[row.place] ?? row.place}`);
 
 /** The month sheet's links and languages (domain/presses.py). */
 const LINKS: Record<string, string> = {

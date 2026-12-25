@@ -67,7 +67,7 @@ client/
 │                      deployment label, the /me badge, the routes
 ├── app/Palette.tsx    ⌘K: pages, a command's review, one exact account
 ├── pages/             Today, Queue, Accounts, Account, Review, Organisations,
-│                      Trust, People, Hours, Capacity, Releases, Jobs,
+│                      Trust, People, Results, Capacity, Releases, Jobs,
 │                      Compliance, Audit, Access, Runbooks — one file per
 │                      operator job
 └── shared/

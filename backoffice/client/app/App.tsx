@@ -13,7 +13,7 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { BrowserRouter, NavLink, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router";
 import { Palette } from "@/app/Palette";
 import { Access } from "@/pages/Access";
 import { Account } from "@/pages/Account";
@@ -21,13 +21,13 @@ import { Accounts } from "@/pages/Accounts";
 import { Audit } from "@/pages/Audit";
 import { Capacity } from "@/pages/Capacity";
 import { Compliance } from "@/pages/Compliance";
-import { Hours } from "@/pages/Hours";
 import { Jobs } from "@/pages/Jobs";
 import { NotFound } from "@/pages/NotFound";
 import { Organisation, Organisations } from "@/pages/Organisations";
 import { People } from "@/pages/People";
 import { Queue } from "@/pages/Queue";
 import { Releases } from "@/pages/Releases";
+import { Results } from "@/pages/Results";
 import { Review } from "@/pages/Review";
 import { RunbookPage, Runbooks } from "@/pages/Runbooks";
 import { Today } from "@/pages/Today";
@@ -88,11 +88,11 @@ const GROUPS = [
 	},
 	{
 		// How the product is doing, for the people who run and market it
-		// (decided 2026-11-16): who the users are and how much they log.
+		// (decided 2026-11-16): who the users are and who stays.
 		label: "Growth",
 		items: [
 			{ to: "/people", label: "People", Icon: PersonIcon },
-			{ to: "/hours", label: "Hours logged", Icon: ClockIcon },
+			{ to: "/results", label: "Results", Icon: LinesIcon },
 		],
 	},
 	{
@@ -266,7 +266,9 @@ function Shell() {
 						<Route path="/organisations/:id" element={<Organisation />} />
 						<Route path="/trust" element={<Trust />} />
 						<Route path="/people" element={<People />} />
-						<Route path="/hours" element={<Hours />} />
+						<Route path="/results" element={<Results />} />
+						{/* Where the hours were until 2026-12-25. */}
+						<Route path="/hours" element={<Navigate to="/results" replace />} />
 						<Route path="/capacity" element={<Capacity />} />
 						<Route path="/releases" element={<Releases />} />
 						<Route path="/jobs" element={<Jobs />} />

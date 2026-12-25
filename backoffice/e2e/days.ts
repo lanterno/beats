@@ -187,6 +187,26 @@ const hours =
 		};
 	};
 
+/** Who signed up from one day to another, and who came back when. */
+const group = (
+	since: string,
+	until: string,
+	people: number,
+	[day, week, month]: Array<number | null>,
+): Reads["/api/operator/growth"]["groups"][number] => {
+	const known = (days: number): string =>
+		new Date(Date.parse(until) + days * DAY).toISOString().slice(0, 10);
+	return {
+		since,
+		until,
+		people,
+		logged: Math.round(people * 0.7),
+		second_day: { people: day, closes: known(7) },
+		second_week: { people: week, closes: known(14) },
+		fifth_week: { people: month, closes: known(35) },
+	};
+};
+
 /** A collection too young for its pace to be known. */
 const still = { growth_bytes_a_month: null, growth_share_a_month: null };
 
@@ -266,6 +286,19 @@ export const quiet: Day = {
 		"/api/operator/jobs": [],
 		"/api/operator/audit": [],
 		"/api/operator/erasure-requests": [],
+		"/api/operator/growth": {
+			own_left_out: 0,
+			members_left_out: 0,
+			everybody: { people: 1, regulars: 0 },
+			since: null,
+			since_then: null,
+			groups: [],
+			waiting: 1,
+			waiting_since: "2026-09-28",
+			day_jobs: null,
+			freelancers: null,
+			apps: [],
+		},
 		"/api/operator/heard-of": [],
 		"/api/operator/sheet-presses": [],
 		"/api/operator/accounts": {
@@ -512,6 +545,27 @@ export const busy: Day = {
 				closed_reason: "No account",
 			},
 		],
+		"/api/operator/growth": (query) => ({
+			own_left_out: 2,
+			members_left_out: 8,
+			everybody: { people: 154, regulars: 17 },
+			since: query.get("since"),
+			since_then: query.has("since") ? { people: 71, regulars: 3 } : null,
+			groups: [
+				group("2026-12-14", "2026-12-20", 41, [null, null, null]),
+				group("2026-12-07", "2026-12-13", 64, [29, null, null]),
+				group("2026-11-30", "2026-12-06", 13, [6, 5, null]),
+				group("2026-10-19", "2026-11-15", 9, [4, 3, 2]),
+			],
+			waiting: 3,
+			waiting_since: "2026-12-21",
+			day_jobs: 38,
+			freelancers: 12,
+			apps: [
+				{ app: "beatsd", accounts: 21 },
+				{ app: "browser_extension", accounts: 6 },
+			],
+		}),
 		"/api/operator/heard-of": [
 			{ week: "2026-12-14", place: "search", people: 12 },
 			{ week: "2026-12-14", place: "friend", people: 3 },
@@ -760,6 +814,7 @@ export const outage: Day = {
 		"/api/operator/jobs": AWAY,
 		"/api/operator/audit": AWAY,
 		"/api/operator/erasure-requests": AWAY,
+		"/api/operator/growth": AWAY,
 		"/api/operator/heard-of": AWAY,
 		"/api/operator/sheet-presses": AWAY,
 		"/api/operator/accounts": AWAY,

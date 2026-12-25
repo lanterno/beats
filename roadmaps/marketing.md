@@ -130,7 +130,7 @@ employer would check in the record is in [organisations.md](organisations.md), *
 - **People who stay** are the measure: who logged time in three different weeks, the last within 14 days, and
   how many of a week's sign-ups came back. Members of an organisation are left out: they came because their
   employer asked. Counts of people, and never a percentage of fewer than a hundred
-  ([backoffice.md](backoffice.md), *What Results says*).
+  ([docs/backoffice.md](../docs/backoffice.md), *What Results counts*).
 - **Visits to the home page** by referring site, from Cloudflare Web Analytics, which sets no cookie and is
   not loaded under Do Not Track or Global Privacy Control (PRIVACY.md, *The website*). Exact for seven days,
   then a sample, six months in all. It misses ad blockers and never sees a query string.

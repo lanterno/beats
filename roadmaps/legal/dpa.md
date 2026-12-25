@@ -109,7 +109,9 @@ account *(interim; for counsel)*.
   and last seen, how many projects and sessions it holds, which
   organisations it belongs to and in which role, and counts and dates of
   what is the member's own, such as paired devices; and the hours logged
-  by day, week or month, added up over every account; but never an entry,
+  by day, week or month, added up over every account; and how many
+  accounts are or were in an organisation, which its counts of who stays
+  leave out; but never an entry,
   a note or a list of an organisation's members (docs/backoffice.md); open
   source as auditability.
 - Sub-processors (general authorisation; the processor gives the

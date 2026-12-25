@@ -16,7 +16,8 @@ can go wrong and says little about who comes and who stays. So it gets a second 
   step.
 - **Plan** is the marketing and sales center: one page over one private file that Claude writes
   and the owner answers with a press.
-- **Results** says who came and who stayed.
+- **Results** says who came and who stayed. It is built
+  ([docs/backoffice.md](../docs/backoffice.md) § *The pages*).
 - The menu shrinks from fourteen entries to nine, so the center joins a smaller back office.
 
 Sizes below are Claude's work: S is one short session, M a long one, L several. Paths that begin with
@@ -61,7 +62,7 @@ Records (opens)         Jobs and windows · Privacy and compliance · Audit log 
 |---|---|---|
 | Today | Work queue | Is it running, is it growing, what do I do next? |
 | Plan | new | What are we trying, what waits for me, what is Claude on? |
-| Results | Hours logged, and the sign-ups chart of Trust and safety | Who came, and who stayed? |
+| Results | built 2026-12-25 | Who came, and who stayed? |
 | People | Accounts, its lookup on top | Who is this, and what can I do about it? |
 | Organisations | gains seats, months approved, last act | Which teams rely on it, and who would pay? |
 | Releases, Capacity and cost | | What shipped before it broke? Will the database and the money last? |
@@ -69,7 +70,7 @@ Records (opens)         Jobs and windows · Privacy and compliance · Audit log 
 | Records | five pages, unchanged | What was done, what was promised, what waits |
 
 Sales has no page of its own: a list of organisations by how far they have got would be the list
-on Organisations a second time. Old addresses redirect (`/queue`, `/accounts`, `/hours`). Merging
+on Organisations a second time. Old addresses redirect (`/queue`, `/accounts`). Merging
 health with releases, tabs inside Records and a bar of four places on the phone are the better end
 state, and wait until the owner uses it from a phone.
 
@@ -102,30 +103,6 @@ Only four kinds of queue row are the operator's to act on: a failed job, an open
 an account near its coach cap, the database near its limit. A fifth is Pete's spending near
 its ceiling. Those are *Yours to do* and the badge. The other kinds are *Worth knowing*, which ends
 the row that reads "Today" for ever.
-
-### What Results says
-
-Per week of sign-up: signed up; logged time; logged it on a second day in the first week; in days 7
-to 13; in days 28 to 34. And one number to steer by, the **regulars**: people who logged time in
-three different weeks, the last within 14 days. It is one count, over everybody, and beside it over
-the accounts made since the day a bet counts from, once five have come since: a bet is judged by who
-came after it began. Neither is a group, so both are shown from one up.
-
-- Left out, and the page says how many: the owner's own accounts, and everybody who is or was a
-  member of an organisation. They were asked to come, and their entries are their employer's record.
-- Only finished sessions the person logged themselves, begun after the account was made, count.
-  The browser extension brings in weeks of older time, which would make everybody look active on
-  arrival.
-- `last_seen_on` is never use: a paired daemon keeps it fresh with nobody there.
-- "18 of 41", never a percentage under 100 people. Weeks are joined until they hold five people,
-  and a window still open shows the day it closes, not a zero.
-- Under the table, each from five people up: what people tapped for *Where did you hear of
-  LifePete?* ([shop-window.md](shop-window.md), step 11), how many accounts paired each of our apps
-  (step 3 there), and how many who logged time in the last four weeks have a day job or do freelance
-  work. Beside them stand the presses on the month sheet's three links, each in
-  two languages (step 9 there), from one up: they come from visitors and no accounts, and nothing else shows them. Each has its sentence in PRIVACY.md first.
-- Charts get a scale, and weeks where days would be too thin. A sign-up is never tied to a channel,
-  and the page says so.
 
 ## The marketing and sales center
 
@@ -171,7 +148,7 @@ With made-up values:
  "words": [{"id": "price", "text": "…", "proof": "docs/pricing.md"}]}
 ```
 
-`now` is written by Claude, or left empty, until Results can answer it. `minutes_a_week` is the owner's
+`now` is written by Claude from what the owner copies off Results, or left empty. `minutes_a_week` is the owner's
 limit. `read_from` is the day of the first reading: from then on `check` compares with the version it
 pulled and refuses a changed `go`, `stop`, `at_least`, `counts_from`, `decide_on` or `read_from` itself.
 
@@ -280,7 +257,7 @@ changed there when its step ships:
 - A new count ships after the PRIVACY.md sentence that describes it, never before, and enters the
   *Sees* column of docs/backoffice.md in the same change. Before anybody signs,
   [legal/dpa.md](legal/dpa.md) § 2 and [legal/dpia-template.md](legal/dpia-template.md) § 3 also name
-  what steps 6 and 8 will add: totals of who stays, seats, months approved, the last act.
+  what step 8 will add: seats, months approved, the last act.
 - Every new route joins the wall test (`api/src/test_operator.py`), the center's included.
 - The Terraform goes in a commit of its own, after checking that Cloud Build's account still holds
   its wide roles (terraform/README.md § *Operator Deployment*): a failed apply blocks every API
@@ -293,12 +270,11 @@ changed there when its step ships:
 ## Work
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
-sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a day with many people
-([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24.
+sentences that were not true, shipped on 2026-12-22, step 5, the brake for a day with many people
+([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and step 6, Results, on 2026-12-25.
 
 - [ ] **3. Plan opens** (M). The owner approves a drawing
-  first. `TestIAPVerifier` moves out of `api/src/test_operator.py` (1,036 lines) before the new route
-  joins the wall there. The bucket is made (`terraform/plans.tf`, 2026-12-25), and the service is told its
+  first. The bucket is made (`terraform/plans.tf`, 2026-12-25), and the service is told its
   name as `OPERATOR_PLANS_BUCKET`. Then three commits:
   - `operator/bucket.py`, taken out of the two copies in `status_page.py` and `deploy_freeze.py`, with
     `operator/plan.py` (the shape and its rules), `GET /api/operator/plan` and `api/scripts/plan.py`.
@@ -313,8 +289,8 @@ sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a
   - The skill and the documents.
 
   Locally `OPERATOR_PLAN_FILE` reads the same file from disk, which the settings refuse outside the
-  dev stand-in. Until step 6 the note holds only what Claude can read itself: visits, GitHub, the
-  stores. *Done when* a line changed on the owner's computer shows on a phone within a minute and
+  dev stand-in. The note holds what Claude can read itself (visits, GitHub, the stores) and what the
+  owner copies off Results. *Done when* a line changed on the owner's computer shows on a phone within a minute and
   without a deploy, the whole roadmap can be read on the page at 360 px, `plan.py check` refuses a file
   with four things waiting for the owner, and a commit with a `plan.json` in it is refused.
 - [ ] **4. Answers are kept** (S, after 3). The second bucket, with `objectUser` for the operator on it
@@ -328,30 +304,11 @@ sentences that were not true, shipped on 2026-12-22, and step 5, the brake for a
   `shared/commands.ts`; this one acts where it stands, so the test names it as its exception. Its own
   tests go in a new file: `test_operator_commands.py` has 21 lines left under its ceiling. *Done when*
   an answer pressed on a phone is in the next `plan.py pull`.
-- [ ] **6. Results** (M; its sentence in PRIVACY.md is live since 2026-12-25). `GET /api/operator/growth?since=` in
-  a new `infrastructure/operator_cohorts.py`: `operator_reads.py` has 21 lines left under its ceiling,
-  and `operator/growth.py` already means the database's pace. One aggregation from `users`: `$convert`
-  on `created_at` first, which is text on newer rows and a date on older ones (`operator_usage.py:129`),
-  then `$lookup` into `timeLogs` by the id as text, over the index `(user_id, start, _id)`, with
-  `entered_by` empty. No collection and no nightly roll-up. Sign-ups nobody finished are left out, by
-  the rule People counts by (`finished`, `operator_usage.py`). So are the members of organisations
-  (`org_members`, former ones too), and the owner's own accounts by id: `OPERATOR_OWN_ACCOUNTS`, from a
-  Terraform variable whose value is in the `beats-terraform-tfvars` secret, never here.
-  `pages/Results.tsx` takes over `/hours`,
-  with one chart that has a scale in place of `DayBars` (`shared/ui/index.tsx:342`), and a *Copy for
-  Claude* button that puts the week's counts on the clipboard as plain text, no group under five. The
-  four counts under the table are drawn here too, and one with no rows yet is left out.
-
-  *Done when* it says "x of y came back on a second day", shows no group under five, and a wall test of
-  its own finds no id, address or day of a session in the answer. That test plants five accounts made in
-  one week the page shows, each with a session on a Wednesday (a group is named by its Monday), and
-  checks first that the group is there: the one account and the one session of 1999 that the wall plants
-  today give an empty answer, which passes whatever the code does.
-- [ ] **7. Today, both halves** (M, after 3 and 6). `shared/lib/today.ts` with three pure functions:
+- [ ] **7. Today, both halves** (M, after 3). `shared/lib/today.ts` with three pure functions:
   what is running, what is growing, what is next. The queue's rows with their reasons, `/queue`
   redirecting. The figures' age is printed. *Done when* the badge, the sentence and the list agree on
   all three fixture days.
-- [ ] **8. One list of people, names, seats, nine entries** (L, after 6 and 7). The lookup moves on top
+- [ ] **8. One list of people, names, seats, nine entries** (L, after 7). The lookup moves on top
   of People; pills instead of typing, from what a row already holds (new this week, no session yet,
   suspended), 50 rows at a time, kept in the URL. No *came back* and no *quiet* there: that would take
   each person's working days, and Results says how many, in groups. The queue and the job list carry an

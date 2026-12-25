@@ -334,6 +334,20 @@ export function Meter({ value, max, label }: { value: number; max: number; label
 	);
 }
 
+const widest = (labels: string[]): string =>
+	labels.reduce((a, b) => (b.length > a.length ? b : a), "");
+
+/** The lines a chart is read against, the highest first: a round number no bar
+ * goes over, its half where that is a figure too, and nothing. */
+export function scaleOf(values: readonly number[]): number[] {
+	const peak = Math.max(...values, 0);
+	if (peak === 0) return [0];
+	const ten = 10 ** Math.floor(Math.log10(peak));
+	const top = ([1, 2, 4, 6, 10].find((step) => step * ten >= peak) ?? 10) * ten;
+	const counts = values.every(Number.isInteger);
+	return counts && !Number.isInteger(top / 2) ? [top, 0] : [top, top / 2, 0];
+}
+
 /**
  * One count a day, as a strip of bars, with `said` as its accessible name.
  * Hovering a bar names it; the table under it holds every figure, for the
@@ -356,38 +370,66 @@ export function DayBars({
 	each?: string;
 }) {
 	const [hovered, setHovered] = useState<number | null>(null);
-	const peak = Math.max(...days.map((d) => d.value), 1);
+	const scale = scaleOf(days.map((d) => d.value));
+	const top = scale[0] || 1;
 	const shown = hovered === null ? null : days[hovered];
 	const dated = days.filter((d) => d.value > 0).reverse();
 	return (
-		<figure className="px-6 pb-5">
-			<div
-				role="img"
-				aria-label={said}
-				className="relative flex h-24 items-end gap-0.5"
-				onMouseLeave={() => setHovered(null)}
-			>
-				{days.map((d, i) => (
-					// biome-ignore lint/a11y/noStaticElementInteractions: the hover only names a bar; the table below carries the same figures
-					<div
-						key={d.day}
-						className="flex h-full min-w-0 flex-1 items-end"
-						onMouseEnter={() => setHovered(i)}
-					>
+		<figure className="px-6 pt-2 pb-5">
+			<div className="flex gap-2">
+				<div
+					aria-hidden="true"
+					className="relative w-fit shrink-0 text-right font-heading text-[12px] leading-none text-ink-muted"
+				>
+					{/* As wide as the widest, which the others stand over. */}
+					<span className="invisible">{widest(scale.map(show))}</span>
+					{scale.map((line) => (
+						<span
+							key={line}
+							className="absolute right-0 translate-y-1/2"
+							style={{ bottom: `${(line / top) * 100}%` }}
+						>
+							{show(line)}
+						</span>
+					))}
+				</div>
+				<div
+					role="img"
+					aria-label={said}
+					className="relative flex h-32 min-w-0 flex-1 items-end gap-0.5"
+					onMouseLeave={() => setHovered(null)}
+				>
+					{scale.map((line) => (
 						<div
-							className={`w-full rounded-t-[4px] ${d.value > 0 ? (hovered === i ? "bg-ink" : "bg-data") : "bg-track"}`}
-							style={{ height: d.value > 0 ? `${(d.value / peak) * 100}%` : "2px" }}
+							key={line}
+							className="pointer-events-none absolute inset-x-0 border-t border-hairline"
+							style={{ bottom: `${(line / top) * 100}%` }}
 						/>
-					</div>
-				))}
-				{shown && hovered !== null ? (
-					<div
-						className="pointer-events-none absolute -top-2 -translate-x-1/2 rounded-full bg-ink px-2.5 py-0.5 text-[12px] whitespace-nowrap text-panel-solid"
-						style={{ left: `${Math.min(92, Math.max(8, ((hovered + 0.5) / days.length) * 100))}%` }}
-					>
-						{shown.day}: {show(shown.value)}
-					</div>
-				) : null}
+					))}
+					{days.map((d, i) => (
+						// biome-ignore lint/a11y/noStaticElementInteractions: the hover only names a bar; the table below carries the same figures
+						<div
+							key={d.day}
+							className="flex h-full min-w-0 flex-1 items-end"
+							onMouseEnter={() => setHovered(i)}
+						>
+							<div
+								className={`relative w-full rounded-t-[4px] ${d.value > 0 ? (hovered === i ? "bg-ink" : "bg-data") : "bg-track"}`}
+								style={{ height: d.value > 0 ? `${(d.value / top) * 100}%` : "2px" }}
+							/>
+						</div>
+					))}
+					{shown && hovered !== null ? (
+						<div
+							className="pointer-events-none absolute -top-2 -translate-x-1/2 rounded-full bg-ink px-2.5 py-0.5 text-[12px] whitespace-nowrap text-panel-solid"
+							style={{
+								left: `${Math.min(92, Math.max(8, ((hovered + 0.5) / days.length) * 100))}%`,
+							}}
+						>
+							{shown.day}: {show(shown.value)}
+						</div>
+					) : null}
+				</div>
 			</div>
 			<figcaption className="mt-1.5 flex justify-between font-heading text-[12px] text-ink-muted">
 				<span>{days[0]?.day}</span>
