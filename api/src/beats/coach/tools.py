@@ -31,7 +31,7 @@ from beats.coach.reads.base import (
 )
 from beats.coach.reads.billing import GET_BILLING, GET_BILLING_BUDGETS
 from beats.coach.reads.days_off import GET_DAYS_OFF, GET_VACATION
-from beats.coach.reads.focus import GET_FOCUS
+from beats.coach.reads.focus import GET_FOCUS, GET_FOCUS_NOW
 from beats.coach.reads.insights import (
     GET_NUDGES,
     GET_PATTERNS,
@@ -80,6 +80,7 @@ TOOLS: tuple[Tool, ...] = (
     GET_VACATION,
     GET_DAYS_OFF,
     GET_FOCUS,
+    GET_FOCUS_NOW,
     GET_APPROVALS,
     RESOLVE_PROJECT,
     GET_NOTES,

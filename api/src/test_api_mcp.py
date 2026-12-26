@@ -477,6 +477,7 @@ ALL_TOOLS = {
     "get_vacation": {},
     "get_days_off": {},
     "get_focus": {},
+    "get_focus_now": {},
     "get_approvals": {},
     "resolve_project": {"path": "/home/me/harbour"},
     "get_notes": {},

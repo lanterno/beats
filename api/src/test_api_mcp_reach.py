@@ -253,7 +253,13 @@ class TestTheWall:
         assistant = _limited(client, life)
         listed = _rpc(client, assistant, "tools/list").json()["result"]["tools"]
         names = {tool["name"] for tool in listed}
-        withheld = {"get_productivity_score", "get_patterns", "get_nudges", "get_focus"}
+        withheld = {
+            "get_productivity_score",
+            "get_patterns",
+            "get_nudges",
+            "get_focus",
+            "get_focus_now",
+        }
         assert names == {tool.name for tool in tools_for("mcp")} - withheld
         unknown = _call(client, assistant, "no_such_tool")["error"]
         for name in withheld:

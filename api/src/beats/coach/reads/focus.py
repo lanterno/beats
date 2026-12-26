@@ -1,6 +1,7 @@
-"""Focus: the daemon's flow and the sessions' focus scores, a day or a week.
+"""Focus: the daemon's flow and the sessions' focus scores, a day or a week,
+and whether the person is concentrating now.
 
-Both are the pages' figures: flow is averaged as the Insights page does
+The first two are the pages' figures: flow is averaged as the Insights page does
 (`flow_figures`), and a session's focus score is the Today feed's. The app,
 the repository and the language of a flow window are left out, as is every
 window title, which the API never holds."""
@@ -14,6 +15,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from beats.coach.reads.base import (
+    ASSISTANTS,
     READ,
     Answer,
     Reading,
@@ -26,7 +28,7 @@ from beats.coach.reads.base import (
 from beats.coach.reads.insights import intelligence
 from beats.coach.repos import fmt_minutes
 from beats.domain.billing import utc_range
-from beats.domain.flow import flow_figures, out_of_100
+from beats.domain.flow import FLOW_LOOKBACK, flow_figures, in_flow, out_of_100
 from beats.domain.models import Beat, FlowWindow
 from beats.domain.utils import local_date
 
@@ -248,4 +250,63 @@ GET_FOCUS = Tool(
     handler=_get_focus,
     scope=READ,
     by_project=False,
+)
+
+
+class FocusNow(Reading):
+    """Whether this is a bad moment to interrupt."""
+
+    now: datetime
+    in_flow: bool | None = Field(
+        description="True when the person has been concentrating over the last ten minutes. "
+        "Null when the daemon sent too little to tell, which says nothing either way."
+    )
+    last_reading_at: datetime | None = Field(
+        description="The daemon's latest reading in those ten minutes. Null without one."
+    )
+
+
+def _focus_now_text(data: FocusNow) -> str:
+    if data.in_flow is None:
+        return (
+            f"Not known at {data.now:%H:%M}: the desktop daemon sent too little in the last ten "
+            "minutes to tell. The computer may be asleep, or the daemon not running. Ask as you "
+            "would without this."
+        )
+    if data.in_flow:
+        return (
+            f"Yes, in flow at {data.now:%H:%M}: the person has been concentrating over the last "
+            "ten minutes. Keep a question that can wait, and look again in ten minutes or so. "
+            "What cannot wait, ask now."
+        )
+    return (
+        f"Not in flow at {data.now:%H:%M}, so a question interrupts no deep work. That does not "
+        "say the person is free, or at the computer."
+    )
+
+
+async def _get_focus_now(ctx: ToolContext, _tool_input: dict) -> Answer:
+    windows = await ctx.repos.flow.list_by_range(ctx.now - FLOW_LOOKBACK, ctx.now)
+    data = FocusNow(
+        **ctx.clock,
+        now=ctx.local(ctx.now),
+        in_flow=in_flow(windows),
+        last_reading_at=ctx.local(max(w.window_start for w in windows)) if windows else None,
+    )
+    return Answer(_focus_now_text(data), data)
+
+
+GET_FOCUS_NOW = Tool(
+    name="get_focus_now",
+    title="In flow right now?",
+    description="Whether the person is deep in concentration right now, by the last ten minutes "
+    "the desktop daemon measured. For an assistant that works by itself and has a question, or "
+    "news that can wait: call it before you interrupt, not while the person is talking with you. "
+    "Says so when it is not known.",
+    input_schema={"type": "object", "properties": {}, "required": []},
+    output=FocusNow,
+    handler=_get_focus_now,
+    scope=READ,
+    by_project=False,
+    doors=ASSISTANTS,
 )

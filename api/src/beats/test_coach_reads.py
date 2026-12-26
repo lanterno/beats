@@ -415,6 +415,57 @@ class TestGetFocus:
             )
 
 
+class TestGetFocusNow:
+    """At noon in Zürich, by the companion's rule: its own test asks `inFlow`
+    the same lists (companion/test/prefs_test.dart)."""
+
+    @staticmethod
+    def _minutes(*scores: float) -> list[FlowWindow]:
+        """One reading a minute, the last at 11:59."""
+        first = 60 - len(scores)
+        return [_window(f"2026-05-28T11:{first + n:02}", s) for n, s in enumerate(scores)]
+
+    @pytest.mark.parametrize(
+        ("scores", "expected"),
+        [
+            ((0.9, 0.9, 0.9, 0.9), None),
+            ((0.7, 0.7, 0.7, 0.7, 0.7), True),
+            ((0.9, 0.9, 0.9, 0.1, 0.1), False),
+            ((), None),
+        ],
+    )
+    async def test_the_companions_rule(self, scores, expected):
+        repos = _fake_coach_repos(flow_windows=self._minutes(*scores))
+        text, data = await _ask(repos, "get_focus_now")
+        assert data["in_flow"] is expected
+        assert data["last_reading_at"] == ("2026-05-28T11:59:00+02:00" if scores else None)
+        assert text.startswith({None: "Not known", True: "Yes", False: "Not in flow"}[expected])
+
+    async def test_an_hour_ago_is_not_now(self):
+        """A computer put to sleep in the middle of good work."""
+        earlier = [_window(f"2026-05-28T11:{n:02}", 0.9) for n in range(50)]
+        _, data = await _ask(_fake_coach_repos(flow_windows=earlier), "get_focus_now")
+        assert (data["in_flow"], data["last_reading_at"]) == (None, None)
+
+    async def test_it_says_no_more_than_that(self):
+        repos = _fake_coach_repos(flow_windows=self._minutes(*[0.83] * 8))
+        text, data = await _ask(repos, "get_focus_now")
+        assert set(data) == {
+            "timezone",
+            "today",
+            "covers",
+            "now",
+            "in_flow",
+            "last_reading_at",
+        }
+        for private in ("secret", "cobol", "83"):
+            assert private not in text + str(data)
+
+    async def test_pete_is_not_offered_it(self):
+        text, _ = await _ask(_fake_coach_repos(), "get_focus_now", door="pete")
+        assert text == "Unknown tool: get_focus_now"
+
+
 class TestGetApprovals:
     async def test_someone_in_no_organisation_is_told_so(self):
         text, data = await _ask(_fake_coach_repos(), "get_approvals")
