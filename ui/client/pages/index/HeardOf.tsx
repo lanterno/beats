@@ -24,6 +24,7 @@ const PLACES = [
 	["article", "An article or video"],
 	["github", "GitHub"],
 	["store", "An app store"],
+	["obsidian", "Obsidian"],
 	["elsewhere", "Somewhere else"],
 ] as const;
 
