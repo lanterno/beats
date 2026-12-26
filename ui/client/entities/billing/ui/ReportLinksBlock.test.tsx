@@ -14,6 +14,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { provideSession } from "@/shared/session";
 import type { ReportLink } from "../model";
 import { describeReportLink, ReportLinksBlock } from "./ReportLinksBlock";
 
@@ -39,6 +40,7 @@ const OCTOBER: ReportLink = {
 	tz: "Europe/Berlin",
 	showAmounts: true,
 	showEntries: true,
+	madeWith: true,
 	createdAt: "2026-10-17T09:00:00Z",
 };
 
@@ -107,10 +109,33 @@ describe("ReportLinksBlock", () => {
 					tz: "Europe/Berlin",
 					showAmounts: false,
 					showEntries: true,
+					madeWith: true,
 				},
 			},
 			expect.anything(),
 		);
+	});
+
+	it("remembers that the app is not to be named", async () => {
+		state.links = { data: [], isError: false };
+		provideSession({
+			getToken: () => null,
+			getUserKey: () => "a@example.com",
+			subscribe: () => () => {},
+			clear: () => {},
+			signOut: async () => {},
+		});
+		renderBlock();
+		await userEvent.click(screen.getByRole("button", { name: /shared reports/i }));
+		await userEvent.click(screen.getByRole("button", { name: "Share October" }));
+		await userEvent.click(screen.getByLabelText(/^Say "Made with/));
+		cleanup();
+
+		renderBlock();
+		await userEvent.click(screen.getByRole("button", { name: /shared reports/i }));
+		await userEvent.click(screen.getByRole("button", { name: "Share October" }));
+
+		expect(screen.getByLabelText(/^Say "Made with/)).not.toBeChecked();
 	});
 
 	it("offers no way to make or revoke a link on an archived client", async () => {

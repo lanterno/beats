@@ -34,6 +34,7 @@ const OCTOBER: ReportData = {
 	last: "2026-10-31",
 	showAmounts: true,
 	showEntries: true,
+	madeWith: true,
 	currency: "EUR",
 	minorUnits: 2,
 	billableHours: 30,
@@ -73,6 +74,15 @@ function renderReport(report: Partial<ReportData> = {}) {
 afterEach(cleanup);
 
 describe("Report", () => {
+	it("names the app only on a link whose owner left that on, and tells it nothing", () => {
+		renderReport({ madeWith: false });
+		expect(screen.queryByText(/made with/i)).not.toBeInTheDocument();
+		cleanup();
+
+		renderReport();
+		expect(screen.getByRole("link")).toHaveAttribute("rel", "noreferrer");
+	});
+
 	it("shows the client's hours and what they come to", () => {
 		renderReport();
 

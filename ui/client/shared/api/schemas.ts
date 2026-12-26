@@ -416,6 +416,7 @@ export const ApiReportLinkSchema = z.object({
 	tz: z.string(), // IANA: the zone the link's days are bucketed in
 	show_amounts: z.boolean(),
 	show_entries: z.boolean(),
+	made_with: z.boolean().default(false), // an API older than the line leaves it out
 	created_at: z.string(), // ISO datetime
 });
 
@@ -450,6 +451,7 @@ export const ReportSchema = z.object({
 	last: z.string(), // YYYY-MM-DD
 	show_amounts: z.boolean(),
 	show_entries: z.boolean(),
+	made_with: z.boolean().default(false), // an API older than the line leaves it out
 	currency: z.string().nullable(),
 	minor_units: z.number().int().nullable(),
 	billable_hours: z.number(),

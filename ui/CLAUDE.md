@@ -214,6 +214,8 @@ the Sunday projection, the ledger's rows, and the +/− on a week without a clos
 the paper: a sheet per project and person, black on white in both hours, each on a page of its
 own (docs/work-contracts.md § *The month, printed*). Every figure is the API's
 (`entities/month-sheet`), and the clock is read in the sheet's timezone, never the reader's.
+The sheet names the app in its last sentence until the box in the bar is taken off (`useMadeWith`,
+one choice with the client's report).
 The register's *Print* and the record page's lead there.
 
 ## Notes from assistants

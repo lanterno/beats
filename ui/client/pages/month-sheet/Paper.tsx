@@ -12,6 +12,7 @@ import {
 	type SheetDay,
 	signedHours,
 } from "@/entities/month-sheet";
+import { APP_NAME, HOSTED_WEB } from "@/shared/config";
 import { cn, formatDateOnly, parseIsoDate } from "@/shared/lib";
 
 const TH = "px-1.5 py-1 text-left align-bottom font-bold";
@@ -49,7 +50,15 @@ function Row({ day, timezone }: { day: SheetDay; timezone: string }) {
 	);
 }
 
-export function Paper({ sheet, person }: { sheet: MonthSheet; person: string }) {
+export function Paper({
+	sheet,
+	person,
+	madeWith,
+}: {
+	sheet: MonthSheet;
+	person: string;
+	madeWith: boolean;
+}) {
 	const title = `${person}, ${sheet.project}, ${monthTitle(sheet.month)}`;
 	const facts = [
 		["Person", person],
@@ -115,6 +124,7 @@ export function Paper({ sheet, person }: { sheet: MonthSheet; person: string }) 
 			<p className="mt-2 text-neutral-600">
 				Hours in decimals: 7.50 is seven and a half. Times are those of {sheet.timezone}. A day's
 				balance is the one at its end.
+				{madeWith && ` Made with ${APP_NAME}, ${new URL(HOSTED_WEB).host}.`}
 			</p>
 			<div className="mt-10 grid grid-cols-2 gap-10 break-inside-avoid">
 				<p className="border-t border-black pt-1">Date and signature, {person}</p>

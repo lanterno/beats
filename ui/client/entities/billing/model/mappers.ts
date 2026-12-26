@@ -198,6 +198,7 @@ export function toReportLink(api: ApiReportLink): ReportLink {
 		tz: api.tz,
 		showAmounts: api.show_amounts,
 		showEntries: api.show_entries,
+		madeWith: api.made_with,
 		createdAt: api.created_at,
 	};
 }
@@ -210,6 +211,7 @@ export function toApiReportLinkInput(input: ReportLinkInput) {
 		tz: input.tz,
 		show_amounts: input.showAmounts,
 		show_entries: input.showEntries,
+		made_with: input.madeWith,
 	};
 }
 
@@ -225,6 +227,7 @@ export function toReport(api: ApiReport): Report {
 		last: api.last,
 		showAmounts: api.show_amounts,
 		showEntries: api.show_entries,
+		madeWith: api.made_with,
 		currency: api.currency ?? undefined,
 		minorUnits: api.minor_units ?? undefined,
 		billableHours: api.billable_hours,

@@ -16,7 +16,8 @@ import { Check, ChevronRight, Copy } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { describeError } from "@/shared/api";
-import { cn, formatDateShort, parseIsoDate } from "@/shared/lib";
+import { APP_NAME } from "@/shared/config";
+import { cn, formatDateShort, parseIsoDate, useMadeWith } from "@/shared/lib";
 import { Button } from "@/shared/ui";
 import { useCreateReportLink, useDeleteReportLink, useReportLinks } from "../api";
 import type { ReportLink } from "../model";
@@ -163,10 +164,11 @@ export function ReportLinksBlock({
 	const [composing, setComposing] = useState(false);
 	const [showAmounts, setShowAmounts] = useState(true);
 	const [showEntries, setShowEntries] = useState(true);
+	const [madeWith, setMadeWith] = useMadeWith();
 
 	const handleCreate = () =>
 		create.mutate(
-			{ clientId, input: { first, last, tz, showAmounts, showEntries } },
+			{ clientId, input: { first, last, tz, showAmounts, showEntries, madeWith } },
 			{
 				onSuccess: async (link) => {
 					setComposing(false);
@@ -272,6 +274,12 @@ export function ReportLinksBlock({
 										"Show rates and amounts",
 									)}
 									{checkbox(`${clientId}-entries`, showEntries, setShowEntries, "Show each entry")}
+									{checkbox(
+										`${clientId}-made-with`,
+										madeWith,
+										setMadeWith,
+										`Say "Made with ${APP_NAME}"`,
+									)}
 								</div>
 								<div className="mt-2.5 flex items-center gap-2">
 									<Button

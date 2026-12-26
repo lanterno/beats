@@ -12,6 +12,8 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { type MonthSheet, useOrganisationSheets, useOwnSheet } from "@/entities/month-sheet";
 import { personNameQuery } from "@/features/auth";
 import { describeError } from "@/shared/api";
+import { APP_NAME } from "@/shared/config";
+import { useMadeWith } from "@/shared/lib";
 import { Button, Panel, SkyBackdrop } from "@/shared/ui";
 import { Paper } from "./Paper";
 
@@ -35,6 +37,7 @@ function Page({
 	person?: string;
 	error: unknown;
 }) {
+	const [madeWith, setMadeWith] = useMadeWith();
 	let said: string | null = null;
 	if (!month) said = "This address names no month.";
 	else if (error) said = describeError(error, "The month could not be read.");
@@ -46,7 +49,7 @@ function Page({
 				<SkyBackdrop />
 			</div>
 			<main className="mx-auto max-w-4xl space-y-6 px-4 py-6 print:max-w-none print:space-y-0 print:p-0">
-				<Panel padding="px-5 py-3" className="flex items-center gap-3 print:hidden">
+				<Panel padding="px-5 py-3" className="flex flex-wrap items-center gap-3 print:hidden">
 					<Button asChild variant="secondary" size="sm">
 						<Link to={back}>
 							<ArrowLeft aria-hidden="true" />
@@ -56,13 +59,16 @@ function Page({
 					<h1 className="font-heading text-[19px] font-extrabold text-foreground">
 						A month to print
 					</h1>
-					<Button
-						type="button"
-						size="sm"
-						className="ml-auto"
-						disabled={said !== null}
-						onClick={() => window.print()}
-					>
+					<label className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] font-medium">
+						<input
+							type="checkbox"
+							checked={madeWith}
+							onChange={(event) => setMadeWith(event.target.checked)}
+							className="h-3.5 w-3.5 rounded accent-accent"
+						/>
+						Say "Made with {APP_NAME}"
+					</label>
+					<Button type="button" size="sm" disabled={said !== null} onClick={() => window.print()}>
 						<Printer aria-hidden="true" />
 						Print
 					</Button>
@@ -78,6 +84,7 @@ function Page({
 							key={`${sheet.project_id} ${sheet.user_id}`}
 							sheet={sheet}
 							person={sheet.person ?? person ?? ""}
+							madeWith={madeWith}
 						/>
 					))}
 			</main>

@@ -575,6 +575,10 @@ on the screen is what is printed: one A4 page, black on white in either theme.
 - **The figures are the timesheet's.** The route runs the same reads and the same
   `assemble_timesheet`, and is refused alike, so the CSV and the paper cannot
   differ. Only the clock is worked out beside it.
+- **The last sentence under the table names the app**, "Made with LifePete,
+  lifepete.com" (2026-12-26), until the box beside *Print* is taken off. The
+  choice is the person's, kept in the browser, and the same as for a client's
+  report ([billing.md](billing.md), 1c decision 13).
 - **A break is a gap of a minute or more between two entries of a day.** On an
   organisation's project, the person's time on that organisation's other projects
   is no break. Their time on anything else is one, and on a personal project no

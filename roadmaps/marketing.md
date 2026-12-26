@@ -106,8 +106,7 @@ The duty to record hours exists already in Germany, Austria, Switzerland and Spa
 whether organisations would rely on this and pay for it, and a few small ones answer it before anything large is
 built for them.
 
-1. **A pilot with organisations the owner knows**, beside the record they keep now, on the interim papers, marked
-   as such (*Still the owner's*, below). Built for it: a month to print
+1. **A pilot with organisations the owner knows**, beside the record they keep now. Built for it: a month to print
    ([docs/work-contracts.md](../docs/work-contracts.md)), a made-up organisation to look at
    (`ui/scripts/made-up-organisation.mjs`) and a spreadsheet that makes a month into lines for a bill
    ([docs/files/month-to-bill.xlsx](../docs/files/month-to-bill.xlsx)). Before it come the corrections in
@@ -150,9 +149,6 @@ on an empty machine. What to press on the day is the runbook *Many people come a
 
 ## Work
 
-- [ ] The words, approved once: the sentence, a paragraph, the price, and answers with their proof to the
-  questions people will ask (how AI is used, who runs it, where the data is, whether there are backups, what an
-  employer sees). They live in the plan and feed every page and form.
 - [ ] The extension in the browsers' stores ([store-apps.md](store-apps.md), *Work*).
 - [ ] The quiet forms, then the communities, then the lists, each when its row above is met.
 - [ ] The pilot, and the corrections an employer would look for ([organisations.md](organisations.md)).
@@ -180,14 +176,11 @@ on an empty machine. What to press on the day is the runbook *Many people come a
   hours, and says nothing about a bill.
 - **From the sixth seat everybody pays, and everybody who has joined is a seat** (2026-12-24,
   [docs/pricing.md](../docs/pricing.md)): no word may say that whoever only reads is free.
+- **The words** are approved for our own pages and the stores (2026-12-26): the sentence, a paragraph, the price and
+  the answers with their proof. They live in the plan and feed every page and form.
+- **A client's report and a printed month say "Made with LifePete"** (2026-12-26), small and at the foot, until
+  the person takes it off ([docs/billing.md](../docs/billing.md), 1c decision 13).
 
 ## Still the owner's
 
 - **The first sentence of a page for employers.**
-- **Whether pilots may sign interim papers, and in whose name**, since the company does not exist yet.
-  legal/README.md says a customer may be given them, marked as such; #352,
-  [organisations.md](organisations.md) and [docs/organisations.md](../docs/organisations.md) say nothing goes
-  out before counsel. The answer goes into all of them.
-- **Whether a client's report and the monthly timesheet may say what made them.** Neither names the product. A
-  small line with a switch tracks nobody and reaches people who are billed for hours. It changes a decision
-  written at the top of `ui/client/pages/report/Report.tsx`.

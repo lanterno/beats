@@ -1,5 +1,4 @@
-/** The daemon pairs with lifepete.com unless it is told another server. */
-const HOSTED_WEB = "https://lifepete.com";
+import { HOSTED_WEB } from "@/shared/config";
 
 /** What to paste so that `beatsd` pairs with the server this page belongs to. */
 export function pairCommand(code: string, api: string, web: string): string {

@@ -6,7 +6,8 @@
  * deliberately plain: no `Layout`, no sidebar, no nav, no sign-in prompt.
  * There is nothing here for a reader to navigate to, and an invitation to
  * make an account would be the wrong thing to put in front of someone who
- * was sent an invoice's backing.
+ * was sent an invoice's backing. The one thing it says of the app is its
+ * name, small and last, on a link whose owner left that on.
  *
  * Every figure is the API's, as everywhere else in billing: the page adds
  * nothing up and prices nothing. What it shows is decided by the link, not
@@ -16,6 +17,7 @@
 
 import type { Report as ReportData } from "@/entities/billing";
 import { useReport } from "@/entities/billing";
+import { APP_NAME, HOSTED_WEB } from "@/shared/config";
 import {
 	formatDateShort,
 	formatMoney,
@@ -182,6 +184,19 @@ function ReportBody({ report }: { report: ReportData }) {
 						No billable work in this range.
 					</p>
 				</Panel>
+			)}
+
+			{report.madeWith && (
+				<p className="mt-6 text-center text-[12px] font-medium text-muted-foreground">
+					Made with{" "}
+					<a
+						href={HOSTED_WEB}
+						rel="noreferrer"
+						className="rounded-full font-bold underline underline-offset-[3px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						{APP_NAME}
+					</a>
+				</p>
 			)}
 		</>
 	);

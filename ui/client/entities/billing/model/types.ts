@@ -214,6 +214,8 @@ export interface ReportLink {
 	tz: string;
 	showAmounts: boolean;
 	showEntries: boolean;
+	/** Whether the page names the app that made it. */
+	madeWith: boolean;
 	createdAt: string; // ISO datetime
 }
 
@@ -224,6 +226,8 @@ export interface ReportLinkInput {
 	tz: string;
 	showAmounts: boolean;
 	showEntries: boolean;
+	/** Whether the page names the app that made it. */
+	madeWith: boolean;
 }
 
 /**
@@ -262,6 +266,8 @@ export interface Report {
 	last: string; // YYYY-MM-DD
 	showAmounts: boolean;
 	showEntries: boolean;
+	/** Whether the page names the app that made it. */
+	madeWith: boolean;
 	currency?: string;
 	minorUnits?: number;
 	billableHours: number;

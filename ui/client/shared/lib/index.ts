@@ -91,6 +91,7 @@ export { useInstallPrompt } from "./useInstallPrompt";
 export { useInView } from "./useInView";
 export { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 export { useLinkSecret } from "./useLinkSecret";
+export { useMadeWith } from "./useMadeWith";
 export { useNow } from "./useNow";
 export { useOAuthCallback } from "./useOAuthCallback";
 export {

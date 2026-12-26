@@ -101,4 +101,7 @@ export const config: AppConfig = {
 	docsUrl: ((import.meta.env.VITE_DOCS_URL as string | undefined) ?? "").trim(),
 };
 
+/** The product's own site, which a copy somebody runs is not. */
+export const HOSTED_WEB = "https://lifepete.com";
+
 export { APP_NAME, ASSISTANT_NAME, CONTACT_EMAIL } from "./brand";
