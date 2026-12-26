@@ -1,7 +1,7 @@
 # Data Processing Agreement — interim version
 
-> **Interim version** (#352), usable now and **not reviewed by a lawyer**.
-> A customer receives it with that said. It is written in plain language
+> **Interim version** (#352), **not reviewed by a lawyer** and put away for
+> now ([README.md](README.md)). It is written in plain language
 > from the product's real architecture, not from a generic template that
 > promises things the product deliberately does not do (or misses what it
 > does better). Where the final text needs counsel, the position written

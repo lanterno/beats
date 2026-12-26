@@ -556,9 +556,9 @@ audience may be set, or the settings refuse to load — a stand-in left in a
 deployment stops the deploy instead of replacing the wall.
 
 **Before a second person goes on the allowlist**, even as a `viewer`,
-PRIVACY.md's "I … am the only operator" sentence names them, and the DPA's
-confidentiality term (roadmaps/legal/dpa.md) says who else sees an
-organisation's members. The allowlist is read-only on the Access page for the
+PRIVACY.md's "I … am the only operator" sentence names them, and so does the
+confidentiality term of any processing agreement given to an organisation
+(roadmaps/legal/dpa.md). The allowlist is read-only on the Access page for the
 same reason: adding someone is a deploy, and the privacy text goes first.
 
 The browser's credential is IAP's cookie, which a request another site's page

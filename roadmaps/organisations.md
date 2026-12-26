@@ -4,7 +4,7 @@ The epic is GitHub issue #353. Four stages of it have shipped, and so have
 all sixteen bugs the 2026-10-31 audit found. What is left here is **five
 items that wait on something outside the code** — each written out in full
 below — and what was found since, which stands at the end (*Found since the
-last sync*). Both of its entries say what they wait for.
+last sync*). Its one entry says what it waits for.
 
 | # | What | Blocked by | Start when |
 |---|------|-----------|------------|
@@ -12,7 +12,7 @@ last sync*). Both of its entries say what they wait for.
 | 341 | Verified email domains for joining | Nothing any more: lifepete.com sends mail since 2026-12-17, so an address can be proved there | Somebody asks for it |
 | 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | After the pilot, if that shows somebody would pay ([marketing.md](marketing.md), *Selling to organisations*): payment has to work by 2027-06-30, when the beta ends at the latest |
 | 351 | Telling people what is missing or waiting | No channel: server push is #298 ([server-push.md](server-push.md)) | #298 ships |
-| 352 | DPA, works-council sheet, DPIA template | Counsel review | The owner takes it up — **they have said it matters** |
+| 352 | DPA, works-council sheet, DPIA template | Put away for now (the owner, 2026-12-26) | An organisation asks for one, or the owner takes it up |
 
 Five things that used to live here now have roadmaps of their own, because
 none is an organisations feature: SSO per organisation and SCIM
@@ -244,8 +244,9 @@ sheet go stale on their own — Spain's fine amounts and Germany's reform
 status, both last checked in October 2026 — and are re-checked before
 anyone relies on them. Nothing there reaches a customer first.
 
-**The owner has said this one matters (2026-10-31)** and will take it up
-themselves; it is not waiting on a customer to ask. Re-read the three
+**Put away for now by the owner (2026-12-26).** The product shows no
+agreement and asks nobody to accept one. An organisation that asks is told
+that one is possible, and the owner settles it with them. Re-read the three
 against `docs/organisations.md` whenever a decision changes what an
 organisation sees — they were last aligned for decision 37 on 2026-12-24. The
 whole point of the works-council sheet is that every sentence in it can be
@@ -321,12 +322,3 @@ If it is built: only on entries stamped as an organisation's, never on personal 
 the member first and then to whoever reads the record. It touches the timer, the editor, imports,
 approved requests and offline changes, so the plan comes before the code, and it waits for an
 organisation that asks for it. Added 2026-12-22.
-
-### Show the processing agreement when an organisation is created
-Labels: api, ui, enhancement
-Where: ui/client/pages/organisations/OrganisationForm.tsx, api/src/beats/api/routers/organisations.py (`create_organisation`)
-One step with the organisation's legal name, the whole text and one tick; the organisation keeps the
-version, the time and who accepted. An older web app must still be able to create one while the two
-halves deploy apart. Waits for the owner's word on whose name the interim agreement carries
-([marketing.md](marketing.md), *Still the owner's*). Added 2026-12-22 (#352).
-

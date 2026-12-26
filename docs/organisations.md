@@ -915,7 +915,8 @@ roadmap of their own in
 attestation shape settled for #342 on 2026-10-28 included. The sales and
 legal material of the epic's section 7
 (#352) is drafted in [roadmaps/legal/](../roadmaps/legal/) and unreviewed by
-counsel, and nothing there reaches a customer first.
+counsel. It is put away for now (2026-12-26): the product shows none of it, and
+an organisation that asks for a processing agreement is told that one is possible.
 
 The operator's control plane of decision 31 is #424, built 2026-11-04: it is
 not an organisations feature, and noticing an organisation with no owner is

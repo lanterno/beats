@@ -2,10 +2,10 @@
 
 Three documents the organisations epic owes
 ([#352](https://github.com/lanterno/beats/issues/352)), and the terms of
-service every account accepts. **They are interim
-versions, usable now, and not reviewed by counsel.** A customer may be given
-them, with that stated when they are handed over: each says so in its own
-header.
+service. **They are drafts, not reviewed by counsel, and put away for now**
+(the owner, 2026-12-26): the product shows none of them and hands none out.
+An organisation that asks is told that a processing agreement is possible,
+and the owner settles it with them.
 
 They are written from the product's real architecture rather than a generic
 template — one that would promise things the product deliberately does not
