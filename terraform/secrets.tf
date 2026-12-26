@@ -1,4 +1,4 @@
-# The API's seven secrets, each in a Secret Manager secret of its own
+# The API's nine secrets, each in a Secret Manager secret of its own
 # (terraform/README.md, "The API's Secrets"). Terraform manages the containers
 # only, never a version: a value is added by hand with `gcloud secrets versions
 # add`, so it is in no plan, no state and no tfvars. A
@@ -20,6 +20,10 @@ locals {
     # The same, with var.oidc_redirect_uri: each sign-in provider with its client
     # secret, so the whole list is one.
     oidc_providers = "beats-oidc-providers"
+    # The same, with var.google_health_client_id: that client's secret, and what the
+    # tokens it brings are encrypted under.
+    google_health_client_secret = "beats-google-health-client-secret"
+    google_health_key           = "beats-google-health-key"
   }
 }
 
@@ -40,7 +44,7 @@ resource "google_secret_manager_secret" "api" {
 # holds roles/editor: editor does not read secret payloads, and granting the
 # default this would hand the secrets to everything else that runs as it. The
 # API calls no Google API at runtime (the operator code that does runs under
-# beats-operator), so this account reads its seven secrets and its image, and
+# beats-operator), so this account reads its nine secrets and its image, and
 # nothing else.
 resource "google_service_account" "beats_api" {
   project      = var.project_id

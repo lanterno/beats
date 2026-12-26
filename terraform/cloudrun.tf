@@ -168,6 +168,35 @@ resource "google_cloud_run_service" "beats_api" {
           }
         }
 
+        # Google Health (settings.py): off until the README's Google Health section
+        # says when. The API offers it only with all of these.
+        dynamic "env" {
+          for_each = var.google_health_client_id == "" ? {} : {
+            GOOGLE_HEALTH_CLIENT_ID    = var.google_health_client_id
+            GOOGLE_HEALTH_REDIRECT_URI = var.google_health_redirect_uri
+          }
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
+        dynamic "env" {
+          for_each = var.google_health_client_id == "" ? {} : {
+            GOOGLE_HEALTH_CLIENT_SECRET = "google_health_client_secret"
+            GOOGLE_HEALTH_KEY           = "google_health_key"
+          }
+          content {
+            name = env.key
+            value_from {
+              secret_key_ref {
+                name = google_secret_manager_secret.api[env.value].secret_id
+                key  = "latest"
+              }
+            }
+          }
+        }
+
         # Who else people sign in through (settings.py), and where each sends them back:
         # the API doesn't start with the first alone, so one variable brings both. Off
         # until the README's Sign-in providers section says when.

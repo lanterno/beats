@@ -198,6 +198,19 @@ variable "email_sign_in_enabled" {
   default     = false
 }
 
+# Google Health (cloudrun.tf)
+variable "google_health_client_id" {
+  description = "The OAuth client that reads Google Health, in a Google Cloud project of its own. Empty, the default, offers none. Set it only after beats-google-health-client-secret and beats-google-health-key each have a version (README, Google Health)."
+  type        = string
+  default     = ""
+}
+
+variable "google_health_redirect_uri" {
+  description = "Where Google sends the browser back to, registered with that client exactly as written here."
+  type        = string
+  default     = "https://lifepete.com/settings?google-health=callback"
+}
+
 # Sign-in providers (cloudrun.tf)
 variable "oidc_redirect_uri" {
   description = "The web app's address that a sign-in provider sends the browser back to, such as https://lifepete.com/auth/callback. Empty, the default, offers no provider. Set it only after beats-oidc-providers has a version (README, Sign-in providers)."

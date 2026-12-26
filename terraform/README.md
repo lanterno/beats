@@ -439,6 +439,8 @@ service account (`beats-api`):
 | `beats-mail-smtp-url` | `MAIL_SMTP_URL` | Sending mail as the sender's domains. Empty, and read by nothing, until mail is turned on (below) |
 | `beats-second-factor-key` | `SECOND_FACTOR_KEY` | The secrets of people's authenticator apps, with the database beside it. Empty, and read by nothing, until they are turned on (below) |
 | `beats-oidc-providers` | `OIDC_PROVIDERS` | Each sign-in provider, with the secret of our client there. Empty, and read by nothing, until one is turned on (below) |
+| `beats-google-health-client-secret` | `GOOGLE_HEALTH_CLIENT_SECRET` | The OAuth client that reads Google Health. Empty, and read by nothing, until it is turned on (below) |
+| `beats-google-health-key` | `GOOGLE_HEALTH_KEY` | People's access to their Google Health, with the database beside it. Empty, and read by nothing, until then |
 
 Terraform (`secrets.tf`) manages the containers, the account and one
 `secretAccessor` binding per secret, to that account alone. It never manages
@@ -539,6 +541,36 @@ recovery code or a passkey. To change the key, the next version is the new one, 
 comma, and the old. The API never encrypts again what is there, so the old one
 stays for as long as anybody has an app from before. For the same reason no
 release from before there was an app may be served again.
+
+### Google Health
+
+Off until `google_health_client_id` is set
+([docs/body-data.md](../docs/body-data.md)). In this order:
+
+1. Make a Google Cloud project for this alone. People who end this access at Google end
+   every access they gave the project. Enable the Google Health API in it.
+2. Set up its consent screen: external users, the two scopes docs/body-data.md
+   names, https://lifepete.com and its privacy policy as the links. Publish it: in
+   testing, every connection ends after seven days.
+3. Make an OAuth client of the kind *Web application* with the redirect address
+   `https://lifepete.com/settings?google-health=callback`.
+4. Add its secret, and a key that nothing prints. The first command waits for the
+   secret, then Enter and Ctrl-D:
+
+   ```bash
+   tr -d '\n' | \
+     gcloud secrets versions add beats-google-health-client-secret --data-file=- --project=beats-476914
+   openssl rand -base64 32 | tr -d '\n' | \
+     gcloud secrets versions add beats-google-health-key --data-file=- --project=beats-476914
+   ```
+
+5. Change the *Google Health* bullet of PRIVACY.md, which says lifepete.com does not
+   offer this yet.
+6. Set `google_health_client_id` in the `beats-terraform-tfvars` secret, and run the last
+   build again.
+
+To change the key, the next version is the new one, a comma, and the old. Whoever's
+access no key opens is asked to connect again.
 
 ### Signing in by email
 
