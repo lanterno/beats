@@ -2,8 +2,8 @@
 // VS Code extension at integrations/vscode-beats) so the collector can tag
 // flow windows with the active workspace + branch.
 //
-// The listener binds to 127.0.0.1 only — the loopback interface is the
-// entire trust boundary. Heartbeats carry workspace path + branch +
+// The listener binds to 127.0.0.1 only, and answers the programs on this
+// computer but no web page (programsOnly). Heartbeats carry workspace path + branch +
 // language, never file content or keystrokes.
 package editor
 
@@ -133,7 +133,7 @@ func (l *Listener) Start(ctx context.Context, port int) error {
 	mux.HandleFunc("/summary", l.handleSummary)
 
 	l.server = &http.Server{
-		Handler:           mux,
+		Handler:           programsOnly(mux),
 		ReadHeaderTimeout: 2 * time.Second,
 		ReadTimeout:       5 * time.Second,
 		WriteTimeout:      5 * time.Second,
@@ -220,18 +220,12 @@ type HealthResponse struct {
 
 // handleHealth serves a tiny status snapshot so editor extensions can
 // probe whether the daemon is running and ready to accept heartbeats.
-// Same loopback-only enforcement as /heartbeat. GET-only.
+// GET-only.
 func (l *Listener) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || !isLoopback(host) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-
 	resp := HealthResponse{
 		OK:             true,
 		Version:        l.version,
@@ -259,12 +253,6 @@ func (l *Listener) handleSummary(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || !isLoopback(host) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-
 	l.mu.Lock()
 	fetch := l.summaryFetcher
 	l.mu.Unlock()
@@ -293,13 +281,6 @@ func (l *Listener) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Only accept loopback peers. RemoteAddr is "ip:port" — strip the port.
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || !isLoopback(host) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-
 	// Cap body size to defend against a misbehaving editor / random client.
 	r.Body = http.MaxBytesReader(w, r.Body, 4*1024)
 	defer r.Body.Close()
@@ -320,6 +301,28 @@ func (l *Listener) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	l.mu.Unlock()
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// programsOnly lets in the programs on this computer and no web page open in
+// its browser: the caller is on loopback, asked for a loopback address by that
+// name, and sent neither Origin nor Sec-Fetch-Site. A browser adds the first to
+// what a page posts or reads elsewhere, and the second to everything a page
+// loads, an image included; "none" is a person typing the address.
+func programsOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		peer, _, err := net.SplitHostPort(r.RemoteAddr)
+		asked := r.Host
+		if host, _, splitErr := net.SplitHostPort(r.Host); splitErr == nil {
+			asked = host
+		}
+		site := r.Header.Get("Sec-Fetch-Site")
+		fromPage := r.Header.Get("Origin") != "" || (site != "" && site != "none")
+		if err != nil || !isLoopback(peer) || !isLoopback(asked) || fromPage {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func isLoopback(host string) bool {

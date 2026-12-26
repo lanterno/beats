@@ -438,3 +438,40 @@ func TestListener_HealthRejectsNonGet(t *testing.T) {
 		t.Errorf("expected 405 on POST /health, got %d", resp.StatusCode)
 	}
 }
+
+func TestListener_AnswersProgramsAndNoWebPage(t *testing.T) {
+	port := freePort(t)
+	l := New("test", "")
+	l.SetSummaryFetcher(func(context.Context) ([]byte, error) { return []byte("{}"), nil })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := l.Start(ctx, port); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	for _, c := range []struct {
+		name, host, header, value string
+		want                      int
+	}{
+		{"a program", "127.0.0.1", "", "", http.StatusOK},
+		{"an editor, whose fetch says how", "localhost", "Sec-Fetch-Mode", "cors", http.StatusOK},
+		{"a page from elsewhere", "127.0.0.1", "Origin", "https://example.com", http.StatusForbidden},
+		{"an image on a page", "127.0.0.1", "Sec-Fetch-Site", "cross-site", http.StatusForbidden},
+		{"a name that leads here", "example.com", "", "", http.StatusForbidden},
+	} {
+		for _, path := range []string{"/health", "/summary"} {
+			req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), nil)
+			req.Host = fmt.Sprintf("%s:%d", c.host, port)
+			if c.header != "" {
+				req.Header.Set(c.header, c.value)
+			}
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != c.want {
+				t.Errorf("%s, %s: got %d, want %d", c.name, path, resp.StatusCode, c.want)
+			}
+		}
+	}
+}
