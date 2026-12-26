@@ -263,7 +263,7 @@ LifePete keeps, for each key, the name you gave it, when you made it, when it ex
 
 You are told of a new key by mail and in the web app, as you are of a new assistant. Revoke one in the same list in Settings and its next request is refused. Signing out everywhere revokes them all, unless you choose to keep your assistants and keys; deleting your account deletes them all. What your script does with what it read is up to you.
 
-The plug-in for GrandTotal, an invoicing app for the Mac, is one such script, made by me. It asks for your billable sessions with the key you give it, when you import time entries, and hands them to GrandTotal on your Mac. It sends nothing to anybody else. GrandTotal, which I don't run, may ask lifepete.com whether there is a newer plug-in.
+The plug-in for GrandTotal, an invoicing app for the Mac, is one such script, made by me. When you import time entries, it asks with the key you give it for the sessions of the projects you bill, with their notes, and hands the billable ones to GrandTotal on your Mac. It sends nothing to anybody else. GrandTotal, which I don't run, may ask lifepete.com whether there is a newer plug-in.
 
 ## Export and deletion
 

@@ -101,7 +101,7 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <p><strong><a href="LifePete.grandtotalplugin.zip">Download the plug-in</a></strong></p>
 <h2 id="set-it-up">Set it up</h2>
 <ol>
-<li>In LifePete, give your freelance project a client and a rate, on its page under Billing. Only sessions of such projects can be invoiced.</li>
+<li>In LifePete, give your freelance project a client and a rate, on its page under Billing. Only sessions of such projects can be invoiced. The rate counts from the day in its &quot;From&quot; field, so choose the day of the first session you want to bill, or an earlier one.</li>
 <li>In LifePete, open Settings → Integrations → API keys and make a key. Copy it: it is shown once.</li>
 <li>Unzip the download and double-click <code>LifePete.grandtotalplugin</code>. GrandTotal installs it.</li>
 <li>In GrandTotal's settings, open the plug-in and paste the key.</li>
@@ -111,14 +111,14 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <h2 id="what-it-brings">What it brings</h2>
 <ul>
 <li><strong>Billable sessions, from the last year.</strong> Turn on &quot;Load sessions older than a year&quot; for all of them. A session you marked as not billable is left out.</li>
-<li><strong>The rate you set in LifePete</strong> on the day of the session. A session without a rate gets GrandTotal's default rate.</li>
+<li><strong>The rate you set in LifePete</strong> on the day of the session. A session from before the first rate gets GrandTotal's default rate.</li>
 <li><strong>The session's own note.</strong> Notes that AI assistants left are not brought along.</li>
 <li>A timer that is still running is left out until you stop it.</li>
 </ul>
-<p>An amount is the session's exact time at its rate. LifePete rounds each line of a month's report once, so its total can differ from the invoice's by a few hundredths.</p>
+<p>An amount is the session's exact time at its rate. LifePete rounds the hours of each line in a month's report to a hundredth before it prices them, so the two can differ by up to half a hundredth of an hour for each line: 0.75 at a rate of 150.</p>
 <h2 id="what-it-can-do-to-your-data">What it can do to your data</h2>
-<p>The plug-in only reads. It asks LifePete for your billable sessions with your key, and sends nothing else and to nobody else. GrandTotal keeps the entries you import on your Mac. To cut it off, revoke the key in LifePete's Settings.</p>
-<p>The key works for as long as you chose when you made it. When it ends, the plug-in says so: make a new one and paste it in.</p>
+<p>The plug-in only reads. It asks LifePete with your key for the sessions of the projects you bill, their notes included, and gives GrandTotal only the billable ones. It sends nothing else, and nothing to anybody else. GrandTotal keeps the entries you import on your Mac. To cut it off, revoke the key in LifePete's Settings.</p>
+<p>The key works for as long as you chose when you made it, and stops sooner if it isn't used for 90 days. When it ends, the plug-in says so: make a new one and paste it in.</p>
 <h2 id="when-something-is-wrong">When something is wrong</h2>
 <div class="table"><table>
 <thead>
@@ -130,11 +130,15 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <tbody>
 <tr>
 <td>LifePete refused the API key</td>
-<td>The key ended or was revoked. Make a new one</td>
+<td>The key ended, was revoked or wasn't used for 90 days. Make a new one</td>
 </tr>
 <tr>
 <td>There are no billable sessions</td>
 <td>Give the project a client under Billing, and check that the session is marked billable</td>
+</tr>
+<tr>
+<td>Nothing, but a session has GrandTotal's rate or none</td>
+<td>The rate in LifePete starts after that session. Under Billing, set its &quot;From&quot; day earlier</td>
 </tr>
 <tr>
 <td>The server in this plugin's settings did not answer as LifePete does</td>

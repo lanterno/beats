@@ -21,8 +21,9 @@ What it holds to:
 - **Only what is billable.** Other sessions are not offered. They are in LifePete.
 - **It writes nothing** to LifePete. GrandTotal itself remembers by a session's id which
   ones are on an invoice.
-- An amount is a session's exact time at its rate. LifePete rounds once per line of its
-  report, so the two can differ by a few hundredths.
+- An amount is a session's exact time at its rate. LifePete rounds the hours of
+  each line in its report to 0.01 before it prices them, so the two can differ by up to
+  0.005 h at the rate for each line.
 
 ```bash
 node --test integrations/grandtotal/plugin.test.mjs
