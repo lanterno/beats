@@ -10862,6 +10862,11 @@
             "title": "Last",
             "type": "string"
           },
+          "made_with": {
+            "default": false,
+            "title": "Made With",
+            "type": "boolean"
+          },
           "show_amounts": {
             "title": "Show Amounts",
             "type": "boolean"
@@ -10912,6 +10917,10 @@
             "title": "Last",
             "type": "string"
           },
+          "made_with": {
+            "title": "Made With",
+            "type": "boolean"
+          },
           "show_amounts": {
             "title": "Show Amounts",
             "type": "boolean"
@@ -10938,6 +10947,7 @@
           "tz",
           "show_amounts",
           "show_entries",
+          "made_with",
           "created_at"
         ],
         "title": "ReportLinkResponse",
@@ -11000,6 +11010,10 @@
             "title": "Lines",
             "type": "array"
           },
+          "made_with": {
+            "title": "Made With",
+            "type": "boolean"
+          },
           "minor_units": {
             "anyOf": [
               {
@@ -11037,6 +11051,7 @@
           "last",
           "show_amounts",
           "show_entries",
+          "made_with",
           "currency",
           "minor_units",
           "billable_hours",

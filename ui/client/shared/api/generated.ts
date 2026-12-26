@@ -9998,6 +9998,11 @@ export interface components {
              * Format: date
              */
             last: string;
+            /**
+             * Made With
+             * @default false
+             */
+            made_with: boolean;
             /** Show Amounts */
             show_amounts: boolean;
             /** Show Entries */
@@ -10030,6 +10035,8 @@ export interface components {
              * Format: date
              */
             last: string;
+            /** Made With */
+            made_with: boolean;
             /** Show Amounts */
             show_amounts: boolean;
             /** Show Entries */
@@ -10071,6 +10078,8 @@ export interface components {
             last: string;
             /** Lines */
             lines: components["schemas"]["ReportLineResponse"][];
+            /** Made With */
+            made_with: boolean;
             /** Minor Units */
             minor_units: number | null;
             /** Show Amounts */
