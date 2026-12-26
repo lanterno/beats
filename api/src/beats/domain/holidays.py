@@ -101,15 +101,21 @@ def region_holidays(country: str, subdivision: str | None, year: int) -> list[Re
 
 
 def holidays_in_language(
-    country: str, subdivision: str | None, year: int, language: str
+    country: str, subdivision: str | None, year: int, language: str, *, catholic: bool = False
 ) -> dict[date, str]:
     """The region's public holidays in `year`, named in `language`, for the month
     sheet beside the app, which speaks German too (`scripts/dump_month_sheet.py`).
-    The app itself reads the others here, which are in English."""
+    The app itself reads the others here, which are in English. With `catholic`, those
+    that only the region's mostly Catholic towns have come too, as Assumption Day does
+    in Bavaria; only a country whose calendar tells them apart takes it."""
     check_region(country, subdivision)
     return dict(
         holidays_lib.country_holidays(
-            country, subdiv=subdivision, years=year, language=language
+            country,
+            subdiv=subdivision,
+            years=year,
+            language=language,
+            categories=("public", "catholic") if catholic else None,
         ).items()
     )
 

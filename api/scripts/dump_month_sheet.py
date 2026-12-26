@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Write what the month sheet beside the app (`ui/client/month/`) takes from this code:
 
-- `holidays.json`: every canton's public holidays, in English and German, from the one
-  module that may import the calendars;
+- `holidays.json`: the public holidays of every canton and German state, in English and
+  German, from the one module that may import the calendars;
 - `parity.json`: three made-up months of one contract with a holiday, a day and half a day
   off in them, and the balance this code closes each day at. The sheet works balances out
   a second time, in TypeScript, and its tests hold it to these.
@@ -23,27 +23,47 @@ from beats.domain.models import Absence, AbsenceType, Contract, ContractTerm, Sc
 
 SHEET = Path(__file__).resolve().parents[2] / "ui" / "client" / "month"
 FIRST, LAST = 2025, 2030
+# The German states where one more day is off in the mostly Catholic towns alone: Assumption
+# Day in Bavaria, Corpus Christi in the other two. Each is offered with it and without.
+TOWNS_APART = {"BY", "SN", "TH"}
 
 
 def holidays() -> dict:
-    [switzerland] = [region for region in regions() if region.code == "CH"]
+    """Each region's days by the place of their name in `names`. A Swiss canton goes by its
+    two letters and a German state by "DE-" and its own, since BE is Bern and Berlin."""
+    by_code = {region.code: region for region in regions()}
     names: list[list[str]] = []
-    cantons = []
-    for canton in switzerland.subdivisions:
-        if len(canton.code) != 2:  # The city of Zurich, which the library has beside them.
-            continue
+
+    def place(pair: list[str]) -> int:
+        if pair not in names:
+            names.append(pair)
+        return names.index(pair)
+
+    def days_of(country: str, region: str, catholic: bool = False) -> dict[str, int]:
         days: dict[str, int] = {}
         for year in range(FIRST, LAST + 1):
-            english = holidays_in_language("CH", canton.code, year, "en_US")
-            german = holidays_in_language("CH", canton.code, year, "de")
+            english = holidays_in_language(country, region, year, "en_US", catholic=catholic)
+            german = holidays_in_language(country, region, year, "de", catholic=catholic)
             for day, name in sorted(german.items()):
-                pair = [english[day], name]
-                if pair not in names:
-                    names.append(pair)
-                days[day.isoformat()] = names.index(pair)
-        cantons.append({"code": canton.code, "name": canton.name, "days": days})
-    cantons.sort(key=lambda canton: canton["name"])
-    return {"first": FIRST, "last": LAST, "names": names, "cantons": cantons}
+                days[day.isoformat()] = place([english[day], name])
+        return days
+
+    cantons = [
+        {"code": canton.code, "name": canton.name, "days": days_of("CH", canton.code)}
+        for canton in sorted(by_code["CH"].subdivisions, key=lambda one: one.name)
+        if len(canton.code) == 2  # Not the city of Zurich, which the library has beside them.
+    ]
+    states: list[dict] = []
+    for state in sorted(by_code["DE"].subdivisions, key=lambda one: one.name):
+        code = f"DE-{state.code}"
+        days = days_of("DE", state.code)
+        states.append({"code": code, "name": state.name, "days": days})
+        if state.code in TOWNS_APART:
+            more = days_of("DE", state.code, catholic=True)
+            [extra] = {name for day, name in more.items() if day not in days}
+            states.append({"code": f"{code}-C", "name": state.name, "with": extra, "days": more})
+    countries = [{"code": "CH", "regions": cantons}, {"code": "DE", "regions": states}]
+    return {"first": FIRST, "last": LAST, "names": names, "countries": countries}
 
 
 def parity() -> dict:
