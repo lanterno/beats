@@ -5119,6 +5119,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Billed Sessions
+         * @description The finished sessions on projects billed to a client, each with whether it is billable and
+         *     at what rate, 100 at a time. For an invoicing program that wants every session. An amount
+         *     worked out for each can miss the month's by a few cents, which is rounded once for a line.
+         */
+        get: operations["list_billed_sessions_api_v1_billing_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plan": {
         parameters: {
             query?: never;
@@ -8857,6 +8879,99 @@ export interface components {
              * @description Freelance hours billed to nobody, in no other figure here.
              */
             unbilled: components["schemas"]["PublicUnbilledProject"][];
+        };
+        /**
+         * PublicBilledSession
+         * @description One finished session on a project that is billed to a client.
+         */
+        PublicBilledSession: {
+            /**
+             * Billable
+             * @description As you marked the session, or else as the project's billing says for its day.
+             */
+            billable: boolean;
+            /** Client Id */
+            client_id: string;
+            /** Client Name */
+            client_name: string;
+            /** Currency */
+            currency: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Id
+             * @description The session's, as in sessions.
+             */
+            id: string;
+            /**
+             * Minor Units
+             * @description The digits after the decimal point. With 2, an amount of 8500 is 85.00.
+             */
+            minor_units: number;
+            /**
+             * Note
+             * @description Your note, as you wrote it.
+             */
+            note: string | null;
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /**
+             * Rate Minor
+             * @description For an hour, on the day it started. In the currency's smallest unit, such as cents. Null without a rate, and when it isn't billable.
+             */
+            rate_minor: number | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** PublicBilledSessions */
+        PublicBilledSessions: {
+            /**
+             * Covers
+             * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
+             * @enum {string}
+             */
+            covers: "every_project" | "given_projects";
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Next Cursor
+             * @description Send it as cursor, with the same other parameters, for the next ones. Null when these are the last.
+             */
+            next_cursor: string | null;
+            /**
+             * Sessions
+             * @description At most 100, oldest first, those that aren't billable too.
+             */
+            sessions: components["schemas"]["PublicBilledSession"][];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * Timezone
+             * @description The time zone every day, week and time here is in.
+             */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             * @description Today's date there.
+             */
+            today: string;
         };
         /**
          * PublicBillingBudget
@@ -19419,6 +19534,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicBillingBudgets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_billed_sessions_api_v1_billing_sessions_get: {
+        parameters: {
+            query?: {
+                /** @description The first day. Default seven days before end_date. */
+                start_date?: string | null;
+                /** @description The last day. Default today. */
+                end_date?: string | null;
+                /** @description The next_cursor of the answer before. */
+                cursor?: string | null;
+                /** @description The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key. */
+                tz?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBilledSessions"];
                 };
             };
             /** @description Validation Error */
