@@ -229,8 +229,11 @@ account *(interim; for counsel)*.
   stay the member's own, and a deleted account's tombstoned rows are
   deleted. For everyone, the timesheets of months wholly past the period,
   decided absence requests and audit entries older than it are deleted
-  too. Nothing applies expiry on a schedule: the operator starts the
-  purge, for one organisation or all, from the control plane or a script,
+  too. The balance the expired rows came to stays, as one figure and its
+  day, for as long as the record has the member on the project
+  (docs/organisations.md, decision 38). Nothing applies expiry on a
+  schedule: the operator starts the purge, for one organisation or all,
+  from the control plane or a script,
   and it runs a day later; until it is run, a record can outlive its
   period.
 - A member's account deletion does not delete the controller's record:

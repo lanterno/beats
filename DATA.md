@@ -233,7 +233,8 @@ None of these is scoped by `user_id` (docs/organisations.md):
   member's personal half of the project: `weekly_goal`, `goal_type`, `goal_overrides`,
   `autostart_repos`, `contract`, and `contract_managed` while the organisation holds the
   contract's pen; after an erasure, `balance_withheld` where the organisation's record
-  never showed the balance.
+  never showed the balance; after a retention purge, `carried`: the first day still kept,
+  the instant it began, and the balance at the close of the day before it (see *Retention*, below).
 - **Teams** (`org_teams`): a name and `member_ids` — the scope a manager decides and
   reads for (docs/organisations.md, decision 25).
 - **Absence requests** (`org_absence_requests`): a day off asked for on a managed
@@ -447,7 +448,9 @@ organisation's stamp and stay yours**; only a deleted account's tombstoned
 rows — and, once the last of them has expired, the membership's name and
 email and the assignment's contract that erasure kept beside them —
 expired timesheets, decided absence requests and old audit entries are
-actually removed. Your timeline never shrinks because an employer's
+actually removed. One figure stays: on a day job with a contract, the
+balance your expired hours came to, so that the organisation's balance
+still adds up. Your timeline never shrinks because an employer's
 retention ended.
 
 ## Export

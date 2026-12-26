@@ -267,7 +267,8 @@ Then the model's own:
     none, since the term in force owes no hours
     ([work-contracts.md](work-contracts.md), *The null rule*), so is the
     organisation's, in the record and in an approved month (decided
-    2026-12-26); `balance_withheld` says which of the two it is.
+    2026-12-26); `balance_withheld` says which of the two it is. After a
+    retention purge it counts on from what the purge left (decision 38).
 17. **Reassigning keeps the member's half; only a connect replaces it.** An
     ended assignment reopened by an admin keeps the goal, repo paths and
     contract it had, since the contract is behind a balance the
@@ -660,7 +661,8 @@ what only matters past a handful of people. Decisions 21–30:
     under the surviving project on their own timeline. Each active
     assignment folds into the target's, which survives as it stands
     (decision 17's spirit): the earlier `shared_from`, and the source's
-    contract only where the target's assignment has none. Refused while
+    contract only where the target's assignment has none, with the balance a
+    purge left behind it (decision 38). Refused while
     an approved timesheet exists on either side (409 `PERIOD_APPROVED`
     naming the earliest frozen month): a stored close must not gain or
     lose rows silently — reopen first. A sheet submitted over the source
@@ -721,7 +723,9 @@ what only matters past a handful of people. Decisions 21–30:
     with the audit log living as long as the records it explains. Expiry
     removes the organisation's record, not the person's data: a living
     member's rows lose the stamp and are purely their own again; only
-    tombstoned rows are deleted. The purge is an idempotent operator-run
+    tombstoned rows are deleted. The balance the expired rows came to stays
+    behind, so that later ones still add up (decision 38). The purge is an
+    idempotent operator-run
     script in the shape of `scripts/erase_account.py`
     (`api/scripts/retention_purge.py`, dry by default), audited as
     `retention.purged` with counts, the cutoff and the years, and no data;
@@ -859,6 +863,39 @@ Three questions found re-reading the legal drafts against the code
     organisation has to know this before it invites anyone, because nothing in
     LifePete tells it afterwards: its settings do not mention assistants, and
     the audit log does not say who uses one.
+
+### Settled 2026-12-26
+
+38. **A purge leaves the balance it takes the rows of, and what is dated
+    before it is settled.** A balance is summed from the contract's first
+    day, so a retention purge (decision 30) that took the older rows would
+    have moved it by every hour in them. Before it takes a row, the purge
+    writes on the assignment the balance at the close of the last day that
+    expires (`carried`: the first day still kept, the instant it began, and
+    the figure), and the record, an approval and the printed month count on
+    from there. It is one number with a day, and it goes with the assignment.
+    What is dated before that day moves the organisation's figure no more:
+    not the opening balance, not a term that was over by then, not an
+    adjustment, not an entry made late. None of them marks an approval as
+    moved (decision 23) or withholds the balance (decision 16). A term still in
+    force on that day counts from that day on, whenever it began, so a change
+    to it moves the figure and marks the approvals from there. The rows the
+    balance would be worked out from are gone from the record, so the figure
+    they came to is the one that stands. The member's own pages still count
+    from the first day, so such a change can leave the two apart, and an
+    adjustment dated on or after that day, a reset above all, brings them
+    together. A contract that begins on that day or later counts from its own
+    opening.
+    Where the organisation could read no balance when its rows went, because
+    the member had kept some back or there was no contract, none is written
+    down, and a contract that reaches back before that day shows none
+    afterwards. A merge (decision 28) keeps the figure of the side whose
+    contract stays, unless rows on the other side expired later than it
+    reaches or the member had kept some of them back: the balance is then
+    withheld. Days are the organisation's own, in its timezone, in the purge as
+    in the record; after a change of timezone, the instant the purge cut at
+    still tells the entries it took from those it left.
+    Decided 2026-12-26.
 
 ### Stage 4 items that wait
 

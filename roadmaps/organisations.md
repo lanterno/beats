@@ -4,9 +4,7 @@ The epic is GitHub issue #353. Four stages of it have shipped, and so have
 all sixteen bugs the 2026-10-31 audit found. What is left here is **five
 items that wait on something outside the code** — each written out in full
 below — and what was found since, which stands at the end (*Found since the
-last sync*). The first of its entries can be built now, before the
-first pilot team; the other two say what they wait for
-([marketing.md](marketing.md), *Selling to organisations*).
+last sync*). Both of its entries say what they wait for.
 
 | # | What | Blocked by | Start when |
 |---|------|-----------|------------|
@@ -315,16 +313,6 @@ Labels: <surface: api, ui, companion, daemon, docs, …>, <bug | enhancement | d
 Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
-
-### The retention purge carries each balance over the cutoff
-Labels: api, decision
-Where: api/src/beats/infrastructure/retention.py:64 (`purge_expired_records`),
-api/src/beats/domain/organisation_record.py:140 (`_member_running`)
-Where a contract began before the cutoff, the purge leaves on the assignment the balance at the
-close of the last day that expires, and the record and an approval count on from there. Decide with
-it what a later change to the contract, or to an adjustment dated before the cutoff, does to that
-figure, and write the rule into decision 16. Test a purge with a contract older than the rows that
-expire. No purge is run for an organisation with such a contract before this. Found 2026-12-22.
 
 ### Show when an organisation's entry was written and changed
 Labels: api, ui, decision
