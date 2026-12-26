@@ -24,6 +24,7 @@ class BodyScreen extends StatefulWidget {
 class _BodyScreenState extends State<BodyScreen> {
   bool _loading = true;
   BodyWeek _week = const BodyWeek([]);
+  bool _unread = false;
   List<SleepFlowPair> _pairs = const [];
   Timer? _poll;
 
@@ -49,11 +50,12 @@ class _BodyScreenState extends State<BodyScreen> {
 
   Future<void> _load() async {
     final days = _days;
-    BodyWeek week;
+    var week = _week;
+    var unread = false;
     try {
       week = BodyWeek(await widget.client.getBiometrics(dayKey(days.first), dayKey(days.last)));
     } catch (_) {
-      week = const BodyWeek([]);
+      unread = true;
     }
     final flows = await Future.wait(days.map((d) async {
       try {
@@ -73,6 +75,7 @@ class _BodyScreenState extends State<BodyScreen> {
     if (!mounted) return;
     setState(() {
       _week = week;
+      _unread = unread;
       _pairs = pairSleepWithFlow(week, flowByDate, days);
       _loading = false;
     });
@@ -121,9 +124,12 @@ class _BodyScreenState extends State<BodyScreen> {
             Panel(
               child: EmptyNote(
                 icon: Icons.favorite_border_rounded,
-                title: 'No health data yet',
-                body: 'Your sleep, HRV and readiness will show up here once something can send them. '
-                    'Nothing can yet.',
+                title: _unread ? 'Your health data could not be read' : 'No health data yet',
+                body: _unread
+                    ? 'It is tried again in a few minutes.'
+                    : 'Your sleep, HRV and resting heart rate show up here once Google Health is connected '
+                        'and your watch has synced. Connect it in the web app, under Settings, Integrations. '
+                        'If it is not listed there, this server does not offer it yet.',
               ),
             )
           else ...[
@@ -210,16 +216,17 @@ class _BodyScreenState extends State<BodyScreen> {
         color: p.persimmon,
         note: metricNote(_week, 'resting_hr_bpm'),
       ),
-      _MetricTile(
-        name: 'Steps',
-        value: steps == null ? '—' : formatSteps(steps),
-        series: _week.series('steps'),
-        color: p.sunInk,
-        note: metricNote(_week, 'steps'),
-      ),
+      if (steps != null)
+        _MetricTile(
+          name: 'Steps',
+          value: formatSteps(steps),
+          series: _week.series('steps'),
+          color: p.sunInk,
+          note: metricNote(_week, 'steps'),
+        ),
     ];
     return LayoutBuilder(builder: (context, box) {
-      final cols = box.maxWidth >= 840 ? 4 : (box.maxWidth >= 480 ? 2 : 1);
+      final cols = box.maxWidth >= 840 ? tiles.length : (box.maxWidth >= 480 ? 2 : 1);
       const gap = 18.0;
       final width = (box.maxWidth - gap * (cols - 1)) / cols;
       return Wrap(spacing: gap, runSpacing: gap, children: [

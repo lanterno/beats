@@ -65,6 +65,7 @@ class BodyWeek {
 }
 
 String _sourceName(String s) => switch (s) {
+      'google_health' => 'Google Health',
       'oura' => 'Oura',
       'fitbit' => 'Fitbit',
       'healthkit' => 'Apple Health',

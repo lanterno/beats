@@ -105,12 +105,12 @@ class _TodayScreenState extends State<TodayScreen> {
       DateTime.utc(dayStart.toUtc().year, dayStart.toUtc().month, dayStart.toUtc().day),
       DateTime.utc(now.toUtc().year, now.toUtc().month, now.toUtc().day),
     };
+    unawaited(_loadBody(dayStart));
     final results = await Future.wait([
       Future.wait(utcDays.map((d) => _try(widget.client.getBeatsOn(d)))),
       _try(widget.client.getFlowWindows(dayStart.toUtc().toIso8601String(), now.toUtc().toIso8601String())),
       _try(widget.client.getCalendarEvents(dayStart, dayEnd)),
       _try(localTimezone().then((tz) => widget.client.getTodayBrief(timezone: tz))),
-      _try(widget.client.getBiometrics(dayKey(addDays(dayStart, -1)), dayKey(dayStart))),
       _try(widget.client.getPendingSuggestions(since: now.subtract(const Duration(minutes: 30)))),
     ]);
     if (!mounted) return;
@@ -120,7 +120,7 @@ class _TodayScreenState extends State<TodayScreen> {
       final start = DateTime.tryParse(b['start'] as String? ?? '')?.toLocal();
       return start != null && !start.isBefore(dayStart) && start.isBefore(dayEnd);
     }).toList();
-    final suggestions = (results[5] as List<Map<String, dynamic>>?) ?? const [];
+    final suggestions = (results[4] as List<Map<String, dynamic>>?) ?? const [];
     setState(() {
       _beats = beats;
       _flow = (results[1] as List<Map<String, dynamic>>?) ?? const [];
@@ -128,9 +128,14 @@ class _TodayScreenState extends State<TodayScreen> {
           .where((e) => e['all_day'] != true)
           .toList();
       _brief = results[3] as Map<String, dynamic>?;
-      _body = BodyWeek((results[4] as List<Map<String, dynamic>>?) ?? const []);
       _suggestion = suggestions.where((s) => !_dismissed.contains(s['id'])).firstOrNull;
     });
+  }
+
+  /// By itself: the server may ask Google first, and the day doesn't wait for that.
+  Future<void> _loadBody(DateTime dayStart) async {
+    final days = await _try(widget.client.getBiometrics(dayKey(addDays(dayStart, -1)), dayKey(dayStart)));
+    if (mounted && days != null) setState(() => _body = BodyWeek(days));
   }
 
   /// The average flow score over the last 20 minutes, or null without data.
@@ -1030,7 +1035,7 @@ class _TodayScreenState extends State<TodayScreen> {
         const SizedBox(height: 12),
         if (_body.isEmpty)
           Expanded(
-            child: Text('No health data yet, and nothing that can send it.',
+            child: Text('No health data yet.',
                 style: SkyType.body(14).copyWith(color: p.inkMuted)),
           )
         else ...[

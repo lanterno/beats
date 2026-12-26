@@ -133,8 +133,8 @@ keeps the Families policy out of scope.
 a Google SDK).
 
 **Health apps** — *Activity and fitness* and *Sleep management*: the app has
-a section for sleep, HRV, resting heart rate and steps, which nothing fills in
-yet ([roadmaps/biometric-sync.md](../../roadmaps/biometric-sync.md)). It doesn't read the phone's health stores, and
+a section for sleep, HRV, resting heart rate and steps, which lifepete.com does
+not fill in yet ([roadmaps/biometric-sync.md](../../roadmaps/biometric-sync.md)). It doesn't read the phone's health stores, and
 nothing medical is ticked.
 
 **Data safety.** "Collected" means it leaves the phone; data the app only

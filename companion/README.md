@@ -21,9 +21,9 @@ app's sky (afternoon or dusk):
   through, best repo / language / app, where attention went
 - **Pete** (the coach; `Section.coach` in code) — the brief as a letter (rate it; write today's when there is none), where
   each project's week stands, what Pete remembers, and streaming chat
-- **Body** — readiness, sleep, HRV, resting heart rate and steps over a week, and
-  sleep beside the next day's flow (nothing sends any of it yet:
-  [roadmaps/biometric-sync.md](../roadmaps/biometric-sync.md))
+- **Body** — sleep, HRV and resting heart rate over a week, and sleep beside the next
+  day's flow, once Google Health is connected in the web app
+  ([docs/body-data.md](../docs/body-data.md)); steps and readiness where a client sends them
 - **Quick start** (⌘K in the window, ⌃⌥T from any app) — type a project, and a
   time: "kite from 11:00", "spanish 25m ago", "stop at 17:30"
 - **Shortcuts from any app** — quick start, start the last project, stop, and add a line
@@ -222,7 +222,7 @@ Read-only analytics methods (`getHeatmap`, `getFlowWindows`, `getBiometrics`) th
 
 Fitbit and Oura can't be connected any more. Settings names them only to whoever still has a
 token kept from before, with a button that removes it. `postBiometricDay` (`POST /api/biometrics/daily`) is
-wired but nothing calls it until health ingestion exists.
+wired, and nothing calls it: Google Health's days are read by the API.
 
 ## Testing
 
