@@ -176,7 +176,8 @@ No passwords are stored — Beats does not have a password login path.
 - **Report links**: one document per link you make for a client to read its own hours
   without an account — `user_id`, `client_id`, `token` (32 random bytes, URL-safe),
   `first`, `last`, `tz` (the zone its days are bucketed in, frozen when the link is
-  made), `show_amounts`, `show_entries` and `created_at`. Unique on `token`, which is
+  made), `show_amounts`, `show_entries`, `made_with` (whether the report says which
+  app made it) and `created_at`. Unique on `token`, which is
   the one index in the database not led by `user_id`: the reader has no session, so the
   token is what resolves the account. The token is stored as it is read, not hashed —
   whoever can read this collection can read the hours it serves out of the same

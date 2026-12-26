@@ -68,6 +68,7 @@ def _report(link: ReportLink, billing: ClientBilling) -> ReportResponse:
         last=link.last,
         show_amounts=link.show_amounts,
         show_entries=link.show_entries,
+        made_with=link.made_with,
         currency=billing.currency if money else None,
         minor_units=billing.minor_units if money else None,
         billable_hours=float(billing.billable_hours),

@@ -103,6 +103,19 @@ class TestReportLinksAPI:
         assert len(report["lines"]) == 1
         assert report["billable_hours"] == 3.0
 
+    def test_the_line_naming_the_product_is_the_owners_choice(self, client, auth_headers):
+        """A link from before the choice, or from a web app that does not
+        offer it, never names the product to the owner's client."""
+        billed = _billed_march(client, auth_headers)
+        links = [
+            _mint_link(client, auth_headers, billed["client"]["id"], **fields)
+            for fields in ({}, {"made_with": False}, {"made_with": True})
+        ]
+
+        shown = [_read_report(client, link["token"]).json()["made_with"] for link in links]
+
+        assert shown == [False, False, True]
+
     def test_only_billable_entries_are_listed(self, client, auth_headers):
         """A client sees what they are being asked to pay for. An entry
         marked not billable is in no line and in no row."""

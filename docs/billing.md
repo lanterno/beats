@@ -1213,18 +1213,26 @@ and change none of them; "decision N" in this section means one of its own.
 12. **Archived keeps reading.** A link on an archived client still serves, and
     an archived project with hours in the range is still a line. The owner
     archived them; the client still has an invoice to check.
+13. **A report may say what made it** (2026-12-26). One small line at the
+    foot, "Made with LifePete", with a link to the site that carries no
+    referrer. It is a third box beside the two when a link is made, on until
+    the owner takes it off, and the web app remembers that in the browser for
+    the next link and for a printed month. The link keeps its own answer, and
+    one from before the choice has none, so its page still names nobody. The
+    page stays free of any invitation to make an account.
 
 ### Data model
 
 ```python
 REPORT_RANGE_MAX_DAYS = 366
 
-class ReportLinkFields(BaseModel):  # the write body: every key required
+class ReportLinkFields(BaseModel):  # the write body: every key but the last required
     first: date_type
     last: date_type                 # not before `first`, at most 366 days
     tz: str                         # IANA; checked at write time, not here
     show_amounts: bool              # strict: rates, amounts and the currency
     show_entries: bool              # strict: the day-by-day rows under the lines
+    made_with: bool = False         # strict: the line that names the product (decision 13)
 
 class ReportLink(ReportLinkFields):  # collection `report_links`
     id: str | None
@@ -1261,7 +1269,7 @@ class ReportLink(ReportLinkFields):  # collection `report_links`
 // GET /api/reports, X-Report-Token: <token>
 { "client_name": "Studio Kite",
   "first": "2026-10-01", "last": "2026-10-31",
-  "show_amounts": true, "show_entries": true,
+  "show_amounts": true, "show_entries": true, "made_with": true,
   "currency": "EUR", "minor_units": 2,     // null when amounts are hidden
   "billable_hours": 41.5,
   "unpriced_hours": 0.0,                   // null when amounts are hidden

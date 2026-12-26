@@ -187,6 +187,7 @@ class ReportLinkResponse(BaseModel):
     tz: str
     show_amounts: bool
     show_entries: bool
+    made_with: bool
     created_at: datetime
 
 
@@ -243,6 +244,7 @@ class ReportResponse(BaseModel):
     last: date_type
     show_amounts: bool
     show_entries: bool
+    made_with: bool
     currency: str | None
     minor_units: int | None
     billable_hours: float

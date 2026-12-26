@@ -275,9 +275,10 @@ REPORT_RANGE_MAX_DAYS = 366
 
 class ReportLinkFields(BaseModel):
     """A report link as a write sends it — the body of `POST
-    /api/clients/{id}/links` — so its validators are the 422. Every key is
-    required: a flag an older client leaves out must be refused, not read as
-    off."""
+    /api/clients/{id}/links` — so its validators are the 422. Every key that
+    says what a client is shown is required: one an older web app leaves out
+    must be refused, not read as off. `made_with` shows nothing of anybody's,
+    and is off for a link made before it, whose owner was never asked."""
 
     first: date_type
     last: date_type
@@ -290,6 +291,8 @@ class ReportLinkFields(BaseModel):
     # and showing a client money by accident is the one mistake to rule out.
     show_amounts: bool = Field(strict=True)
     show_entries: bool = Field(strict=True)
+    # The line under the report that names the product.
+    made_with: bool = Field(default=False, strict=True)
 
     @field_validator("last")
     @classmethod
