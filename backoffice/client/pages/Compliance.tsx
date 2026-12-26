@@ -1,7 +1,7 @@
 /**
  * Privacy and compliance: what was promised about other people's data, and
  * the one control that keeps the promise — the platform-wide retention
- * purge, never scheduled, because PRIVACY.md and the DPA say an operator
+ * purge, never scheduled, because PRIVACY.md says an operator
  * runs it.
  *
  * The line itself is on this page because it is a promise and not a
@@ -131,7 +131,7 @@ export function Compliance() {
 			<Panel
 				danger
 				title="Retention purge, platform-wide"
-				note="Never scheduled, by decision: PRIVACY.md and the DPA promise an operator runs it."
+				note="Never scheduled, by decision: PRIVACY.md promises that an operator runs it."
 			>
 				<Prose>
 					Every organisation's records past its own retention period, and this back office's audit

@@ -638,7 +638,7 @@ export const ORGANISATION_COMMANDS: CommandSpec[] = [
 
 /**
  * The retention purge (decision 30 in docs/organisations.md): never
- * scheduled, because PRIVACY.md and the DPA promise an operator runs it.
+ * scheduled, because PRIVACY.md promises that an operator runs it.
  * One organisation from its page, or every one from compliance.
  */
 export const RETENTION_COMMANDS: CommandSpec[] = [
