@@ -69,6 +69,11 @@ const TABS: readonly TabItem<SettingsTab>[] = [
 	{ value: "data", label: "Data & API" },
 ];
 
+/** A service that sent the browser back here with its answer (`useOAuthCallback`): the
+ * section that takes it is under Integrations, and only an open tab is drawn. */
+const cameBack = (params: URLSearchParams) =>
+	["calendar", "github"].some((name) => params.get(name) === "callback");
+
 function isSettingsTab(value: string | null): value is SettingsTab {
 	return TABS.some((t) => t.value === value);
 }
@@ -82,15 +87,14 @@ export default function Settings() {
 	// The selected tab lives in the URL so a section can be linked to; an
 	// unknown or absent `?tab=` reads as the first tab.
 	const tabParam = searchParams.get("tab");
-	const tab: SettingsTab = isSettingsTab(tabParam) ? tabParam : TABS[0].value;
+	const tab: SettingsTab = isSettingsTab(tabParam)
+		? tabParam
+		: cameBack(searchParams)
+			? "integrations"
+			: TABS[0].value;
 	const setTab = (next: SettingsTab) => {
-		setSearchParams(
-			(prev) => {
-				prev.set("tab", next);
-				return prev;
-			},
-			{ replace: true },
-		);
+		// Alone: the code a service sent works once, and must not come back with the tab.
+		setSearchParams({ tab: next }, { replace: true });
 	};
 
 	// The address the Developer examples print: on the same-origin self-hosted
