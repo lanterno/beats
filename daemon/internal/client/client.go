@@ -186,11 +186,16 @@ func New(baseURL, deviceToken string) *Client {
 }
 
 // Project is the minimal projection of GET /api/projects needed to
-// resolve a name hint to a project for timer control.
+// resolve a name hint to a project for timer control, and a folder to its
+// project.
 type Project struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Archived bool   `json:"archived"`
+	// Where the project lives: its folders on the person's computers, and
+	// its GitHub repository.
+	AutostartRepos []string `json:"autostart_repos"`
+	GithubRepo     string   `json:"github_repo"`
 	// The organisation that owns the project, nil on a personal one. A
 	// note written on its project is part of its record, so whatever writes
 	// one says so (docs/organisations.md).

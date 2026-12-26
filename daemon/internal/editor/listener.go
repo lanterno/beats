@@ -19,6 +19,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/ahmedElghable/beats/daemon/internal/focus"
 )
 
 // DefaultPort is the loopback TCP port the daemon binds for heartbeats.
@@ -63,6 +65,7 @@ type Listener struct {
 	summaryFetcher SummaryFetcher
 	windowsEmitted atomic.Int64 // updated by RecordWindowEmitted; surfaced on /health
 	windowsDropped atomic.Int64 // updated by RecordWindowDropped; surfaced on /health
+	recent         focus.Recent // updated by RecordReading; answers /focus-now
 }
 
 // New constructs a listener. Call [Start] to bind the port; call [Latest]
@@ -112,6 +115,12 @@ func (l *Listener) RecordWindowDropped() {
 	l.windowsDropped.Add(1)
 }
 
+// RecordReading notes a minute's score for /focus-now, whether or not the
+// window reaches the API. A distraction is one of 0.
+func (l *Listener) RecordReading(start time.Time, score float64) {
+	l.recent.Add(start, score)
+}
+
 // Start binds the listener to 127.0.0.1:port and begins accepting POST
 // /heartbeat requests on a background goroutine. Returns once the listen
 // socket is bound (or fails); the request loop runs until [Stop] is
@@ -131,6 +140,7 @@ func (l *Listener) Start(ctx context.Context, port int) error {
 	mux.HandleFunc("/heartbeat", l.handleHeartbeat)
 	mux.HandleFunc("/health", l.handleHealth)
 	mux.HandleFunc("/summary", l.handleSummary)
+	mux.HandleFunc("/focus-now", l.handleFocusNow)
 
 	l.server = &http.Server{
 		Handler:           programsOnly(mux),
@@ -273,6 +283,17 @@ func (l *Listener) handleSummary(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(body)
+}
+
+// handleFocusNow answers whether the person is concentrating, for `beatsd mcp`,
+// from this process's own readings: it asks the API nothing. GET-only.
+func (l *Listener) handleFocusNow(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(l.recent.At(time.Now()))
 }
 
 func (l *Listener) handleHeartbeat(w http.ResponseWriter, r *http.Request) {

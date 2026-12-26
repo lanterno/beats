@@ -245,6 +245,7 @@ func run(args []string) int {
 		}
 		shieldTracker := shield.NewTracker(func(ev shield.DriftEvent) {
 			fmt.Printf("drift: %s for %s\n", bundle.ShortLabel(ev.BundleID), ev.Duration.Round(time.Second))
+			editorListener.RecordReading(ev.StartedAt, 0)
 			if dryRun {
 				return
 			}
@@ -328,6 +329,7 @@ func run(args []string) int {
 				w.FlowScore, w.CoherenceScore, w.IdleFraction*100,
 				bundle.ShortLabel(w.DominantBundleID), w.DominantCategory, w.ContextSwitches,
 				shortRepo(w.EditorRepo))
+			editorListener.RecordReading(w.WindowStart, w.FlowScore)
 
 			if dryRun {
 				return // Don't send anything in dry-run mode
@@ -519,6 +521,12 @@ func run(args []string) int {
 			return 1
 		}
 
+	case "mcp":
+		if err := runMCP(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			return 1
+		}
+
 	case "config":
 		var asJSON bool
 		for i := 1; i < len(args); i++ {
@@ -680,7 +688,7 @@ func hasHelpFlag(args []string) bool {
 var knownCommands = []string{
 	"pair", "run", "doctor", "status",
 	"recent", "stats", "top", "open",
-	"start", "stop",
+	"start", "stop", "note", "mcp",
 	"version", "config", "unpair",
 }
 
@@ -822,6 +830,8 @@ Commands:
                   --json           emit {action, duration_minutes} as JSON
   note <text>   Add a line to the running session's note
                   --json           emit {action, project_id, project_name, note, organisation} as JSON
+  mcp           Answer an AI assistant on this computer, which starts it itself:
+                  claude mcp add --scope user beatsd -- beatsd mcp
   unpair        Remove the device token from the keychain
   version       Print version info
                   --json           emit version + build info as a JSON object (for piping into jq)

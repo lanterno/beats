@@ -458,7 +458,7 @@ func TestListener_AnswersProgramsAndNoWebPage(t *testing.T) {
 		{"an image on a page", "127.0.0.1", "Sec-Fetch-Site", "cross-site", http.StatusForbidden},
 		{"a name that leads here", "example.com", "", "", http.StatusForbidden},
 	} {
-		for _, path := range []string{"/health", "/summary"} {
+		for _, path := range []string{"/health", "/summary", "/focus-now"} {
 			req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), nil)
 			req.Host = fmt.Sprintf("%s:%d", c.host, port)
 			if c.header != "" {
