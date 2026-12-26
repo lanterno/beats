@@ -49,6 +49,7 @@ import { DaemonPrivacySection } from "./DaemonPrivacySection";
 import { DaemonSection } from "./DaemonSection";
 import { EmailAddressesSection } from "./EmailAddressesSection";
 import { GitHubSection } from "./GitHubSection";
+import { GoogleHealthSection } from "./GoogleHealthSection";
 import { describeImport, type ImportResult } from "./importSummary";
 import { NameSection } from "./NameSection";
 import { NudgesSection } from "./NudgesSection";
@@ -72,7 +73,7 @@ const TABS: readonly TabItem<SettingsTab>[] = [
 /** A service that sent the browser back here with its answer (`useOAuthCallback`): the
  * section that takes it is under Integrations, and only an open tab is drawn. */
 const cameBack = (params: URLSearchParams) =>
-	["calendar", "github"].some((name) => params.get(name) === "callback");
+	["calendar", "github", "google-health"].some((name) => params.get(name) === "callback");
 
 function isSettingsTab(value: string | null): value is SettingsTab {
 	return TABS.some((t) => t.value === value);
@@ -271,6 +272,7 @@ export default function Settings() {
 				<div className="grid gap-x-6 md:grid-cols-2 items-start">
 					<CalendarSection />
 					<GitHubSection />
+					<GoogleHealthSection />
 					<ClosedServiceSection service="fitbit" />
 					<ClosedServiceSection service="oura" />
 				</div>

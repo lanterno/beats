@@ -30,6 +30,7 @@ import { FlowRhythm } from "./FlowRhythm";
 import { FlowThisWeek } from "./FlowThisWeek";
 import { FlowToday } from "./FlowToday";
 import { FlowTrend } from "./FlowTrend";
+import { Nights } from "./Nights";
 import { PatternCards } from "./PatternCards";
 import { ProjectHealth } from "./ProjectHealth";
 import { LABEL, SKY_CHIP } from "./styles";
@@ -222,6 +223,8 @@ export default function Insights() {
 						/>
 					</>
 				)}
+
+				{!selectedProjectId && !selectedTag && !flowDimensionFilterActive && <Nights />}
 
 				<ContributionHeatmap projectId={selectedProjectId} tag={selectedTag} />
 

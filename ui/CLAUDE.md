@@ -364,6 +364,16 @@ An app the person turned off stays in `told.ts` with a mark, not off the list, a
 notice that one was turned off goes by an answer from after it was turned on: another
 tab's answer about the account can be a day old.
 
+## Google Health
+
+`GoogleHealthSection` in Settings → Integrations connects it (docs/body-data.md), and is there only
+where the server offers it, one is connected or days read before are left. The dialog before Google's
+page is Google's own demand, and the box for Pete in it always starts unticked. `Nights` on Insights
+draws the last seven, and nothing without any (`entities/google-health`).
+
+A service that sends the browser back to `/settings?<service>=callback` lands on Integrations
+(`cameBack` in `Settings.tsx`), since the section that takes its code is drawn only there.
+
 ## Clients and billing
 
 `pages/clients` is `/clients`, a month of what each client is owed (`docs/billing.md`):

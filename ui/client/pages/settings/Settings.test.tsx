@@ -10,6 +10,7 @@ for (const [file, name] of [
 	["./AssistantsSection", "AssistantsSection"],
 	["./ClosedServiceSection", "ClosedServiceSection"],
 	["./GitHubSection", "GitHubSection"],
+	["./GoogleHealthSection", "GoogleHealthSection"],
 	["./WebhooksSection", "WebhooksSection"],
 ])
 	vi.doMock(file, () => ({ [name]: () => null }));
