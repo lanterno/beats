@@ -1657,7 +1657,8 @@ export interface paths {
         };
         /**
          * List Biometrics
-         * @description List biometric data for a date range.
+         * @description List biometric data for a date range, read from Google Health again first where
+         *     it is connected and wasn't in the last half hour.
          */
         get: operations["list_biometrics_api_biometrics__get"];
         put?: never;
@@ -2402,7 +2403,9 @@ export interface paths {
          *     backup: the projects (contract included), the sessions, the absences and
          *     the balance adjustments; the clients, each project's billing, the
          *     entries marked billable or not, and the billing budgets. With them the
-         *     notes assistants left on the projects and the sessions. Not what assistants
+         *     notes assistants left on the projects and the sessions, and the daily health
+         *     figures, which are the person's to take along and which an import leaves out:
+         *     they are read again from where they came. Not what assistants
          *     ask the person to approve, which waits a day: what was approved is in the
          *     rows above.
          */
@@ -2426,7 +2429,7 @@ export interface paths {
         put?: never;
         /**
          * Import Full Json
-         * @description Import a full JSON backup, version 1.0 to 1.4, into the caller's
+         * @description Import a full JSON backup, version 1.0 to 1.5, into the caller's
          *     account. Safe to re-import: projects, beats, clients and assistants' notes
          *     are written by id, a project's billing replaces the one on its project, a billing
          *     budget the one on its scope and an override the one on its beat, and an
@@ -2635,6 +2638,99 @@ export interface paths {
          *     server without GitHub's client id and secret, where none can be.
          */
         get: operations["github_status_api_github_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect
+         * @description End the access here and at Google. `figures` has no default: whether the days
+         *     already read are deleted is for the person to say.
+         */
+        delete: operations["disconnect_api_google_health_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-health/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Assistant Reads */
+        put: operations["set_assistant_reads_api_google_health_assistant_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-health/auth-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Auth Url
+         * @description Where to send the browser. Whether the assistant may read the figures goes with
+         *     it, signed, so that the answer kept is the one given beside what it is about.
+         */
+        get: operations["get_auth_url_api_google_health_auth_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-health/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect */
+        post: operations["connect_api_google_health_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google-health/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Status */
+        get: operations["get_status_api_google_health_status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5779,6 +5875,11 @@ export interface components {
             /** Notes */
             notes: components["schemas"]["AssistantNoteInfo"][];
         };
+        /** AssistantReads */
+        AssistantReads: {
+            /** Allowed */
+            allowed: boolean;
+        };
         /** AssistantRequestInfo */
         AssistantRequestInfo: {
             /** Assistant */
@@ -6265,6 +6366,11 @@ export interface components {
         };
         /** BiometricDayResponse */
         BiometricDayResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /**
              * Date
              * Format: date
@@ -6976,6 +7082,15 @@ export interface components {
             /** Days */
             days: components["schemas"]["DeviceWeeklyDay"][];
         };
+        /**
+         * Disconnected
+         * @description `revoked` is false when Google didn't confirm: the access can be taken away in
+         *     the Google account too.
+         */
+        Disconnected: {
+            /** Revoked */
+            revoked: boolean;
+        };
         /** DriftEvent */
         DriftEvent: {
             /** Bundle Id */
@@ -7249,6 +7364,30 @@ export interface components {
         GoesOffResponse: {
             /** Goes At */
             goes_at: string | null;
+        };
+        /**
+         * GoogleHealthStatus
+         * @description `available` is false on a server without a Google client for it. `ended` is an
+         *     access that Google or the person took back. `days_kept` is whether any day read
+         *     before is still here, which after disconnecting is for the person to delete.
+         */
+        GoogleHealthStatus: {
+            /** Assistant Reads */
+            assistant_reads: boolean;
+            /** Available */
+            available: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Days Kept */
+            days_kept: boolean;
+            /** Ended */
+            ended: boolean;
+            /** Heart */
+            heart: boolean;
+            /** Read At */
+            read_at: string | null;
+            /** Sleep */
+            sleep: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -14967,6 +15106,157 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    disconnect_api_google_health_delete: {
+        parameters: {
+            query: {
+                figures: "keep" | "delete";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Disconnected"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_assistant_reads_api_google_health_assistant_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantReads"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantReads"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_auth_url_api_google_health_auth_url_get: {
+        parameters: {
+            query?: {
+                assistant_reads?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_api_google_health_connect_post: {
+        parameters: {
+            query: {
+                code: string;
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_status_api_google_health_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleHealthStatus"];
                 };
             };
         };
