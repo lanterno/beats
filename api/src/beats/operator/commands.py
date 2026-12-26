@@ -733,7 +733,7 @@ class RetentionPurgeArgs(BaseModel):
 
 class RetentionPurge:
     """Still an act the operator starts, never scheduled (decision 30 —
-    PRIVACY.md and the DPA both promise it); now from a page rather than a
+    PRIVACY.md promises it); now from a page rather than a
     shell, with a day to think."""
 
     name = "retention.purge"
