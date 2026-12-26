@@ -19,6 +19,7 @@ import html
 import os
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 from site_page import BRAND, NAME, ROOT, page
@@ -49,6 +50,20 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 
 
 DOCS = sorted((ROOT / "site" / "docs").glob("*.html"))
+
+
+# The plug-in the documentation offers (integrations/grandtotal), whose own update check
+# asks for this address too.
+PLUGIN = ROOT / "integrations" / "grandtotal" / "LifePete.grandtotalplugin"
+
+
+def zip_plugin(into: Path) -> None:
+    files = sorted(one for one in PLUGIN.rglob("*") if one.is_file())
+    if PLUGIN / "Info.plist" not in files:
+        sys.exit(f"{PLUGIN} holds no plug-in")
+    with zipfile.ZipFile(into / f"{PLUGIN.name}.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
+        for one in files:
+            bundle.write(one, one.relative_to(PLUGIN.parent))
 
 
 def listed() -> list[str]:
@@ -119,6 +134,7 @@ def main() -> int:
         shutil.copyfile(one, site / "docs" / one.name)
     # The API's page offers it, for tools that read such a document.
     shutil.copyfile(ROOT / "site" / "docs" / "api.json", site / "docs" / "api.json")
+    zip_plugin(site / "docs")
     for path in listed()[1:]:
         if not (site / path.removeprefix("/")).exists():
             sys.exit(f"the site has no {path}, which the sitemap would name")

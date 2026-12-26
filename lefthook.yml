@@ -143,6 +143,10 @@ pre-push:
     companion-test:
       root: companion/
       run: env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE flutter test
+    # GrandTotal's plug-in, run whole with GrandTotal's functions made up.
+    grandtotal-test:
+      glob: "integrations/grandtotal/**/*"
+      run: node --test integrations/grandtotal/plugin.test.mjs
     # The VS Code extension uses node --test (built-in, no framework
     # dep) for its pure-helper tests — covers buildInsightsUrl, the
     # status-bar formatter, and parity assertions that keep the

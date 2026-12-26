@@ -15,6 +15,7 @@ HomebrewFormula/              The beatsd Homebrew formula; this repo is the tap,
 companion/                    Flutter desktop companion (timer, coach, integrations)
 browser-extension/            Chrome + Firefox extension: a timer that needs no account (its own pnpm workspace)
 integrations/vscode-beats/    VS Code extension (workspace heartbeats + status bar)
+integrations/grandtotal/      GrandTotal plug-in: billable sessions into its invoices; gen_pages.py zips it into the site
 wall-clock/                   ESP32 firmware (Arduino/C++)
 terraform/                    GCP infrastructure
 site/                         lifepete.com's own pages beside the app, in no other build: its documentation (site/docs)

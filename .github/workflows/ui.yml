@@ -2,7 +2,7 @@ name: UI
 on:
   workflow_dispatch:
   push:
-    paths: [ui/**, site/**, scripts/gen_pages.py, scripts/site_page.py, .github/workflows/ui.yml]
+    paths: [ui/**, site/**, integrations/grandtotal/**, scripts/gen_pages.py, scripts/site_page.py, .github/workflows/ui.yml]
   # api/src too, on pull requests only: the generated types follow the API's
   # schema, and a push to main from an API change must not redeploy the SPA.
   pull_request:

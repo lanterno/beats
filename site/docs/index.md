@@ -5,3 +5,5 @@
 **[MCP server](mcp.html).** For whoever builds or sets up an assistant: the address, how signing in works, and every tool with its arguments and answers.
 
 **[REST API](api.html).** For a script, a spreadsheet or a display of your own: how to make a key, and every address it can read.
+
+**[GrandTotal](grandtotal.html).** Your billable hours in the invoices you write on the Mac, with a free plug-in.

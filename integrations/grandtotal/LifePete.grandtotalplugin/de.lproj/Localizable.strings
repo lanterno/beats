@@ -1,0 +1,11 @@
+"Brings the billable sessions of your freelance projects into GrandTotal. Make a key in LifePete under Settings → Integrations → API keys. Change the server only if you run your own LifePete." = "Bringt die verrechenbaren Zeiteinträge deiner freiberuflichen Projekte nach GrandTotal. Erstelle in LifePete unter Settings → Integrations → API keys einen Schlüssel. Ändere den Server nur, wenn du LifePete selbst betreibst.";
+"API key" = "API-Schlüssel";
+"Server" = "Server";
+"Load sessions older than a year" = "Einträge laden, die älter als ein Jahr sind";
+"How to set it up" = "So richtest du es ein";
+"Enter your LifePete API key in this plugin's settings." = "Gib in den Einstellungen dieses Plugins deinen API-Schlüssel von LifePete ein.";
+"LifePete refused the API key. It may have expired or been revoked. Make a new one in LifePete under Settings → Integrations → API keys." = "LifePete hat den API-Schlüssel abgelehnt. Vielleicht ist er abgelaufen oder widerrufen. Erstelle in LifePete unter Settings → Integrations → API keys einen neuen.";
+"LifePete did not answer. Check your internet connection and the server in this plugin's settings." = "LifePete hat nicht geantwortet. Prüfe die Internetverbindung und den Server in den Einstellungen dieses Plugins.";
+"The server in this plugin's settings did not answer as LifePete does. If you run your own, it may need an update." = "Der Server in den Einstellungen dieses Plugins hat nicht wie LifePete geantwortet. Wenn du LifePete selbst betreibst, braucht es vielleicht eine Aktualisierung.";
+"There are no billable sessions. A session is billable when its project is freelance and is billed to a client." = "Es gibt keine verrechenbaren Einträge. Verrechenbar ist ein Eintrag, wenn sein Projekt freiberuflich ist und einem Kunden verrechnet wird.";
+"There are more sessions than this plugin can load." = "Es gibt mehr Einträge, als dieses Plugin laden kann.";

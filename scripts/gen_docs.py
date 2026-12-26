@@ -50,7 +50,16 @@ PAGES = [
         f"Read your own hours in {NAME} from a script: making a key, every address, and what it "
         "answers with.",
     ),
+    (
+        "grandtotal",
+        "GrandTotal",
+        f"Bring your billable hours from {NAME} into GrandTotal's invoices on the Mac, with a "
+        "free plug-in.",
+    ),
 ]
+
+# What `gen_pages.py` puts beside the pages.
+FILES = ("api.json", "LifePete.grandtotalplugin.zip")
 
 STYLE = """main { max-width: 72rem; }
 .top { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; padding-bottom: .9rem; border-bottom: 1px solid var(--wash); }
@@ -346,7 +355,7 @@ def rendered(name: str, title: str, description: str) -> str:
 
     def link(href: str) -> str:
         file = href.partition("#")[0]
-        if file not in {*(f"{other}.html" for other, _, _ in PAGES), "api.json"}:
+        if file not in {*(f"{other}.html" for other, _, _ in PAGES), *FILES}:
             sys.exit(f"{name}.md links to {href}, which is no page")
         return href
 

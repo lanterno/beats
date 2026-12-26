@@ -90,6 +90,7 @@ it. [docs/self-hosting.md](docs/self-hosting.md) has the recipe, updates and bac
 | **Daemon** ([`daemon/`](daemon/)) | `beatsd`, which runs in the background on macOS, Windows and Linux to compute the Flow Score, plus a CLI to query it from the terminal. |
 | **Browser extension** ([`browser-extension/`](browser-extension/)) | A timer in the toolbar of Chrome or Firefox that needs no account: time stays in the browser until you connect one. Not in the stores yet. |
 | **VS Code** ([`integrations/vscode-beats/`](integrations/vscode-beats/)) | Tags flow windows with your repo, branch and language, and shows the live flow score in the status bar. |
+| **GrandTotal** ([`integrations/grandtotal/`](integrations/grandtotal/)) | A plug-in that brings billable hours into the invoices of GrandTotal on the Mac. |
 | **Wall clock** ([`wall-clock/`](wall-clock/)) | An ESP32 with LEDs and an e-ink display that shows the day's progress on the wall. |
 
 ## How it fits together
@@ -169,6 +170,7 @@ daemon/                       Go daemon: signal collection + Flow Score
 HomebrewFormula/              Homebrew tap for beatsd (this repo is the tap)
 browser-extension/            Chrome and Firefox extension: a timer that needs no account
 integrations/vscode-beats/    VS Code extension
+integrations/grandtotal/      GrandTotal plug-in
 wall-clock/                   ESP32 firmware
 shared/                       Data shared across surfaces: app labels, brand name, logo
 scripts/                      Codegen that stamps shared/ into each surface

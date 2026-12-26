@@ -263,6 +263,8 @@ LifePete keeps, for each key, the name you gave it, when you made it, when it ex
 
 You are told of a new key by mail and in the web app, as you are of a new assistant. Revoke one in the same list in Settings and its next request is refused. Signing out everywhere revokes them all, unless you choose to keep your assistants and keys; deleting your account deletes them all. What your script does with what it read is up to you.
 
+The plug-in for GrandTotal, an invoicing app for the Mac, is one such script, made by me. It asks for your billable sessions with the key you give it, when you import time entries, and hands them to GrandTotal on your Mac. It sends nothing to anybody else. GrandTotal, which I don't run, may ask lifepete.com whether there is a newer plug-in.
+
 ## Export and deletion
 
 - **Export**: anytime, via `/api/export` — your projects (contract included, archived ones too, and an organisation's projects as you see them), sessions, absences and balance adjustments, and your clients (archived ones and their contacts too), each project's billing, the sessions you marked billable or not and your billing budgets, and the notes assistants left, as a JSON backup you can import again (report links are deliberately left out: a backup file would then carry live URLs to your hours), or your sessions as CSV. Nothing else is in it yet: not your account's own details, passkeys, sign-in identities, an authenticator app and its recovery codes, paired devices, or connected assistants, API keys, what assistants asked you to approve and what they changed; not plans, webhooks or integrations; not signals, biometrics, insights or suggestions; not coach history or memory; and not an organisation's timesheets or requests.

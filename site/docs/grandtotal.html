@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<!-- Written by scripts/gen_docs.py from site/docs/grandtotal.md. Edit that. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrandTotal · LifePete</title>
+<meta name="description" content="Bring your billable hours from LifePete into GrandTotal&#x27;s invoices on the Mac, with a free plug-in.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: light dark; --page: hsl(45 56% 96%); --ink: hsl(204 23% 20%); --link: hsl(37 77% 31%); --wash: hsl(203 35% 85%); }
+@media (prefers-color-scheme: dark) {
+  :root { --page: hsl(225 41% 21%); --ink: hsl(210 36% 95%); --link: hsl(41 89% 66%); --wash: hsl(225 30% 33%); }
+}
+body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; overflow-wrap: break-word; }
+h1, h2 { line-height: 1.25; text-wrap: balance; }
+h2 { margin-top: 2.5rem; }
+li { margin: .4rem 0; }
+a { color: var(--link); }
+code { background: var(--wash); border-radius: .3rem; padding: .1em .3em; font-size: .9em; }
+main { max-width: 72rem; }
+.top { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; padding-bottom: .9rem; border-bottom: 1px solid var(--wash); }
+.top a { text-decoration: none; padding: .35rem 0; }
+.top a:hover { text-decoration: underline; }
+.top a:first-child { font-weight: 700; font-size: 1.15rem; color: inherit; margin-right: .5rem; }
+.top a[aria-current] { color: inherit; box-shadow: 0 2px var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: .2rem; }
+.text { max-width: 46rem; min-width: 0; }
+.text > h1:first-child { margin-top: 1.5rem; }
+.contents ul { list-style: none; margin: 0; padding: 0; }
+.contents li { margin: 0; }
+.contents a { display: block; padding: .28rem 0; text-decoration: none; font-size: .92rem; line-height: 1.35; }
+.contents a:hover { text-decoration: underline; }
+.contents li li a { padding-left: .8rem; font-family: ui-monospace, monospace; font-size: .82rem; }
+.contents summary { cursor: pointer; font-weight: 700; padding: .5rem 0; }
+@media (min-width: 64rem) {
+  .columns { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; }
+  .contents { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 1.6rem .5rem 1.5rem 0; }
+}
+@supports selector(::details-content) {
+  @media (min-width: 64rem) {
+    .contents summary { display: none; }
+    .contents details::details-content { content-visibility: visible; }
+  }
+}
+h3 { margin: 2.2rem 0 .4rem; line-height: 1.3; }
+h2, h3 { scroll-margin-top: 1rem; }
+.table { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: .5rem .9rem .5rem 0; border-bottom: 1px solid var(--wash); overflow-wrap: normal; }
+th { font-size: .82rem; }
+td code { overflow-wrap: anywhere; }
+pre { background: var(--wash); border-radius: .7rem; padding: .9rem 1.1rem; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: .85rem; }
+.tool { border-top: 1px solid var(--wash); padding-top: .2rem; margin-top: 2.2rem; }
+.tool h3 { margin-top: 1.2rem; }
+.tool h3 code { font-size: 1.05rem; }
+.tool .called { font-weight: 400; margin-left: .4rem; }
+.tool p { margin: .5rem 0; }
+h4 { margin: 1.3rem 0 .2rem; font-size: .92rem; }
+details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
+.listed { margin: .3rem 0; font-size: .92rem; }
+.listed > div { padding: .5rem 0; border-bottom: 1px solid var(--wash); }
+.listed dt span { font-size: .85rem; margin-left: .3rem; }
+.listed dd { margin: .15rem 0 0; }
+.listed code { overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  td:first-child code { white-space: nowrap; }
+  .listed > div { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; }
+  .listed dt span { display: block; margin: .15rem 0 0; }
+  .listed dd { margin: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+<nav class="top" aria-label="Documentation">
+<a href="/">LifePete</a>
+<a href="index.html">Documentation</a>
+<a href="connect-an-assistant.html">Connect an assistant</a>
+<a href="mcp.html">MCP server</a>
+<a href="api.html">REST API</a>
+<a href="grandtotal.html" aria-current="page">GrandTotal</a>
+</nav>
+<!--email_off-->
+<div class="columns">
+<nav class="contents" aria-label="On this page">
+<details><summary>On this page</summary>
+<ul>
+<li><a href="#set-it-up">Set it up</a></li>
+<li><a href="#what-it-brings">What it brings</a></li>
+<li><a href="#what-it-can-do-to-your-data">What it can do to your data</a></li>
+<li><a href="#when-something-is-wrong">When something is wrong</a></li>
+</ul>
+</details>
+</nav>
+<div class="text">
+<h1 id="hours-into-grandtotal">Hours into GrandTotal</h1>
+<p><a href="https://www.mediaatelier.com/en/GrandTotal/">GrandTotal</a> writes invoices on the Mac. With this plug-in it takes the billable sessions of your freelance projects from LifePete, each with its client, project, note and price.</p>
+<p><strong><a href="LifePete.grandtotalplugin.zip">Download the plug-in</a></strong></p>
+<h2 id="set-it-up">Set it up</h2>
+<ol>
+<li>In LifePete, give your freelance project a client and a rate, on its page under Billing. Only sessions of such projects can be invoiced.</li>
+<li>In LifePete, open Settings → Integrations → API keys and make a key. Copy it: it is shown once.</li>
+<li>Unzip the download and double-click <code>LifePete.grandtotalplugin</code>. GrandTotal installs it.</li>
+<li>In GrandTotal's settings, open the plug-in and paste the key.</li>
+<li>Choose File → Import Time Entries in GrandTotal.</li>
+</ol>
+<p>If you run your own LifePete, put its address in the plug-in's Server field.</p>
+<h2 id="what-it-brings">What it brings</h2>
+<ul>
+<li><strong>Billable sessions, from the last year.</strong> Turn on &quot;Load sessions older than a year&quot; for all of them. A session you marked as not billable is left out.</li>
+<li><strong>The rate you set in LifePete</strong> on the day of the session. A session without a rate gets GrandTotal's default rate.</li>
+<li><strong>The session's own note.</strong> Notes that AI assistants left are not brought along.</li>
+<li>A timer that is still running is left out until you stop it.</li>
+</ul>
+<p>An amount is the session's exact time at its rate. LifePete rounds each line of a month's report once, so its total can differ from the invoice's by a few hundredths.</p>
+<h2 id="what-it-can-do-to-your-data">What it can do to your data</h2>
+<p>The plug-in only reads. It asks LifePete for your billable sessions with your key, and sends nothing else and to nobody else. GrandTotal keeps the entries you import on your Mac. To cut it off, revoke the key in LifePete's Settings.</p>
+<p>The key works for as long as you chose when you made it. When it ends, the plug-in says so: make a new one and paste it in.</p>
+<h2 id="when-something-is-wrong">When something is wrong</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>The plug-in says</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LifePete refused the API key</td>
+<td>The key ended or was revoked. Make a new one</td>
+</tr>
+<tr>
+<td>There are no billable sessions</td>
+<td>Give the project a client under Billing, and check that the session is marked billable</td>
+</tr>
+<tr>
+<td>The server in this plugin's settings did not answer as LifePete does</td>
+<td>Check the Server field. If you run your own LifePete, update it</td>
+</tr>
+</tbody>
+</table></div>
+<p>When a list can't be loaded to its end, the plug-in gives GrandTotal none of it, so that no invoice is short without your knowing.</p>
+</div>
+</div>
+<!--/email_off-->
+</main>
+</body>
+</html>

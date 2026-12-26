@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.lifepete.grandtotal</string>
+	<key>CFBundleVersion</key>
+	<string>1.0</string>
+	<key>CFBundleIconFile</key>
+	<string>Icon.png</string>
+	<key>GrandTotalMinimumVersion</key>
+	<real>7</real>
+	<key>types</key>
+	<array>
+		<string>timeimporter</string>
+	</array>
+	<key>URL</key>
+	<string>https://lifepete.com/docs/LifePete.grandtotalplugin.zip</string>
+	<key>copyright</key>
+	<string>LifePete, MIT License</string>
+	<key>GlobalsInfo</key>
+	<string>Brings the billable sessions of your freelance projects into GrandTotal. Make a key in LifePete under Settings → Integrations → API keys. Change the server only if you run your own LifePete.</string>
+	<key>Globals</key>
+	<array>
+		<dict>
+			<key>name</key>
+			<string>token</string>
+			<key>label</key>
+			<string>API key</string>
+			<key>type</key>
+			<string>password</string>
+			<key>placeholder</key>
+			<string>lpk_…</string>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>loadAll</string>
+			<key>label</key>
+			<string>Load sessions older than a year</string>
+			<key>type</key>
+			<string>boolean</string>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>address</string>
+			<key>label</key>
+			<string>Server</string>
+			<key>type</key>
+			<string>string</string>
+			<key>default</key>
+			<string>https://api.lifepete.com</string>
+		</dict>
+		<dict>
+			<key>label</key>
+			<string>How to set it up</string>
+			<key>type</key>
+			<string>link</string>
+			<key>url</key>
+			<string>https://lifepete.com/docs/grandtotal.html</string>
+		</dict>
+	</array>
+</dict>
+</plist>
