@@ -59,9 +59,9 @@ only names the same places as the visitor counts.
 - [ ] **9. Pages beside the app** (M). The imprint, `sitemap.xml` and the documentation under `/docs/` are built since
   2026-12-24, written by `scripts/gen_pages.py` in the `deploy` job (CLAUDE.md, *The imprint*), and the next pages go the same way,
   each into the sitemap's list too:
-  - The month sheet's next half, once people use it: the German states, and taking the sheet's days along
-    into an account, which starts empty today. The sheet itself is live since 2026-12-24
-    (`ui/client/month/`, lifepete.com/month.html and /monat.html).
+  - The month sheet's next step, once people use it: taking its days along into an account, which starts
+    empty today. The sheet itself is live since 2026-12-24 (`ui/client/month/`, lifepete.com/month.html
+    and /monat.html), and has the German states since 2026-12-26.
 
   PRIVACY.md first, if a page is to carry the home page's counter. *Done when* each page opens in a browser that
   has been there before, and a self-hosted build holds none of them.
