@@ -1,0 +1,37 @@
+name: Obsidian plug-in
+on:
+  push:
+    paths: [integrations/obsidian/**, .github/workflows/obsidian.yml]
+  pull_request:
+    paths: [integrations/obsidian/**, .github/workflows/obsidian.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/obsidian
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: integrations/obsidian/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      # What somebody puts into a vault's .obsidian/plugins/work-hours to try it.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: work-hours-obsidian
+          path: |
+            integrations/obsidian/main.js
+            integrations/obsidian/manifest.json
+            integrations/obsidian/styles.css
+          retention-days: 7

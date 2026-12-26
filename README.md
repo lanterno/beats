@@ -171,6 +171,7 @@ HomebrewFormula/              Homebrew tap for beatsd (this repo is the tap)
 browser-extension/            Chrome and Firefox extension: a timer that needs no account
 integrations/vscode-beats/    VS Code extension
 integrations/grandtotal/      GrandTotal plug-in
+integrations/obsidian/        Obsidian plug-in
 wall-clock/                   ESP32 firmware
 shared/                       Data shared across surfaces: app labels, brand name, logo
 scripts/                      Codegen that stamps shared/ into each surface
@@ -220,6 +221,7 @@ The [GitHub issues](https://github.com/lanterno/beats/issues) filed before
 |----------|----------------|
 | [Work Contracts](docs/work-contracts.md) | Day-job contracts: percentage of full time, regional holidays, absences, the overtime balance |
 | [Project Page](docs/project-page.md) | The project page built around where you stand, the week ledger behind it, and the afternoon and dusk theme |
+| [Obsidian plug-in](docs/obsidian.md) | Hours and an overtime balance in notes, without an account: the decisions and how it is published |
 | [Billing](docs/billing.md) | Clients a freelancer bills: rates and billable marks, the month's figures, billing budgets and the report links a client reads |
 | [Organisations](docs/organisations.md) | One account, one timeline, many employers: the four rules, the decisions, the data model, employment and scale |
 | [Pricing](docs/pricing.md) | What an organisation pays, decided against the vendors' own pages |

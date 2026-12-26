@@ -1,0 +1,26 @@
+{
+	"name": "work-hours",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Working hours and an overtime balance in Obsidian",
+	"type": "module",
+	"license": "MIT",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc && node esbuild.config.mjs production",
+		"lint": "eslint . && prettier --check .",
+		"format": "prettier --write .",
+		"test": "tsc && node --test test/*.test.ts"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.12",
+		"esbuild": "^0.28.2",
+		"eslint": "^9.39.5",
+		"eslint-plugin-obsidianmd": "^0.6.0",
+		"jiti": "^2.7.0",
+		"obsidian": "^1.16.0",
+		"prettier": "^3.10.3",
+		"typescript": "^5.9.3",
+		"typescript-eslint": "^8.77.0"
+	}
+}

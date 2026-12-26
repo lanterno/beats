@@ -147,6 +147,10 @@ pre-push:
     grandtotal-test:
       glob: "integrations/grandtotal/**/*"
       run: node --test integrations/grandtotal/plugin.test.mjs
+    obsidian-test:
+      root: integrations/obsidian/
+      glob: "*.{ts,json}"
+      run: npm test
     # The VS Code extension uses node --test (built-in, no framework
     # dep) for its pure-helper tests — covers buildInsightsUrl, the
     # status-bar formatter, and parity assertions that keep the

@@ -16,6 +16,7 @@ companion/                    Flutter desktop companion (timer, coach, integrati
 browser-extension/            Chrome + Firefox extension: a timer that needs no account (its own pnpm workspace)
 integrations/vscode-beats/    VS Code extension (workspace heartbeats + status bar)
 integrations/grandtotal/      GrandTotal plug-in: billable sessions into its invoices; gen_pages.py zips it into the site
+integrations/obsidian/        Obsidian plug-in: hours and an overtime balance in notes, no account (docs/obsidian.md)
 wall-clock/                   ESP32 firmware (Arduino/C++)
 terraform/                    GCP infrastructure
 site/                         lifepete.com's own pages beside the app, in no other build: its documentation (site/docs)
@@ -114,7 +115,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 3035 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 3036 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -149,13 +150,16 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 | Browser extension typecheck | browser-extension/     | `pnpm typecheck`                 |
 | Browser extension test | browser-extension/           | `pnpm test`                      |
 | Browser extension zips | browser-extension/           | `pnpm package`                   |
+| Obsidian plug-in lint  | integrations/obsidian/        | `npm run lint`                   |
+| Obsidian plug-in test  | integrations/obsidian/        | `npm test`                       |
+| GrandTotal plug-in test | repo root                    | `node --test integrations/grandtotal/plugin.test.mjs` |
 | VS Code extension lint | integrations/vscode-beats/    | `npm run lint`                   |
 | VS Code extension test | integrations/vscode-beats/    | `npm test`                       |
 
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (3035 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (3036 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -284,6 +288,9 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   nothing else and runs in CI, and `account.spec.ts` pairs with a real API and skips itself
   without one (browser-extension/README.md has the command). Firefox is linted
   (`pnpm lint:firefox`) but has no end-to-end test: Playwright cannot load an extension into it.
+- **Obsidian plug-in tests** are in `integrations/obsidian/test/` (`node --test`): the arithmetic,
+  held to `parity.json`, and the note's text. That file and `src/holidays.json` come from
+  `api/scripts/dump_obsidian.py`. Obsidian itself is not in CI, so what is drawn has no test.
 - **VS Code extension tests** are in `integrations/vscode-beats/src/*.test.ts` (`node --test`, no framework). The pure helpers (`buildInsightsUrl`, `formatStatusBar`) have cross-language parity assertions matching the daemon and companion equivalents.
 
 ### What to test, and what not to

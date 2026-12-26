@@ -1,0 +1,10 @@
+{
+	"id": "work-hours",
+	"name": "Work Hours",
+	"version": "1.0.0",
+	"minAppVersion": "1.8.7",
+	"description": "Track your working hours in plain notes and see your overtime balance, with the public holidays of your country or region and your days off. No account needed.",
+	"author": "LifePete",
+	"authorUrl": "https://lifepete.com",
+	"isDesktopOnly": false
+}

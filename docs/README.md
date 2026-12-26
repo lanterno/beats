@@ -27,6 +27,7 @@ mistake to fix, not a section to maintain.
 | [pricing.md](pricing.md) | What an organisation pays, and the market it was priced against |
 | [status-page.md](status-page.md) | Telling customers what is happening: a public page and a banner off one file, which still work when the API is down, written from the back office |
 | [browser-extension.md](browser-extension.md) | The timer for Chrome and Firefox that needs no account: what stays in the browser, what connecting one changes, how the time from before is brought in, and what it asks the browser for |
+| [obsidian.md](obsidian.md) | The Obsidian plug-in: hours and an overtime balance in plain notes, without an account, and how it is published |
 | [companion-offline.md](companion-offline.md) | The companion's offline queue: what is queued, in what order, and what a replay may and may not do |
 | [account-controls.md](account-controls.md) | Suspension, sign-out everywhere, the day last seen and per-account limits: what the API enforces about an account itself, and what each client does with a refusal; and the web app's notice of a new way into an account |
 | [self-hosting.md](self-hosting.md) | Running your own: what it needs, starting it, a host name with https, settings, updates, backups, and moving from a copy built before v0.11.0 |

@@ -9,7 +9,7 @@
 
     uv run python scripts/dump_month_sheet.py
 
-`src/test_month_sheet.py` fails when either is stale, as after an update of the library.
+`src/test_dumped_files.py` fails when either is stale, as after an update of the library.
 Raise `LAST` once a year: past it the page says that it knows no holidays.
 """
 

@@ -1,0 +1,203 @@
+.work-hours {
+	container-type: inline-size;
+	font-variant-numeric: tabular-nums;
+}
+
+.work-hours button {
+	height: auto;
+	white-space: normal;
+}
+
+.work-hours-label,
+.work-hours-soft,
+.work-hours-foot {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.work-hours-figure {
+	font-size: var(--font-ui-large);
+	font-weight: var(--font-semibold);
+}
+
+.work-hours-clock {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-3);
+}
+
+.work-hours-clock button {
+	padding: var(--size-4-2) var(--size-4-5);
+}
+
+.work-hours-balance,
+.work-hours-week,
+.work-hours-foot {
+	margin-top: var(--size-4-5);
+}
+
+.work-hours-empty,
+.work-hours-alert {
+	margin-top: var(--size-4-3);
+	font-size: var(--font-ui-small);
+}
+
+.work-hours-empty button,
+.work-hours-alert button {
+	margin: var(--size-2-2) var(--size-2-2) 0 0;
+	font-size: var(--font-ui-small);
+	text-align: start;
+}
+
+.work-hours-alert {
+	padding: var(--size-4-2) var(--size-4-3);
+	border-radius: var(--radius-m);
+	background-color: rgba(var(--color-red-rgb), 0.1);
+	overflow-wrap: anywhere;
+}
+
+.work-hours-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.work-hours-head button {
+	padding: var(--size-2-2) var(--size-4-3);
+	font-size: var(--font-ui-medium);
+}
+
+.work-hours table {
+	width: 100%;
+	margin: var(--size-4-1) 0;
+	border-collapse: collapse;
+	font-size: var(--font-ui-small);
+}
+
+.work-hours :is(th, td) {
+	padding: var(--size-2-2) var(--size-2-3);
+	border: 0;
+	border-bottom: var(--border-width) solid var(--background-modifier-border);
+	font-weight: var(--font-normal);
+	text-align: end;
+	vertical-align: top;
+}
+
+.work-hours-unbroken,
+.work-hours thead th {
+	white-space: nowrap;
+}
+
+.work-hours thead th {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.work-hours tfoot :is(th, td) {
+	border-bottom: 0;
+	font-weight: var(--font-semibold);
+}
+
+.work-hours :is(th:first-child, thead th:nth-child(2), tbody td:nth-child(2)) {
+	text-align: start;
+}
+
+/* On a phone the last column, the balance, would be past the edge. */
+@container (max-width: 24rem) {
+	.work-hours table {
+		--table-column-min-width: 0;
+		--table-text-size: 1em;
+		font-size: 0.75rem;
+	}
+
+	.work-hours :is(th, td) {
+		padding-inline: var(--size-2-1);
+	}
+
+	.work-hours :is(thead, tbody, tfoot) tr > th {
+		font-size: inherit;
+	}
+}
+
+.work-hours .is-today {
+	background-color: var(--background-modifier-hover);
+}
+
+.work-hours button.work-hours-day {
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: var(--text-accent);
+	font-size: inherit;
+	text-align: start;
+	white-space: nowrap;
+}
+
+.work-hours button.work-hours-day:hover {
+	text-decoration: underline;
+}
+
+.work-hours-holiday,
+.work-hours-off {
+	color: var(--text-muted);
+}
+
+.work-hours-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-3);
+}
+
+.work-hours-span {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-2) var(--size-4-4);
+	padding: var(--size-4-2) 0;
+}
+
+.work-hours-span label,
+.work-hours-weekday {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-3);
+}
+
+.work-hours-weekday {
+	font-size: var(--font-ui-small);
+}
+
+.work-hours-weekday input[type="checkbox"] {
+	margin: 0;
+}
+
+.work-hours-wrong {
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+}
+
+.work-hours-wrong:empty {
+	display: none;
+}
+
+:is(
+	.work-hours-span input,
+	input.work-hours-number,
+	.setting-item input[type="date"]
+)[aria-invalid="true"] {
+	border-color: var(--text-error);
+}
+
+/* In a window, Obsidian takes the padding off the first and last setting of each group. */
+.modal:not(.mod-settings)
+	.work-hours-settings
+	.setting-item:not(.setting-item-heading):is(:first-child, :last-child) {
+	padding-block: var(--size-4-4);
+}
+
+input[type="number"].work-hours-number {
+	width: 5em;
+}
