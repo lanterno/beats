@@ -5,6 +5,7 @@ import {
 	type Day,
 	EMPTY,
 	type Off,
+	owed,
 	planned,
 	readSheet,
 	type Settings,
@@ -72,6 +73,21 @@ describe("a day", () => {
 			[1200, 1260],
 		];
 		expect(worked({ times: { start: 540, end: 1020, breaks } })).toBe(410);
+	});
+
+	it("keeps to the holidays of its own region, where two share their letters", () => {
+		// International Women's Day, a Monday, is a holiday in Berlin and not in Bern.
+		const owes = (canton: string, day: string) => owed({ ...SETTINGS, canton }, day);
+		expect(owes("DE-BE", "2027-03-08")).toBe(0);
+		expect(owes("BE", "2027-03-08")).toBe(480);
+	});
+
+	it("is off on Assumption Day in the Bavarian towns that keep it, and nowhere else there", () => {
+		// 15 August 2028 is a Tuesday.
+		const owes = (canton: string) => owed({ ...SETTINGS, canton }, "2028-08-15");
+		expect(owes("DE-BY-C")).toBe(0);
+		expect(owes("DE-Augsburg")).toBe(0);
+		expect(owes("DE-BY")).toBe(480);
 	});
 
 	it("is planned on the usual weekdays, and not on a holiday", () => {

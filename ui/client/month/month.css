@@ -118,6 +118,7 @@ button.quiet {
 }
 select {
 	min-height: 2.25rem;
+	max-width: 100%;
 	padding: 0 0.5rem;
 	border: 1px solid var(--line);
 	border-radius: 0.6rem;
@@ -142,6 +143,7 @@ select {
 
 .contract {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 1rem;
 	max-width: 36rem;
 }
@@ -270,6 +272,18 @@ tbody th button:hover {
 @media (max-width: 40rem) {
 	.wide {
 		display: none;
+	}
+	th,
+	td {
+		padding-inline: 0.2rem;
+	}
+	tbody th button {
+		padding-inline: 0.2rem;
+	}
+	/* A German holiday can be one word wider than its column. */
+	tbody th small {
+		hyphens: auto;
+		overflow-wrap: anywhere;
 	}
 	.sheet {
 		padding: 1rem 0.5rem;

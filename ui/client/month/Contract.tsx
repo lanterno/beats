@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { TimesFields } from "./fields";
-import { addMonths, CANTONS, type Settings } from "./model";
-import type { Words } from "./words";
+import { addMonths, COUNTRIES, inGermany, type Settings } from "./model";
+import { type Language, regionName, wordsFor } from "./words";
 
 const FULL_WEEKS = [
 	35, 36, 37, 37.5, 38, 38.5, 39, 40, 40.5, 41, 41.5, 42, 42.5, 43, 43.5, 44, 45, 46, 48, 50,
@@ -11,16 +11,16 @@ const PERCENTS = Array.from({ length: 19 }, (_, i) => 100 - i * 5);
 interface Props {
 	settings: Settings | null;
 	thisMonth: string;
-	words: Words;
+	language: Language;
 	onSave: (settings: Settings) => void;
 	onCancel?: () => void;
 }
 
 /** What the page asks first. All of it is chosen, and nothing typed. */
-export function Contract({ settings, thisMonth, words, onSave, onCancel }: Props) {
-	const [draft, setDraft] = useState<Settings>(
+export function Contract({ settings, thisMonth, language, onSave, onCancel }: Props) {
+	const [picked, setDraft] = useState<Settings>(
 		settings ?? {
-			fullWeek: 42,
+			fullWeek: 0,
 			percent: 100,
 			canton: "",
 			weekdays: [0, 1, 2, 3, 4],
@@ -29,6 +29,10 @@ export function Contract({ settings, thisMonth, words, onSave, onCancel }: Props
 			from: thisMonth,
 		},
 	);
+	// Until somebody picks the hours, what is usual where they work.
+	const usualWeek = inGermany(picked.canton) ? 40 : 42;
+	const draft = { ...picked, fullWeek: picked.fullWeek || usualWeek };
+	const words = wordsFor(language, draft.canton);
 	const set = (change: Partial<Settings>) => setDraft((d) => ({ ...d, ...change }));
 	const number = new Intl.NumberFormat(words.locale);
 	const opening = Math.abs(draft.opening);
@@ -50,6 +54,23 @@ export function Contract({ settings, thisMonth, words, onSave, onCancel }: Props
 		>
 			<h2>{words.about}</h2>
 			<label>
+				<span>{words.region}</span>
+				<select required value={draft.canton} onChange={(e) => set({ canton: e.target.value })}>
+					<option value="" disabled>
+						{words.choose}
+					</option>
+					{COUNTRIES.map(({ code: country, regions }) => (
+						<optgroup key={country} label={words.countries[country]}>
+							{regions.map(({ code }) => (
+								<option key={code} value={code}>
+									{regionName(code, language)}
+								</option>
+							))}
+						</optgroup>
+					))}
+				</select>
+			</label>
+			<label>
 				<span>{words.fullWeek}</span>
 				<select value={draft.fullWeek} onChange={(e) => set({ fullWeek: Number(e.target.value) })}>
 					{FULL_WEEKS.map((hours) => (
@@ -65,19 +86,6 @@ export function Contract({ settings, thisMonth, words, onSave, onCancel }: Props
 					{PERCENTS.map((percent) => (
 						<option key={percent} value={percent}>
 							{percent}%
-						</option>
-					))}
-				</select>
-			</label>
-			<label>
-				<span>{words.canton}</span>
-				<select required value={draft.canton} onChange={(e) => set({ canton: e.target.value })}>
-					<option value="" disabled>
-						{words.choose}
-					</option>
-					{CANTONS.map(({ code, name }) => (
-						<option key={code} value={code}>
-							{name}
 						</option>
 					))}
 				</select>

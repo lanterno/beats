@@ -31,6 +31,8 @@ export interface Settings {
 	/** Hours in a full week. */
 	fullWeek: number;
 	percent: number;
+	/** The region's code. It was called so when there were cantons alone, and sheets are kept
+	 * under that name: "BE" is Bern, and Berlin is "DE-BE". */
 	canton: string;
 	/** The weekdays usually worked, Monday 0. */
 	weekdays: number[];
@@ -50,10 +52,28 @@ export interface Sheet {
 
 export const EMPTY: Sheet = { version: 1, settings: null, days: {} };
 
-export const CANTONS = calendar.cantons.map(({ code, name }) => ({ code, name }));
-const HOLIDAYS = new Map<string, Record<string, number | undefined>>(
-	calendar.cantons.map(({ code, days }) => [code, days]),
+interface Region {
+	code: string;
+	name: string;
+	/** The holiday that sets some of its towns apart from the rest, by its place in `names`. */
+	with?: number;
+	days: Record<string, number | undefined>;
+}
+
+export const COUNTRIES = calendar.countries as { code: "CH" | "DE"; regions: Region[] }[];
+const REGIONS = new Map(
+	COUNTRIES.flatMap(({ regions }) => regions).map((region) => [region.code, region]),
 );
+
+export const inGermany = (canton: string) => canton.startsWith("DE-");
+
+/** The region's name, and the holiday it is offered with, in English and in German. */
+export function regionOf(code: string): { name: string; extra?: [en: string, de: string] } {
+	const region = REGIONS.get(code);
+	if (!region) return { name: code };
+	const extra = region.with === undefined ? undefined : calendar.names[region.with];
+	return { name: region.name, extra: extra as [string, string] | undefined };
+}
 
 const DAY_MS = 86_400_000;
 const FULL_DAY = 1440;
@@ -76,7 +96,7 @@ export function daysOf(month: string): string[] {
 
 /** The holiday's name in English and in German. */
 export function holidayOn(canton: string, day: string): [en: string, de: string] | null {
-	const at = HOLIDAYS.get(canton)?.[day];
+	const at = REGIONS.get(canton)?.days[day];
 	return at === undefined ? null : (calendar.names[at] as [string, string]);
 }
 
@@ -191,7 +211,7 @@ const isSettings = (x: unknown): x is Settings =>
 	isObject(x) &&
 	between(x.fullWeek, 1, 80) &&
 	between(x.percent, 1, 100) &&
-	CANTONS.some(({ code }) => code === x.canton) &&
+	REGIONS.has(x.canton as string) &&
 	Array.isArray(x.weekdays) &&
 	x.weekdays.every((d) => between(d, 0, 6)) &&
 	isTimes(x.usual) &&

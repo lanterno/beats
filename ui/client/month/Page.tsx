@@ -6,7 +6,6 @@ import { download, pressed, useSheet } from "./keep";
 import { Month } from "./Month";
 import {
 	addMonths,
-	CANTONS,
 	closes,
 	daysOf,
 	holidaysKnown,
@@ -16,7 +15,7 @@ import {
 	type Sheet,
 	worked,
 } from "./model";
-import { type Language, WORDS } from "./words";
+import { type Language, regionName, wordsFor } from "./words";
 
 /** Today on the visitor's own calendar. */
 function localToday(): string {
@@ -26,9 +25,9 @@ function localToday(): string {
 }
 
 export function Page({ language }: { language: Language }) {
-	const words = WORDS[language];
 	const { sheet, keep, refused } = useSheet();
 	const { settings } = sheet;
+	const words = wordsFor(language, settings?.canton);
 	const today = localToday();
 	const thisMonth = today.slice(0, 7);
 	const [month, setMonth] = useState(thisMonth);
@@ -73,7 +72,7 @@ export function Page({ language }: { language: Language }) {
 				<Contract
 					settings={settings}
 					thisMonth={thisMonth}
-					words={words}
+					language={language}
 					onCancel={settings ? () => setEditing(false) : undefined}
 					onSave={(next) => {
 						keep({ ...sheet, settings: next });
@@ -103,8 +102,8 @@ interface FilledProps {
 }
 
 function Filled({ sheet, month, today, language, onMonth, onChange, onEdit }: FilledProps) {
-	const words = WORDS[language];
 	const settings = sheet.settings!;
+	const words = wordsFor(language, settings.canton);
 	const dates = daysOf(month);
 	const said = dates.filter((date) => sheet.days[date]);
 	const done = said.reduce((sum, date) => sum + worked(sheet.days[date]!), 0);
@@ -116,7 +115,7 @@ function Filled({ sheet, month, today, language, onMonth, onChange, onEdit }: Fi
 		year: "numeric",
 		timeZone: "UTC",
 	});
-	const canton = CANTONS.find(({ code }) => code === settings.canton)?.name ?? settings.canton;
+	const region = regionName(settings.canton, language);
 	const hours = new Intl.NumberFormat(words.locale).format(settings.fullWeek);
 	return (
 		<section className="panel sheet">
@@ -145,7 +144,7 @@ function Filled({ sheet, month, today, language, onMonth, onChange, onEdit }: Fi
 				<span>{words.signature}:</span>
 			</p>
 			<p className="soft terms">
-				{words.contract(hours, settings.percent, canton)}{" "}
+				{words.contract(hours, settings.percent, region)}{" "}
 				<button type="button" className="quiet screen" onClick={onEdit}>
 					{words.change}
 				</button>
@@ -197,7 +196,7 @@ interface BackupProps {
 }
 
 function Backup({ sheet, today, language, onRead }: BackupProps) {
-	const words = WORDS[language];
+	const words = wordsFor(language);
 	const file = useRef<HTMLInputElement>(null);
 	const [read, setRead] = useState<Sheet | null>(null);
 	const [said, setSaid] = useState("");
@@ -262,7 +261,7 @@ function Backup({ sheet, today, language, onRead }: BackupProps) {
 }
 
 function Links({ language }: { language: Language }) {
-	const words = WORDS[language];
+	const words = wordsFor(language);
 	const [wanted, setWanted] = useState<string[]>([]);
 	const want = (link: "german" | "phone") => (
 		<li key={link}>
