@@ -15,4 +15,5 @@ class Place(StrEnum):
     ARTICLE = "article"
     GITHUB = "github"
     STORE = "store"
+    OBSIDIAN = "obsidian"
     ELSEWHERE = "elsewhere"
