@@ -27,6 +27,8 @@ class TestProjectsAtPath:
             ("/home/me/acme", "/home/me/acme-site", False),
             ("/home/me/acme", "/home/me", False),
             ("C:\\work\\acme", "C:\\work\\acme\\api", True),
+            ("c:\\work\\acme", "C:/work/acme/api", True),
+            ("//home/me/acme", "/home/me/acme", True),
             # Nothing set, the root and a blank would claim every directory.
             ("/", "/home/me/acme", False),
             ("  ", "/home/me/acme", False),

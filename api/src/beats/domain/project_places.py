@@ -26,12 +26,19 @@ _GITHUB = re.compile(
 
 def _steps(path: str) -> list[str]:
     """A path as the directories it goes through, the same for one written
-    with a trailing slash, with `..` in it or with Windows' separators. Empty
-    for a blank one and for the root, which would claim every directory."""
+    with a trailing slash, with `..` in it, with Windows' separators or with its
+    drive letter in either case: editors write it small and Windows itself does
+    not. Empty for a blank one and for the root, which would claim every directory.
+    The daemon has the same rule (daemon/internal/places)."""
     path = path.strip().replace("\\", "/")
     if not path:
         return []
-    steps = posixpath.normpath(path).split("/")
+    path = posixpath.normpath(path)
+    if path.startswith("//"):  # Two at the front are all that normpath leaves.
+        path = path[1:]
+    if path[1:2] == ":":
+        path = path[0].lower() + path[1:]
+    steps = path.split("/")
     return steps if any(steps) and steps != ["."] else []
 
 
