@@ -7467,6 +7467,7 @@
           "article",
           "github",
           "store",
+          "obsidian",
           "elsewhere"
         ],
         "title": "Place",
@@ -25625,7 +25626,7 @@
     },
     "/api/v1/billing/sessions": {
       "get": {
-        "description": "The finished sessions on projects billed to a client, each with whether it is billable and\nat what rate, 100 at a time. For an invoicing program that wants every session. An amount\nworked out for each can miss the month's by a few cents, which is rounded once for a line.",
+        "description": "The finished sessions on projects billed to a client, each with whether it is billable and\nat what rate, 100 at a time. For an invoicing program that wants every session. The\nmonth's hours are rounded to 0.01 for each line before they are priced, so amounts worked out\nhere can miss a line's by up to 0.005 hours at its rate.",
         "operationId": "list_billed_sessions_api_v1_billing_sessions_get",
         "parameters": [
           {

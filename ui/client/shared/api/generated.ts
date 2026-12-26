@@ -5129,8 +5129,9 @@ export interface paths {
         /**
          * List Billed Sessions
          * @description The finished sessions on projects billed to a client, each with whether it is billable and
-         *     at what rate, 100 at a time. For an invoicing program that wants every session. An amount
-         *     worked out for each can miss the month's by a few cents, which is rounded once for a line.
+         *     at what rate, 100 at a time. For an invoicing program that wants every session. The
+         *     month's hours are rounded to 0.01 for each line before they are priced, so amounts worked out
+         *     here can miss a line's by up to 0.005 hours at its rate.
          */
         get: operations["list_billed_sessions_api_v1_billing_sessions_get"];
         put?: never;
@@ -8323,7 +8324,7 @@ export interface components {
          * Place
          * @enum {string}
          */
-        Place: "friend" | "work" | "search" | "assistant" | "forum" | "article" | "github" | "store" | "elsewhere";
+        Place: "friend" | "work" | "search" | "assistant" | "forum" | "article" | "github" | "store" | "obsidian" | "elsewhere";
         /** PlanAskedInfo */
         PlanAskedInfo: {
             /** Targets */
