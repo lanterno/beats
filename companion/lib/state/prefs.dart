@@ -70,7 +70,8 @@ class Prefs {
 
 /// Whether to hold back notifications that can wait: the last ten minutes'
 /// flow windows (scores 0–1) average 0.7 or more, over at least five of
-/// them so a single good minute doesn't count as being in flow.
+/// them so a single good minute doesn't count as being in flow. The API's
+/// `in_flow` (api/src/beats/domain/flow.py) is the same rule, for assistants.
 bool inFlow(List<double> lastTenMinutes) {
   if (lastTenMinutes.length < 5) return false;
   final avg = lastTenMinutes.reduce((a, b) => a + b) / lastTenMinutes.length;
