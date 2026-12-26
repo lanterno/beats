@@ -60,6 +60,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from beats.domain.contracts import (
+    CountedFrom,
     absences_by_day,
     adjustments_by_day,
     expected_on,
@@ -152,11 +153,13 @@ def assemble_timesheet(
     adjustments: Iterable[BalanceAdjustment],
     first: date,
     last: date,
+    start: CountedFrom | None = None,
 ) -> Timesheet:
     """The sheet for the days `first` through `last`, a range
-    `timesheet_range` gave. The absences, the holidays, the hours and the
-    adjustments must cover the contract's life through `last`, not only the
-    month: every close is read off the pass from the first day."""
+    `timesheet_range` gave, neither before `start` (`running_balance`). The
+    absences, the holidays, the hours and the adjustments must cover the
+    contract's life through `last`, not only the month: every close is read
+    off the pass from the first day."""
     by_day = absences_by_day(absences)
     by_adjustment = adjustments_by_day(adjustments)
     holiday_days = set(holidays)
@@ -172,6 +175,7 @@ def assemble_timesheet(
         by_adjustment.values(),
         last,
         [*days, before] if before is not None else days,
+        start,
     )
     if before is None:
         brought_forward: float | None = contract.opening_balance_hours

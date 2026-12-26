@@ -11,18 +11,19 @@ question (`OrganisationService.record`, `.visible`, `.archive`).
 
 import csv
 import io
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from beats.domain.billing import utc_range
-from beats.domain.contracts import Running, owes, round_hours, running_balance, term_on
+from beats.domain.billing import utc_midnight, utc_range
+from beats.domain.contracts import CountedFrom, Running, owes, round_hours, running_balance, term_on
 from beats.domain.exceptions import (
     UnknownHolidayRegion,
 )
 from beats.domain.holidays import contract_holidays
 from beats.domain.models import (
     Beat,
+    CarriedBalance,
     MemberTotals,
     Organisation,
     OrgAssignment,
@@ -140,6 +141,7 @@ async def balance_withheld(
     records: OrganisationRecords,
     organisation_id: str,
     assignment: OrgAssignment,
+    tz: ZoneInfo,
     expired_before: date,
 ) -> bool:
     """Whether the organisation is not shown this member's balance.
@@ -150,7 +152,18 @@ async def balance_withheld(
     only when every entry and absence on the project is the organisation's,
     where it equals the member's own figure. Rows the retention purge
     unstamped are not withheld: they were shared once and have only expired
-    (#409)."""
+    (#409), through the day the purge ran with, which a longer period set
+    since does not bring back. Where the purge found no balance to carry, a
+    contract that begins before its day has none the organisation can know.
+    Where it found one, that figure stands: a row dated before it, kept back or
+    entered late, is not in it and withholds nothing (decision 38)."""
+    carried = carried_into(assignment)
+    if carried is not None and carried.balance is None:
+        return True
+    expired_at = utc_midnight(expired_before, tz)
+    if assignment.carried is not None:
+        expired_before = max(expired_before, assignment.carried.before)
+        expired_at = max(expired_at, normalize_tz(assignment.carried.at))
     return assignment.balance_withheld or await records.has_unshared(
         organisation_id,
         assignment.project_id,
@@ -158,7 +171,100 @@ async def balance_withheld(
         private_before=assignment.private_before,
         private_before_day=assignment.private_before_day,
         expired_before=expired_before,
+        expired_at=expired_at,
+        settled=carried,
     )
+
+
+def carried_into(assignment: OrgAssignment) -> CarriedBalance | None:
+    """What the purge left, where the contract reaches back before it. One that
+    begins later counts from its own opening."""
+    contract, carried = assignment.contract, assignment.carried
+    if contract is None or carried is None or contract.starts_on >= carried.before:
+        return None
+    return carried
+
+
+def counted_from(assignment: OrgAssignment) -> CountedFrom | None:
+    """Where a pass over the member's contract begins, when not on its first day."""
+    carried = carried_into(assignment)
+    if carried is None or carried.balance is None:
+        return None
+    return CountedFrom(carried.before, carried.balance)
+
+
+def hours_by_counted_day(
+    assignment: OrgAssignment, beats: list[Beat], tz: ZoneInfo
+) -> dict[date, float]:
+    """The member's hours per local day. An entry the purge left, which a later
+    change of the organisation's timezone puts on the day before the first
+    kept, is counted on that first day, since no figure holds it yet."""
+    carried = carried_into(assignment)
+    if carried is None:
+        return worked_by_local_day(beats, tz)
+    since, first = normalize_tz(carried.at), carried.before
+    moved = [b for b in beats if normalize_tz(b.start) >= since and local_date(b.start, tz) < first]
+    worked = worked_by_local_day([b for b in beats if b not in moved], tz)
+    if moved:
+        worked[first] = worked.get(first, 0.0) + sum(worked_by_local_day(moved, tz).values())
+    return worked
+
+
+def counted_hours(assignment: OrgAssignment, beats: list[Beat], tz: ZoneInfo) -> dict[date, float]:
+    """The hours a pass over the member's contract takes: after a purge, those
+    of the entries it left."""
+    carried = carried_into(assignment)
+    if carried is not None:
+        since = normalize_tz(carried.at)
+        beats = [b for b in beats if normalize_tz(b.start) >= since]
+    return hours_by_counted_day(assignment, beats, tz)
+
+
+async def carry_over(
+    records: OrganisationRecords,
+    organisation_id: str,
+    assignment: OrgAssignment,
+    before: date,
+    tz: ZoneInfo,
+) -> CarriedBalance:
+    """What to leave on an assignment as its rows dated before `before` expire,
+    asked while they are still there. The balance is kept under a term that
+    owes no hours too, where it is shown to nobody: a later term counts on
+    from it."""
+    contract, at = assignment.contract, utc_midnight(before, tz)
+    if contract is None or contract.starts_on >= before:
+        return CarriedBalance(before=before, at=at)
+    last = before - timedelta(days=1)
+    running = await _member_running(records, organisation_id, assignment, last, tz, before)
+    return CarriedBalance(before=before, at=at, balance=running.closes[last] if running else None)
+
+
+async def merged_carry(
+    records: OrganisationRecords,
+    organisation: Organisation,
+    kept: OrgAssignment,
+    other: OrgAssignment,
+    today: date,
+) -> CarriedBalance | None:
+    """The carry of two assignments folded into one (decision 28), asked before
+    their rows are one: that of `kept`, whose contract survives. The balance is
+    not known where rows of the other expired later than it reaches, since
+    their hours are in no figure; nor where the member kept some of the other
+    back, whose adjustments would tell of them."""
+    mine, theirs = kept.carried, other.carried
+    if theirs is not None and (mine is None or mine.before < theirs.before):
+        return theirs.model_copy(update={"balance": None})
+    if mine is None or mine.balance is None:
+        return mine
+    years = effective_retention_years(organisation.retention_years, organisation.holiday_country)
+    withheld = await balance_withheld(
+        records,
+        organisation.id or "",
+        other,
+        organisation_zone(organisation),
+        retention_cutoff(today, years),
+    )
+    return mine.model_copy(update={"balance": None}) if withheld else mine
 
 
 async def _member_running(
@@ -171,15 +277,17 @@ async def _member_running(
 ) -> Running | None:
     """The pass over the member's contract through a day, off the
     organisation's own reads, with that day's close: what the balance as of
-    a day and the balance at its close are both read from. None where there
-    is no balance to show: also on a day whose term owes no hours, as on the
-    member's own pages (docs/work-contracts.md, *The null rule*)."""
+    a day and the balance at its close are both read from. None where the
+    organisation has none to read, or the day itself has expired."""
     contract = assignment.contract
-    if contract is None or not owes(term_on(contract, through)):
+    if contract is None:
         return None
-    if await balance_withheld(records, organisation_id, assignment, expired_before):
+    if await balance_withheld(records, organisation_id, assignment, tz, expired_before):
         return None
-    start = contract.starts_on
+    counted = counted_from(assignment)
+    if counted is not None and through < counted.day:
+        return None
+    start = counted.day if counted is not None else contract.starts_on
     beats = await records.beats_of_member(
         organisation_id, assignment.project_id, assignment.user_id
     )
@@ -200,11 +308,19 @@ async def _member_running(
         contract,
         absences,
         holidays,
-        worked_by_local_day(beats, tz),
+        counted_hours(assignment, beats, tz),
         adjustments,
         through,
         closes_on=[through],
+        start=counted,
     )
+
+
+def _measured(assignment: OrgAssignment, day: date) -> bool:
+    """Whether a balance is shown on `day` at all: not on one whose term owes
+    no hours, as on the member's own pages (docs/work-contracts.md, *The null
+    rule*)."""
+    return assignment.contract is not None and owes(term_on(assignment.contract, day))
 
 
 async def member_balance(
@@ -217,6 +333,8 @@ async def member_balance(
 ) -> MemberBalance | None:
     """The balance as of today, a day that is not over: its hours count and
     what it owes does not yet. For a day that is over, `member_close`."""
+    if not _measured(assignment, today):
+        return None
     running = await _member_running(records, organisation_id, assignment, today, tz, expired_before)
     if running is None:
         return None
@@ -241,6 +359,8 @@ async def member_close(
 ) -> float | None:
     """The balance at the end of `day`, what the day owes included. Approving
     a month stores its last day's."""
+    if not _measured(assignment, day):
+        return None
     running = await _member_running(records, organisation_id, assignment, day, tz, expired_before)
     return round_hours(running.closes[day]) if running is not None else None
 
@@ -301,7 +421,6 @@ async def assemble_record(
             own = entries.get(key, [])
             membership = members.get(a.user_id)
             balance = await member_balance(records, organisation_id, a, today, tz, expired_before)
-            measured = a.contract is not None and owes(term_on(a.contract, today))
             member_records.append(
                 MemberRecord(
                     user_id=a.user_id,
@@ -313,7 +432,7 @@ async def assemble_record(
                     absences=offs.get(key, []),
                     has_contract=a.contract is not None,
                     balance=balance,
-                    balance_withheld=measured and balance is None,
+                    balance_withheld=balance is None and _measured(a, today),
                     totals=totals.get(key, MemberTotals()),
                 )
             )

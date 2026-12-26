@@ -71,7 +71,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.domain.models import ActorKind, MembershipEnd
 from beats.domain.models_organisations import Organisation, OrgAssignment
-from beats.domain.organisation_record import organisation_zone
+from beats.domain.organisation_record import balance_withheld, organisation_zone
 from beats.domain.retention import effective_retention_years, retention_cutoff
 from beats.domain.utils import normalize_tz
 from beats.infrastructure.account_addresses import theirs_alone
@@ -111,22 +111,16 @@ async def _withheld_balances(
     if doc is None:
         return set()
     organisation = Organisation(**serialize_from_document(doc))
+    tz = organisation_zone(organisation)
     expired_before = retention_cutoff(
-        datetime.now(organisation_zone(organisation)).date(),
+        datetime.now(tz).date(),
         effective_retention_years(organisation.retention_years, organisation.holiday_country),
     )
     records = MongoOrganisationRecords(db)
     withheld: set[str] = set()
     for doc in assignments:
         assignment = OrgAssignment(**serialize_from_document(doc))
-        if await records.has_unshared(
-            org_id,
-            assignment.project_id,
-            user_id,
-            private_before=assignment.private_before,
-            private_before_day=assignment.private_before_day,
-            expired_before=expired_before,
-        ):
+        if await balance_withheld(records, org_id, assignment, tz, expired_before):
             withheld.add(assignment.project_id)
     return withheld
 

@@ -36,6 +36,7 @@ from beats.domain.models import (
     BillableOverride,
     BillingBudget,
     BillingBudgetScope,
+    CarriedBalance,
     Client,
     Contract,
     ContractWeek,
@@ -835,6 +836,8 @@ class OrganisationRecords(Protocol):
         private_before: datetime | None,
         private_before_day: date | None,
         expired_before: date,
+        expired_at: datetime,
+        settled: CarriedBalance | None,
     ) -> bool: ...
     async def running_in(
         self, organisation_id: str, project_id: str, user_id: str, start: datetime, end: datetime
@@ -867,11 +870,17 @@ class PeriodLocks(Protocol):
 
 
 class ApprovalMarks(Protocol):
-    """The one write a member's contract write makes against the approvals
-    it moves (docs/organisations.md, decision 23): mark the caller's approved
-    months on a project from a day on. Its own port so that `ProjectService`
-    — which writes projects and holds no organisation store — gains exactly
-    this and cannot read another member."""
+    """What a member's contract write needs of the approvals it moves
+    (docs/organisations.md, decision 23): one write, which marks the caller's
+    approved months on a project from a day on, and the day before which none
+    moves. Its own port so that `ProjectService` — which writes projects and
+    holds no organisation store — gains exactly this and cannot read another
+    member."""
+
+    async def settled_before(self, project_id: str) -> date | None:
+        """The day a retention purge left the caller's balance as of, before
+        which a contract moves no approval (decision 38)."""
+        ...
 
     async def mark_terms_changed(self, project_id: str, from_day: date, at: datetime) -> int: ...
 

@@ -461,6 +461,7 @@ class MongoOrganisationStore:
         else:
             for field in PERSONAL_FIELDS:
                 data.setdefault(field, None)
+            data.setdefault("carried", None)
         unset = {k: "" for k, v in list(data.items()) if v is None}
         for k in unset:
             data.pop(k)

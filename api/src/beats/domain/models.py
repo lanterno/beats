@@ -114,6 +114,7 @@ from beats.domain.models_contracts import (
 )
 from beats.domain.models_organisations import (
     ActorKind,
+    CarriedBalance,
     FrozenMonth,
     JoinDecision,
     MembershipEnd,
@@ -913,6 +914,7 @@ __all__ = [
     "BillingTerm",
     "BiometricDay",
     "CalendarIntegration",
+    "CarriedBalance",
     "CarryOver",
     "ChangeAsked",
     "Client",

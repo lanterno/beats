@@ -73,6 +73,7 @@ from beats.domain.organisation_record import (
     Record,
     assemble_archive,
     assemble_record,
+    merged_carry,
     organisation_zone,
 )
 from beats.domain.ports import (
@@ -1020,7 +1021,7 @@ class OrganisationService:
         source alone is dropped — its month no longer stands apart — and
         is resubmitted over the merged project. The source document is
         then deleted, and the audit log holds the whole act."""
-        await self._member(organisation_id, actor, OrgRole.ADMIN)
+        organisation = (await self._member(organisation_id, actor, OrgRole.ADMIN)).organisation
         if source_id == target_id:
             raise MergeIntoItself()
         source = await self.store.get_project(organisation_id, source_id)
@@ -1059,6 +1060,9 @@ class OrganisationService:
                     "private_before_day": _latest(
                         existing.private_before_day, a.private_before_day
                     ),
+                    # What an erasure found kept back it deleted, so nothing
+                    # but this mark withholds the balance any more.
+                    "balance_withheld": existing.balance_withheld or a.balance_withheld,
                     # Active on either side is active: the member is still on
                     # the surviving project. Ended on both ends at the later
                     # of the two, so the record still knows when they left.
@@ -1066,7 +1070,12 @@ class OrganisationService:
                         None if existing.active or a.active else max(existing.ended_at, a.ended_at)  # ty: ignore[invalid-argument-type]
                     ),
                 }
-                if existing.contract is None and a.contract is not None:
+                theirs = existing.contract is None and a.contract is not None
+                kept, other = (a, existing) if theirs else (existing, a)
+                update["carried"] = await merged_carry(
+                    self.records, organisation, kept, other, self._today(organisation)
+                )
+                if theirs:
                     # The contract travels whole, `contract_managed` with it:
                     # who holds the pen is a term of the contract, not of the
                     # assignment it is parked on.

@@ -167,15 +167,23 @@ def applied_hours(adjustment: BalanceAdjustment, before: float) -> float:
             return min(0.0, adjustment.hours - before)
 
 
+class CountedFrom(NamedTuple):
+    """Where a pass begins: a day, and the balance as it starts."""
+
+    day: date
+    balance: float
+
+
 def _daily(
     contract: Contract,
+    start: CountedFrom,
     by_day: Mapping[date, Absence],
     holidays: set[date],
     worked: Mapping[date, float],
     adjustments: Mapping[date, BalanceAdjustment],
     through: date,
 ) -> Iterator[tuple[date, float, float, float]]:
-    """Every day from the contract's first through `through`, with the hours
+    """Every day from `start` through `through`, with the hours
     worked on it that the balance counts (`counts_worked`: none after
     `ended_on`, none under a term that owes nothing), the hours it expected,
     and what the day's adjustment moved the balance by (0 without one). The
@@ -186,8 +194,8 @@ def _daily(
     the running total is kept here: a reset or a cap moves the balance by
     whatever it takes to reach its target that morning.
     """
-    running = contract.opening_balance_hours
-    for day in _days(contract.starts_on, through):
+    running = start.balance
+    for day in _days(start.day, through):
         adjustment = adjustments.get(day)
         moved = applied_hours(adjustment, running) if adjustment is not None else 0.0
         counted = worked.get(day, 0.0) if counts_worked(contract, day) else 0.0
@@ -204,6 +212,7 @@ def running_balance(
     adjustments: Iterable[BalanceAdjustment],
     today: date,
     closes_on: Iterable[date] = (),
+    start: CountedFrom | None = None,
 ) -> Running:
     """The balance as of `today`, the close of each of `closes_on`, and the
     hours each adjustment moved it by — in one pass, so the three cannot
@@ -229,21 +238,28 @@ def running_balance(
     and the last adjustment, so every adjustment from the first day on gets
     its `applied`, one dated after today included. The terms count only the
     adjustments dated through today.
+
+    With `start`, the pass begins on a later day than the contract's first,
+    from the balance known there, which is then the opening. That is for an
+    organisation whose older rows have expired; what is dated before it moves
+    nothing, and a close before it is not known, so none may be asked for but
+    that of the day before.
     """
     wanted = set(closes_on)
-    starts_on = contract.starts_on
+    if start is None:
+        start = CountedFrom(contract.starts_on, contract.opening_balance_hours)
+    starts_on, opening = start
     by_adjustment = {
         day: adj for day, adj in adjustments_by_day(adjustments).items() if day >= starts_on
     }
     by_day = absences_by_day(absences)
-    opening = contract.opening_balance_hours
-    closes = {day: opening for day in wanted if day < contract.starts_on}
+    closes = {day: opening for day in wanted if day < starts_on}
     applied: dict[date, float] = {}
     terms = BalanceTerms(opening, 0.0, 0.0, 0.0, opening)
     worked_hours = expected = adjusted = 0.0
     through = max([today, *wanted, *by_adjustment])
     for day, counted, due, moved in _daily(
-        contract, by_day, holidays, worked, by_adjustment, through
+        contract, start, by_day, holidays, worked, by_adjustment, through
     ):
         if day in by_adjustment:
             applied[day] = moved
@@ -328,7 +344,27 @@ def _days(start: date, end: date) -> Iterator[date]:
         day += timedelta(days=1)
 
 
-def contract_diverges_from(previous: Contract | None, new: Contract | None) -> date | None:
+def _from_day(contract: Contract, day: date) -> Contract:
+    """A contract already running on `day`, as what it can still move from
+    then on: two that differ only in what is settled come out equal."""
+    in_force = term_on(contract, day)
+    assert in_force is not None  # it runs already
+    later = [t for t in contract.terms if t.effective_from > day]
+    ended_on = contract.ended_on
+    return contract.model_copy(
+        update={
+            "terms": [in_force.model_copy(update={"effective_from": day}), *later],
+            "opening_balance_hours": 0.0,
+            "ended_on": max(ended_on, day - timedelta(days=1)) if ended_on else None,
+            "company_holidays": [h for h in contract.company_holidays if h.date >= day],
+            "holidays_not_given": [d for d in contract.holidays_not_given if d >= day],
+        }
+    )
+
+
+def contract_diverges_from(
+    previous: Contract | None, new: Contract | None, settled_before: date | None = None
+) -> date | None:
     """The earliest day on which two contracts can produce a different
     figure — worked, expected or balance — or None when they cannot.
 
@@ -351,11 +387,20 @@ def contract_diverges_from(previous: Contract | None, new: Contract | None) -> d
     - the vacation entitlement: nothing. It is days of leave left, and no
       month's figures read it;
     - a contract arriving or going: its first day.
+
+    Where a retention purge left the balance as of `settled_before`, what the
+    two say of earlier days moves no figure any more (decision 38), unless one
+    of them begins only later and so counts from its own opening.
     """
     if previous is None:
         return None if new is None else new.starts_on
     if new is None:
         return previous.starts_on
+    if settled_before is not None and max(previous.starts_on, new.starts_on) < settled_before:
+        previous, new = _from_day(previous, settled_before), _from_day(new, settled_before)
+        over = all(c.ended_on is not None and c.ended_on < settled_before for c in (previous, new))
+        if over and owes(term_on(previous, settled_before)) == owes(term_on(new, settled_before)):
+            return None  # both ended by then: no day kept owes or counts anything
     candidates: list[date] = []
     first_day = min(previous.starts_on, new.starts_on)
     if previous.opening_balance_hours != new.opening_balance_hours:

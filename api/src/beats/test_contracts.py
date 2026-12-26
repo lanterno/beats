@@ -618,6 +618,25 @@ class TestContractDivergesFrom:
         assert contract_diverges_from(base, None) == date(2026, 1, 5)
         assert contract_diverges_from(None, None) is None
 
+    def test_what_a_purge_settled_moves_nothing(self):
+        """Decision 38: only what still counts from that day on."""
+        from beats.domain.contracts import contract_diverges_from
+
+        settled = date(2026, 6, 15)
+        old, now = _full_time(date(2026, 1, 5)), _full_time(date(2026, 6, 1), 32)
+        base = _contract(old, now)
+        over = _contract(_full_time(date(2026, 1, 5), 38), now, opening_balance_hours=9)
+        assert contract_diverges_from(base, over, settled) is None
+        in_force = _contract(old, _full_time(date(2026, 6, 1), 36))
+        assert contract_diverges_from(base, in_force, settled) == settled
+        begins_later = _contract(_full_time(date(2026, 7, 1), 32))
+        assert contract_diverges_from(base, begins_later, settled) == date(2026, 1, 5)
+
+        ended = in_force.model_copy(update={"ended_on": date(2026, 6, 10)})
+        assert contract_diverges_from(base, ended, settled) == date(2026, 6, 14)
+        ended_too = base.model_copy(update={"ended_on": date(2026, 6, 5)})
+        assert contract_diverges_from(ended_too, ended, settled) is None
+
     def test_the_earliest_of_several_changes_wins(self):
         from beats.domain.contracts import contract_diverges_from
 

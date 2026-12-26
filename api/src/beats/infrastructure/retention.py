@@ -8,7 +8,8 @@ country's floor, whichever keeps longer — is handled by whose it is:
 
 - a **living member's** entries and absences lose the stamp and stay
   theirs (rule 1: the data is the person's; what expires is the
-  organisation's right to read it);
+  organisation's right to read it). The balance those rows made stays on the
+  assignment (`CarriedBalance`), and the organisation counts on from it;
 - a **tombstoned ex-member's** rows (`erased:` user ids) are deleted —
   they existed only for the record;
 - the organisation's **timesheets** for months wholly before the cutoff
@@ -35,20 +36,26 @@ decision refused, which is why this module ships with the setting.
 
 from datetime import UTC, date, datetime
 from typing import Any, NamedTuple
+from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from beats.domain.models import ActorKind
+from beats.domain.billing import utc_midnight
+from beats.domain.models import ActorKind, Organisation
+from beats.domain.organisation_record import carry_over, organisation_zone
 from beats.domain.retention import (
     DEFAULT_RETENTION_YEARS,
     effective_retention_years,
     retention_cutoff,
     retention_floor_known,
 )
+from beats.domain.utils import local_date
 from beats.infrastructure.organisation_audit import record_org_audit
-from beats.infrastructure.organisations import member_row_collections
+from beats.infrastructure.organisation_records import MongoOrganisationRecords
+from beats.infrastructure.organisations import MongoOrganisationStore, member_row_collections
+from beats.infrastructure.repositories import serialize_from_document
 
 _TOMBSTONE = {"$regex": "^erased:"}
 
@@ -84,7 +91,7 @@ async def purge_expired_records(
     operator's own audit at the platform's default retention
     (docs/backoffice.md § Jobs): it is kept four years, like the record
     it narrates."""
-    today = today or datetime.now(UTC).date()
+    now = datetime.now(UTC)
     report: list[OrganisationPurge] = []
 
     query: dict = {}
@@ -92,16 +99,19 @@ async def purge_expired_records(
         try:
             query = {"_id": ObjectId(organisation_id)}
         except InvalidId:
-            return PurgeReport(today=today, applied=apply, organisations=[])
+            return PurgeReport(today=today or now.date(), applied=apply, organisations=[])
 
     if organisation_id is None and apply:
-        operator_cutoff = retention_cutoff(today, DEFAULT_RETENTION_YEARS)
+        operator_cutoff = retention_cutoff(today or now.date(), DEFAULT_RETENTION_YEARS)
         await db.operator_audit.delete_many({"at": {"$lt": operator_cutoff.isoformat()}})
 
     async for org in db.organisations.find(query):
         org_id = str(org["_id"])
         years = effective_retention_years(org.get("retention_years"), org.get("holiday_country"))
-        cutoff = retention_cutoff(today, years)
+        # The organisation's own today and midnight, as every read of the record
+        # has them: a day must not expire here and still be read there.
+        tz = organisation_zone(Organisation(**serialize_from_document(org)))
+        cutoff = retention_cutoff(today or local_date(now, tz), years)
         if not retention_floor_known(org.get("holiday_country")):
             report.append(
                 OrganisationPurge(org_id, org.get("name", "?"), years, cutoff, {}, left_alone=True)
@@ -111,7 +121,7 @@ async def purge_expired_records(
         # dump_mode is "python"); absences, adjustments, timesheet months
         # and audit instants are ISO strings. Each gets the type it compares.
         day = cutoff.isoformat()
-        instant = datetime(cutoff.year, cutoff.month, cutoff.day, tzinfo=UTC)
+        instant = await _entries_expire_at(db, org_id, cutoff, tz)
         counts: dict[str, int] = {}
         project_ids = [
             str(doc["_id"])
@@ -126,6 +136,11 @@ async def purge_expired_records(
             "absences": {"organisation_id": org_id, "date": {"$lt": day}},
             "adjustments": {"project_id": {"$in": project_ids}, "date": {"$lt": day}},
         }
+
+        # Before any row goes, while the balance they make can still be read.
+        counts["balances_carried"] = await _carry_balances(
+            db, org_id, expired, cutoff=cutoff, tz=tz, apply=apply
+        )
 
         # Tombstoned rows go first, living members' stamps after, so a crash
         # midway never leaves an ex-member's rows outliving a current
@@ -210,7 +225,67 @@ async def purge_expired_records(
             )
         report.append(OrganisationPurge(org_id, org.get("name", "?"), years, cutoff, counts))
 
-    return PurgeReport(today=today, applied=apply, organisations=report)
+    return PurgeReport(today=today or now.date(), applied=apply, organisations=report)
+
+
+async def _entries_expire_at(
+    db: AsyncDatabase, org_id: str, cutoff: date, tz: ZoneInfo
+) -> datetime:
+    """The instant entries expire before: the cutoff's midnight, or an earlier
+    one that a run for that day already cut at, before the organisation changed
+    its timezone. The few entries between are in no carried balance, and wait
+    for the next day's cutoff."""
+    instants = [utc_midnight(cutoff, tz)]
+    async for doc in db.org_assignments.find(
+        {"organisation_id": org_id, "carried.before": {"$gte": cutoff.isoformat()}}, {"carried": 1}
+    ):
+        instants.append(datetime.fromisoformat(doc["carried"]["at"]))
+    return min(instants)
+
+
+async def _carry_balances(
+    db: AsyncDatabase,
+    org_id: str,
+    expired: dict[str, dict[str, Any]],
+    *,
+    cutoff: date,
+    tz: ZoneInfo,
+    apply: bool,
+) -> int:
+    """Leave each assignment that is about to lose rows what the organisation
+    counts on from (`CarriedBalance`). How many keep a balance so, applied or
+    not. One that reaches the cutoff already was written by a run that a crash
+    stopped before the rows went, or covers rows entered since for days long
+    expired, and stands."""
+    losing: set[tuple[str, str]] = set()
+    for name, collection in member_row_collections(db):
+        query = expired[name]
+        if name == "adjustments":  # a living member's stay
+            query = {**query, "user_id": _TOMBSTONE}
+        groups = await collection.aggregate(
+            [
+                {"$match": query},
+                {"$group": {"_id": {"project": "$project_id", "user": "$user_id"}}},
+            ]
+        )
+        async for group in groups:
+            losing.add((group["_id"]["project"], group["_id"]["user"]))
+    store, records = MongoOrganisationStore(db), MongoOrganisationRecords(db)
+    kept = 0
+    for project_id, user_id in sorted(losing):
+        assignment = await store.assignment(org_id, project_id, user_id)
+        if assignment is None:
+            continue
+        if assignment.carried is not None and assignment.carried.before >= cutoff:
+            continue
+        carried = await carry_over(records, org_id, assignment, cutoff, tz)
+        kept += carried.balance is not None
+        if apply:
+            await db.org_assignments.update_one(
+                {"organisation_id": org_id, "project_id": project_id, "user_id": user_id},
+                {"$set": {"carried": carried.model_dump(mode="json")}},
+            )
+    return kept
 
 
 async def _purge_spent_tombstones(

@@ -7,7 +7,7 @@ touches no other collection (docs/organisations.md, rule 3).
 """
 
 from collections.abc import Iterable
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from beats.domain.models import (
     Absence,
     BalanceAdjustment,
     Beat,
+    CarriedBalance,
     MemberTotals,
 )
 from beats.domain.utils import normalize_tz
@@ -112,6 +113,8 @@ class MongoOrganisationRecords:
         private_before: datetime | None,
         private_before_day: date | None,
         expired_before: date,
+        expired_at: datetime,
+        settled: CarriedBalance | None,
     ) -> bool:
         """Whether the member has an entry or an absence on the project that
         is not this organisation's record — one dated before the day they
@@ -125,16 +128,14 @@ class MongoOrganisationRecords:
         member, and the organisation loses the balance on its own record
         for good (#409). So a row dated in the shared window and already
         past the cutoff is read as expired, not as withheld: it was shared
-        once. Every row a purge unstamped is older than the cutoff it ran
-        with, which is never later than today's.
+        once. `expired_at` is where `expired_before` begins, for entries, and
+        neither is earlier than what the last purge ran with. Nothing dated
+        before `settled`, the balance that purge left, is asked for at all.
 
         The window opens at `private_before` — what a connect kept back —
         and at the beginning of time where a connect kept back nothing.
         """
         unstamped: dict[str, Any] = {"organisation_id": {"$ne": organisation_id}}
-        expired_at = datetime(
-            expired_before.year, expired_before.month, expired_before.day, tzinfo=UTC
-        )
         kept_back_or_expired: list[dict[str, Any]] = [{"start": {"$gte": expired_at}}]
         if private_before is not None:
             kept_back_or_expired.append({"start": {"$lt": normalize_tz(private_before)}})
@@ -144,6 +145,7 @@ class MongoOrganisationRecords:
                 "user_id": user_id,
                 **unstamped,
                 "$or": kept_back_or_expired,
+                **({"start": {"$gte": normalize_tz(settled.at)}} if settled else {}),
             },
             {"_id": 1},
         )
@@ -153,7 +155,13 @@ class MongoOrganisationRecords:
         if private_before_day is not None:
             by_day.append({"date": {"$lt": private_before_day.isoformat()}})
         absence = await self.absences.find_one(
-            {"project_id": project_id, "user_id": user_id, **unstamped, "$or": by_day},
+            {
+                "project_id": project_id,
+                "user_id": user_id,
+                **unstamped,
+                "$or": by_day,
+                **({"date": {"$gte": settled.before.isoformat()}} if settled else {}),
+            },
             {"_id": 1},
         )
         return absence is not None

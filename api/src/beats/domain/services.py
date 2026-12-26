@@ -783,7 +783,9 @@ class ProjectService:
         term added for next year marks nothing already approved."""
         if self.marks is None or project.id is None or project.organisation is None:
             return
-        from_day = contract_diverges_from(previous, project.contract)
+        from_day = contract_diverges_from(
+            previous, project.contract, await self.marks.settled_before(project.id)
+        )
         if from_day is not None:
             await self.marks.mark_terms_changed(project.id, from_day, datetime.now(UTC))
 

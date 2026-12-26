@@ -23,9 +23,16 @@ from beats.domain.contracts import absences_by_day, round_hours
 from beats.domain.exceptions import UnknownHolidayRegion
 from beats.domain.holidays import contract_holidays
 from beats.domain.models import Absence, Beat, OrgAssignment
-from beats.domain.organisation_record import Record, balance_withheld, organisation_zone
+from beats.domain.organisation_record import (
+    Record,
+    balance_withheld,
+    carried_into,
+    counted_from,
+    counted_hours,
+    hours_by_counted_day,
+    organisation_zone,
+)
 from beats.domain.ports import OrganisationRecords, OrganisationStore
-from beats.domain.services import worked_by_local_day
 from beats.domain.timesheet import (
     COMPANY_HOLIDAY,
     Timesheet,
@@ -173,6 +180,12 @@ async def _contract_sheet(
         return None
     first, last = span
     start = contract.starts_on
+    if (carried := carried_into(assignment)) is not None:
+        # The days before it have expired: the month holds nothing of them.
+        start = carried.before
+        first = max(first, start)
+        if first > last:
+            return None
     project_id, user_id = assignment.project_id, assignment.user_id
     try:
         holidays = contract_holidays(contract, start, last, company_name=COMPANY_HOLIDAY)
@@ -185,12 +198,19 @@ async def _contract_sheet(
             organisation_id, [project_id], start, last, user_id=user_id
         )
     ]
-    withheld = await balance_withheld(records, organisation_id, assignment, expired_before)
+    withheld = await balance_withheld(records, organisation_id, assignment, tz, expired_before)
     adjustments = (
         [] if withheld else await records.adjustments_of_member(project_id, user_id, start, last)
     )
     sheet = assemble_timesheet(
-        contract, absences, holidays, worked_by_local_day(beats, tz), adjustments, first, last
+        contract,
+        absences,
+        holidays,
+        counted_hours(assignment, beats, tz),
+        adjustments,
+        first,
+        last,
+        counted_from(assignment),
     )
     return without_balance(sheet) if withheld else sheet
 
@@ -271,7 +291,11 @@ async def record_sheets(
                     person=member.name,
                     timezone=tz.key,
                     sheet=over_the_month(
-                        contract_sheet, first, last, worked_by_local_day(own, tz), absences
+                        contract_sheet,
+                        first,
+                        last,
+                        hours_by_counted_day(assignment, own, tz),
+                        absences,
                     ),
                     clocks=day_clocks(
                         own, tz, [b for b in beats[member.user_id] if b.project_id != project_id]

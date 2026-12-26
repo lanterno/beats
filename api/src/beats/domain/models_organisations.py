@@ -217,6 +217,22 @@ class OrgJoinRequest(TzNormalizedModel):
     decided_by: str | None = None
 
 
+class CarriedBalance(BaseModel):
+    """What the retention purge leaves of the rows it takes: the balance at the
+    close of the day before `before`, the first day still kept. The
+    organisation counts on from it, and nothing dated earlier moves it any
+    more (docs/organisations.md, decision 38). `balance` is None where the
+    organisation could read none then.
+
+    `at` is the instant that day began for the purge. Entries are told apart by
+    it, not by the day alone, since the organisation may change its timezone
+    afterwards."""
+
+    before: date_type
+    at: datetime
+    balance: float | None = None
+
+
 class OrgAssignment(TzNormalizedModel):
     """One member on one of the organisation's projects, and the personal
     half of that project for them (`PERSONAL_FIELDS`).
@@ -254,6 +270,8 @@ class OrgAssignment(TzNormalizedModel):
     # (rule 4): the rows that withheld it are deleted with the account, so
     # this is what keeps it withheld (infrastructure/erasure.py).
     balance_withheld: bool = False
+    # Written by the retention purge, and read in place of the rows it took.
+    carried: CarriedBalance | None = None
 
     @property
     def active(self) -> bool:

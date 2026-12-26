@@ -333,7 +333,11 @@ class EmploymentService(OrganisationService):
         if saved is None:
             return None
         superseded = 0
-        from_day = contract_diverges_from(assignment.contract, contract)
+        from_day = contract_diverges_from(
+            assignment.contract,
+            contract,
+            assignment.carried.before if assignment.carried is not None else None,
+        )
         if from_day is not None:
             superseded = await self.store.mark_timesheets_superseded(
                 assignment.organisation_id,

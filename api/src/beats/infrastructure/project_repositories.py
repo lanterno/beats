@@ -630,6 +630,13 @@ class MongoPeriodLocks:
         local = (instant if instant.tzinfo else instant.replace(tzinfo=UTC)).astimezone(zone)
         return await self.locked_day(project_id, local.date())
 
+    async def settled_before(self, project_id: str) -> date | None:
+        doc = await self.db.org_assignments.find_one(
+            {"project_id": project_id, "user_id": self.user_id}, {"carried": 1}
+        )
+        carried = (doc or {}).get("carried")
+        return date.fromisoformat(carried["before"]) if carried else None
+
     async def mark_terms_changed(self, project_id: str, from_day: date, at: datetime) -> int:
         """The member's own contract write marking the approved months it
         moves (docs/organisations.md, decision 23). Scoped to the caller, as
