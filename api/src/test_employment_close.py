@@ -14,8 +14,10 @@ from organisation_helpers import (
     _create_org,
     _decide_sheet,
     _member_of,
+    _members_of_record,
     _new_user,
     _org_project,
+    _record,
     _submit,
 )
 
@@ -88,3 +90,48 @@ class TestApprovedClose:
             stored[month] = approved.json()["frozen"]["balance_end"]
             own[month] = float(_closing_row(client, member, project["id"], month)["balance"])
         assert stored == own
+
+    def test_under_a_term_that_owes_nothing_there_is_no_balance_anywhere(
+        self, client, auth_headers
+    ):
+        """The member's own pages have none there, so neither the approved month
+        nor the record may show the one the last term left."""
+        member = _new_user()
+        org = _create_org(client, auth_headers)
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        project = _org_project(client, auth_headers, org["id"], kind="day_job")
+        _assign(client, auth_headers, org["id"], project["id"], member_id)
+        contract = client.put(
+            f"/api/projects/{project['id']}/contract",
+            json={
+                "terms": [
+                    {
+                        "effective_from": "2025-01-01",
+                        "schedule_type": "full_time",
+                        "full_time_hours": 40,
+                    },
+                    {"effective_from": "2025-02-10", "schedule_type": "objective"},
+                ]
+            },
+            headers=member,
+        )
+        assert contract.status_code == 200, contract.text
+        _beat(client, member, project["id"], "2025-03-03T09:00:00", 60)
+
+        frozen = {}
+        for month in ("2025-01", "2025-02", "2025-03"):
+            sheet = _submit(client, member, org["id"], project["id"], month).json()
+            approved = _decide_sheet(client, auth_headers, org["id"], sheet["id"], approve=True)
+            assert approved.status_code == 200, approved.text
+            frozen[month] = approved.json()["frozen"]
+        assert (frozen["2025-01"]["expected"], frozen["2025-01"]["balance_end"]) == (184, -184)
+        # Five weekdays of February owed hours, and its last day none.
+        assert (frozen["2025-02"]["expected"], frozen["2025-02"]["balance_end"]) == (40, None)
+        assert (frozen["2025-03"]["expected"], frozen["2025-03"]["balance_end"]) == (None, None)
+        assert frozen["2025-03"]["worked"] == 1.0
+        assert _closing_row(client, member, project["id"], "2025-03")["balance"] == ""
+
+        [row] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])
+        assert row["has_contract"] is True
+        assert row["balance"] is None
+        assert row["balance_withheld"] is False
