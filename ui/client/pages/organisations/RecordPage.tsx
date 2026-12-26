@@ -104,8 +104,9 @@ function MemberBlock({ member, project }: { member: MemberRecord; project: strin
 					// connected project with hours before the shared-from day,
 					// the API withholds it rather than carry what was kept back.
 					<p className={LEAD}>
-						Balance not shared: the contract reaches back before the hours shared with the
-						organisation.
+						{member.balanceWithheld
+							? "Balance not shared: the contract reaches back before the hours shared with the organisation."
+							: "No balance: the contract owes no hours today."}
 					</p>
 				)
 			)}

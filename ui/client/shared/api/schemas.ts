@@ -998,6 +998,8 @@ const MemberRecordSchema = z.object({
 	absences: z.array(RecordAbsenceSchema),
 	has_contract: z.boolean(),
 	balance: MemberBalanceSchema.nullable().optional(),
+	// An API from before 2026-12-26 doesn't say, and had no other reason for none.
+	balance_withheld: z.boolean().optional().default(true),
 	totals: MemberTotalsSchema,
 });
 export type ApiMemberRecord = z.infer<typeof MemberRecordSchema>;

@@ -50,6 +50,7 @@ const RECORD: OrgRecord = {
 						expectedThrough: 95.5,
 						adjusted: 0,
 					},
+					balanceWithheld: false,
 					totals: { entries: 40, hours: 300, first: "2026-03-04", last: "2026-10-03" },
 				},
 			],
@@ -93,6 +94,24 @@ describe("RecordPage", () => {
 		expect(ada).toHaveTextContent("Balance today: +4.5 h ahead");
 		expect(ada).toHaveTextContent("worked 100 h");
 		expect(ada).toHaveTextContent("half day");
+	});
+
+	it("says why there is no balance: kept back, or none under a contract that owes no hours", () => {
+		const [payroll] = RECORD.projects;
+		const without = (balanceWithheld: boolean): OrgRecord => ({
+			...RECORD,
+			projects: [
+				{
+					project: payroll!.project,
+					members: [{ ...payroll!.members[0]!, balance: undefined, balanceWithheld }],
+				},
+			],
+		});
+		renderPage("record", { data: without(true) });
+		expect(screen.getByText(/^Balance not shared:/)).toBeInTheDocument();
+		cleanup();
+		renderPage("record", { data: without(false) });
+		expect(screen.getByText("No balance: the contract owes no hours today.")).toBeInTheDocument();
 	});
 
 	it("on /visible, says whose data this is", () => {

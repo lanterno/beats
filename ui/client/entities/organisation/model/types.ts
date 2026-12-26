@@ -204,6 +204,8 @@ export interface MemberRecord {
 	absences: RecordAbsence[];
 	hasContract: boolean;
 	balance?: MemberBalance;
+	/** There is a balance, and the organisation may not read it. */
+	balanceWithheld: boolean;
 	totals: MemberTotals;
 }
 

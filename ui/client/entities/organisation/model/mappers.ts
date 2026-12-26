@@ -236,6 +236,7 @@ function toMemberRecord(api: ApiMemberRecord): MemberRecord {
 					adjusted: api.balance.adjusted,
 				}
 			: undefined,
+		balanceWithheld: !api.balance && api.has_contract && api.balance_withheld,
 		totals: {
 			entries: api.totals.entries,
 			hours: api.totals.hours,
