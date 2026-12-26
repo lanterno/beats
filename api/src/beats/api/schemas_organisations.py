@@ -222,7 +222,10 @@ class MemberRecordResponse(BaseModel):
     entries: list[RecordEntryResponse]
     absences: list[RecordAbsenceResponse]
     has_contract: bool
+    # None without a contract, while its term owes no hours, and where it is
+    # withheld (decision 16), which `balance_withheld` tells apart.
     balance: MemberBalanceResponse | None
+    balance_withheld: bool
     totals: MemberTotals
 
 

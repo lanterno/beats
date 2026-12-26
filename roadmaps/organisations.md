@@ -4,8 +4,8 @@ The epic is GitHub issue #353. Four stages of it have shipped, and so have
 all sixteen bugs the 2026-10-31 audit found. What is left here is **five
 items that wait on something outside the code** — each written out in full
 below — and what was found since, which stands at the end (*Found since the
-last sync*). All but its last two entries can be built now, and the four
-before those two come before the first pilot team
+last sync*). The first of its entries can be built now, before the
+first pilot team; the other two say what they wait for
 ([marketing.md](marketing.md), *Selling to organisations*).
 
 | # | What | Blocked by | Start when |
@@ -315,13 +315,6 @@ Labels: <surface: api, ui, companion, daemon, docs, …>, <bug | enhancement | d
 Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
-
-### Whether a month that owes no hours stores a balance
-Labels: api, decision
-Where: api/src/beats/domain/employment.py:670 (`_freeze`), api/src/beats/domain/models_organisations.py:367 (`FrozenMonth`)
-Decide whether a month approved under an objective or a 0-hour term stores a balance or none, hold
-the record and the member's own pages to the same answer, and make `FrozenMonth`'s docstring say it.
-Found 2026-12-22.
 
 ### The retention purge carries each balance over the cutoff
 Labels: api, decision

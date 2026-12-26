@@ -171,6 +171,7 @@ def _record(record: Record) -> RecordResponse:
                         absences=[RecordAbsenceResponse(**a._asdict()) for a in m.absences],
                         has_contract=m.has_contract,
                         balance=MemberBalanceResponse(**m.balance._asdict()) if m.balance else None,
+                        balance_withheld=m.balance_withheld,
                         totals=m.totals,
                     )
                     for m in p.members

@@ -263,7 +263,11 @@ Then the model's own:
     would carry what rule 4 keeps back. The record withholds it
     (`has_unshared`, a yes-or-no read that shows nothing) and shows it only
     when every entry and absence on the project is the organisation's —
-    where it equals the member's own figure to the hundredth.
+    where it equals the member's own figure to the hundredth. Where theirs is
+    none, since the term in force owes no hours
+    ([work-contracts.md](work-contracts.md), *The null rule*), so is the
+    organisation's, in the record and in an approved month (decided
+    2026-12-26); `balance_withheld` says which of the two it is.
 17. **Reassigning keeps the member's half; only a connect replaces it.** An
     ended assignment reopened by an admin keeps the goal, repo paths and
     contract it had, since the contract is behind a balance the

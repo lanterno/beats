@@ -16,7 +16,7 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from beats.domain.billing import utc_range
-from beats.domain.contracts import Running, round_hours, running_balance
+from beats.domain.contracts import Running, owes, round_hours, running_balance, term_on
 from beats.domain.exceptions import (
     UnknownHolidayRegion,
 )
@@ -79,6 +79,7 @@ class MemberRecord(NamedTuple):
     absences: list[RecordAbsence]
     has_contract: bool
     balance: MemberBalance | None
+    balance_withheld: bool  # there is one, and it isn't the organisation's to read
     totals: MemberTotals
 
 
@@ -171,11 +172,12 @@ async def _member_running(
     """The pass over the member's contract through a day, off the
     organisation's own reads, with that day's close: what the balance as of
     a day and the balance at its close are both read from. None where there
-    is no balance to show."""
+    is no balance to show: also on a day whose term owes no hours, as on the
+    member's own pages (docs/work-contracts.md, *The null rule*)."""
     contract = assignment.contract
-    if contract is None or await balance_withheld(
-        records, organisation_id, assignment, expired_before
-    ):
+    if contract is None or not owes(term_on(contract, through)):
+        return None
+    if await balance_withheld(records, organisation_id, assignment, expired_before):
         return None
     start = contract.starts_on
     beats = await records.beats_of_member(
@@ -298,6 +300,8 @@ async def assemble_record(
             key = (project.id, a.user_id)
             own = entries.get(key, [])
             membership = members.get(a.user_id)
+            balance = await member_balance(records, organisation_id, a, today, tz, expired_before)
+            measured = a.contract is not None and owes(term_on(a.contract, today))
             member_records.append(
                 MemberRecord(
                     user_id=a.user_id,
@@ -308,9 +312,8 @@ async def assemble_record(
                     entries=own,
                     absences=offs.get(key, []),
                     has_contract=a.contract is not None,
-                    balance=await member_balance(
-                        records, organisation_id, a, today, tz, expired_before
-                    ),
+                    balance=balance,
+                    balance_withheld=measured and balance is None,
                     totals=totals.get(key, MemberTotals()),
                 )
             )

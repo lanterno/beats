@@ -46,7 +46,13 @@ from beats.domain.company_holidays import (
     company_holiday_scope,
 )
 from beats.domain.compliance import compliance_csv, read_span
-from beats.domain.contracts import absences_by_day, contract_diverges_from, expected_on
+from beats.domain.contracts import (
+    absences_by_day,
+    contract_diverges_from,
+    expected_on,
+    owes,
+    term_on,
+)
 from beats.domain.exceptions import (
     AbsenceRequestNotFound,
     MemberAdjustment,
@@ -801,7 +807,8 @@ class EmploymentService(OrganisationService):
         absences, and — when the assignment carries a contract — the
         expectation over the month and the balance at its close. The balance
         follows decision 16: withheld (None) while any entry or absence on
-        the project is not the organisation's."""
+        the project is not the organisation's. A month that ends under a term
+        that owes no hours has none either."""
         tz = self._zone(member.organisation)
         organisation_id = member.organisation.id or ""
         first, last = sheet.month, month_end(sheet.month)
@@ -836,7 +843,12 @@ class EmploymentService(OrganisationService):
             while day <= last:
                 total += expected_on(contract, day, set(holidays), by_day)
                 day += timedelta(days=1)
-            expected = round(total, 2)
+            # None, and not 0, for a month in which no term owes hours.
+            if any(
+                owes(term_on(contract, first + timedelta(days=n)))
+                for n in range((last - first).days + 1)
+            ):
+                expected = round(total, 2)
             if assignment is not None:
                 expired_before = retention_cutoff(
                     self._today(member.organisation),
