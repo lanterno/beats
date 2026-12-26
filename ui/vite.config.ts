@@ -120,14 +120,14 @@ export default defineConfig(() => ({
 				// The privacy policy is asked for each time: a copy kept on the device would
 				// be last release's. So is every page beside the app, which is an address that
 				// ends in .html or .xml (scripts/gen_pages.py writes the others after the
-				// build), and /docs, which leads to one: without the second line the app would open instead,
-				// also for a link that somebody put a `?utm_source=` on.
+				// build), and all under /docs, which leads to one and has a download: without the second
+				// pattern the app would open instead, also for a link with a `?utm_source=` on it.
 				// Nor the letters most people's pages never have.
 				globIgnores: [
 					"privacy.html",
 					"assets/*-{latin-ext,vietnamese,greek,cyrillic,94,107}-*.woff2",
 				],
-				navigateFallbackDenylist: [/^[^?]*\.(html|xml)(\?|$)/, /^\/docs\/?(\?|$)/],
+				navigateFallbackDenylist: [/^[^?]*\.(html|xml)(\?|$)/, /^\/docs(\/|\?|$)/],
 				// Deletes the `api-cache` an older worker left on the device (see below).
 				importScripts: ["sw-retired-caches.js"],
 				// No rule here matches the API, on purpose, so the worker never sees an
