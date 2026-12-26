@@ -211,6 +211,7 @@ const PLACES: Record<string, string> = {
 	forum: "a forum or social network",
 	article: "an article or video",
 	github: "GitHub",
+	obsidian: "Obsidian",
 	store: "an app store",
 	elsewhere: "somewhere else",
 };
