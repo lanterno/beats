@@ -8,13 +8,14 @@ from pydantic import BaseModel, Field
 
 from beats.api.dependencies import BiometricRepoDep, CurrentUserId
 from beats.domain.models import BiometricDay
+from beats.infrastructure.google_health import google_health_of
 
 router = APIRouter(prefix="/api/biometrics", tags=["biometrics"])
 
 
 class BiometricDayRequest(BaseModel):
     date: date_type
-    source: str  # healthkit, health_connect, fitbit, oura
+    source: str  # what the client calls itself
     sleep_minutes: int | None = None
     sleep_efficiency: float | None = None
     hrv_ms: float | None = None
@@ -35,6 +36,7 @@ class BiometricDayResponse(BaseModel):
     steps: int | None
     readiness_score: int | None
     workouts: list[dict]
+    created_at: datetime
 
 
 @router.post("/daily", status_code=status.HTTP_200_OK)
@@ -68,7 +70,9 @@ async def list_biometrics(
     ),
     end: date_type = Query(default_factory=lambda: datetime.now(UTC).date()),
 ) -> list[BiometricDayResponse]:
-    """List biometric data for a date range."""
+    """List biometric data for a date range, read from Google Health again first where
+    it is connected and wasn't in the last half hour."""
+    await google_health_of(user_id).refresh()
     days = await repo.list_by_range(start, end)
     return [
         BiometricDayResponse(
@@ -82,6 +86,7 @@ async def list_biometrics(
             steps=d.steps,
             readiness_score=d.readiness_score,
             workouts=d.workouts,
+            created_at=d.created_at,
         )
         for d in days
     ]

@@ -63,7 +63,7 @@ class TestBuildCoachMessages:
         async def fake_user_ctx(_user_id, _repos, _tz=None):
             return "USER_CTX_BLOCK"
 
-        async def fake_day_ctx(_user_id, _repos, _target_date, _tz=None):
+        async def fake_day_ctx(_user_id, _repos, _target_date, _tz=None, **_):
             return "DAY_CTX_BLOCK"
 
         monkeypatch.setattr(context_module, "build_repos", fake_build_repos)
@@ -150,7 +150,7 @@ class TestBuildCoachMessages:
         async def fake_user_ctx(_user_id, _repos, _tz=None):
             return "USER"
 
-        async def fake_day_ctx(_user_id, _repos, target_date, _tz=None):
+        async def fake_day_ctx(_user_id, _repos, target_date, _tz=None, **_):
             captured["target_date"] = target_date
             return "DAY"
 

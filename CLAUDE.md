@@ -115,7 +115,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 3073 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 0 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -159,7 +159,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (3073 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (0 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -182,7 +182,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1349 of them across 163 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1359 of them across 165 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 46 of them, run by
   `.github/workflows/e2e.yml` on a push that touches `ui/` or `api/`, outside the deploy,
   which does not wait for them. By hand they need the API on :7999 and a
@@ -625,7 +625,8 @@ changing anything both ends share.
 | `/api/plans` | Weekly plans (structured per-project hour targets) |
 | `/api/webhooks` | Webhook CRUD; a webhook is sent to the public internet alone, checked at registration (422 `WEBHOOK_ADDRESS_NOT_PUBLIC`, `WEBHOOK_HOST_UNKNOWN`, `WEBHOOK_URL_INVALID`) and at each delivery, unless `WEBHOOKS_TO_PRIVATE_ADDRESSES` (docs/webhooks.md) |
 | `/api/coach` | Brief generation and feedback (`PUT /brief/{date}/feedback`, which recent briefs' context reads), `/nudges` (what Pete would say now — a goal slipping or met, a day job's balance far over or owed by Sunday, a timer running late — by rules over the project page's figures, never a model; a paired device polls it), streaming chat, usage, memory |
-| `/api/biometrics` | Daily health data, where a client sends any; none does yet |
+| `/api/biometrics` | Daily health data: what Google Health gave, read again as the list is asked for (at most every half hour), and what a client sends; none does |
+| `/api/google-health` | Google Health (docs/body-data.md), on a server with a Google client for it: `/status`, `/auth-url` (`assistant_reads`, whether Pete may have the figures, travels in the signed state), `/connect` (409 `GOOGLE_HEALTH_NOTHING_GRANTED`, `GOOGLE_HEALTH_NOT_LINKED`, 502 `GOOGLE_HEALTH_UNREACHABLE`), `PUT /assistant`, `DELETE ?figures=keep\|delete`, which has no default. No device token and no MCP token |
 | `/api/calendar` | Google Calendar OAuth + events |
 | `/api/github` | GitHub OAuth + status |
 | `/api/fitbit`, `/api/oura` | `/status` and `/disconnect`, for whoever connected one before. Neither can be connected any more: `/connect`, and Fitbit's `/auth-url`, answer 410 `FITBIT_CLOSED`, `OURA_TOKENS_ENDED` (roadmaps/biometric-sync.md) |

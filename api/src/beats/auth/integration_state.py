@@ -20,7 +20,7 @@ from fastapi import HTTPException, status
 
 from beats.settings import settings
 
-Service = Literal["calendar", "github"]
+Service = Literal["calendar", "github", "google_health", "google_health_assistant"]
 
 STATE_TTL_SECONDS = 15 * 60
 """Long enough to sign in to the service and read what it asks."""
@@ -36,17 +36,22 @@ def new_state(service: Service, user_id: str) -> str:
     return f"{expires}.{_mac(service, user_id, expires)}"
 
 
-def require_state(state: str | None, service: Service, user_id: str) -> None:
-    """Refuse with 400 INTEGRATION_STATE_INVALID a connection this account
-    didn't start, or started too long ago."""
+def is_state(state: str | None, service: Service, user_id: str) -> bool:
+    """Whether this account started connecting this service, not too long ago."""
     expires, _, mac = (state or "").partition(".")
-    if (
+    return (
         expires.isascii()
         and expires.isdigit()
         and len(expires) <= 12
         and int(expires) >= time.time()
         and hmac.compare_digest(mac.encode(), _mac(service, user_id, int(expires)).encode())
-    ):
+    )
+
+
+def require_state(state: str | None, service: Service, user_id: str) -> None:
+    """Refuse with 400 INTEGRATION_STATE_INVALID a connection this account
+    didn't start, or started too long ago."""
+    if is_state(state, service, user_id):
         return
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,

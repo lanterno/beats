@@ -13,7 +13,7 @@ built, and why.
 | [subscriptions.md](subscriptions.md) | Collecting the per-seat price (#345). What to charge is decided in [docs/pricing.md](../docs/pricing.md); this is the machinery |
 | [bundled-daemon.md](bundled-daemon.md) | `beatsd` inside the desktop app on macOS, Windows and Linux: one install and one pairing, off until turned on, and then the only way to get the daemon. Waits on Developer ID signing (#300) on the Mac and on a first installer elsewhere |
 | [hourly-summaries.md](hourly-summaries.md) | The daemon's hourly summaries, which nothing sends and nothing here reads: their endpoints go once no companion in use asks for them |
-| [biometric-sync.md](biometric-sync.md) | Fitbit and Oura closed the way in LifePete used, so body data has no source: build it on their new ones, or give it up |
+| [biometric-sync.md](biometric-sync.md) | Body data from Google Health is built and off: turning it on for lifepete.com, and why Oura isn't built |
 | [backoffice.md](backoffice.md) | The back office, second version: *Today* for both halves, who stays, nine entries instead of fourteen, and the marketing and sales center in it, where Claude writes the plans and the owner answers with a press |
 | [shop-window.md](shop-window.md) | What a stranger meets on the way in, and what has to work before anybody is invited: the daemon, running your own, the first screen, the home page |
 | [marketing.md](marketing.md) | Marketing and selling LifePete (#280): whom it is for, what we say, how we go about it, where people can find it and how it is counted inside PRIVACY.md's promises. The days, targets and drafts are private |

@@ -158,9 +158,9 @@ class TestCsvAndJsonExport:
             "billable_overrides",
             "billing_budgets",
         }
-        # 1.4 is the format that carries assistants' notes, beside 1.3's billing
+        # 1.5 is the format with the health figures, 1.4 with notes, 1.3 with billing
         # budgets and 1.2's clients and their billing.
-        assert body["version"] == "1.4"
+        assert body["version"] == "1.5"
 
     def test_full_json_export_carries_absences_and_adjustments(self, client, auth_headers):
         """What a day job's balance is made of beyond its contract and its
@@ -348,6 +348,7 @@ class TestBackupImport:
 
         assert resp.status_code == 200, resp.text
         assert resp.json()["skipped"] == []
+        backup.pop("biometric_days")  # to take along, and never read back
         written = {name: len(rows) for name, rows in backup.items() if isinstance(rows, list)}
         assert resp.json()["imported"] == written
         after = self._standing(client, auth_headers, pid)
@@ -607,7 +608,7 @@ class TestBackupImport:
         assert (figures["archived"], figures["amount_minor"]) == (True, 17000)
 
         backup = self._export(client, auth_headers)
-        assert backup["version"] == "1.4"
+        assert backup["version"] == "1.5"
         for collection in (
             "projects",
             "timeLogs",
@@ -869,7 +870,7 @@ class TestBackupImport:
         ]
 
         backup = self._export(client, auth_headers)
-        assert backup["version"] == "1.4"
+        assert backup["version"] == "1.5"
         assert {b["scope_id"] for b in backup["billing_budgets"]} >= mine
         for collection in ("projects", "timeLogs", *BILLING_BACKUP_KEYS, "billing_budgets"):
             mongo[collection].delete_many({"user_id": auth_info["user_id"]})

@@ -28,9 +28,11 @@ from beats.coach.reads.base import (
 )
 from beats.coach.repos import CoachRepos, build_repos, fmt_contract_goal, fmt_hours, fmt_minutes
 from beats.domain.flow import FlowFigures, out_of_100, summarize_flow
+from beats.domain.google_health import SOURCE as GOOGLE_HEALTH
 from beats.domain.intelligence import IntelligenceService
 from beats.domain.utils import local_date, local_dt
 from beats.infrastructure.database import Database
+from beats.infrastructure.google_health import google_health_of
 
 if TYPE_CHECKING:
     from beats.coach.gateway import CacheSpec
@@ -183,10 +185,29 @@ async def build_user_context(user_id: str, repos: CoachRepos, tz: ZoneInfo = UTC
     return "\n".join(lines)
 
 
+async def _may_have_health(user_id: str) -> bool:
+    """Whether Pete may be given what Google Health gave, with last night read if so.
+    Asked again after the read, which takes seconds and may find the access ended."""
+    health = google_health_of(user_id)
+    for read in (True, False):
+        connection = await health.connection()
+        if connection is None or connection.ended_at or not connection.assistant_reads:
+            return False
+        if read:
+            await health.refresh()
+    return True
+
+
 async def build_day_context(
-    user_id: str, repos: CoachRepos, target_date: date | None = None, tz: ZoneInfo = UTC_TZ
+    user_id: str,
+    repos: CoachRepos,
+    target_date: date | None = None,
+    tz: ZoneInfo = UTC_TZ,
+    *,
+    body: bool = True,
 ) -> str:
-    """Today's raw signals. Small and NOT cached."""
+    """Today's raw signals. Small and NOT cached. Without ``body``, nothing of last
+    night: for what is kept longer than the day."""
     projects = [printable(p) for p in await repos.project.list()]
     project_map = {p.id: p.name for p in projects}
 
@@ -308,13 +329,17 @@ async def build_day_context(
     except Exception:
         logger.debug("Contract weeks unavailable for day context", exc_info=True)
 
-    # Biometric data (if available)
+    # Last night, which is dated the day it ended on. What Google Health gave is told
+    # only where the person said so by itself (docs/body-data.md).
     try:
         db = Database.get_db()
-        yesterday_str = yesterday.isoformat()
-        bio_doc = await db.biometric_days.find_one(
-            {"user_id": user_id, "date": yesterday_str},
-            sort=[("created_at", -1)],
+        last_night: dict[str, object] = {"user_id": user_id, "date": today.isoformat()}
+        if body and not await _may_have_health(user_id):
+            last_night["source"] = {"$ne": GOOGLE_HEALTH}
+        bio_doc = (
+            await db.biometric_days.find_one(last_night, sort=[("created_at", -1)])
+            if body
+            else None
         )
         if bio_doc:
             bio_lines = [""]
@@ -363,10 +388,12 @@ async def build_coach_messages(
     history: list[dict] | None = None,
     target_date: date | None = None,
     tz: ZoneInfo = UTC_TZ,
+    body: bool = True,
 ) -> tuple[str, list[dict], CacheSpec]:
     """Build the full (system, messages, cache_spec) tuple for a coach call.
 
-    Used by both brief.py and chat.py to avoid duplicating the context assembly.
+    Used by brief.py, chat.py and memory_rewrite.py, the last without ``body``: the
+    memory goes into every later prompt, whatever the person says about it since.
     Returns (system, messages, cache_spec). ``tz`` is the request's, and
     every day and week of the coach's is that timezone's: the (uncached) day
     context's, and in the cached user-context block the goal line's, the
@@ -379,7 +406,7 @@ async def build_coach_messages(
 
     system = build_system_block()
     user_ctx = await build_user_context(user_id, repos, tz)
-    day_ctx = await build_day_context(user_id, repos, target_date, tz)
+    day_ctx = await build_day_context(user_id, repos, target_date, tz, body=body)
 
     preamble = [
         {"role": "user", "content": user_ctx},

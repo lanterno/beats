@@ -70,9 +70,9 @@ it. [docs/self-hosting.md](docs/self-hosting.md) has the recipe, updates and bac
 - **Distraction shield.** The daemon gives you a nudge when a music, video, chat or
   social app stays in front while a timer runs.
 - **Pete, an AI coach.** A morning brief and a chat that know your week and your flow, from the assistant the product is named for.
-- **Body data, not yet.** Nothing sends sleep or heart rate yet: Fitbit and Oura
-  closed the way in LifePete used, and the apps do not read HealthKit or Health Connect
-  ([roadmaps/biometric-sync.md](roadmaps/biometric-sync.md)).
+- **Body data, on your own server.** Sleep, HRV and resting heart rate from Google Health
+  (a Fitbit, a Pixel Watch), with a Google client of your own
+  ([docs/body-data.md](docs/body-data.md)). lifepete.com does not offer it yet.
 - **Insights.** Contribution heatmap, daily rhythm, streaks, tags derived from flow
   signals, monthly retrospectives and a year in review.
 - **Painted, not plain.** Two hours, afternoon and dusk: a sky over green hills

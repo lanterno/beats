@@ -174,17 +174,16 @@ class TestBuildDayContext:
         assert "admin-7" not in out
 
     async def test_biometric_block_renders_when_doc_exists(self):
-        """A biometric_days doc for yesterday → renders the
+        """A night is dated the day it ended on: a biometric_days doc for today → renders the
         sleep/HRV/HR/readiness block. Pin all four field
         formatters so a regression doesn't drop one. The block
         is hidden entirely if no fields are populated."""
         target = datetime.now(UTC).date()
-        yesterday = target - timedelta(days=1)
         db = Database.get_db()
         await db.biometric_days.insert_one(
             {
                 "user_id": "user-1",
-                "date": yesterday.isoformat(),
+                "date": target.isoformat(),
                 "sleep_minutes": 480,
                 "sleep_efficiency": 0.92,
                 "hrv_ms": 45,
@@ -208,12 +207,11 @@ class TestBuildDayContext:
         with empty values. Pin so a coach turn doesn't include
         a half-empty biometric section."""
         target = datetime.now(UTC).date()
-        yesterday = target - timedelta(days=1)
         db = Database.get_db()
         await db.biometric_days.insert_one(
             {
                 "user_id": "user-1",
-                "date": yesterday.isoformat(),
+                "date": target.isoformat(),
                 "sleep_minutes": None,
                 "hrv_ms": None,
                 "resting_hr_bpm": None,
@@ -230,12 +228,11 @@ class TestBuildDayContext:
         the Sleep line. Pin so a partial day's data still surfaces
         what's available."""
         target = datetime.now(UTC).date()
-        yesterday = target - timedelta(days=1)
         db = Database.get_db()
         await db.biometric_days.insert_one(
             {
                 "user_id": "user-1",
-                "date": yesterday.isoformat(),
+                "date": target.isoformat(),
                 "sleep_minutes": 420,
                 "sleep_efficiency": None,  # no efficiency suffix
                 "created_at": datetime.now(UTC),
@@ -250,6 +247,46 @@ class TestBuildDayContext:
         assert "HRV:" not in out
         assert "Resting HR:" not in out
         assert "Readiness:" not in out
+
+    async def test_google_healths_figures_need_the_persons_say(self):
+        """Kept figures aren't told either: once disconnected, nobody has said yes."""
+        target = datetime.now(UTC).date()
+        db = Database.get_db()
+        await db.biometric_days.insert_one(
+            {
+                "user_id": "user-1",
+                "date": target.isoformat(),
+                "source": "google_health",
+                "sleep_minutes": 420,
+                "created_at": datetime.now(UTC),
+            }
+        )
+
+        async def told() -> bool:
+            out = await context_module.build_day_context(
+                "user-1", _fake_coach_repos(), target_date=target
+            )
+            return "Sleep: 7.0h" in out
+
+        assert not await told()
+        connection = {"user_id": "user-1", "assistant_reads": False, "scopes": []}
+        await db.google_health_connections.insert_one(connection)
+        try:
+            assert not await told()
+            await db.google_health_connections.update_one(
+                {"user_id": "user-1"}, {"$set": {"assistant_reads": True}}
+            )
+            assert await told()
+            kept_for_good = await context_module.build_day_context(
+                "user-1", _fake_coach_repos(), target_date=target, body=False
+            )
+            assert "Sleep" not in kept_for_good
+            await db.google_health_connections.update_one(
+                {"user_id": "user-1"}, {"$set": {"ended_at": datetime.now(UTC)}}
+            )
+            assert not await told()
+        finally:
+            await db.google_health_connections.delete_many({"user_id": "user-1"})
 
     async def test_unknown_project_resolves_to_question_mark(self):
         """Beat references a project_id not in the project list

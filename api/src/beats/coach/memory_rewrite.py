@@ -70,7 +70,7 @@ async def rewrite_coach_memory(user_id: str, tz: ZoneInfo = UTC_TZ) -> str:
     recent = await _recent_data_summary(user_id, tz)
     prompt = f"{recent}\n\n---\n\n{MEMORY_REWRITE_PROMPT}"
 
-    system, messages, spec = await build_coach_messages(user_id, prompt, tz=tz)
+    system, messages, spec = await build_coach_messages(user_id, prompt, tz=tz, body=False)
 
     result = await complete(
         user_id=user_id,

@@ -88,7 +88,8 @@ api/src/
 ```
 
 `calendar.py` and `github.py` each have a router of the same name, omitted above;
-they follow one shape — OAuth in, cached data out. The `fitbit.py` and `oura.py`
+they follow one shape — OAuth in, cached data out. `google_health.py` stores what it
+read ([docs/body-data.md](docs/body-data.md)). The `fitbit.py` and `oura.py`
 routers are only for removing a token kept from before.
 
 ### Domain Layer

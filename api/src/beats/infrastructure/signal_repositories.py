@@ -133,6 +133,11 @@ class MongoSignalSummaryRepository(MongoStore[SignalSummary], SignalSummaryRepos
 class BiometricDayRepository(Protocol):
     async def upsert(self, day: BiometricDay) -> BiometricDay: ...
     async def list_by_range(self, start: date, end: date) -> list[BiometricDay]: ...
+    async def replace(self, day: BiometricDay) -> None: ...
+    async def list_all(self) -> list[BiometricDay]: ...
+    async def delete_day(self, day: date, source: str) -> bool: ...
+    async def delete_source(self, source: str) -> int: ...
+    async def has_source(self, source: str) -> bool: ...
     async def delete_all(self) -> int: ...
 
 
@@ -148,6 +153,26 @@ class MongoBiometricDayRepository(MongoStore[BiometricDay], BiometricDayReposito
             {"date": {"$gte": start.isoformat(), "$lte": end.isoformat()}},
             sort=("date", 1),
         )
+
+    async def replace(self, day: BiometricDay) -> None:
+        """The whole day in place of what is stored: a figure it lacks goes, which
+        `upsert` would keep."""
+        data = self._dump(day)
+        data.pop("_id", None)
+        key = self._q({"date": data["date"], "source": data["source"]})
+        await self.collection.replace_one(key, data, upsert=True)
+
+    async def list_all(self) -> list[BiometricDay]:
+        return await self._find_many(sort=("date", 1))
+
+    async def delete_day(self, day: date, source: str) -> bool:
+        return await self._delete_one({"date": day.isoformat(), "source": source})
+
+    async def has_source(self, source: str) -> bool:
+        return await self._find_one({"source": source}) is not None
+
+    async def delete_source(self, source: str) -> int:
+        return (await self.collection.delete_many(self._q({"source": source}))).deleted_count
 
     async def delete_all(self) -> int:
         return await self._delete_all()

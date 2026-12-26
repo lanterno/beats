@@ -748,14 +748,14 @@ class BiometricDay(TzNormalizedModel):
     """A single day of biometric data from any source.
 
     Keyed by (user_id, date, source) for upsert. Multiple sources per day
-    are allowed (e.g. HealthKit + Oura). Priority: HealthKit > Oura > Fitbit.
+    are allowed: what Google Health gave, and what a client sent.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
     id: str | None = None
     date: date_type = Field(default_factory=lambda: datetime.now(UTC).date())
-    source: str = ""  # healthkit, health_connect, fitbit, oura
+    source: str = ""  # google_health, or what a client sent
     sleep_minutes: int | None = None
     sleep_efficiency: float | None = None  # 0.0–1.0
     hrv_ms: float | None = None

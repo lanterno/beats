@@ -51,6 +51,7 @@ from beats.api.routers.employment import router as employment_router
 from beats.api.routers.export import router as export_router
 from beats.api.routers.fitbit import router as fitbit_router
 from beats.api.routers.github import router as github_router
+from beats.api.routers.google_health import router as google_health_router
 from beats.api.routers.heard_of import router as heard_of_router
 from beats.api.routers.intelligence import router as intelligence_router
 from beats.api.routers.mcp_tokens import router as mcp_tokens_router
@@ -659,6 +660,7 @@ app.include_router(signals_router)
 app.include_router(biometrics_router)
 app.include_router(fitbit_router)
 app.include_router(oura_router)
+app.include_router(google_health_router)
 app.include_router(mcp_router)
 app.include_router(public_api_router)
 

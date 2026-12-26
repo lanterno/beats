@@ -127,6 +127,7 @@ INTEGRATION_COLLECTIONS = {
     "calendar": "calendar_integrations",
     "fitbit": "fitbit_integrations",
     "oura": "oura_integrations",
+    "google health": "google_health_connections",
 }
 
 _TOP = 20

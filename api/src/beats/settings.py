@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from beats.brand import APP_NAME
@@ -21,7 +21,7 @@ JWT_SECRET_MIN_BYTES = 32
 JWT_SECRET_OF_THE_EXAMPLE = "local-dev-secret-change-in-production"
 
 # AES-256.
-SECOND_FACTOR_KEY_BYTES = 32
+SEALING_KEY_BYTES = 32
 
 _api_dir = Path(__file__).resolve().parent.parent.parent
 
@@ -234,6 +234,21 @@ class Settings(BaseSettings):
         validation_alias="GOOGLE_REDIRECT_URI",
     )
 
+    # Google Health (optional, docs/body-data.md): off unless all but the address are set.
+    # A client of a Google Cloud project of its own, since taking one access away at
+    # Google takes every access that project was given. The key is what the tokens are
+    # encrypted under, made and replaced as SECOND_FACTOR_KEY is; without it, whoever
+    # had connected connects again.
+    google_health_client_id: str = Field(default="", validation_alias="GOOGLE_HEALTH_CLIENT_ID")
+    google_health_client_secret: str = Field(
+        default="", validation_alias="GOOGLE_HEALTH_CLIENT_SECRET"
+    )
+    google_health_redirect_uri: str = Field(
+        default="http://localhost:8080/settings?google-health=callback",
+        validation_alias="GOOGLE_HEALTH_REDIRECT_URI",
+    )
+    google_health_key: str = Field(default="", validation_alias="GOOGLE_HEALTH_KEY")
+
     # GitHub OAuth (optional)
     github_client_id: str = Field(default="", validation_alias="GITHUB_CLIENT_ID")
     github_client_secret: str = Field(default="", validation_alias="GITHUB_CLIENT_SECRET")
@@ -321,17 +336,17 @@ class Settings(BaseSettings):
     # it isn't made from JWT_SECRET, which may change.
     second_factor_key: str = Field(default="", validation_alias="SECOND_FACTOR_KEY")
 
-    @field_validator("second_factor_key")
+    @field_validator("second_factor_key", "google_health_key")
     @classmethod
-    def _validate_second_factor_key(cls, v: str) -> str:
+    def _validate_sealing_key(cls, v: str, info: ValidationInfo) -> str:
         for key in _keys(v):
             try:
-                right = len(base64.b64decode(key, validate=True)) == SECOND_FACTOR_KEY_BYTES
+                right = len(base64.b64decode(key, validate=True)) == SEALING_KEY_BYTES
             except ValueError:
                 right = False
             if not right:
                 raise ValueError(
-                    f"SECOND_FACTOR_KEY must be {SECOND_FACTOR_KEY_BYTES} bytes in base64. "
+                    f"{str(info.field_name).upper()} must be {SEALING_KEY_BYTES} bytes in base64. "
                     "Generate one with: openssl rand -base64 32"
                 )
         return v
@@ -339,6 +354,10 @@ class Settings(BaseSettings):
     @property
     def second_factor_keys(self) -> list[bytes]:
         return [base64.b64decode(key) for key in _keys(self.second_factor_key)]
+
+    @property
+    def google_health_keys(self) -> list[bytes]:
+        return [base64.b64decode(key) for key in _keys(self.google_health_key)]
 
     # Per-account write ceilings (docs/account-controls.md § Per-account limits): the first
     # rate limits on the routes a hostile or broken client can flood, keyed on

@@ -285,8 +285,12 @@ Coach prompts are sent to the [Anthropic Claude API](https://www.anthropic.com/)
   and not stored
 - **Fitbit**, **Oura**: neither can be connected any more. If you connected one before, its
   tokens and your id there, until you remove them in Settings. Nothing was ever fetched
-- **Biometrics** (`biometric_days`): a day's sleep, heart rate, steps and the like, where a
-  client sends one. No app of ours does yet
+- **Google Health** (`google_health_connections`): the OAuth tokens, encrypted; which figures you
+  allowed; whether Pete may have them; when you connected, when it was last asked and last read,
+  and when the access ended. No id or name of yours at Google
+- **Biometrics** (`biometric_days`): a row a day. From Google Health: minutes asleep, the share of
+  the time in bed, HRV, resting heart rate, and when they were read. A client may also send steps,
+  a readiness score and workouts; no app of ours does
 
 ### Devices
 
@@ -480,7 +484,8 @@ sheet for each member and project of its record (`GET /api/organisations/{id}/re
 and a member the ones about them (`/visible/sheets`). Nothing of it is stored: it is worked
 out from the sessions, absences, adjustments and contract each time.
 
-Plans, webhooks, signals, biometrics and coach history are in neither export; they stay in the
+The JSON backup also has the biometric days, which an import leaves out. Plans, webhooks,
+signals and coach history are in neither export; they stay in the
 database until deleted. Nor are an authenticator app and its recovery codes, which would be
 somebody's way past it in a file, connected assistants, API keys, what assistants asked you to approve and
 what they changed, which expire as above.

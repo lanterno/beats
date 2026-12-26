@@ -84,7 +84,8 @@ Recurring blockers, stalled projects, dips in activity.
 Patterns or risks to surface proactively in future briefs.
 
 Do not record a day job's contract balance or this week's contract figures: \
-they are supplied fresh every day.
+they are supplied fresh every day. Record nothing about sleep, HRV, heart rate or \
+readiness.
 
 Output only the Markdown content for the memory file. No preamble.
 """

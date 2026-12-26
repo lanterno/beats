@@ -22,6 +22,7 @@ from beats.api.dependencies import (
     BillableOverrideRepoDep,
     BillingBudgetRepoDep,
     BillingServiceDep,
+    BiometricRepoDep,
     ClientRepoDep,
     ContractServiceDep,
     ProjectBillingRepoDep,
@@ -121,9 +122,9 @@ async def export_sessions_csv(
 
 # The backup's format. 1.1 added `absences` and `balance_adjustments`, 1.2
 # `clients`, `project_billing` and `billable_overrides`, 1.3 `billing_budgets`,
-# 1.4 `assistant_notes`; an older file, which lacks them, still imports, as a
+# 1.4 `assistant_notes`, 1.5 `biometric_days`; an older file, which lacks them, still imports, as a
 # backup with none of them.
-_BACKUP_VERSION = "1.4"
+_BACKUP_VERSION = "1.5"
 
 
 @router.get("/full")
@@ -137,12 +138,15 @@ async def export_full_json(
     override_repo: BillableOverrideRepoDep,
     billing_budget_repo: BillingBudgetRepoDep,
     note_repo: AssistantNoteRepoDep,
+    biometric_repo: BiometricRepoDep,
 ):
     """Export everything a balance and a bill are made of, as JSON for
     backup: the projects (contract included), the sessions, the absences and
     the balance adjustments; the clients, each project's billing, the
     entries marked billable or not, and the billing budgets. With them the
-    notes assistants left on the projects and the sessions. Not what assistants
+    notes assistants left on the projects and the sessions, and the daily health
+    figures, which are the person's to take along and which an import leaves out:
+    they are read again from where they came. Not what assistants
     ask the person to approve, which waits a day: what was approved is in the
     rows above."""
     beats = await beat_repo.list()
@@ -179,6 +183,7 @@ async def export_full_json(
         "billable_overrides": [o.model_dump(mode="json") for o in overrides],
         "billing_budgets": [b.model_dump(mode="json") for b in billing_budgets],
         "assistant_notes": [n.model_dump(mode="json") for n in await note_repo.list_all()],
+        "biometric_days": [d.model_dump(mode="json") for d in await biometric_repo.list_all()],
     }
 
     output = json.dumps(data, indent=2, default=str)
@@ -423,7 +428,7 @@ async def import_full_json(
     note_repo: AssistantNoteRepoDep,
     tz: TimezoneDep,
 ):
-    """Import a full JSON backup, version 1.0 to 1.4, into the caller's
+    """Import a full JSON backup, version 1.0 to 1.5, into the caller's
     account. Safe to re-import: projects, beats, clients and assistants' notes
     are written by id, a project's billing replaces the one on its project, a billing
     budget the one on its scope and an override the one on its beat, and an

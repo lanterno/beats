@@ -68,6 +68,7 @@ src/beats/
 │   ├── assistant_changes.py Writes down what an assistant changed, for the tools and for an approval
 │   ├── project_places.py Pure: the projects a directory or a GitHub repository belongs to, for the daemon's suggestion and `resolve_project`
 │   ├── calendar.py      Google Calendar OAuth + event fetching
+│   ├── google_health.py Sleep, HRV and resting heart rate from Google Health: the connection, a read when somebody looks, what its answers say (docs/body-data.md)
 │   ├── github.py        GitHub OAuth + commit correlation; signing in with GitHub is `auth/github.py`
 │   └── utils.py         Date helpers (week-of, ISO conversion)
 ├── coach/        AI coach — streaming chat, brief generation, memory
