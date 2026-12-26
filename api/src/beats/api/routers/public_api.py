@@ -617,8 +617,9 @@ async def list_billed_sessions(
     cursor: Cursor = None,
 ) -> PublicBilledSessions:
     """The finished sessions on projects billed to a client, each with whether it is billable and
-    at what rate, 100 at a time. For an invoicing program that wants every session. An amount
-    worked out for each can miss the month's by a few cents, which is rounded once for a line."""
+    at what rate, 100 at a time. For an invoicing program that wants every session. The
+    month's hours are rounded to 0.01 for each line before they are priced, so amounts worked out
+    here can miss a line's by up to 0.005 hours at its rate."""
     ctx = await caller.context()
     start, end = _range(ctx, start_date, end_date)
     billing = await ctx.billing()

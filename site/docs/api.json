@@ -753,7 +753,7 @@
     "/api/v1/billing/sessions": {
       "get": {
         "summary": "List Billed Sessions",
-        "description": "The finished sessions on projects billed to a client, each with whether it is billable and at what rate, 100 at a time. For an invoicing program that wants every session. An amount worked out for each can miss the month's by a few cents, which is rounded once for a line.",
+        "description": "The finished sessions on projects billed to a client, each with whether it is billable and at what rate, 100 at a time. For an invoicing program that wants every session. The month's hours are rounded to 0.01 for each line before they are priced, so amounts worked out here can miss a line's by up to 0.005 hours at its rate.",
         "operationId": "list_billed_sessions",
         "parameters": [
           {

@@ -593,7 +593,7 @@ while True:
 </section>
 <section class="tool">
 <h3 id="list_billed_sessions"><code>GET /api/v1/billing/sessions</code></h3>
-<p>The finished sessions on projects billed to a client, each with whether it is billable and at what rate, 100 at a time. For an invoicing program that wants every session. An amount worked out for each can miss the month's by a few cents, which is rounded once for a line.</p>
+<p>The finished sessions on projects billed to a client, each with whether it is billable and at what rate, 100 at a time. For an invoicing program that wants every session. The month's hours are rounded to 0.01 for each line before they are priced, so amounts worked out here can miss a line's by up to 0.005 hours at its rate.</p>
 <h4>Parameters</h4>
 <dl class="listed">
 <div><dt><code>start_date</code> <span>date</span></dt><dd>The first day. Default seven days before <code>end_date</code>.</dd></div>

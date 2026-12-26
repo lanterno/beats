@@ -89,8 +89,8 @@ and `timesheet.csv`. Every answer but the CSV begins with `timezone`, `today` an
   plug-in): every session on a billed project, with whether it is billable and its rate.
   `sessions` says neither, and a program that went by it would put an hour somebody marked
   as not billable on an invoice. The rate is the entry's own from `billing.period`, over the
-  page's days. A month is rounded once for a line, so the sessions' own amounts can miss it
-  by a few cents.
+  page's days. A month's hours are rounded to 0.01 once for a line and then priced, so the
+  sessions' own amounts can miss it by up to 0.005 h at the rate for each line.
 - **Never cached**: `Cache-Control: private, no-store`.
 
 ## What is promised
