@@ -4651,7 +4651,7 @@
         "type": "object"
       },
       "FrozenMonth": {
-        "description": "What approval freezes (docs/organisations.md, stage 3): the figures\nas they stood, stored for the first time anywhere in the system. The\nlive arithmetic goes on; an approved month's edits are refused, so the\ntwo cannot drift silently, and a reopen is the recorded way to change\none. `balance_end` is None where the record withholds the balance\n(decision 16) or no term owes hours.",
+        "description": "What approval freezes (docs/organisations.md, stage 3): the figures\nas they stood, stored for the first time anywhere in the system. The\nlive arithmetic goes on; an approved month's edits are refused, so the\ntwo cannot drift silently, and a reopen is the recorded way to change\none. `expected` is None without a contract, or where no day of the month\nhas a term that owes hours; `balance_end` where its last day has none, or\nwhere the record withholds the balance (decision 16).",
         "properties": {
           "absence_days": {
             "title": "Absence Days",
@@ -6253,6 +6253,10 @@
               }
             ]
           },
+          "balance_withheld": {
+            "title": "Balance Withheld",
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/RecordEntryResponse"
@@ -6295,6 +6299,7 @@
           "absences",
           "has_contract",
           "balance",
+          "balance_withheld",
           "totals"
         ],
         "title": "MemberRecordResponse",

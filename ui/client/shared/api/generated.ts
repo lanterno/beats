@@ -7188,8 +7188,9 @@ export interface components {
          *     as they stood, stored for the first time anywhere in the system. The
          *     live arithmetic goes on; an approved month's edits are refused, so the
          *     two cannot drift silently, and a reopen is the recorded way to change
-         *     one. `balance_end` is None where the record withholds the balance
-         *     (decision 16) or no term owes hours.
+         *     one. `expected` is None without a contract, or where no day of the month
+         *     has a term that owes hours; `balance_end` where its last day has none, or
+         *     where the record withholds the balance (decision 16).
          */
         FrozenMonth: {
             /** Absence Days */
@@ -7852,6 +7853,8 @@ export interface components {
             /** Active */
             active: boolean;
             balance: components["schemas"]["MemberBalanceResponse"] | null;
+            /** Balance Withheld */
+            balance_withheld: boolean;
             /** Entries */
             entries: components["schemas"]["RecordEntryResponse"][];
             /** Has Contract */
