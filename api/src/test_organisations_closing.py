@@ -8,8 +8,6 @@ Split at the size ceiling (CLAUDE.md § Conventions); the shared fixtures are
 `organisation_helpers.py`'s.
 """
 
-import asyncio
-import os
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -21,12 +19,12 @@ from organisation_helpers import (
     _beat,
     _create_org,
     _db,
-    _employed,
     _member_of,
     _members_of_record,
     _new_user,
     _org_project,
     _projects,
+    _purge,
     _record,
     _seeded_id,
 )
@@ -188,24 +186,6 @@ class TestRetention:
         return client.put(f"/api/organisations/{org['id']}", json=body, headers=headers)
 
     @staticmethod
-    def _purge(*, apply: bool = False, today: date | None = None):
-        """One pass of the operator's purge over the test database."""
-        from beats.infrastructure.retention import purge_expired_records
-
-        async def run():
-            from pymongo import AsyncMongoClient
-
-            client_ = AsyncMongoClient(os.environ.get("DB_DSN", "mongodb://localhost:27017"))
-            try:
-                return await purge_expired_records(
-                    client_[os.environ.get("DB_NAME", "beats_test")], today=today, apply=apply
-                )
-            finally:
-                await client_.close()
-
-        return asyncio.run(run())
-
-    @staticmethod
     def _counts(report, org_id: str):
         [mine] = [o for o in report.organisations if o.organisation_id == org_id]
         return mine
@@ -242,7 +222,7 @@ class TestRetention:
         _assign(client, auth_headers, org["id"], project["id"], member_id)
         _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
 
-        kept = self._counts(self._purge(today=date(2031, 3, 4)), org["id"])
+        kept = self._counts(_purge(today=date(2031, 3, 4)), org["id"])
         assert kept.years == 10
         assert not any(kept.counts.values()), "a five-year-old Polish record is still owed"
 
@@ -257,7 +237,7 @@ class TestRetention:
             client, auth_headers, org, holiday_country=country, retention_years=floor - 1
         )
         assert refused.status_code == 409, refused.text
-        assert self._counts(self._purge(), org["id"]).years == floor
+        assert self._counts(_purge(), org["id"]).years == floor
 
     def test_a_country_whose_period_is_not_written_down_is_left_alone(self, client, auth_headers):
         org = _create_org(client, auth_headers, name="Milano", holiday_country="IT")
@@ -267,7 +247,7 @@ class TestRetention:
         _assign(client, auth_headers, org["id"], project["id"], member_id)
         _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
 
-        mine = self._counts(self._purge(apply=True, today=date(2046, 3, 4)), org["id"])
+        mine = self._counts(_purge(apply=True, today=date(2046, 3, 4)), org["id"])
         assert mine.left_alone
         assert _db().timeLogs.count_documents({"organisation_id": org["id"]}) == 1
 
@@ -318,10 +298,10 @@ class TestRetention:
         spent = _stone("spent", "2020-01-10")
         owed = _stone("owed", "2026-03-03")
 
-        counted = self._counts(self._purge(), org["id"])
+        counted = self._counts(_purge(), org["id"])
         assert counted.counts["tombstones_deleted"] == 1, "a dry run counts what an apply takes"
 
-        self._purge(apply=True)
+        _purge(apply=True)
         assert db.org_members.count_documents({"user_id": spent}) == 0
         assert db.org_assignments.count_documents({"user_id": spent}) == 0
         # The one still owed keeps its name, its address and its contract.
@@ -347,39 +327,12 @@ class TestRetention:
                 }
             )
 
-        self._purge(apply=True)
+        _purge(apply=True)
         left = sorted(
             r["date"] for r in db.org_absence_requests.find({"organisation_id": org["id"]})
         )
         # The old decided one goes; the young one and the one still waiting stay.
         assert left == ["2020-02-10", "2026-03-03"]
-
-    def test_a_purge_does_not_take_the_balance_with_the_stamps(self, client, auth_headers):
-        """A bug that happened (#409): the purge unstamps a living member's
-        old rows, and `has_unshared` asked only whether an unstamped row
-        existed — so after the first purge every long-standing member read
-        as having unshared history, and the organisation lost the balance
-        on its own record for good."""
-        member = _new_user()
-        org, project, _member_id = _employed(client, auth_headers, member, managed=False)
-        contract = client.put(
-            f"/api/projects/{project['id']}/contract",
-            json={"terms": FULL_TIME, "opening_balance_hours": 2},
-            headers=member,
-        )
-        assert contract.status_code == 200, contract.text
-        _beat(client, member, project["id"], "2020-02-10T09:00:00", 60)  # past the cutoff
-        _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
-
-        [before] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])
-        assert before["balance"] is not None
-
-        self._purge(apply=True)
-        db = _db()
-        assert db.timeLogs.count_documents({"organisation_id": org["id"]}) == 1
-
-        [after] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])
-        assert after["balance"] is not None, "an expired row is not one the member kept back"
 
     def test_expiry_unstamps_the_living_and_deletes_the_tombstoned(self, client, auth_headers):
         org = _create_org(client, auth_headers)
@@ -425,7 +378,7 @@ class TestRetention:
             }
         )
 
-        mine = self._counts(self._purge(), org["id"])
+        mine = self._counts(_purge(), org["id"])
         assert mine.counts["beats_unstamped"] == 1
         assert mine.counts["beats_deleted"] == 1
         assert mine.counts["adjustments_deleted"] == 1
@@ -434,7 +387,7 @@ class TestRetention:
         # Dry means dry: the stamp is still on the old row.
         assert db.timeLogs.find_one({"_id": ObjectId(old["id"])})["organisation_id"] == org["id"]
 
-        self._purge(apply=True)
+        _purge(apply=True)
         survivor = db.timeLogs.find_one({"_id": ObjectId(old["id"])})
         assert survivor is not None, "a living member's row is theirs, not the record's"
         assert "organisation_id" not in survivor

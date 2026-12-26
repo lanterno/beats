@@ -6,10 +6,11 @@ and assignments the same way. Not `test_`-prefixed, so pytest does not
 collect it.
 """
 
+import asyncio
 import atexit
 import functools
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from bson import ObjectId
 
@@ -193,3 +194,21 @@ def _decide_sheet(client, headers, org_id: str, sheet_id: str, *, approve: bool,
         json={"approve": approve, "comment": comment},
         headers=headers,
     )
+
+
+def _purge(*, apply: bool = False, today: date | None = None):
+    """One pass of the operator's retention purge over the test database."""
+    from beats.infrastructure.retention import purge_expired_records
+
+    async def run():
+        from pymongo import AsyncMongoClient
+
+        client = AsyncMongoClient(os.environ.get("DB_DSN", "mongodb://localhost:27017"))
+        try:
+            return await purge_expired_records(
+                client[os.environ.get("DB_NAME", "beats_test")], today=today, apply=apply
+            )
+        finally:
+            await client.close()
+
+    return asyncio.run(run())
