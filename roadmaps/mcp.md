@@ -129,10 +129,6 @@ frame.
 - *OAuth 2.1: built 2026-12-15 (docs/mcp.md, Signing in).*
 - **Listings**, in the MCP Registry and in Anthropic's directory. `server.json`
   is written; the rest is the owner's (*Listings*, below).
-- **A local server in the daemon.** `beatsd mcp` over stdio would serve the
-  flow score, `get_focus_now` and the current repository's project from the
-  person's own machine, for Claude Code on that machine, with nothing sent
-  anywhere. This fits the daemon's local-first design.
 
 ## Listings
 
@@ -327,4 +323,4 @@ from another service is accepted.
 8. *Billing reads, done 2026-12-15 (docs/mcp.md, What it reads).* What they
    leave is **invoices**, which do not exist yet and wait on
    [billing.md](billing.md).
-9. **Later**: inline views and `beatsd mcp`.
+9. **Later**: inline views.

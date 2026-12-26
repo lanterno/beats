@@ -55,6 +55,7 @@ brew services start beatsd
 | `beatsd start <name> [--json]` | Start a timer for the project matching `<name>`. Resolution tiers, looser by step: exact name (case-insensitive) → unique prefix → unique substring; archived projects are ignored, an ambiguous tier lists the candidates, and no match suggests the nearest by edit distance. Hits `POST /api/projects/{id}/start` with the device token (already authorized), so the start time is server-stamped. `--json` emits `{action, project_id, project_name}`. Designed as the single binary that Raycast / Alfred / Spotlight / Shortcuts shell out to. |
 | `beatsd stop [--json]` | Stop the running timer and print the logged duration (computed from the returned beat's span). `--json` emits `{action, duration_minutes}`. |
 | `beatsd note <text> [--json]` | Add a line to the running session's note, after what it already says: joined with "; ", or a space when the note ends in punctuation, kept on one line, within the API's 2,000 characters (the rule the Mac app's *Add to the note* shortcut uses, `appendToNote` in the companion, with the same test cases). The note is read and written whole, so the write names the session as it was read, and one another device changed meanwhile is refused (`BEAT_CHANGED`) rather than overwritten; nothing is queued. On an organisation's project the line says the organisation can read the note. Words are joined like `start`'s, so quoting is optional. `--json` emits `{action, project_id, project_name, note, organisation}`, `organisation` null on a personal project. |
+| `beatsd mcp` | Answer an AI assistant on this computer. The assistant starts it itself; see [An assistant on this computer](#an-assistant-on-this-computer). |
 | `beatsd version [--json]` | Print version, git SHA (with `-dirty` marker if built off uncommitted changes), build date, Go version, OS/arch, and cgo flag. With `--json` emits the same fields as a JSON object — `{version, git_sha, git_dirty, build_date, go_version, os_arch, cgo_build}` — designed for CI release pipelines (`beatsd version --json \| jq -r .git_sha`) and bug-report tooling that would otherwise have to regex-parse the human form. |
 | `beatsd config [--json]` | Print the loaded daemon configuration: API + UI URLs, collector intervals, and the path to `daemon.toml`. The device token is intentionally NOT printed — output is meant to be pasteable into bug reports without leaking credentials. With `--json` emits the same data as a JSON object: `beatsd config --json \| jq -r .ui.base_url`. |
 | `beatsd unpair` | Remove the device token from the keychain. |
@@ -110,7 +111,8 @@ Everything else is optional; these are the defaults:
 ```toml
 [collector]
 poll_interval_sec = 5     # how often to sample
-flush_interval_sec = 60   # how often to compute + send a flow window
+flush_interval_sec = 60   # how often to compute + send a flow window; from 120 up, whether you
+                          # are concentrating now is never known: it takes five in ten minutes
 
 [scoring]
 # Weights for the composite flow_score. Defaults sum to 1.0; the
@@ -179,9 +181,12 @@ daemon/
 │   ├── config/         TOML config loading.
 │   ├── editor/         Loopback HTTP listener (127.0.0.1:37499) for editor
 │   │                    heartbeats from the VS Code extension.
+│   ├── focus/          The last ten minutes' scores, in memory, and whether they
+│   │                    mean "in flow"; what `beatsd mcp` asks for.
 │   ├── notify/         Cross-platform native notifications (osascript /
 │   │                    notify-send / PowerShell toast).
 │   ├── pair/           Pairing-code exchange + keychain token storage.
+│   ├── places/         Which project a folder or a GitHub repository belongs to.
 │   └── shield/         Detects drift into known time-sink apps while a
 │                        timer is running, fires drift notifications.
 └── go.mod / go.sum
@@ -247,12 +252,36 @@ that app is for coding, design or writing, the project tracked last. The same ki
 offered once, and again only after a break long enough that fewer than five of ten windows
 are high. Minutes under a running timer never count towards an offer.
 
+## An assistant on this computer
+
+`beatsd mcp` is a small MCP server over stdio, for an assistant that runs on the same
+computer. It has two tools, and neither changes anything:
+
+- **`get_focus_now`**: whether you're concentrating, so that an assistant that works by itself
+  can keep a question that can wait. Yes, no or not known, from the last ten minutes, by the rule
+  the companion holds its notifications back with. The running daemon answers from its own memory
+  and asks no server, so it answers offline too, and for the first five minutes after it starts it
+  is *not known*.
+- **`get_project_here`**: which project the folder the assistant works in belongs to, by the
+  folders and the GitHub repository set on each project. The list of projects is read from your
+  server with the daemon's token; the folder is compared on this computer and not sent.
+
+In Claude Code, once for all your projects:
+
+```bash
+claude mcp add --scope user beatsd -- beatsd mcp
+```
+
+Any other assistant that starts local servers takes the command `beatsd` with the argument `mcp`.
+Hours, balances, the timer and notes are the API's own server's
+([Connect an assistant](https://lifepete.com/docs/connect-an-assistant.html)); the two go side by side.
+
 ## Editor heartbeats
 
 The daemon binds `127.0.0.1:37499` for editor heartbeats — see the
 [VS Code extension](../integrations/vscode-beats/). Heartbeats are
-loopback-only (the listener rejects non-127.0.0.1 peers) and carry only
-workspace path + branch + active language; never file content.
+loopback-only (the listener rejects non-127.0.0.1 peers, and whatever a web
+page in the browser sends) and carry only workspace path + branch + active language; never file content.
 
 The collector merges the most recent fresh heartbeat (≤ 90 s old) into
 each flow window's `editor_repo` / `editor_branch` / `editor_language`

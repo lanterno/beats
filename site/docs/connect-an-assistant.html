@@ -129,6 +129,10 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 </code></pre>
 <p>Then type <code>/mcp</code>, choose <code>lifepete</code> and sign in. Add <code>--scope user</code> to have it in all your projects and not only in this one.</p>
 <p>The ready-made questions are commands here: <code>/lifepete:weekly_review</code>, <code>/lifepete:stand_up</code>, <code>/lifepete:contract_check</code>, <code>/lifepete:month_end</code> and <code>/lifepete:start_work</code>.</p>
+<p>If you use <a href="https://github.com/lanterno/beats/blob/main/daemon/README.md">the desktop daemon</a>, you can also add it to Claude Code directly:</p>
+<pre tabindex="0"><code class="language-sh">claude mcp add --scope user beatsd -- beatsd mcp
+</code></pre>
+<p>It tells Claude whether you are concentrating right now, straight from your computer, and which project the folder you work in belongs to. It can read nothing else, and works beside the connection above or without it.</p>
 <h2 id="other-assistants-that-can-sign-in">Other assistants that can sign in</h2>
 <p>The address is the same everywhere: <code>https://api.lifepete.com/api/mcp</code>. Where you can pick how to sign in, pick OAuth with a client ID metadata document, also called CIMD.</p>
 <ul>

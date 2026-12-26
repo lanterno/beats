@@ -501,6 +501,19 @@ Decided while adding whether now is a bad moment, 2026-12-26:
      person is there. Pete does not have it: whoever talks with him has stopped
      to. Nor does a token limited to some projects, as with `get_focus`.
 
+Decided while building the daemon's own server, 2026-12-26:
+
+112. **`beatsd mcp` has what this computer alone knows, and nothing the API's
+     server answers better.** Those are whether the person is concentrating,
+     from the daemon's memory, and which project this folder is, without the
+     folder leaving the computer. Hours, the timer and notes stay with the
+     API's server, where the person chose what an assistant may do and can
+     revoke it; a local copy would go around that choice with the daemon's
+     token. The flow score is left out as in 111: `get_focus` has it by day and
+     by week. `get_focus_now` says the same words from both, and the rules it
+     and the folder go by are held to the API's cases
+     (`daemon/internal/focus`, `daemon/internal/places`).
+
 ## The token
 
 For a client that cannot sign in, and for anybody who prefers one. Made, listed
