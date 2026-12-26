@@ -490,6 +490,17 @@ Decided by the owner, 2026-12-25:
      every past day asked about. A calendar event's title can also be a
      stranger's words, from an invitation.
 
+Decided while adding whether now is a bad moment, 2026-12-26:
+
+111. **`get_focus_now` answers yes, no or not known, and no figure.** An
+     agent that works by itself needs only to know whether its question can
+     wait. The rule is the companion's for holding notifications back
+     (`in_flow` in `domain/flow.py`): the last ten minutes average 0.7 or more
+     over at least five readings. Fewer is *not known*, never *no* (24). A yes
+     never forbids a question that cannot wait, and a no does not say the
+     person is there. Pete does not have it: whoever talks with him has stopped
+     to. Nor does a token limited to some projects, as with `get_focus`.
+
 ## The token
 
 For a client that cannot sign in, and for anybody who prefers one. Made, listed
@@ -804,8 +815,8 @@ The limit is under the tools, in the repositories they read through
   works, instead of one reading too much.
 - **A tool says whether its figures are a project's own** (`Tool.by_project`,
   which has no default). `get_productivity_score`, `get_patterns`,
-  `get_nudges` and `get_focus` are not, and to a limited token they are
-  neither listed nor known.
+  `get_nudges`, `get_focus` and `get_focus_now` are not, and to a limited
+  token they are neither listed nor known.
 - **A change is held to the list where it is written.** The timer's tools run
   the app's own service over stores that hold the given projects only
   (`build_timer_service`), so a start on another project is a project that does
@@ -1047,7 +1058,8 @@ These tools read the person's own data and change nothing. Every token is
 offered them, but for one limited to some projects, which is not offered the
 score, the patterns, the nudges and focus, and reads its projects alone with
 the rest. All are Pete's too except `resolve_project`, which answers a program
-that knows the directory it runs in, and the two that read billing (101):
+that knows the directory it runs in, `get_focus_now` (111), and the two that
+read billing (101):
 
 | Tool | What it answers |
 |------|-----------------|
@@ -1064,6 +1076,7 @@ that knows the directory it runs in, and the two that read billing (101):
 | `get_vacation` | A day job's vacation for a calendar year, in days: given, carried in, taken, planned and left |
 | `get_days_off` | A day job's holidays and booked days off for a calendar year, inside the contract's dates, and the public holidays the employer does not give |
 | `get_focus` | A day, or a week by day: the flow the daemon measured (average, peak, distractions) and the sessions' focus scores |
+| `get_focus_now` | Whether the person is concentrating right now: yes, no or not known |
 | `get_approvals` | The person's own timesheets and requests for days off in their organisations: where each stands, what an approval froze, and the reason given |
 | `resolve_project` | Which active project a directory or a GitHub repository belongs to |
 | `get_notes` | The notes assistants left, newest first and whole, on one project or all, its sessions included, from a day on if one is given |

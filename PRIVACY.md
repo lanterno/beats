@@ -206,6 +206,7 @@ What the assistant can read, when it asks:
 - this week against each goal or contract, a day job's balance included, as the project page shows it
 - today's sessions and **whether a timer is running now**
 - the nudges LifePete would send your devices now
+- **whether you're concentrating right now**: yes, no or not known, from what the daemon measured on your computer in the last ten minutes, and the time of its latest reading in them. An assistant can ask this before it interrupts you
 - a project's past weeks, up to 26, with a day job's balance, its parts and your balance adjustments
 - a day job's vacation for a year, and its holidays and your booked days off
 - a week's plan against the hours worked
@@ -217,9 +218,9 @@ What the assistant can read, when it asks:
 
 The assistant can also ask which project a folder or a GitHub repository belongs to. It then **sends LifePete the folder's full path, the repository's address or both**, which are compared with the paths and repositories set on your projects and not stored. The answer is the project's name and id, never a path you listed.
 
-An assistant you connected before it could read your billing reads it now too. To keep billing from an assistant, revoke it, or connect it again limited to projects that are not freelance.
+An assistant you connected before it could read your billing, or ask whether you're concentrating right now, can do so now too. To keep billing from an assistant, revoke it, or connect it again limited to projects that are not freelance.
 
-The coach does not read the timesheet or your billing, and cannot ask about a folder. It reads the assistants' notes as another assistant would. The five before the timesheet are the coach's second list of lookups above. All six leave the same things out: no company holiday's name, no day off's type or note, no adjustment's note, no app, repository or language, and not who decided.
+The coach does not read the timesheet or your billing, and cannot ask about a folder or whether you're concentrating right now. It reads the assistants' notes as another assistant would. The five before the timesheet are the coach's second list of lookups above. All six leave the same things out: no company holiday's name, no day off's type or note, no adjustment's note, no app, repository or language, and not who decided.
 
 You can limit an assistant to some of your projects when you connect it. It then reads those projects only, and is not given your score, patterns, nudges, or flow and focus figures, which take in all your work. Of your billing it reads those projects, the clients they are billed to and no other client; a client's own budget, which counts all that client's projects together, only if you gave it every one of them. Whatever it reads tells it that it covers only the projects it was given, except a timesheet, which is one project's. A project you leave, or that is deleted, it reads no more. No assistant, limited or not, and not the coach either, reads the notes left on a project you have left. If an organisation's admin merges one of those projects into another while you are on it, the assistant reads the merged project, with the hours you already had there.
 

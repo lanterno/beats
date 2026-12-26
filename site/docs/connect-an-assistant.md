@@ -93,6 +93,7 @@ An assistant can't delete anything.
 - "Go over my week with me."
 - "Am I ahead or behind on my contract, and what if I stop now?"
 - "How many days of vacation do I have left?"
+- "Before you interrupt me with a question, check whether I'm concentrating." This needs [the desktop daemon](https://github.com/lanterno/beats/blob/main/daemon/README.md), which measures it on your computer.
 - "Write my stand-up from yesterday's and today's sessions."
 - "What does each client owe me for last month?"
 - "Start the timer on Harbour." This needs *Start and stop my timer*.

@@ -111,12 +111,8 @@ added later keeps to what those have: what it must bring is under *Security*.
 More of the work is now done alongside agents. LifePete tracks the person,
 never the agent, and gives the agent what it needs to work with them. *The
 timer on the person's word, and `resolve_project` to find the project of a
-directory: built 2026-12-15 (docs/mcp.md, When the timer runs).* What is left:
-
-- **Don't interrupt me.** `get_focus_now`: whether the person is in a flow
-  window right now, from the daemon's latest signal. An agent that wants to
-  ask a question can wait until the person comes up for air. It is a small
-  read that makes LifePete useful to agents and not only about them.
+directory: built 2026-12-15 (docs/mcp.md, When the timer runs). `get_focus_now`,
+whether now is a bad moment to interrupt: built 2026-12-26 (decision 111 there).*
 
 ### Inline views
 
@@ -134,10 +130,9 @@ frame.
 - **Listings**, in the MCP Registry and in Anthropic's directory. `server.json`
   is written; the rest is the owner's (*Listings*, below).
 - **A local server in the daemon.** `beatsd mcp` over stdio would serve the
-  flow score and the current repository's project from the person's own
-  machine, for Claude Code on that machine, with nothing sent anywhere. This
-  fits the daemon's local-first design, and it is the safest home for
-  `get_focus_now`.
+  flow score, `get_focus_now` and the current repository's project from the
+  person's own machine, for Claude Code on that machine, with nothing sent
+  anywhere. This fits the daemon's local-first design.
 
 ## Listings
 

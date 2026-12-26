@@ -93,7 +93,7 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <li><a href="#what-an-assistant-may-do">What an assistant may do</a></li>
 <li><a href="#what-an-answer-looks-like">What an answer looks like</a></li>
 <li><a href="#when-something-is-refused">When something is refused</a></li>
-<li><a href="#tools">Tools</a><ul><li><a href="#get_projects">get_projects</a></li><li><a href="#get_beats">get_beats</a></li><li><a href="#get_productivity_score">get_productivity_score</a></li><li><a href="#get_patterns">get_patterns</a></li><li><a href="#search_beats">search_beats</a></li><li><a href="#get_week">get_week</a></li><li><a href="#get_today">get_today</a></li><li><a href="#get_nudges">get_nudges</a></li><li><a href="#get_ledger">get_ledger</a></li><li><a href="#get_plan">get_plan</a></li><li><a href="#get_vacation">get_vacation</a></li><li><a href="#get_days_off">get_days_off</a></li><li><a href="#get_focus">get_focus</a></li><li><a href="#get_approvals">get_approvals</a></li><li><a href="#resolve_project">resolve_project</a></li><li><a href="#get_notes">get_notes</a></li><li><a href="#get_billing">get_billing</a></li><li><a href="#get_billing_budgets">get_billing_budgets</a></li><li><a href="#start_timer">start_timer</a></li><li><a href="#switch_timer">switch_timer</a></li><li><a href="#stop_timer">stop_timer</a></li><li><a href="#leave_note">leave_note</a></li><li><a href="#log_session">log_session</a></li><li><a href="#mark_day_off">mark_day_off</a></li><li><a href="#set_plan_targets">set_plan_targets</a></li></ul></li>
+<li><a href="#tools">Tools</a><ul><li><a href="#get_projects">get_projects</a></li><li><a href="#get_beats">get_beats</a></li><li><a href="#get_productivity_score">get_productivity_score</a></li><li><a href="#get_patterns">get_patterns</a></li><li><a href="#search_beats">search_beats</a></li><li><a href="#get_week">get_week</a></li><li><a href="#get_today">get_today</a></li><li><a href="#get_nudges">get_nudges</a></li><li><a href="#get_ledger">get_ledger</a></li><li><a href="#get_plan">get_plan</a></li><li><a href="#get_vacation">get_vacation</a></li><li><a href="#get_days_off">get_days_off</a></li><li><a href="#get_focus">get_focus</a></li><li><a href="#get_focus_now">get_focus_now</a></li><li><a href="#get_approvals">get_approvals</a></li><li><a href="#resolve_project">resolve_project</a></li><li><a href="#get_notes">get_notes</a></li><li><a href="#get_billing">get_billing</a></li><li><a href="#get_billing_budgets">get_billing_budgets</a></li><li><a href="#start_timer">start_timer</a></li><li><a href="#switch_timer">switch_timer</a></li><li><a href="#stop_timer">stop_timer</a></li><li><a href="#leave_note">leave_note</a></li><li><a href="#log_session">log_session</a></li><li><a href="#mark_day_off">mark_day_off</a></li><li><a href="#set_plan_targets">set_plan_targets</a></li></ul></li>
 <li><a href="#resources">Resources</a></li>
 <li><a href="#prompts">Prompts</a></li>
 <li><a href="#changes-to-this-page">Changes to this page</a></li>
@@ -858,6 +858,22 @@ reading it sent: one a minute, and one for each distraction.</p>
 <div><dt><code>duration_minutes</code> <span>whole number</span></dt><dd></dd></div>
 <div><dt><code>focus_score</code> <span>whole number</span></dt><dd></dd></div>
 <div><dt><code>parts</code> <span>FocusParts</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="get_focus_now"><code>get_focus_now</code> <span class="called">In flow right now?</span></h3>
+<p class="marks"><b>Needs every project.</b></p>
+<p>Whether the person is deep in concentration right now, by the last ten minutes the desktop daemon measured. For an assistant that works by itself and has a question, or news that can wait: call it before you interrupt, not while the person is talking with you. Says so when it is not known.</p>
+<p>It takes no arguments.</p>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>timezone</code> <span>text</span></dt><dd>The person's, which every date and time here is in.</dd></div>
+<div><dt><code>today</code> <span>date</span></dt><dd>Today's date there.</dd></div>
+<div><dt><code>covers</code> <span><code>"every project"</code> or <code>"only the projects this assistant was given"</code></span></dt><dd>When it is only the projects given, every figure, total and empty list here is of those alone, and there may be other work that is not shown.</dd></div>
+<div><dt><code>now</code> <span>date and time</span></dt><dd></dd></div>
+<div><dt><code>in_flow</code> <span>true or false or null</span></dt><dd>True when the person has been concentrating over the last ten minutes. Null when the daemon sent too little to tell, which says nothing either way.</dd></div>
+<div><dt><code>last_reading_at</code> <span>date and time or null</span></dt><dd>The daemon's latest reading in those ten minutes. Null without one.</dd></div>
 </dl>
 </details>
 </section>

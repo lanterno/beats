@@ -2999,6 +2999,83 @@
       }
     },
     {
+      "name": "get_focus_now",
+      "title": "In flow right now?",
+      "description": "Whether the person is deep in concentration right now, by the last ten minutes the desktop daemon measured. For an assistant that works by itself and has a question, or news that can wait: call it before you interrupt, not while the person is talking with you. Says so when it is not known.",
+      "scope": "read",
+      "needs_every_project": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output_schema": {
+        "description": "Whether this is a bad moment to interrupt.",
+        "properties": {
+          "timezone": {
+            "description": "The person's, which every date and time here is in.",
+            "title": "Timezone",
+            "type": "string"
+          },
+          "today": {
+            "description": "Today's date there.",
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "covers": {
+            "description": "When it is only the projects given, every figure, total and empty list here is of those alone, and there may be other work that is not shown.",
+            "enum": [
+              "every project",
+              "only the projects this assistant was given"
+            ],
+            "title": "Covers",
+            "type": "string"
+          },
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "in_flow": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when the person has been concentrating over the last ten minutes. Null when the daemon sent too little to tell, which says nothing either way.",
+            "title": "In Flow"
+          },
+          "last_reading_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The daemon's latest reading in those ten minutes. Null without one.",
+            "title": "Last Reading At"
+          }
+        },
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "now",
+          "in_flow",
+          "last_reading_at"
+        ],
+        "title": "FocusNow",
+        "type": "object"
+      }
+    },
+    {
       "name": "get_approvals",
       "title": "Timesheets and requests",
       "description": "The person's own timesheets and requests for days off in their organisation: waiting, approved or sent back, with the reason given. Only their own, never a colleague's, also for someone who approves others'.",
