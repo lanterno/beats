@@ -18,11 +18,16 @@ from fastapi.routing import APIRoute
 
 from api_helpers import (
     FULL_TIME,
+    KITE_RATE,
     NOWHERE,
+    _beat,
+    _bill,
+    _billable_from,
     _billed_march,
     _billing_budgets,
     _create_project,
     _day_job,
+    _freelance,
     _log,
     _month,
     _pair_device,
@@ -592,6 +597,56 @@ class TestFigures:
         (row,) = _billing_budgets(client, session)
         assert (budget["scope"], budget["project_id"]) == ("project", website)
         assert (budget["amount_minor"], budget["state"]) == (row["amount_minor"], row["state"])
+
+    def test_a_billed_session_says_what_it_earns(self, client, session, mongo):
+        """An invoicing program goes by these alone, so an hour that isn't
+        billable must say so and a rate must be its day's."""
+        billed = _billed_march(client, session)
+        website, kite = billed["project"]["id"], billed["client"]["id"]
+        given_away = _beat(client, session, website, "2026-03-04T09:00:00", 30)
+        mark = f"/api/billing/entries/{given_away['id']}"
+        assert client.put(mark, json={"billable": False}, headers=session).status_code < 300
+        # On a clock two hours ahead this one is April's, at April's rate.
+        _beat(client, session, website, "2026-03-31T22:30:00", 60)
+        terms = [*_billable_from("2026-03-01"), *_billable_from("2026-04-01", rate_minor=9900)]
+        assert _bill(client, session, website, kite, terms, rewrite_past=True).status_code == 200
+        _beat(
+            client, session, _freelance(client, session, "Garden")["id"], "2026-03-05T09:00:00", 60
+        )
+
+        key = _key(client, session)
+        asked = {"start_date": "2026-03-01", "end_date": "2026-04-01", "tz": "Europe/Zurich"}
+        read = _read(client, key, "billing/sessions", **asked)
+        rate = KITE_RATE[0]["rate_minor"]
+        assert [
+            (s["duration_seconds"], s["billable"], s["rate_minor"]) for s in read["sessions"]
+        ] == [
+            (7200, True, rate),
+            (3600, True, rate),
+            (1800, False, None),
+            (3600, True, 9900),
+        ]
+        first = read["sessions"][0]
+        assert (first["client_name"], first["project_name"]) == ("Studio Kite", "Website")
+        assert read["next_cursor"] is None
+
+        # Page by page it is the same list, with the first page full.
+        start = datetime(2026, 3, 10, tzinfo=UTC)
+        user = mongo.projects.find_one({"_id": ObjectId(website)})["user_id"]
+        mongo.timeLogs.insert_many(
+            {
+                "user_id": user,
+                "project_id": website,
+                "start": start + timedelta(minutes=n),
+                "end": start + timedelta(minutes=n + 1),
+            }
+            for n in range(110)
+        )
+        one = _read(client, key, "billing/sessions", **asked)
+        two = _read(client, key, "billing/sessions", **asked, cursor=one["next_cursor"])
+        ids = [s["id"] for page in (one, two) for s in page["sessions"]]
+        assert (len(one["sessions"]), len(ids), len(set(ids))) == (100, 114, 114)
+        assert two["next_cursor"] is None
 
     def test_no_cache_keeps_an_answer(self, client, session):
         key, job = _key(client, session), _day_job(client, session)

@@ -93,7 +93,7 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <li><a href="#every-session-of-a-year">Every session of a year</a></li>
 <li><a href="#when-something-is-refused">When something is refused</a></li>
 <li><a href="#what-is-promised">What is promised</a></li>
-<li><a href="#addresses">Addresses</a><ul><li><a href="#list_projects">/projects</a></li><li><a href="#list_sessions">/sessions</a></li><li><a href="#get_timer">/timer</a></li><li><a href="#get_week">/week</a></li><li><a href="#list_project_weeks">/projects/…/weeks</a></li><li><a href="#get_plan">/plan</a></li><li><a href="#get_project_vacation">/projects/…/vacation</a></li><li><a href="#list_project_days_off">/projects/…/days-off</a></li><li><a href="#get_project_timesheet">/projects/…/timesheet.csv</a></li><li><a href="#get_billing">/billing</a></li><li><a href="#list_billing_budgets">/billing/budgets</a></li></ul></li>
+<li><a href="#addresses">Addresses</a><ul><li><a href="#list_projects">/projects</a></li><li><a href="#list_sessions">/sessions</a></li><li><a href="#get_timer">/timer</a></li><li><a href="#get_week">/week</a></li><li><a href="#list_project_weeks">/projects/…/weeks</a></li><li><a href="#get_plan">/plan</a></li><li><a href="#get_project_vacation">/projects/…/vacation</a></li><li><a href="#list_project_days_off">/projects/…/days-off</a></li><li><a href="#get_project_timesheet">/projects/…/timesheet.csv</a></li><li><a href="#get_billing">/billing</a></li><li><a href="#list_billed_sessions">/billing/sessions</a></li><li><a href="#list_billing_budgets">/billing/budgets</a></li></ul></li>
 <li><a href="#the-timesheets-cells">The timesheet's cells</a></li>
 </ul>
 </details>
@@ -587,6 +587,41 @@ while True:
 <div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
 <div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
 <div><dt><code>hours</code> <span>number</span></dt><dd></dd></div>
+</dl>
+</details>
+</section>
+<section class="tool">
+<h3 id="list_billed_sessions"><code>GET /api/v1/billing/sessions</code></h3>
+<p>The finished sessions on projects billed to a client, each with whether it is billable and at what rate, 100 at a time. For an invoicing program that wants every session. An amount worked out for each can miss the month's by a few cents, which is rounded once for a line.</p>
+<h4>Parameters</h4>
+<dl class="listed">
+<div><dt><code>start_date</code> <span>date</span></dt><dd>The first day. Default seven days before <code>end_date</code>.</dd></div>
+<div><dt><code>end_date</code> <span>date</span></dt><dd>The last day. Default today.</dd></div>
+<div><dt><code>cursor</code> <span>text</span></dt><dd>The <code>next_cursor</code> of the answer before.</dd></div>
+</dl>
+<details><summary>What it answers with</summary>
+<dl class="listed">
+<div><dt><code>start_date</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>end_date</code> <span>date</span></dt><dd></dd></div>
+<div><dt><code>sessions</code> <span>list of BilledSession</span></dt><dd>At most 100, oldest first, those that aren't billable too.</dd></div>
+<div><dt><code>next_cursor</code> <span>text or null</span></dt><dd>Send it as cursor, with the same other parameters, for the next ones. Null when these are the last.</dd></div>
+</dl>
+<h4>BilledSession</h4>
+<p>One finished session on a project that is billed to a client.</p>
+<dl class="listed">
+<div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>id</code> <span>text</span></dt><dd>The session's, as in sessions.</dd></div>
+<div><dt><code>client_id</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>client_name</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>start</code> <span>date and time</span></dt><dd></dd></div>
+<div><dt><code>end</code> <span>date and time</span></dt><dd></dd></div>
+<div><dt><code>duration_seconds</code> <span>whole number</span></dt><dd></dd></div>
+<div><dt><code>note</code> <span>text or null</span></dt><dd>Your note, as you wrote it.</dd></div>
+<div><dt><code>billable</code> <span>true or false</span></dt><dd>As you marked the session, or else as the project's billing says for its day.</dd></div>
+<div><dt><code>currency</code> <span>text</span></dt><dd></dd></div>
+<div><dt><code>minor_units</code> <span>whole number</span></dt><dd>The digits after the decimal point. With 2, an amount of 8500 is 85.00.</dd></div>
+<div><dt><code>rate_minor</code> <span>whole number or null</span></dt><dd>For an hour, on the day it started. In the currency's smallest unit, such as cents. Null without a rate, and when it isn't billable.</dd></div>
 </dl>
 </details>
 </section>

@@ -364,6 +364,39 @@ class PublicBilledMonth(PublicReading):
     )
 
 
+class PublicBilledSession(ProjectRef):
+    """One finished session on a project that is billed to a client."""
+
+    id: str = Field(description="The session's, as in sessions.")
+    client_id: str
+    client_name: str
+    start: datetime
+    end: datetime
+    duration_seconds: int
+    note: str | None = Field(description="Your note, as you wrote it.")
+    billable: bool = Field(
+        description="As you marked the session, or else as the project's billing says for its day."
+    )
+    currency: str
+    minor_units: int = Field(description=MINOR_UNITS)
+    rate_minor: int | None = Field(
+        description=f"For an hour, on the day it started. {MONEY} Null without a rate, and when "
+        "it isn't billable."
+    )
+
+
+class PublicBilledSessions(PublicReading):
+    start_date: date_type
+    end_date: date_type
+    sessions: list[PublicBilledSession] = Field(
+        description="At most 100, oldest first, those that aren't billable too."
+    )
+    next_cursor: str | None = Field(
+        description="Send it as cursor, with the same other parameters, for the next ones. "
+        "Null when these are the last."
+    )
+
+
 class PublicBillingBudget(BaseModel):
     """One billing budget as of today, for all of a client's projects or for one project."""
 

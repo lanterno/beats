@@ -750,6 +750,111 @@
         }
       }
     },
+    "/api/v1/billing/sessions": {
+      "get": {
+        "summary": "List Billed Sessions",
+        "description": "The finished sessions on projects billed to a client, each with whether it is billable and at what rate, 100 at a time. For an invoicing program that wants every session. An amount worked out for each can miss the month's by a few cents, which is rounded once for a line.",
+        "operationId": "list_billed_sessions",
+        "parameters": [
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The first day. Default seven days before end_date.",
+              "title": "Start Date"
+            },
+            "description": "The first day. Default seven days before end_date."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last day. Default today.",
+              "title": "End Date"
+            },
+            "description": "The last day. Default today."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The next_cursor of the answer before.",
+              "title": "Cursor"
+            },
+            "description": "The next_cursor of the answer before."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key.",
+              "title": "Tz"
+            },
+            "description": "The time zone your days and weeks are in, such as Europe/Zurich. Without it, the one your browser was in when you made the key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BilledSessions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/billing/budgets": {
       "get": {
         "summary": "List Billing Budgets",
@@ -1169,6 +1274,166 @@
           "unbilled"
         ],
         "title": "BilledMonth"
+      },
+      "BilledSession": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "project_name": {
+            "type": "string",
+            "title": "Project Name"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The session's, as in sessions."
+          },
+          "client_id": {
+            "type": "string",
+            "title": "Client Id"
+          },
+          "client_name": {
+            "type": "string",
+            "title": "Client Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "title": "Duration Seconds"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Your note, as you wrote it."
+          },
+          "billable": {
+            "type": "boolean",
+            "title": "Billable",
+            "description": "As you marked the session, or else as the project's billing says for its day."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "minor_units": {
+            "type": "integer",
+            "title": "Minor Units",
+            "description": "The digits after the decimal point. With 2, an amount of 8500 is 85.00."
+          },
+          "rate_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Minor",
+            "description": "For an hour, on the day it started. In the currency's smallest unit, such as cents. Null without a rate, and when it isn't billable."
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_name",
+          "id",
+          "client_id",
+          "client_name",
+          "start",
+          "end",
+          "duration_seconds",
+          "note",
+          "billable",
+          "currency",
+          "minor_units",
+          "rate_minor"
+        ],
+        "title": "BilledSession",
+        "description": "One finished session on a project that is billed to a client."
+      },
+      "BilledSessions": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The time zone every day, week and time here is in."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today",
+            "description": "Today's date there."
+          },
+          "covers": {
+            "type": "string",
+            "title": "Covers",
+            "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
+            "x-known-values": [
+              "every_project",
+              "given_projects"
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "End Date"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/BilledSession"
+            },
+            "type": "array",
+            "title": "Sessions",
+            "description": "At most 100, oldest first, those that aren't billable too."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send it as cursor, with the same other parameters, for the next ones. Null when these are the last."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "today",
+          "covers",
+          "start_date",
+          "end_date",
+          "sessions",
+          "next_cursor"
+        ],
+        "title": "BilledSessions"
       },
       "BillingBudget": {
         "properties": {

@@ -74,7 +74,7 @@ can't tell a token from an assistant that signed in.
 ## The routes
 
 All in `api/routers/public_api.py`, all `GET`: `projects`, `sessions`, `timer`, `week`,
-`plan`, `billing`, `billing/budgets`, and of one project `weeks`, `vacation`, `days-off`
+`plan`, `billing`, `billing/sessions`, `billing/budgets`, and of one project `weeks`, `vacation`, `days-off`
 and `timesheet.csv`. Every answer but the CSV begins with `timezone`, `today` and
 `covers`.
 
@@ -85,6 +85,12 @@ and `timesheet.csv`. Every answer but the CSV begins with `timezone`, `today` an
 - **Limits**: 60 calls a minute for each key and 180 for the account, over all the
   routes together. The context is built inside the route and not as a dependency, so a
   call over the limit reads nothing.
+- **`billing/sessions` is for an invoicing program** (added 2026-12-26, for the GrandTotal
+  plug-in): every session on a billed project, with whether it is billable and its rate.
+  `sessions` says neither, and a program that went by it would put an hour somebody marked
+  as not billable on an invoice. The rate is the entry's own from `billing.period`, over the
+  page's days. A month is rounded once for a line, so the sessions' own amounts can miss it
+  by a few cents.
 - **Never cached**: `Cache-Control: private, no-store`.
 
 ## What is promised

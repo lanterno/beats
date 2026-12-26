@@ -30,6 +30,8 @@ from beats.api.public_models import (
     PublicBilledClient,
     PublicBilledCurrency,
     PublicBilledMonth,
+    PublicBilledSession,
+    PublicBilledSessions,
     PublicBillingBudget,
     PublicBillingBudgets,
     PublicDayOff,
@@ -82,7 +84,7 @@ from beats.domain.models import (
     Project,
     ProjectKind,
 )
-from beats.domain.ports import BeatSearch
+from beats.domain.ports import BeatPage, BeatSearch
 from beats.domain.timesheet import TIMESHEET_COLUMNS, timesheet_csv
 
 logger = logging.getLogger(__name__)
@@ -275,22 +277,12 @@ def _goal_today(
     return *project.effective_goal(monday), "person"
 
 
-@router.get("/sessions")
-@counted
-async def list_sessions(
-    request: Request,
-    caller: CallerDep,
-    start_date: Annotated[
-        Day, Query(description="The first day. Default seven days before end_date.")
-    ] = None,
-    end_date: Annotated[Day, Query(description="The last day. Default today.")] = None,
-    project_id: Annotated[str | None, Query(description="Only this project.")] = None,
-    cursor: Annotated[
-        str | None, Query(description="The next_cursor of the answer before.")
-    ] = None,
-) -> PublicSessions:
-    """The finished sessions that started in a range of days, oldest first, 100 at a time."""
-    ctx = await caller.context()
+StartDate = Annotated[Day, Query(description="The first day. Default seven days before end_date.")]
+EndDate = Annotated[Day, Query(description="The last day. Default today.")]
+Cursor = Annotated[str | None, Query(description="The next_cursor of the answer before.")]
+
+
+def _range(ctx: ToolContext, start_date: date | None, end_date: date | None) -> tuple[date, date]:
     end = end_date or ctx.today
     start = start_date or end - timedelta(days=7)
     if end < start:
@@ -299,9 +291,20 @@ async def list_sessions(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"message": why, "fields": [{"path": "end_date", "message": why}]},
         )
-    wanted = (await _project(ctx, project_id)).id if project_id is not None else None
+    return start, end
+
+
+async def _page(
+    ctx: ToolContext,
+    start: date,
+    end: date,
+    project_ids: tuple[str, ...] | None,
+    cursor: str | None,
+) -> tuple[BeatPage, str | None]:
+    """The finished sessions that started in these days, from where `cursor`
+    says, and the cursor for those after them."""
     since, until = utc_range(start, end, ctx.tz)
-    search = BeatSearch(since=since, until=until, project_ids=(wanted,) if wanted else None)
+    search = BeatSearch(since=since, until=until, project_ids=project_ids)
     try:
         after = position(cursor or "", search)
     except ToolInputError as exc:
@@ -310,6 +313,26 @@ async def list_sessions(
             detail={"code": "INVALID_CURSOR", "message": str(exc)},
         ) from None
     page = await ctx.repos.beat.completed_page(search, after=after, limit=SESSIONS_LISTED)
+    if not page.more:
+        return page, None
+    return page, cursor_after(page.beats[-1].start, page.beats[-1].id, search)
+
+
+@router.get("/sessions")
+@counted
+async def list_sessions(
+    request: Request,
+    caller: CallerDep,
+    start_date: StartDate = None,
+    end_date: EndDate = None,
+    project_id: Annotated[str | None, Query(description="Only this project.")] = None,
+    cursor: Cursor = None,
+) -> PublicSessions:
+    """The finished sessions that started in a range of days, oldest first, 100 at a time."""
+    ctx = await caller.context()
+    start, end = _range(ctx, start_date, end_date)
+    wanted = (await _project(ctx, project_id)).id if project_id is not None else None
+    page, next_cursor = await _page(ctx, start, end, (wanted,) if wanted else None, cursor)
     names = await names_of(ctx, page.beats)
     return PublicSessions(
         **_clock(ctx),
@@ -331,9 +354,7 @@ async def list_sessions(
         ],
         sessions_in_all=page.count,
         hours_in_all=round(page.hours, 2),
-        next_cursor=cursor_after(page.beats[-1].start, page.beats[-1].id, search)
-        if page.more
-        else None,
+        next_cursor=next_cursor,
     )
 
 
@@ -583,6 +604,61 @@ async def get_billing(
             )
             for one in period.unattached
         ],
+    )
+
+
+@router.get("/billing/sessions")
+@counted
+async def list_billed_sessions(
+    request: Request,
+    caller: CallerDep,
+    start_date: StartDate = None,
+    end_date: EndDate = None,
+    cursor: Cursor = None,
+) -> PublicBilledSessions:
+    """The finished sessions on projects billed to a client, each with whether it is billable and
+    at what rate, 100 at a time. For an invoicing program that wants every session. An amount
+    worked out for each can miss the month's by a few cents, which is rounded once for a line."""
+    ctx = await caller.context()
+    start, end = _range(ctx, start_date, end_date)
+    billing = await ctx.billing()
+    names = {project.id: project.name for project in await ctx.every_project()}
+    billed = {one.billing.project_id for one in await billing.list_project_billings()}
+    # Sorted, for the cursor is of a list by its arguments.
+    page, next_cursor = await _page(ctx, start, end, tuple(sorted(billed & names.keys())), cursor)
+    sessions = []
+    if page.beats:
+        # The page's own days, by the arithmetic behind the clients' page.
+        days = [ctx.local(beat.start).date() for beat in page.beats]
+        period = await billing.period(min(days), max(days), ctx.tz)
+        found = {entry.beat_id: (one, entry) for one in period.clients for entry in one.entries}
+        for beat in page.beats:
+            if beat.id not in found:
+                continue  # One that ends before it starts, which bills nothing.
+            client, entry = found[beat.id]
+            sessions.append(
+                PublicBilledSession(
+                    id=beat.id or "",
+                    project_id=beat.project_id,
+                    project_name=names[beat.project_id],
+                    client_id=client.client_id or "",
+                    client_name=client.name,
+                    start=ctx.local(entry.start),
+                    end=ctx.local(entry.end),
+                    duration_seconds=round(beat.duration.total_seconds()),
+                    note=beat.note or None,
+                    billable=entry.billable,
+                    currency=client.currency,
+                    minor_units=client.minor_units,
+                    rate_minor=entry.rate_minor,
+                )
+            )
+    return PublicBilledSessions(
+        **_clock(ctx),
+        start_date=start,
+        end_date=end,
+        sessions=sessions,
+        next_cursor=next_cursor,
     )
 
 

@@ -24,7 +24,8 @@ from beats.api.schemas import (
     ProjectBillingRequest,
     ProjectBillingResponse,
 )
-from beats.domain.billing_service import BilledProject, BillingBudgetRecord
+from beats.domain.billing import BilledProject
+from beats.domain.billing_service import BillingBudgetRecord
 from beats.domain.currencies import minor_units
 from beats.domain.models import BillingBudgetScope
 

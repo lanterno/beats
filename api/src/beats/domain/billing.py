@@ -52,6 +52,11 @@ _HUNDREDTH = Decimal("0.01")
 _ZERO_HOURS = Decimal("0.00")
 
 
+class BilledProject(NamedTuple):
+    billing: ProjectBilling
+    client: Client  # for the currency the terms' rates are in
+
+
 class RateSource(StrEnum):
     """Which level a line's rate comes from."""
 

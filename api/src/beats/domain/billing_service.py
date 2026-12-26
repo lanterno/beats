@@ -27,6 +27,7 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from beats.domain.billing import (
+    BilledProject,
     BillingPeriod,
     ClientBilling,
     assemble_billing,
@@ -96,11 +97,6 @@ class ClientRecord(NamedTuple):
     # its projects' — or a money billing budget on it or one of its projects
     # is in it, so the currency can no longer change (CURRENCY_IN_USE).
     currency_locked: bool
-
-
-class BilledProject(NamedTuple):
-    billing: ProjectBilling
-    client: Client  # for the currency the terms' rates are in
 
 
 class BillingBudgetRecord(NamedTuple):
