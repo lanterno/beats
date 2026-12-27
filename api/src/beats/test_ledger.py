@@ -105,6 +105,7 @@ def _ledger(
         _vacation() if absences is None else absences,
         holidays or {},
         _worked() if worked is None else worked,
+        {},
         adjustments,
         today,
         weeks,

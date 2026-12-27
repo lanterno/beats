@@ -56,6 +56,11 @@ function limited(data) {
 	);
 }
 
+/** The hours on the organisation's other projects that the row's contract counts too. */
+const others = (row) => row.counted_from_other_projects_hours ?? 0;
+const COUNTS_MORE =
+	"This contract counts hours on more projects than this assistant was given, so what is left of its week and its balance are not told.";
+
 function show(result) {
 	last = result;
 	const data = result?.structuredContent;

@@ -11,12 +11,13 @@ from datetime import date, datetime, timedelta
 from statistics import median
 from zoneinfo import ZoneInfo
 
+from beats.domain.contract_reach import counts_others
 from beats.domain.models import Beat, FlowWindow, InsightCard, Project
 from beats.domain.ports import ProjectLister, RangeBeatReader, WeekExpectationReader
 from beats.domain.utils import local_date, local_dt
 
 from ._support import UTC_TZ, _beats_covering, _format_hours, _monday_of
-from .goals import WeekGoal, nominal_week_goals, week_goals
+from .goals import WeekGoal, counted_elsewhere, hours_in_week, nominal_week_goals, week_goals
 
 DAYS_READ = 60
 """How far back the cards look. A project with nothing in it may have been
@@ -36,12 +37,13 @@ async def detect_patterns(
     beats = await _beats_covering(beat_repo, today - timedelta(days=DAYS_READ), today)
     projects = await project_repo.list(archived=False)
     goals = await week_goals(projects, _monday_of(today), contracts)
+    elsewhere = await counted_elsewhere(projects, beats, tz, contracts)
 
     insights.extend(detect_day_pattern(beats, today, tz))
     insights.extend(detect_peak_hours(beats, tz))
-    insights.extend(detect_stale_projects(beats, projects, today, tz, goals))
+    insights.extend(detect_stale_projects(beats, projects, today, tz, goals, elsewhere))
     insights.extend(detect_session_trend(beats, today, tz))
-    insights.extend(detect_goal_pacing(beats, projects, today, tz, goals))
+    insights.extend(detect_goal_pacing(beats, projects, today, tz, goals, elsewhere))
 
     insights.sort(key=lambda x: -x.priority)
     return insights
@@ -125,6 +127,7 @@ def detect_stale_projects(
     today: date,
     tz: ZoneInfo = UTC_TZ,
     goals: Mapping[str, WeekGoal] | None = None,
+    elsewhere: Mapping[str, list[Beat]] | None = None,
 ) -> list[InsightCard]:
     """Alert on projects with goals but no recent activity.
 
@@ -132,7 +135,9 @@ def detect_stale_projects(
     the contract governs, the week's expectation after holidays and absences,
     so the figure quoted is the week card's — and a week the contract expects
     nothing of, every day a holiday or an absence, is no week to need
-    attention. Left out, the nominal goals.
+    attention. Left out, the nominal goals. `elsewhere` is the sessions on
+    other projects that a project's contract counts (`counted_elsewhere`):
+    while there are any, a contract is not one that nothing is worked under.
     """
     last_beat: dict[str, date] = {}
     for b in beats:
@@ -151,17 +156,24 @@ def detect_stale_projects(
         week_goal = goals.get(p.id or "")
         if week_goal is None or not week_goal.hours:
             continue
-        goal = week_goal.hours
+        goal, by_contract = week_goal.hours, week_goal.source == "contract"
         last = last_beat.get(p.id or "")
+        if by_contract:
+            counted = [local_date(b.start, tz) for b in (elsewhere or {}).get(p.id or "", [])]
+            last = max([*counted, *([last] if last else [])], default=None)
         if last is None or (today - last).days >= 14:
             days = (today - last).days if last else None
             since = f"{days} days" if days is not None else f"the last {DAYS_READ} days"
             gap = f"You haven't tracked time on {p.name} in {since}, but "
-            body = (
-                gap + f"your contract still expects {goal}h of it this week."
-                if week_goal.source == "contract"
-                else gap + f"it still has a weekly goal of {goal}h."
-            )
+            if by_contract and counts_others(p, today):
+                body = (
+                    f"You haven't tracked any time that your contract on {p.name} counts in "
+                    f"{since}, but it still expects {goal}h this week."
+                )
+            elif by_contract:
+                body = gap + f"your contract still expects {goal}h of it this week."
+            else:
+                body = gap + f"it still has a weekly goal of {goal}h."
             results.append(
                 InsightCard(
                     id=str(uuid.uuid4()),
@@ -218,6 +230,7 @@ def detect_goal_pacing(
     today: date,
     tz: ZoneInfo = UTC_TZ,
     goals: Mapping[str, WeekGoal] | None = None,
+    elsewhere: Mapping[str, list[Beat]] | None = None,
 ) -> list[InsightCard]:
     """Warn about weekly goals that need attention.
 
@@ -225,6 +238,8 @@ def detect_goal_pacing(
     the contract governs, the week's expectation after holidays and absences,
     counted against the hours of the days the balance counts, so the hours
     "to go" are the week card's Remaining. Left out, the nominal goals.
+    `elsewhere` is the sessions on other projects that a project's contract
+    counts (`counted_elsewhere`), which are off its hours to go.
     """
     monday = _monday_of(today)
     days_left = 7 - (today - monday).days
@@ -233,12 +248,7 @@ def detect_goal_pacing(
     if goals is None:
         goals = nominal_week_goals(projects, monday)
 
-    project_hours: dict[str, float] = defaultdict(float)
-    for b in beats:
-        day = local_date(b.start, tz)
-        week_goal = goals.get(b.project_id)
-        if day >= monday and (week_goal is None or week_goal.counts(day)):
-            project_hours[b.project_id] += b.duration.total_seconds() / 3600
+    project_hours = hours_in_week(beats, elsewhere or {}, monday, tz, goals)
 
     results = []
     for p in projects:
@@ -252,13 +262,22 @@ def detect_goal_pacing(
         remaining = goal - tracked
         if remaining > 0 and tracked < goal * 0.5 and days_left <= 3:
             left = f"{days_left} day{'s' if days_left > 1 else ''} left"
-            body = (
-                f"You need {remaining:.1f}h more on {p.name} this week under "
-                f"your contract — {left}."
-                if week_goal.source == "contract"
-                else f"You need {remaining:.1f}h more on {p.name} to hit "
-                f"your {goal}h weekly goal — {left}."
-            )
+            if week_goal.source == "contract" and counts_others(p, today):
+                # Not "on" it: any of the organisation's projects will do.
+                body = (
+                    f"You need {remaining:.1f}h more this week under your contract on "
+                    f"{p.name} — {left}."
+                )
+            elif week_goal.source == "contract":
+                body = (
+                    f"You need {remaining:.1f}h more on {p.name} this week under "
+                    f"your contract — {left}."
+                )
+            else:
+                body = (
+                    f"You need {remaining:.1f}h more on {p.name} to hit "
+                    f"your {goal}h weekly goal — {left}."
+                )
             results.append(
                 InsightCard(
                     id=str(uuid.uuid4()),

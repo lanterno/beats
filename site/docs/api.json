@@ -598,7 +598,7 @@
     "/api/v1/projects/{project_id}/timesheet.csv": {
       "get": {
         "summary": "Get Project Timesheet",
-        "description": "One month of a day job as CSV, a row for each finished day under the contract: hours expected and worked, holidays, days off, adjustments and the balance. A row called `brought forward` comes first and one called `total` last.",
+        "description": "One month of a day job as CSV, a row for each finished day under the contract: hours expected and worked, holidays, days off, adjustments and the balance, and last how many of the hours worked were on other projects, where an employer's contract counts those too. A row called `brought forward` comes first and one called `total` last.",
         "operationId": "get_project_timesheet",
         "parameters": [
           {
@@ -661,7 +661,8 @@
                   "half_day",
                   "adjustment",
                   "adjusted",
-                  "balance"
+                  "balance",
+                  "worked_elsewhere"
                 ]
               }
             }
@@ -988,6 +989,11 @@
             "title": "Worked Hours",
             "description": "Those the contract counts."
           },
+          "counted_from_other_projects_hours": {
+            "type": "number",
+            "title": "Counted From Other Projects Hours",
+            "description": "How many of worked_hours were on the organisation's other projects."
+          },
           "expected_hours": {
             "type": "number",
             "title": "Expected Hours",
@@ -1004,6 +1010,7 @@
           "counted_since",
           "opening_hours",
           "worked_hours",
+          "counted_from_other_projects_hours",
           "expected_hours",
           "adjusted_hours"
         ],
@@ -1823,7 +1830,20 @@
           },
           "worked_hours": {
             "type": "number",
-            "title": "Worked Hours"
+            "title": "Worked Hours",
+            "description": "On this project."
+          },
+          "counted_from_other_projects_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted From Other Projects Hours",
+            "description": "Hours on the organisation's other projects that the contract counts towards goal_hours too, beside worked_hours. Null where contract_withheld."
           },
           "goal_hours": {
             "anyOf": [
@@ -1890,14 +1910,15 @@
               }
             ],
             "title": "Balance Moved Hours",
-            "description": "What the week's work did to the balance, adjustments apart. Not always worked_hours less goal_hours, where the contract counts only some of the week's days."
+            "description": "What the week's work did to the balance, adjustments apart. Not always worked_hours and counted_from_other_projects_hours less goal_hours, where the contract counts only some of the week's days."
           },
           "adjustments": {
             "items": {
               "$ref": "#/components/schemas/Adjustment"
             },
             "type": "array",
-            "title": "Adjustments"
+            "title": "Adjustments",
+            "description": "Empty where contract_withheld, since what one moved tells the balance."
           }
         },
         "type": "object",
@@ -1905,6 +1926,7 @@
           "week_of",
           "in_progress",
           "worked_hours",
+          "counted_from_other_projects_hours",
           "goal_hours",
           "goal_type",
           "goal_set_by",
@@ -2104,6 +2126,11 @@
             ],
             "title": "Goal Set By",
             "description": "Whether a work contract sets the goal, or you did."
+          },
+          "contract_counts_other_projects": {
+            "type": "boolean",
+            "title": "Contract Counts Other Projects",
+            "description": "Whether the contract counts the hours on all of the organisation's projects and not only those on this one. Only an employer can set that."
           }
         },
         "type": "object",
@@ -2114,7 +2141,8 @@
           "archived",
           "weekly_goal_hours",
           "goal_type",
-          "goal_set_by"
+          "goal_set_by",
+          "contract_counts_other_projects"
         ],
         "title": "Project",
         "description": "One project."
@@ -2132,7 +2160,19 @@
           "worked_hours": {
             "type": "number",
             "title": "Worked Hours",
-            "description": "A running timer included."
+            "description": "On this project, a running timer included. For a total over projects, add up these alone."
+          },
+          "counted_from_other_projects_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted From Other Projects Hours",
+            "description": "Hours on the organisation's other projects that this one's contract counts towards goal_hours too, beside worked_hours. They are in that project's own row too, if it is still on the list. 0 for most, null where contract_withheld."
           },
           "goal_hours": {
             "anyOf": [
@@ -2188,7 +2228,7 @@
               }
             ],
             "title": "Left Hours",
-            "description": "Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, so not always goal_hours less worked_hours."
+            "description": "Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, and with counted_from_other_projects_hours taken off too, so not always goal_hours less worked_hours."
           },
           "goal_met": {
             "anyOf": [
@@ -2213,6 +2253,11 @@
             ],
             "title": "Balance Hours",
             "description": "A day job's overtime balance as of today, also once its contract has ended. Above zero is time over, below zero is time owed. Null without one."
+          },
+          "contract_withheld": {
+            "type": "boolean",
+            "title": "Contract Withheld",
+            "description": "True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here."
           }
         },
         "type": "object",
@@ -2220,12 +2265,14 @@
           "project_id",
           "project_name",
           "worked_hours",
+          "counted_from_other_projects_hours",
           "goal_hours",
           "goal_type",
           "goal_set_by",
           "left_hours",
           "goal_met",
-          "balance_hours"
+          "balance_hours",
+          "contract_withheld"
         ],
         "title": "ProjectWeek",
         "description": "One project's week so far."
@@ -2798,6 +2845,11 @@
             ],
             "title": "Balance When The Contract Ended Hours",
             "description": "On its last day, before any later payout."
+          },
+          "contract_withheld": {
+            "type": "boolean",
+            "title": "Contract Withheld",
+            "description": "True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here."
           }
         },
         "type": "object",
@@ -2809,7 +2861,8 @@
           "weeks",
           "balance_today",
           "contract_ended_on",
-          "balance_when_the_contract_ended_hours"
+          "balance_when_the_contract_ended_hours",
+          "contract_withheld"
         ],
         "title": "Weeks"
       },

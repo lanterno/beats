@@ -31,8 +31,10 @@ goal. Git history has the plans.
    with two employers has two day-job projects, each with its own
    balance. "Project" keeps its name everywhere. On an organisation's
    project (docs/organisations.md, decision 6) the contract is read
-   through the member's assignment, still theirs to write in that stage;
-   the arithmetic does not know the difference.
+   through the member's assignment, and an employer who manages it can have
+   it count the hours on all of the organisation's projects (decision 39
+   there). The arithmetic does not know the difference: it is given one map
+   of hours by day.
 2. **Percentage needs a basis.** A time-based term stores
    `full_time_hours` (40, 42, 35 …) and `percentage`; weekly hours are
    the product. A `custom` term stores `weekly_hours` directly.
@@ -602,6 +604,11 @@ on the screen is what is printed: one A4 page, black on white in either theme.
   forward; a year of months is held to that in `test_api_month_sheet.py`. After an
   objective or 0-hour term the sheet has no balance, as the timesheet has none,
   while an approval still stores the figure the balance stood at.
+- **Hours that are on two sheets say so.** Where another project's contract counts
+  the hours here (organisations.md, decision 39), they are on its sheet as well, and
+  this one names it in its footer (`counted_by`, empty otherwise), with how many of its
+  hours those are. The member's own sheet has the days of its own contract alone, which
+  no other counts, so there it is empty and no line is printed.
 - **Where the balance is withheld** (organisations.md, rule 4) the sheet has what
   each day owed and no balance, nor any adjustment, whose size would hint at one.
 - **Somebody not on the project that month** and with nothing in it gets no sheet.
@@ -683,10 +690,10 @@ region check, and every project write reconciles the adjustments
 | Route | Purpose |
 |---|---|
 | `POST/PUT /api/projects` | `kind` and `contract` on create/update; 422 from the validators, at the term's path (`contract.terms.0`) |
-| `GET /api/projects?include=this_week` | adds `contract_expected`, `contract_worked`, `contract_remaining`, `balance` for the current week |
+| `GET /api/projects?include=this_week` | adds `contract_expected`, `contract_worked`, `contract_worked_elsewhere`, `contract_remaining`, `balance` for the current week |
 | `PUT /api/projects/{id}/contract` | replace terms / region / company holidays / holidays not given / opening balance / `ended_on` / vacation entitlement as one object, except a holiday list or `vacation` the request leaves out; `kind` untouched |
-| `GET /api/projects/{id}/contract/week?week_of=` | `{week_of, expected, worked, remaining, balance, balance_as_of, balance_opening, balance_worked, balance_expected_through, balance_adjusted, days: [{date, expected, worked, holiday, absence}]}` |
-| `GET /api/projects/{id}/ledger?weeks=` | any kind: N weeks (1–104, default 8) newest first, each with `contract_expected`, `balance_end`, `balance_moved` and its `adjustments` (each with `applied`); `since`; `totals` as of today, `adjusted` among them; `ended_balance` |
+| `GET /api/projects/{id}/contract/week?week_of=` | `{week_of, expected, worked, worked_elsewhere, remaining, balance, balance_as_of, balance_opening, balance_worked, balance_worked_elsewhere, balance_expected_through, balance_adjusted, days: [{date, expected, worked, worked_elsewhere, holiday, absence}]}` |
+| `GET /api/projects/{id}/ledger?weeks=` | any kind: N weeks (1–104, default 8) newest first, each with `contract_expected`, `contract_worked`, `contract_days`, `balance_end`, `balance_moved` and its `adjustments` (each with `applied`); `since`; `totals` as of today, `adjusted` among them; `ended_balance` |
 | `GET /api/projects/{id}/holidays?year=&include=not_given` | the contract's holidays by date as `[{date, name, source, given}]`: the region's the employer gives and the company's (`source: region \| company`), all `given: true`; `include=not_given` adds the region's on `holidays_not_given` with `given: false`, even where a company day covers the date, which is then listed twice, the region's row first. Only company days without a region; `[]` without a contract |
 | `GET /api/projects/{id}/month-sheet?month=` | the same month as JSON, with each day's first start, last end and breaks: the sheet to print |
 | `GET /api/projects/{id}/timesheet.csv?month=` | a day job's month (`YYYY-MM`, required) as CSV, one row per finished day inside the contract, a "brought forward" row first and a "total" row last; `Content-Disposition: attachment`, no filename |
@@ -751,6 +758,11 @@ region check, and every project write reconciles the adjustments
   close on `ended_on` once that day has passed — the final balance before
   a settlement after it, null otherwise, on `ended_on` itself too, whose
   hours still count.
+- **A contract may count hours on other projects.** An employer's can take in
+  the hours on all of the organisation's projects
+  ([organisations.md](organisations.md), decision 39). Every figure of the
+  contract then has them, and `worked_elsewhere` beside it says how many of
+  its hours they are; 0 on any other contract.
 - **Absences.** `GET` defaults each bound to the current year in `tz`.
   `POST` answers 201 even when it replaced one, and is accepted on a day
   job with no contract yet — leave first, contract later. `DELETE` is by
@@ -779,14 +791,18 @@ region check, and every project write reconciles the adjustments
   they refuse stops the import with its error, there being no transaction:
   the projects before it stay restored, and no session, absence or
   adjustment is written; importing again once the conflict is fixed is
-  safe. An absence or an adjustment they refuse is left out and listed
-  under `skipped` with its route's code, not a failure of the file: an
-  absence outlives a kind change away from `day_job`, so an honest export
+  safe. An organisation's project whose contract may not be put back is
+  the exception: it stays as it is and is listed under `skipped`. An
+  absence or an adjustment they refuse is left out and listed under
+  `skipped` with its route's code, not a failure of the file: an absence
+  outlives a kind change away from `day_job`, so an honest export
   carries one its route now refuses.
 - **`this_week` on the index** is the week route's current week, null on
   anything but a day job with a contract. `contract_worked` sits beside
   `weekly_minutes` because they differ: `weekly_minutes` is the personal
-  goal's, completed beats only, where the contract counts a running timer.
+  goal's, completed beats only, where the contract counts a running timer
+  and, with `contract_worked_elsewhere`, may count other projects' hours. So a
+  total over projects adds `weekly_minutes`.
 - **Holidays are cached per region and year**: the balance rebuilds
   every year since the contract started on each request, and some
   regions cost ~10 ms a year. The cache keeps the 4,096 most recently

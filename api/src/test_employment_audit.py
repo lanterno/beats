@@ -45,7 +45,7 @@ class TestMyAuditLog:
         assert managed["actor_name"]
         assert managed["project_id"] == project["id"]
         assert managed["project_name"] == project["name"]
-        assert managed["details"] == {"terms": 1, "superseded_timesheets": 0}
+        assert managed["details"] == {"terms": 1, "reach": "own", "superseded_timesheets": 0}
         # Joining was the member's own act.
         assert joined["by_you"] is True
         assert joined["actor_name"] is None

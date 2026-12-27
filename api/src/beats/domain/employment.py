@@ -31,11 +31,11 @@ compliance day all bucket by it, so two deciders in two countries agree on
 what "September" was.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from beats.domain.approval import freeze_month
+from beats.domain.approval import Approval, SheetStanding, freeze_month, sheet_standings
 from beats.domain.billing import utc_range
 from beats.domain.ceilings import check_assigned_contract_fits
 from beats.domain.company_holidays import (
@@ -52,9 +52,7 @@ from beats.domain.contract_rules import (
     keep_unsent_contract_fields,
     reconcile_adjustments,
 )
-from beats.domain.contracts import (
-    contract_diverges_from,
-)
+from beats.domain.contracts import contract_diverges_from
 from beats.domain.exceptions import (
     AbsenceRequestNotFound,
     MemberAdjustment,
@@ -78,6 +76,8 @@ from beats.domain.models import (
     Beat,
     CompanyHoliday,
     Contract,
+    ContractReach,
+    CountedBy,
     FrozenMonth,
     OrgAbsenceRequest,
     OrgAssignment,
@@ -101,6 +101,15 @@ from beats.domain.organisation_record import (
 )
 from beats.domain.organisations import Member, OrganisationService
 from beats.domain.ports import ContractAdjustments
+from beats.domain.reach_guards import (
+    check_reach_write,
+    mark_moved,
+    moved_by,
+    reach_taken_by,
+    refuse_day_off,
+    refuse_locked_elsewhere,
+    write_reach,
+)
 from beats.domain.retention import effective_retention_years, retention_cutoff
 from beats.domain.timesheet import month_end
 from beats.domain.utils import local_date
@@ -108,6 +117,14 @@ from beats.domain.utils import local_date
 
 def month_of(day: date) -> date:
     return day.replace(day=1)
+
+
+def _reach_told(reach: ContractReach | None) -> str:
+    """What a contract counts, as the audit log says it: its own project, all
+    of them, or all from a day."""
+    if reach is None:
+        return "own"
+    return reach.from_day.isoformat() if reach.from_day else "all"
 
 
 class EmploymentService(OrganisationService):
@@ -226,10 +243,17 @@ class EmploymentService(OrganisationService):
 
     async def read_contract(
         self, organisation_id: str, actor: str, project_id: str, user_id: str
-    ) -> OrgAssignment:
-        """The assignment with its contract, for the decider editing it."""
-        await self._decider(organisation_id, actor, user_id)
-        return await self._active_assignment(organisation_id, project_id, user_id)
+    ) -> tuple[OrgAssignment, CountedBy | None]:
+        """The assignment with its contract, for the decider editing it, and
+        the contract on another project that counts all of the member's hours
+        over the same days, which would refuse this one a reach."""
+        member = await self._decider(organisation_id, actor, user_id)
+        assignment = await self._active_assignment(organisation_id, project_id, user_id)
+        return assignment, await self._reach_taken_by(member, assignment)
+
+    async def _reach_taken_by(self, member: Member, assignment: OrgAssignment) -> CountedBy | None:
+        organisation = member.organisation
+        return await reach_taken_by(self.store, organisation, assignment, self._today(organisation))
 
     async def set_contract(
         self,
@@ -240,7 +264,9 @@ class EmploymentService(OrganisationService):
         contract: Contract | None,
         managed: bool,
         adjustments: ContractAdjustments,
-    ) -> OrgAssignment:
+        reach: ContractReach | None = None,
+        keep_reach: bool = True,
+    ) -> tuple[OrgAssignment, CountedBy | None]:
         """Write the employer's contract on an assignment, or hand it back.
 
         With `managed`, the terms are the employer's from here: the member's
@@ -258,8 +284,16 @@ class EmploymentService(OrganisationService):
         it. Both of the ones this used to skip are here (#412) — only a day
         job carries a contract, and a first day moved later past a balance
         adjustment is refused rather than dropping it from the balance.
+
+        `reach` is whether the contract counts the member's hours on the
+        organisation's other projects too, and from which day (decision 39);
+        with `keep_reach` it stays as it was. Handing the contract back leaves
+        it as it is, and cannot change it (409 NOT_MANAGED), and without a
+        contract there is none. `check_reach_write` has what refuses one, asked
+        before the member's adjustments are touched, and `write_reach` asks
+        again of what was written beside it.
         """
-        await self._decider(organisation_id, actor, user_id)
+        member = await self._decider(organisation_id, actor, user_id)
         await self._active_assignment(organisation_id, project_id, user_id)
         project = await self.store.get_project(organisation_id, project_id)
         if project is None:
@@ -271,17 +305,38 @@ class EmploymentService(OrganisationService):
             raise NotADayJob()
         while True:  # again from the start where the assignment changed under it
             assignment = await self._active_assignment(organisation_id, project_id, user_id)
-            written = await self._checked_contract(assignment, contract, adjustments)
-            saved = await self._write_contract(
-                actor,
-                assignment,
-                written,
-                "contract.managed" if managed else "contract.released",
-                managed=managed,
-                terms=len(written.terms) if written is not None else 0,
+            wanted = assignment.reach if keep_reach else reach
+            if not managed and wanted != assignment.reach:
+                raise NotManaged()
+            assignments = await self.store.counting_assignments(organisation_id, user_id=user_id)
+            sent = contract or assignment.contract
+            after = assignment.model_copy(
+                update={
+                    "contract": sent,
+                    "contract_managed": managed,
+                    "reach": wanted if sent is not None else None,
+                }
             )
+            await check_reach_write(self.store, member.organisation, assignment, after, assignments)
+            written = await self._checked_contract(assignment, contract, adjustments)
+            details: dict[str, Any] = {"terms": len(written.terms) if written is not None else 0}
+            if managed:
+                details["reach"] = _reach_told(after.reach)
+            ended, ends = (c.ended_on if c else None for c in (assignment.contract, written))
+            if ends != ended:
+                details["ended_on"] = ends.isoformat() if ends else "none"
+            after = after.model_copy(update={"contract": written})
+            saved = await write_reach(self.store, member.organisation, assignment, after)
             if saved is not None:
-                return saved
+                await self._contract_written(
+                    actor,
+                    assignment,
+                    written,
+                    "contract.managed" if managed else "contract.released",
+                    moved=moved_by(assignments, after, self._zone(member.organisation)),
+                    details=details,
+                )
+                return saved, await self._reach_taken_by(member, saved)
 
     async def _checked_contract(
         self,
@@ -304,41 +359,40 @@ class EmploymentService(OrganisationService):
         )
         return contract
 
-    async def _write_contract(
+    async def _contract_written(
         self,
         actor: str,
         assignment: OrgAssignment,
         contract: Contract | None,
         event: str,
         *,
-        managed: bool,
-        **details: Any,
-    ) -> OrgAssignment | None:
-        """Store a checked contract, mark the approvals it moves and audit it.
-        None, with nothing done, when the assignment has ended or its contract
-        is no longer the one the check was made against.
+        details: Mapping[str, Any],
+        moved: Mapping[str, date] | None = None,
+    ) -> None:
+        """Mark the approvals that a contract now stored on `assignment` moves, and
+        audit it.
 
         Never refused for an approved month; the approvals whose figures
         the new contract moves are marked instead (decision 23), from the day
-        the two contracts diverge."""
-        saved = await self.store.write_assigned_contract(assignment, contract, managed=managed)
-        if saved is None:
-            return None
-        superseded = 0
-        from_day = contract_diverges_from(
+        the two contracts diverge, and so are those of the contracts that gain
+        or lose hours on another project by it (`moved`, decision 39)."""
+        from_days = dict(moved or {})
+        diverges = contract_diverges_from(
             assignment.contract,
             contract,
             assignment.carried.before if assignment.carried is not None else None,
         )
-        if from_day is not None:
-            superseded = await self.store.mark_timesheets_superseded(
-                assignment.organisation_id,
-                assignment.project_id,
-                assignment.user_id,
-                from_day=from_day,
-                by=actor,
-                at=self._now(),
-            )
+        if diverges is not None:
+            own = assignment.project_id
+            from_days[own] = min(diverges, from_days.get(own, diverges))
+        superseded = await mark_moved(
+            self.store,
+            assignment.organisation_id,
+            assignment.user_id,
+            from_days,
+            actor,
+            self._now(),
+        )
         await self._audit(
             assignment.organisation_id,
             actor,
@@ -348,7 +402,6 @@ class EmploymentService(OrganisationService):
             **details,
             superseded_timesheets=superseded,
         )
-        return saved
 
     # --- the same company holidays for everybody on a project ----------------------
 
@@ -415,17 +468,18 @@ class EmploymentService(OrganisationService):
         for write in writes:
             while write is not None:
                 assignment, contract, change = write
-                if await self._write_contract(
-                    actor,
-                    assignment,
-                    contract,
-                    "contract.holidays",
-                    managed=True,
-                    year=year,
-                    added=change.added,
-                    renamed=change.renamed,
-                    removed=change.removed,
+                if await self.store.write_assigned_contract(
+                    assignment, contract, managed=True, reach=assignment.reach
                 ):
+                    details = {
+                        "year": year,
+                        "added": change.added,
+                        "renamed": change.renamed,
+                        "removed": change.removed,
+                    }
+                    await self._contract_written(
+                        actor, assignment, contract, "contract.holidays", details=details
+                    )
                     changed += 1
                     break
                 now = await self.store.assignment(organisation_id, project_id, assignment.user_id)
@@ -494,14 +548,17 @@ class EmploymentService(OrganisationService):
         correction the member asked for aloud. The beat is the member's own
         document on their own timeline, stamped as the organisation's record
         and marked with who entered it, and the act is audited. Refused
-        inside an approved month."""
+        inside an approved month, of this project or of another whose contract
+        counts these hours."""
         member = await self._decider(organisation_id, actor, user_id)
         await self._active_assignment(organisation_id, project_id, user_id)
         if end <= start:
             from beats.domain.exceptions import InvalidEndTime
 
             raise InvalidEndTime()
-        await self._refuse_locked_instant(project_id, user_id, start, member)
+        day = local_date(start, self._zone(member.organisation))
+        await self._refuse_locked_day(project_id, user_id, day, member)
+        await refuse_locked_elsewhere(self.store, member.organisation, project_id, user_id, day)
         beat = await beats.create(
             Beat(
                 project_id=project_id,
@@ -536,11 +593,14 @@ class EmploymentService(OrganisationService):
         note: str | None,
     ) -> OrgAbsenceRequest:
         """Ask for a day off on a managed assignment. On an unmanaged one the
-        member books it directly, as before (409 NOT_MANAGED here)."""
+        member books it directly, as before (409 NOT_MANAGED here). Refused on
+        a day whose hours another project's contract counts, here and when it is
+        approved: days off belong there (409 DAY_OFF_ON_CONTRACT)."""
         member = await self._member(organisation_id, user_id)
         assignment = await self._active_assignment(organisation_id, project_id, user_id)
         if not assignment.contract_managed:
             raise NotManaged()
+        await refuse_day_off(self.store, member.organisation, project_id, user_id, day)
         await self._refuse_locked_day(project_id, user_id, day, member)
         request = await self.store.create_absence_request(
             OrgAbsenceRequest(
@@ -605,8 +665,10 @@ class EmploymentService(OrganisationService):
         if request.status is not RequestStatus.PENDING:
             raise RequestAlreadyDecided()
         if approve:
+            asked = request.project_id, request.user_id, request.date
             await self._active_assignment(organisation_id, request.project_id, request.user_id)
-            await self._refuse_locked_day(request.project_id, request.user_id, request.date, member)
+            await refuse_day_off(self.store, member.organisation, *asked)
+            await self._refuse_locked_day(*asked, member)
         decided = await self.store.decide_absence_request(
             organisation_id,
             request_id,
@@ -703,6 +765,15 @@ class EmploymentService(OrganisationService):
             sheets = [s for s in sheets if s.user_id in scope]
         return sheets
 
+    async def standings(
+        self, organisation_id: str, sheets: list[OrgTimesheet]
+    ) -> dict[tuple[str, str, date], SheetStanding]:
+        """`sheet_standings` of sheets their reader was already given."""
+        organisation = await self.store.get_organisation(organisation_id)
+        if organisation is None or not sheets:
+            return {}
+        return await sheet_standings(self.store, self.records, organisation, sheets)
+
     async def timesheet_figures(
         self, organisation_id: str, actor: str, sheet_id: str
     ) -> FrozenMonth:
@@ -715,7 +786,7 @@ class EmploymentService(OrganisationService):
         member = await self._decider(organisation_id, actor, sheet.user_id)
         if sheet.status is TimesheetStatus.APPROVED:
             raise TimesheetAlreadyApproved()
-        return await self._freeze(member, sheet)
+        return (await self._freeze(member, sheet)).frozen
 
     async def decide_timesheet(
         self,
@@ -736,9 +807,7 @@ class EmploymentService(OrganisationService):
         member = await self._decider(organisation_id, actor, sheet.user_id)
         if sheet.status is TimesheetStatus.APPROVED:
             raise TimesheetAlreadyApproved()
-        frozen: dict[str, Any] | None = None
-        if approve:
-            frozen = (await self._freeze(member, sheet)).model_dump(mode="json")
+        approval = await self._freeze(member, sheet) if approve else None
         decided = await self.store.set_timesheet_state(
             organisation_id,
             sheet_id,
@@ -751,7 +820,9 @@ class EmploymentService(OrganisationService):
             decided_by=actor,
             at=self._now(),
             comment=comment,
-            frozen=frozen,
+            frozen=approval.frozen if approval else None,
+            counted_days=approval.counted_days if approval else [],
+            counted_projects=approval.counted_projects if approval else None,
         )
         if decided is None:
             raise TimesheetAlreadyApproved()
@@ -769,7 +840,8 @@ class EmploymentService(OrganisationService):
         self, organisation_id: str, actor: str, sheet_id: str, reason: str
     ) -> OrgTimesheet:
         """Lift an approved month's lock, with a reason, recorded. The frozen
-        figures go with it; re-approval freezes afresh."""
+        figures go with it, and so do the days it closed on other projects;
+        re-approval freezes afresh."""
         sheet = await self.store.get_timesheet(organisation_id, sheet_id)
         if sheet is None:
             raise TimesheetNotFound()
@@ -783,6 +855,8 @@ class EmploymentService(OrganisationService):
             at=self._now(),
             comment=reason,
             frozen=None,
+            counted_days=[],
+            counted_projects=None,
         )
         if reopened is None:
             raise TimesheetNotFound()
@@ -797,7 +871,7 @@ class EmploymentService(OrganisationService):
         )
         return reopened
 
-    async def _freeze(self, member: Member, sheet: OrgTimesheet) -> FrozenMonth:
+    async def _freeze(self, member: Member, sheet: OrgTimesheet) -> Approval:
         return await freeze_month(
             self.store,
             self.records,
@@ -815,12 +889,6 @@ class EmploymentService(OrganisationService):
         sheet = await self.store.find_timesheet(project_id, user_id, month)
         if sheet is not None and sheet.status is TimesheetStatus.APPROVED:
             raise PeriodApproved(month)
-
-    async def _refuse_locked_instant(
-        self, project_id: str, user_id: str, instant: datetime, member: Member
-    ) -> None:
-        day = local_date(instant, self._zone(member.organisation))
-        await self._refuse_locked_day(project_id, user_id, day, member)
 
     # --- the audit log, read (stage 4) ----------------------------------------------
 

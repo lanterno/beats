@@ -67,6 +67,7 @@ from beats.coach.reads.sessions import names_of
 from beats.coach.reads.weeks import GET_PLAN, WEEKS_AT_MOST, project_ledger
 from beats.coach.tools import tool_context
 from beats.domain.billing import utc_range
+from beats.domain.contract_reach import counts_others
 from beats.domain.contracts import round_hours
 from beats.domain.exceptions import (
     NoContract,
@@ -255,6 +256,7 @@ def _public_project(ctx: ToolContext, project: Project) -> PublicProject:
             "weekly_goal_hours": page_hours(hours) if hours else None,
             "goal_type": goal_type.value if hours else None,
             "goal_set_by": set_by if hours else None,
+            "contract_counts_other_projects": counts_others(project, ctx.today),
         }
     )
 
@@ -414,11 +416,19 @@ async def _this_week(ctx: ToolContext, project: Project) -> PublicProjectWeek:
     return PublicProjectWeek.model_validate(
         {
             **_ref(project).model_dump(),
-            **week.model_dump(include={"worked_hours", "goal_hours", "goal_type"}),
+            **week.model_dump(
+                include={
+                    "worked_hours",
+                    "counted_from_other_projects_hours",
+                    "goal_hours",
+                    "goal_type",
+                }
+            ),
             "goal_set_by": GOAL_SET_BY[week.goal_set_by],
             "left_hours": max(0.0, left) if left is not None else None,
             "goal_met": left <= 0 if left is not None else None,
             "balance_hours": balance.balance.hours if balance else None,
+            "contract_withheld": ledger.contract_withheld,
         }
     )
 
@@ -471,6 +481,7 @@ async def list_project_weeks(
         else None,
         contract_ended_on=data.contract_ended_on,
         balance_when_the_contract_ended_hours=ended.hours if ended else None,
+        contract_withheld=data.contract_withheld,
     )
 
 
@@ -549,8 +560,9 @@ async def get_project_timesheet(
     request: Request, project_id: ProjectId, month: MonthQuery, caller: CallerDep
 ) -> Response:
     """One month of a day job as CSV, a row for each finished day under the contract: hours
-    expected and worked, holidays, days off, adjustments and the balance. A row called
-    `brought forward` comes first and one called `total` last."""
+    expected and worked, holidays, days off, adjustments and the balance, and last how many of
+    the hours worked were on other projects, where an employer's contract counts those too. A
+    row called `brought forward` comes first and one called `total` last."""
     ctx = await caller.context()
     await _day_job(ctx, project_id)
     sheet = await ctx.repos.contracts.timesheet(project_id, month, ctx.tz)

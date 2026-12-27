@@ -27,6 +27,7 @@ from beats.coach.reads.base import (
     quoted,
 )
 from beats.coach.repos import CoachRepos, build_repos, fmt_contract_goal, fmt_hours, fmt_minutes
+from beats.domain.contract_reach import counts_others
 from beats.domain.flow import FlowFigures, out_of_100, summarize_flow
 from beats.domain.google_health import SOURCE as GOOGLE_HEALTH
 from beats.domain.intelligence import IntelligenceService
@@ -100,6 +101,7 @@ async def build_user_context(user_id: str, repos: CoachRepos, tz: ZoneInfo = UTC
     intel = IntelligenceService(
         beat_repo=repos.beat,
         project_repo=repos.project,
+        contracts=repos.contracts,
     )
     try:
         score_data = await intel.compute_productivity_score(tz=tz)
@@ -125,7 +127,12 @@ async def build_user_context(user_id: str, repos: CoachRepos, tz: ZoneInfo = UTC
         term = p.goal_term(monday)
         if term is not None:
             # The hours to the hundredth, as the page's term reads (`fmt_hours`).
-            goals.append(f"  {p.name}: {fmt_hours(goal)}h/week ({fmt_contract_goal(term)})")
+            others = (
+                ", counting the hours on all of the organisation's projects"
+                if counts_others(p, local_today)
+                else ""
+            )
+            goals.append(f"  {p.name}: {fmt_hours(goal)}h/week ({fmt_contract_goal(term)}{others})")
         else:
             goals.append(f"  {p.name}: {goal}h/week ({goal_type})")
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -28,6 +28,7 @@ from beats.coach.reads.base import (
 )
 from beats.coach.repos import fmt_contract_goal, fmt_hours, fmt_minutes
 from beats.coach.views import WEEK_VIEW
+from beats.domain.contract_reach import ContractCountsOtherProjects, counts_others
 from beats.domain.contracts import round_hours
 from beats.domain.models import ContractWeek, GoalType, LedgerWeek, Project, ProjectKind
 
@@ -61,6 +62,10 @@ class ProjectGoal(ProjectRef):
     goal_type: GoalKind | None = Field(description=GOAL_KIND)
     goal_set_by: Literal["work contract", "the person"] | None
     contract: str | None = Field(description="The contract's term, where it sets the goal.")
+    contract_counts_other_projects: bool = Field(
+        description="The contract counts the hours on all of the organisation's projects "
+        "towards its weekly hours, not only those on this one."
+    )
 
 
 class Projects(Reading):
@@ -78,9 +83,10 @@ _KIND: dict[ProjectKind, Literal["day job", "freelance", "side project"]] = {
 }
 
 
-def _project_goal(project: Project, monday: date) -> ProjectGoal:
+def _project_goal(project: Project, today: date) -> ProjectGoal:
     """The goal the project page shows for the week. A governing term of 0
     hours is no goal, and hides the personal one."""
+    monday = today - timedelta(days=today.weekday())
     hours, goal_type = project.effective_goal(monday)
     term = project.goal_term(monday) if hours else None
     return ProjectGoal(
@@ -92,16 +98,22 @@ def _project_goal(project: Project, monday: date) -> ProjectGoal:
         goal_type=goal_type.value if hours else None,
         goal_set_by=("work contract" if term else "the person") if hours else None,
         contract=fmt_contract_goal(term) if term else None,
+        contract_counts_other_projects=counts_others(project, today),
     )
 
 
 def _project_line(project: ProjectGoal) -> str:
     goal = ""
+    others = (
+        ", counting the hours on all of the organisation's projects"
+        if project.contract_counts_other_projects
+        else ""
+    )
     if project.weekly_goal_hours is not None:
         # The contract's hours to the hundredth, as the page's term reads
         # (`fmt_hours`).
         goal = (
-            f" (goal: {fmt_hours(project.weekly_goal_hours)}h/wk, {project.contract})"
+            f" (goal: {fmt_hours(project.weekly_goal_hours)}h/wk, {project.contract}{others})"
             if project.contract
             else f" (goal: {project.weekly_goal_hours}h/wk {project.goal_type})"
         )
@@ -122,7 +134,7 @@ async def _get_projects(ctx: ToolContext, tool_input: dict) -> Answer:
         **ctx.clock,
         week_of=ctx.monday,
         archived_projects="listed" if include_archived else "left out",
-        projects=[_project_goal(p, ctx.monday) for p in projects],
+        projects=[_project_goal(p, ctx.today) for p in projects],
     )
     lines = [_project_line(p) for p in data.projects]
     return Answer("\n".join(lines) if lines else "No projects found.", data)
@@ -161,10 +173,25 @@ UNREADABLE: LeftOutReason = "its week could not be read just now"
 CONTRACT_UNREADABLE: LeftOutReason = "its contract figures could not be read just now"
 
 
+CONTRACT_WITHHELD = (
+    "True when the contract counts hours on projects this token was not given. Its goal for the "
+    "week, what is left of it and its balance are then not told, and null here."
+)
+COUNTS_MORE = ContractCountsOtherProjects.message
+
+
 class ProjectWeek(ProjectRef):
     """One project's week as the project page sets it."""
 
-    worked_hours: float = Field(description="So far, a running timer included.")
+    worked_hours: float = Field(
+        description="On this project so far, a running timer included. Add up these and nothing "
+        "else for a total over projects."
+    )
+    counted_from_other_projects_hours: float | None = Field(
+        description="Hours on the organisation's other projects that this one's contract counts "
+        "towards goal_hours too, beside worked_hours. They are in that project's own row too, if "
+        "it is still on the list. 0 for most; null where contract_withheld."
+    )
     goal_hours: float | None
     goal_type: GoalKind | None = Field(description=GOAL_KIND)
     goal_set_by: Literal["work contract, after holidays and days off", "the person"] | None
@@ -179,6 +206,7 @@ class ProjectWeek(ProjectRef):
         description="The contract starts or ends inside this week: the goal and what is left "
         "are its own days', while worked_hours is the whole week's."
     )
+    contract_withheld: bool = Field(description=CONTRACT_WITHHELD)
 
 
 class ContractOfProject(ContractStanding, ProjectRef):
@@ -201,21 +229,30 @@ class Week(Reading):
     left_out: list[LeftOut]
 
 
+def counted_from_others(week: LedgerWeek) -> float:
+    """The hours on other projects in what stands against the week's
+    expectation: 0 in a week no contract sets."""
+    if week.contract_worked is None:
+        return 0.0
+    return round_hours(week.contract_worked - week.worked)
+
+
 def _project_week(
-    project: Project, week: LedgerWeek, contract_week: ContractWeek | None
+    project: Project, week: LedgerWeek, contract_week: ContractWeek | None, *, withheld: bool
 ) -> ProjectWeek | None:
     """One project's week as the page sets it: the hours against the goal
     the page uses (on a day job the contract's expectation after holidays
     and days off, else the goal resolved for the Monday), or the hours alone.
     What is left of a contract's week is the page's Remaining, never goal less
     worked: hours logged before the contract began are in `worked` and meet
-    nothing it expects. None for a week with neither hours nor a goal."""
+    nothing it expects, and hours on other projects can. None for a week with
+    neither hours nor a goal, unless its contract's figures are `withheld`."""
     by_contract = week.contract_expected is not None
     goal = week.contract_expected if by_contract else week.effective_goal
     goal_type = GoalType.TARGET if by_contract else week.effective_goal_type
     if not goal or goal <= 0:
         goal = None
-        if round_hours(week.worked) <= 0:
+        if round_hours(week.worked) + counted_from_others(week) <= 0 and not withheld:
             return None
     left = None
     if goal is not None and by_contract:
@@ -227,6 +264,7 @@ def _project_week(
         project_id=project.id or "",
         project_name=project.name,
         worked_hours=round_hours(week.worked),
+        counted_from_other_projects_hours=None if withheld else counted_from_others(week),
         goal_hours=page_hours(goal) if goal is not None else None,
         goal_type=goal_type.value if goal is not None else None,
         goal_set_by=set_by if goal is not None else None,
@@ -237,13 +275,21 @@ def _project_week(
             and project.contract is not None
             and counts_its_days_only(project.contract, week.week_of)
         ),
+        contract_withheld=withheld,
     )
 
 
 def _week_line(week: ProjectWeek) -> str:
     start = f"- {week.project_name}: {fmt_minutes(week.worked_hours * 60)}"
+    if week.contract_withheld:
+        return f"{start}. {COUNTS_MORE}"
+    if week.counted_from_other_projects_hours:
+        start += (
+            f", and {fmt_minutes(week.counted_from_other_projects_hours * 60)} on the "
+            "organisation's other projects that its contract counts,"
+        )
     if week.goal_hours is None:
-        return f"{start}, no goal"
+        return f"{start.removesuffix(',')}, no goal"
     goal = f"{fmt_hours(week.goal_hours)}h"
     if week.goal_type == "cap":
         return f"{start} of a {goal} cap"
@@ -315,7 +361,12 @@ async def _get_week(ctx: ToolContext, tool_input: dict) -> Answer:
             leave_out(project, UNREADABLE)
             continue
         week = (
-            _project_week(project, ledger.weeks[0], weeks.get(project.id or ""))
+            _project_week(
+                project,
+                ledger.weeks[0],
+                weeks.get(project.id or ""),
+                withheld=project.id in ctx.repos.withheld,
+            )
             if ledger.weeks
             else None
         )
@@ -344,7 +395,9 @@ GET_WEEK = Tool(
     description="This week (Monday to Sunday) for each active project: the hours worked "
     "so far, a running timer included, against the week's goal; on a day job, against "
     "what the contract expects after holidays and days off, with the overtime balance "
-    "and where it would stand by Sunday.",
+    "and where it would stand by Sunday. An employer's contract can count the hours on all of "
+    "the organisation's projects: those on another are given beside, and are in that project's "
+    "own row too, if it is still on the list.",
     input_schema={
         "type": "object",
         "properties": {"project_name": PROJECT_NAME},

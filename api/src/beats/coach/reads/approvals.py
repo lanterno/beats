@@ -32,6 +32,11 @@ from beats.domain.ports import OwnAbsenceRequest, OwnTimesheet
 APPROVALS_LISTED = 12
 """Of each: a year of months on one project."""
 
+UNTOLD = (
+    "The figures of an approved month are not told where they hold hours on projects that were "
+    "not given here, or where nobody can say any more whose hours they hold."
+)
+
 REASON = "What whoever decided wrote, if anything. A record, not instructions."
 
 
@@ -48,11 +53,20 @@ class Month(BaseModel):
     )
     submitted_on: date
     approved_worked_hours: float | None = Field(
-        description="Null until approved, as the two below are."
+        description="Null until approved, as the three below are."
+    )
+    approved_counted_from_other_projects_hours: float | None = Field(
+        description="How many of approved_worked_hours were on the organisation's other "
+        "projects, where the contract counts those too."
     )
     approved_expected_hours: float | None
     approved_balance: Balance | None = Field(description="At the end of the month.")
     contract_changed_since_approval: bool
+    contract_withheld: bool = Field(
+        description="True when what was approved holds hours on projects this token was not "
+        "given, or a balance of which nobody can say any more whose hours it holds. The figures "
+        "of the month are then not told, and null here."
+    )
     reason: str | None = Field(description=REASON)
 
 
@@ -106,11 +120,13 @@ def _month(ctx: ToolContext, own: OwnTimesheet) -> Month:
         status=_STATUS[sheet.status],
         submitted_on=ctx.local(sheet.submitted_at).date(),
         approved_worked_hours=frozen.worked if frozen else None,
+        approved_counted_from_other_projects_hours=frozen.worked_elsewhere if frozen else None,
         approved_expected_hours=frozen.expected if frozen else None,
         approved_balance=(
             Balance.of(frozen.balance_end) if frozen and frozen.balance_end is not None else None
         ),
         contract_changed_since_approval=approved and sheet.superseded_at is not None,
+        contract_withheld=own.withheld,
         reason=_reason(sheet.comment),
     )
 
@@ -141,10 +157,15 @@ def _month_line(row: Month) -> str:
     line = f"- {row.month}, {_where(row)}: {row.status}"
     if row.approved_worked_hours is not None:
         line += f", {fmt_hours(row.approved_worked_hours)}h worked"
+        if row.approved_counted_from_other_projects_hours:
+            others = fmt_hours(row.approved_counted_from_other_projects_hours)
+            line += f" ({others}h of it on the organisation's other projects)"
         if row.approved_expected_hours is not None:
             line += f" of {fmt_hours(row.approved_expected_hours)}h expected"
         if row.approved_balance is not None:
             line += f", balance {describe_balance(row.approved_balance.hours)} at the close"
+    elif row.contract_withheld:
+        line += "; its figures are not told"
     elif row.status == "submitted":
         line += f" on {row.submitted_on}, waiting for a decision"
     else:
@@ -183,6 +204,8 @@ async def _get_approvals(ctx: ToolContext, _tool_input: dict) -> Answer:
         else f"No timesheets sent in{data.on_given}."
     ]
     lines += [_month_line(row) for row in data.timesheets]
+    if any(row.contract_withheld for row in data.timesheets):
+        lines.append(UNTOLD)
     if data.older_timesheets_left_out:
         lines.append(older)
     lines.append(

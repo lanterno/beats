@@ -34,6 +34,7 @@ from beats.coach_fakes import (
     _text_block,
     _to_fixed_1,
 )
+from beats.domain_fakes import _FakeHoursElsewhere
 from beats.infrastructure.database import Database
 from beats.settings import settings
 
@@ -393,6 +394,7 @@ class TestPartTimePercentReadsAsThePage:
             beat_repo=_FakeBeatRepoForTools([]),
             absence_repo=_FakeAbsenceStoreForCoach([]),
             adjustment_repo=_FakeAdjustmentStoreForCoach([]),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: CONTRACT_NOW.astimezone(tz),
         )
         week = await service.week_for(job, [], None, ZURICH)
@@ -486,6 +488,7 @@ class TestContractSectionReadsAsThePage:
             beat_repo=_FakeBeatRepoForTools([]),
             absence_repo=_FakeAbsenceStoreForCoach(absences),
             adjustment_repo=_FakeAdjustmentStoreForCoach([]),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: CONTRACT_NOW.astimezone(tz),
         )
         started = datetime(2026, 5, 26, 7, tzinfo=UTC)

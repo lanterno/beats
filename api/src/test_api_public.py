@@ -39,7 +39,7 @@ from beats.api.routers.public_api import router
 from beats.auth import account_access
 from beats.domain.timesheet import TIMESHEET_COLUMNS
 from mcp_helpers import _bearer, _mint, _rpc
-from organisation_helpers import _new_user, _seeded_id
+from organisation_helpers import Firm, _new_user, _seeded_id
 from reach_helpers import PLACE, REPOSITORY, SENTINELS, Life, _plant, a_life
 
 KEYS = "/api/account/api-keys"
@@ -303,6 +303,48 @@ class TestSomeProjects:
             assert theirs.status_code == 404, path
             assert theirs.json() == nobodys.json()
 
+    def test_a_contracts_figures_are_told_whole_or_not_at_all(self, client, auth_headers, mongo):
+        """An employer's contract on Dock counts Quay's hours too
+        (docs/organisations.md, decision 39): a key without Quay is told
+        nothing they could be worked out from, however many they are."""
+        firm = Firm(client, auth_headers)
+        quay = firm.project("Quay")
+        firm.reach()
+        today = datetime.now(UTC).date()
+        monday = today - timedelta(days=today.weekday())
+        firm.log(firm.dock, f"{monday}T00:00:00", 5)
+        beats = [firm.log(quay, f"{day}T00:00:00", 1) for day in ("2026-03-03", monday)]
+        member = firm.member
+        dock_alone = _key(client, member, project_ids=[firm.dock])
+
+        def told() -> dict[str, str]:
+            said = _everything(client, dock_alone, [firm.dock])
+            return {asked: text for asked, text in said.items() if "/timer" not in asked}
+
+        little = told()
+        for beat in beats:
+            begun = datetime.fromisoformat(beat["start"])
+            mongo.timeLogs.update_one(
+                {"_id": ObjectId(beat["id"])}, {"$set": {"end": begun + timedelta(hours=7.25)}}
+            )
+        assert told() == little
+        assert quay not in "".join(little.values())
+
+        (row,) = _read(client, dock_alone, "week")["projects"]
+        assert (row["worked_hours"], row["contract_withheld"]) == (5, True)
+        untold = ("goal_hours", "left_hours", "goal_met", "balance_hours")
+        assert [row[figure] for figure in untold] == [None] * 4
+        month = _get(client, dock_alone, f"projects/{firm.dock}/timesheet.csv", month="2026-03")
+        assert (month.status_code, month.json()["code"]) == (409, "CONTRACT_COUNTS_OTHER_PROJECTS")
+
+        both = _key(client, member, project_ids=[firm.dock, quay])
+        paths = ("week", f"projects/{firm.dock}/weeks")
+        for path in paths:
+            some, every = (_read(client, key, path) for key in (both, _key(client, member)))
+            assert (some.pop("covers"), every.pop("covers")) == ("given_projects", "every_project")
+            assert some == every
+        assert every["balance_today"]["counted_from_other_projects_hours"] == 14.5
+
     def test_it_says_which(self, client, life):
         some = _key(client, life.session, project_ids=[life.side["id"]])
         assert _read(client, some, "projects")["covers"] == "given_projects"
@@ -409,6 +451,8 @@ class TestFigures:
             "left_hours": 8.5,
             "goal_met": False,
             "balance_hours": None,
+            "counted_from_other_projects_hours": 0.0,
+            "contract_withheld": False,
         }
         assert (rows[idle["id"]]["worked_hours"], rows[idle["id"]]["goal_hours"]) == (0.0, None)
         theirs = client.get(f"/api/projects/{job['id']}/contract/week", headers=session).json()

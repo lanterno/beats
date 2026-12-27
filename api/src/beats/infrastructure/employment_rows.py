@@ -3,7 +3,7 @@ of `MongoOrganisationStore` that employment added (docs/organisations.md,
 stage 3), scoped by organisation as the rest of it is.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date, datetime
 from typing import Any
 
@@ -12,6 +12,9 @@ from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.domain.models import (
+    CountedDays,
+    CountedProjects,
+    FrozenMonth,
     OrgAbsenceRequest,
     OrgTimesheet,
     RequestStatus,
@@ -130,7 +133,14 @@ class MongoEmploymentRows:
         history = data.pop("history", [])
         cleared = {
             field: ""
-            for field in ("decided_at", "decided_by", "comment", "frozen")
+            for field in (
+                "decided_at",
+                "decided_by",
+                "comment",
+                "frozen",
+                "counted_days",
+                "counted_projects",
+            )
             if getattr(sheet, field) is None
         }
         changes: dict[str, Any] = {"$set": data, "$push": {"history": {"$each": history}}}
@@ -194,7 +204,9 @@ class MongoEmploymentRows:
         decided_by: str,
         at: datetime,
         comment: str | None,
-        frozen: dict[str, Any] | None,
+        frozen: FrozenMonth | None,
+        counted_days: Sequence[CountedDays],
+        counted_projects: CountedProjects | None,
     ) -> OrgTimesheet | None:
         """Move a sheet between states, only from the states named — so an
         approval cannot land on a sheet approved by someone else a moment
@@ -209,7 +221,11 @@ class MongoEmploymentRows:
             "comment": comment,
         }
         if frozen is not None:
-            sets["frozen"] = frozen
+            sets["frozen"] = frozen.model_dump(mode="json")
+        if counted_days:
+            sets["counted_days"] = [run.model_dump(mode="json") for run in counted_days]
+        if counted_projects is not None:
+            sets["counted_projects"] = counted_projects.model_dump(mode="json")
         changes: dict[str, Any] = {
             "$set": sets,
             "$push": {
@@ -227,6 +243,10 @@ class MongoEmploymentRows:
         unset: dict[str, Any] = {"superseded_at": "", "superseded_by": ""}
         if frozen is None and status is not TimesheetStatus.APPROVED:
             unset["frozen"] = ""
+        if not counted_days:
+            unset["counted_days"] = ""
+        if counted_projects is None:
+            unset["counted_projects"] = ""
         changes["$unset"] = unset
         doc = await self.timesheets.find_one_and_update(
             {
@@ -238,6 +258,20 @@ class MongoEmploymentRows:
             return_document=ReturnDocument.AFTER,
         )
         return load_document(OrgTimesheet, doc) if doc else None
+
+    async def repoint_counted(self, organisation_id: str, source_id: str, target_id: str) -> None:
+        """After a merge, the days and hours an approved month counted on the
+        source are the target's, where their sessions are now. The target is
+        added before the source goes, so that a month never names neither."""
+        await self.timesheets.update_many(
+            {"organisation_id": organisation_id, "counted_days.project_id": source_id},
+            {"$set": {"counted_days.$[run].project_id": target_id}},
+            array_filters=[{"run.project_id": source_id}],
+        )
+        named = "counted_projects.project_ids"
+        holding = {"organisation_id": organisation_id, named: source_id}
+        await self.timesheets.update_many(holding, {"$addToSet": {named: target_id}})
+        await self.timesheets.update_many(holding, {"$pull": {named: source_id}})
 
     async def mark_timesheets_superseded(
         self,

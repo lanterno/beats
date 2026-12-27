@@ -130,11 +130,10 @@ Then the model's own:
    stage 3 changed who may write and not where it lives.
    `docs/work-contracts.md` decision 1 — the day-job project *is* the contract
    — stands for a personal day job and is read through the assignment for an
-   organisation's. So only hours on that one project count towards the
-   contract, and not those on the organisation's other projects: the
-   managed-contract dialog says so before a contract is set up, and the
-   member's page under who manages it. Whoever works on several projects under
-   one contract needs one day job that holds the contract and all the hours.
+   organisation's. By itself it counts the hours on that one project. An
+   employer who manages it can have it count the member's hours on all of the
+   organisation's projects (decision 39); the managed-contract dialog asks
+   which, and the member's page says which it is.
 7. **The organisation's read is keyed on its own stamp.** A beat or absence
    written against an organisation's project is stamped `organisation_id` by
    the service that writes it (`TimerService.start_timer`,
@@ -451,7 +450,10 @@ anything of the member's. Codes: `ORGANISATION_NOT_FOUND`
 `MERGE_INTO_ITSELF` 409, `CLOSE_NOTICE_TOO_SHORT` 409,
 `ORGANISATION_NOT_CLOSING` 409, `ORGANISATION_STILL_CLOSING` 409,
 `RETENTION_BELOW_FLOOR` 409 and `PROJECT_HAS_CONTRACTS` 409, for a day job made
-another kind while somebody, a former member too, has a contract on it. Shared codes answer here too:
+another kind while somebody, a former member too, has a contract on it; a contract
+that counts other projects' hours (decision 39) adds `DAY_OFF_ON_CONTRACT` 409,
+`CONTRACT_REACH_TAKEN` 409, `REACH_BEFORE_KEPT` 409, `CONTRACT_COUNTS_OTHERS` 409 and
+`CONTRACT_COUNTS_OTHER_PROJECTS` 409. Shared codes answer here too:
 `PROJECT_HAS_BILLING` 409 on connect, `UNKNOWN_HOLIDAY_REGION` 400 and
 `INVALID_TIMEZONE` 400 on the settings and the employer's contract, and the
 contract's own 409s (`ADJUSTMENT_OUTSIDE_BALANCE`,
@@ -743,7 +745,10 @@ what only matters past a handful of people. Decisions 21–30:
     `compliance.csv` are the notice period's job and the copy that
     survives, said in the owner's UI in those words. Tombstoned rows go
     too — the record's keeper is destroying the record. Hand-backs run
-    before the wipe, so a crash midway strands nothing of a member's.
+    before the wipe, so a crash midway strands nothing of a member's. A contract
+    that counted hours on several projects has its balance written down first,
+    and that of somebody who had been taken off the project is handed back
+    ending on their last day there, where the record had it end (decision 39).
 
 30. **Retention has a statutory floor; expiry removes the record, not the
     person.** An organisation keeps its working-time record for
@@ -933,7 +938,197 @@ Three questions found re-reading the legal drafts against the code
     withheld. Days are the organisation's own, in its timezone, in the purge as
     in the record; after a change of timezone, the instant the purge cut at
     still tells the entries it took from those it left.
-    Decided 2026-12-26.
+
+### Settled 2026-12-27
+
+39. **An employer's contract can count the hours on all of the organisation's
+    projects.** Somebody employed for 40 h who works on three of the
+    organisation's projects has one contract, on one of them, and its balance
+    used to miss the hours on the other two. The assignment the contract is on
+    can have a *reach* (`OrgAssignment.reach`): the contract then also counts
+    the member's sessions on the organisation's other projects, from its first
+    day, wherever that moves, or from a day chosen. Without one it counts its
+    own project alone, as every contract did, so no figure moves until somebody
+    gives it one. It is not part of the contract and not the member's to write;
+    a backup and an import ignore it, and a contract that goes takes it along.
+
+    *Whose an hour is* has one answer, `holder_of` in
+    `domain/contract_reach.py`, asked by the member's pages and the
+    organisation's record alike, over all of the member's assignments there,
+    ended ones too. A day that a project's own contract covers stays with that
+    contract, whoever manages it and whatever its term owes. Any other day goes
+    to the contract with a reach, on a day it covers and counts hours on; a
+    term that owes none takes nothing from another project. Of two, the one
+    that began to last counts the day (then the greater project id), so a day is
+    never counted twice, and a contract an assignment made again brings back
+    takes nothing from the current one. A contract left on a project that is no
+    day job any more counts nothing and takes no day, on either side
+    (`of_day_jobs`). It is not deleted: should the project become a day job
+    again it counts from then, and the approvals that moves are marked.
+
+    *Which sessions*: the organisation's, on projects the member is or was
+    assigned to, archived ones among them. What they kept back at a connect
+    counts for no contract but its own project's. A session a purge took off the
+    record still counts on the member's pages, so the purge leaves a mark on it
+    as it takes the stamp (`Beat.expired_from`, the organisation's id): the
+    session's date alone could not tell it from one that was kept back. The mark
+    stays through an edit, goes when the session moves to a project that is not
+    that organisation's, and is told to nobody: it is on no route, in no export
+    and in no assistant's answer, and an import ignores one in the file. Only
+    sessions are counted
+    from elsewhere: days off, holidays, vacation and adjustments are the
+    contract's own project's. So a new day off on a project whose hours another
+    contract counts is refused (409 `DAY_OFF_ON_CONTRACT`), since it would leave
+    the week expecting it to be worked; one that is there can be removed. Where
+    the assignment to the contract's project has ended, the refusal says that the
+    organisation has to make it again to record one.
+
+    *Two figures, never one name.* What is about the contract has all it counts,
+    with `worked_elsewhere` beside it: the week, the balance and its terms, the
+    timesheet, the printed month, whose clock and breaks are over every session
+    counted. The other project's printed month has its hours too, and names the
+    contract that counts them (`counted_by`, with how many of the sheet's hours
+    that is; both contracts in a month in which one followed the other), or an
+    employer who pays by the sheets would pay them twice. What is about the
+    project stays its own: a week's `worked` and `days` in the ledger, whose
+    `contract_worked` and `contract_days` are what stands against the
+    expectation, the totals and the goal's minutes. A sum over projects takes
+    the second, or it counts hours twice.
+
+    *The employer reads which project it was.* A member's page and an assistant
+    may not know the organisation's other projects, but whoever reads the record
+    does. So the record names the projects and hours in `month_elsewhere`
+    (`month_elsewhere_on`), a timesheet the projects whose month has its hours
+    too (`counted_by`, and `counted_whole` where that is all of them), and the
+    409 to somebody who may reopen the approved month the project it is on. What
+    was frozen at an approval keeps the total alone. A timesheet answers by the
+    days with a session on it, and by an approved month as that was approved:
+    whatever the contract counts since, its hours are in there or they are not.
+    To the member, `counted_by` on a project begins on the day the contract
+    counts from, and the page says beside it that what they kept back is not
+    counted. The day they shared from would not do for the first: entries from
+    before it can be the organisation's. It also says whether they are still on
+    the contract's project (`assigned`), without which that has no page and
+    takes no month.
+
+    *An approved month* closes the sessions its contract counts on other
+    projects as it does its own (409 `PERIOD_APPROVED`), without naming the
+    project; what the member kept back stays theirs, and days off and
+    adjustments on another project are not in it. The contract or its reach may
+    change afterwards, by the employer or, once it is handed back, by the member,
+    while the sheet stays approved. So an approval stores, beside its figures,
+    the days on each other project the contract counted, worked on or not
+    (`OrgTimesheet.counted_days`), and a session is refused where today's rule or
+    an approved month's days cover it: in the member's writes and timers, entered
+    time, a connect and an import. A merge takes those days to the target, and a
+    reopening drops them with the figures. The member reads them on their own
+    sheets, or their page would offer days on which every write is refused. Nobody
+    else is told them, on no route and in no export, assistant's answer or key's,
+    since they name projects a reader of the sheet may not know. A
+    month approved before there was a reach has none. Beside the days, and as
+    private, are the other projects with a session in the figures, the closing
+    balance's earlier months included (`OrgTimesheet.counted_projects`), by which
+    an assistant limited to some projects is told the month or not
+    ([mcp.md](mcp.md), 116).
+
+    *A contract of the member's own* on another project takes its days out of
+    the one that counts the rest, so where the organisation manages that one the
+    write is refused (409 `CONTRACT_MANAGED`, saying that those days count towards
+    a contract the organisation manages), and otherwise the approvals it moves are
+    marked (decision 23). A backup that holds such a contract restores everything else
+    and lists the project under `skipped`.
+
+    *The employer gives it*, with the contract
+    (`PUT …/members/{uid}/contract`, `reach` beside `managed`; left out, it
+    stays as it was), and the audit entry says so to the member, as it does a last
+    day given to the contract or taken away. A contract
+    handed back keeps its reach, so no figure moves by it, and nobody can
+    change that reach until the contract is managed again (409 `NOT_MANAGED`).
+    One contract of a person at a time may count everything (409
+    `CONTRACT_REACH_TAKEN`, naming the other, which can be ended or set to its
+    own project; `reach_taken_by` says it beforehand). Two written at the same
+    moment do not see each other before they are stored, so each looks again
+    afterwards, and one that finds the other is taken back and refused the same
+    way. Both can be refused then; both never stand. None may from a day
+    whose entries a purge has taken (409 `REACH_BEFORE_KEPT`, naming the first
+    day that can be): it would owe those days without the hours. That holds for
+    the member's own write of a contract handed back as well.
+
+    *The record* takes the same sessions, by their stamp and on the projects of
+    the member's assignments, so its balance is the member's own to the
+    hundredth. It is withheld for what was kept back on the contract's own
+    project alone (decision 16). A person's `hours` on a project stay the
+    project's, in the record, `record.csv` and `compliance.csv`, with
+    `month_elsewhere` beside them.
+
+    *An approval* freezes what the contract counts (`worked_elsewhere` in
+    `FrozenMonth`, with `counts_other_projects` for the balance, which can
+    hold hours of a month before) and waits for a timer in the month on any project it counts.
+    The other project's own month is handed in and approved for itself. What
+    then moves the figure is refused or marks it: entered time is refused like
+    the member's own, and so is connecting a project from a day that puts a
+    session into the month. A contract write marks every contract it gives
+    days to or takes them from, and so does an assignment made again whose
+    contract is back in force.
+
+    *Taking somebody off the project of such a contract* is refused while it
+    goes on and they stay on another project (409 `CONTRACT_COUNTS_OTHERS`):
+    those hours would be in no balance, without a word. End the contract, let
+    it count its own project alone, or merge the project into another. Leaving
+    and removal are not refused.
+
+    *A merge* (decision 28) takes the reach along with the contract. It is
+    refused where that contract would give way to one on the target
+    (`CONTRACT_COUNTS_OTHERS`; the other way round it stays, which the refusal
+    advises only where no contract would be dropped by that either), and where it
+    would move an approved month of a third project (`PERIOD_APPROVED`).
+
+    *A purge* (decision 38) also leaves the balance on such a contract when only
+    another project's rows expire. That balance says it may hold hours of other
+    projects (`carried.counts_others`), as does every one that goes on from it,
+    since the rows that would name them are off the record. Any other carried
+    balance holds the contract's own hours alone, and keeps nothing from an
+    assistant limited to that project.
+
+    *A deletion* (decision 29) hands back copies that know nothing of each
+    other, so before the first of them the member's balance is written on the
+    contract's project as a reset, which nobody entered and whose note says why.
+    It is the member's to delete. It is dated the organisation's yesterday, or
+    the contract's last day if that is earlier, which is at the latest the day
+    the assignment ended, and never before the contract's first day. So the final
+    balance on the page of a contract that is over has it too. It holds the balance as that day began, an adjustment
+    dated that day, whose place it takes, and every hour the contract counted on
+    the other projects from that day on, which are on no copy of this one. What
+    the member worked on the project itself that day and afterwards is counted
+    after the reset, on their copy. Yesterday and not today, because the copy is
+    read in the member's timezone, where the organisation's today may not have
+    begun, and a reset dated tomorrow would be in no balance yet. What is left
+    of the difference is at the edge of that one day: the member's timezone is
+    not stored, so a session on the project itself within those few hours of its
+    midnight can fall on the other side of the reset than the organisation's
+    days would put it, and count twice or not at all. A reset or a cap dated
+    later than that, up to the last day with hours on the other projects, would
+    take those hours away again, so the closing reset then goes on its day
+    instead. A deletion that stopped half way does not count an hour twice when
+    it is run again. Where the balance has no hours from elsewhere in it, or the
+    holiday calendar no longer knows the contract's region, none is written.
+
+    The contract of an assignment that had ended is handed back with that last
+    day as its end, if it had none or a later one, whenever a balance is written
+    for it. The record had it end there (decision 16), and without it the copy
+    would charge the member every working day since.
+
+    *What Pete and the Insights page say* goes by the contract's count: the
+    score, the pace, a project gone quiet, the health rail, the day's
+    suggestion and the nudges, so that 20 h on each of two projects meet the
+    40 h. The words are then about the contract ("under your contract on
+    Dock") and not about hours on the project. The weekly plan, the digests,
+    and hours by project anywhere stay each project's own.
+
+    An assistant or a key limited to some projects is told no figure of a
+    contract that counts hours on one it was not given: short of them it would
+    be wrong, and whole it would give them away ([mcp.md](mcp.md), 116).
+    Decided 2026-12-27.
 
 ### Stage 4 items that wait
 

@@ -301,6 +301,7 @@ class TestTimesheetAPI:
             "adjustment",
             "adjusted",
             "balance",
+            "worked_elsewhere",
         ]
         assert rows[1][0] == "brought forward"
         assert rows[-1][0] == "total"
@@ -310,7 +311,7 @@ class TestTimesheetAPI:
             month + timedelta(days=n) for n in range(len(days))
         ]
         assert (date.fromisoformat(days[-1]) + timedelta(days=1)).day == 1
-        assert {len(row) for row in rows} == {11}
+        assert {len(row) for row in rows} == {12}
 
     def test_a_day_worked_to_contract_differs_by_0_00(self, client, auth_headers):
         project = _day_job(client, auth_headers, terms=PART_TIME_80)
@@ -370,13 +371,14 @@ class TestTimesheetAPI:
         earlier = self._rows(client, auth_headers, project["id"], before)
         later = self._rows(client, auth_headers, project["id"], last)
 
-        assert earlier[-1][-1] == later[1][-1]
+        balance = later[0].index("balance")
+        assert earlier[-1][balance] == later[1][balance]
         row = self._by_date(later)[payday.isoformat()]
         assert (row["adjustment"], row["adjusted"]) == ("delta", "-3.50")
         total = dict(zip(later[0], later[-1], strict=True))
         assert total["adjusted"] == "-3.50"
         moved = float(total["worked"]) - float(total["expected"]) + float(total["adjusted"])
-        assert float(later[1][-1]) + moved == pytest.approx(float(total["balance"]), abs=0.025)
+        assert float(later[1][balance]) + moved == pytest.approx(float(total["balance"]), abs=0.025)
 
     def test_a_company_holiday_is_named_as_one_not_as_typed(self, client, auth_headers):
         project = _day_job(client, auth_headers)

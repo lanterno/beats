@@ -232,6 +232,9 @@ class TestTimerServiceSwitch:
             async def locked_day(self, _project_id, _day):
                 return None
 
+            async def locked_elsewhere(self, _organisation_id, _project_id, _instant):
+                return None
+
         ours = self._running()
         ahead = self._running(start=datetime.now(UTC) + timedelta(hours=1))
         unseen = self._running("left")

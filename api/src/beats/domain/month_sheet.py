@@ -6,19 +6,21 @@ The figures are `timesheet.py`'s, untouched, so a printed month and its CSV
 agree by construction. What is worked out here is the clock, and for an
 organisation the days its record holds outside a contract, or with none.
 
-A break is the time between two entries of a day on this project in which the
-person was on no project of the same organisation. On a personal project it is
+A break is the time between two entries of a day on this project, or on one
+whose hours its contract counts too (decision 39), in which the person was on no
+project of the same organisation. On a personal project it is
 the time between two of its own entries: what else the person did is nobody's
 business on a sheet that goes to an employer, and no other project is read.
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from beats.domain.billing import utc_range
+from beats.domain.contract_reach import counted_by_another, last_day_on
 from beats.domain.contracts import absences_by_day, round_hours
 from beats.domain.exceptions import UnknownHolidayRegion
 from beats.domain.holidays import contract_holidays
@@ -28,11 +30,12 @@ from beats.domain.organisation_record import (
     balance_withheld,
     carried_into,
     contract_on_record,
+    contract_sessions,
     counted_from,
     counted_hours,
     hours_by_counted_day,
-    last_day_on,
     organisation_zone,
+    sessions_elsewhere,
 )
 from beats.domain.ports import OrganisationRecords, OrganisationStore
 from beats.domain.timesheet import (
@@ -40,6 +43,7 @@ from beats.domain.timesheet import (
     Timesheet,
     TimesheetDay,
     assemble_timesheet,
+    month_end,
     timesheet_range,
 )
 from beats.domain.utils import local_date, normalize_tz
@@ -62,6 +66,16 @@ class DayClock(NamedTuple):
     breaks: list[Break]
 
 
+class SheetCountedBy(NamedTuple):
+    """A contract on another project that counts hours of the month on this
+    one, and how many of those this sheet shows are on that contract's sheet
+    too (docs/organisations.md, decision 39)."""
+
+    project_id: str
+    name: str
+    hours: float
+
+
 class MonthSheet(NamedTuple):
     """One person's month on one project."""
 
@@ -73,6 +87,37 @@ class MonthSheet(NamedTuple):
     timezone: str
     sheet: Timesheet
     clocks: dict[date, DayClock]
+    counted_by: list[SheetCountedBy]
+
+
+async def sheet_counted_by(
+    project_id: str,
+    assignments: Sequence[OrgAssignment],
+    sheet: Timesheet,
+    zone: ZoneInfo,
+    name_of: Callable[[str], Awaitable[str]],
+) -> list[SheetCountedBy]:
+    """Whose contracts on other projects count hours the sheet shows, in the
+    order they do: more than one in a month in which a contract ended and the
+    next began. A member's own sheet has the days of its own contract, which no
+    other counts, so there it is none."""
+    first, last = sheet.month, month_end(sheet.month)
+    held = counted_by_another(project_id, assignments, first, last, zone)
+    with_hours = [row for row in sheet.days if row.worked]
+    theirs: dict[str, list[float]] = {}
+    for row in with_hours:
+        if (holder := held.get(row.date)) is not None:
+            theirs.setdefault(holder.project_id, []).append(row.worked)
+    # The sheet's own total where one has all of it: the days, each rounded, can
+    # add up to another hundredth.
+    return [
+        SheetCountedBy(
+            by,
+            await name_of(by),
+            sheet.worked if len(hours) == len(with_hours) else round_hours(sum(hours)),
+        )
+        for by, hours in theirs.items()
+    ]
 
 
 def day_clocks(
@@ -121,6 +166,7 @@ def _outside(day: date, worked: Mapping[date, float], off: Absence | None) -> Ti
         absence=off.type if off is not None else None,
         half_day=off is not None and off.half_day,
         balance_end=None,
+        worked_elsewhere=0.0,
     )
 
 
@@ -151,6 +197,7 @@ def over_the_month(
         absence_days=(sheet.absence_days if sheet else 0.0) + off,
         carried_forward=sheet.carried_forward if sheet else None,
         days=[held.get(day) or outside[day] for day in days],
+        worked_elsewhere=sheet.worked_elsewhere if sheet else 0.0,
     )
 
 
@@ -169,6 +216,7 @@ async def _contract_sheet(
     records: OrganisationRecords,
     organisation_id: str,
     assignment: OrgAssignment,
+    assignments: Sequence[OrgAssignment],
     month: date,
     today: date,
     tz: ZoneInfo,
@@ -193,7 +241,9 @@ async def _contract_sheet(
         holidays = contract_holidays(contract, start, last, company_name=COMPANY_HOLIDAY)
     except UnknownHolidayRegion:
         return None
-    beats = await records.beats_of_member(organisation_id, project_id, user_id)
+    own, others = await contract_sessions(
+        records, organisation_id, assignment, assignments, contract.starts_on, tz
+    )
     absences = [
         a
         for _, a in await records.absences_between(
@@ -208,7 +258,8 @@ async def _contract_sheet(
         contract,
         absences,
         holidays,
-        counted_hours(assignment, beats, tz),
+        counted_hours(assignment, own, tz),
+        counted_hours(assignment, others, tz),
         adjustments,
         first,
         last,
@@ -241,18 +292,20 @@ async def record_sheets(
     """A sheet per project and person of a record already read for its
     reader, so whom it shows is the record's decision and none is made here.
     Through yesterday, as every sheet. A person with nothing in a month
-    outside their time on the project gets none."""
+    outside their time on the project gets none. A contract that counts hours
+    on other projects has them on its sheet, `worked_elsewhere` of its total,
+    and each of those projects has them on its own, which says so
+    (`counted_by`), or an employer would pay both sheets."""
     organisation = record.organisation
     first, last = record.first, min(record.last, today - timedelta(days=1))
     if organisation.id is None or first > last:
         return []
     tz = organisation_zone(organisation)
     people = {m.user_id for p in record.projects for m in p.members}
-    assignments = {
-        (a.project_id, a.user_id): a
-        for a in await store.list_assignments(organisation.id, active_only=False)
-        if a.user_id in people
-    }
+    assignments: dict[str, dict[str, OrgAssignment]] = defaultdict(dict)
+    for a in await store.counting_assignments(organisation.id):
+        if a.user_id in people:
+            assignments[a.user_id][a.project_id] = a
     # From the evening before: a night on another project may reach into the 1st.
     evening_before = max(first, date.min + timedelta(days=1)) - timedelta(days=1)
     start, end = utc_range(evening_before, last, tz)
@@ -266,25 +319,49 @@ async def record_sheets(
         organisation.id, project_ids, first, last
     ):
         offs[(absence.project_id, user_id)].append(absence)
+    names = {p.project.id: p.project.name for p in record.projects}
+
+    async def name_of(project_id: str) -> str:
+        if project_id not in names:
+            named = await store.project_names(organisation.id or "", [project_id])
+            names[project_id] = named[project_id].name if named else "another project"
+        return names[project_id]
 
     sheets: list[MonthSheet] = []
     for project in record.projects:
         for member in project.members:
             project_id = project.project.id or ""
-            assignment = assignments.get((project_id, member.user_id))
+            theirs = assignments[member.user_id]
+            assignment = theirs.get(project_id)
             if assignment is None:
                 continue
-            own = [
-                b
-                for b in beats[member.user_id]
-                if b.project_id == project_id and local_date(b.start, tz) >= first
-            ]
+            their_assignments = [*theirs.values()]
             absences = offs[(project_id, member.user_id)]
             contract_sheet = await _contract_sheet(
-                records, organisation.id, assignment, record.month, today, tz, expired_before
+                records,
+                organisation.id,
+                assignment,
+                their_assignments,
+                record.month,
+                today,
+                tz,
+                expired_before,
             )
-            if not (own or absences or _on_it(assignment, contract_sheet, first, last, tz)):
+            worked = beats[member.user_id]
+            counted = [b for b in worked if b.project_id == project_id]
+            if contract_sheet is not None:
+                counted += sessions_elsewhere(assignment, their_assignments, worked, tz)
+            counted = [b for b in counted if local_date(b.start, tz) >= first]
+            if not (counted or absences or _on_it(assignment, contract_sheet, first, last, tz)):
                 continue
+            on_sheet = {b.id for b in counted}
+            whole = over_the_month(
+                contract_sheet,
+                first,
+                last,
+                hours_by_counted_day(assignment, counted, tz),
+                absences,
+            )
             sheets.append(
                 MonthSheet(
                     project_id=project_id,
@@ -293,15 +370,14 @@ async def record_sheets(
                     user_id=member.user_id,
                     person=member.name,
                     timezone=tz.key,
-                    sheet=over_the_month(
-                        contract_sheet,
-                        first,
-                        last,
-                        hours_by_counted_day(assignment, own, tz),
-                        absences,
-                    ),
+                    sheet=whole,
                     clocks=day_clocks(
-                        own, tz, [b for b in beats[member.user_id] if b.project_id != project_id]
+                        counted,
+                        tz,
+                        [b for b in worked if b.project_id != project_id and b.id not in on_sheet],
+                    ),
+                    counted_by=await sheet_counted_by(
+                        project_id, their_assignments, whole, tz, name_of
                     ),
                 )
             )

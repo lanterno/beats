@@ -522,7 +522,10 @@ async def import_full_json(
 
     Clients are written first, then projects as a project write is: the
     contract's checks, and the reconcile against the contract it replaces.
-    A refusal there is that write's error and stops the import, with no
+    An organisation's project whose contract may not be put back (a file
+    from before another contract, which the organisation manages, counted its
+    hours: CONTRACT_MANAGED) stays as it is and is listed under `skipped`. Any
+    other refusal there is that write's error and stops the import, with no
     transaction: the clients and the projects before it in the file stay
     written, and nothing after them is. Then each project's billing, the
     billing budgets, the beats and the overrides. A session whose id is an
@@ -621,10 +624,24 @@ async def import_full_json(
         restored = current.model_copy(
             update={field: getattr(project, field) for field in PERSONAL_FIELDS}
         )
-        await project_service.update_project(
-            restored, previous_contract=current.contract, room_asked=True
-        )
-        counts.projects += 1
+        try:
+            await project_service.update_project(
+                restored, previous_contract=current.contract, room_asked=True
+            )
+        except DomainException as exc:
+            # What the organisation decided since the backup is no reason to
+            # restore nothing else of it.
+            skipped.append(
+                ImportSkip(
+                    collection="projects",
+                    project_id=project.id,
+                    date=None,
+                    code=error_code(exc.status_code, exc.code),
+                    detail=exc.message,
+                )
+            )
+        else:
+            counts.projects += 1
 
     for billing in backup.project_billing:
         await billing_service.restore_project_billing(billing)
@@ -654,7 +671,10 @@ async def import_full_json(
     # 23): a session dated inside one is left out and said so, and so is one
     # that would be moved out of an approved month by overwriting it. The
     # restore writes beats straight through `beat_repo.restore`, so the
-    # check the member-side services make has to be made here too.
+    # check the member-side services make has to be made here too. The stamp
+    # is worked out first, because an approved month of a contract that counts
+    # the session from another project closes it only if it is the
+    # organisation's (decision 39).
     owners: dict[str, Project | None] = {}
 
     async def _owner_of(project_id: str) -> Project | None:
@@ -699,23 +719,11 @@ async def import_full_json(
                     )
                 )
                 continue
-        try:
-            if project is not None:
-                await refuse_locked(contract_service.locks, project, beat.start)
-            if held is not None and stored is not None:
-                await refuse_locked(contract_service.locks, held, stored.start)
-        except PeriodApproved as exc:
-            skipped.append(
-                ImportSkip(
-                    collection="beats",
-                    project_id=beat.project_id,
-                    date=normalize_tz(beat.start).date(),
-                    code=error_code(exc.status_code, exc.code),
-                    detail=exc.message,
-                )
-            )
-            continue
         owner = project.organisation if project is not None else None
+        # Whose record it once was is no file's to say, and a file written over
+        # the session does not unsay it.
+        was = stored.expired_from if stored is not None else None
+        beat.expired_from = was if owner is not None and owner.id == was else None
         if stored is not None:
             beat.organisation_id = (
                 stored.organisation_id
@@ -728,6 +736,27 @@ async def import_full_json(
                 if owner is not None and normalize_tz(beat.start) >= normalize_tz(owner.shared_from)
                 else None
             )
+        try:
+            if project is not None:
+                await refuse_locked(
+                    contract_service.locks,
+                    project,
+                    beat.start,
+                    stamped=beat.organisation_id is not None,
+                )
+            if held is not None and stored is not None:
+                await refuse_locked(contract_service.locks, held, stored.start, stamped=True)
+        except PeriodApproved as exc:
+            skipped.append(
+                ImportSkip(
+                    collection="beats",
+                    project_id=beat.project_id,
+                    date=normalize_tz(beat.start).date(),
+                    code=error_code(exc.status_code, exc.code),
+                    detail=exc.message,
+                )
+            )
+            continue
         try:
             await beat_repo.restore(beat)
         except TimerAlreadyRunning as exc:

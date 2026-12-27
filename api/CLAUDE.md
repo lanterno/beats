@@ -44,6 +44,8 @@ src/beats/
 │   │                    guards the rest share
 │   ├── contract_service.py ContractService: a day job read against its contract, its
 │   │                    absences and its balance adjustments
+│   ├── contract_reach.py Whose contract an hour counts for, where an employer's counts all of the organisation's projects: the one rule (`holder_of`) the member's pages, the record, the lock and a contract write ask
+│   ├── reach_guards.py  What the organisation is refused where a contract counts all of its projects (a second one, a purged day, a day off, taking somebody off, a connect), a reach written and taken back if another was given one at the same moment, and the approvals such a change marks
 │   ├── contract_rules.py What a contract write must satisfy, the member's and the employer's alike: the checks, the fields kept when left out, what it does to the balance adjustments
 │   ├── contracts.py     Work-contract arithmetic: worked hours by local day, term in force, expected hours, balance adjustments, and one running pass for the balance, its terms and the closes
 │   ├── ledger.py        Pure assembly of the project page's weeks (goal, expectation, closing balance and its move, adjustments)
@@ -55,6 +57,7 @@ src/beats/
 │   ├── currencies.py    The ISO 4217 table: the one source of a currency's minor units
 │   ├── organisations.py OrganisationService: membership, roles, invites and requests, the organisation's projects and assignments, connecting a project, leaving, and who may read the record
 │   ├── project_merge.py One of an organisation's projects folded into another: each member's assignment, and the order rows and documents go in
+│   ├── hand_back.py     What a deleted organisation hands each member: a copy of each project, and first the balance of a contract that counted several
 │   ├── organisation_record.py The record and archive shapes, and the two assemblies that fill them — given the store and the record reader, not a service, and their CSVs
 │   ├── employment.py    EmploymentService (extends OrganisationService): managed contracts, absence requests, timesheets and the approved month's lock, admin-entered time, teams and manager scope, the audit read (the admin's, and the member's own `/audit/me`), the scoped record and the compliance CSV
 │   ├── approval.py      What approving a timesheet freezes: the month's figures as the organisation reads them
@@ -111,6 +114,7 @@ src/beats/
 │   ├── plan_migration.py Startup pass: weekly plans stored under a Sunday move to their Monday
 │   ├── organisations.py MongoOrganisationStore — the organisation's own collections, scoped by organisation, never by user_id
 │   ├── employment_rows.py MongoEmploymentRows — its absence requests and timesheets, the part of that store employment added
+│   ├── organisation_closing.py MongoClosingRows — what a deletion hands back, by person and project, the part of that store that reads a member's rows whatever their stamp
 │   ├── organisation_documents.py How those documents are read and written, and the collections that hold a member's own rows
 │   ├── organisation_audit.py The audit rows no member's act writes: the erasure's and the retention purge's
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
@@ -153,7 +157,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-One hundred and two test files cover different layers; the full run takes about 40
+One hundred and twenty-six test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -183,11 +187,16 @@ suite.
 - **`src/test_organisations_erasure.py`** — an account erased: what an organisation's record keeps under a tombstone, what goes, and whose an address in an invitation or the audit log is.
 - **`src/test_organisations_closing.py`** — closing and deleting an organisation (#347), the retention purge, and the project index's plan.
 - **`src/test_employment.py`** — employment (stages 3–4): managed contracts and the member's refused writes, absence requests end to end, timesheets (submit, approve-and-freeze, the lock on every write path, changes requested, reopen, the running-timer refusal), teams with manager scope, the viewer, the compliance CSV's breaks, the audit read and admin-entered time.
+- **`src/test_contract_reach.py`** — a contract that counts the hours on all of the organisation's projects, on the member's pages: one balance on every page with a project archived and one left, the reads it costs, a reader given only some of the projects, and what it refuses on the others.
+- **`src/test_contract_reach_reads.py`** — what Pete, an assistant, an API key and the Insights page say of that contract: 20 h on each of two projects under 40 h meet the week for every one of them, in words about the contract, with no project given the other's hours; and which limited token is told an approved month, by what the month held when it was approved. The wall round a reader without the other project is `test_api_mcp_reach.py`'s and `test_api_public.py`'s.
+- **`src/test_contract_reach_organisation.py`** — the same contract on the organisation's side: the record's balance against the member's own page whatever became of the projects, an approved month that is marked or refused on every write path and stays closed on the other projects when the contract changes afterwards, what a retention purge took and the member then edits or moves, a contract left on a project that is no day job, two reaches written at the same moment, the other project's paper that names the contract, and each refusal with its way out.
+- **`src/test_contract_reach_closing.py`** — the balance such a contract is handed back with when the organisation is deleted: after a reset, after its end, for somebody who left months before, for a member whose day is not the organisation's, and by a deletion stopped at each step and run again.
 - **`src/test_employment_holidays.py`** — one list of company holidays for everybody on a project: whose contracts it writes, what stays as it was, a refusal that writes none, a change landing while it writes, the marks on approved months, a manager's scope.
 - **`src/test_employment_close.py`** — the balance an approved month stores, against the member's own timesheet of it, over a year of month ends: weekdays, weekends, a holiday, a day off and half of one, and a payout on the 1st. And the balance of somebody taken off a project, which stops on that day.
 - **`src/test_employment_audit.py`** — the member's own audit read (`/audit/me`): only entries about the caller, no ids, details through `MEMBER_AUDIT_DETAILS`, former members included.
 - **`src/beats/test_models.py`, `test_analytics.py`, `test_intelligence.py`, `test_planning.py`, `test_focus.py`, `test_services.py`, `test_project_service.py`, `test_project_aggregations.py`, `test_health_integrations.py`, `test_dev_integrations.py`** — pure-Python domain tests, one file per domain module under test, over the in-memory fakes in `domain_fakes.py`. `test_services.py` also holds the one timer stop against the real beat repository, for a write that lands while the stop reads the flow windows.
 - **`src/beats/test_contracts.py`** — the work-contract arithmetic on its interesting inputs, balance adjustments among them, plus one round trip through the absence repository.
+- **`src/beats/test_contract_reach.py`** — whose contract an hour counts for on fixed dates: another contract that comes and goes, an assignment that ended, a term that owes nothing, two at once, what was kept back, and which contracts a write moves.
 - **`src/beats/test_ledger.py`** — the ledger assembly on fixed dates: a term change, a vacation week, `ended_on`, balance adjustments and a settlement, the row-to-row balance proof.
 - **`src/beats/test_compliance.py`** — the compliance warnings on their boundaries, over synthetic records: exactly ten hours or eleven hours' rest is lawful, the day and the night between are the person's across projects, the first day read has no rest to judge, a day can carry both warnings. The CSV's shape stays in `test_organisations.py`.
 - **`src/beats/test_timesheet.py`** — the monthly timesheet on fixed dates: four months worked out by hand (a mid-month start and term change, weekend work, a vacation week, a half day, a payout, Easter), the month-to-month and row-to-row proofs, the range's clipping, the null rule under an objective term.

@@ -9,6 +9,13 @@ have no such query and drop the rest before they answer: the project list, the
 week's plan, which is one document, the approvals, read by organisation, and
 the places projects are worked on, where the nearest of all has to be found.
 
+One figure is made of more than the projects it is asked of: an employer's
+contract can count the hours on all of the organisation's projects
+(docs/organisations.md, decision 39). Where the token was not given every
+project with an hour in it, the contract's week and balance are not told at
+all, since the hours on the others would be what is left after a subtraction.
+An approved month is judged by what its figures held when they were frozen.
+
 The readers are named one by one, never copied from `build_repos`: a field
 added to `CoachRepos` has to be given its limited reader here before a
 limited token works at all.
@@ -27,6 +34,7 @@ from collections.abc import Collection, Iterable
 from datetime import date
 from functools import partial
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 
@@ -58,7 +66,9 @@ from beats.infrastructure.database import Database
 from beats.infrastructure.own_approvals import MongoOwnApprovals
 from beats.infrastructure.project_repositories import (
     MongoBeatRepository,
+    MongoHoursElsewhere,
     MongoPeriodLocks,
+    MongoProjectRepository,
     project_repository_for,
 )
 from beats.infrastructure.repositories import (
@@ -161,6 +171,18 @@ def _on(project_ids: Collection[str]) -> dict:
     return {"project_id": {"$in": list(project_ids)}}
 
 
+def _hours_elsewhere(
+    user_id: str, person: MongoProjectRepository, project_ids: Collection[str] | None
+) -> MongoHoursElsewhere:
+    """The hours a contract counts on other projects, read over all of the
+    person's projects: a session on one the token was not given is what makes
+    the contract's figures untold, and nothing else of it leaves the reader.
+    Asked of the list as it was made and not of what the person can still open,
+    since they chose a project they have left since."""
+    every = MongoBeatRepository(Database.get_db().timeLogs, user_id=user_id)
+    return MongoHoursElsewhere(person, every, given=project_ids)
+
+
 async def build_timer_service(user_id: str, project_ids: Collection[str] | None) -> TimerService:
     """The timer an assistant runs, as the app's routes are given it: for a
     token limited to `project_ids`, one that finds and writes to no other
@@ -168,9 +190,10 @@ async def build_timer_service(user_id: str, project_ids: Collection[str] | None)
     db = Database.get_db()
     every = MongoBeatRepository(db.timeLogs, user_id=user_id)
     flow = MongoFlowWindowRepository(db.flow_windows, user_id=user_id)
-    locks = MongoPeriodLocks(db, user_id)
+    projects = project_repository_for(db, user_id)
+    locks = MongoPeriodLocks(db, user_id, projects)
     if project_ids is None:
-        return TimerService(every, project_repository_for(db, user_id), flow, locks)
+        return TimerService(every, projects, flow, locks)
     given = await _given(user_id, project_ids)
     ids = [p.id for p in given if p.id]
     on_given = MongoBeatRepository(db.timeLogs, user_id=user_id, within=_on(ids))
@@ -201,12 +224,12 @@ async def build_asked_changes(user_id: str, project_ids: Collection[str] | None)
     whole; the projects it names are looked for among those given first."""
     db = Database.get_db()
     within = None
-    projects = project_repository_for(db, user_id)
+    person = projects = project_repository_for(db, user_id)
     if project_ids is not None:
         given = await _given(user_id, project_ids)
         projects, within = GivenProjects(given), _on([p.id for p in given if p.id])
     beats = MongoBeatRepository(db.timeLogs, user_id=user_id, within=within)
-    locks = MongoPeriodLocks(db, user_id)
+    locks = MongoPeriodLocks(db, user_id, person)
     return AskedChanges(
         projects,
         BeatService(
@@ -224,6 +247,7 @@ async def build_asked_changes(user_id: str, project_ids: Collection[str] | None)
             adjustment_repo=MongoAdjustmentRepository(
                 db.balance_adjustments, user_id=user_id, within=within
             ),
+            elsewhere=_hours_elsewhere(user_id, person, project_ids),
             locks=locks,
         ),
         MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id),
@@ -285,14 +309,27 @@ async def build_billing(user_id: str, project_ids: Collection[str] | None) -> Bi
     )
 
 
-async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> CoachRepos:
-    """The coach's repositories for a token given `project_ids`."""
+async def build_limited_repos(
+    user_id: str, project_ids: Collection[str], tz: ZoneInfo
+) -> CoachRepos:
+    """The coach's repositories for a token given `project_ids`, asked in `tz`:
+    which day a session is on can decide whether a contract counts it."""
     db = Database.get_db()
     given = await _given(user_id, project_ids)
     ids = [p.id for p in given if p.id]
     on_them = _on(ids)
     projects = GivenProjects(given)
     beats = MongoBeatRepository(db.timeLogs, user_id=user_id, within=on_them)
+    contracts = ContractService(
+        project_repo=projects,
+        beat_repo=beats,
+        absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id, within=on_them),
+        adjustment_repo=MongoAdjustmentRepository(
+            db.balance_adjustments, user_id=user_id, within=on_them
+        ),
+        elsewhere=_hours_elsewhere(user_id, project_repository_for(db, user_id), project_ids),
+    )
+    withheld = await contracts.withheld(given, tz)
     return CoachRepos(
         project=projects,
         beat=beats,
@@ -301,18 +338,12 @@ async def build_limited_repos(user_id: str, project_ids: Collection[str]) -> Coa
         flow=MongoFlowWindowRepository(
             db.flow_windows, user_id=user_id, within={"active_project_id": {"$in": ids}}
         ),
-        contracts=ContractService(
-            project_repo=projects,
-            beat_repo=beats,
-            absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id, within=on_them),
-            adjustment_repo=MongoAdjustmentRepository(
-                db.balance_adjustments, user_id=user_id, within=on_them
-            ),
-        ),
+        contracts=contracts,
         plans=GivenPlans(MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id), ids),
-        approvals=MongoOwnApprovals(db, user_id, given=given),
+        approvals=MongoOwnApprovals(db, user_id, given=given, listed=project_ids),
         places=GivenPlaces(ProjectPlaces(project_repository_for(db, user_id)), ids),
         # A note on a session carries the session's project, and follows it.
         notes=MongoAssistantNoteRepository(db.assistant_notes, user_id=user_id, within=on_them),
+        withheld=withheld,
         limited=True,
     )

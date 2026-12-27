@@ -20,7 +20,7 @@ from beats.domain.ports import ProjectLister, RangeBeatReader, WeekExpectationRe
 from ._support import UTC_TZ, _beats_covering, _monday_of
 from .digest import generate_observation, generate_weekly_digest
 from .focus import compute_focus_scores, find_peak_block, focus_score_for_beat
-from .goals import WeekGoal, nominal_week_goals, week_goals
+from .goals import WeekGoal, counted_elsewhere, nominal_week_goals, week_goals
 from .health import get_project_health
 from .patterns import (
     detect_chronotype,
@@ -64,30 +64,34 @@ class IntelligenceService:
     """Binds the repositories to the intelligence functions.
 
     Kept because the routers and the coach already depend on it; it adds
-    nothing but the two repositories — and, for the readers that quote a
-    week's figure, the contract reader that makes a governed day job's week
-    expectation the adjusted one (`goals.py`). The routers and the coach's
-    tools both pass it, so the Inbox and `get_patterns` quote one figure.
+    nothing but the two repositories and the contract reader. That makes a
+    governed day job's week expectation the adjusted one, for the readers that
+    quote a week's figure, and says which hours on other projects a contract
+    counts (`goals.py`). The routers and the coach all pass it, so the Inbox
+    and `get_patterns` quote one figure. It has no default: without it a
+    contract that is met on another project would score as missed.
     """
 
     def __init__(
         self,
         beat_repo: RangeBeatReader,
         project_repo: ProjectLister,
-        contracts: WeekExpectationReader | None = None,
+        contracts: WeekExpectationReader | None,
     ):
         self.beat_repo = beat_repo
         self.project_repo = project_repo
         self.contracts = contracts
 
     async def compute_productivity_score(self, tz: ZoneInfo = UTC_TZ) -> dict:
-        return await compute_productivity_score(self.beat_repo, self.project_repo, tz)
+        return await compute_productivity_score(
+            self.beat_repo, self.project_repo, tz, self.contracts
+        )
 
     async def compute_productivity_score_history(
         self, weeks: int = 8, tz: ZoneInfo = UTC_TZ
     ) -> list[dict]:
         return await compute_productivity_score_history(
-            self.beat_repo, self.project_repo, weeks, tz
+            self.beat_repo, self.project_repo, weeks, tz, self.contracts
         )
 
     async def generate_weekly_digest(
@@ -105,7 +109,8 @@ class IntelligenceService:
             beats.append(running)
         projects = await self.project_repo.list(archived=False)
         goals = await week_goals(projects, _monday_of(target_date), self.contracts)
-        return suggest_daily_plan(beats, projects, target_date, tz, goals)
+        elsewhere = await counted_elsewhere(projects, beats, tz, self.contracts)
+        return suggest_daily_plan(beats, projects, target_date, tz, goals, elsewhere)
 
     async def compute_focus_scores(
         self, start: date, end: date, tz: ZoneInfo = UTC_TZ
@@ -113,4 +118,4 @@ class IntelligenceService:
         return await compute_focus_scores(self.beat_repo, start, end, tz)
 
     async def get_project_health(self, tz: ZoneInfo = UTC_TZ) -> list[dict]:
-        return await get_project_health(self.beat_repo, self.project_repo, tz)
+        return await get_project_health(self.beat_repo, self.project_repo, tz, self.contracts)

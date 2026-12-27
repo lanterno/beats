@@ -17,6 +17,7 @@ from functools import cached_property
 from beats.brand import APP_NAME
 from beats.coach.contract_section import absence_words
 from beats.coach.reads.base import ToolContext
+from beats.domain.contract_reach import ContractCountsOtherProjects
 from beats.domain.exceptions import (
     MonthOutsideContract,
     NoContract,
@@ -96,6 +97,8 @@ async def _read_timesheet(ctx: ToolContext, project_id: str, month: str) -> str:
         sheet = await ctx.repos.contracts.timesheet(project_id, first, ctx.tz)
     except NotADayJob, NoContract, MonthOutsideContract:
         raise ResourceNotFound from None
+    except ContractCountsOtherProjects as exc:
+        raise ResourceUnreadable(f"{project.name}: {exc.message}") from None
     except UnknownHolidayRegion:
         # Its message names the country, which is not sent (PRIVACY.md).
         logger.warning("timesheet resource: unknown holiday region for %s", project_id)
@@ -110,7 +113,8 @@ TIMESHEET = Resource(
     name="timesheet",
     title="Timesheet",
     description="One month of a day job as CSV, a row per finished day under the contract: "
-    "hours expected and worked, holidays, days off, adjustments and the balance.",
+    "hours expected and worked, holidays, days off, adjustments and the balance, and last how "
+    "many of the hours worked were on other projects, where the contract counts those too.",
     uri=f"{SCHEME}://timesheet/{{project_id}}/{{month}}",
     mime_type="text/csv",
     read=_read_timesheet,
@@ -121,7 +125,9 @@ TIMESHEET = Resource(
 def timesheet_listed(ctx: ToolContext, project: Project, month: date) -> Listed | None:
     """A project's timesheet of one month, as it is offered; None where there
     is none to read: no day job, no contract, or no finished day of it in the
-    month."""
+    month; or a contract whose figures are not told."""
+    if project.id in ctx.repos.withheld:
+        return None
     if project.kind is not ProjectKind.DAY_JOB or project.contract is None:
         return None
     if timesheet_range(project.contract, month, ctx.today) is None:

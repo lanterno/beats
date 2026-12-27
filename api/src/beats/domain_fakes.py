@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from beats.domain.contract_reach import Assigned
 from beats.domain.exceptions import (
     ProjectNotFound,
 )
@@ -94,6 +95,11 @@ class _FakeWeekExpectationReader:
     async def expected_for_week(self, project: Project, week_of: date) -> float | None:
         self.asked.append((project.id, week_of))
         return self._expected.get(project.id or "")
+
+    async def counted_of(self, projects, beats, tz) -> dict[str, list[Beat]]:
+        """None: that one does is tested over HTTP
+        (`src/test_contract_reach_reads.py`)."""
+        return {}
 
 
 def _split_week() -> tuple[Project, list[Beat]]:
@@ -636,6 +642,24 @@ def _patch_httpx_callable(monkeypatch, handler):
             return result
 
     monkeypatch.setattr(httpx, "AsyncClient", lambda *a, **kw: _FakeAsyncClient())
+
+
+class _FakeHoursElsewhere:
+    """`HoursElsewhere` of somebody whose projects are all their own: no
+    contract counts hours on another project. That one does is tested over
+    HTTP (`src/test_contract_reach.py`)."""
+
+    async def assigned(self, organisation_id: str) -> Assigned:
+        return Assigned([], UTC_TZ)
+
+    async def name_of(self, project_id: str) -> str:
+        return "another project"
+
+    async def sessions(self, project_ids: Collection[str], since: datetime) -> list[Beat]:
+        return []
+
+    def given(self, project_ids: Collection[str]) -> bool:
+        return True
 
 
 class _FakeCalendarIntegrationRepo:

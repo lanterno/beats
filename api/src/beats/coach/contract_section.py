@@ -11,7 +11,9 @@ change to what is sent is made there first:
   page's Expected, Worked and Remaining, each the API's own figure at the
   tenth the page shows, so they need not add up as printed; on a week the
   contract starts or ends inside, a note that it counts only its own days
-  (what is left does, the page's Worked does not);
+  (what is left does, the page's Worked does not); and how many of the hours
+  worked were on the organisation's other projects, where the contract counts
+  those (docs/organisations.md, decision 39), never on which;
 - the dates of this week's holidays and days off that made it shorter —
   a public holiday by its name, which can name the region (Augsburg Peace
   Festival), a company holiday only as "company holiday" (its name is the
@@ -148,6 +150,11 @@ class ContractStanding(BaseModel):
         description="After holidays and days off. Null when the contract sets no hours."
     )
     worked_this_week_hours: float | None
+    counted_from_other_projects_hours: float | None = Field(
+        description="How many of worked_this_week_hours were on the organisation's other "
+        "projects, where the contract counts those too. They are in that project's own row too, "
+        "if it is still on the list."
+    )
     left_this_week_hours: float | None
     over_this_week_hours: float | None
     counts_only_the_contracts_days: bool = Field(
@@ -281,6 +288,7 @@ def contract_standing(
         contract=None,
         expected_this_week_hours=None,
         worked_this_week_hours=None,
+        counted_from_other_projects_hours=None,
         left_this_week_hours=None,
         over_this_week_hours=None,
         counts_only_the_contracts_days=False,
@@ -321,6 +329,7 @@ def contract_standing(
         standing.contract = fmt_contract_goal(term) if term is not None else "contract"
         standing.expected_this_week_hours = week.expected
         standing.worked_this_week_hours = week.worked
+        standing.counted_from_other_projects_hours = week.worked_elsewhere
         standing.left_this_week_hours = max(0.0, week.remaining)
         standing.over_this_week_hours = max(0.0, -week.remaining)
         standing.counts_only_the_contracts_days = counts_its_days_only(contract, week.week_of)
@@ -367,9 +376,13 @@ def _standing_lines(name: str, standing: ContractStanding) -> list[str]:
             if standing.counts_only_the_contracts_days
             else ""
         )
+        others = standing.counted_from_other_projects_hours
+        elsewhere = (
+            f" ({_hours(others)} of it on the organisation's other projects)" if others else ""
+        )
         lines.append(
             f"  {name} ({standing.contract}): this week expects {_hours(expected)} after"
-            f" holidays and days off — {_hours(worked)} worked,"
+            f" holidays and days off — {_hours(worked)} worked{elsewhere},"
             f" {_left(left - over)}{its_days_only}"
         )
         lines += [f"    {day.weekday} {day.date}: {day.reason}" for day in standing.days_off]

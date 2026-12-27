@@ -44,6 +44,7 @@ from beats.api.schemas_organisations import (
     CloseOrganisationRequest,
     ConnectProjectRequest,
     DecideRequest,
+    HoursOnResponse,
     InvitationResponse,
     InvitePreviewResponse,
     InviteRequest,
@@ -278,10 +279,15 @@ class ProjectsListItemResponse(ProjectResponse):
     # `contract_worked` is carried even though `weekly_minutes` sits beside
     # it, because the two are not the same figure: `weekly_minutes` is the
     # personal goal's — completed beats only — while the contract counts a
-    # running timer too. Both bucket by local start day in `tz`.
+    # running timer too, and may count other projects' hours. Both bucket by
+    # local start day in `tz`.
     # A card showing expected · worked · remaining must read all three here.
     contract_expected: float | None = None
     contract_worked: float | None = None
+    # The part of `contract_worked` on the organisation's other projects, where
+    # the contract counts those too. They are listed as well, so a total over
+    # projects adds `weekly_minutes`, never `contract_worked`.
+    contract_worked_elsewhere: float | None = None
     contract_remaining: float | None = None
     balance: float | None = None
 
@@ -355,7 +361,9 @@ class ImportSkip(BaseModel):
     the backup restored is another; an organisation's project the account
     is no longer assigned to (ORGANISATION_PROJECT), and every session,
     absence and adjustment on it, is a third — a backup does not restore a
-    project the organisation owns (docs/organisations.md) — and so is a
+    project the organisation owns (docs/organisations.md) — as is such a
+    project whose contract the organisation's rules no longer let the member
+    write (CONTRACT_MANAGED) — and so is a
     session that would overwrite an entry in an organisation's record on a
     project the account has left. A session still running in the backup is
     left out while another runs, and an assistant's note whose project or
@@ -555,6 +563,7 @@ __all__ = [
     "GoalOverrideRequest",
     "GoalOverrideResponse",
     "HeatmapDayResponse",
+    "HoursOnResponse",
     "ImportCounts",
     "ImportResponse",
     "ImportSkip",

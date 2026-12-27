@@ -29,6 +29,7 @@ from beats.api.instants import Worked
 from beats.api.params import MonthQuery
 from beats.api.schemas import AdjustmentResponse
 from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
+from beats.domain.employment import EmploymentService
 from beats.domain.models import (
     AbsenceType,
     ActorKind,
@@ -36,8 +37,12 @@ from beats.domain.models import (
     BalanceAdjustmentFields,
     CompanyHoliday,
     Contract,
+    ContractReach,
+    CountedBy,
+    CountedDays,
     FrozenMonth,
     OrgAbsenceRequest,
+    OrgAssignment,
     OrgTeam,
     OrgTimesheet,
     RequestStatus,
@@ -71,17 +76,29 @@ class TeamResponse(BaseModel):
 class ManagedContractRequest(BaseModel):
     """The employer's contract on an assignment. `managed` true takes the
     terms under the organisation's hand; false hands them back. `contract`
-    left null keeps what the assignment has."""
+    left null keeps what the assignment has.
+
+    `reach` has the contract count the member's hours on all of the
+    organisation's projects, from `from_day` or, where that is null, from the
+    contract's first day. Null counts this project alone; left out, it stays as
+    it is."""
 
     contract: Contract | None = None
     managed: bool
+    reach: ContractReach | None = None
 
 
 class ManagedContractResponse(BaseModel):
+    """`reach_taken_by` is the person's contract on another project that counts
+    their hours on all of them on some of the same days, so that this one
+    cannot (409 CONTRACT_REACH_TAKEN); null when none does."""
+
     project_id: str
     user_id: str
     managed: bool
     contract: Contract | None
+    reach: ContractReach | None
+    reach_taken_by: CountedBy | None
 
 
 class CompanyHolidaysLeftOut(BaseModel):
@@ -211,6 +228,16 @@ class TimesheetResponse(BaseModel):
     superseded_at: datetime | None
     superseded_by: str | None
     superseded_by_name: str | None
+    # The projects whose contract counts hours of this month, which are then in
+    # their sheet too, and whether that is all of them (decision 39).
+    counted_by: list[str]
+    counted_whole: bool
+    # On the reader's own sheet, the days on their other projects that it keeps
+    # closed while it is approved, worked on or not. Empty on anybody else's.
+    counted_days: list[CountedDays]
+    # Whether the employer can write a contract here: on a day job the member
+    # is still on.
+    takes_contract: bool
     history: list[TimesheetEvent]
 
 
@@ -252,6 +279,17 @@ class MyAuditEventResponse(BaseModel):
     details: dict
 
 
+def _contract(assignment: OrgAssignment, taken_by: CountedBy | None) -> ManagedContractResponse:
+    return ManagedContractResponse(
+        project_id=assignment.project_id,
+        user_id=assignment.user_id,
+        managed=assignment.contract_managed,
+        contract=assignment.contract,
+        reach=assignment.reach,
+        reach_taken_by=taken_by,
+    )
+
+
 def _team(team: OrgTeam) -> TeamResponse:
     return TeamResponse(id=team.id or "", name=team.name, member_ids=team.member_ids)
 
@@ -265,16 +303,25 @@ def _request(request: OrgAbsenceRequest, labels: OrgLabels) -> AbsenceRequestRes
     )
 
 
-def _sheet(sheet: OrgTimesheet, labels: OrgLabels) -> TimesheetResponse:
-    return TimesheetResponse(
-        **sheet.model_dump(exclude={"organisation_id"}),
-        project_name=labels.projects.get(sheet.project_id),
-        member_name=labels.members.get(sheet.user_id),
-        decided_by_name=labels.members.get(sheet.decided_by) if sheet.decided_by else None,
-        superseded_by_name=(
-            labels.members.get(sheet.superseded_by) if sheet.superseded_by else None
-        ),
-    )
+async def _sheets(
+    service: EmploymentService, organisation_id: str, reader: str, sheets: list[OrgTimesheet]
+) -> list[TimesheetResponse]:
+    labels = await service.labels(organisation_id)
+    standings = await service.standings(organisation_id, sheets)
+    return [
+        TimesheetResponse(
+            **sheet.model_dump(exclude={"organisation_id", "counted_days"}),
+            counted_days=(sheet.counted_days or []) if sheet.user_id == reader else [],
+            project_name=labels.projects.get(sheet.project_id),
+            member_name=labels.members.get(sheet.user_id),
+            decided_by_name=labels.members.get(sheet.decided_by) if sheet.decided_by else None,
+            superseded_by_name=(
+                labels.members.get(sheet.superseded_by) if sheet.superseded_by else None
+            ),
+            **standings[sheet.project_id, sheet.user_id, sheet.month]._asdict(),
+        )
+        for sheet in sheets
+    ]
 
 
 # --- teams (stage 4) ----------------------------------------------------------
@@ -338,13 +385,10 @@ async def read_managed_contract(
     user_id: CurrentUserId,
     service: OrganisationServiceDep,
 ):
-    """The assignment's contract, for the decider editing it."""
-    assignment = await service.read_contract(organisation_id, user_id, project_id, member_user_id)
-    return ManagedContractResponse(
-        project_id=project_id,
-        user_id=member_user_id,
-        managed=assignment.contract_managed,
-        contract=assignment.contract,
+    """The assignment's contract and what it counts, for the decider editing
+    it."""
+    return _contract(
+        *await service.read_contract(organisation_id, user_id, project_id, member_user_id)
     )
 
 
@@ -370,8 +414,15 @@ async def set_managed_contract(
     Only a day job carries a contract (409 NOT_A_DAY_JOB), and a first day
     moved later past one of the member's balance adjustments is refused
     (409 ADJUSTMENT_BEFORE_START) — the same rules the member's own route
-    keeps, which is why the member's adjustments are passed in."""
-    assignment = await service.set_contract(
+    keeps, which is why the member's adjustments are passed in.
+
+    With a `reach` the contract counts the member's hours on the
+    organisation's other projects too, but for days a contract of their own
+    covers (decision 39). One contract at a time may (409
+    CONTRACT_REACH_TAKEN, naming the other), and none from a day whose entries
+    the retention period has ended for (409 REACH_BEFORE_KEPT). Handing the
+    contract back leaves it as it is (409 NOT_MANAGED for another)."""
+    saved = await service.set_contract(
         organisation_id,
         user_id,
         project_id,
@@ -379,13 +430,10 @@ async def set_managed_contract(
         body.contract,
         body.managed,
         adjustment_repository_for(member_user_id),
+        body.reach,
+        keep_reach="reach" not in body.model_fields_set,
     )
-    return ManagedContractResponse(
-        project_id=project_id,
-        user_id=member_user_id,
-        managed=assignment.contract_managed,
-        contract=assignment.contract,
-    )
+    return _contract(*saved)
 
 
 @router.get(
@@ -496,7 +544,8 @@ async def enter_time(
     """Enter a finished session for a member (docs/organisations.md, stage
     3): the entry lands on the member's own timeline, stamped as the
     organisation's record and marked with who entered it, and the act is in
-    the audit log. Refused inside an approved month."""
+    the audit log. Refused inside an approved month, of this project or of
+    another whose contract counts these hours (409 PERIOD_APPROVED)."""
     beat = await service.enter_time(
         organisation_id,
         user_id,
@@ -527,7 +576,8 @@ async def request_absence(
     """Ask for a day off on a managed assignment. The note is addressed to
     the decider; the organisation's record never carries it (rule 3). On an
     unmanaged assignment the member books directly, as ever (409
-    NOT_MANAGED here)."""
+    NOT_MANAGED here). On a day whose hours another project's contract counts,
+    the day off belongs there (409 DAY_OFF_ON_CONTRACT)."""
     request = await service.request_absence(
         organisation_id,
         user_id,
@@ -610,7 +660,7 @@ async def submit_timesheet(
     sheet sent back or reopened resubmits the same way; an approved one is
     refused until reopened (409 TIMESHEET_APPROVED)."""
     sheet = await service.submit_timesheet(organisation_id, user_id, body.project_id, body.month)
-    return _sheet(sheet, await service.labels(organisation_id))
+    return (await _sheets(service, organisation_id, user_id, [sheet]))[0]
 
 
 @router.get("/{organisation_id}/timesheets", response_model=list[TimesheetResponse])
@@ -622,8 +672,7 @@ async def list_timesheets(
 ):
     """A member's own sheets; a decider's or viewer's whole scope."""
     sheets = await service.timesheets(organisation_id, user_id, month=month)
-    labels = await service.labels(organisation_id)
-    return [_sheet(s, labels) for s in sheets]
+    return await _sheets(service, organisation_id, user_id, sheets)
 
 
 @router.get("/{organisation_id}/timesheets/{sheet_id}/figures", response_model=FrozenMonth)
@@ -655,7 +704,7 @@ async def decide_timesheet(
     decided = await service.decide_timesheet(
         organisation_id, user_id, sheet_id, approve=body.approve, comment=body.comment
     )
-    return _sheet(decided, await service.labels(organisation_id))
+    return (await _sheets(service, organisation_id, user_id, [decided]))[0]
 
 
 @router.post("/{organisation_id}/timesheets/{sheet_id}/reopen", response_model=TimesheetResponse)
@@ -670,7 +719,7 @@ async def reopen_timesheet(
     history and the audit log. The frozen figures go with it; re-approval
     freezes afresh. Deciders."""
     reopened = await service.reopen_timesheet(organisation_id, user_id, sheet_id, body.reason)
-    return _sheet(reopened, await service.labels(organisation_id))
+    return (await _sheets(service, organisation_id, user_id, [reopened]))[0]
 
 
 # --- the audit log and the report CSVs (stage 4) -------------------------------------

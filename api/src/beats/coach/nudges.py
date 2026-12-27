@@ -23,8 +23,11 @@ everywhere else. The figures are the project page's:
   nags about nothing; elsewhere the goal resolved for the Monday
   (`Project.effective_goal`). Only a target is a goal to slip or meet; a cap
   is a ceiling, and says nothing here;
-- the hours are the ledger's `worked`: every beat by the local day it
-  started on, a running timer up to now;
+- the hours are the ledger's: every beat by the local day it started on, a
+  running timer up to now; against a contract's expectation, all that the
+  contract counts (`contract_worked`), those on the organisation's other
+  projects included, and then the words are about the contract and not about
+  hours on the project (docs/organisations.md, decision 39);
 - the pace is what the week asked of the days before today: under a contract
   what it expects of each of them, so a contract that began mid-week, a
   holiday or a day off asks nothing for those days; elsewhere a seventh of
@@ -144,6 +147,13 @@ class GoalWeek:
     due: Sequence[float] | None
     """Hours asked of each day, Monday to Sunday. None when there is no pace
     to be behind."""
+    elsewhere: float = 0.0
+    """How much of `worked` was on other projects that the contract counts."""
+
+    @property
+    def where(self) -> str:
+        """What the hours are said to be on."""
+        return f"under your contract on {self.name}" if self.elsewhere > 0 else f"on {self.name}"
 
     @classmethod
     def from_ledger(
@@ -154,6 +164,7 @@ class GoalWeek:
         `contract_week` is the same week against the contract, None without
         one or when it could not be read."""
         due: list[float] | None = None
+        worked = week.contract_worked if week.contract_worked is not None else week.worked
         if week.contract_expected is not None:
             goal, goal_type = week.contract_expected, GoalType.TARGET
             if contract_week is not None:
@@ -169,8 +180,9 @@ class GoalWeek:
             week_of=week.week_of,
             goal=goal,
             goal_type=goal_type,
-            worked=week.worked,
+            worked=worked,
             due=due,
+            elsewhere=round_hours(worked - week.worked),
         )
 
 
@@ -223,7 +235,7 @@ def goal_nudges(week: GoalWeek, now: datetime, tz: ZoneInfo) -> list[Nudge]:
                 mood=PeteMood.JOY,
                 title=f"{name}: week's goal met",
                 body=(
-                    f"{_worked(week.worked)} on {name} this week, and the goal was"
+                    f"{_worked(week.worked)} {week.where} this week, and the goal was"
                     f" {fmt_hours(goal)}h. That's the week in. Anything more is a bonus,"
                     " so I'd take the rest of it gently."
                 ),
@@ -246,7 +258,7 @@ def goal_nudges(week: GoalWeek, now: datetime, tz: ZoneInfo) -> list[Nudge]:
             mood=PeteMood.WORRIED,
             title=f"{name} is slipping behind",
             body=(
-                f"I make it {_worked(week.worked)} on {name} so far this week. On pace for"
+                f"I make it {_worked(week.worked)} {week.where} so far this week. On pace for"
                 f" {fmt_hours(goal)}h you'd be near {fmt_minutes(pace * 60)} by now. About"
                 f" {fmt_minutes(per_day * 60)} a day from here to Sunday still makes it."
             ),

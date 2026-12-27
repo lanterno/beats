@@ -16,8 +16,8 @@ from beats.domain.models import OrgAuditEvent
 # no row here (left, removed, requested, a join request decided, assigned,
 # unassigned, a withdrawn absence, an erased account) carry nothing else.
 MEMBER_AUDIT_DETAILS: dict[str, tuple[str, ...]] = {
-    "contract.managed": ("terms", "superseded_timesheets"),
-    "contract.released": ("terms", "superseded_timesheets"),
+    "contract.managed": ("terms", "reach", "ended_on", "superseded_timesheets"),
+    "contract.released": ("terms", "ended_on", "superseded_timesheets"),
     "contract.holidays": ("year", "added", "renamed", "removed", "superseded_timesheets"),
     "adjustment.entered": ("date", "kind", "hours"),
     "time.entered": ("start", "end"),

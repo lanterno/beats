@@ -126,6 +126,7 @@ def _sheet(
         _absences() if absences is None else absences,
         HOLIDAYS,
         _worked() if worked is None else worked,
+        {},
         _payout() if adjustments is None else adjustments,
         *span,
     )

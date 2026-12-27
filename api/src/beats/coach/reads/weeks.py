@@ -35,7 +35,14 @@ from beats.coach.reads.base import (
     project_argument,
     whole_argument,
 )
-from beats.coach.reads.projects import GOAL_KIND, GoalKind, ProjectRef
+from beats.coach.reads.projects import (
+    CONTRACT_WITHHELD,
+    COUNTS_MORE,
+    GOAL_KIND,
+    GoalKind,
+    ProjectRef,
+    counted_from_others,
+)
 from beats.coach.repos import fmt_hours, fmt_minutes
 from beats.coach.timesheets import timesheet_listed
 from beats.coach.views import LEDGER_VIEW
@@ -77,7 +84,11 @@ class WorkedWeek(BaseModel):
 
     week_of: date = Field(description="The week's Monday.")
     in_progress: bool = Field(description="This week, whose hours are so far.")
-    worked_hours: float
+    worked_hours: float = Field(description="On this project.")
+    counted_from_other_projects_hours: float | None = Field(
+        description="Hours on the organisation's other projects that the contract counts towards "
+        "goal_hours too, beside worked_hours. Null where contract_withheld."
+    )
     goal_hours: float | None
     goal_type: GoalKind | None = Field(description=GOAL_KIND)
     goal_set_by: Literal["work contract, after holidays and days off", "the person"] | None
@@ -87,10 +98,11 @@ class WorkedWeek(BaseModel):
     )
     balance_moved_hours: float | None = Field(
         description="What the week's work did to the balance, adjustments apart. It can differ "
-        "from worked less goal where the contract counts only some of the week's days."
+        "from worked (counted_from_other_projects_hours included) less goal where the contract "
+        "counts only some of the week's days."
     )
     days_off: list[DayOff] = Field(description="What made the contract's goal smaller.")
-    adjustments: list[Adjustment]
+    adjustments: list[Adjustment] = Field(description="Left out where contract_withheld.")
 
 
 class BalanceToday(BaseModel):
@@ -101,6 +113,9 @@ class BalanceToday(BaseModel):
     counted_since: date
     opening_hours: float
     worked_hours: float = Field(description="Those the contract counts.")
+    counted_from_other_projects_hours: float = Field(
+        description="How many of worked_hours were on the organisation's other projects."
+    )
     expected_hours: float = Field(description="Through yesterday: a day is charged once over.")
     adjusted_hours: float
 
@@ -117,6 +132,7 @@ class ProjectLedger(Reading):
     balance_when_the_contract_ended: Balance | None = Field(
         description="On its last day, before any later payout."
     )
+    contract_withheld: bool = Field(description=CONTRACT_WITHHELD)
 
 
 def _ledger_days_off(contract: Contract, week: LedgerWeek, company: set[date]) -> list[DayOff]:
@@ -144,7 +160,12 @@ def _adjustment(made: LedgerAdjustment) -> Adjustment:
 
 
 def _worked_week(
-    ctx: ToolContext, contract: Contract | None, week: LedgerWeek, company: set[date]
+    ctx: ToolContext,
+    contract: Contract | None,
+    week: LedgerWeek,
+    company: set[date],
+    *,
+    withheld: bool,
 ) -> WorkedWeek:
     """A ledger row as the page reads it. An expectation of 0 is kept, a week
     the holidays took whole; a goal of 0 is no goal."""
@@ -156,6 +177,7 @@ def _worked_week(
         week_of=week.week_of,
         in_progress=week.week_of == ctx.monday,
         worked_hours=round_hours(week.worked),
+        counted_from_other_projects_hours=None if withheld else counted_from_others(week),
         goal_hours=page_hours(goal) if goal is not None else None,
         goal_type=kind if goal is not None else None,
         goal_set_by=set_by if goal is not None else None,
@@ -185,10 +207,15 @@ def _adjustment_text(made: Adjustment) -> str:
     return f"{made.date} balance {what}{moved}{by}"
 
 
-def _ledger_line(week: WorkedWeek) -> str:
+def _ledger_line(week: WorkedWeek, *, withheld: bool) -> str:
     line = f"- {week.week_of}: {fmt_minutes(week.worked_hours * 60)}"
+    if week.counted_from_other_projects_hours:
+        line += (
+            f" and {fmt_minutes(week.counted_from_other_projects_hours * 60)} on the "
+            "organisation's other projects"
+        )
     if week.goal_hours is None:
-        line += ", no goal"
+        line += "" if withheld else ", no goal"
     elif week.goal_type == "cap":
         line += f" of a {fmt_hours(week.goal_hours)}h cap"
     else:
@@ -213,6 +240,7 @@ def _balance_today(contract: Contract | None, ledger: Ledger) -> BalanceToday | 
         counted_since=ledger.since,
         opening_hours=contract.opening_balance_hours,
         worked_hours=ledger.totals.worked,
+        counted_from_other_projects_hours=ledger.totals.worked_elsewhere,
         expected_hours=ledger.totals.expected,
         adjusted_hours=ledger.totals.adjusted,
     )
@@ -228,10 +256,13 @@ async def project_ledger(ctx: ToolContext, project: Project, weeks: int) -> Proj
         if contract is not None and ledger.weeks
         else set()
     )
+    withheld = project.id in ctx.repos.withheld
     return ProjectLedger(
         **ctx.clock,
         project=ProjectRef(project_id=project.id or "", project_name=project.name),
-        weeks=[_worked_week(ctx, contract, week, company) for week in ledger.weeks],
+        weeks=[
+            _worked_week(ctx, contract, week, company, withheld=withheld) for week in ledger.weeks
+        ],
         balance_today=_balance_today(contract, ledger),
         contract_ended_on=(
             contract.ended_on
@@ -241,6 +272,7 @@ async def project_ledger(ctx: ToolContext, project: Project, weeks: int) -> Proj
         balance_when_the_contract_ended=(
             Balance.of(ledger.ended_balance) if ledger.ended_balance is not None else None
         ),
+        contract_withheld=withheld,
     )
 
 
@@ -258,14 +290,21 @@ async def _get_ledger(ctx: ToolContext, tool_input: dict) -> Answer:
             None,
         )
     lines = [f"{project.name}, week by week from each Monday, newest first:"]
-    lines += [_ledger_line(week) for week in data.weeks]
+    lines += [_ledger_line(week, withheld=data.contract_withheld) for week in data.weeks]
+    if data.contract_withheld:
+        lines.append(COUNTS_MORE)
     today = data.balance_today
     if today is not None:
+        others = today.counted_from_other_projects_hours
+        elsewhere = (
+            f" ({fmt_hours(others)}h of it on the organisation's other projects)" if others else ""
+        )
         lines.append(
             f"Balance today: {describe_balance(today.balance.hours)}, counted since"
             f" {today.counted_since}: {fmt_hours(today.opening_hours)}h opening +"
-            f" {fmt_hours(today.worked_hours)}h worked − {fmt_hours(today.expected_hours)}h"
-            f" expected through yesterday + {fmt_hours(today.adjusted_hours)}h adjusted"
+            f" {fmt_hours(today.worked_hours)}h worked{elsewhere} −"
+            f" {fmt_hours(today.expected_hours)}h expected through yesterday"
+            f" + {fmt_hours(today.adjusted_hours)}h adjusted"
         )
     if data.contract_ended_on is not None:
         final = data.balance_when_the_contract_ended

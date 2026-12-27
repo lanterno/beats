@@ -226,11 +226,25 @@ class CarriedBalance(BaseModel):
 
     `at` is the instant that day began for the purge. Entries are told apart by
     it, not by the day alone, since the organisation may change its timezone
-    afterwards."""
+    afterwards.
+
+    `counts_others` is whether the balance may hold hours on the organisation's
+    other projects, whose nothing says any more: the contract had a reach when
+    it was written, or the balance goes on from one that did (decision 39)."""
 
     before: date_type
     at: datetime
     balance: float | None = None
+    counts_others: bool = False
+
+
+class ContractReach(BaseModel):
+    """That an assignment's contract counts the member's hours on all of the
+    organisation's projects, and from which day (docs/organisations.md,
+    decision 39). `from_day` None is the contract's first day, wherever that
+    moves. What it counts is worked out in `domain/contract_reach.py`."""
+
+    from_day: date_type | None = None
 
 
 class OrgAssignment(TzNormalizedModel):
@@ -266,6 +280,11 @@ class OrgAssignment(TzNormalizedModel):
     contract: Contract | None = None
     # Stage 3: the contract on this assignment is the employer's to write.
     contract_managed: bool = False
+    # None: the contract counts the hours on this project alone. Beside the
+    # contract and not in it, nor in `PERSONAL_FIELDS`, because only the
+    # organisation writes it: no write of the member's carries it, nor does a
+    # backup's. Without a contract it means nothing.
+    reach: ContractReach | None = None
     # Set by erasure where the balance was withheld for history kept back
     # (rule 4): the rows that withheld it are deleted with the account, so
     # this is what keeps it withheld (infrastructure/erasure.py).
@@ -310,6 +329,18 @@ class OrgAuditEvent(TzNormalizedModel):
         return self
 
 
+class CountedBy(BaseModel):
+    """The contract, on another project of the same organisation, that counts
+    the hours on this one, and the day since which it does or will. `assigned`
+    is whether the person is still on that project: once they are not, it has no
+    page for them and takes no timesheet."""
+
+    project_id: str
+    name: str
+    from_day: date_type
+    assigned: bool = True
+
+
 class ProjectOrganisation(BaseModel):
     """The organisation that owns a project, as its member sees it on the
     project: enough to mark it in a list, and the instant from which the
@@ -340,6 +371,12 @@ class ProjectOrganisation(BaseModel):
     # absences (which become requests) and the balance adjustments are the
     # organisation's to change, through its own routes.
     contract_managed: bool = False
+    # Set where the contract here counts the member's hours on the
+    # organisation's other projects too (decision 39).
+    reach: ContractReach | None = None
+    # Set where another project's contract counts the hours on this one, today
+    # or from a day to come.
+    counted_by: CountedBy | None = None
 
 
 # On an organisation's project, which fields are whose. The organisation's
@@ -437,13 +474,41 @@ class FrozenMonth(BaseModel):
     two cannot drift silently, and a reopen is the recorded way to change
     one. `expected` is None without a contract, or where no day of the month
     has a term that owes hours; `balance_end` where its last day has none, or
-    where the record withholds the balance (decision 16)."""
+    where the record withholds the balance (decision 16).
+
+    `worked` and `entries` are of every session the contract counts, those on
+    the organisation's other projects included, whose hours `worked_elsewhere`
+    is (decision 39): 0 in a month approved before there were any.
+    `counts_other_projects` is whether the contract counted those hours then,
+    which the balance can hold of an earlier month where this one has none."""
 
     worked: float
+    worked_elsewhere: float = 0.0
+    counts_other_projects: bool = False
     expected: float | None
     balance_end: float | None
     entries: int
     absence_days: float
+
+
+class CountedDays(BaseModel):
+    """A run of days whose hours on another project an approved month holds,
+    its first and last day (`OrgTimesheet.counted_days`)."""
+
+    project_id: str
+    first: date_type
+    last: date_type
+
+
+class CountedProjects(BaseModel):
+    """The other projects with a session in an approved month's figures, its
+    closing balance's earlier months included: whoever may not be told of one
+    of them is not told the figures. `all_named` is false where a balance is in
+    them that the retention purge carried and that may hold other projects' hours
+    (`CarriedBalance.counts_others`), since nothing says any more whose."""
+
+    project_ids: list[str]
+    all_named: bool = True
 
 
 class TimesheetAction(StrEnum):
@@ -492,6 +557,18 @@ class OrgTimesheet(TzNormalizedModel):
     decided_by: str | None = None
     comment: str | None = None
     frozen: FrozenMonth | None = None
+    # While approved, the days on the organisation's other projects that the
+    # contract counted then, worked on or not: sessions there stay closed on them
+    # whatever the contract counts later (decision 39). None where it counted its
+    # own project alone. Beside `frozen` and not in it, because it names projects
+    # and `frozen` is read by whoever may not know them: only the member is told
+    # it, on their own sheets.
+    counted_days: list[CountedDays] | None = None
+    # While approved, whose hours `frozen` holds beside its own project's
+    # (decision 39), for a reader that was given only some of the projects. As
+    # private as the days above. None where the contract counted its own project
+    # alone.
+    counted_projects: CountedProjects | None = None
     # When the contract behind an approved month last moved, and who moved
     # it (decision 23). `status` stays `approved` — the month is still
     # locked and `frozen` is still the record — but a decider would not

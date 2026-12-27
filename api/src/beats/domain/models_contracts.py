@@ -492,11 +492,13 @@ class DayAbsence(BaseModel):
 
 class ContractDay(BaseModel):
     """One day of a contract week: what it owed, what was worked, and why it
-    owed less if it did."""
+    owed less if it did. `worked_elsewhere` is the part of `worked` that was
+    on the organisation's other projects."""
 
     date: date_type
     expected: float
     worked: float
+    worked_elsewhere: float
     holiday: str | None = None  # the holiday's name
     absence: DayAbsence | None = None
 
@@ -511,7 +513,10 @@ class ContractWeek(BaseModel):
     circumstance (every weekday a holiday, or after `ended_on`). `balance`
     is None on the same rule for today. `remaining` goes negative once the
     week is over its expectation. `worked` is every hour on the project that
-    week; `remaining` subtracts only the hours the balance counts — inside
+    week, and those on the organisation's other projects that the contract
+    counts (docs/organisations.md, decision 39), which `worked_elsewhere` gives
+    on their own: they are in the other projects' own figures too, so a sum over
+    projects never takes `worked`. `remaining` subtracts only the hours the balance counts — inside
     the contract's dates, under a term that owes hours — so the two differ
     on a week it starts or ends, or a term that owes nothing begins or ends.
     Each figure is rounded on its own, so `worked + remaining` can miss
@@ -521,6 +526,7 @@ class ContractWeek(BaseModel):
     week_of: date_type
     expected: float | None
     worked: float
+    worked_elsewhere: float  # 0 where the contract counts its own project alone
     remaining: float | None
     balance: float | None
     days: list[ContractDay]
@@ -532,12 +538,14 @@ class ContractWeek(BaseModel):
     # does not say they may be absent: `balance_as_of` is the day the balance
     # is for, `balance_worked` the hours since the contract started (through
     # `ended_on` at most, under a term that owes hours),
+    # `balance_worked_elsewhere` the part of those on other projects,
     # `balance_expected_through` what was expected through the day before,
     # `balance_adjusted` what the balance adjustments dated through today
     # moved it by.
     balance_as_of: date_type | None
     balance_opening: float | None
     balance_worked: float | None
+    balance_worked_elsewhere: float | None
     balance_expected_through: float | None
     balance_adjusted: float | None
 
@@ -581,7 +589,9 @@ class LedgerAdjustment(BaseModel):
 
 class LedgerWeek(BaseModel):
     """One week of the ledger. See `domain/ledger.py` for what each figure is
-    and when it is None."""
+    and when it is None. `worked` and `days` are the project's own, to be added
+    up over projects; against `contract_expected` stand `contract_worked` and
+    `contract_days`."""
 
     week_of: date_type
     worked: float
@@ -590,6 +600,8 @@ class LedgerWeek(BaseModel):
     effective_goal_type: GoalType
     effective_goal_overridden: bool
     contract_expected: float | None
+    contract_worked: float | None
+    contract_days: list[float] | None  # Mon..Sun, hours
     balance_end: float | None
     balance_moved: float | None
     notes: list[LedgerNote]
@@ -602,10 +614,13 @@ class LedgerTotals(BaseModel):
     adjusted" lines and the ledger's foot. The opening balance is the
     contract's own. `worked` is the hours the balance counts: through
     `ended_on`, under a term that owes hours. Hours worked under an
-    objective or 0-hour term are in the weeks' `worked` and not here."""
+    objective or 0-hour term are in the weeks' `worked` and not here.
+    `worked_elsewhere` is the part of it on the organisation's other
+    projects."""
 
     expected: float
     worked: float
+    worked_elsewhere: float
     adjusted: float
     balance: float
 

@@ -91,6 +91,7 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <ul>
 <li><a href="#start-here">Start here</a></li>
 <li><a href="#your-key">Your key</a></li>
+<li><a href="#a-contract-that-counts-several-projects">A contract that counts several projects</a></li>
 <li><a href="#what-every-answer-has">What every answer has</a></li>
 <li><a href="#every-session-of-a-year">Every session of a year</a></li>
 <li><a href="#when-something-is-refused">When something is refused</a></li>
@@ -123,12 +124,14 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
       &quot;project_id&quot;: &quot;6b2b8f0e4c1d2a3b4c5d6e7f&quot;,
       &quot;project_name&quot;: &quot;Harbour&quot;,
       &quot;worked_hours&quot;: 19.5,
+      &quot;counted_from_other_projects_hours&quot;: 0.0,
       &quot;goal_hours&quot;: 25.6,
       &quot;goal_type&quot;: &quot;target&quot;,
       &quot;goal_set_by&quot;: &quot;contract&quot;,
       &quot;left_hours&quot;: 6.1,
       &quot;goal_met&quot;: false,
-      &quot;balance_hours&quot;: 4.25
+      &quot;balance_hours&quot;: 4.25,
+      &quot;contract_withheld&quot;: false
     }
   ],
   &quot;unreadable&quot;: []
@@ -144,6 +147,16 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <li>A key opens the addresses below and nothing else. It can't be used from a web page on another site: browsers refuse that.</li>
 </ul>
 <p>A key for some projects reads those alone. Every total is of those, and a timer on another project reads as no timer.</p>
+<h2 id="a-contract-that-counts-several-projects">A contract that counts several projects</h2>
+<p>An employer's contract can count the hours on all of the organisation's projects towards its weekly hours. The project it is on then has <code>contract_counts_other_projects</code>.</p>
+<ul>
+<li><code>worked_hours</code> in a week stays the project's own. Add those up for a total over projects.</li>
+<li><code>counted_from_other_projects_hours</code> beside it is what the contract counts from the others. <code>left_hours</code> and the balance have both taken into account. In <code>/week</code>, those hours are in that project's own row too, if it is still on the list.</li>
+<li>The timesheet is the contract's, so its <code>worked</code> is everything the contract counts, and <code>difference</code> and <code>balance</code> follow from that. <strong>The project's own hours are <code>worked</code> less <code>worked_elsewhere</code>.</strong></li>
+<li><code>balance_today</code> is the contract's too: there the project's own are <code>worked_hours</code> less <code>counted_from_other_projects_hours</code>.</li>
+<li>Without such a contract the figure for other projects is 0, and there is nothing to take off.</li>
+<li><strong>A key that wasn't given every project with such hours isn't told the contract's figures</strong>, since your hours on the others could be worked out from them. <code>contract_withheld</code> is then <code>true</code>, the week's goal and the balance are <code>null</code>, <code>adjustments</code> is empty and the timesheet is refused. The project's own hours, its vacation and its days off are there as always.</li>
+</ul>
 <h2 id="what-every-answer-has">What every answer has</h2>
 <div class="table"><table>
 <thead>
@@ -243,6 +256,10 @@ while True:
 <td>It has, but not for that year or month</td>
 </tr>
 <tr>
+<td>409 <code>CONTRACT_COUNTS_OTHER_PROJECTS</code></td>
+<td>A timesheet whose contract counts hours on projects the key wasn't given</td>
+</tr>
+<tr>
 <td>422 <code>VALIDATION_ERROR</code></td>
 <td>A parameter that can't be read. <code>fields</code> is a list of them, each with its name in <code>path</code> and the reason in <code>message</code></td>
 </tr>
@@ -286,6 +303,7 @@ while True:
 <div><dt><code>weekly_goal_hours</code> <span>number or null</span></dt><dd>The goal in force today, null without one. A contract's is its weekly hours, before holidays and days off, and null once it has ended. What is asked of this week is <code>goal_hours</code> of the week.</dd></div>
 <div><dt><code>goal_type</code> <span><code>"target"</code> or <code>"cap"</code> or null</span></dt><dd>A target is hours to reach in the week, a cap is hours not to go over.</dd></div>
 <div><dt><code>goal_set_by</code> <span><code>"contract"</code> or <code>"person"</code> or null</span></dt><dd>Whether a work contract sets the goal, or you did.</dd></div>
+<div><dt><code>contract_counts_other_projects</code> <span>true or false</span></dt><dd>Whether the contract counts the hours on all of the organisation's projects and not only those on this one. Only an employer can set that.</dd></div>
 </dl>
 </details>
 </section>
@@ -358,13 +376,15 @@ while True:
 <dl class="listed">
 <div><dt><code>project_id</code> <span>text</span></dt><dd></dd></div>
 <div><dt><code>project_name</code> <span>text</span></dt><dd></dd></div>
-<div><dt><code>worked_hours</code> <span>number</span></dt><dd>A running timer included.</dd></div>
+<div><dt><code>worked_hours</code> <span>number</span></dt><dd>On this project, a running timer included. For a total over projects, add up these alone.</dd></div>
+<div><dt><code>counted_from_other_projects_hours</code> <span>number or null</span></dt><dd>Hours on the organisation's other projects that this one's contract counts towards <code>goal_hours</code> too, beside <code>worked_hours</code>. They are in that project's own row too, if it is still on the list. 0 for most, null where <code>contract_withheld</code>.</dd></div>
 <div><dt><code>goal_hours</code> <span>number or null</span></dt><dd>Null without a goal. A contract's is after holidays and days off, so 0 in a week with nothing else, and once the contract has ended.</dd></div>
 <div><dt><code>goal_type</code> <span><code>"target"</code> or <code>"cap"</code> or null</span></dt><dd>A target is hours to reach in the week, a cap is hours not to go over.</dd></div>
 <div><dt><code>goal_set_by</code> <span><code>"contract"</code> or <code>"person"</code> or null</span></dt><dd>Whether a work contract sets the goal, or you did.</dd></div>
-<div><dt><code>left_hours</code> <span>number or null</span></dt><dd>Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, so not always <code>goal_hours</code> less <code>worked_hours</code>.</dd></div>
+<div><dt><code>left_hours</code> <span>number or null</span></dt><dd>Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, and with <code>counted_from_other_projects_hours</code> taken off too, so not always <code>goal_hours</code> less <code>worked_hours</code>.</dd></div>
 <div><dt><code>goal_met</code> <span>true or false or null</span></dt><dd>Null where <code>left_hours</code> is.</dd></div>
 <div><dt><code>balance_hours</code> <span>number or null</span></dt><dd>A day job's overtime balance as of today, also once its contract has ended. Above zero is time over, below zero is time owed. Null without one.</dd></div>
+<div><dt><code>contract_withheld</code> <span>true or false</span></dt><dd>True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here.</dd></div>
 </dl>
 <h4>ProjectRef</h4>
 <dl class="listed">
@@ -388,6 +408,7 @@ while True:
 <div><dt><code>balance_today</code> <span>Balance or null</span></dt><dd>As of today, also once the contract has ended, with any later payout in it. Null without a contract, before it starts, and while its term sets no hours.</dd></div>
 <div><dt><code>contract_ended_on</code> <span>date or null</span></dt><dd>Null until that day is over.</dd></div>
 <div><dt><code>balance_when_the_contract_ended_hours</code> <span>number or null</span></dt><dd>On its last day, before any later payout.</dd></div>
+<div><dt><code>contract_withheld</code> <span>true or false</span></dt><dd>True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here.</dd></div>
 </dl>
 <h4>ProjectRef</h4>
 <dl class="listed">
@@ -399,13 +420,14 @@ while True:
 <dl class="listed">
 <div><dt><code>week_of</code> <span>date</span></dt><dd>The week's Monday.</dd></div>
 <div><dt><code>in_progress</code> <span>true or false</span></dt><dd>Whether it is this week, whose hours are so far.</dd></div>
-<div><dt><code>worked_hours</code> <span>number</span></dt><dd></dd></div>
+<div><dt><code>worked_hours</code> <span>number</span></dt><dd>On this project.</dd></div>
+<div><dt><code>counted_from_other_projects_hours</code> <span>number or null</span></dt><dd>Hours on the organisation's other projects that the contract counts towards <code>goal_hours</code> too, beside <code>worked_hours</code>. Null where <code>contract_withheld</code>.</dd></div>
 <div><dt><code>goal_hours</code> <span>number or null</span></dt><dd></dd></div>
 <div><dt><code>goal_type</code> <span><code>"target"</code> or <code>"cap"</code> or null</span></dt><dd>A target is hours to reach in the week, a cap is hours not to go over.</dd></div>
 <div><dt><code>goal_set_by</code> <span><code>"contract"</code> or <code>"person"</code> or null</span></dt><dd>Whether a work contract sets the goal, or you did.</dd></div>
 <div><dt><code>balance_at_close_hours</code> <span>number or null</span></dt><dd>The overtime balance at the end of Sunday. Null without a contract that sets hours, and in the week in progress.</dd></div>
-<div><dt><code>balance_moved_hours</code> <span>number or null</span></dt><dd>What the week's work did to the balance, adjustments apart. Not always <code>worked_hours</code> less <code>goal_hours</code>, where the contract counts only some of the week's days.</dd></div>
-<div><dt><code>adjustments</code> <span>list of Adjustment</span></dt><dd></dd></div>
+<div><dt><code>balance_moved_hours</code> <span>number or null</span></dt><dd>What the week's work did to the balance, adjustments apart. Not always <code>worked_hours</code> and <code>counted_from_other_projects_hours</code> less <code>goal_hours</code>, where the contract counts only some of the week's days.</dd></div>
+<div><dt><code>adjustments</code> <span>list of Adjustment</span></dt><dd>Empty where <code>contract_withheld</code>, since what one moved tells the balance.</dd></div>
 </dl>
 <h4>Adjustment</h4>
 <p>A change made to an overtime balance by hand, such as a payout.</p>
@@ -423,6 +445,7 @@ while True:
 <div><dt><code>counted_since</code> <span>date</span></dt><dd></dd></div>
 <div><dt><code>opening_hours</code> <span>number</span></dt><dd></dd></div>
 <div><dt><code>worked_hours</code> <span>number</span></dt><dd>Those the contract counts.</dd></div>
+<div><dt><code>counted_from_other_projects_hours</code> <span>number</span></dt><dd>How many of <code>worked_hours</code> were on the organisation's other projects.</dd></div>
 <div><dt><code>expected_hours</code> <span>number</span></dt><dd>Through yesterday: a day counts once it is over.</dd></div>
 <div><dt><code>adjusted_hours</code> <span>number</span></dt><dd></dd></div>
 </dl>
@@ -523,13 +546,13 @@ while True:
 </section>
 <section class="tool">
 <h3 id="get_project_timesheet"><code>GET /api/v1/projects/{project_id}/timesheet.csv</code></h3>
-<p>One month of a day job as CSV, a row for each finished day under the contract: hours expected and worked, holidays, days off, adjustments and the balance. A row called <code>brought forward</code> comes first and one called <code>total</code> last.</p>
+<p>One month of a day job as CSV, a row for each finished day under the contract: hours expected and worked, holidays, days off, adjustments and the balance, and last how many of the hours worked were on other projects, where an employer's contract counts those too. A row called <code>brought forward</code> comes first and one called <code>total</code> last.</p>
 <h4>Parameters</h4>
 <dl class="listed">
 <div><dt><code>project_id</code> <span>text, <b>required</b></span></dt><dd>The project's id.</dd></div>
 <div><dt><code>month</code> <span>text, <b>required</b></span></dt><dd>The month wanted, as YYYY-MM.</dd></div>
 </dl>
-<p>It answers with a CSV file. Its columns are <code>date</code>, <code>weekday</code>, <code>expected</code>, <code>worked</code>, <code>difference</code>, <code>holiday</code>, <code>absence</code>, <code>half_day</code>, <code>adjustment</code>, <code>adjusted</code>, <code>balance</code>.</p>
+<p>It answers with a CSV file. Its columns are <code>date</code>, <code>weekday</code>, <code>expected</code>, <code>worked</code>, <code>difference</code>, <code>holiday</code>, <code>absence</code>, <code>half_day</code>, <code>adjustment</code>, <code>adjusted</code>, <code>balance</code>, <code>worked_elsewhere</code>.</p>
 </section>
 <section class="tool">
 <h3 id="get_billing"><code>GET /api/v1/billing</code></h3>
@@ -684,7 +707,7 @@ while True:
 </tr>
 <tr>
 <td><code>expected</code>, <code>worked</code>, <code>difference</code></td>
-<td>The day's hours</td>
+<td>The day's hours. <code>worked</code> is all that the contract counts: for this project's own, take off <code>worked_elsewhere</code></td>
 </tr>
 <tr>
 <td><code>holiday</code></td>
@@ -709,6 +732,10 @@ while True:
 <tr>
 <td><code>balance</code></td>
 <td>The overtime balance at the end of the day</td>
+</tr>
+<tr>
+<td><code>worked_elsewhere</code></td>
+<td>How much of <code>worked</code> was on the organisation's other projects, where the contract counts those too</td>
 </tr>
 </tbody>
 </table></div>

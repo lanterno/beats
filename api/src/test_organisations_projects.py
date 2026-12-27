@@ -86,6 +86,10 @@ class TestConnectingAProject:
         # Local midnight in Zurich, in UTC.
         assert connected.json()["shared_from"] == "2026-03-03T23:00:00Z"
         assert connected.json()["has_contract"] is True
+        # The log has the day itself, for a reader in another timezone.
+        log = client.get(f"/api/organisations/{org['id']}/audit", headers=auth_headers).json()
+        [entry] = [e for e in log if e["event"] == "project.connected"]
+        assert entry["details"]["shared_from"] == "2026-03-04"
 
         # The organisation sees Wednesday on, and Friday's absence, not Tuesday's.
         [row] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])

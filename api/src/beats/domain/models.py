@@ -21,6 +21,7 @@ from pydantic import (
     Field,
     computed_field,
 )
+from pydantic.json_schema import SkipJsonSchema
 
 from beats.domain.models_assistants import (
     ASSISTANT_CHANGE_DAYS,
@@ -117,6 +118,10 @@ from beats.domain.models_organisations import (
     PERSONAL_FIELDS,
     ActorKind,
     CarriedBalance,
+    ContractReach,
+    CountedBy,
+    CountedDays,
+    CountedProjects,
     FrozenMonth,
     JoinDecision,
     MembershipEnd,
@@ -299,6 +304,13 @@ class Beat(TzNormalizedModel):
     # against its project, and by connecting a project over its shared
     # history; moving a beat to a personal project clears it.
     organisation_id: str | None = None
+    # The organisation whose stamp the retention purge took off this beat: it was
+    # that organisation's record once, which no date on it would say, so a contract
+    # that counted it from another project still does (decision 39). Written by the
+    # purge alone, and cleared by moving the beat to a project that is not that
+    # organisation's. In no dump of the model, so in no answer, export or webhook;
+    # the repository writes it beside the dump.
+    expired_from: SkipJsonSchema[str | None] = Field(default=None, exclude=True)
 
     @computed_field
     @property
@@ -878,8 +890,12 @@ __all__ = [
     "CompanyHoliday",
     "Contract",
     "ContractDay",
+    "ContractReach",
     "ContractTerm",
     "ContractWeek",
+    "CountedBy",
+    "CountedDays",
+    "CountedProjects",
     "DayAbsence",
     "DaysOffToMark",
     "DeviceRegistration",

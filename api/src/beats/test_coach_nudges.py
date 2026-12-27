@@ -162,6 +162,8 @@ def _ledger_week(
         effective_goal_type=goal_type,
         effective_goal_overridden=False,
         contract_expected=contract_expected,
+        contract_worked=worked if contract_expected is not None else None,
+        contract_days=[0.0] * 7 if contract_expected is not None else None,
         balance_end=None,
         balance_moved=None,
         notes=[],
@@ -255,11 +257,15 @@ def _contract(starts_on: date = date(2026, 1, 5), ended_on: date | None = None) 
 
 def _contract_week(balance: float | None, remaining: float, today: date = THURSDAY):
     """A 40 h week, 8 h a weekday: from Thursday, 16 h are still ahead."""
-    days = [ContractDay(date=_day(i), expected=8.0 if i < 5 else 0.0, worked=0.0) for i in range(7)]
+    days = [
+        ContractDay(date=_day(i), expected=8.0 if i < 5 else 0.0, worked=0.0, worked_elsewhere=0.0)
+        for i in range(7)
+    ]
     return ContractWeek(
         week_of=MONDAY,
         expected=40.0,
         worked=40.0 - remaining,
+        worked_elsewhere=0.0,
         remaining=remaining,
         balance=balance,
         days=days,
@@ -267,6 +273,7 @@ def _contract_week(balance: float | None, remaining: float, today: date = THURSD
         # The proof under the balance; the rules read only the sum.
         balance_opening=balance,
         balance_worked=0.0 if balance is not None else None,
+        balance_worked_elsewhere=0.0 if balance is not None else None,
         balance_expected_through=0.0 if balance is not None else None,
         balance_adjusted=0.0 if balance is not None else None,
     )

@@ -50,6 +50,7 @@ function draw(ledger) {
 					ended && [" at ", balance(ended)],
 					".",
 				),
+			ledger.contract_withheld && el("p", { class: "quiet" }, COUNTS_MORE),
 			plot,
 			read,
 			limited(ledger),
@@ -68,7 +69,7 @@ function paint(chart) {
 	if (!wide) return;
 	const slot = (wide - LEFT) / weeks.length;
 	const thick = Math.min(24, slot * 0.68);
-	const most = top(Math.max(1, ...weeks.flatMap((w) => [w.worked_hours, w.goal_hours ?? 0])));
+	const most = top(Math.max(1, ...weeks.flatMap((w) => [w.worked_hours + others(w), w.goal_hours ?? 0])));
 	const y = (h) => HEAD + HOURS_HIGH * (1 - h / most);
 	const middle = (i) => LEFT + slot * (i + 0.5);
 	// A label at the right edge ends there instead of running out of the frame.
@@ -90,15 +91,22 @@ function paint(chart) {
 	);
 	weeks.forEach((week, i) => {
 		const from = middle(i) - thick / 2;
-		const tall = y(0) - y(week.worked_hours);
-		const round = Math.min(4, tall, thick / 2);
-		if (tall > 0)
-			drawing.append(
-				svg("path", {
-					class: week.in_progress ? "col now" : "col",
-					d: `M${from} ${y(0)}v${-(tall - round)}q0 ${-round} ${round} ${-round}h${thick - 2 * round}q${round} 0 ${round} ${round}v${tall - round}z`,
-				}),
-			);
+		const own = y(0) - y(week.worked_hours);
+		const also = y(0) - y(others(week));
+		// The hours on other projects stand on the project's own, and the rounded end is the upper one's.
+		drawing.append(
+			...[
+				[own, 0, "col", also === 0],
+				[also, own, "also", true],
+			]
+				.filter(([tall]) => tall > 0)
+				.map(([tall, over, name, last]) =>
+					svg("path", {
+						class: week.in_progress ? `${name} now` : name,
+						d: column(from, y(0) - over, thick, tall, last ? Math.min(4, tall, thick / 2) : 0),
+					}),
+				),
+		);
 		if (week.goal_hours !== null)
 			drawing.append(
 				svg("line", {
@@ -125,6 +133,11 @@ function paint(chart) {
 	chart.read.replaceChildren(...inWords(weeks[picked]));
 }
 
+/** A column up from `foot`, its two upper corners rounded. */
+function column(from, foot, thick, tall, round) {
+	return `M${from} ${foot}v${-(tall - round)}q0 ${-round} ${round} ${-round}h${thick - 2 * round}q${round} 0 ${round} ${round}v${tall - round}z`;
+}
+
 /** Without the dates that would run into the one after them: how long they are is the language's. */
 function thin(drawing) {
 	let next = Infinity;
@@ -138,7 +151,10 @@ function thin(drawing) {
 function legend(weeks, closes) {
 	const goal = weeks.some((w) => w.goal_hours !== null) && "the line across is the goal";
 	const below = closes.length > 0 && "below, the balance each week closed at";
-	return `${["Hours a week", goal, below].filter(Boolean).join("; ")}.`;
+	const above =
+		weeks.some((w) => others(w) > 0) &&
+		"in blue, those on the organisation's other projects that the contract counts";
+	return `${["Hours a week", above, goal, below].filter(Boolean).join("; ")}.`;
 }
 
 function closeLine(closes, { under, wide, middle, inside }) {
@@ -180,6 +196,7 @@ function inWords(week) {
 		el("b", null, `${day(week.week_of)} – ${day(week.week_of, undefined, 6)}`),
 		week.in_progress ? ", so far: " : ": ",
 		el("b", { class: "num" }, hours(week.worked_hours)),
+		others(week) > 0 && ` and ${hours(others(week))} on other projects`,
 		goal !== null && ` of ${hours(goal)}${what}`,
 		moved !== null && `, balance moved ${signed(moved)}`,
 		week.balance_at_close && [", closing at ", balance(week.balance_at_close)],

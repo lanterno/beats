@@ -1,7 +1,12 @@
-// get_week: each project's hours on one scale, with its goal as a mark across the bar.
+// get_week: each project's hours on one scale, with its goal as a mark across the bar, and after
+// them those on the organisation's other projects that its contract counts.
 function draw(week) {
-	const most = Math.max(1, ...week.projects.flatMap((p) => [p.worked_hours, p.goal_hours ?? 0]));
-	// The minutes the rows show, so that the sum is theirs.
+	const most = Math.max(
+		1,
+		...week.projects.flatMap((p) => [p.worked_hours + others(p), p.goal_hours ?? 0]),
+	);
+	// The minutes the rows show, so that the sum is theirs. Those from other projects are in those
+	// projects' own rows, where they are still on the list.
 	const all = week.projects.reduce((sum, p) => sum + Math.round(p.worked_hours * 60), 0);
 	// A day job with nothing to do this week has no row, and still its balance.
 	const resting = week.contracts.filter(
@@ -55,6 +60,7 @@ function projectRow(project, week, most) {
 			"div",
 			{ class: "bar", "aria-hidden": "true" },
 			goal !== null && el("i", { class: "to", style: share(goal) }),
+			others(project) > 0 && el("i", { class: "also", style: share(worked + others(project)) }),
 			worked > 0 && el("i", { class: past ? "too" : "did", style: share(worked) }),
 			goal !== null &&
 				el("i", { class: "goal", style: `left:calc(${(goal / most) * 100}% - 2px)` }),
@@ -70,10 +76,13 @@ function projectRow(project, week, most) {
 }
 
 function state(project, cap, past) {
+	if (project.contract_withheld) return COUNTS_MORE;
 	if (project.goal_hours === null) return "No goal";
 	if (past) return `${hours(project.worked_hours - project.goal_hours)} past the cap`;
 	if (cap) return `${hours(project.goal_hours - project.worked_hours)} under the cap`;
 	const left = project.goal_met ? "Met" : project.left_hours && `${hours(project.left_hours)} left`;
 	const partly = project.counts_only_the_contracts_days && "the contract covers part of this week";
-	return [left, partly].filter(Boolean).join(", ");
+	const elsewhere =
+		others(project) > 0 && `with ${hours(others(project))} on the organisation's other projects`;
+	return [left, elsewhere, partly].filter(Boolean).join(", ");
 }

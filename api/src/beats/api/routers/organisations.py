@@ -48,6 +48,7 @@ from beats.api.schemas import (
     CloseOrganisationRequest,
     ConnectProjectRequest,
     DecideRequest,
+    HoursOnResponse,
     InvitationResponse,
     InvitePreviewResponse,
     InviteRequest,
@@ -167,6 +168,10 @@ def _record(record: Record) -> RecordResponse:
                         shared_from=m.shared_from,
                         active=m.active,
                         hours=m.hours,
+                        month_elsewhere=m.month_elsewhere,
+                        month_elsewhere_on=[
+                            HoursOnResponse(**h._asdict()) for h in m.month_elsewhere_on
+                        ],
                         entries=_entries(m.entries),
                         absences=[RecordAbsenceResponse(**a._asdict()) for a in m.absences],
                         has_contract=m.has_contract,
@@ -330,7 +335,8 @@ async def delete_organisation(
     a contract on — their rows repointed and unstamped, theirs as ever —
     and everything that was the organisation's goes, its working-time
     record with it: the final record.csv and compliance.csv were the notice
-    period's job. Owners; 409 before `closes_on`."""
+    period's job. A contract that counted hours on several projects comes back
+    with its balance written down as a reset. Owners; 409 before `closes_on`."""
     await service.delete_organisation(organisation_id, user_id)
 
 
@@ -544,9 +550,11 @@ async def merge_project(
     project for the same work. Every row moves with its stamp untouched,
     assignments fold (the earlier shared-from; the target's contract
     stands), and the merged project is deleted. Refused while an approved
-    timesheet exists on either side (409 PERIOD_APPROVED), and where a
+    timesheet exists on either side, or on another project whose contract
+    would count more or fewer hours for it (409 PERIOD_APPROVED), where a
     contract would move to a project that is not a day job (409
-    NOT_A_DAY_JOB). Admins."""
+    NOT_A_DAY_JOB), and where one that counts hours on all projects would give
+    way (409 CONTRACT_COUNTS_OTHERS). Admins."""
     return _project(await service.merge_project(organisation_id, user_id, project_id, request.into))
 
 
@@ -586,7 +594,9 @@ async def unassign(
     service: OrganisationServiceDep,
 ) -> Response:
     """Take a member off a project: it leaves their list and their tracking
-    to it stops; the hours already on it stay the organisation's. Admins."""
+    to it stops; the hours already on it stay the organisation's. Refused
+    while their contract on it counts the hours on other projects they stay on
+    (409 CONTRACT_COUNTS_OTHERS). Admins."""
     await service.unassign(organisation_id, user_id, project_id, member_user_id)
     return Response(status_code=http.HTTPStatus.NO_CONTENT)
 
@@ -607,8 +617,10 @@ async def connect_project(
     from `share_from` — a local day in `tz`, which is required — are the
     organisation's record; null shares nothing before now. Any member.
     409 on a project billed to a client (PROJECT_HAS_BILLING), one already
-    an organisation's (ORGANISATION_PROJECT), or a day after today
-    (SHARE_FROM_IN_FUTURE)."""
+    an organisation's (ORGANISATION_PROJECT), a day after today
+    (SHARE_FROM_IN_FUTURE), or one from which a session would land in an
+    approved month of a contract that counts the hours on all projects
+    (PERIOD_APPROVED)."""
     a = await service.connect_project(
         organisation_id, user_id, request.project_id, request.share_from, tz, beats, absences
     )

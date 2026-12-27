@@ -30,9 +30,20 @@ class SheetDayResponse(BaseModel):
     half_day: bool
     expected: float | None
     worked: float
+    worked_elsewhere: float  # the part of `worked` on other projects
     adjustment: AdjustmentKind | None
     adjusted: float | None
     balance: float | None
+
+
+class SheetCountedByResponse(BaseModel):
+    """A contract on another of the organisation's projects that counts hours of
+    this sheet. `hours` are those that are on that contract's sheet too, and
+    must not be paid twice."""
+
+    project_id: str
+    name: str
+    hours: float
 
 
 class MonthSheetResponse(BaseModel):
@@ -48,10 +59,14 @@ class MonthSheetResponse(BaseModel):
     brought_forward: float | None
     expected: float | None
     worked: float
+    worked_elsewhere: float  # the part of `worked` on other projects
     adjusted: float
     holidays: int
     absence_days: float
     carried_forward: float | None
+    # Empty where no hour here is another contract's; two where one ended and the
+    # next began within the month.
+    counted_by: list[SheetCountedByResponse]
     days: list[SheetDayResponse]
 
 
@@ -74,6 +89,7 @@ def month_sheet_response(month: MonthSheet) -> MonthSheetResponse:
                 half_day=row.half_day,
                 expected=row.expected,
                 worked=row.worked,
+                worked_elsewhere=row.worked_elsewhere,
                 adjustment=row.adjustment,
                 adjusted=row.adjusted,
                 balance=row.balance_end,
@@ -92,9 +108,11 @@ def month_sheet_response(month: MonthSheet) -> MonthSheetResponse:
         brought_forward=sheet.brought_forward,
         expected=sheet.expected,
         worked=sheet.worked,
+        worked_elsewhere=sheet.worked_elsewhere,
         adjusted=sheet.adjusted,
         holidays=sheet.holidays,
         absence_days=sheet.absence_days,
         carried_forward=sheet.carried_forward,
+        counted_by=[SheetCountedByResponse(**by._asdict()) for by in month.counted_by],
         days=days,
     )

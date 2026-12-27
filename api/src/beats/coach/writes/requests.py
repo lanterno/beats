@@ -414,7 +414,9 @@ MARK_DAY_OFF = Tool(
     description="Ask to mark a day off, or each weekday of a range, on one of the person's day "
     "jobs, so that the contract expects no work on it. Weekends and the contract's holidays in "
     f"the range are left out. {ASKS} get_days_off says what is marked already. Where the "
-    "employer manages the contract, a day off is asked of the employer, in the app and not here.",
+    "employer manages the contract, a day off is asked of the employer, in the app and not here. "
+    "Where another project's contract counts the hours on this one, days off belong on that one "
+    "(get_projects: contract_counts_other_projects).",
     input_schema={
         "type": "object",
         "properties": {

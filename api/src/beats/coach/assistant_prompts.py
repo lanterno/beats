@@ -95,9 +95,12 @@ Read my timesheet back to me before I submit it.
 Call get_projects for my day jobs and their ids, and get_approvals for the months I have sent \
 in. For each day job take last month, or this month so far if last month is already submitted \
 or approved, and say which. Read the resource {TIMESHEET.uri}, with the month as YYYY-MM: it \
-has a row for each day, with the hours expected and worked. A month that is not found has no \
-finished day under the contract: say so and go on. If you cannot read resources at all, call \
-get_ledger for the weeks of that month and get_beats for its sessions instead.
+has a row for each day, with the hours expected and worked, and in the last column how many of \
+those worked were on my organisation's other projects, where the contract counts those too. A \
+month that is not found has no finished day under the contract: say so and go on. If you cannot \
+read resources at all, call get_ledger for the weeks of that month and get_beats for its \
+sessions instead, and for those on the other projects where get_projects says that its contract \
+counts them.
 
 Tell me the days that expected hours and have none, the days well over or under, the month's \
 total against what was expected, and the balance carried forward. Then list the months not yet \

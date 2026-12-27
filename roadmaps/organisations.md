@@ -315,17 +315,35 @@ Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
 
-### Should a managed contract count hours over all of the organisation's projects?
+### A session written while its month is being approved
+Labels: api
+Where: api/src/beats/domain/employment.py (`decide_timesheet`), api/src/beats/domain/approval.py
+An approval works out the month's figures and then stores them with the lock. A session created,
+changed or deleted between the two is in the record and not in the frozen figure, and nothing marks
+the sheet. The gap is some milliseconds, and it was there before a contract could count the hours on
+several projects (decision 39), which only makes more sessions able to fall into it. Comparing the
+figures again after the lock is stored, and marking the sheet where they differ, would close it.
+Left as it is for now. Added 2026-12-27.
+
+### The contract dialog does not say what a choice of hours does to the balance
+Labels: api, ui, enhancement
+Where: ui/client/pages/organisations/WhichHoursCount.tsx, api/src/beats/domain/reach_guards.py
+Somebody choosing which hours count reads from which day the balance changes, but not from what to
+what, and has to save, open the record and come back to compare. The figures are the API's, so it
+takes a read that works out today's balance under a reach that is not stored, as an approval's
+figures are worked out before it is given. Added 2026-12-27.
+
+### Two projects cannot be merged when somebody who left had a contract on each that counted all projects
 Labels: api, ui, decision
-Where: docs/organisations.md decision 6, docs/work-contracts.md decision 1
-A contract counts the hours on its own project alone. Somebody with 38.5 hours a week who works
-them on two of the office's projects is shown as owing the hours of the second, on their page, in
-the record, in an approved month and on the printed sheet. Since 2026-12-27 both sides are told so,
-and what works today is one day job that holds the contract and all the hours. The alternative is
-that a managed contract counts every hour on the organisation's projects the member is on. It would
-reopen both decisions: which project shows the balance, what approving one project's month freezes,
-and what a connected project with days kept back does to the sum. A question for the owner, before
-any code. Added 2026-12-27.
+Where: api/src/beats/domain/project_merge.py (`_refuse_dropping`)
+A merge that would drop a contract with a reach is refused (409 `CONTRACT_COUNTS_OTHERS`, decision
+39), and where the person has one on each project, one after the other, that is so both ways round.
+For a member the way out is to let one of the two count its own project alone. Nobody can write the
+contract of somebody who has left, so for them there is none and the two projects stay apart. The
+hours are safe, the refusal says why, and it takes a person whose employment moved from one project to
+the other before they left. A way out would be to keep both contracts' balances as they closed,
+as a purge does (`carried`, decision 38), and drop the reach of an ended assignment then. A question
+for the owner, once somebody meets it. Added 2026-12-27.
 
 ### A member's days on an organisation's project are read in two timezones
 Labels: api, ui

@@ -19,7 +19,10 @@ What a sheet covers: the finished days of the month inside the contract,
                  by circumstance — a weekend, a holiday, a day off — is 0
     worked       the hours of that local day, every one: on a day whose
                  term owes nothing they are on the sheet but not in the
-                 balance, as on the ledger (`counts_worked`)
+                 balance, as on the ledger (`counts_worked`). Those on the
+                 organisation's other projects that the contract counts are
+                 in it (docs/organisations.md, decision 39)
+    worked_elsewhere  the part of `worked` on those other projects
     difference   worked − expected, None with expected
     adjustment   the kind of the balance adjustment dated that day, if any
     adjusted     what it moved the balance by (`applied`), at the start of
@@ -64,6 +67,7 @@ from beats.domain.contracts import (
     absences_by_day,
     adjustments_by_day,
     expected_on,
+    hours_together,
     owes,
     round_hours,
     running_balance,
@@ -97,6 +101,7 @@ class TimesheetDay(NamedTuple):
     absence: AbsenceType | None
     half_day: bool  # False without an absence
     balance_end: float | None
+    worked_elsewhere: float  # in `worked`
 
 
 class Timesheet(NamedTuple):
@@ -114,6 +119,7 @@ class Timesheet(NamedTuple):
     absence_days: float
     carried_forward: float | None  # the last row's balance_end
     days: list[TimesheetDay]
+    worked_elsewhere: float  # in `worked`
 
 
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
@@ -150,19 +156,23 @@ def assemble_timesheet(
     absences: Iterable[Absence],
     holidays: Mapping[date, str],
     worked: Mapping[date, float],
+    elsewhere: Mapping[date, float],
     adjustments: Iterable[BalanceAdjustment],
     first: date,
     last: date,
     start: CountedFrom | None = None,
 ) -> Timesheet:
     """The sheet for the days `first` through `last`, a range
-    `timesheet_range` gave, neither before `start` (`running_balance`). The
+    `timesheet_range` gave, neither before `start` (`running_balance`).
+    `worked` is the hours on this project and `elsewhere` those the contract
+    counts on others. The
     absences, the holidays, the hours and the adjustments must cover the
     contract's life through `last`, not only the month: every close is read
     off the pass from the first day."""
     by_day = absences_by_day(absences)
     by_adjustment = adjustments_by_day(adjustments)
     holiday_days = set(holidays)
+    worked = hours_together(worked, elsewhere)
     days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
     # The sheet that opens on the contract's first day brings the opening
     # balance forward; any other brings the close of the day before.
@@ -219,6 +229,7 @@ def assemble_timesheet(
                 absence=absence.type if absence is not None else None,
                 half_day=absence is not None and absence.half_day,
                 balance_end=round_hours(running.closes[day]) if owed else None,
+                worked_elsewhere=round_hours(elsewhere.get(day, 0.0)),
             )
         )
     return Timesheet(
@@ -234,6 +245,7 @@ def assemble_timesheet(
         absence_days=absence_days,
         carried_forward=rows[-1].balance_end,
         days=rows,
+        worked_elsewhere=round_hours(sum(elsewhere.get(day, 0.0) for day in days)),
     )
 
 
@@ -251,6 +263,7 @@ TIMESHEET_COLUMNS = [
     "adjustment",
     "adjusted",
     "balance",
+    "worked_elsewhere",
 ]
 
 
@@ -270,7 +283,7 @@ def timesheet_csv(sheet: Timesheet, *, absence_word: str | None = None) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(TIMESHEET_COLUMNS)
-    writer.writerow(["brought forward", *[""] * 9, _hours(sheet.brought_forward)])
+    writer.writerow(["brought forward", *[""] * 9, _hours(sheet.brought_forward), ""])
     for day in sheet.days:
         writer.writerow(
             [
@@ -285,6 +298,7 @@ def timesheet_csv(sheet: Timesheet, *, absence_word: str | None = None) -> str:
                 day.adjustment.value if day.adjustment is not None else "",
                 _hours(day.adjusted),
                 _hours(day.balance_end),
+                _hours(day.worked_elsewhere),
             ]
         )
     writer.writerow(
@@ -300,6 +314,7 @@ def timesheet_csv(sheet: Timesheet, *, absence_word: str | None = None) -> str:
             "",
             _hours(sheet.adjusted),
             _hours(sheet.carried_forward),
+            _hours(sheet.worked_elsewhere),
         ]
     )
     return out.getvalue()

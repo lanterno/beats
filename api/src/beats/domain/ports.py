@@ -15,7 +15,7 @@ there is nothing to register.
 """
 
 import builtins
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import NamedTuple, Protocol
@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 
 from beats.domain.billing import BilledProject, BillingPeriod
 from beats.domain.billing_budgets import BillingBudgetStatus
+from beats.domain.contract_reach import Assigned
 from beats.domain.holidays import Holiday
 from beats.domain.mails import Mail
 from beats.domain.models import (
@@ -39,8 +40,12 @@ from beats.domain.models import (
     CarriedBalance,
     Client,
     Contract,
+    ContractReach,
     ContractWeek,
+    CountedDays,
+    CountedProjects,
     FlowWindow,
+    FrozenMonth,
     JoinDecision,
     Ledger,
     MembershipEnd,
@@ -227,6 +232,27 @@ class ProjectBeatReader(Protocol):
     async def first_start(self, project_id: str) -> datetime | None: ...
 
 
+class HoursElsewhere(Protocol):
+    """What a contract that counts the hours on all of an organisation's
+    projects needs beside its own project's beats (docs/organisations.md,
+    decision 39), bound to one person where it is built. Raw rows: which of
+    them count is `domain/contract_reach.py`'s to say.
+
+    `assigned` is the person's assignments in an organisation, ended ones
+    included, and its timezone. `sessions` is their sessions on some projects,
+    archived ones and ones they were taken off included, the running one too.
+    `name_of` is what a project whose contract has a reach is called.
+    `given` is whether this reader may tell of hours on all of these projects:
+    always for the person, and for an assistant or a key limited to a list only
+    where every one is on it. Asked of the projects with counted hours, once
+    they are known; where it says no, no figure of the contract is told."""
+
+    async def assigned(self, organisation_id: str) -> Assigned: ...
+    async def name_of(self, project_id: str) -> str: ...
+    async def sessions(self, project_ids: Collection[str], since: datetime) -> list[Beat]: ...
+    def given(self, project_ids: Collection[str]) -> bool: ...
+
+
 class ProjectReader(Protocol):
     """One project by id. What the contract service asks before doing anything
     to a project: it reads the kind and the contract, and never writes."""
@@ -284,12 +310,17 @@ class ContractAdjustments(Protocol):
 class WeekExpectationReader(Protocol):
     """What a reader that quotes a week's figure needs of the contract: the
     hours it expects of that week after holidays and absences, or None when
-    it expects nothing by nature (`ContractService.expected_for_week`). The
-    Inbox's readers — the planning line, the pacing card, the stale-project
-    card — read this and nothing else of a contract, and so, through
-    `CoachContractReader`, does the coach's pattern tool."""
+    it expects nothing by nature (`ContractService.expected_for_week`), and
+    which of the sessions at hand it counts though they are on other projects,
+    by the project it is on (`counted_of`). The Inbox's readers — the planning
+    line, the pacing card, the stale-project card — read this and nothing else
+    of a contract, and so do the score, the health rail and, through
+    `CoachContractReader`, the coach's tools for them."""
 
     async def expected_for_week(self, project: Project, week_of: date) -> float | None: ...
+    async def counted_of(
+        self, projects: Iterable[Project], beats: Iterable[Beat], tz: ZoneInfo
+    ) -> dict[str, list[Beat]]: ...
 
 
 class ContractWeeksReader(Protocol):
@@ -380,11 +411,13 @@ class WeeklyPlanStore(WeeklyPlanReader, Protocol):
 @dataclass(frozen=True, slots=True)
 class OwnTimesheet:
     """A member's own month, with the names of what it is on. A project
-    that is gone has none."""
+    that is gone has none. `withheld` when what was approved is not for this
+    reader, and then the sheet has no `frozen`."""
 
     organisation: str
     project: str | None
     sheet: OrgTimesheet
+    withheld: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -614,6 +647,16 @@ class OrganisationStamper(Protocol):
     async def stamp_organisation(self, project_id: str, organisation_id: str, since) -> int: ...
 
 
+class ConnectedBeats(OrganisationStamper, Protocol):
+    """A person's sessions as connecting their project uses them: read first,
+    for those that would land in an approved month of another contract
+    (docs/organisations.md, decision 39), then stamped."""
+
+    async def list_by_project(
+        self, project_id: str, since: datetime | None = None
+    ) -> list[Beat]: ...
+
+
 class LeavingTimers(Protocol):
     """The one write the organisation service makes to a person's timer: when
     their assignments end, the timer they left running on one of those
@@ -637,6 +680,16 @@ class OrganisationAbsenceReader(Protocol):
     """A person's own absences stamped as one organisation's, for the same archive."""
 
     async def list_for_organisation(self, organisation_id: str) -> list[Absence]: ...
+
+
+class MemberRows(NamedTuple):
+    """One person's own rows on a project, whatever their stamp, and their
+    sessions on others: what their own page of it is read from."""
+
+    beats: list[Beat]
+    elsewhere: list[Beat]
+    absences: list[Absence]
+    adjustments: list[BalanceAdjustment]
 
 
 class OrganisationStore(Protocol):
@@ -708,11 +761,19 @@ class OrganisationStore(Protocol):
         user_id: str | None = None,
         active_only: bool = True,
     ) -> list[OrgAssignment]: ...
+    async def counting_assignments(
+        self, organisation_id: str, *, user_id: str | None = None
+    ) -> list[OrgAssignment]: ...
     async def open_assignment(
         self, assignment: OrgAssignment, *, keep_personal: bool, reopen: bool = True
     ) -> OrgAssignment: ...
     async def write_assigned_contract(
-        self, read: OrgAssignment, contract: Contract | None, *, managed: bool
+        self,
+        read: OrgAssignment,
+        contract: Contract | None,
+        *,
+        managed: bool,
+        reach: ContractReach | None,
     ) -> OrgAssignment | None: ...
     async def end_assignments(
         self, organisation_id: str, user_id: str, at: datetime, project_id: str | None = None
@@ -729,6 +790,18 @@ class OrganisationStore(Protocol):
     ) -> bool: ...
     async def delete_unapproved_timesheets(self, organisation_id: str, project_id: str) -> int: ...
     async def delete_project(self, organisation_id: str, project_id: str) -> bool: ...
+    async def rows_of_member(
+        self,
+        user_id: str,
+        project_id: str,
+        others: Collection[str],
+        *,
+        since: datetime,
+        first: date,
+        last: date,
+    ) -> MemberRows: ...
+    async def write_closing_reset(self, user_id: str, reset: BalanceAdjustment) -> None: ...
+    async def clear_reach(self, assignment: OrgAssignment, ended_on: date | None) -> None: ...
     async def row_owner_ids(self, project_id: str) -> set[str]: ...
     async def hand_back_project(
         self, project: OrgProject, user_id: str, assignment: OrgAssignment | None, archived: bool
@@ -811,8 +884,13 @@ class OrganisationStore(Protocol):
         decided_by: str,
         at: datetime,
         comment: str | None,
-        frozen: dict | None,
+        frozen: FrozenMonth | None,
+        counted_days: Sequence[CountedDays],
+        counted_projects: CountedProjects | None,
     ) -> OrgTimesheet | None: ...
+    async def repoint_counted(
+        self, organisation_id: str, source_id: str, target_id: str
+    ) -> None: ...
 
 
 class OrganisationRecords(Protocol):
@@ -831,7 +909,7 @@ class OrganisationRecords(Protocol):
         user_id: str | None = None,
     ) -> list[tuple[str, Beat]]: ...
     async def beats_of_member(
-        self, organisation_id: str, project_id: str, user_id: str
+        self, organisation_id: str, project_ids: Iterable[str], user_id: str, since: datetime
     ) -> list[Beat]: ...
     async def has_unshared(
         self,
@@ -846,8 +924,13 @@ class OrganisationRecords(Protocol):
         settled: CarriedBalance | None,
     ) -> bool: ...
     async def running_in(
-        self, organisation_id: str, project_id: str, user_id: str, start: datetime, end: datetime
-    ) -> bool: ...
+        self,
+        organisation_id: str,
+        project_ids: Iterable[str],
+        user_id: str,
+        start: datetime,
+        end: datetime,
+    ) -> Beat | None: ...
     async def totals(
         self, organisation_id: str, project_ids: Iterable[str], *, user_id: str | None = None
     ) -> dict[tuple[str, str], MemberTotals]: ...
@@ -869,17 +952,25 @@ class PeriodLocks(Protocol):
     """Whether an approved timesheet month covers a day or an instant of the
     caller's, on a project (docs/organisations.md, stage 3). What the
     member-side services ask before a write that would move a frozen figure;
-    returns the month, so the refusal can name it."""
+    returns the month, so the refusal can name it. `locked_elsewhere` asks it
+    of the other projects of the organisation: of the one whose contract counts a
+    session here at that instant, and of one whose approved month did when it
+    was approved (decision 39)."""
 
     async def locked_day(self, project_id: str, day: date) -> date | None: ...
     async def locked_instant(self, project_id: str, instant: datetime) -> date | None: ...
+    async def locked_elsewhere(
+        self, organisation_id: str, project_id: str, instant: datetime
+    ) -> date | None: ...
 
 
 class ApprovalMarks(Protocol):
     """What a member's contract write needs of the approvals it moves
     (docs/organisations.md, decision 23): one write, which marks the caller's
     approved months on a project from a day on, and the day before which none
-    moves. Its own port so that `ProjectService` — which writes projects and
+    moves. `assigned` is what tells whose hours the write moves between
+    contracts (decision 39): the caller's own assignments in the
+    organisation. Its own port so that `ProjectService` — which writes projects and
     holds no organisation store — gains exactly this and cannot read another
     member."""
 
@@ -888,6 +979,7 @@ class ApprovalMarks(Protocol):
         which a contract moves no approval (decision 38)."""
         ...
 
+    async def assigned(self, organisation_id: str) -> Assigned: ...
     async def mark_terms_changed(self, project_id: str, from_day: date, at: datetime) -> int: ...
 
 

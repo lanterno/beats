@@ -140,7 +140,7 @@ async def tool_context(
     (coach/reach.py), whatever was handed in. An empty list is a list: it
     reads nothing."""
     if project_ids is not None:
-        repos, projects = await build_limited_repos(user_id, project_ids), None
+        repos, projects = await build_limited_repos(user_id, project_ids, tz), None
     if repos is None:
         repos = await build_repos(user_id)
     if projects is None:

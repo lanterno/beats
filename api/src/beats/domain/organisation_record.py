@@ -11,11 +11,13 @@ question (`OrganisationService.record`, `.visible`, `.archive`).
 
 import csv
 import io
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from beats.domain.billing import utc_midnight, utc_range
+from beats.domain.contract_reach import counted_elsewhere, last_day_on
 from beats.domain.contracts import (
     CountedFrom,
     Running,
@@ -24,6 +26,7 @@ from beats.domain.contracts import (
     running_balance,
     term_on,
     worked_by_local_day,
+    worked_through,
 )
 from beats.domain.exceptions import (
     UnknownHolidayRegion,
@@ -74,6 +77,15 @@ class MemberBalance(NamedTuple):
     worked: float
     expected_through: float
     adjusted: float
+    worked_elsewhere: float  # the part of `worked` on the organisation's other projects
+
+
+class HoursOn(NamedTuple):
+    """Hours on one of the organisation's projects, named."""
+
+    project_id: str
+    name: str
+    hours: float
 
 
 class MemberRecord(NamedTuple):
@@ -83,7 +95,12 @@ class MemberRecord(NamedTuple):
     name: str
     shared_from: datetime
     active: bool
-    hours: float  # the month's
+    hours: float  # the month's, on this project
+    # The month's hours on the organisation's other projects that the contract
+    # here counts (decision 39). They are in those projects' `hours`, so a sum
+    # over the record leaves them out.
+    month_elsewhere: float
+    month_elsewhere_on: list[HoursOn]  # the same, by project
     entries: list[RecordEntry]
     absences: list[RecordAbsence]
     has_contract: bool
@@ -143,11 +160,6 @@ def organisation_zone(organisation: Organisation) -> ZoneInfo:
         return ZoneInfo(organisation.timezone)
     except ZoneInfoNotFoundError, ValueError:
         return ZoneInfo("UTC")
-
-
-def last_day_on(assignment: OrgAssignment, tz: ZoneInfo) -> date | None:
-    """The organisation's day an assignment ended on, None while it is active."""
-    return local_date(assignment.ended_at, tz) if assignment.ended_at is not None else None
 
 
 def contract_on_record(assignment: OrgAssignment, tz: ZoneInfo) -> Contract | None:
@@ -243,10 +255,46 @@ def counted_hours(assignment: OrgAssignment, beats: list[Beat], tz: ZoneInfo) ->
     return hours_by_counted_day(assignment, beats, tz)
 
 
+def sessions_elsewhere(
+    assignment: OrgAssignment, assignments: Sequence[OrgAssignment], beats: list[Beat], tz: ZoneInfo
+) -> list[Beat]:
+    """Of a member's sessions on the organisation's record, those on other
+    projects that this assignment's contract counts (`contract_reach.py`), off
+    all their assignments there. After a purge, of those it left: the balance
+    it carried holds the rest."""
+    counted = counted_elsewhere(assignment, assignments, beats, tz, tz)
+    carried = carried_into(assignment)
+    if carried is None:
+        return counted
+    since = normalize_tz(carried.at)
+    return [beat for beat in counted if normalize_tz(beat.start) >= since]
+
+
+async def contract_sessions(
+    records: OrganisationRecords,
+    organisation_id: str,
+    assignment: OrgAssignment,
+    assignments: Sequence[OrgAssignment],
+    since: date,
+    tz: ZoneInfo,
+) -> tuple[list[Beat], list[Beat]]:
+    """The finished sessions a pass over the member's contract takes: those on
+    its own project, and those it counts on others. One read for both."""
+    project_ids = {assignment.project_id}
+    if assignment.reach is not None:
+        project_ids |= {a.project_id for a in assignments}
+    beats = await records.beats_of_member(
+        organisation_id, project_ids, assignment.user_id, utc_midnight(since, tz)
+    )
+    own = [beat for beat in beats if beat.project_id == assignment.project_id]
+    return own, sessions_elsewhere(assignment, assignments, beats, tz)
+
+
 async def carry_over(
     records: OrganisationRecords,
     organisation_id: str,
     assignment: OrgAssignment,
+    assignments: Sequence[OrgAssignment],
     before: date,
     tz: ZoneInfo,
 ) -> CarriedBalance:
@@ -254,12 +302,20 @@ async def carry_over(
     asked while they are still there. The balance is kept under a term that
     owes no hours too, where it is shown to nobody: a later term counts on
     from it."""
-    contract, at = assignment.contract, utc_midnight(before, tz)
+    contract = assignment.contract
+    carried = CarriedBalance(
+        before=before,
+        at=utc_midnight(before, tz),
+        counts_others=assignment.reach is not None
+        or (assignment.carried is not None and assignment.carried.counts_others),
+    )
     if contract is None or contract.starts_on >= before:
-        return CarriedBalance(before=before, at=at)
+        return carried
     last = before - timedelta(days=1)
-    running = await _member_running(records, organisation_id, assignment, last, tz, before)
-    return CarriedBalance(before=before, at=at, balance=running.closes[last] if running else None)
+    read = await _member_running(
+        records, organisation_id, assignment, assignments, last, tz, before
+    )
+    return carried.model_copy(update={"balance": read.running.closes[last] if read else None})
 
 
 async def merged_carry(
@@ -290,18 +346,27 @@ async def merged_carry(
     return mine.model_copy(update={"balance": None}) if withheld else mine
 
 
+class _Pass(NamedTuple):
+    running: Running
+    elsewhere: dict[date, float]  # the hours on other projects that are in it
+    on_others: frozenset[str]  # the projects those are on
+
+
 async def _member_running(
     records: OrganisationRecords,
     organisation_id: str,
     assignment: OrgAssignment,
+    assignments: Sequence[OrgAssignment],
     through: date,
     tz: ZoneInfo,
     expired_before: date,
-) -> Running | None:
+) -> _Pass | None:
     """The pass over the member's contract through a day, off the
     organisation's own reads, with that day's close: what the balance as of
-    a day and the balance at its close are both read from. None where the
-    organisation has none to read, or the day itself has expired."""
+    a day and the balance at its close are both read from. `assignments` are
+    all of the member's in the organisation, since the contract may count
+    hours on the others. None where the organisation has none to read, or the
+    day itself has expired."""
     contract = contract_on_record(assignment, tz)
     if contract is None:
         return None
@@ -311,8 +376,8 @@ async def _member_running(
     if counted is not None and through < counted.day:
         return None
     start = counted.day if counted is not None else contract.starts_on
-    beats = await records.beats_of_member(
-        organisation_id, assignment.project_id, assignment.user_id
+    own, others = await contract_sessions(
+        records, organisation_id, assignment, assignments, contract.starts_on, tz
     )
     absences = [
         a
@@ -327,16 +392,18 @@ async def _member_running(
         holidays = set(contract_holidays(contract, start, through))
     except UnknownHolidayRegion:
         return None
-    return running_balance(
+    running = running_balance(
         contract,
         absences,
         holidays,
-        counted_hours(assignment, beats, tz),
+        counted_hours(assignment, own + others, tz),
         adjustments,
         through,
         closes_on=[through],
         start=counted,
     )
+    on_others = frozenset(b.project_id for b in others if local_date(b.start, tz) <= through)
+    return _Pass(running, counted_hours(assignment, others, tz), on_others)
 
 
 def _measured(assignment: OrgAssignment, day: date, tz: ZoneInfo) -> bool:
@@ -351,6 +418,7 @@ async def member_balance(
     records: OrganisationRecords,
     organisation_id: str,
     assignment: OrgAssignment,
+    assignments: Sequence[OrgAssignment],
     today: date,
     tz: ZoneInfo,
     expired_before: date,
@@ -360,10 +428,12 @@ async def member_balance(
     assignment that ended, the one it closed at."""
     if not _measured(assignment, today, tz):
         return None
-    running = await _member_running(records, organisation_id, assignment, today, tz, expired_before)
-    if running is None:
+    read = await _member_running(
+        records, organisation_id, assignment, assignments, today, tz, expired_before
+    )
+    if read is None:
         return None
-    terms = running.terms
+    terms = read.running.terms
     return MemberBalance(
         as_of=today,
         balance=round(terms.balance, 2),
@@ -371,23 +441,42 @@ async def member_balance(
         worked=round(terms.worked, 2),
         expected_through=round(terms.expected_through, 2),
         adjusted=round(terms.adjusted, 2),
+        worked_elsewhere=round(worked_through(read.elsewhere, today), 2),
     )
+
+
+class MemberClose(NamedTuple):
+    """A balance at the end of a day, and whose hours are in it."""
+
+    balance: float
+    on_others: frozenset[str]  # the other projects it holds a session of
+    all_named: bool  # whether those are all: a balance the purge left can hold more
 
 
 async def member_close(
     records: OrganisationRecords,
     organisation_id: str,
     assignment: OrgAssignment,
+    assignments: Sequence[OrgAssignment],
     day: date,
     tz: ZoneInfo,
     expired_before: date,
-) -> float | None:
+) -> MemberClose | None:
     """The balance at the end of `day`, what the day owes included. Approving
     a month stores its last day's."""
     if not _measured(assignment, day, tz):
         return None
-    running = await _member_running(records, organisation_id, assignment, day, tz, expired_before)
-    return round_hours(running.closes[day]) if running is not None else None
+    read = await _member_running(
+        records, organisation_id, assignment, assignments, day, tz, expired_before
+    )
+    if read is None:
+        return None
+    carried = carried_into(assignment)
+    return MemberClose(
+        round_hours(read.running.closes[day]),
+        read.on_others,
+        all_named=carried is None or not carried.counts_others,
+    )
 
 
 async def assemble_record(
@@ -421,7 +510,7 @@ async def assemble_record(
     first, last = month, month_end(month)
     start, end = utc_range(first, last, tz)
     project_ids = [p.id for p in projects]
-    assignments = await store.list_assignments(organisation_id, user_id=user_id, active_only=False)
+    assignments = await store.counting_assignments(organisation_id, user_id=user_id)
     members = {m.user_id: m for m in await store.list_members(organisation_id, active_only=False)}
     beats = await records.beats_between(organisation_id, project_ids, start, end, user_id=user_id)
     absences = await records.absences_between(
@@ -429,9 +518,16 @@ async def assemble_record(
     )
     totals = await records.totals(organisation_id, project_ids, user_id=user_id)
 
+    names = {p.id: p.name for p in projects}
+    held_by: dict[str, list[OrgAssignment]] = {}
+    for a in assignments:
+        held_by.setdefault(a.user_id, []).append(a)
+
     entries: dict[tuple[str, str], list[RecordEntry]] = {}
+    worked_by: dict[str, list[Beat]] = {}
     for uid, beat in beats:
         entries.setdefault((beat.project_id, uid), []).append(record_entry(beat, tz))
+        worked_by.setdefault(uid, []).append(beat)
     offs: dict[tuple[str, str], list[RecordAbsence]] = {}
     for uid, absence in absences:
         offs.setdefault((absence.project_id, uid), []).append(
@@ -445,7 +541,13 @@ async def assemble_record(
             key = (project.id, a.user_id)
             own = entries.get(key, [])
             membership = members.get(a.user_id)
-            balance = await member_balance(records, organisation_id, a, today, tz, expired_before)
+            theirs = held_by[a.user_id]
+            balance = await member_balance(
+                records, organisation_id, a, theirs, today, tz, expired_before
+            )
+            on: dict[str, float] = {}
+            for beat in sessions_elsewhere(a, theirs, worked_by.get(a.user_id, []), tz):
+                on[beat.project_id] = on.get(beat.project_id, 0.0) + record_entry(beat, tz).hours
             member_records.append(
                 MemberRecord(
                     user_id=a.user_id,
@@ -453,6 +555,10 @@ async def assemble_record(
                     shared_from=a.shared_from,
                     active=a.active,
                     hours=round(sum(e.hours for e in own), 2),
+                    month_elsewhere=round(sum(on.values()), 2),
+                    month_elsewhere_on=[
+                        HoursOn(p, name, round(on[p], 2)) for p, name in names.items() if p in on
+                    ],
                     entries=own,
                     absences=offs.get(key, []),
                     has_contract=a.contract is not None,

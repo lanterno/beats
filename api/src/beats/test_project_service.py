@@ -35,6 +35,7 @@ from beats.domain_fakes import (
     _FakeAbsenceRepo,
     _FakeAdjustmentRepo,
     _FakeBeatRepoForServices,
+    _FakeHoursElsewhere,
     _FakeProjectRepoForServices,
     _project,
     _project_service,
@@ -173,6 +174,7 @@ class TestContractServiceIndex:
             beat_repo=_FakeBeatRepoForServices(),
             absence_repo=_FakeAbsenceRepo(),
             adjustment_repo=_FakeAdjustmentRepo(),
+            elsewhere=_FakeHoursElsewhere(),
         )
         weeks = await service.weeks_for([known, unknown, side], {}, ZoneInfo("UTC"))
         assert set(weeks) == {"p1"}
@@ -201,6 +203,7 @@ class TestContractServiceLedger:
             beat_repo=_FakeBeatRepoForServices(list(beats)),
             absence_repo=_FakeAbsenceRepo(list(absences)),
             adjustment_repo=_FakeAdjustmentRepo(),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: at.astimezone(tz),
         )
 
@@ -349,6 +352,7 @@ class TestRecordAdjustment:
             beat_repo=_FakeBeatRepoForServices(),
             absence_repo=_FakeAbsenceRepo(),
             adjustment_repo=repo,
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: at.astimezone(tz),
         )
 
@@ -388,6 +392,7 @@ class TestVacationYearDefault:
             beat_repo=_FakeBeatRepoForServices(),
             absence_repo=_FakeAbsenceRepo(),
             adjustment_repo=_FakeAdjustmentRepo(),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: at.astimezone(tz),
         )
 

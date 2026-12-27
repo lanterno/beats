@@ -53,6 +53,7 @@ from beats.infrastructure.organisations import MongoOrganisationStore
 from beats.infrastructure.project_repositories import (
     BeatRepository,
     MongoBeatRepository,
+    MongoHoursElsewhere,
     MongoPeriodLocks,
     MongoProjectRepository,
     ProjectRepository,
@@ -221,7 +222,7 @@ MondayDate = Annotated[date | None, AfterValidator(monday_or_none)]
 get_beat_repository = _user_scoped(MongoBeatRepository, "timeLogs")
 
 
-def get_project_repository(user_id: CurrentUserId) -> ProjectRepository:
+def get_project_repository(user_id: CurrentUserId) -> MongoProjectRepository:
     """The caller's projects: their own, and the organisation projects they
     are assigned to, merged with their assignment (docs/organisations.md).
     The one repository given more than its collection, because it is the one
@@ -259,9 +260,12 @@ get_report_link_repository = _user_scoped(MongoReportLinkRepository, "report_lin
 get_report_link_lookup = _unscoped(MongoReportLinkLookup, "report_links")
 
 
-def get_period_locks(user_id: CurrentUserId) -> MongoPeriodLocks:
+def get_period_locks(
+    user_id: CurrentUserId,
+    project_repo: Annotated[MongoProjectRepository, Depends(get_project_repository)],
+) -> MongoPeriodLocks:
     """Stage 3's lock: whether an approved timesheet month covers a write."""
-    return MongoPeriodLocks(Database.get_db(), user_id)
+    return MongoPeriodLocks(Database.get_db(), user_id, project_repo)
 
 
 PeriodLocksDep = Annotated[MongoPeriodLocks, Depends(get_period_locks)]
@@ -311,11 +315,22 @@ get_absence_repository = _user_scoped(MongoAbsenceRepository, "absences")
 get_adjustment_repository = _user_scoped(MongoAdjustmentRepository, "balance_adjustments")
 
 
+def get_hours_elsewhere(
+    user_id: CurrentUserId,
+    project_repo: Annotated[MongoProjectRepository, Depends(get_project_repository)],
+) -> MongoHoursElsewhere:
+    """The caller's hours on an organisation's other projects, for a contract
+    that counts them (docs/organisations.md, decision 39)."""
+    beats = MongoBeatRepository(Database.get_db().timeLogs, user_id=user_id)
+    return MongoHoursElsewhere(project_repo, beats, given=None)
+
+
 def get_contract_service(
     project_repo: Annotated[ProjectRepository, Depends(get_project_repository)],
     beat_repo: Annotated[BeatRepository, Depends(get_beat_repository)],
     absence_repo: Annotated[AbsenceRepository, Depends(get_absence_repository)],
     adjustment_repo: Annotated[AdjustmentRepository, Depends(get_adjustment_repository)],
+    elsewhere: Annotated[MongoHoursElsewhere, Depends(get_hours_elsewhere)],
     locks: PeriodLocksDep,
 ) -> ContractService:
     """Get the contract service with injected repositories."""
@@ -324,6 +339,7 @@ def get_contract_service(
         beat_repo=beat_repo,
         absence_repo=absence_repo,
         adjustment_repo=adjustment_repo,
+        elsewhere=elsewhere,
         locks=locks,
     )
 

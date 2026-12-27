@@ -6,7 +6,7 @@ hold. The user is bound where it is built and is in every read of a row here,
 so no answer of it can hold another member's.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -17,12 +17,38 @@ from beats.infrastructure.organisations import MongoOrganisationStore
 
 class MongoOwnApprovals:
     """Satisfies `OwnApprovalsReader`. With `given`, for those projects
-    alone, and only the organisations they belong to are named."""
+    alone, and only the organisations they belong to are named. An approved
+    month's figures are then left out unless every other project with hours in
+    them is `listed`: the ids the reader was limited to, those of projects the
+    person has left since included. The approval stored which those are
+    (`OrgTimesheet.counted_projects`), so neither the timezone asked in, nor a
+    session moved or a contract changed afterwards, decides it."""
 
-    def __init__(self, db: AsyncDatabase, user_id: str, given: Sequence[Project] | None = None):
+    def __init__(
+        self,
+        db: AsyncDatabase,
+        user_id: str,
+        given: Sequence[Project] | None = None,
+        listed: Collection[str] = (),
+    ):
         self._store = MongoOrganisationStore(db)
         self._user_id = user_id
         self._given = given
+        self._listed = frozenset(listed)
+
+    def _may_tell(self, sheet: OrgTimesheet) -> bool:
+        if self._given is None or sheet.frozen is None:
+            return True
+        counted = sheet.counted_projects
+        if counted is None:
+            return not sheet.frozen.counts_other_projects
+        return counted.all_named and self._listed.issuperset(counted.project_ids)
+
+    def _own(self, organisation: str, project: str | None, sheet: OrgTimesheet) -> OwnTimesheet:
+        withheld = not self._may_tell(sheet)
+        if withheld:
+            sheet = sheet.model_copy(update={"frozen": None})
+        return OwnTimesheet(organisation, project, sheet, withheld)
 
     async def recent(self, limit: int) -> OwnApprovals:
         """In the organisations the person is in now: the routes refuse a
@@ -51,11 +77,7 @@ class MongoOwnApprovals:
         return OwnApprovals(
             organisations=[o.name for o in organisations.values()],
             timesheets=[
-                OwnTimesheet(
-                    organisation=organisations[s.organisation_id].name,
-                    project=projects.get(s.project_id),
-                    sheet=s,
-                )
+                self._own(organisations[s.organisation_id].name, projects.get(s.project_id), s)
                 for s in sheets[:limit]
             ],
             more_timesheets=len(sheets) > limit,

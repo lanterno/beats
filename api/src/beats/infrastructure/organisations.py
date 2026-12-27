@@ -23,10 +23,12 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
+from beats.domain.contract_reach import of_day_jobs
 from beats.domain.models import (
     ORGANISATION_FIELDS,
     PERSONAL_FIELDS,
     Contract,
+    ContractReach,
     JoinDecision,
     MembershipEnd,
     Organisation,
@@ -39,9 +41,11 @@ from beats.domain.models import (
     OrgRole,
     OrgTeam,
     Project,
+    ProjectKind,
     TimesheetStatus,
 )
 from beats.infrastructure.employment_rows import MongoEmploymentRows
+from beats.infrastructure.organisation_closing import MongoClosingRows
 from beats.infrastructure.organisation_documents import (
     dump_document,
     load_document,
@@ -55,7 +59,6 @@ from beats.infrastructure.project_references import (
 )
 from beats.infrastructure.repositories import (
     serialize_from_document,
-    serialize_to_document,
 )
 
 
@@ -63,16 +66,17 @@ def _org_project(doc: dict[str, Any]) -> OrgProject:
     return OrgProject(**{**serialize_from_document(doc), "id": str(doc["_id"])})
 
 
-class MongoOrganisationStore(MongoEmploymentRows):
+class MongoOrganisationStore(MongoEmploymentRows, MongoClosingRows):
     """Organisations, their members, invites, join requests, assignments,
     projects and audit log; the absence requests and timesheets are
-    `MongoEmploymentRows`'. Scoped by organisation on every read and write
+    `MongoEmploymentRows`', and what a deletion hands back `MongoClosingRows`'.
+    Scoped by organisation on every read and write
     that has one; the few that do not (an invite by token, a person's own
     memberships) are named as such."""
 
     def __init__(self, db: AsyncDatabase):
-        super().__init__(db)
-        self._db = db  # the merge repoints member rows across users, as erasure does
+        MongoEmploymentRows.__init__(self, db)
+        MongoClosingRows.__init__(self, db)
         self.organisations: AsyncCollection = db.organisations
         self.members: AsyncCollection = db.org_members
         self.invites: AsyncCollection = db.org_invites
@@ -412,6 +416,23 @@ class MongoOrganisationStore(MongoEmploymentRows):
         docs = await self.assignments.find(query).sort("assigned_at", 1).to_list(length=None)
         return [load_document(OrgAssignment, doc) for doc in docs]
 
+    async def counting_assignments(
+        self, organisation_id: str, *, user_id: str | None = None
+    ) -> list[OrgAssignment]:
+        """The assignments, ended ones included, as whose hour is whose is asked
+        of them (`domain/contract_reach.py`): without the contracts on projects
+        that are no day job. What becomes of a contract is asked of
+        `list_assignments`, which has every one that is stored."""
+        assignments = await self.list_assignments(
+            organisation_id, user_id=user_id, active_only=False
+        )
+        named = await self.project_names(
+            organisation_id, {a.project_id for a in assignments if a.contract is not None}
+        )
+        return of_day_jobs(
+            assignments, {i for i, p in named.items() if p.kind is ProjectKind.DAY_JOB}
+        )
+
     async def open_assignment(
         self, assignment: OrgAssignment, *, keep_personal: bool, reopen: bool = True
     ) -> OrgAssignment:
@@ -437,6 +458,7 @@ class MongoOrganisationStore(MongoEmploymentRows):
             for field in PERSONAL_FIELDS:
                 data.setdefault(field, None)
             data.setdefault("carried", None)
+            data.setdefault("reach", None)
         unset = {k: "" for k, v in list(data.items()) if v is None}
         for k in unset:
             data.pop(k)
@@ -454,10 +476,16 @@ class MongoOrganisationStore(MongoEmploymentRows):
         return load_document(OrgAssignment, doc)
 
     async def write_assigned_contract(
-        self, read: OrgAssignment, contract: Contract | None, *, managed: bool
+        self,
+        read: OrgAssignment,
+        contract: Contract | None,
+        *,
+        managed: bool,
+        reach: ContractReach | None,
     ) -> OrgAssignment | None:
         """Store the contract of an open assignment that still has the one it
-        was read with, and no other field; None, writing nothing, otherwise."""
+        was read with, with who writes it and what it counts, and no other
+        field; None, writing nothing, otherwise."""
         query: dict[str, Any] = {
             "organisation_id": read.organisation_id,
             "project_id": read.project_id,
@@ -469,14 +497,16 @@ class MongoOrganisationStore(MongoEmploymentRows):
         if (
             doc is None
             or now is None
-            or (now.contract, now.contract_managed) != (read.contract, read.contract_managed)
+            or (now.contract, now.contract_managed, now.reach)
+            != (read.contract, read.contract_managed, read.reach)
         ):
             return None
         # As stored rather than as dumped: an older document has fewer fields.
-        query.update({field: doc.get(field) for field in ("contract", "contract_managed")})
+        query.update({field: doc.get(field) for field in ("contract", "contract_managed", "reach")})
         fields = {
             "contract": dump_document(contract) if contract else None,
             "contract_managed": managed,
+            "reach": dump_document(reach) if reach else None,
         }
         saved = await self.assignments.find_one_and_update(
             query, {"$set": fields}, return_document=ReturnDocument.AFTER
@@ -586,65 +616,6 @@ class MongoOrganisationStore(MongoEmploymentRows):
         return result.deleted_count == 1
 
     # --- deleting the organisation (#347) ----------------------------------------
-
-    async def row_owner_ids(self, project_id: str) -> set[str]:
-        """Who holds rows on this project, or only a note an assistant left
-        them — tombstones left out, since a deleted account has nobody to hand
-        anything back to."""
-        owners: set[str] = set()
-        rows = [collection for _, collection in member_row_collections(self._db)]
-        for collection in (*rows, self._db.assistant_notes):
-            owners.update(await collection.distinct("user_id", {"project_id": project_id}))
-        return {o for o in owners if not o.startswith("erased:")}
-
-    async def hand_back_project(
-        self, project: OrgProject, user_id: str, assignment: OrgAssignment | None, archived: bool
-    ) -> str:
-        """The connect, run backwards for one member: a personal project
-        carrying the organisation's fields as they stood and the member's
-        own half off their assignment — the contract among them, whoever
-        held the pen; with the organisation gone, it is the member's again."""
-        doc: dict[str, Any] = {
-            "user_id": user_id,
-            "name": project.name,
-            "kind": project.kind.value,
-            "archived": archived,
-        }
-        for field in ("description", "color", "github_repo", "category"):
-            value = getattr(project, field)
-            if value is not None:
-                doc[field] = value
-        if assignment is not None:
-            personal = serialize_to_document(
-                assignment.model_dump(mode="json", include=set(PERSONAL_FIELDS), exclude_none=True)
-            )
-            doc.update(personal)
-        result = await self.projects.insert_one(doc)
-        return str(result.inserted_id)
-
-    async def repoint_member_rows(
-        self, project_id: str, user_id: str, new_project_id: str
-    ) -> dict[str, int]:
-        """One member's rows move to their handed-back project and stop
-        being anyone's record: the stamp goes with the organisation. Their
-        weekly-plan budgets and flow windows on it move too, for the reason
-        they do in a merge — the document they name is about to go.
-
-        An assistant token limited to the project does not follow: the copy
-        is a project nobody gave it, and one handed to a member who had left
-        would give the token back what their leaving ended (docs/mcp.md)."""
-        moved: dict[str, int] = {}
-        for name, collection in member_row_collections(self._db):
-            result = await collection.update_many(
-                {"project_id": project_id, "user_id": user_id},
-                {"$set": {"project_id": new_project_id}, "$unset": {"organisation_id": ""}},
-            )
-            moved[name] = result.modified_count
-        moved.update(
-            await repoint_plans_and_windows(self._db, project_id, new_project_id, user_id=user_id)
-        )
-        await repoint_assistant_records(self._db, project_id, new_project_id, user_id=user_id)
-        return moved
 
     async def delete_organisation_rows(
         self, organisation_id: str, project_ids: list[str]

@@ -170,8 +170,9 @@ Decided while letting a token be limited to some projects, 2026-12-15:
     limited token is not offered them.
 39. **A limited answer says that it is partial**, so three hours on the
     projects given are not reported as the whole day. It does not say what is
-    missing, or that anything is. The timesheet's CSV alone says nothing: it
-    is one project's whoever asks.
+    missing, or that anything is, but for a contract that counts hours on
+    projects not given (116). The timesheet's CSV alone says nothing: it is
+    one project's whoever asks.
 40. **A project outside the list is one that does not exist**: asked for by
     name or id, it gets the refusal a made-up one gets, as in 34.
 41. **A merge is followed for whoever was still on the source.** The two
@@ -527,6 +528,35 @@ Decided with the views, 2026-12-27:
 115. **It is offered to every client.** One that draws nothing passes over the address in
      the list of tools, and has the text and the figures as before.
 
+Decided with contracts that count the hours on all of an organisation's projects
+([organisations.md](organisations.md), decision 39), 2026-12-27:
+
+116. **Such a contract's figures are told whole or not at all** to a token limited to
+     some projects. Its balance less the project's own hours is the hours on the
+     others, so 39's *partial and says so* would not do, and a balance short of them
+     would be wrong. They are told while every project with an hour in them is on the
+     token's list. Else each answer has `contract_withheld` and one sentence, and what
+     is left out is the week's goal, what is left of it, the closes and moves of the
+     balance, the adjustments and the timesheet. Told as before are the project's own
+     hours, the contract's weekly hours and dates, its vacation and its days off.
+     *An approved month* goes by what its figures hold and not by today's sessions, or
+     another `?tz=`, or a session moved since, would open it, and a changed contract
+     would close it to a token that was given everything. The approval stores the other
+     projects with a session in them, the closing balance's earlier months included
+     (`OrgTimesheet.counted_projects`), and the month is told while all of those are on
+     the list. A balance carried over a retention purge from a contract that counted
+     other projects may hold hours nobody can assign any more, so a month with one in
+     it is told to no limited token; from any other contract it holds that project's
+     hours alone, and is told as before.
+     *After the organisation is deleted* nothing is left out: the balance handed back,
+     with the hours from its other projects in it, belongs to that copy of the project
+     ([organisations.md](organisations.md), 39), and an assistant given that copy reads it.
+117. **Hours counted from other projects have a figure of their own beside the
+     project's** (`counted_from_other_projects_hours`), for every reader, Pete too:
+     `worked_hours` of a week stays the project's, so that the sum over projects is what
+     the person worked. It is never said that somebody worked 40 h on a project they
+     were on for 20: the words are about the contract.
+
 ## The token
 
 For a client that cannot sign in, and for anybody who prefers one. Made, listed
@@ -859,6 +889,13 @@ The limit is under the tools, in the repositories they read through
   stores that hold the given projects' billings and sessions, the clients those
   are billed to, and the budgets on either, a client's only when it has no other
   project (102).
+- **A contract that counts hours on other projects** is held against the list as it was
+  made (`MongoHoursElsewhere`, over all of the person's projects), and
+  `ContractService` leaves the figures out by itself where a project with a counted
+  session is not on it (116). `CoachRepos.withheld` names those projects, so that a tool
+  can say it. A month approved while its contract counted others, and whose contract has
+  changed since, is withheld from every limited token: nobody can say any more whose
+  hours are in it.
 - **`resolve_project` is the one read that looks wider than it answers** (54).
   A directory of a project not given gets the answer of one no project lists.
 
@@ -1010,9 +1047,9 @@ and on phones:
 
 | Address | Tool | What it draws |
 |---------|------|---------------|
-| `ui://lifepete/week` | `get_week` | Each project's hours on one scale, its goal a mark across the bar; a day job's balance |
+| `ui://lifepete/week` | `get_week` | Each project's hours on one scale, its goal a mark across the bar, and in blue those on other projects that its contract counts; a day job's balance |
 | `ui://lifepete/today` | `get_today` | The day as a ring of 24 hours with noon at the top, and its sessions |
-| `ui://lifepete/ledger` | `get_ledger` | A column a week against its goal, and on a day job the balance each week closed at, on a scale of its own; the arrow keys or a finger read one week |
+| `ui://lifepete/ledger` | `get_ledger` | A column a week against its goal, with those on other projects on top of it, and on a day job the balance each week closed at, on a scale of its own; the arrow keys or a finger read one week |
 
 - **How it goes.** The tool names the address in the list of tools
   (`_meta.ui.resourceUri`). The client reads it as a resource
@@ -1118,7 +1155,7 @@ read billing (101):
 
 | Tool | What it answers |
 |------|-----------------|
-| `get_projects` | The projects with their kind, id and weekly goal, the archived ones when asked |
+| `get_projects` | The projects with their kind, id and weekly goal, and whether the contract counts the hours on all of the organisation's projects; the archived ones when asked |
 | `get_beats` | The sessions of a range of days, on one project or all, each with the start of the latest note an assistant left on it |
 | `get_productivity_score` | The score and its parts |
 | `get_patterns` | What the Insights patterns found |

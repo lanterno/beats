@@ -561,7 +561,8 @@ null.
   } ],
   "first_week": "2026-01-05",             // the Monday of the project's first week
   "since": "2026-01-05",                  // contract.starts_on, or null
-  "totals": {"expected": 840.0, "worked": 848.5, "adjusted": -40.0, "balance": -29.5} | null,
+  "totals": {"expected": 840.0, "worked": 848.5, "adjusted": -40.0, "balance": -29.5,
+             "worked_elsewhere": 0.0} | null,
   "ended_balance": null }                 // the close on ended_on once it has passed, before a settlement
 ```
 
@@ -573,6 +574,12 @@ does not call them optional. The SPA parses every one of them, and
 `adjustments`, `adjusted`, `balance_moved` and `ended_balance` on the
 ledger, as required: a response without one fails to parse rather than
 reading as no adjustments.
+
+A week's `worked` and `days` are the project's own hours. What stands against
+`contract_expected` is `contract_worked`, a day at a time `contract_days`: the
+same, but where an employer's contract counts the organisation's other
+projects too ([organisations.md](organisations.md), decision 39). Both are null
+exactly when `contract_expected` is.
 
 What the shape settles:
 

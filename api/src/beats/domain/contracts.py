@@ -85,6 +85,21 @@ def worked_by_local_day(beats: Iterable[Beat], tz: ZoneInfo) -> dict[date, float
     return hours
 
 
+def hours_together(*by_day: Mapping[date, float]) -> dict[date, float]:
+    """Several counts of hours by day as one: a contract's own project's and
+    those it counts on others."""
+    hours: dict[date, float] = defaultdict(float)
+    for worked in by_day:
+        for day, each in worked.items():
+            hours[day] += each
+    return hours
+
+
+def worked_through(by_day: Mapping[date, float], day: date) -> float:
+    """The hours of every day through `day`."""
+    return sum(hours for each, hours in by_day.items() if each <= day)
+
+
 def absences_by_day(absences: Iterable[Absence]) -> dict[date, Absence]:
     """Index absences by date. Two on one day are one; a full day beats a half."""
     by_day: dict[date, Absence] = {}

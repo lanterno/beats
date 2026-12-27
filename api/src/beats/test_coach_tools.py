@@ -576,6 +576,9 @@ class TestToolsDispatch:
                     raise RuntimeError("mongo went away")
                 return 32.0
 
+            async def counted_of(self, projects, beats, tz):
+                return {}
+
         monkeypatch.setattr(patterns_module, "datetime", _At)
         acme = _contract_job()
         globex = acme.model_copy(update={"id": "globex", "name": "Globex"})

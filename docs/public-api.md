@@ -81,7 +81,11 @@ and `timesheet.csv`. Every answer but the CSV begins with `timezone`, `today` an
 - **A key for some projects** gets the readers of `coach/reach.py`, as a limited
   assistant does. `test_api_public.py` plants everything beside its projects and asks
   every route the router has, so one added later is held to it too. A project outside
-  is the same 404 as one that doesn't exist.
+  is the same 404 as one that doesn't exist. A contract that counts hours on a project
+  outside has `contract_withheld` and no goal, balance or adjustment, and its timesheet
+  is 409 `CONTRACT_COUNTS_OTHER_PROJECTS` ([mcp.md](mcp.md), 116). The adjustments are
+  left out whole, since `moved_balance_by_hours` tells the balance and was promised never
+  to be null.
 - **Limits**: 60 calls a minute for each key and 180 for the account, over all the
   routes together. The context is built inside the route and not as a dependency, so a
   call over the limit reads nothing.
@@ -113,6 +117,16 @@ uv run scripts/gen_docs.py
 Pre-push and the API's workflow run the first and fail on a stale copy. What the check
 cannot see is a field that keeps its name and type and comes to mean something else. That
 is a break too, and only a review finds it.
+
+One such change was weighed on 2026-12-27: `worked` in the timesheet, and `worked_hours`
+in `balance_today`, can now hold hours on other projects
+([organisations.md](organisations.md), 39). It was judged no break. The sheet was always
+the contract's and not the project's: `difference` is `worked` less `expected`, the
+balance follows from it, and a `worked` short of what the contract counts would leave
+neither adding up. It differs only where an employer turned this on for that contract;
+in every other sheet `worked_elsewhere` is 0 and each figure is what it was. A
+project's own hours are `worked` less `worked_elsewhere`, and the page says so. A week's
+`worked_hours`, which is about the project, stays its own.
 
 To take something away: say it on the page with its last day, a year ahead, and mark the
 route, parameter or field `deprecated`, which the check lets by. On that day, `--notice-given` writes the document without it.

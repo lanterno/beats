@@ -26,6 +26,7 @@ from beats.coach_fakes import (
     _FakeProjectRepoForTools,
     _project,
 )
+from beats.domain_fakes import _FakeHoursElsewhere
 from beats.infrastructure.database import Database
 from beats.settings import settings
 
@@ -388,6 +389,7 @@ class TestBuildUserContext:
                 beat_repo=_FakeBeatRepoForTools([]),
                 absence_repo=_FakeAbsenceStoreForCoach([]),
                 adjustment_repo=_FakeAdjustmentStoreForCoach([]),
+                elsewhere=_FakeHoursElsewhere(),
                 now=lambda tz: instant.astimezone(tz),
             ),
         )

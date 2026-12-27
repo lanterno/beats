@@ -60,9 +60,11 @@ from beats.domain.models import (
 from beats.domain.ports import BeatSearch
 from mcp_helpers import _bearer, _call, _data, _mint, _rpc, _sign_in, _text
 from organisation_helpers import (
+    Firm,
     _assign,
     _beat,
     _org_project,
+    _submit,
 )
 from reach_helpers import (
     NAME,
@@ -304,6 +306,77 @@ def _stored(mongo, life: Life) -> dict[str, list[str]]:
     }
 
 
+class TestAContractThatCountsOtherProjects:
+    """An employer's contract on Dock counts the hours on Quay too
+    (docs/organisations.md, decision 39), so what Dock's week has left and its
+    balance would give Quay's hours to whoever takes Dock's own from them."""
+
+    @pytest.fixture
+    def firm(self, client, auth_headers) -> Firm:
+        firm = Firm(client, auth_headers)
+        for start in ("2026-03-03T09:00:00", f"{_monday()}T00:00:00"):
+            firm.log(firm.dock, start, 2)
+        firm.manage(firm.dock, reach={"from_day": None})
+        payout = {"date": "2026-04-01", "kind": "delta", "hours": -1.5}
+        path = f"/projects/{firm.dock}/members/{firm.member_id}/adjustments"
+        assert firm.employer("post", path, body=payout).status_code == 201
+        _ok(_submit(client, firm.member, firm.org, firm.dock, "2026-03"))
+        return firm
+
+    def test_no_byte_changes_with_the_hours_on_one_outside(self, client, mongo, firm):
+        quay = firm.project("Quay")
+        assistant = _bearer(_mint(client, firm.member, project_ids=[firm.dock])["token"])
+        beats = [firm.log(quay, f"{day}T00:00:00", 1) for day in ("2026-03-03", _monday())]
+        little = _everything(client, assistant, [firm.dock])
+        for beat in beats:
+            begun = datetime.fromisoformat(beat["start"])
+            mongo.timeLogs.update_one(
+                {"_id": ObjectId(beat["id"])}, {"$set": {"end": begun + timedelta(hours=7.25)}}
+            )
+        assert _but_the_time(_everything(client, assistant, [firm.dock])) == _but_the_time(little)
+        told = "".join(little.values())
+        assert "This contract counts hours on more projects than were given here" in told
+        assert "Quay" not in told
+        assert quay not in told
+
+        # Every other thing about Dock is told: its own hours, and the terms.
+        (dock,) = _data(_call(client, assistant, "get_week"))["projects"]
+        assert (dock["worked_hours"], dock["contract_withheld"]) == (2, True)
+        untold = ("counted_from_other_projects_hours", "goal_hours", "left_hours", "goal_met")
+        assert [dock[figure] for figure in untold] == [None] * 4
+        (listed,) = _data(_call(client, assistant, "get_projects"))["projects"]
+        assert (listed["weekly_goal_hours"], listed["contract_counts_other_projects"]) == (40, True)
+
+    def test_a_token_given_every_project_it_counts_is_told_everything(self, client, firm):
+        quay = firm.project("Quay")
+        firm.log(quay, "2026-03-03T12:00:00", 4)
+        firm.log(quay, f"{_monday()}T00:00:00", 6)
+        both, every = (
+            _bearer(_mint(client, firm.member, project_ids=ids)["token"])
+            for ids in ([firm.dock, quay], None)
+        )
+
+        def read(assistant) -> list:
+            told = [
+                _data(_call(client, assistant, tool, arguments))
+                for tool, arguments in (
+                    ("get_week", {}),
+                    ("get_ledger", {"project_name": firm.dock, "weeks": 26}),
+                    ("get_approvals", {}),
+                )
+            ]
+            for data in told:
+                data.pop("covers")
+                data.pop("now", None)
+            uri = {"uri": f"lifepete://timesheet/{firm.dock}/2026-03"}
+            sheet = _rpc(client, assistant, "resources/read", uri).json()["result"]
+            return [*told, sheet["contents"][0]["text"]]
+
+        whole = read(every)
+        assert read(both) == whole
+        assert whole[1]["balance_today"]["counted_from_other_projects_hours"] == 10
+
+
 class TestTheWallRoundWrites:
     def test_no_change_reaches_outside_and_none_is_said_to_be_there(
         self, client, auth_headers, mongo, life
@@ -525,13 +598,14 @@ class TestEveryReader:
     def test_each_answers_for_the_given_projects_only(self, client, auth_headers, mongo, life):
         """Below the tools, where the wall stands: also for a reader that no
         tool offered to a limited token uses yet."""
-        assert set(READS) == {field.name for field in fields(CoachRepos)} - {"limited"}, (
-            "a repository the coach reads has no limited reader tested here"
-        )
+        assert set(READS) == {field.name for field in fields(CoachRepos)} - {
+            "withheld",
+            "limited",
+        }, "a repository the coach reads has no limited reader tested here"
         _plant(client, auth_headers, mongo, life)
 
         async def read_all():
-            limited = await build_limited_repos(life.user_id, life.given)
+            limited = await build_limited_repos(life.user_id, life.given, UTC_ZONE)
             every = await build_repos(life.user_id)
             return {
                 name: (await read(limited, life), await read(every, life))

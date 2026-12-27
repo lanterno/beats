@@ -21,6 +21,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 from beats.domain.billing import utc_range
+from beats.domain.contract_reach import Assigned, closed_elsewhere, counting, of_day_jobs
 from beats.domain.exceptions import (
     BeatNotFound,
     NoObjectMatched,
@@ -30,12 +31,15 @@ from beats.domain.exceptions import (
 from beats.domain.models import (
     PERSONAL_FIELDS,
     Beat,
+    CountedBy,
     OrgAssignment,
+    OrgTimesheet,
     Project,
+    ProjectKind,
     ProjectOrganisation,
 )
 from beats.domain.ports import BeatPage, BeatSearch, PagePosition
-from beats.domain.utils import UTC_TZ
+from beats.domain.utils import UTC_TZ, local_date
 from beats.infrastructure.repositories import (
     MongoStore,
     serialize_from_document,
@@ -119,6 +123,13 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
     model = Beat
     dump_mode = "python"
 
+    def _dump(self, model: Beat) -> dict[str, Any]:
+        data = super()._dump(model)
+        # In no dump of the model, so that no answer or export has it.
+        if model.expired_from is not None:
+            data["expired_from"] = model.expired_from
+        return data
+
     async def get_by_id(self, beat_id: str) -> Beat:
         beat = await self._find_one({"_id": ObjectId(beat_id)})
         if beat is None:
@@ -161,6 +172,8 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
         if beat.id is None:
             raise ValueError("Beat ID is required for update")
         data = beat.model_dump(mode=self.dump_mode, include=set(fields))
+        if "expired_from" in fields:
+            data["expired_from"] = beat.expired_from
         changes: dict[str, Any] = {}
         if values := {k: v for k, v in data.items() if v is not None}:
             changes["$set"] = values
@@ -349,6 +362,17 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
             {"project_id": {"$in": ids}, "start": {"$gte": start, "$lt": end}}
         )
 
+    async def started_since(
+        self, project_ids: Collection[str], since: datetime
+    ) -> builtins.list[Beat]:
+        """The beats of these projects that started at or after `since`, the
+        running one included, off the same index as `list_by_project`."""
+        if not project_ids:
+            return []
+        return await self._find_many(
+            {"project_id": {"$in": sorted(project_ids)}, "start": {"$gte": since}}
+        )
+
     async def list_overlapping(self, start: datetime, end: datetime) -> builtins.list[Beat]:
         """The beats on any project that ran at some moment in [start, end),
         the running one included, in the order they started."""
@@ -425,7 +449,7 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
 
 
 class OrgProjectCollections(NamedTuple):
-    """The two collections a member's project read joins on: their active
+    """The two collections a member's project read joins on: their
     assignments, and the organisations those name. Passed to
     `MongoProjectRepository` by every caller that serves a person — left
     out, the repository reads personal projects alone, which is what the
@@ -433,6 +457,17 @@ class OrgProjectCollections(NamedTuple):
 
     assignments: AsyncCollection
     organisations: AsyncCollection
+
+
+class _Found(NamedTuple):
+    """What whose hour is whose needs of a project the caller was assigned to."""
+
+    name: str
+    day_job: bool
+
+
+def _found(doc: dict[str, Any]) -> _Found:
+    return _Found(doc["name"], doc.get("kind") == ProjectKind.DAY_JOB)
 
 
 class MongoProjectRepository(MongoStore[Project], ProjectRepository):
@@ -447,7 +482,9 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
     write splits them again. The other user-scoped repositories are untouched:
     a beat on an organisation's project is still the member's own document.
 
-    The assignments are read once per repository, so per request, and the
+    The assignments are read once per repository, so per request, those that
+    have ended with the rest: they open no project, and whose contract counts an
+    hour is asked of all of them (`assigned`, `domain/contract_reach.py`). The
     organisation projects are read by id — never by organisation, so a
     member who is on one of Acme's projects cannot list the rest of Acme's.
     """
@@ -459,27 +496,78 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
     ):
         super().__init__(collection, user_id)
         self.org = org
-        self._assigned: dict[str, OrgAssignment] | None = None
+        self._every: list[OrgAssignment] | None = None
         self._organisations: dict[str, dict[str, Any]] = {}
+        self._found: dict[str, _Found] = {}
+
+    async def _every_assignment(self) -> builtins.list[OrgAssignment]:
+        """The caller's assignments, ended ones included. One read, cached for
+        the life of the repository — a request."""
+        if self._every is None:
+            self._every = []
+            if self.org is not None:
+                docs = await self.org.assignments.find({"user_id": self.user_id}).to_list(
+                    length=None
+                )
+                self._every = [OrgAssignment(**serialize_from_document(doc)) for doc in docs]
+        return self._every
 
     async def _assignments(self) -> dict[str, OrgAssignment]:
-        """The caller's active assignments, by project id. One read, cached
-        for the life of the repository — a request."""
-        if self._assigned is None:
-            self._assigned = {}
-            if self.org is not None:
-                docs = await self.org.assignments.find(
-                    {"user_id": self.user_id, "ended_at": None}
-                ).to_list(length=None)
-                for doc in docs:
-                    assignment = OrgAssignment(**serialize_from_document(doc))
-                    self._assigned[assignment.project_id] = assignment
-        return self._assigned
+        """The caller's active assignments, by project id."""
+        return {a.project_id: a for a in await self._every_assignment() if a.active}
+
+    async def assigned(self, organisation_id: str) -> Assigned:
+        """The caller's assignments in one organisation, ended ones included,
+        and its timezone, off the reads the project list makes anyway. Where
+        one of their contracts has a reach, those on projects that are no day
+        job are left out, as the organisation's record leaves them out."""
+        theirs = [a for a in await self._every_assignment() if a.organisation_id == organisation_id]
+        if any(a.reach is not None for a in theirs):
+            found = await self._found_projects()
+            theirs = of_day_jobs(theirs, {i for i, p in found.items() if p.day_job})
+        return Assigned(theirs, _zone((await self._organisation(organisation_id)).get("timezone")))
+
+    async def _found_projects(self) -> dict[str, _Found]:
+        """The name and the kind of every project the caller was ever assigned
+        to, by id. Those not in the list at hand are read at once, the first
+        time they are asked for."""
+        wanted = {a.project_id for a in await self._every_assignment()} - self._found.keys()
+        if wanted:
+            docs = await self.collection.find(
+                {"_id": {"$in": [ObjectId(i) for i in wanted]}}, {"name": 1, "kind": 1}
+            ).to_list(length=None)
+            self._found |= {i: _Found("another project", False) for i in wanted}
+            self._found |= {str(doc["_id"]): _found(doc) for doc in docs}
+        return self._found
+
+    async def name_of(self, project_id: str) -> str:
+        """The name of a project whose contract counts hours on others."""
+        found = (await self._found_projects()).get(project_id)
+        return found.name if found is not None else "another project"
+
+    async def _counted_by(self, assignment: OrgAssignment) -> CountedBy | None:
+        """Whose contract counts the hours on the assignment's project, as of
+        the organisation's today or from a day to come (decision 39). What the
+        member kept back when they connected the project does not count, but
+        the day they shared from is not the answer: an entry of the
+        organisation's can be from before it (`on_record`)."""
+        assignments, zone = await self.assigned(assignment.organisation_id)
+        today = local_date(datetime.now(UTC), zone)
+        found = counting(assignment.project_id, assignments, zone, today)
+        if found is None:
+            return None
+        project_id = found.holder.project_id
+        return CountedBy(
+            project_id=project_id,
+            name=await self.name_of(project_id),
+            from_day=found.from_day,
+            assigned=found.holder.active,
+        )
 
     async def _organisation(self, organisation_id: str) -> dict[str, Any]:
         if organisation_id not in self._organisations and self.org is not None:
             doc = await self.org.organisations.find_one(
-                {"_id": ObjectId(organisation_id)}, {"name": 1, "logo_url": 1}
+                {"_id": ObjectId(organisation_id)}, {"name": 1, "logo_url": 1, "timezone": 1}
             )
             self._organisations[organisation_id] = doc or {}
         return self._organisations.get(organisation_id, {})
@@ -500,6 +588,8 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
             private_before=assignment.private_before,
             private_before_day=assignment.private_before_day,
             contract_managed=assignment.contract_managed,
+            reach=assignment.reach if assignment.contract and _found(doc).day_job else None,
+            counted_by=await self._counted_by(assignment),
         )
         return Project(**data)
 
@@ -551,7 +641,8 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
         go to the assignment and the organisation's fields are not written —
         `ProjectService.update_project` has already refused a change to them.
         Which it is comes from the stored document, never from the model
-        passed in."""
+        passed in. A contract that goes takes its reach with it, so that the
+        next one written counts its own project alone."""
         if not project.id:
             raise ValueError("Project ID is required for update")
         oid = ObjectId(project.id)
@@ -570,11 +661,13 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
         ):
             raise ProjectNotFound(project.id)
         personal = project.model_dump(mode="json", include=set(PERSONAL_FIELDS))
+        if personal["contract"] is None:
+            personal["reach"] = None
         await self.org.assignments.update_one(
             {"project_id": project.id, "user_id": self.user_id, "ended_at": None},
             {"$set": personal},
         )
-        self._assigned = None
+        self._every = None
         return await self.get_by_id(project.id)
 
     async def list(self, archived: bool = False) -> builtins.list[Project]:
@@ -591,6 +684,7 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
                 },
             }
         ).to_list(length=None)
+        self._found |= {str(doc["_id"]): _found(doc) for doc in docs}
         shared = []
         for doc in docs:
             assignment = assignments[str(doc["_id"])]
@@ -615,16 +709,59 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
         return {str(doc["_id"]) for doc in docs}
 
 
+def _zone(name: str | None) -> ZoneInfo:
+    """An organisation's timezone, UTC when it names one that is not a zone."""
+    try:
+        return ZoneInfo(name or "UTC")
+    except KeyError, ValueError:
+        return UTC_TZ
+
+
+class MongoHoursElsewhere:
+    """`HoursElsewhere` for one person: the assignments their project list was
+    made of, and their own sessions on the projects those name.
+
+    `given` is the projects the reader may tell of, None for every one. It has
+    no default, since leaving it out of a limited reader would tell of hours on
+    projects it was not given; and the sessions are read whatever it holds,
+    since that there are some is how the reader knows that it cannot tell."""
+
+    def __init__(
+        self,
+        projects: MongoProjectRepository,
+        beats: MongoBeatRepository,
+        *,
+        given: Collection[str] | None,
+    ):
+        self._projects = projects
+        self._beats = beats
+        self._given = given
+
+    async def assigned(self, organisation_id: str) -> Assigned:
+        return await self._projects.assigned(organisation_id)
+
+    async def name_of(self, project_id: str) -> str:
+        return await self._projects.name_of(project_id)
+
+    async def sessions(self, project_ids: Collection[str], since: datetime) -> list[Beat]:
+        return await self._beats.started_since(project_ids, since)
+
+    def given(self, project_ids: Collection[str]) -> bool:
+        return self._given is None or set(project_ids) <= set(self._given)
+
+
 class MongoPeriodLocks:
     """The member-side answer to "is this month approved?": a read of
     `org_timesheets` for the caller's own sheet on the project. The month is
     the organisation's timezone's, read off the organisation document, and
     cached per request — the check runs on every beat write on an
-    organisation project."""
+    organisation project. The caller's assignments come from `projects`, the
+    repository their projects are read through, which has them already."""
 
-    def __init__(self, db: Any, user_id: str):
+    def __init__(self, db: Any, user_id: str, projects: MongoProjectRepository):
         self.db = db
         self.user_id = user_id
+        self.projects = projects
         self._zones: dict[str, ZoneInfo] = {}
 
     async def _zone_of(self, project_id: str) -> ZoneInfo:
@@ -637,10 +774,7 @@ class MongoPeriodLocks:
                 org = await self.db.organisations.find_one(
                     {"_id": ObjectId(project["organisation_id"])}, {"timezone": 1}
                 )
-                try:
-                    zone = ZoneInfo((org or {}).get("timezone", "UTC"))
-                except KeyError, ValueError:
-                    zone = ZoneInfo("UTC")
+                zone = _zone((org or {}).get("timezone"))
             self._zones[project_id] = zone
         return self._zones[project_id]
 
@@ -661,6 +795,33 @@ class MongoPeriodLocks:
         zone = await self._zone_of(project_id)
         local = (instant if instant.tzinfo else instant.replace(tzinfo=UTC)).astimezone(zone)
         return await self.locked_day(project_id, local.date())
+
+    async def assigned(self, organisation_id: str) -> Assigned:
+        return await self.projects.assigned(organisation_id)
+
+    async def locked_elsewhere(
+        self, organisation_id: str, project_id: str, instant: datetime
+    ) -> date | None:
+        """The approved month of another project that a session on this one at
+        `instant`, on the organisation's day, is in: its contract counts it, or
+        did when the month was approved (decision 39). Reads nothing for
+        somebody on one project of the organisation."""
+        assignments, zone = await self.assigned(organisation_id)
+        others = [a.project_id for a in assignments if a.project_id != project_id]
+        if not others:
+            return None
+        day = local_date(instant, zone)
+        month = day.replace(day=1)
+        docs = await self.db.org_timesheets.find(
+            {
+                "project_id": {"$in": others},
+                "user_id": self.user_id,
+                "month": month.isoformat(),
+                "status": "approved",
+            }
+        ).to_list(length=None)
+        sheets = [OrgTimesheet(**serialize_from_document(doc)) for doc in docs]
+        return month if closed_elsewhere(project_id, day, assignments, sheets, zone) else None
 
     async def settled_before(self, project_id: str) -> date | None:
         doc = await self.db.org_assignments.find_one(

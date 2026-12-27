@@ -36,6 +36,7 @@ from beats.infrastructure.database import Database
 from beats.infrastructure.own_approvals import MongoOwnApprovals
 from beats.infrastructure.project_repositories import (
     MongoBeatRepository,
+    MongoHoursElsewhere,
     project_repository_for,
 )
 from beats.infrastructure.repositories import MongoWeeklyPlanRepository
@@ -76,6 +77,12 @@ class CoachRepos:
 
     There was a fourth field, `digest`, that nothing read.
 
+    `withheld` are the projects whose contract's figures are not told, because
+    the contract counts hours on projects this reader was not given
+    (docs/organisations.md, decision 39): `contracts` leaves the figures out by
+    itself, and this is how a tool says so. It has no default, so that whoever
+    builds the repositories has to answer it.
+
     `limited` is True when every reader here answers for some of the person's
     projects only, as for an assistant token given a list of them
     (`coach/reach.py`, which builds those and has to name every field).
@@ -90,6 +97,7 @@ class CoachRepos:
     approvals: OwnApprovalsReader
     places: ProjectPlaceReader
     notes: AssistantNoteReader
+    withheld: frozenset[str]
     limited: bool = False
 
 
@@ -159,11 +167,13 @@ async def build_repos(user_id: str) -> CoachRepos:
             beat_repo=beats,
             absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id),
             adjustment_repo=MongoAdjustmentRepository(db.balance_adjustments, user_id=user_id),
+            elsewhere=MongoHoursElsewhere(projects, beats, given=None),
         ),
         plans=MongoWeeklyPlanRepository(db.weekly_plans, user_id=user_id),
         approvals=MongoOwnApprovals(db, user_id),
         places=ProjectPlaces(projects),
         notes=MongoAssistantNoteRepository(db.assistant_notes, user_id=user_id),
+        withheld=frozenset(),
     )
 
 
@@ -196,6 +206,7 @@ def build_nudge_repos(
             beat_repo=beats,
             absence_repo=MongoAbsenceRepository(db.absences, user_id=user_id),
             adjustment_repo=MongoAdjustmentRepository(db.balance_adjustments, user_id=user_id),
+            elsewhere=MongoHoursElsewhere(projects, beats, given=None),
             now=now,
         ),
         timer=beats,

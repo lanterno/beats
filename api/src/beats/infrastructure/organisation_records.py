@@ -78,31 +78,37 @@ class MongoOrganisationRecords:
         return [(doc["user_id"], _load(Beat, doc)) for doc in docs]
 
     async def beats_of_member(
-        self, organisation_id: str, project_id: str, user_id: str
+        self, organisation_id: str, project_ids: Iterable[str], user_id: str, since: datetime
     ) -> list[Beat]:
-        """Every finished beat of one member on one project — what a balance
-        is computed from."""
-        query = self._beats_query(organisation_id, [project_id], user_id)
+        """Every finished beat of one member on these projects, started at or
+        after `since` — what a balance is computed from."""
+        query = self._beats_query(organisation_id, project_ids, user_id)
+        query["start"] = {"$gte": since}
         docs = await self.beats.find(query).sort("start", 1).to_list(length=None)
         return [_load(Beat, doc) for doc in docs]
 
     async def running_in(
-        self, organisation_id: str, project_id: str, user_id: str, start: datetime, end: datetime
-    ) -> bool:
-        """Whether a stamped timer is still running in [start, end) — what
-        makes an approval wait: a running beat is in no figure yet, and
-        freezing around it would guarantee a drift."""
+        self,
+        organisation_id: str,
+        project_ids: Iterable[str],
+        user_id: str,
+        start: datetime,
+        end: datetime,
+    ) -> Beat | None:
+        """The stamped timer still running in [start, end) on one of these
+        projects — what makes an approval wait: a running beat is in no figure
+        yet, and freezing around it would guarantee a drift. There is one at
+        most, and an approval's refusal is the only thing made of it."""
         doc = await self.beats.find_one(
             {
                 "organisation_id": organisation_id,
-                "project_id": project_id,
+                "project_id": {"$in": sorted(project_ids)},
                 "user_id": user_id,
                 "end": None,
                 "start": {"$gte": start, "$lt": end},
-            },
-            {"_id": 1},
+            }
         )
-        return doc is not None
+        return _load(Beat, doc) if doc else None
 
     async def has_unshared(
         self,
@@ -130,7 +136,11 @@ class MongoOrganisationRecords:
         past the cutoff is read as expired, not as withheld: it was shared
         once. `expired_at` is where `expired_before` begins, for entries, and
         neither is earlier than what the last purge ran with. Nothing dated
-        before `settled`, the balance that purge left, is asked for at all.
+        before `settled`, the balance that purge left, is asked for at all. An
+        entry with the purge's mark (`Beat.expired_from`) was the
+        organisation's whatever its date, one its decider had entered for a day
+        before the window among them; the dates are for what has none, an
+        absence and an entry that expired before the mark was left.
 
         The window opens at `private_before` — what a connect kept back —
         and at the beginning of time where a connect kept back nothing.
@@ -144,6 +154,7 @@ class MongoOrganisationRecords:
                 "project_id": project_id,
                 "user_id": user_id,
                 **unstamped,
+                "expired_from": {"$ne": organisation_id},
                 "$or": kept_back_or_expired,
                 **({"start": {"$gte": normalize_tz(settled.at)}} if settled else {}),
             },

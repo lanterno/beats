@@ -54,6 +54,8 @@ Reading is always allowed. The rest is off until the person switches it on, each
 
 An assistant can be limited to some projects. It then sees those alone, its answers say so, and it isn't offered the tools marked *needs every project* below. A tool that isn't offered is missing from `tools/list`, and calling it is an error like any unknown name.
 
+An employer's contract can count the hours on all of the organisation's projects. An assistant that wasn't given every project with such hours is told so (`contract_withheld`), and not what is left of the contract's week or its balance, since the hours on the others could be worked out from them.
+
 No tool deletes anything, and none edits a session that is there.
 
 ## What an answer looks like
@@ -71,6 +73,7 @@ Each answer comes twice: as text, and as the same figures in `structuredContent`
     {
       "project_name": "Harbour",
       "worked_hours": 0.0,
+      "counted_from_other_projects_hours": 0.0,
       "goal_hours": 25.6,
       "goal_set_by": "work contract, after holidays and days off",
       "left_hours": 25.6,

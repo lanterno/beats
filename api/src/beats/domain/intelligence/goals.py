@@ -18,6 +18,14 @@ subtracts for its Remaining: worked on a day the balance counts
 On a week a term that owes nothing begins or ends, the hours worked under it
 are tracked, and owe the week's figure nothing.
 
+A contract that counts the hours on all of the organisation's projects
+(docs/organisations.md, decision 39) is met by those too. The readers here hold
+every session of their span, so `counted_elsewhere` asks which of them each
+contract counts from other projects, and `hours_in_week` adds them to the
+project's own; the score and the health rail add up through the same. The hours
+are then in two sums, the project's they were worked on and the contract's, so
+nothing here is for adding up over projects.
+
 A contract read that raises (Mongo gone, say) costs that project its adjusted
 figure and nothing more: `week_goals` logs it by project id and keeps the
 project's nominal entry. It is caught here, once, and not in each reader,
@@ -30,14 +38,17 @@ the week expects nothing — and is kept as one.
 """
 
 import logging
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from beats.domain.contracts import counts_worked
-from beats.domain.models import GoalType, Project
+from beats.domain.models import Beat, GoalType, Project
 from beats.domain.ports import WeekExpectationReader
+from beats.domain.utils import local_date
 
 logger = logging.getLogger(__name__)
 
@@ -105,3 +116,40 @@ async def week_goals(
                 continue
             goals[project.id] = replace(goals[project.id], hours=expected)
     return goals
+
+
+async def counted_elsewhere(
+    projects: Iterable[Project],
+    beats: Iterable[Beat],
+    tz: ZoneInfo,
+    contracts: WeekExpectationReader | None,
+) -> dict[str, list[Beat]]:
+    """Of `beats`, those on other projects that each project's contract counts,
+    by its id (`ContractService.counted_of`); nothing without a reader. A read
+    that fails is not caught here: without those hours a week that is met would
+    be told as hours to go."""
+    return await contracts.counted_of(projects, beats, tz) if contracts is not None else {}
+
+
+def hours_in_week(
+    beats: Iterable[Beat],
+    elsewhere: Mapping[str, Iterable[Beat]],
+    monday: date,
+    tz: ZoneInfo,
+    goals: Mapping[str, WeekGoal] | None = None,
+) -> dict[str, float]:
+    """The hours to set against each project's week starting `monday`: those
+    worked on it, and those on other projects that its contract counts. With
+    `goals`, its own only on the days that count against the goal, which is
+    asked already of the others."""
+    sunday = monday + timedelta(days=6)
+    hours: dict[str, float] = defaultdict(float)
+    for beat in beats:
+        day, goal = local_date(beat.start, tz), goals.get(beat.project_id) if goals else None
+        if monday <= day <= sunday and (goal is None or goal.counts(day)):
+            hours[beat.project_id] += beat.duration.total_seconds() / 3600
+    for project_id, counted in elsewhere.items():
+        for beat in counted:
+            if monday <= local_date(beat.start, tz) <= sunday:
+                hours[project_id] += beat.duration.total_seconds() / 3600
+    return hours

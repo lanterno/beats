@@ -211,6 +211,15 @@ class MemberBalanceResponse(BaseModel):
     worked: float
     expected_through: float
     adjusted: float
+    # The part of `worked` that was on the organisation's other projects, where
+    # the contract counts those hours too (decision 39).
+    worked_elsewhere: float
+
+
+class HoursOnResponse(BaseModel):
+    project_id: str
+    name: str
+    hours: float
 
 
 class MemberRecordResponse(BaseModel):
@@ -219,6 +228,11 @@ class MemberRecordResponse(BaseModel):
     shared_from: datetime
     active: bool
     hours: float
+    # The month's hours on other projects that the contract here counts. They
+    # are in those projects' `hours`: a sum over projects leaves these out.
+    month_elsewhere: float
+    # The same hours, by the project they were worked on.
+    month_elsewhere_on: list[HoursOnResponse]
     entries: list[RecordEntryResponse]
     absences: list[RecordAbsenceResponse]
     has_contract: bool

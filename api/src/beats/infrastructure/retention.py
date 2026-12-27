@@ -9,7 +9,9 @@ country's floor, whichever keeps longer — is handled by whose it is:
 - a **living member's** entries and absences lose the stamp and stay
   theirs (rule 1: the data is the person's; what expires is the
   organisation's right to read it). The balance those rows made stays on the
-  assignment (`CarriedBalance`), and the organisation counts on from it;
+  assignment (`CarriedBalance`), and the organisation counts on from it. An
+  entry keeps a mark of whose it was (`Beat.expired_from`), by which the
+  member's page goes on counting it where a contract on another project does;
 - a **tombstoned ex-member's** rows (`erased:` user ids) are deleted —
   they existed only for the record;
 - the organisation's **timesheets** for months wholly before the cutoff
@@ -43,7 +45,8 @@ from bson.errors import InvalidId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from beats.domain.billing import utc_midnight
-from beats.domain.models import ActorKind, Organisation
+from beats.domain.contract_reach import of_day_jobs
+from beats.domain.models import ActorKind, Organisation, OrgAssignment, ProjectKind
 from beats.domain.organisation_record import carry_over, organisation_zone
 from beats.domain.retention import (
     DEFAULT_RETENTION_YEARS,
@@ -157,10 +160,13 @@ async def purge_expired_records(
             if name == "adjustments":
                 continue  # stampless: nothing of a living member's to take back
             query = {**expired[name], "user_id": {"$not": _TOMBSTONE}}
+            # The mark in the write that takes the stamp, so that no entry is
+            # ever without both.
+            changes: dict[str, Any] = {"$unset": {"organisation_id": ""}}
+            if name == "beats":
+                changes["$set"] = {"expired_from": org_id}
             counts[f"{name}_unstamped"] = (
-                (
-                    await collection.update_many(query, {"$unset": {"organisation_id": ""}})
-                ).modified_count
+                (await collection.update_many(query, changes)).modified_count
                 if apply
                 else await collection.count_documents(query)
             )
@@ -254,7 +260,9 @@ async def _carry_balances(
     apply: bool,
 ) -> int:
     """Leave each assignment that is about to lose rows what the organisation
-    counts on from (`CarriedBalance`). How many keep a balance so, applied or
+    counts on from (`CarriedBalance`), and each of the same person whose
+    contract counts the hours on others (docs/organisations.md, decision 39):
+    what it counted there goes with the rows. How many keep a balance so, applied or
     not. One that reaches the cutoff already was written by a run that a crash
     stopped before the rows went, or covers rows entered since for days long
     expired, and stands."""
@@ -272,21 +280,45 @@ async def _carry_balances(
         async for group in groups:
             losing.add((group["_id"]["project"], group["_id"]["user"]))
     store, records = MongoOrganisationStore(db), MongoOrganisationRecords(db)
+    theirs: dict[str, list[OrgAssignment]] = {user_id: [] for _, user_id in losing}
+    for assignment in await store.list_assignments(org_id, active_only=False):
+        if assignment.user_id in theirs:
+            theirs[assignment.user_id].append(assignment)
+    day_jobs = {p.id for p in await store.list_projects(org_id) if p.kind is ProjectKind.DAY_JOB}
+    about_to_lose = [
+        a
+        for assignments in theirs.values()
+        for a in assignments
+        if (a.project_id, a.user_id) in losing or _counts_from_before(a, cutoff)
+    ]
+    # Whose hours are counted where is asked without the contracts that count
+    # nothing; the balance is kept of every one there is.
+    counting = {user_id: of_day_jobs(held, day_jobs) for user_id, held in theirs.items()}
     kept = 0
-    for project_id, user_id in sorted(losing):
-        assignment = await store.assignment(org_id, project_id, user_id)
-        if assignment is None:
-            continue
+    for assignment in about_to_lose:
         if assignment.carried is not None and assignment.carried.before >= cutoff:
             continue
-        carried = await carry_over(records, org_id, assignment, cutoff, tz)
+        carried = await carry_over(
+            records, org_id, assignment, counting[assignment.user_id], cutoff, tz
+        )
         kept += carried.balance is not None
         if apply:
             await db.org_assignments.update_one(
-                {"organisation_id": org_id, "project_id": project_id, "user_id": user_id},
+                {
+                    "organisation_id": org_id,
+                    "project_id": assignment.project_id,
+                    "user_id": assignment.user_id,
+                },
                 {"$set": {"carried": carried.model_dump(mode="json")}},
             )
     return kept
+
+
+def _counts_from_before(assignment: OrgAssignment, cutoff: date) -> bool:
+    """Whether the assignment's contract may count hours on other projects on
+    days that are about to expire."""
+    contract = assignment.contract
+    return assignment.reach is not None and contract is not None and contract.starts_on < cutoff
 
 
 async def _purge_spent_tombstones(

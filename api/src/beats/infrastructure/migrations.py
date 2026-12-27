@@ -490,7 +490,9 @@ async def mark_connected_assignments(db: AsyncDatabase) -> ConnectedAssignmentRe
 
     Idempotent: it acts on assignments with no `private_before` and gives
     them one. An event whose project, member or instant cannot be read is
-    counted and left, so the next boot tries again.
+    counted and left, so the next boot tries again. A connect made since the
+    log has the day alone has written the field itself, so its event finds
+    nothing to do.
     """
     report = ConnectedAssignmentReport()
     events = await db.org_audit.find({"event": "project.connected"}).to_list(length=None)

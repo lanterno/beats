@@ -881,19 +881,39 @@ class NotManaged(DomainException):
 class PeriodApproved(DomainException):
     """A write dated inside an approved timesheet month. The figure was
     frozen on approval; changing what it was made of needs the sheet
-    reopened first, with a reason, by a decider."""
+    reopened first, with a reason, by a decider.
+
+    With `elsewhere`, the sheet is of another project, whose contract counts
+    the hours on this one. The project is not named: the refusal is also read
+    to an assistant that was given this one only."""
 
     status_code = 409
     message = "This month's timesheet is approved; ask for it to be reopened"
     code = "PERIOD_APPROVED"
 
-    def __init__(self, month: date | None = None):
-        if month is not None:
+    def __init__(self, month: date | None = None, *, elsewhere: bool = False):
+        if month is not None and elsewhere:
+            super().__init__(
+                "The timesheet of the contract that counts these hours is approved for "
+                f"{_spoken_month(month)}; ask for it to be reopened."
+            )
+        elif month is not None:
             super().__init__(
                 f"The timesheet for {_spoken_month(month)} is approved; ask for it to be reopened"
             )
         else:
             super().__init__()
+
+
+class CountingMonthApproved(PeriodApproved):
+    """The same, to somebody who decides that sheet and may be told which it is."""
+
+    def __init__(self, month: date, member: str, project: str):
+        DomainException.__init__(
+            self,
+            f"{member}'s {_spoken_month(month)} on {project} is approved and counts these hours. "
+            "Reopen it first.",
+        )
 
 
 class MonthNotEnded(DomainException):

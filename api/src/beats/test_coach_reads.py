@@ -514,7 +514,7 @@ class TestGetApprovals:
         )
         own = OwnApprovals(
             organisations=["Acme\nGmbH"],
-            timesheets=[OwnTimesheet("Acme\nGmbH", "Platform", s) for s in sheets],
+            timesheets=[OwnTimesheet("Acme\nGmbH", "Platform", s, withheld=False) for s in sheets],
             more_timesheets=True,
             requests=[OwnAbsenceRequest("Acme\nGmbH", None, request)],
             more_requests=False,

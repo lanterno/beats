@@ -8,6 +8,7 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from beats.domain.ceilings import check_projects_fit
+from beats.domain.contract_reach import check_reach_is_kept, moved
 from beats.domain.contract_rules import (
     check_contract,
     keep_unsent_contract_fields,
@@ -159,12 +160,25 @@ def _refuse_managed(project: Project) -> None:
 
 
 async def refuse_locked(
-    locks: PeriodLocks | None, project: Project, instant: datetime | None, day: date | None = None
+    locks: PeriodLocks | None,
+    project: Project,
+    instant: datetime | None,
+    day: date | None = None,
+    *,
+    stamped: bool | None = None,
 ) -> None:
     """Refuse a write dated inside an approved timesheet month on an
     organisation's project (docs/organisations.md, stage 3). Personal
     projects, and services built without the locks (the tests' bare fakes),
-    pass through."""
+    pass through.
+
+    A session, which is what has an `instant`, is refused too inside an
+    approved month of the contract that counts its hours from another project,
+    or did when the month was approved (decision 39), but only one that is the
+    organisation's: what the member kept back no contract counts. `stamped` says
+    whether it is; left out, it is what a session written now would be
+    (`organisation_stamp`). A day off or an adjustment, which has a `day`, moves
+    no other project's contract."""
     if locks is None or project.organisation is None:
         return
     if project.id is None:
@@ -176,6 +190,14 @@ async def refuse_locked(
         month = await locks.locked_day(project.id, day)
     if month is not None:
         raise PeriodApproved(month)
+    if instant is None:
+        return
+    if stamped is None:
+        stamped = organisation_stamp(project, instant) is not None
+    if stamped:
+        month = await locks.locked_elsewhere(project.organisation.id, project.id, instant)
+        if month is not None:
+            raise PeriodApproved(month, elsewhere=True)
 
 
 def check_organisation_fields(existing: Project, project: Project) -> None:
@@ -541,14 +563,21 @@ class BeatService:
             beat.note = note.strip() or None
             written.add("note")
         if self.projects is not None:
-            # The stored beat's own month must be open too: moving an entry
-            # out of an approved month changes the frozen figure as surely as
-            # moving one in.
-            if self.locks is not None and beat.id is not None:
+            if beat.id is not None:
                 stored = stored or await self.beat_repo.get_by_id(beat.id)
-                if stored.organisation_id is not None:
+                # The stored beat's own month must be open too: moving an entry
+                # out of an approved month changes the frozen figure as surely as
+                # moving one in.
+                if self.locks is not None and stored.organisation_id is not None:
                     stored_project = await self.projects.get_by_id(stored.project_id)
-                    await refuse_locked(self.locks, stored_project, stored.start)
+                    await refuse_locked(self.locks, stored_project, stored.start, stamped=True)
+                # The purge's mark says whose record it was, and stays only
+                # while it is on a project of that organisation.
+                if stored.expired_from is not None:
+                    onto = await self.projects.get_by_id(beat.project_id)
+                    if organisation_of(onto) != stored.expired_from:
+                        beat.expired_from = None
+                        written.add("expired_from")
             await self._stamped(beat)
             written.add("organisation_id")
         if self.flow_repo is not None and beat.end is not None:
@@ -574,7 +603,7 @@ class BeatService:
                 stored = None
             if stored is not None and stored.organisation_id is not None:
                 project = await self.projects.get_by_id(stored.project_id)
-                await refuse_locked(self.locks, project, stored.start)
+                await refuse_locked(self.locks, project, stored.start, stamped=True)
         deleted = await self.beat_repo.delete(beat_id)
         await self.overrides.delete(beat_id)
         await self.notes.delete_for_beat(beat_id)
@@ -646,6 +675,7 @@ class ProjectService:
         freelance after the write, so the colour picker on a freelance project
         reads nothing."""
         check_contract(project, previous_contract)
+        moved_days: dict[str, date] = {}
         if project.id is not None:
             existing = await self.project_repo.get_by_id(project.id)
             check_organisation_fields(existing, project)
@@ -655,6 +685,7 @@ class ProjectService:
                 and project.contract != existing.contract
             ):
                 raise ContractManaged()
+            moved_days = await self._moved_between_contracts(existing, project.contract)
             if existing.contract is None and project.contract is not None and not room_asked:
                 await self.check_room([project])
         if (
@@ -669,22 +700,61 @@ class ProjectService:
         updated = await self.project_repo.update(project)
         if purge_after and project.id is not None:
             await self.adjustments.delete_by_project(project.id)
-        await self._mark_moved_approvals(updated, previous_contract)
+        await self._mark_moved_approvals(updated, previous_contract, moved_days)
         return updated
 
-    async def _mark_moved_approvals(self, project: Project, previous: Contract | None) -> None:
+    async def _moved_between_contracts(
+        self, existing: Project, contract: Contract | None
+    ) -> dict[str, date]:
+        """The contracts whose hours on other projects a member's write of
+        this one moves, each with its first such day (decision 39): a day this
+        contract covers is counted here, and one it lets go goes to the
+        contract that counts the rest. Refused where the organisation manages
+        one of those (409 CONTRACT_MANAGED), whose figures are not the
+        member's to change; the organisation can still write this one. And, as
+        the employer's write is, where this contract counts other projects'
+        hours and would from before the entries still kept (409
+        REACH_BEFORE_KEPT)."""
+        if self.marks is None or existing.organisation is None or contract == existing.contract:
+            return {}
+        before, zone = await self.marks.assigned(existing.organisation.id)
+        after = [
+            a.model_copy(update={"contract": contract, "reach": a.reach if contract else None})
+            if a.project_id == existing.id
+            else a
+            for a in before
+        ]
+        moved_days = moved(before, after, zone)
+        if any(a.contract_managed and a.project_id in moved_days for a in before):
+            raise ContractManaged(
+                "These days count towards a contract the organisation manages; ask it to change "
+                "them."
+            )
+        for was, now in zip(before, after, strict=True):
+            if was.project_id == existing.id:
+                check_reach_is_kept(was, now, before)
+        return moved_days
+
+    async def _mark_moved_approvals(
+        self, project: Project, previous: Contract | None, moved_days: dict[str, date]
+    ) -> None:
         """A contract write is never refused for an approved month; the
         approvals whose figures it moves are marked instead (decision 23).
         Only on an organisation's project — a personal day job has no
         approvals — and only from the day the two contracts diverge, so a
-        term added for next year marks nothing already approved."""
+        term added for next year marks nothing already approved. The
+        contracts that gain or lose hours on other projects by it, `moved_days`,
+        are marked from their own days."""
         if self.marks is None or project.id is None or project.organisation is None:
             return
         from_day = contract_diverges_from(
             previous, project.contract, await self.marks.settled_before(project.id)
         )
+        marked = dict(moved_days)
         if from_day is not None:
-            await self.marks.mark_terms_changed(project.id, from_day, datetime.now(UTC))
+            marked[project.id] = min(from_day, marked.get(project.id, from_day))
+        for project_id, day in marked.items():
+            await self.marks.mark_terms_changed(project_id, day, datetime.now(UTC))
 
     async def restore_project(self, project: Project) -> Project:
         """Write a project read from a backup, keeping its id: an update when
@@ -831,7 +901,8 @@ class ProjectService:
     @staticmethod
     def _monthly_totals_from_beats(beats: list[Beat], tz: ZoneInfo) -> dict:
         """Hours per local month, keyed 'YYYY-MM', and the minutes of them all.
-        A month's hours are the ledger's days that fall in it: each beat goes
+        A month's hours are the ledger's `days` that fall in it, the project's
+        own whatever its contract counts elsewhere: each beat goes
         whole to the local date it started on, in `tz`, and a running timer
         counts up to now (`worked_by_local_day`)."""
         warnings = [

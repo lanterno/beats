@@ -25,6 +25,7 @@ from beats.coach_fakes import (
     _FakeProjectRepoForTools,
     _project,
 )
+from beats.domain_fakes import _FakeHoursElsewhere
 from beats.infrastructure.database import Database
 from beats.settings import settings
 
@@ -551,6 +552,7 @@ class TestBuildDayContext:
             beat_repo=_FakeBeatRepoForTools(beats),
             absence_repo=_FakeAbsenceStoreForCoach(absences),
             adjustment_repo=_FakeAdjustmentStoreForCoach([]),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: CONTRACT_NOW.astimezone(tz),
         ).week("job", None, ZURICH)
         assert page.balance is not None
@@ -589,6 +591,7 @@ class TestBuildDayContext:
             beat_repo=_FakeBeatRepoForTools(beats),
             absence_repo=_FakeAbsenceStoreForCoach(absences),
             adjustment_repo=_FakeAdjustmentStoreForCoach([payout]),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: CONTRACT_NOW.astimezone(tz),
         ).week("job", None, ZURICH)
         assert page.balance is not None
@@ -626,6 +629,7 @@ class TestBuildDayContext:
             beat_repo=_FakeBeatRepoForTools(beats),
             absence_repo=_FakeAbsenceStoreForCoach([]),
             adjustment_repo=_FakeAdjustmentStoreForCoach([]),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: CONTRACT_NOW.astimezone(tz),
         ).week("job", None, ZURICH)
         out = await self._day_context(projects=[job], beats=beats)

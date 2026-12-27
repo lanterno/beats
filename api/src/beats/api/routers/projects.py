@@ -108,7 +108,9 @@ async def list_projects(
 
     # The contract weeks reuse the beats already loaded above; what they add
     # is one absence read and one holiday calendar per day job with a
-    # contract — a few projects at most — and nothing for the others.
+    # contract — a few projects at most — and nothing for the others. Where
+    # contracts count hours on other projects, one read of sessions brings
+    # those for all of them, on projects this list may not show.
     contract_weeks = (
         await contract_service.weeks_for(projects, beats_by_pid, tz) if want_week else {}
     )
@@ -127,6 +129,7 @@ async def list_projects(
             if contract_week is not None:
                 item["contract_expected"] = contract_week.expected
                 item["contract_worked"] = contract_week.worked
+                item["contract_worked_elsewhere"] = contract_week.worked_elsewhere
                 item["contract_remaining"] = contract_week.remaining
                 item["balance"] = contract_week.balance
         if want_last:
@@ -265,7 +268,10 @@ async def get_contract_week(
     """One week of a day job against its contract — expected, worked,
     remaining, the running balance as of today, and the seven days with
     their holiday and absence. Worked hours are bucketed by the local day
-    each beat started on, in `tz`; a running timer counts up to now.
+    each beat started on, in `tz`; a running timer counts up to now. Where
+    the employer's contract counts the hours on the organisation's other
+    projects, `worked` has them, and `worked_elsewhere` says how many they
+    are, in the week, on each day and in the balance.
     409 on a project that is not a day job (NOT_A_DAY_JOB) or has no
     contract yet (NO_CONTRACT)."""
     return await service.week(project_id, week_of, tz)
@@ -286,7 +292,10 @@ async def get_ledger(
     close and its absences and holidays — plus the balance as of today with
     the terms that make it. Worked hours are bucketed by the local day each
     beat started on, in `tz`, and a running timer counts up to now, exactly
-    as `/contract/week`. A project the contract does not govern carries its
+    as `/contract/week`. A week's `worked` and `days` are this project's own;
+    `contract_worked` and `contract_days` are what stands against the
+    expectation, with the hours the contract counts on other projects. A
+    project the contract does not govern carries its
     goal and its hours and nulls for the rest. `first_week` is the Monday
     from which there is something to judge: a week before it had no project."""
     return await service.ledger(project_id, weeks, tz)
@@ -309,8 +318,9 @@ async def get_timesheet_csv(
     finished day of the month inside the contract — through yesterday in
     `tz`, from the first term, through `ended_on` — with the hours expected,
     worked and their difference, the weekday holiday's name and absence
-    type, the balance adjustment and what it moved, and the balance at the
-    day's close; a "brought forward" row first and a "total" row last. A
+    type, the balance adjustment and what it moved, the balance at the
+    day's close, and last the part of the hours worked that the contract
+    counts on other projects; a "brought forward" row first and a "total" row last. A
     figure the contract has no expectation for is blank. Worked hours are
     bucketed by the local day each beat started on, in `tz`, and a running
     timer counts up to now, as on `/ledger`. The file is sent as an

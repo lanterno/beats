@@ -216,7 +216,7 @@ class TestDayJob:
             "worked": today_["worked_hours"],
             "expected": today_["expected_hours"],
             "adjusted": today_["adjusted_hours"],
-        } == page["totals"]
+        }.items() <= page["totals"].items()
 
     def test_an_argument_out_of_bounds_is_an_error_the_assistant_sees(self, client, auth_headers):
         headers = _bearer(_mint(client, auth_headers)["token"])

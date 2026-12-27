@@ -26,6 +26,10 @@ GOAL_TYPE = "A target is hours to reach in the week, a cap is hours not to go ov
 GOAL_SOURCE = "Whether a work contract sets the goal, or you did."
 BALANCE = "Above zero is time over, below zero is time owed."
 MINOR_UNITS = "The digits after the decimal point. With 2, an amount of 8500 is 85.00."
+CONTRACT_WITHHELD = (
+    "True when the key reads only some projects and the contract counts hours on others too. Its "
+    "goal, what is left of it and its balance are then not told, and null here."
+)
 MONEY = "In the currency's smallest unit, such as cents."
 
 
@@ -65,6 +69,10 @@ class PublicProject(BaseModel):
     )
     goal_type: GoalType | None = Field(description=GOAL_TYPE)
     goal_set_by: GoalSource | None = Field(description=GOAL_SOURCE)
+    contract_counts_other_projects: bool = Field(
+        description="Whether the contract counts the hours on all of the organisation's projects "
+        "and not only those on this one. Only an employer can set that."
+    )
 
 
 class PublicProjects(PublicReading):
@@ -126,7 +134,15 @@ class PublicTimerStatus(PublicReading):
 class PublicProjectWeek(ProjectRef):
     """One project's week so far."""
 
-    worked_hours: float = Field(description="A running timer included.")
+    worked_hours: float = Field(
+        description="On this project, a running timer included. For a total over projects, add up "
+        "these alone."
+    )
+    counted_from_other_projects_hours: float | None = Field(
+        description="Hours on the organisation's other projects that this one's contract counts "
+        "towards goal_hours too, beside worked_hours. They are in that project's own row too, if "
+        "it is still on the list. 0 for most, null where contract_withheld."
+    )
     goal_hours: float | None = Field(
         description="Null without a goal. A contract's is after holidays and days off, so 0 in "
         "a week with nothing else, and once the contract has ended."
@@ -135,7 +151,8 @@ class PublicProjectWeek(ProjectRef):
     goal_set_by: GoalSource | None = Field(description=GOAL_SOURCE)
     left_hours: float | None = Field(
         description="Hours to go to a target, 0 once it is met. Null without one. In a week a "
-        "contract starts or ends in, its own days' alone, so not always goal_hours less "
+        "contract starts or ends in, its own days' alone, and with "
+        "counted_from_other_projects_hours taken off too, so not always goal_hours less "
         "worked_hours."
     )
     goal_met: bool | None = Field(description="Null where left_hours is.")
@@ -143,6 +160,7 @@ class PublicProjectWeek(ProjectRef):
         description=f"A day job's overtime balance as of today, also once its contract has "
         f"ended. {BALANCE} Null without one."
     )
+    contract_withheld: bool = Field(description=CONTRACT_WITHHELD)
 
 
 class PublicWeek(PublicReading):
@@ -176,7 +194,11 @@ class PublicPastWeek(BaseModel):
 
     week_of: date_type = Field(description="The week's Monday.")
     in_progress: bool = Field(description="Whether it is this week, whose hours are so far.")
-    worked_hours: float
+    worked_hours: float = Field(description="On this project.")
+    counted_from_other_projects_hours: float | None = Field(
+        description="Hours on the organisation's other projects that the contract counts towards "
+        "goal_hours too, beside worked_hours. Null where contract_withheld."
+    )
     goal_hours: float | None
     goal_type: GoalType | None = Field(description=GOAL_TYPE)
     goal_set_by: GoalSource | None = Field(description=GOAL_SOURCE)
@@ -186,9 +208,12 @@ class PublicPastWeek(BaseModel):
     )
     balance_moved_hours: float | None = Field(
         description="What the week's work did to the balance, adjustments apart. Not always "
-        "worked_hours less goal_hours, where the contract counts only some of the week's days."
+        "worked_hours and counted_from_other_projects_hours less goal_hours, where the contract "
+        "counts only some of the week's days."
     )
-    adjustments: list[PublicAdjustment]
+    adjustments: list[PublicAdjustment] = Field(
+        description="Empty where contract_withheld, since what one moved tells the balance."
+    )
 
 
 class PublicBalance(BaseModel):
@@ -198,6 +223,9 @@ class PublicBalance(BaseModel):
     counted_since: date_type
     opening_hours: float
     worked_hours: float = Field(description="Those the contract counts.")
+    counted_from_other_projects_hours: float = Field(
+        description="How many of worked_hours were on the organisation's other projects."
+    )
     expected_hours: float = Field(description="Through yesterday: a day counts once it is over.")
     adjusted_hours: float
 
@@ -213,6 +241,7 @@ class PublicWeeks(PublicReading):
     balance_when_the_contract_ended_hours: float | None = Field(
         description="On its last day, before any later payout."
     )
+    contract_withheld: bool = Field(description=CONTRACT_WITHHELD)
 
 
 # ── The plan ─────────────────────────────────────────────────────────

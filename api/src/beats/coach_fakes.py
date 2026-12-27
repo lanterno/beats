@@ -23,6 +23,7 @@ from beats.coach.repos import (
     ProjectPlaces,
 )
 from beats.domain.ports import BeatPage, OwnApprovals
+from beats.domain_fakes import _FakeHoursElsewhere
 
 
 def _async_db():
@@ -314,12 +315,14 @@ def _fake_coach_repos(
             beat_repo=beat_repo,
             absence_repo=_FakeAbsenceStoreForCoach(absences or []),
             adjustment_repo=_FakeAdjustmentStoreForCoach(adjustments or []),
+            elsewhere=_FakeHoursElsewhere(),
             now=lambda tz: CONTRACT_NOW.astimezone(tz),
         ),
         plans=_FakePlansForCoach(plans or []),
         approvals=_FakeApprovalsForCoach(approvals or OwnApprovals([], [], False, [], False)),
         places=ProjectPlaces(project_repo),
         notes=_FakeNotesForCoach(),
+        withheld=frozenset(),
     )
 
 

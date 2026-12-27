@@ -44,13 +44,13 @@ from beats.domain.exceptions import (
     OrganisationStillClosing,
     OwnerRoleReserved,
     ProjectHasBilling,
-    ProjectHasContracts,
     ProjectNotFound,
     RequesterNotHighest,
     RetentionBelowFloor,
     ShareFromInFuture,
     UnknownTimezone,
 )
+from beats.domain.hand_back import hand_back_projects
 from beats.domain.holidays import check_region
 from beats.domain.models import (
     PERSONAL_FIELDS,
@@ -66,7 +66,6 @@ from beats.domain.models import (
     OrgMembership,
     OrgProject,
     OrgRole,
-    ProjectKind,
 )
 from beats.domain.organisation_record import (
     Archive,
@@ -77,6 +76,7 @@ from beats.domain.organisation_record import (
 )
 from beats.domain.ports import (
     BillingPresence,
+    ConnectedBeats,
     LeavingTimers,
     OrganisationAbsenceReader,
     OrganisationBeatReader,
@@ -86,6 +86,12 @@ from beats.domain.ports import (
     UserDirectory,
 )
 from beats.domain.project_merge import merge_projects
+from beats.domain.reach_guards import (
+    check_kind,
+    mark_moved_since,
+    refuse_connect,
+    refuse_unassign,
+)
 from beats.domain.retention import (
     retention_floor,
 )
@@ -393,12 +399,9 @@ class OrganisationService:
         ORGANISATION_STILL_CLOSING before, ORGANISATION_NOT_CLOSING with no
         notice at all).
 
-        A hand-back takes the assignment with it, which is what makes a
-        re-run after a crash safe. The rows moved in the first run belong
-        to the new personal copies, so `row_owner_ids` no longer finds
-        them; without the assignment going too, every contract holder was
-        then found a second time and given a second copy, holding the
-        contract and no rows (#414)."""
+        What is handed back, the balance of a contract that counted hours on
+        several projects among it (decision 39), and why a re-run after a crash
+        is safe, is `hand_back.py`'s."""
         me = await self._member(organisation_id, actor, OrgRole.OWNER)
         return await self._delete_organisation(me.organisation)
 
@@ -422,30 +425,7 @@ class OrganisationService:
         if self._today(organisation) < closes_on:
             raise OrganisationStillClosing(closes_on)
         projects = await self.store.list_projects(organisation_id)
-        assignments = await self.store.list_assignments(organisation_id, active_only=False)
-        by_pair = {(a.project_id, a.user_id): a for a in assignments}
-        counts: dict[str, int] = {"projects_handed_back": 0}
-        for project in projects:
-            assert project.id is not None
-            holders = await self.store.row_owner_ids(project.id)
-            holders |= {
-                a.user_id
-                for a in assignments
-                if a.project_id == project.id
-                and a.contract is not None
-                and not a.user_id.startswith("erased:")
-            }
-            for user_id in sorted(holders):
-                assignment = by_pair.get((project.id, user_id))
-                archived = assignment is None or assignment.ended_at is not None
-                new_id = await self.store.hand_back_project(project, user_id, assignment, archived)
-                moved = await self.store.repoint_member_rows(project.id, user_id, new_id)
-                # One step, so the re-run after a crash finds neither the
-                # rows (now the copy's) nor the assignment.
-                await self.store.delete_assignment(organisation_id, project.id, user_id)
-                counts["projects_handed_back"] += 1
-                for key, value in moved.items():
-                    counts[key] = counts.get(key, 0) + value
+        counts = await hand_back_projects(self.store, organisation, self._today(organisation))
         deleted = await self.store.delete_organisation_rows(
             organisation_id, [p.id for p in projects if p.id is not None]
         )
@@ -824,19 +804,14 @@ class OrganisationService:
     ) -> ProjectMembers:
         """Write the organisation's fields of one of its projects. A day job
         with a contract on any assignment, ended ones included, stays one (409
-        PROJECT_HAS_CONTRACTS)."""
-        await self._member(organisation_id, actor, OrgRole.ADMIN)
-        kind = fields.get("kind", ProjectKind.DAY_JOB)
-        if kind is not ProjectKind.DAY_JOB:
-            stored = await self.store.get_project(organisation_id, project_id)
-            on_it = await self.store.list_assignments(
-                organisation_id, project_id=project_id, active_only=False
-            )
-            if stored and stored.kind is not kind and any(a.contract for a in on_it):
-                raise ProjectHasContracts()
+        PROJECT_HAS_CONTRACTS). One left on another kind counts again from then."""
+        me = await self._member(organisation_id, actor, OrgRole.ADMIN)
+        kind = fields.get("kind")
+        before = await check_kind(self.store, me.organisation, project_id, kind) if kind else {}
         project = await self.store.update_project(organisation_id, project_id, fields)
         if project is None:
             raise ProjectNotFound(project_id)
+        await mark_moved_since(self.store, me.organisation, before, actor, self._now())
         await self._audit(
             organisation_id,
             actor,
@@ -851,8 +826,10 @@ class OrganisationService:
         self, organisation_id: str, actor: str, project_id: str, user_id: str
     ) -> OrgAssignment:
         """Put an active member on one of the organisation's projects. Their
-        hours on it are the organisation's from now; nothing before is."""
-        await self._member(organisation_id, actor, OrgRole.ADMIN)
+        hours on it are the organisation's from now; nothing before is. Where
+        their contract on it is back in force, the approvals of contracts whose
+        hours that moves are marked (decision 39)."""
+        me = await self._member(organisation_id, actor, OrgRole.ADMIN)
         if await self.store.get_project(organisation_id, project_id) is None:
             raise ProjectNotFound(project_id)
         target = await self.store.membership(organisation_id, user_id)
@@ -861,8 +838,12 @@ class OrganisationService:
         existing = await self.store.assignment(organisation_id, project_id, user_id)
         if existing is not None and existing.active:
             return existing
+        before: dict[str, list[OrgAssignment]] = {}
         if existing is not None and existing.contract is not None:
             await check_assigned_contract_fits(self.store, user_id)
+            before[user_id] = await self.store.counting_assignments(
+                organisation_id, user_id=user_id
+            )
         now = self._now()
         # Reopening an ended assignment keeps its personal half — the goal,
         # the repo paths and the contract behind a balance the organisation
@@ -881,6 +862,7 @@ class OrganisationService:
             ),
             keep_personal=True,
         )
+        await mark_moved_since(self.store, me.organisation, before, actor, now)
         await self._audit(
             organisation_id,
             actor,
@@ -911,7 +893,13 @@ class OrganisationService:
     async def unassign(
         self, organisation_id: str, actor: str, project_id: str, user_id: str
     ) -> None:
-        await self._member(organisation_id, actor, OrgRole.ADMIN)
+        """Take a member off a project: their hours on it end there. Refused
+        while their contract on it counts the hours on others they stay on (409
+        CONTRACT_COUNTS_OTHERS)."""
+        organisation = (await self._member(organisation_id, actor, OrgRole.ADMIN)).organisation
+        await refuse_unassign(
+            self.store, organisation, project_id, user_id, self._today(organisation)
+        )
         at = self._now()
         ended = await self.store.end_assignments(organisation_id, user_id, at, project_id)
         if not ended:
@@ -932,7 +920,7 @@ class OrganisationService:
         project_id: str,
         share_from: date | None,
         tz: ZoneInfo,
-        beats: OrganisationStamper,
+        beats: ConnectedBeats,
         absences: OrganisationStamper,
     ) -> OrgAssignment:
         """Connect one of the member's own projects to the organisation
@@ -940,7 +928,9 @@ class OrganisationService:
         the member's assignment, and the member's hours and absences from
         the day they chose — or from now, to start fresh — become the
         organisation's record. Nothing moves and nothing before that day is
-        touched. A project billed to a client stays personal (409)."""
+        touched. A project billed to a client stays personal (409), and no day
+        may be chosen that puts hours into a month approved on another (409
+        PERIOD_APPROVED)."""
         member = await self._member(organisation_id, user_id)
         project = await self.store.personal_project(project_id, user_id)
         if project is None:
@@ -957,24 +947,24 @@ class OrganisationService:
             raise ShareFromInFuture()
         shared_from = utc_midnight(share_from, tz) if share_from is not None else now
         personal = {field: getattr(project, field) for field in PERSONAL_FIELDS}
-        assignment = await self.store.open_assignment(
-            OrgAssignment(
-                organisation_id=organisation_id,
-                project_id=project_id,
-                user_id=user_id,
-                shared_from=shared_from,
-                # What this connect keeps back, recorded so no later write
-                # can hand it over (#404) and no later assignment can move
-                # it. The day travels with the instant, because an absence
-                # is dated and `shared_from` is a local midnight.
-                private_before=shared_from,
-                private_before_day=share_from if share_from is not None else today,
-                assigned_at=now,
-                assigned_by=user_id,
-                **personal,
-            ),
-            keep_personal=False,
+        connecting = OrgAssignment(
+            organisation_id=organisation_id,
+            project_id=project_id,
+            user_id=user_id,
+            shared_from=shared_from,
+            # What this connect keeps back, recorded so no later write can hand
+            # it over (#404) and no later assignment can move it. The day
+            # travels with the instant, because an absence is dated and
+            # `shared_from` is a local midnight.
+            private_before=shared_from,
+            private_before_day=share_from if share_from is not None else today,
+            assigned_at=now,
+            assigned_by=user_id,
+            **personal,
         )
+        if share_from is not None:
+            await refuse_connect(self.store, member.organisation, connecting, beats)
+        assignment = await self.store.open_assignment(connecting, keep_personal=False)
         if not await self.store.hand_project_to_organisation(project_id, user_id, organisation_id):
             # The project left the member's hands between the read above and
             # now — another tab connected it, or a backup import replaced it.
@@ -996,7 +986,7 @@ class OrganisationService:
             "project.connected",
             project_id=project_id,
             subject_user_id=user_id,
-            shared_from=shared_from.isoformat(),
+            shared_from=str(connecting.private_before_day),
             name=project.name,
             organisation=member.organisation.name,
         )

@@ -10,8 +10,9 @@ week route's, so the two cannot disagree on a week they both show.
 
 What a week carries, and when a figure is None:
 
-    worked            Σ of the seven days, request tz, a running beat included
-    days              Mon..Sun hours, each rounded on its own
+    worked            Σ of the seven days on this project, request tz, a
+                      running beat included
+    days              Mon..Sun hours on this project, each rounded on its own
     effective_goal    `Project.effective_goal` for the Monday: the term's
                       nominal hours on a governed week, else the personal
                       goal / override
@@ -20,6 +21,12 @@ What a week carries, and when a figure is None:
                       governs the week (before the first term, an objective
                       or 0 h term, no contract), 0 when it owed nothing by
                       circumstance (a full vacation week, after `ended_on`)
+    contract_worked   what stands against `contract_expected`: `worked`, and
+                      the hours on the organisation's other projects that the
+                      contract counts (docs/organisations.md, decision 39).
+                      The week route's `worked`. None exactly when
+                      `contract_expected` is
+    contract_days     the same by day, Mon..Sun
     balance_end       the balance at the close of the week — the close
                       `running_balance` gives for the week's Sunday: the
                       opening balance plus the hours worked through Sunday
@@ -63,12 +70,12 @@ What a week carries, and when a figure is None:
                       gets its `applied` too, after today included, and so
                       does one in a week with no close. So a closed week's
                       balance_end − the close before − Σ applied is its
-                      worked − contract_expected on a full week.
+                      contract_worked − contract_expected on a full week.
 
-`worked` is every hour logged in the week; the balance counts only the hours
+`contract_worked` is every hour logged in the week; the balance counts only the hours
 from the contract's first day through `ended_on`, on days whose term owes
 hours (`counts_worked`). On the week a contract starts or ends mid-week, or a
-term that owes nothing begins or ends, the row's worked − contract_expected
+term that owes nothing begins or ends, contract_worked − contract_expected
 is therefore not the balance's move: the hours before the first day, after
 the last or under an objective or 0-hour term are shown, and charged
 nothing. `balance_moved` is the move.
@@ -95,11 +102,13 @@ from zoneinfo import ZoneInfo
 from beats.domain.contracts import (
     absences_by_day,
     counts_worked,
+    hours_together,
     owes,
     round_hours,
     running_balance,
     term_on,
     week_expectation,
+    worked_through,
 )
 from beats.domain.models import (
     Absence,
@@ -159,13 +168,16 @@ def assemble_ledger(
     absences: Iterable[Absence],
     holidays: Mapping[date, str],
     worked: Mapping[date, float],
+    elsewhere: Mapping[date, float],
     adjustments: Iterable[BalanceAdjustment],
     today: date,
     weeks: int,
     first: date,
 ) -> Ledger:
     """The last `weeks` weeks ending with the one `today` is in, newest first.
-    `first` is the project's `first_week`."""
+    `worked` is the hours on this project and `elsewhere` those the contract
+    counts on others. `first` is the project's `first_week`."""
+    counted = hours_together(worked, elsewhere)
     monday = today - timedelta(days=today.weekday())
     mondays = [monday - timedelta(weeks=n) for n in range(weeks)]
     by_day = absences_by_day(absences)
@@ -199,7 +211,7 @@ def assemble_ledger(
             contract,
             by_day.values(),
             holiday_days,
-            worked,
+            counted,
             adjustments,
             today,
             [*wanted, ended_on] if ended and ended_on is not None else wanted,
@@ -220,6 +232,7 @@ def assemble_ledger(
             totals = LedgerTotals(
                 expected=round_hours(terms.expected_through),
                 worked=round_hours(terms.worked),
+                worked_elsewhere=round_hours(worked_through(elsewhere, today)),
                 adjusted=round_hours(terms.adjusted),
                 balance=round_hours(terms.balance),
             )
@@ -232,6 +245,7 @@ def assemble_ledger(
             by_day,
             holidays,
             worked,
+            counted,
             [a for a in filed if week_of <= a.date <= week_of + _SUNDAY],
             applied,
             week_of,
@@ -247,6 +261,31 @@ def assemble_ledger(
         since=contract.starts_on if contract is not None else None,
         totals=totals,
         ended_balance=ended_balance,
+    )
+
+
+def without_contract_figures(ledger: Ledger) -> Ledger:
+    """The ledger for a reader that may not see every project its contract
+    counts hours on: the project's own hours and the days off, and nothing the
+    rest could be worked out from. The goal goes too, since on a governed week
+    it is the contract's, and so do the adjustments, whose `applied` tells the
+    balance they met."""
+    bare = {
+        "effective_goal": None,
+        "effective_goal_overridden": False,
+        "contract_expected": None,
+        "contract_worked": None,
+        "contract_days": None,
+        "balance_end": None,
+        "balance_moved": None,
+        "adjustments": [],
+    }
+    return ledger.model_copy(
+        update={
+            "weeks": [week.model_copy(update=bare) for week in ledger.weeks],
+            "totals": None,
+            "ended_balance": None,
+        }
     )
 
 
@@ -278,6 +317,7 @@ def _week(
     by_day: Mapping[date, Absence],
     holidays: Mapping[date, str],
     worked: Mapping[date, float],
+    counted: Mapping[date, float],
     adjustments: Iterable[BalanceAdjustment],
     applied: Mapping[date, float],
     week_of: date,
@@ -287,6 +327,7 @@ def _week(
 ) -> LedgerWeek:
     days = [week_of + timedelta(days=offset) for offset in range(7)]
     hours = [worked.get(day, 0.0) for day in days]
+    towards = [counted.get(day, 0.0) for day in days]
     goal, goal_type = project.effective_goal(week_of)
     notes: list[LedgerNote] = []
     if contract is not None:
@@ -308,6 +349,8 @@ def _week(
         effective_goal_type=goal_type,
         effective_goal_overridden=project.goal_overridden(week_of),
         contract_expected=expected,
+        contract_worked=round_hours(sum(towards)) if expected is not None else None,
+        contract_days=[round_hours(h) for h in towards] if expected is not None else None,
         balance_end=round_hours(closing) if closing is not None else None,
         balance_moved=round_hours(moved) if moved is not None else None,
         notes=notes,

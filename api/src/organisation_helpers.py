@@ -9,6 +9,7 @@ collect it.
 import asyncio
 import atexit
 import functools
+import json
 import os
 from datetime import UTC, date, datetime, timedelta
 
@@ -16,6 +17,7 @@ from bson import ObjectId
 
 # March 2026 is closed, so the record's figures are exact.
 MONTH = "2026-03"
+UTC_TZ = {"tz": "UTC"}
 FULL_TIME = [{"effective_from": "2026-01-05", "schedule_type": "full_time", "full_time_hours": 40}]
 
 
@@ -212,3 +214,106 @@ def _purge(*, apply: bool = False, today: date | None = None):
             await client.close()
 
     return asyncio.run(run())
+
+
+class Firm:
+    """One employer and one member with a managed 40 h contract on Dock."""
+
+    def __init__(self, client, admin):
+        self.client, self.admin, self.member = client, admin, _new_user()
+        org, dock, self.member_id = _employed(client, admin, self.member)
+        self.org, self.dock = org["id"], dock["id"]
+
+    def project(self, name: str, **fields) -> str:
+        project = _org_project(self.client, self.admin, self.org, name, **fields)
+        _assign(self.client, self.admin, self.org, project["id"], self.member_id)
+        return project["id"]
+
+    def assignment(self, project_id: str, **fields) -> dict:
+        """The stored assignment, with `fields` written into it first."""
+        query = {"project_id": project_id, "user_id": self.member_id}
+        if fields:
+            _db().org_assignments.update_one(query, {"$set": fields})
+        return _db().org_assignments.find_one(query)
+
+    def ask_contract(self, project_id: str, contract: dict | None = None, **fields):
+        """The employer's write of a contract, `managed` unless said otherwise."""
+        path = f"/api/organisations/{self.org}/projects/{project_id}/members/{self.member_id}"
+        body = {"managed": True, "contract": contract, **fields}
+        return self.client.put(f"{path}/contract", json=body, headers=self.admin)
+
+    def manage(self, project_id: str, contract: dict | None = None, **fields) -> dict:
+        resp = self.ask_contract(project_id, contract, **fields)
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    def employer(self, method: str, path: str, *, body=None, **params):
+        kwargs = {} if body is None else {"json": body}
+        return self.client.request(
+            method.upper(),
+            f"/api/organisations/{self.org}{path}",
+            params=params,
+            headers=self.admin,
+            **kwargs,
+        )
+
+    def take_off(self, project_id: str):
+        return self.employer("delete", f"/projects/{project_id}/members/{self.member_id}")
+
+    def reach(self, project_id: str | None = None, from_day: str | None = None) -> None:
+        self.assignment(project_id or self.dock, reach={"from_day": from_day} if from_day else {})
+
+    def approve(self, project_id: str, month: str) -> None:
+        _db().org_timesheets.insert_one(
+            {
+                "organisation_id": self.org,
+                "project_id": project_id,
+                "user_id": self.member_id,
+                "month": f"{month}-01",
+                "status": "approved",
+                "history": [],
+            }
+        )
+
+    def log(self, project_id: str, start: str, hours: float) -> dict:
+        return _beat(self.client, self.member, project_id, start, round(hours * 60))
+
+    def get(self, path: str, **params):
+        return self.ask("get", path, **params)
+
+    def ask(self, method: str, path: str, *, body=None, **params):
+        kwargs = {} if body is None else {"json": body}
+        return self.client.request(
+            method.upper(), path, params={**UTC_TZ, **params}, headers=self.member, **kwargs
+        )
+
+    def week(self) -> dict:
+        resp = self.get(f"/api/projects/{self.dock}/contract/week")
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    def ledger(self, **params) -> dict:
+        resp = self.get(f"/api/projects/{self.dock}/ledger", **params)
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    def listed(self) -> dict[str, dict]:
+        resp = self.get("/api/projects/", include="totals,this_week")
+        assert resp.status_code == 200, resp.text
+        return {project["id"]: project for project in resp.json()}
+
+
+def _refused(resp, code: str) -> str:
+    assert (resp.status_code, resp.json()["code"]) == (409, code), resp.text
+    return resp.json()["detail"]
+
+
+def _restore(firm, backup: dict) -> dict:
+    resp = firm.client.post(
+        "/api/export/import",
+        params=UTC_TZ,
+        files={"file": ("backup.json", json.dumps(backup), "application/json")},
+        headers=firm.member,
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()

@@ -26,12 +26,14 @@ curl "https://api.lifepete.com/api/v1/week" \
       "project_id": "6b2b8f0e4c1d2a3b4c5d6e7f",
       "project_name": "Harbour",
       "worked_hours": 19.5,
+      "counted_from_other_projects_hours": 0.0,
       "goal_hours": 25.6,
       "goal_type": "target",
       "goal_set_by": "contract",
       "left_hours": 6.1,
       "goal_met": false,
-      "balance_hours": 4.25
+      "balance_hours": 4.25,
+      "contract_withheld": false
     }
   ],
   "unreadable": []
@@ -49,6 +51,17 @@ If you run your own LifePete, the paths are the same on your own address.
 - A key opens the addresses below and nothing else. It can't be used from a web page on another site: browsers refuse that.
 
 A key for some projects reads those alone. Every total is of those, and a timer on another project reads as no timer.
+
+## A contract that counts several projects
+
+An employer's contract can count the hours on all of the organisation's projects towards its weekly hours. The project it is on then has `contract_counts_other_projects`.
+
+- `worked_hours` in a week stays the project's own. Add those up for a total over projects.
+- `counted_from_other_projects_hours` beside it is what the contract counts from the others. `left_hours` and the balance have both taken into account. In `/week`, those hours are in that project's own row too, if it is still on the list.
+- The timesheet is the contract's, so its `worked` is everything the contract counts, and `difference` and `balance` follow from that. **The project's own hours are `worked` less `worked_elsewhere`.**
+- `balance_today` is the contract's too: there the project's own are `worked_hours` less `counted_from_other_projects_hours`.
+- Without such a contract the figure for other projects is 0, and there is nothing to take off.
+- **A key that wasn't given every project with such hours isn't told the contract's figures**, since your hours on the others could be worked out from them. `contract_withheld` is then `true`, the week's goal and the balance are `null`, `adjustments` is empty and the timesheet is refused. The project's own hours, its vacation and its days off are there as always.
 
 ## What every answer has
 
@@ -108,6 +121,7 @@ A refusal is JSON with a `code` for your script and a `detail` for you:
 | 404 `NOT_FOUND` | No such address, no such project, or a project the key wasn't given |
 | 409 `NOT_A_DAY_JOB`, `NO_CONTRACT`, `NO_VACATION_ENTITLEMENT` | The project has none of what was asked for |
 | 409 `VACATION_YEAR_OUT_OF_RANGE`, `OUTSIDE_CONTRACT`, `MONTH_NOT_STARTED` | It has, but not for that year or month |
+| 409 `CONTRACT_COUNTS_OTHER_PROJECTS` | A timesheet whose contract counts hours on projects the key wasn't given |
 | 422 `VALIDATION_ERROR` | A parameter that can't be read. `fields` is a list of them, each with its name in `path` and the reason in `message` |
 | 422 `INVALID_CURSOR` | A `cursor` that isn't from the answer before, or was sent with other parameters |
 | 429 `RATE_LIMITED` | More than [[calls_key]] requests a minute with one key, or [[calls_account]] with all of yours. `Retry-After` says how many seconds to wait |
@@ -134,12 +148,13 @@ A figure is in hours with two decimals, and empty where the contract asks for no
 |--------|---------------|
 | `date` | The day, or `brought forward` in the first row and `total` in the last |
 | `weekday` | `Mon` to `Sun` |
-| `expected`, `worked`, `difference` | The day's hours |
+| `expected`, `worked`, `difference` | The day's hours. `worked` is all that the contract counts: for this project's own, take off `worked_elsewhere` |
 | `holiday` | A public holiday's name, or `company holiday` |
 | `absence` | `day off`, or empty |
 | `half_day` | `yes` or `no` on a day off |
 | `adjustment` | `delta`, `reset` or `cap`, or empty |
 | `adjusted` | What the adjustment moved the balance by |
 | `balance` | The overtime balance at the end of the day |
+| `worked_elsewhere` | How much of `worked` was on the organisation's other projects, where the contract counts those too |
 
 In the `total` row, `holiday` and `absence` are numbers of days, so leave that row out when you count.

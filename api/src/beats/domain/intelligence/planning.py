@@ -9,7 +9,7 @@ from beats.domain.models import Beat, Project
 from beats.domain.utils import local_date
 
 from ._support import UTC_TZ, _format_hours, _monday_of
-from .goals import WeekGoal, nominal_week_goals
+from .goals import WeekGoal, hours_in_week, nominal_week_goals
 
 # The days a plan can be suggested for: the eight weeks before one, and the day
 # `_beats_covering` widens a read by, have to fit inside the calendar, and so has
@@ -24,6 +24,7 @@ def suggest_daily_plan(
     target_date: date,
     tz: ZoneInfo = UTC_TZ,
     goals: Mapping[str, WeekGoal] | None = None,
+    elsewhere: Mapping[str, list[Beat]] | None = None,
 ) -> list[dict]:
     """Suggest up to 3 projects and durations to focus on today.
 
@@ -33,7 +34,9 @@ def suggest_daily_plan(
     week's expectation after holidays and absences, counted against the
     hours of the days the balance counts, so the remaining hours quoted here
     are the week card's, not the nominal term's. Left out, the nominal goals
-    are used.
+    are used. `elsewhere` is the sessions on other projects that a project's
+    contract counts (`counted_elsewhere`): they are off what is left of its
+    week, and not in what the person usually does on it.
     """
     dow = target_date.weekday()
     monday = _monday_of(target_date)
@@ -63,12 +66,7 @@ def suggest_daily_plan(
     }
 
     # Weekly goal remaining, over the hours that count against the goal
-    week_hours: dict[str, float] = defaultdict(float)
-    for b in beats:
-        day = local_date(b.start, tz)
-        week_goal = goals.get(b.project_id)
-        if day >= monday and (week_goal is None or week_goal.counts(day)):
-            week_hours[b.project_id] += b.duration.total_seconds() / 3600
+    week_hours = hours_in_week(beats, elsewhere or {}, monday, tz, goals)
 
     # Recency (worked yesterday?)
     yesterday = target_date - timedelta(days=1)
