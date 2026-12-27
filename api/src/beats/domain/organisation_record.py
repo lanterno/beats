@@ -32,6 +32,7 @@ from beats.domain.holidays import contract_holidays
 from beats.domain.models import (
     Beat,
     CarriedBalance,
+    Contract,
     MemberTotals,
     Organisation,
     OrgAssignment,
@@ -142,6 +143,21 @@ def organisation_zone(organisation: Organisation) -> ZoneInfo:
         return ZoneInfo(organisation.timezone)
     except ZoneInfoNotFoundError, ValueError:
         return ZoneInfo("UTC")
+
+
+def last_day_on(assignment: OrgAssignment, tz: ZoneInfo) -> date | None:
+    """The organisation's day an assignment ended on, None while it is active."""
+    return local_date(assignment.ended_at, tz) if assignment.ended_at is not None else None
+
+
+def contract_on_record(assignment: OrgAssignment, tz: ZoneInfo) -> Contract | None:
+    """The member's contract as the organisation counts it: over on the day
+    the assignment ended, if it was not before. Nobody owes hours to a project
+    they were taken off (docs/organisations.md, decision 16)."""
+    contract, ended = assignment.contract, last_day_on(assignment, tz)
+    if contract is None or ended is None:
+        return contract
+    return contract.model_copy(update={"ended_on": min(contract.ended_on or ended, ended)})
 
 
 async def balance_withheld(
@@ -286,7 +302,7 @@ async def _member_running(
     organisation's own reads, with that day's close: what the balance as of
     a day and the balance at its close are both read from. None where the
     organisation has none to read, or the day itself has expired."""
-    contract = assignment.contract
+    contract = contract_on_record(assignment, tz)
     if contract is None:
         return None
     if await balance_withheld(records, organisation_id, assignment, tz, expired_before):
@@ -323,10 +339,11 @@ async def _member_running(
     )
 
 
-def _measured(assignment: OrgAssignment, day: date) -> bool:
+def _measured(assignment: OrgAssignment, day: date, tz: ZoneInfo) -> bool:
     """Whether a balance is shown on `day` at all: not on one whose term owes
     no hours, as on the member's own pages (docs/work-contracts.md, *The null
-    rule*)."""
+    rule*). Once the assignment has ended, its last day decides."""
+    day = min(day, last_day_on(assignment, tz) or day)
     return assignment.contract is not None and owes(term_on(assignment.contract, day))
 
 
@@ -339,8 +356,9 @@ async def member_balance(
     expired_before: date,
 ) -> MemberBalance | None:
     """The balance as of today, a day that is not over: its hours count and
-    what it owes does not yet. For a day that is over, `member_close`."""
-    if not _measured(assignment, today):
+    what it owes does not yet. For a day that is over, `member_close`. Of an
+    assignment that ended, the one it closed at."""
+    if not _measured(assignment, today, tz):
         return None
     running = await _member_running(records, organisation_id, assignment, today, tz, expired_before)
     if running is None:
@@ -366,7 +384,7 @@ async def member_close(
 ) -> float | None:
     """The balance at the end of `day`, what the day owes included. Approving
     a month stores its last day's."""
-    if not _measured(assignment, day):
+    if not _measured(assignment, day, tz):
         return None
     running = await _member_running(records, organisation_id, assignment, day, tz, expired_before)
     return round_hours(running.closes[day]) if running is not None else None
@@ -439,7 +457,7 @@ async def assemble_record(
                     absences=offs.get(key, []),
                     has_contract=a.contract is not None,
                     balance=balance,
-                    balance_withheld=balance is None and _measured(a, today),
+                    balance_withheld=balance is None and _measured(a, today, tz),
                     totals=totals.get(key, MemberTotals()),
                 )
             )

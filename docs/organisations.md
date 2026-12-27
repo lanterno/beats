@@ -281,6 +281,13 @@ Then the model's own:
     organisation's, in the record and in an approved month (decided
     2026-12-26); `balance_withheld` says which of the two it is. After a
     retention purge it counts on from what the purge left (decision 38).
+    A contract ends for the record on the day its assignment ended, in the
+    organisation's timezone, if it was not over before: the balance of
+    somebody taken off a project, or gone, stops at that day's close, and so
+    do the printed month and a timesheet approved afterwards (2026-12-27;
+    until then the record went on charging them every working day). The
+    contract itself is not written, so an assignment made again counts as if
+    it had never ended.
 17. **Reassigning keeps the member's half; only a connect replaces it.** An
     ended assignment reopened by an admin keeps the goal, repo paths and
     contract it had, since the contract is behind a balance the

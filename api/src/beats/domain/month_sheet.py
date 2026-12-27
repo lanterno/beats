@@ -27,9 +27,11 @@ from beats.domain.organisation_record import (
     Record,
     balance_withheld,
     carried_into,
+    contract_on_record,
     counted_from,
     counted_hours,
     hours_by_counted_day,
+    last_day_on,
     organisation_zone,
 )
 from beats.domain.ports import OrganisationRecords, OrganisationStore
@@ -174,7 +176,7 @@ async def _contract_sheet(
 ) -> Timesheet | None:
     """The member's sheet off the organisation's own reads. None without a
     contract that covers a finished day of the month."""
-    contract = assignment.contract
+    contract = contract_on_record(assignment, tz)
     span = timesheet_range(contract, month, today) if contract is not None else None
     if contract is None or span is None:
         return None
@@ -221,7 +223,8 @@ def _on_it(
     """Whether a month with nothing in it is still this person's to show:
     they were on the project, or the contract the organisation reads the
     balance of ran already, whose months an approval may have closed."""
-    if assignment.ended_at is not None and local_date(assignment.ended_at, tz) < first:
+    ended = last_day_on(assignment, tz)
+    if ended is not None and ended < first:
         return False
     if local_date(assignment.shared_from, tz) <= last:
         return True

@@ -12,7 +12,9 @@ from organisation_helpers import (
     _assign,
     _beat,
     _create_org,
+    _db,
     _decide_sheet,
+    _employed,
     _member_of,
     _members_of_record,
     _new_user,
@@ -135,3 +137,53 @@ class TestApprovedClose:
         assert row["has_contract"] is True
         assert row["balance"] is None
         assert row["balance_withheld"] is False
+
+
+class TestTheBalanceOfAnAssignmentThatEnded:
+    def test_it_stops_on_the_day_the_assignment_did(self, client, auth_headers):
+        """It went on charging somebody taken off the project, or gone, eight
+        hours a day. The record, the printed month and a sheet handed in before
+        and approved after all close on the last day, in the organisation's
+        zone."""
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        kept = client.put(
+            f"/api/organisations/{org['id']}",
+            json={"name": org["name"], "timezone": "Europe/Zurich"},
+            headers=auth_headers,
+        )
+        assert kept.status_code == 200, kept.text
+        terms = [
+            {"effective_from": "2026-03-02", "schedule_type": "full_time", "full_time_hours": 40}
+        ]
+        contract = client.put(
+            f"/api/projects/{project['id']}/contract", json={"terms": terms}, headers=member
+        )
+        assert contract.status_code == 200, contract.text
+        _beat(client, member, project["id"], "2026-03-12T09:00:00", 240)
+        sheet = _submit(client, member, org["id"], project["id"], "2026-03").json()
+        off = client.delete(
+            f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}",
+            headers=auth_headers,
+        )
+        assert off.status_code == 204, off.text
+        # Half past midnight on Thursday the 12th there: nine weekdays, four hours.
+        _db().org_assignments.update_one(
+            {"project_id": project["id"], "user_id": member_id},
+            {"$set": {"ended_at": "2026-03-11T23:30:00+00:00"}},
+        )
+
+        [row] = _members_of_record(_record(client, auth_headers, org["id"]), project["id"])
+        assert (row["balance"]["expected_through"], row["balance"]["balance"]) == (72, -68)
+        printed = client.get(
+            f"/api/organisations/{org['id']}/record/sheets",
+            params={"month": "2026-03"},
+            headers=auth_headers,
+        )
+        assert printed.status_code == 200, printed.text
+        [month] = printed.json()
+        assert (month["expected"], month["carried_forward"]) == (72, -68)
+        approved = _decide_sheet(client, auth_headers, org["id"], sheet["id"], approve=True)
+        assert approved.status_code == 200, approved.text
+        frozen = approved.json()["frozen"]
+        assert (frozen["expected"], frozen["balance_end"]) == (72, -68)

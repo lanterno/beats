@@ -17,7 +17,7 @@ from beats.domain.contracts import (
 from beats.domain.exceptions import PeriodApproved
 from beats.domain.holidays import contract_holidays
 from beats.domain.models import FrozenMonth, Organisation, OrgTimesheet
-from beats.domain.organisation_record import member_close, organisation_zone
+from beats.domain.organisation_record import contract_on_record, member_close, organisation_zone
 from beats.domain.ports import OrganisationRecords, OrganisationStore
 from beats.domain.retention import effective_retention_years, retention_cutoff
 from beats.domain.timesheet import month_end
@@ -60,7 +60,7 @@ async def freeze_month(
     assignment = await store.assignment(organisation_id, sheet.project_id, sheet.user_id)
     expected: float | None = None
     balance_end: float | None = None
-    contract = assignment.contract if assignment else None
+    contract = contract_on_record(assignment, tz) if assignment else None
     if contract is not None:
         holidays = contract_holidays(contract, first, last)
         by_day = absences_by_day(absences)
