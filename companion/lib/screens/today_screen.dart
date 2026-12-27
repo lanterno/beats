@@ -925,10 +925,11 @@ class _TodayScreenState extends State<TodayScreen> {
     }
     final anchor = week.anchor;
     final todayIndex = DateTime.now().weekday - 1;
-    final worked = anchor?.worked ?? week.weeks.fold<double>(0, (a, w) => a + w.worked);
-    final days = anchor?.days ??
+    final worked = anchor?.towardsTarget ?? week.weeks.fold<double>(0, (a, w) => a + w.worked);
+    final days = anchor?.daysTowardsTarget ??
         List.generate(7, (i) => week.weeks.fold<double>(0, (a, w) => a + w.days[i]));
     final maxDay = days.fold<double>(1, (a, b) => b > a ? b : a);
+    final elsewhere = anchor?.elsewhereMinutes ?? 0;
     return Panel(
       padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -938,9 +939,17 @@ class _TodayScreenState extends State<TodayScreen> {
           Text(formatMinutes((worked * 60).round()), style: SkyType.figure(30)),
           if (anchor != null)
             Text('of ${formatMinutes((anchor.target! * 60).round())} at ${anchor.project.name}',
+                // The line below needs the room a second one would take from the bars.
+                maxLines: elsewhere > 0 ? 1 : null,
+                overflow: elsewhere > 0 ? TextOverflow.ellipsis : null,
                 style: SkyType.body(13).copyWith(color: p.inkMuted)),
         ]),
-        const SizedBox(height: 14),
+        if (elsewhere > 0)
+          Text('${formatMinutes(elsewhere)} of it on other projects',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: SkyType.body(12).copyWith(color: p.inkMuted)),
+        SizedBox(height: elsewhere > 0 ? 8 : 14),
         Expanded(
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (var i = 0; i < 7; i++)

@@ -364,8 +364,8 @@ class _Panel extends StatelessWidget {
             line('Today', formatMinutes(today), target == null ? null : formatMinutes(target),
                 target == null || target == 0 ? 0 : today / target, p.sun),
             if (anchor != null)
-              line('Week · ${anchor.project.name}', formatMinutes((anchor.worked * 60).round()),
-                  formatMinutes((anchor.target! * 60).round()), anchor.worked / anchor.target!, anchor.project.color),
+              line('Week · ${anchor.project.name}', formatMinutes((anchor.towardsTarget * 60).round()),
+                  formatMinutes((anchor.target! * 60).round()), anchor.towardsTarget / anchor.target!, anchor.project.color),
           ]),
         );
       },

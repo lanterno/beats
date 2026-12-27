@@ -26,6 +26,11 @@ class Project {
   /// wherever the kind is shown. Tracking on it is no different.
   final String? organisationName;
 
+  /// The day from which the contract on another of the organisation's
+  /// projects counts the hours on this one, null when none does or will
+  /// (docs/organisations.md, decision 39).
+  final DateTime? countedElsewhereFrom;
+
   const Project({
     required this.id,
     required this.name,
@@ -34,6 +39,7 @@ class Project {
     this.archived = false,
     this.weeklyGoal,
     this.organisationName,
+    this.countedElsewhereFrom,
   });
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -44,7 +50,14 @@ class Project {
         archived: j['archived'] == true,
         weeklyGoal: (j['weekly_goal'] as num?)?.toDouble(),
         organisationName: (j['organisation'] as Map?)?['name'] as String?,
+        countedElsewhereFrom: DateTime.tryParse(
+            ((j['organisation'] as Map?)?['counted_by'] as Map?)?['from_day'] as String? ?? ''),
       );
+
+  bool countedElsewhere(DateTime now) {
+    final from = countedElsewhereFrom;
+    return from != null && !from.isAfter(now);
+  }
 
   /// "Day job", or on an organisation's project "Day job · Acme" — the one
   /// line every list and the menu bar put under a project's name.

@@ -11,6 +11,8 @@ Map<String, dynamic> ledger({
   double worked = 0,
   List<double>? days,
   double? expected,
+  double? contractWorked,
+  List<double>? contractDays,
   double? goal,
   String goalType = 'target',
   double? balance,
@@ -25,6 +27,8 @@ Map<String, dynamic> ledger({
           'effective_goal_type': goalType,
           'effective_goal_overridden': false,
           'contract_expected': expected,
+          'contract_worked': ?contractWorked,
+          'contract_days': ?contractDays,
           'balance_end': null,
           'notes': [],
         },
@@ -48,6 +52,16 @@ void main() {
     test('a target goal is a target; a cap is not', () {
       expect(ProjectWeek.fromLedger(kite, ledger(goal: 8))!.target, 8);
       expect(ProjectWeek.fromLedger(kite, ledger(goal: 8, goalType: 'cap'))!.target, isNull);
+    });
+
+    test('from an API that sends no contract hours, the project\'s own stand against the target', () {
+      final w = ProjectWeek.fromLedger(
+        northwind,
+        ledger(worked: 12, days: [8, 4, 0, 0, 0, 0, 0], expected: 40),
+      )!;
+      expect(w.towardsTarget, 12);
+      expect(w.daysTowardsTarget, [8, 4, 0, 0, 0, 0, 0]);
+      expect(w.elsewhereMinutes, 0);
     });
 
     test('an empty ledger is no week, and a short days list reads as zeros', () {
@@ -100,6 +114,64 @@ void main() {
 
     test('the anchor is the day job', () {
       expect(week.anchor?.project.id, 'p1');
+    });
+  });
+
+  // docs/organisations.md, decision 39.
+  group('a contract that counts the organisation\'s other projects', () {
+    late TimerController timer;
+    late WeekController week;
+    final wednesday = DateTime(2026, 10, 14, 18);
+
+    // The dock's contract counts the yard's hours from Tuesday the 13th. The
+    // yard is a day job too, with a goal of the person's own and more hours.
+    final yard = Project.fromJson({
+      'id': 'p3',
+      'name': 'Yard',
+      'kind': 'day_job',
+      'organisation': {
+        'name': 'Acme',
+        'counted_by': {'project_id': 'p1', 'name': 'Northwind', 'from_day': '2026-10-13'},
+      },
+    });
+
+    setUp(() {
+      final api = ApiClient(baseUrl: 'http://test');
+      timer = TimerController(api);
+      week = WeekController(api, timer);
+      week.weeks = [
+        ProjectWeek.fromLedger(yard, ledger(worked: 14, days: [0, 8, 6, 0, 0, 0, 0], goal: 10))!,
+        ProjectWeek.fromLedger(
+          northwind,
+          ledger(
+            worked: 10,
+            days: [8, 0, 2, 0, 0, 0, 0],
+            contractWorked: 24,
+            contractDays: [8, 8, 8, 0, 0, 0, 0],
+            expected: 40,
+            goal: 40,
+          ),
+        )!,
+      ];
+    });
+
+    tearDown(() => timer.dispose());
+
+    test('today counts an hour once, though two ledgers hold it', () {
+      expect(week.todayMinutes(wednesday), 8 * 60);
+    });
+
+    test('a goal on a counted project adds nothing to the day\'s target, from the day it is counted', () {
+      expect(week.dailyTargetMinutes(wednesday), 8 * 60);
+      expect(week.dailyTargetMinutes(DateTime(2026, 10, 12, 18)), 10 * 60);
+    });
+
+    test('the week card is about the contract, with every hour it counts', () {
+      final anchor = week.anchor!;
+      expect(anchor.project.id, 'p1');
+      expect(anchor.towardsTarget, 24);
+      expect(anchor.daysTowardsTarget, [8, 8, 8, 0, 0, 0, 0]);
+      expect(anchor.elsewhereMinutes, 14 * 60);
     });
   });
 

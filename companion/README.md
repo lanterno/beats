@@ -136,7 +136,7 @@ flutter build appbundle --release --dart-define-from-file=config/lifepete.json
 flutter build macos --release --dart-define-from-file=config/lifepete.json
 
 flutter analyze             # zero issues expected
-flutter test                # widget + unit tests (453)
+flutter test                # widget + unit tests (458)
 
 # A debug build opens on any surface, for looking at one without clicking:
 open --env LIFEPETE_SECTION=flow   build/macos/Build/Products/Debug/beats_companion.app
@@ -160,7 +160,8 @@ lib/
 ├── popover/popover_app.dart The menu bar popover's app (a second Flutter engine)
 ├── state/
 │   ├── timer_controller.dart      The timer and projects, shared by every surface
-│   ├── week_controller.dart       The week per project, read off each project's ledger
+│   ├── week_controller.dart       The week per project, read off each project's ledger: its own
+│   │                              hours, and those its contract counts
 │   ├── prefs.dart, hour.dart      Settings, and afternoon / dusk / follow macOS
 ├── services/               API client and the pure logic each screen tells its story with
 │   ├── api_client.dart            HTTP client → API (and decodeSse for chat)

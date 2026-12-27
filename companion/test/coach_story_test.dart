@@ -9,8 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 const dayJob = Project(id: 'p1', name: 'Northwind', color: Color(0xFF4F8FD6), kind: 'day_job');
 const side = Project(id: 'p2', name: 'LifePete', color: Color(0xFF8E7CC3), kind: 'side_project');
 
-ProjectWeek week(Project p, {required double worked, double? target, double? balance}) =>
-    ProjectWeek(project: p, worked: worked, days: List.filled(7, 0), target: target, balance: balance);
+ProjectWeek week(Project p, {required double worked, double? contractWorked, double? target, double? balance}) =>
+    ProjectWeek(
+      project: p,
+      worked: worked,
+      days: List.filled(7, 0),
+      contractWorked: contractWorked,
+      target: target,
+      balance: balance,
+    );
 
 void main() {
   group('splitBrief', () {
@@ -64,6 +71,12 @@ void main() {
 
   group('standingFor', () {
     final wednesday = DateTime(2026, 10, 14, 11);
+
+    test('a contract that counts other projects is on pace with the hours on them', () {
+      final s = standingFor(week(dayJob, worked: 4, contractWorked: 24, target: 40), wednesday)!;
+      expect(s.sentence, 'This week is on pace');
+      expect(s.chip, '60%');
+    });
 
     test('a day job behind its pace says what today still needs, with its balance', () {
       // 40h over five days: 24h due through Wednesday, 19h 34m worked.

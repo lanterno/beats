@@ -140,13 +140,14 @@ class WeekStanding {
 ///
 /// A day job is measured against its target spread Monday to Friday through
 /// today: what is still missing from that is "more today keeps this week on pace".
+/// The hours are all those its contract counts, on other projects too.
 /// Its chip is the balance since the contract began, which is why it says
 /// "overall": a week can be behind while the balance is ahead. Any other target is a goal for the week: hours
 /// of the goal, and a percentage.
 WeekStanding? standingFor(ProjectWeek w, DateTime now) {
   final target = w.target;
   if (target == null || target <= 0) return null;
-  final worked = (w.worked * 60).round();
+  final worked = (w.towardsTarget * 60).round();
   final goal = (target * 60).round();
 
   if (w.project.kind == 'day_job') {

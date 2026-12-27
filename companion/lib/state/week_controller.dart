@@ -10,9 +10,18 @@ import 'timer_controller.dart';
 class ProjectWeek {
   final Project project;
 
-  /// Hours worked this week, and per day Monday..Sunday.
+  /// Hours worked on this project this week, and per day Monday..Sunday.
+  /// What a sum over projects adds, and what a list shows beside each.
   final double worked;
   final List<double> days;
+
+  /// The hours a day job's contract counts this week, and per day: this
+  /// project's and, where the employer says so, those on the organisation's
+  /// other projects (docs/organisations.md, decision 39). Those are in the
+  /// other projects' `worked` too, so these are never added up. Null when no
+  /// contract asks for hours this week, and from an API that doesn't send them.
+  final double? contractWorked;
+  final List<double>? contractDays;
 
   /// The hours the week asks for: a day job's contract expectation
   /// (holidays and absences taken out), else a target goal. Null when the
@@ -26,18 +35,29 @@ class ProjectWeek {
     required this.project,
     required this.worked,
     required this.days,
+    this.contractWorked,
+    this.contractDays,
     this.target,
     this.balance,
   });
+
+  /// What stands against [target].
+  double get towardsTarget => contractWorked ?? worked;
+  List<double> get daysTowardsTarget => contractDays ?? days;
+
+  /// The part of [towardsTarget] on other projects.
+  int get elsewhereMinutes => ((towardsTarget - worked) * 60).round();
 
   /// Parses the newest week of a `/ledger` response, or null when it has none.
   static ProjectWeek? fromLedger(Project project, Map<String, dynamic> ledger) {
     final weeks = ledger['weeks'] as List?;
     if (weeks == null || weeks.isEmpty) return null;
     final w = weeks.first as Map<String, dynamic>;
-    final days = ((w['days'] as List?) ?? const [])
-        .map((d) => (d as num).toDouble())
-        .toList();
+    List<double>? sevenDays(String field) {
+      final days = ((w[field] as List?) ?? const []).map((d) => (d as num).toDouble()).toList();
+      return days.length == 7 ? days : null;
+    }
+
     final expected = (w['contract_expected'] as num?)?.toDouble();
     final goal = (w['effective_goal'] as num?)?.toDouble();
     final isCap = w['effective_goal_type'] == 'cap';
@@ -45,7 +65,9 @@ class ProjectWeek {
     return ProjectWeek(
       project: project,
       worked: (w['worked'] as num?)?.toDouble() ?? 0,
-      days: days.length == 7 ? days : List.filled(7, 0),
+      days: sevenDays('days') ?? List.filled(7, 0),
+      contractWorked: (w['contract_worked'] as num?)?.toDouble(),
+      contractDays: sevenDays('contract_days'),
       target: expected ?? (isCap ? null : goal),
       balance: (totals?['balance'] as num?)?.toDouble(),
     );
@@ -150,10 +172,12 @@ class WeekController extends ChangeNotifier {
   ProjectWeek? weekOf(String projectId) =>
       weeks.where((w) => w.project.id == projectId).firstOrNull;
 
-  /// The project the week card is about: the day job when there is one,
-  /// else the project with the largest target.
+  /// The project the week card is about: the day job when there is one, and
+  /// of several one whose contract asks for hours before one with a goal of
+  /// the person's own; else the project with the largest target.
   ProjectWeek? get anchor {
-    final dayJob = weeks.where((w) => w.project.kind == 'day_job' && w.target != null).firstOrNull;
+    final dayJobs = weeks.where((w) => w.project.kind == 'day_job' && w.target != null);
+    final dayJob = dayJobs.where((w) => w.contractWorked != null).firstOrNull ?? dayJobs.firstOrNull;
     if (dayJob != null) return dayJob;
     final withTarget = weeks.where((w) => w.target != null).toList()
       ..sort((a, b) => b.target!.compareTo(a.target!));
@@ -179,10 +203,13 @@ class WeekController extends ChangeNotifier {
   }
 
   /// Today's share of the week's targets: each target spread over Monday to
-  /// Friday. Null on a weekend, or when no project has a target.
+  /// Friday. A goal on a project whose hours another project's contract counts
+  /// is left out, since the same hours meet that contract's. Null on a weekend,
+  /// or when no project has a target.
   int? dailyTargetMinutes(DateTime now) {
     if (now.weekday > 5) return null;
-    final targets = weeks.map((w) => w.target).whereType<double>();
+    final targets =
+        weeks.where((w) => !w.project.countedElsewhere(now)).map((w) => w.target).whereType<double>();
     if (targets.isEmpty) return null;
     return (targets.fold(0.0, (a, b) => a + b) / 5 * 60).round();
   }
