@@ -96,6 +96,10 @@ A token is like a key: whoever has it can read your hours. Never put it in a fil
 
 An assistant can't delete anything.
 
+## Pictures in the conversation
+
+Ask about your week, today or one project's past weeks, and Claude can draw the answer: a bar for each project against its goal, your day as a ring, or a column for each week with your balance below. That works on the web, in the desktop app and on your phone, and in other assistants that can show such views. Others answer in words, with the same figures.
+
 ## Things to ask
 
 - "Go over my week with me."
