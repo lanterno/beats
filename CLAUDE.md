@@ -115,7 +115,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 3097 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 3141 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -159,7 +159,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (3097 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (3141 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -182,7 +182,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1359 of them across 165 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1370 of them across 166 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 46 of them, run by
   `.github/workflows/e2e.yml` on a push that touches `ui/` or `api/`, outside the deploy,
   which does not wait for them. By hand they need the API on :7999 and a
@@ -633,6 +633,7 @@ changing anything both ends share.
 | `/api/signals` | Daemon-emitted flow windows and signal summaries |
 | `/api/device` | Wall clock status, favorites, weekly bars, heartbeat, pairing (`/pair/code` takes a sign-in from the last ten minutes, else 403 `REAUTH_REQUIRED`; `/pair/exchange` is public and spends the code) |
 | `/api/export` | CSV/JSON export and import |
+| `/api/time-import` | Hours from another tracker's CSV file (docs/time-import.md): `POST /preview` says what is in it and writes nothing, `POST` writes it as chosen. Both take the file, which is kept nowhere, and `tz`. 422 `NOT_A_TIME_EXPORT` says why a file can't be read. Safe to repeat. No device token and no MCP token |
 | `/api/account` | User account management (me, `/name` (what the person is called; empty takes it away), refresh, `/stay-signed-in` (until 30 days without a visit in place of an hour, or no longer; after a recent sign-in), credentials — including `/credentials/start` and `/verify`, the ceremony that puts another passkey on a signed-in account — logout, `/sign-out-everywhere` (every sign-in, and every assistant token and API key unless `keep_assistants`), linking SSO identities (`/sso/claim` for the one somebody came with before they signed in), `/reauth/options` and `/verify` (a passkey renewing the session's sign-in without signing out) and `/reauth/provider/{id}` (a linked identity's provider doing the same where no authenticator app is on, finished at `/api/auth/sso/complete`) and `/reauth/code` (a code from that app) and `/reauth/email` with `/verify` (a code sent to an address that signs in, for what a provider may do), `/second-factor` (the authenticator app: `/start` and `/turn-on`, after a recent sign-in; `/recovery-codes`, `/turn-off` and `/keep`, for a code; a way in turns it off or keeps it through `/ways-in`; 409 `NO_SECOND_FACTOR`, `SECOND_FACTOR_ON`, `SECOND_FACTOR_NOT_OFFERED`, `SECOND_FACTOR_LATER`), `/ways-in` (a passkey, a linked identity or an address's say removed or kept, signed for with a passkey's answer in the same call; an older one removes it at once, any other in seven days, which begin only once a proved address was mailed; 409 `ONLY_WAY_IN`, `MAIL_FAILED`), `/addresses` (`/code` and `/prove` add or confirm an email address with a code, `/main`, `/remove`; `/code` with `to_sign_in` and `/sign-in` let one open the account, and `/claim` the one somebody came with before they signed in; each takes a recent sign-in and is mailed to the proved ones; 409 `MAIL_OFF` where no mail is sent, `ADDRESS_OPENS_ACCOUNT` for removing one that signs in), and `/mcp-tokens`: the outside assistants that reach `/api/mcp`, those with a token made here and those that signed in (`connected_by`, `client_domain`), listed and revoked alike, each for every project or for the ones in `project_ids` (422 `MCP_TOKEN_PROJECT_NOT_FOUND` for one the person cannot open), to read and, with `write:timer`, `write:notes` or `write:time` in `scopes`, to run the timer, leave notes or ask for changes to the person's hours too; and `/api-keys`, the same for the keys a person's own scripts read `/api/v1` with (GET, POST, DELETE `/{id}`; ten, 409 `API_KEY_LIMIT`); and `/assistant-changes`, the latest 50 changes assistants made or had approved, kept 90 days and shown to the person alone. Making a token or a key, letting an assistant in, adding a passkey and linking an identity take a sign-in from the last ten minutes, as pairing a device does, else 403 `REAUTH_REQUIRED`) |
 | `/api/oauth` | An assistant signing in to `/api/mcp` (docs/mcp.md, *Signing in*). `POST /authorization/check`, `/approve` and `/decline` take the person's session and the query string the assistant sent the browser to `/connect-assistant` with, and answer who asks and where the browser goes next; nothing is registered, a client being the document at its `client_id`. **Public**, as whole paths: `POST /token` (a code or a refresh token for the next pair) and `/revoke`, forms in and OAuth's own JSON out, not the envelope. 404 `OAUTH_NOT_SERVED` where the API's address is plain http and not this computer's. No device token and no MCP token |
 | `/.well-known/oauth-protected-resource` (also with `/api/mcp` after it), `/.well-known/oauth-authorization-server` | **Public.** Where an assistant finds how to sign in, as the 401 of `/api/mcp` tells it. The web app reads the first, to know whether signing in is offered |

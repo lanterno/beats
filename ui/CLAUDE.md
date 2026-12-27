@@ -381,6 +381,14 @@ draws the last seven, and nothing without any (`entities/google-health`).
 A service that sends the browser back to `/settings?<service>=callback` lands on Integrations
 (`cameBack` in `Settings.tsx`), since the section that takes its code is drawn only there.
 
+## Hours from another tracker
+
+`TimeImportSection` in Settings → Data & API takes another tracker's CSV file (docs/time-import.md).
+The file goes to the API to be shown and again with what was chosen, by a `fetch` of its own in
+`timeImport.ts`, since the API client sends JSON. What the API still has to ask, whose rows and which
+day comes first, is put before anything else, and each answer reads the file again. The first screen
+of a new account links there.
+
 ## Clients and billing
 
 `pages/clients` is `/clients`, a month of what each client is owed (`docs/billing.md`):

@@ -58,6 +58,7 @@ import { SignOutEverywhereSection } from "./SignOutEverywhereSection";
 import { SingleSignOnSection } from "./SingleSignOnSection";
 import { StaySignedInSection } from "./StaySignedInSection";
 import { CHIP_BUTTON, HEADING, HEADING_ICON, LABEL, LEAD } from "./styles";
+import { TimeImportSection } from "./TimeImportSection";
 import { WebhooksSection } from "./WebhooksSection";
 
 type SettingsTab = "appearance" | "notifications" | "integrations" | "daemon" | "security" | "data";
@@ -354,6 +355,8 @@ export default function Settings() {
 						</div>
 					</Panel>
 				</section>
+
+				<TimeImportSection />
 
 				{/* Data Import */}
 				<section className="mb-8">

@@ -424,6 +424,13 @@ function FirstProject({
 						</p>
 					)}
 				</div>
+				<p className="text-sm text-muted-foreground">
+					Tracked your time somewhere else?{" "}
+					<Link to="/settings?tab=data" className={LINK}>
+						Bring your hours along
+					</Link>
+					.
+				</p>
 			</form>
 		</Panel>
 	);
