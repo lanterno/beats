@@ -147,6 +147,17 @@ class TestInstants:
             resp = client.post(f"/api/projects/{path}", json={"time": at}, headers=auth_headers)
             _refused(resp, "time")
 
+    def test_nobody_worked_in_the_year_two(self, client, auth_headers):
+        """What a date field gives while the year is still being typed."""
+        project = _project(client, auth_headers)
+        at = "0002-12-27T09:00:00Z"
+        whole = {"project_id": project, "start": at, "end": at}
+        _refused(client.post("/api/beats/", json=whole, headers=auth_headers), "start", "end")
+        started = client.post(
+            f"/api/projects/{project}/start", json={"time": at}, headers=auth_headers
+        )
+        _refused(started, "time")
+
     @pytest.mark.parametrize("at", UNDATED)
     def test_a_session_in_a_backup_has_one_too(self, client, auth_headers, at):
         project = _project(client, auth_headers)
@@ -173,7 +184,7 @@ class TestInstants:
 
     def test_the_days_beside_them_are_kept_and_read_anywhere(self, client, auth_headers):
         project = _project(client, auth_headers)
-        for start in ("0001-01-02T00:00:00Z", "9999-12-30T23:00:00Z"):
+        for start in ("1970-01-01T00:00:00Z", "9999-12-30T23:00:00Z"):
             made = client.post(
                 "/api/beats/",
                 json={"project_id": project, "start": start, "end": start},

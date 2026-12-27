@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from beats.api.instants import Instant
+from beats.api.instants import Worked
 from beats.api.schemas_billing import (
     BillableOverrideRequest,
     BillableOverrideResponse,
@@ -82,7 +82,7 @@ from beats.domain.models import (
 class RecordTimeRequest(BaseModel):
     """Request body for recording time (start/stop timer)."""
 
-    time: Instant = Field(default_factory=lambda: datetime.now(UTC))
+    time: Worked = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class StopTimerRequest(RecordTimeRequest):
@@ -183,8 +183,8 @@ class CreateBeatRequest(BaseModel):
     """
 
     project_id: str
-    start: Instant = Field(default_factory=lambda: datetime.now(UTC))
-    end: Instant | None = None
+    start: Worked = Field(default_factory=lambda: datetime.now(UTC))
+    end: Worked | None = None
 
 
 class UpdateBeatRequest(BaseModel):
@@ -198,8 +198,8 @@ class UpdateBeatRequest(BaseModel):
 
     id: str
     project_id: str
-    start: Instant
-    end: Instant | None = None
+    start: Worked
+    end: Worked | None = None
     note: str | None = Field(default=None, max_length=2000)
     # The session as the edit was made against it. Sent, the edit applies
     # only while the stored session still matches (409 BEAT_CHANGED

@@ -9,6 +9,10 @@ from pydantic import AfterValidator
 
 from beats.domain.utils import normalize_tz
 
+# Nothing kept here was worked before it. A date field hands on a year as far as it is
+# typed, so that 2026 is the year 2 at its first digit.
+_FIRST_WORKED = datetime(1970, 1, 1, tzinfo=UTC)
+
 
 def in_utc(instant: datetime) -> datetime:
     """The instant in UTC, a naive one being UTC already. 0001-01-01T00:30+05:00
@@ -29,7 +33,17 @@ def dated_everywhere(instant: datetime) -> datetime:
     return instant
 
 
+def worked(instant: datetime) -> datetime:
+    """The instant as sent, if somebody could have worked at it."""
+    if in_utc(dated_everywhere(instant)) < _FIRST_WORKED:
+        msg = "must not be before 1970"
+        raise ValueError(msg)
+    return instant
+
+
 # A bound to read by, which may be the calendar's own.
 Bound = Annotated[datetime, AfterValidator(in_utc)]
 # An instant to keep, which is later read in any timezone.
 Instant = Annotated[datetime, AfterValidator(dated_everywhere)]
+# When a person worked.
+Worked = Annotated[datetime, AfterValidator(worked)]
