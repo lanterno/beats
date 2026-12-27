@@ -514,6 +514,19 @@ Decided while building the daemon's own server, 2026-12-26:
      and the folder go by are held to the API's cases
      (`daemon/internal/focus`, `daemon/internal/places`).
 
+Decided with the views, 2026-12-27:
+
+113. **A view draws what the answer already says, and nothing else.** It is given the
+     answer's figures by the client and calls nobody: not the API, which would need a
+     token inside a web page, and not the assistant's own tools. So it has no button that
+     changes anything, and nothing reaches the assistant's provider that the answer did
+     not.
+114. **Three answers have one**: the week, today and a project's weeks, where a picture
+     says at a glance what a list does not. A list of sessions or a bill is read, and the
+     client's own table of it is as good.
+115. **It is offered to every client.** One that draws nothing passes over the address in
+     the list of tools, and has the text and the figures as before.
+
 ## The token
 
 For a client that cannot sign in, and for anybody who prefers one. Made, listed
@@ -987,6 +1000,35 @@ beside it, in the timezone on the server's URL.
   2026-07-28, as each revision has it, with the address sent back (34). A
   resource that is there and could not be worked out is `-32603` with a fixed
   sentence, as a tool's failure is.
+
+### Views
+
+Three tools name a page that a client can draw their answer with
+(`coach/views/`), by MCP Apps (`io.modelcontextprotocol/ui`, revision
+2026-01-26), which Claude shows in the conversation on the web, on the desktop
+and on phones:
+
+| Address | Tool | What it draws |
+|---------|------|---------------|
+| `ui://lifepete/week` | `get_week` | Each project's hours on one scale, its goal a mark across the bar; a day job's balance |
+| `ui://lifepete/today` | `get_today` | The day as a ring of 24 hours with noon at the top, and its sessions |
+| `ui://lifepete/ledger` | `get_ledger` | A column a week against its goal, and on a day job the balance each week closed at, on a scale of its own; the arrow keys or a finger read one week |
+
+- **How it goes.** The tool names the address in the list of tools
+  (`_meta.ui.resourceUri`). The client reads it as a resource
+  (`text/html;profile=mcp-app`), shows it in a frame of its own, and hands it the
+  answer's `structuredContent`. The page is the same for everybody, so a client may keep
+  it for five minutes, and it is in no list of resources, since there is nothing in it
+  for a person to attach. The addresses stay the same from release to release: a client
+  with an older list of tools then still reads the drawing that fits today's figures.
+- **It loads nothing.** Style and script are in the page, and no `csp` is asked for, so
+  the client's own rule holds: no network, no font, no picture. The letters are the
+  client's.
+- **What somebody wrote is put in as text**, never as markup: a project may be called
+  `<b>` (*Text somebody wrote*, below).
+- **The colours are the app's two hours** (`frame.css`, copied from
+  `ui/client/global.css`), light or dark as the client says.
+- **An answer that is an error draws nothing**: the frame stays empty.
 
 ### Prompts
 
@@ -1498,7 +1540,10 @@ route it repeats, the timesheet's CSV cell by cell, and holds that somebody
 else's project reads as one that does not exist, that a prompt names only
 tools the server has, and that a ledger's link is the list's own entry and leads
 to the sheet, with none where there is no sheet or on a revision without links;
-through the SDK's client on both revisions.
+through the SDK's client on both revisions. The views are there as well: each found by
+its tool, in no list, and naming nothing outside itself. That they still fit the figures
+is `ui/e2e/assistant-views.spec.ts`, which draws all three in Chromium from the server's
+own page and answer, under the rule a client sets.
 
 `api/src/test_api_mcp_reach.py` is the wall round a limited token. It plants a
 sentinel in everything readable of a project outside the list, calls every tool

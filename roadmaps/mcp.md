@@ -114,16 +114,6 @@ timer on the person's word, and `resolve_project` to find the project of a
 directory: built 2026-12-15 (docs/mcp.md, When the timer runs). `get_focus_now`,
 whether now is a bad moment to interrupt: built 2026-12-26 (decision 111 there).*
 
-### Inline views
-
-MCP Apps (`io.modelcontextprotocol/ui`, in the SDK as `mcp.server.apps`)
-lets a tool point to an HTML view that the client draws in a sandboxed frame.
-The week's bars, the day ring and a ledger chart could appear in the
-conversation, drawn in the app's own two hours of sky. Every such tool still
-returns its text, for clients that draw nothing. Check client support first,
-and keep the views static: no script that calls the API from inside the
-frame.
-
 ### Reaching more people
 
 - *OAuth 2.1: built 2026-12-15 (docs/mcp.md, Signing in).*
@@ -323,4 +313,6 @@ from another service is accepted.
 8. *Billing reads, done 2026-12-15 (docs/mcp.md, What it reads).* What they
    leave is **invoices**, which do not exist yet and wait on
    [billing.md](billing.md).
-9. **Later**: inline views.
+9. *Views drawn in the conversation, done 2026-12-27 (docs/mcp.md, Views).* What they
+   leave is a look **in Claude itself**, on the web and on a phone: they were tried in
+   Chromium, in a made-up client that keeps to the same rules.

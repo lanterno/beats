@@ -25,9 +25,11 @@ from api_helpers import (
 )
 from beats.coach.assistant_prompts import PROMPTS
 from beats.coach.reads.base import ToolContext
+from beats.coach.reads.projects import NOTHING_THIS_WEEK
 from beats.coach.reads.weeks import GET_LEDGER
 from beats.coach.resources import PROJECTS_LISTED, list_resources
 from beats.coach.tools import tools_for
+from beats.coach.views import VIEWS, WEEK_VIEW
 from beats.coach_fakes import ZURICH, _fake_coach_repos
 from beats.domain.contract_service import ContractService
 from beats.domain.models import Project
@@ -364,6 +366,27 @@ class TestBothRevisions:
 
         return run
 
+    @pytest.mark.parametrize(("mode", "revision", "_code"), REVISIONS)
+    def test_views(self, client, auth_headers, through_the_client, mode, revision, _code):
+        """A client that draws finds each view by the tool it belongs to, and may keep it."""
+
+        async def ask(assistant):
+            tools = (await assistant.list_tools()).tools
+            views = {t.name: t.meta["ui"]["resourceUri"] for t in tools if t.meta}
+            read = {name: await assistant.read_resource(uri) for name, uri in views.items()}
+            listed = (await assistant.list_resources()).resources
+            return assistant.server_capabilities.extensions, read, listed
+
+        extensions, read, listed = through_the_client(mode, ask)
+        assert "io.modelcontextprotocol/ui" in extensions
+        assert set(read) == {"get_week", "get_today", "get_ledger"}
+        for answer in read.values():
+            (page,) = answer.contents
+            assert page.mime_type == "text/html;profile=mcp-app"
+            assert page.meta == {"ui": {"prefersBorder": False}}
+        # Nothing for a person to attach.
+        assert not [one for one in listed if str(one.uri).startswith("ui:")]
+
     @pytest.mark.parametrize(("mode", "revision", "not_found"), REVISIONS)
     def test_resources(self, client, auth_headers, through_the_client, mode, revision, not_found):
         from mcp.shared.exceptions import MCPError
@@ -452,3 +475,14 @@ class TestBothRevisions:
             assert message.role == "user"
             assert message.content.text
         assert missing.code == -32602
+
+
+def test_a_view_loads_nothing_and_knows_the_tools_words():
+    """The client gives it no network, so anything it named would be missing."""
+    for view in VIEWS.values():
+        addresses = set(re.findall(r"(?:https?:)?//[\w.]+\.\w+[^\s\"']*", view.html))
+        assert addresses == {"http://www.w3.org/2000/svg"}
+        assert not re.search(
+            r"@import|url\(|<link|<img| src=|\{(title|style|frame|draw)\}", view.html
+        )
+    assert f'"{NOTHING_THIS_WEEK}"' in WEEK_VIEW.html

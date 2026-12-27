@@ -27,6 +27,7 @@ from beats.coach.reads.base import (
     text_argument,
 )
 from beats.coach.repos import fmt_contract_goal, fmt_hours, fmt_minutes
+from beats.coach.views import WEEK_VIEW
 from beats.domain.contracts import round_hours
 from beats.domain.models import ContractWeek, GoalType, LedgerWeek, Project, ProjectKind
 
@@ -353,4 +354,5 @@ GET_WEEK = Tool(
     handler=_get_week,
     scope=READ,
     by_project=True,
+    view=WEEK_VIEW,
 )

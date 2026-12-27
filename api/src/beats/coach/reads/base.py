@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field
 
 from beats.coach.repos import CoachRepos, fmt_hours
+from beats.coach.views import View
 from beats.domain.intelligence.focus import EARLIEST_SCORABLE_DAY
 from beats.domain.models import READ, Project, Scope
 from beats.domain.ports import BillingReader
@@ -140,6 +141,8 @@ class Tool:
     the figure would be another one under the same name. Asked of every tool,
     so there is no default."""
     doors: frozenset[Door] = BOTH
+    view: View | None = None
+    """What a client outside the app may draw its figures with."""
 
     @property
     def reads(self) -> bool:

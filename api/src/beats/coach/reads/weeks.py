@@ -38,6 +38,7 @@ from beats.coach.reads.base import (
 from beats.coach.reads.projects import GOAL_KIND, GoalKind, ProjectRef
 from beats.coach.repos import fmt_hours, fmt_minutes
 from beats.coach.timesheets import timesheet_listed
+from beats.coach.views import LEDGER_VIEW
 from beats.domain.contracts import round_hours
 from beats.domain.exceptions import UnknownHolidayRegion
 from beats.domain.models import (
@@ -303,6 +304,7 @@ GET_LEDGER = Tool(
     handler=_get_ledger,
     scope=READ,
     by_project=True,
+    view=LEDGER_VIEW,
 )
 
 

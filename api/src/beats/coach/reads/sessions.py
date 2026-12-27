@@ -34,6 +34,7 @@ from beats.coach.reads.base import (
 from beats.coach.reads.notes import ON_SESSION, SessionNote, session_notes
 from beats.coach.reads.pages import cursor_after, cursor_schema, position, the_rest
 from beats.coach.repos import fmt_minutes
+from beats.coach.views import TODAY_VIEW
 from beats.domain.billing import utc_range
 from beats.domain.models import Beat
 from beats.domain.ports import BeatSearch, NotesOnBeat
@@ -486,4 +487,5 @@ GET_TODAY = Tool(
     handler=_get_today,
     scope=READ,
     by_project=True,
+    view=TODAY_VIEW,
 )

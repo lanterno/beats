@@ -22,7 +22,8 @@ the person had when the assistant signed in does.
 
 Beside the tools are the resources a person attaches to a conversation
 (`coach/resources.py`) and the prompts a client offers as commands
-(`coach/assistant_prompts.py`). This module only speaks the protocol for them.
+(`coach/assistant_prompts.py`), and what a client may draw three of the answers with
+(`coach/views`). This module only speaks the protocol for them.
 """
 
 import contextlib
@@ -37,6 +38,7 @@ from zoneinfo import ZoneInfo
 import mcp_types as types
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import Response
+from mcp.server.apps import APP_MIME_TYPE, EXTENSION_ID
 from mcp.server.caching import CacheHint
 from mcp.server.lowlevel.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -64,6 +66,7 @@ from beats.coach.tools import (
     tool_context,
     tools_for,
 )
+from beats.coach.views import VIEWS, View
 from beats.coach.writes.base import AssistantWriter
 from beats.infrastructure.database import Database
 from beats.infrastructure.repositories import (
@@ -225,6 +228,7 @@ async def _list_tools(
                 input_schema=tool.input_schema,
                 output_schema=tool.output_schema,
                 annotations=_annotations(tool),
+                _meta={"ui": {"resourceUri": tool.view.uri}} if tool.view else None,
             )
             for tool in _tools(_caller(ctx))
         ]
@@ -356,10 +360,30 @@ async def _list_resource_templates(
     )
 
 
+def _drawing(view: View) -> types.ReadResourceResult:
+    """A view, which has nobody's data in it and is in no list: a client asks for it by the
+    address the tool names. No `csp` is asked for, so the client lets it load nothing."""
+    return types.ReadResourceResult(
+        contents=[
+            types.TextResourceContents(
+                uri=view.uri,
+                mime_type=APP_MIME_TYPE,
+                text=view.html,
+                # It has an edge of its own.
+                _meta={"ui": {"prefersBorder": False}},
+            )
+        ],
+        ttl_ms=LIST_TTL_MS,
+        cache_scope="public",
+    )
+
+
 async def _read_resource(
     ctx: Any, params: types.ReadResourceRequestParams
 ) -> types.ReadResourceResult:
     caller = _caller(ctx)
+    if view := VIEWS.get(params.uri):
+        return _drawing(view)
     try:
         resource, text = await read_resource(await caller.context(), params.uri)
     except ResourceNotFound:
@@ -407,7 +431,7 @@ async def _get_prompt(_ctx: Any, params: types.GetPromptRequestParams) -> types.
 
 
 def build_server() -> Server[Any]:
-    return Server(
+    server = Server(
         APP_NAME,
         version=_version(),
         instructions=INSTRUCTIONS,
@@ -429,6 +453,8 @@ def build_server() -> Server[Any]:
             "prompts/list": SAME_FOR_EVERYONE,
         },
     )
+    server.extensions[EXTENSION_ID] = {}
+    return server
 
 
 @contextlib.asynccontextmanager

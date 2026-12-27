@@ -87,6 +87,9 @@ src/beats/
 │   │                    month's timesheet, each repeating a tool or a route
 │   ├── timesheets.py    The timesheet among them, with the types every resource is made of:
 │   │                    apart because `get_ledger` links to it and `resources.py` reads `get_ledger`
+│   ├── views/           What an outside assistant's client may draw the week, today and a ledger
+│   │                    with: a page each, put together from one frame and one drawing, given
+│   │                    the answer's figures by the client and calling nothing
 │   ├── assistant_prompts.py The MCP server's prompts; Pete's own are in `prompts.py`
 │   ├── pricing.py       The models' price table and what the cache saved; imports no settings, so the operator reads it
 ├── infrastructure/
