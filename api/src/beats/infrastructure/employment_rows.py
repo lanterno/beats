@@ -233,7 +233,8 @@ class MongoEmploymentRows:
         approval cannot land on a sheet approved by someone else a moment
         before, and a reopen only opens what is approved. With `steps`, only
         while its history has no more of them: every move adds one, so the
-        sheet is still the one that was read."""
+        sheet is still the one that was read. An approval given while the
+        member's rows move says so in the same write (`approved_moving`)."""
         oid = oid_or_none(sheet_id)
         if oid is None:
             return None
@@ -244,22 +245,23 @@ class MongoEmploymentRows:
             "comment": comment,
         }
         figures, without = _figure_fields(frozen, counted_days, counted_projects)
-        sets |= figures
-        changes: dict[str, Any] = {
-            "$set": sets,
-            "$push": {
-                "history": {
-                    "at": at.isoformat(),
-                    "by": decided_by,
-                    "action": status.value,
-                    "comment": comment,
-                }
-            },
+        step = {
+            "at": at.isoformat(),
+            "by": decided_by,
+            "action": status.value,
+            "comment": comment,
         }
+        # Literal, since a pipeline would read a comment that starts with a "$" as a field.
+        written: dict[str, Any] = {f: {"$literal": v} for f, v in (sets | figures).items()}
+        written["history"] = {
+            "$concatArrays": [{"$ifNull": ["$history", []]}, [{"$literal": step}]]
+        }
+        while_moving = {"$and": [{"$eq": ["$moving", True]}, status is TimesheetStatus.APPROVED]}
+        written["approved_moving"] = {"$cond": [while_moving, True, "$$REMOVE"]}
         # Any move between states settles the terms question: a reopen drops
         # the frozen figures and the mark with them, and a re-approval
         # freezes against the terms now in force (decision 23).
-        changes["$unset"] = {"superseded_at": "", "superseded_by": "", **without}
+        gone = ["superseded_at", "superseded_by", *without]
         query: dict[str, Any] = {
             "_id": oid,
             "organisation_id": organisation_id,
@@ -269,7 +271,7 @@ class MongoEmploymentRows:
             query[f"history.{steps}"] = {"$exists": False}
         doc = await self.timesheets.find_one_and_update(
             query,
-            changes,
+            [{"$set": written}, {"$unset": gone}],
             return_document=ReturnDocument.AFTER,
         )
         return load_document(OrgTimesheet, doc) if doc else None
@@ -310,6 +312,7 @@ class MongoEmploymentRows:
             "history": {"$slice": ["$history", len(before.history)]},
         }
         gone = ["frozen", "counted_days", "counted_projects", "superseded_at", "superseded_by"]
+        gone.append("approved_moving")
         steps: list[dict[str, Any]] = [{"$set": was}]
         if before.decided_at is None:
             gone += ["decided_at", "decided_by", "comment"]
@@ -355,19 +358,38 @@ class MongoEmploymentRows:
             {"$set": {"moving": False}},
         )
 
-    async def repoint_counted(self, organisation_id: str, source_id: str, target_id: str) -> None:
+    async def mark_late(self, organisation_id: str, target: str, by: str, at: datetime) -> None:
+        """Mark the approvals given while a merge into `target` moved the rows
+        (`approved_moving`), as a contract write marks those it moves. Only
+        where the merge can have moved their hours: the target's own, and those
+        whose contract counts other projects."""
+        await self.timesheets.update_many(
+            {
+                "organisation_id": organisation_id,
+                "status": TimesheetStatus.APPROVED.value,
+                "approved_moving": True,
+                "$or": [{"project_id": target}, {"counted_projects": {"$ne": None}}],
+            },
+            {
+                "$set": {"superseded_at": at.isoformat(), "superseded_by": by},
+                "$push": {"history": {"at": at.isoformat(), "by": by, "action": "terms_changed"}},
+                "$unset": {"approved_moving": ""},
+            },
+        )
+
+    async def repoint_counted(self, organisation_id: str, source: str, target: str) -> None:
         """After a merge, the days and hours an approved month counted on the
         source are the target's, where their sessions are now. The target is
         added before the source goes, so that a month never names neither."""
         await self.timesheets.update_many(
-            {"organisation_id": organisation_id, "counted_days.project_id": source_id},
-            {"$set": {"counted_days.$[run].project_id": target_id}},
-            array_filters=[{"run.project_id": source_id}],
+            {"organisation_id": organisation_id, "counted_days.project_id": source},
+            {"$set": {"counted_days.$[run].project_id": target}},
+            array_filters=[{"run.project_id": source}],
         )
         named = "counted_projects.project_ids"
-        holding = {"organisation_id": organisation_id, named: source_id}
-        await self.timesheets.update_many(holding, {"$addToSet": {named: target_id}})
-        await self.timesheets.update_many(holding, {"$pull": {named: source_id}})
+        holding = {"organisation_id": organisation_id, named: source}
+        await self.timesheets.update_many(holding, {"$addToSet": {named: target}})
+        await self.timesheets.update_many(holding, {"$pull": {named: source}})
 
     async def mark_timesheets_superseded(
         self,

@@ -136,20 +136,19 @@ async def _refuse_dropping(
     )
 
 
-def _months_moved(
+def _days_moved(
     folded: Mapping[str, OrgAssignment],
     assignments: Mapping[str, list[OrgAssignment]],
-    sheets: Iterable[OrgTimesheet],
     source_id: str,
     target_id: str,
     day_jobs: Collection[str],
     zone: ZoneInfo,
-) -> list[date]:
-    """The approved months, on neither project, of a contract that gains or
-    loses hours by the merge (docs/organisations.md, decision 39): a day the
+) -> dict[str, dict[str, date]]:
+    """By member, each project whose contract gains or loses hours by the
+    merge, and from which day (docs/organisations.md, decision 39): a day the
     contract that gives way covered goes to the one that counts the rest, and
     the other way round."""
-    first_days = {
+    return {
         user_id: moved(
             of_day_jobs(before, day_jobs),
             of_day_jobs(
@@ -165,13 +164,26 @@ def _months_moved(
         for user_id, before in assignments.items()
         if user_id in folded
     }
-    return [
+
+
+def _refuse_approved(
+    sheets: Iterable[OrgTimesheet],
+    projects: Collection[str | None],
+    days: Mapping[str, Mapping[str, date]],
+) -> None:
+    """Refuse where a month of either project is approved, or one on a third
+    project that the merge moves (`_days_moved`)."""
+    approved = [sheet for sheet in sheets if sheet.status is TimesheetStatus.APPROVED]
+    if own := [sheet.month for sheet in approved if sheet.project_id in projects]:
+        raise PeriodApproved(min(own))
+    reached = [
         sheet.month
-        for sheet in sheets
-        if sheet.status is TimesheetStatus.APPROVED
-        and (day := first_days.get(sheet.user_id, {}).get(sheet.project_id)) is not None
+        for sheet in approved
+        if (day := days.get(sheet.user_id, {}).get(sheet.project_id)) is not None
         and month_end(sheet.month) >= day
     ]
+    if reached:
+        raise PeriodApproved(min(reached), elsewhere=True)
 
 
 async def merge_projects(
@@ -181,6 +193,9 @@ async def merge_projects(
     source: OrgProject,
     target: OrgProject,
     today: date,
+    *,
+    by: str,
+    at: datetime,
 ) -> Merged:
     """Every row keyed by the source moves to the target with its stamp
     untouched, so rule 4 holds without being re-decided: what the member chose
@@ -189,7 +204,11 @@ async def merge_projects(
 
     Refused while an approved timesheet exists on either side (409
     PERIOD_APPROVED): a frozen figure must not gain or lose rows silently;
-    reopen first. So is one that moves an approved month of a third project,
+    reopen first. It is looked for again once every member's sheets are marked
+    as moving, and nothing is written yet. A month approved after that is marked
+    at the end, as by a contract write, on whichever project it counts these
+    hours, and one over the source goes with the source's other sheets. Refused
+    as well is one that moves an approved month of a third project,
     whose contract counts the hours on these, and one that would drop a
     contract that counts hours on others (409 CONTRACT_COUNTS_OTHERS). A sheet
     submitted over the source alone is dropped — its
@@ -206,14 +225,8 @@ async def merge_projects(
     fails half way leaves everybody's hours on a project they are listed on,
     and making it again finishes it."""
     organisation_id = organisation.id or ""
-    sheets = await store.list_timesheets(organisation_id)
-    approved = [
-        sheet.month
-        for sheet in sheets
-        if sheet.status is TimesheetStatus.APPROVED and sheet.project_id in (source.id, target.id)
-    ]
-    if approved:
-        raise PeriodApproved(min(approved))
+    both = (source.id, target.id)
+    _refuse_approved(await store.list_timesheets(organisation_id), both, {})
     # Ended assignments fold too. The source's rows move to the target
     # whoever wrote them, and the record is built from assignments — so
     # folding only the active ones and deleting the rest takes a former
@@ -246,11 +259,13 @@ async def merge_projects(
         p.id for p in await store.list_projects(organisation_id) if p.kind is ProjectKind.DAY_JOB
     }
     zone = organisation_zone(organisation)
-    reached = _months_moved(folded, assignments, sheets, source.id, target.id, day_jobs, zone)
-    if reached:
-        raise PeriodApproved(min(reached), elsewhere=True)
-    moved = {a.user_id for a in on_source}
-    await store.mark_moving(organisation_id, moved)
+    days = _days_moved(folded, assignments, source.id, target.id, day_jobs, zone)
+    await store.mark_moving(organisation_id, folded)
+    try:
+        _refuse_approved(await store.list_timesheets(organisation_id), both, days)
+    except PeriodApproved:
+        await store.mark_moved(organisation_id, folded, source="")
+        raise
     # Before the assignments are written, so that a merge made again after a
     # failure still sees whose contract stays.
     dropped_days = await store.drop_days_on_both(
@@ -265,7 +280,15 @@ async def merge_projects(
     # closed on the target, and is told to whoever may read that.
     await store.repoint_counted(organisation_id, source.id, target.id)
     await store.delete_assignments(organisation_id, source.id)
-    dropped = await store.delete_unapproved_timesheets(organisation_id, source.id)
-    await store.mark_moved(organisation_id, moved, source.id)
+    # Everybody on the target, and not only who was on the source: after a merge
+    # that failed since, nobody is on the source any more and the marks are there.
+    on_either = {
+        a.user_id for theirs in assignments.values() for a in theirs if a.project_id in both
+    }
+    await store.mark_moved(organisation_id, on_either, source.id)
+    # In this order: an approval given after the first of the two is read again
+    # by itself, and one given before it says that it was not.
+    await store.mark_late(organisation_id, target.id, by, at)
+    dropped = await store.delete_timesheets(organisation_id, source.id)
     await store.delete_project(organisation_id, source.id)
     return Merged(rows, dropped_days, dropped)

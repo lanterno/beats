@@ -5,6 +5,7 @@ Same harness as `test_employment.py`, which it was kept out of at the size
 ceiling (CLAUDE.md § Conventions).
 """
 
+import asyncio
 import csv
 import io
 from datetime import UTC, datetime, timedelta
@@ -16,6 +17,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 
 from beats.infrastructure.database import Database
 from beats.infrastructure.erasure import erase_account
+from beats.infrastructure.organisation_records import MongoOrganisationRecords
 from beats.infrastructure.organisations import MongoOrganisationStore
 from organisation_helpers import (
     _assign,
@@ -240,6 +242,16 @@ class TestAnApprovalAsTheMonthIsWritten:
         patch.setattr(AsyncCollection, method, refused)
 
     @staticmethod
+    async def _beside(client, admin, org: str, path: str, body: dict) -> int:
+        """The status of an admin's post while another request is answered."""
+        app = httpx.ASGITransport(app=client.app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=app, base_url="http://test") as http:
+            resp = await http.post(
+                f"/api/organisations/{org}{path}", json=body, headers=dict(admin)
+            )
+        return resp.status_code
+
+    @staticmethod
     def _session(project_id: str, start: str = "2026-03-04T09:00:00", hours: int | None = 2):
         """A session as the app stamps it, or a timer; to be called later."""
 
@@ -389,21 +401,142 @@ class TestAnApprovalAsTheMonthIsWritten:
         target = _org_project(client, auth_headers, org, name="Quay", kind="day_job")
 
         async def merged():
-            merge = f"/api/organisations/{org}/projects/{project}/merge"
-            app = httpx.ASGITransport(app=client.app, raise_app_exceptions=False)
             with monkeypatch.context() as patch:
                 self._fails(patch, "org_assignments", "delete_many")
-                async with httpx.AsyncClient(transport=app, base_url="http://test") as http:
-                    resp = await http.post(
-                        merge, json={"into": target["id"]}, headers=dict(auth_headers)
-                    )
-            assert resp.status_code == 500, resp.text
+                path = f"/projects/{project}/merge"
+                status = await self._beside(client, auth_headers, org, path, {"into": target["id"]})
+            assert status == 500
 
         self._before(monkeypatch, "set_timesheet_state", merged)
         resp = _decide_sheet(client, auth_headers, org, sheet["id"], approve=True)
         assert resp.status_code == 200, resp.text
         assert _db().timeLogs.count_documents({"project_id": project}) == 0
         assert self._sheet(org)["frozen"]["worked"] == 6
+
+    @pytest.mark.parametrize(
+        ("method", "status", "left"),
+        [("mark_moving", 409, 2), ("drop_days_on_both", 200, 1), ("mark_moved", 200, 1)],
+    )
+    def test_a_merge_leaves_no_figures_that_seem_to_hold(
+        self, client, auth_headers, month, monkeypatch, method, status, left
+    ):
+        """Both months are approved after the merge looked for such. It looks
+        again before it writes. Later it says at the target's month that it
+        moved, and the source's goes, as it would have a moment before."""
+        org, source, (member_id, member), sheet = month
+        target = _org_project(client, auth_headers, org, name="Quay", kind="day_job")["id"]
+        _assign(client, auth_headers, org, target, member_id)
+        _beat(client, member, target, "2026-03-05T09:00:00", 60)
+        other = _submit(client, member, org, target, "2026-03").json()
+
+        async def approved():
+            for one in (sheet, other):
+                path = f"/timesheets/{one['id']}/decision"
+                assert await self._beside(client, auth_headers, org, path, {"approve": True}) == 200
+
+        self._before(monkeypatch, method, approved)
+        merge = f"/api/organisations/{org}/projects/{source}/merge"
+        resp = client.post(merge, json={"into": target}, headers=auth_headers)
+        assert resp.status_code == status, resp.text
+        kept = {s["project_id"]: s for s in _db().org_timesheets.find({"organisation_id": org})}
+        assert len(kept) == left
+        assert kept[target]["moving"] is False
+        if status == 409:
+            assert (kept[source]["frozen"]["worked"], kept[target]["frozen"]["worked"]) == (6, 1)
+            assert not any(s.get("superseded_at") for s in kept.values())
+        else:
+            assert kept[target]["superseded_at"]
+            assert kept[target]["history"][-1]["action"] == "terms_changed"
+
+    @pytest.mark.parametrize("fails", [False, True])
+    def test_a_merge_marks_the_month_of_a_contract_that_counts_its_hours(
+        self, client, auth_headers, month, monkeypatch, fails
+    ):
+        """On a third project. What it counts is read before the merge and its
+        sessions after they moved, so the two hours are in neither. So does one
+        that failed then and is made again. Those approved long before still
+        hold, and so does one of somebody who was on the target alone."""
+        org, dock, (member_id, member), sheet = month
+        _db().org_assignments.update_one(
+            {"project_id": dock, "user_id": member_id}, {"$set": {"reach": {}}}
+        )
+        source, target = (
+            _org_project(client, auth_headers, org, name=name)["id"] for name in ("Yard", "Quay")
+        )
+        _assign(client, auth_headers, org, source, member_id)
+        _beat(client, member, source, "2026-03-05T09:00:00", 120)
+        for held in ("2026-02", "2026-04"):
+            before = _submit(client, member, org, dock, held).json()
+            _decide_sheet(client, auth_headers, org, before["id"], approve=True)
+        another = _new_user()
+        _assign(client, auth_headers, org, target, _member_of(client, auth_headers, org, another))
+        _beat(client, another, target, "2026-01-05T09:00:00", 60)
+        beside = _submit(client, another, org, target, "2026-01").json()
+
+        merging: list[asyncio.Task[int]] = []
+        moved, approved = asyncio.Event(), asyncio.Event()
+        running_in = MongoOrganisationRecords.running_in
+
+        async def as_the_rows_move(self, *args):
+            if not merging:
+                merge = TestAnApprovalAsTheMonthIsWritten._beside(
+                    client, auth_headers, org, f"/projects/{source}/merge", {"into": target}
+                )
+                merging.append(asyncio.create_task(merge))
+                await asyncio.wait_for(moved.wait(), 10)
+            return await running_in(self, *args)
+
+        async def hold():
+            moved.set()
+            await asyncio.wait_for(approved.wait(), 10)
+            if fails:
+                raise ConnectionError
+
+        async def finish():
+            approved.set()
+            return await merging[0]
+
+        monkeypatch.setattr(MongoOrganisationRecords, "running_in", as_the_rows_move)
+        self._before(monkeypatch, "mark_moved", hold)
+        resp = _decide_sheet(client, auth_headers, org, sheet["id"], approve=True)
+        assert (resp.status_code, resp.json()["frozen"]["worked"]) == (200, 6)
+        if not fails:
+            _decide_sheet(client, auth_headers, org, beside["id"], approve=True)
+        assert client.portal.call(finish) == (500 if fails else 200)
+        if fails:
+            merge = f"/api/organisations/{org}/projects/{source}/merge"
+            assert client.post(merge, json={"into": target}, headers=auth_headers).is_success
+        sheets = _db().org_timesheets.find({"organisation_id": org})
+        assert {s["month"]: bool(s.get("superseded_at")) for s in sheets} == {
+            "2026-01-01": False,
+            "2026-02-01": False,
+            "2026-03-01": True,
+            "2026-04-01": False,
+        }
+
+    def test_a_merge_made_again_leaves_approvals_their_second_reading(
+        self, client, auth_headers, month, monkeypatch
+    ):
+        """One that failed after it had taken everybody off the source."""
+        org, source, (member_id, member), _sheet = month
+        target = _org_project(client, auth_headers, org, name="Quay", kind="day_job")["id"]
+        _assign(client, auth_headers, org, target, member_id)
+        _beat(client, member, target, "2026-03-05T09:00:00", 60)
+        sheet = _submit(client, member, org, target, "2026-03").json()
+
+        def crash():
+            raise ConnectionError
+
+        self._before(monkeypatch, "mark_moved", crash)
+        merge = f"/api/organisations/{org}/projects/{source}/merge"
+        with pytest.raises(ConnectionError):
+            client.post(merge, json={"into": target}, headers=auth_headers)
+        resp = client.post(merge, json={"into": target}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+
+        self._before(monkeypatch, "set_timesheet_state", self._session(target))
+        resp = _decide_sheet(client, auth_headers, org, sheet["id"], approve=True)
+        assert (resp.status_code, resp.json()["frozen"]["worked"]) == (200, 9)
 
     def test_gives_back_the_decider_of_a_sheet_handed_in_again(
         self, client, auth_headers, month, monkeypatch

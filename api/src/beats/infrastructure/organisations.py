@@ -42,7 +42,6 @@ from beats.domain.models import (
     OrgTeam,
     Project,
     ProjectKind,
-    TimesheetStatus,
 )
 from beats.infrastructure.employment_rows import MongoEmploymentRows
 from beats.infrastructure.organisation_closing import MongoClosingRows
@@ -598,13 +597,9 @@ class MongoOrganisationStore(MongoEmploymentRows, MongoClosingRows):
         )
         return result.deleted_count
 
-    async def delete_unapproved_timesheets(self, organisation_id: str, project_id: str) -> int:
+    async def delete_timesheets(self, organisation_id: str, project_id: str) -> int:
         result = await self.timesheets.delete_many(
-            {
-                "organisation_id": organisation_id,
-                "project_id": project_id,
-                "status": {"$ne": TimesheetStatus.APPROVED.value},
-            }
+            {"organisation_id": organisation_id, "project_id": project_id}
         )
         return result.deleted_count
 

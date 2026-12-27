@@ -628,7 +628,8 @@ what only matters past a handful of people. Decisions 21–30:
     approval back, since nobody could stop it behind the lock (`approve_sheet`).
     An erasure or a merge marks the member's sheets while it moves their rows
     (`moving`), and the first figures then stay, since a second reading could
-    find half of the rows or none. A write that had passed its check before the
+    find half of the rows or none; an approval given then says so in the write
+    that gives it (`approved_moving`), and a merge marks it at its end. A write that had passed its check before the
     lock was on, and is stored after the second reading, can still be missed. Reopening needs a reason, is
     recorded in the sheet's history and the audit log, lifts the lock and
     drops the frozen figures; re-approval freezes afresh. Of the three
@@ -704,7 +705,12 @@ what only matters past a handful of people. Decisions 21–30:
     purge left behind it (decision 38). Refused while
     an approved timesheet exists on either side (409 `PERIOD_APPROVED`
     naming the earliest frozen month): a stored close must not gain or
-    lose rows silently — reopen first. Refused too where the source's contract
+    lose rows silently — reopen first. It looks a second time before it writes
+    anything. A month approved while the rows move is marked at the end, as by a
+    contract write (decision 23), on the target or on a third project whose
+    contract counts these hours (decision 39), and one over the source is dropped
+    like any sheet of the source. Not seen is one both handed in and approved in
+    that moment. Refused too where the source's contract
     would move to a project that is no day job (409 `NOT_A_DAY_JOB`), since no
     page would read it there. A sheet submitted over the source
     alone is dropped and resubmitted over the merged project; the source

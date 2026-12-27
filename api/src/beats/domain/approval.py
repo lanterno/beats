@@ -364,7 +364,9 @@ async def _settle(
         if corrected is not None:
             return corrected
         now = await store.get_timesheet(approved.organisation_id, approved.id or "")
-        if now is None or now.status is not TimesheetStatus.APPROVED or now.decided_at != at:
+        if now is None:
+            raise TimesheetNotFound()
+        if now.status is not TimesheetStatus.APPROVED or now.decided_at != at:
             break
         approved = now
     return approved

@@ -1010,7 +1010,14 @@ class OrganisationService:
         if target is None:
             raise ProjectNotFound(target_id)
         merged = await merge_projects(
-            self.store, self.records, organisation, source, target, self._today(organisation)
+            self.store,
+            self.records,
+            organisation,
+            source,
+            target,
+            self._today(organisation),
+            by=actor,
+            at=self._now(),
         )
         await self._audit(
             organisation_id,

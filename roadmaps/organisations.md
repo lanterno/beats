@@ -315,15 +315,6 @@ Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
 
-### A month approved while its project is being merged
-Labels: api
-Where: api/src/beats/domain/project_merge.py (`merge_projects`), api/src/beats/domain/approval.py
-A merge refuses while a month of either project is approved, and looks once, before it writes. A
-month approved between that look and its last write keeps the figures it was approved with: on the
-target they lack the source's hours, and on the source the sheet stays behind with no project. The
-gap is some milliseconds and needs two admins at once. Marking such a sheet at the end of the merge,
-as a contract write does (decision 23), would tell the decider to look again. Added 2026-12-27.
-
 ### Two projects cannot be merged when somebody who left had a contract on each that counted all projects
 Labels: api, ui, decision
 Where: api/src/beats/domain/project_merge.py (`_refuse_dropping`)

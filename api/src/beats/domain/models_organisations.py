@@ -580,4 +580,8 @@ class OrgTimesheet(TzNormalizedModel):
     # True while an erasure or a merge moves the member's rows, False once one
     # has. Figures read across a change of it may be of rows half moved.
     moving: bool | None = None
+    # True on an approval given while they moved, whose figures nobody read a
+    # second time. A merge puts `superseded_at` in its place at its end; one that
+    # failed before that finds it when it is made again.
+    approved_moving: bool | None = None
     history: list[TimesheetEvent] = Field(default_factory=list)
