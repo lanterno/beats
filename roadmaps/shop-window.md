@@ -73,7 +73,8 @@ only names the same places as the visitor counts.
 | The home page as real HTML, with true 404s (L). A page that does not exist answers 200 today | Somebody searching finds the pages of step 9 and not the home page |
 | The extension's timer as a page with no account (M). `tracker/keeper.ts` takes its storage, clock and network as arguments; two open tabs need one writer | People leave at sign-up |
 | German, from signing in to the monthly sheet (L) | The count on step 9's month sheet, or organisations that say the language stopped them |
-| A break in a logged session, an importer from Clockify and Harvest (M each) | Whoever stays asks for it: employees for the first, people with clients for the second. |
+| A break in a logged session (M) | Employees who stay ask for it |
+| The importer ([docs/time-import.md](../docs/time-import.md)) on real files. It was written from the columns the trackers name and tried on files made up from them, never on a real export; headings are read in English alone | Somebody writes that theirs is refused or read wrongly, or a real file is at hand |
 | A script that turns a Traggo database into our own backup file, and a page that says how (M). Its maintainer archived it in November 2026. Its code is GPL, so read its data model only | People who run their own ask for it, or a post to them is agreed |
 | An expiry for the daemon's readings, about 65 MB a person and year (S) | The database past half its limit |
 

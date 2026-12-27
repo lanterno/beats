@@ -112,7 +112,7 @@ built for them.
    ([docs/files/month-to-bill.xlsx](../docs/files/month-to-bill.xlsx)). Before it come the corrections in
    [organisations.md](organisations.md). The month's download already has project, person, day, start, end, hours and note. Rates and
    budgets on an organisation's projects, which nobody has designed yet (#340 says only who may read them,
-   [organisations.md](organisations.md)), handing over to bookkeeping, an importer and German each wait until an
+   [organisations.md](organisations.md)), handing over to bookkeeping, an importer for a whole team and German each wait until an
    organisation asks for them.
 2. **If that shows they would:** the company, its papers through counsel (#352), payments (#345,
    [subscriptions.md](subscriptions.md)) and a page for employers. Of the payments, only what the first bills need
