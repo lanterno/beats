@@ -2480,6 +2480,26 @@
         "title": "MembershipSummary",
         "type": "object"
       },
+      "MonthSeats": {
+        "description": "The seats at the end of a month, or now in the month that runs.",
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "seats": {
+            "title": "Seats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "seats"
+        ],
+        "title": "MonthSeats",
+        "type": "object"
+      },
       "NoArgs": {
         "description": "A command whose subject is fixed and that takes nothing else.",
         "properties": {},
@@ -2636,6 +2656,13 @@
             "title": "Projects",
             "type": "integer"
           },
+          "seats_by_month": {
+            "items": {
+              "$ref": "#/components/schemas/MonthSeats"
+            },
+            "title": "Seats By Month",
+            "type": "array"
+          },
           "summary": {
             "$ref": "#/components/schemas/OrganisationSummary"
           },
@@ -2651,7 +2678,8 @@
           "summary",
           "projects",
           "connected_projects",
-          "timesheets_by_status"
+          "timesheets_by_status",
+          "seats_by_month"
         ],
         "title": "OrganisationDetail",
         "type": "object"

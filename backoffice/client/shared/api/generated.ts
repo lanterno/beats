@@ -1584,6 +1584,19 @@ export interface components {
             role: string;
         };
         /**
+         * MonthSeats
+         * @description The seats at the end of a month, or now in the month that runs.
+         */
+        MonthSeats: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Seats */
+            seats: number;
+        };
+        /**
          * NoArgs
          * @description A command whose subject is fixed and that takes nothing else.
          */
@@ -1647,6 +1660,8 @@ export interface components {
             connected_projects: number;
             /** Projects */
             projects: number;
+            /** Seats By Month */
+            seats_by_month: components["schemas"]["MonthSeats"][];
             summary: components["schemas"]["OrganisationSummary"];
             /** Timesheets By Status */
             timesheets_by_status: {
