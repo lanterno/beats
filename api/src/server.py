@@ -68,6 +68,7 @@ from beats.api.routers.sheet_presses import router as sheet_presses_router
 from beats.api.routers.signals import router as signals_router
 from beats.api.routers.sso import router as sso_router
 from beats.api.routers.sso_sign_ups import router as sso_sign_ups_router
+from beats.api.routers.time_import import router as time_import_router
 from beats.api.routers.timer import router as timer_router
 from beats.api.routers.ways_in import router as ways_in_router
 from beats.api.routers.webhooks import router as webhooks_router
@@ -655,6 +656,7 @@ app.include_router(timer_router)
 app.include_router(analytics_router)
 app.include_router(device_router)
 app.include_router(export_router)
+app.include_router(time_import_router)
 app.include_router(intelligence_router)
 app.include_router(webhooks_router)
 app.include_router(calendar_router)

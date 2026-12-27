@@ -26,6 +26,7 @@ mistake to fix, not a section to maintain.
 | [public-api.md](public-api.md) | The API a person's own scripts read with a key: what the key opens, the routes, and how it is held that none of them goes without a year's notice |
 | [pricing.md](pricing.md) | What an organisation pays, and the market it was priced against |
 | [status-page.md](status-page.md) | Telling customers what is happening: a public page and a banner off one file, which still work when the API is down, written from the back office |
+| [time-import.md](time-import.md) | Hours brought along from Clockify, Harvest, Toggl Track or another tracker, out of the CSV file it exports: what is asked, what is guessed, and why it can be repeated |
 | [browser-extension.md](browser-extension.md) | The timer for Chrome and Firefox that needs no account: what stays in the browser, what connecting one changes, how the time from before is brought in, and what it asks the browser for |
 | [obsidian.md](obsidian.md) | The Obsidian plug-in: hours and an overtime balance in plain notes, without an account, and how it is published |
 | [companion-offline.md](companion-offline.md) | The companion's offline queue: what is queued, in what order, and what a replay may and may not do |

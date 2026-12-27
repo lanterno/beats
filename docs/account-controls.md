@@ -978,8 +978,8 @@ account. `null` on a field means the global setting decides.
 - **Write ceilings** — the first rate limits on the routes a hostile or
   broken client can flood, keyed on the account rather than the address
   (`beats/api/rate_limits.py`): one shared bucket over `POST`/`PUT`/`DELETE`
-  `/api/beats`, one over the daemon's `POST`s under `/api/signals`, one on
-  `POST /api/export/import`. The global defaults are settings
+  `/api/beats`, one over the daemon's `POST`s under `/api/signals`, one over
+  `POST /api/export/import` and `POST /api/time-import`. The global defaults are settings
   (`WRITES_PER_MINUTE_BEATS`, `WRITES_PER_MINUTE_SIGNALS`, `IMPORTS_PER_HOUR`),
   **off until set**: before turning one on, check it against the per-account
   rate the routes actually see in the request logs — a default that refuses a

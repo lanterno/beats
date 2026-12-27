@@ -323,8 +323,8 @@ controls*, each through its own review and the runner like every mutation.
 - **Where each is enforced:** `coach` in `UsageTracker.enforce_budget`, which
   the gateway calls before every model call (inside the chat stream the
   refusal rides as an error event, status gone); `imports` in a dependency of
-  `POST /api/export/import`, which FastAPI resolves before slowapi counts the
-  request, so a paused import spends none of the account's imports for the
+  `POST /api/export/import` and of both routes under `/api/time-import`, the
+  preview's too, which FastAPI resolves before slowapi counts the request, so a paused import spends none of the account's imports for the
   hour; `webhooks` beside the per-account switch in `dispatch_webhook_event`,
   where it **drops** — there is no outbox — with one
   `WEBHOOKS_PAUSED_DROPPED` line, and its `deliveries`, per event that had a

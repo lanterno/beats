@@ -525,6 +525,13 @@ into an API from before assistants' notes restores everything but the notes, a `
 into an API from before billing budgets restores everything but the budgets, as a `1.2` file
 does into one from before billing.
 
+`POST /api/time-import` writes the sessions in another time tracker's CSV file, with the
+projects, clients and billable marks chosen for them, as this app's own records
+([docs/time-import.md](docs/time-import.md)). The file is held for as long as a request
+that reads it runs: to be shown, after each question about it, and to be imported. Where
+the file names more than one person, only the rows of the one the person says they are are
+written.
+
 ## Deletion
 
 Email <hello@lifepete.com> from the address on your account. I will:

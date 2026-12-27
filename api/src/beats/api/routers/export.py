@@ -158,7 +158,10 @@ async def export_full_json(
     # Archived clients too, for the same reason: their months are still billed.
     clients = await client_repo.list_all()
     billings = await billing_repo.list_all()
-    overrides = await override_repo.list_all()
+    # A mark is written before the session it is on (`routers/time_import.py`), so an
+    # import that broke off can leave one without; the file couldn't be imported with it.
+    there = {b.id for b in beats}
+    overrides = [o for o in await override_repo.list_all() if o.beat_id in there]
     # A budget whose scope has gone, which only a crash between two writes
     # could leave, is left out, as its read skips it: a client, or a project
     # still billed. The file it would be in could not be imported.
@@ -403,7 +406,15 @@ def _skip(
     )
 
 
-async def _refuse_paused_imports() -> None:
+def limit_imports():
+    """One count over every kind of file an account imports, a backup or another tracker's
+    (`routers/time_import.py`), under the ceiling the operator sets for both."""
+    return limiter.shared_limit(
+        imports_limit, scope="imports", key_func=account_key, exempt_when=imports_off
+    )
+
+
+async def refuse_paused_imports() -> None:
     """The operator's platform-wide pause (docs/backoffice.md § Controls).
     A dependency of the route rather than the handler's first line: FastAPI
     resolves it before calling the endpoint, and slowapi's decorator counts
@@ -413,9 +424,9 @@ async def _refuse_paused_imports() -> None:
 
 
 @router.post(
-    "/import", response_model=ImportResponse, dependencies=[Depends(_refuse_paused_imports)]
+    "/import", response_model=ImportResponse, dependencies=[Depends(refuse_paused_imports)]
 )
-@limiter.limit(imports_limit, key_func=account_key, exempt_when=imports_off)
+@limit_imports()
 async def import_full_json(
     request: Request,
     file: UploadFile,

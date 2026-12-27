@@ -18,7 +18,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 from beats.domain.billing import utc_range
 from beats.domain.exceptions import (
@@ -78,6 +78,8 @@ class BeatRepository(Protocol):
     async def exists(self, beat_id: str) -> bool: ...
     async def restore(self, beat: Beat) -> None: ...
     async def ids_held_elsewhere(self, ids: Iterable[str]) -> set[str]: ...
+    async def held(self, ids: Iterable[str]) -> set[str]: ...
+    async def add_missing(self, beats: builtins.list[Beat]) -> int: ...
     async def list_overlapping(self, start: datetime, end: datetime) -> builtins.list[Beat]: ...
     async def list_for_organisation(self, organisation_id: str) -> builtins.list[Beat]: ...
     async def stamp_organisation(
@@ -399,6 +401,26 @@ class MongoBeatRepository(MongoStore[Beat], BeatRepository):
 
     async def ids_held_elsewhere(self, ids: Iterable[str]) -> set[str]:
         return await self._ids_held_elsewhere(ids)
+
+    async def held(self, ids: Iterable[str]) -> set[str]:
+        """Which of these the account has."""
+        docs = await self.collection.find(
+            self._q({"_id": {"$in": [ObjectId(i) for i in ids]}}), {"_id": 1}
+        ).to_list(length=None)
+        return {str(doc["_id"]) for doc in docs}
+
+    async def add_missing(self, beats: builtins.list[Beat]) -> int:
+        """Write finished sessions with ids of their own, and answer how many. One the
+        account has already stays as it is, whatever was changed on it since."""
+        if not beats:
+            return 0
+        try:
+            await self.collection.insert_many([self._dump(b) for b in beats], ordered=False)
+        except BulkWriteError as exc:
+            if any(e["code"] != 11000 for e in exc.details["writeErrors"]):
+                raise
+            return exc.details["nInserted"]
+        return len(beats)
 
 
 class OrgProjectCollections(NamedTuple):
