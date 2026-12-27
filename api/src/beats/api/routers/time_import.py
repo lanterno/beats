@@ -27,7 +27,6 @@ from beats.api.dependencies import (
 from beats.api.rate_limits import account_key
 from beats.api.routers.auth import limiter
 from beats.api.routers.export import limit_imports, refuse_paused_imports
-from beats.domain.billing import in_force_on
 from beats.domain.billing_service import BillingService, ClientRecord
 from beats.domain.currencies import check_currency
 from beats.domain.models import (
@@ -178,6 +177,7 @@ class _Own:
     ) -> None:
         self.user_id = user_id
         self.billed_to = billed_to
+        self._called = Counter(key.project.casefold() for key in keys)
         self.by_id = {p.id: p for p in projects if p.id is not None}
         self.by_name: dict[str, Project] = {}
         for project in projects:
@@ -194,7 +194,10 @@ class _Own:
         return [project_id(self.user_id, key, nth) for nth in range(_CONNECTED_AT_MOST)]
 
     def named(self, key: ProjectKey) -> Project | None:
-        """The one of that name, unless it is another client's, who can have a "Website" too."""
+        """The one of that name, unless it is another client's, who can have a "Website" too,
+        or could be either of two clients' in the file."""
+        if self._called[key.project.casefold()] > 1:
+            return None
         there = self.by_name.get(key.project.casefold())
         if there is None or there.id is None or there.id in self._made:
             return None
@@ -344,6 +347,11 @@ async def import_time(
         # One that a try which broke off has made is still to be billed.
         if to == "freelance" and (imported is None or own.unbilled(key)):
             to_bill.append(key)
+    # And one whose sessions all came before anybody chose a currency.
+    for key in {e.project for e in entries} - goes_to.keys() - new.keys():
+        if chosen.projects[key.id] == "freelance" and own.unbilled(key):
+            goes_to[key] = own.imported[key].id or ""
+            to_bill.append(key)
 
     # An organisation's by now, or a member's who is gone from it, is not to be written over.
     taken = await project_repo.ids_held_elsewhere(i for key in new for i in own.ids(key))
@@ -358,25 +366,27 @@ async def import_time(
     await project_service.check_room(projects)
     for project in projects:
         await project_service.restore_project(project)
+    # A file with no billable row says that nobody ever set the flag, and not that nothing is.
+    flagged = any(e.billable for e in export.entries)
     clients = 0
     billed_now: set[str] = set()
     if chosen.currency is not None:
         bills = {goes_to[key]: key.client for key in to_bill if key.client}
-        clients = await _bill(billing_service, user_id, bills, chosen.currency, tz)
+        # One that every row says is not billable is not billed for what comes either.
+        billable = {goes_to.get(e.project) for e in export.entries if e.billable or not flagged}
+        clients = await _bill(billing_service, user_id, bills, billable, chosen.currency, tz)
         billed_now = set(bills)
 
-    terms = {
-        b.billing.project_id: b.billing.terms for b in await billing_service.list_project_billings()
-    }
+    freelance = {p.id for p in own.by_id.values() if p.kind is ProjectKind.FREELANCE}
+    freelance |= {p.id for p in projects if p.kind is ProjectKind.FREELANCE}
     beats = []
     for entry in entries:
         beat_id, target = ids[id(entry)], goes_to.get(entry.project)
         if target is None or (beat_id in held and target not in billed_now):
             continue
-        term = in_force_on(terms.get(target, []), entry.begins.date())
-        # Before its session, so that a try which breaks off between the two leaves nothing
-        # billed that isn't to be.
-        if not entry.billable and term is not None and term.billable:
+        # Whether or not its day is billed: it may be yet. Before its session, so that a try
+        # which breaks off between the two leaves nothing billed that isn't to be.
+        if flagged and not entry.billable and target in freelance:
             await billing_service.restore_override(
                 BillableOverride(beat_id=beat_id, billable=False)
             )
@@ -405,7 +415,12 @@ async def import_time(
 
 
 async def _bill(
-    service: BillingService, user_id: str, projects: dict[str, str], currency: str, tz: ZoneInfo
+    service: BillingService,
+    user_id: str,
+    projects: dict[str, str],
+    billable: set[str | None],
+    currency: str,
+    tz: ZoneInfo,
 ) -> int:
     """Bill each of these projects to the client named, from this month on: what is over was
     invoiced from where it was tracked. No rate, which the file gives by the entry and the
@@ -430,7 +445,7 @@ async def _bill(
         await service.set_project_billing(
             its_id,
             client.id,
-            [BillingTerm(effective_from=month, billable=True)],
+            [BillingTerm(effective_from=month, billable=its_id in billable)],
             rewrite_past=False,
             tz=tz,
         )

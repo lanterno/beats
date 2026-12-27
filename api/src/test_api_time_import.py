@@ -233,7 +233,8 @@ class TestTimeImport:
 
     def test_a_later_file_keeps_what_is_billed_right(self, client, auth_headers):
         """Into a project that is billed already: a row that isn't billable is marked, one
-        from before the billing needs no mark, and an archived client is used again."""
+        from before the billing too, which may start earlier yet, and an archived client is
+        used again."""
         moth = _create_client(client, auth_headers, name="Owl", currency="EUR")
         assert client.post(f"/api/clients/{moth['id']}/archive", headers=auth_headers).is_success
         site = _create_project(client, auth_headers, name="Nest", kind="freelance")
@@ -249,11 +250,57 @@ class TestTimeImport:
         done = _import(client, auth_headers, text, goes_to, currency="CHF")
         assert (done["sessions"], done["projects"], done["clients"]) == (3, 1, 0)
         marks = client.get("/api/billing/entries", headers=auth_headers).json()
-        assert len(marks) == before + 1
+        assert len(marks) == before + 2
         (owl,) = [
             c for c in client.get("/api/clients", headers=auth_headers).json() if c["name"] == "Owl"
         ]
         assert (owl["archived"], owl["currency"]) == (False, "EUR")
+
+    def test_a_no_stands_when_the_billing_comes_later(self, client, auth_headers):
+        """Imported without a currency, and billed by hand afterwards."""
+        text = HEAD + _row(project="Reed") + _row(project="Reed", start="11:00", billable="No")
+        _import(client, auth_headers, text, {"Reed": "freelance"})
+        heron = _create_client(client, auth_headers, name="Heron", currency="EUR")
+        reed = _projects(client, auth_headers)["Reed"]
+        assert _bill(client, auth_headers, reed["id"], heron["id"], _billable_from("2026-03-01"))
+        month = client.get("/api/billing/month?month=2026-03&tz=UTC", headers=auth_headers).json()
+        (its,) = [c for c in month["clients"] if c["client_id"] == heron["id"]]
+        assert its["billable_hours"] == 1.0
+
+    def test_the_same_file_again_bills_what_it_made(self, client, auth_headers):
+        """With every session here, and so nothing left to import."""
+        text = (
+            HEAD
+            + _row(project="Moss", client="Lynx")
+            + _row(project="Fern", client="Lynx", billable="No")
+        )
+        goes_to = {"Moss": "freelance", "Fern": "freelance"}
+        _import(client, auth_headers, text, goes_to)
+        done = _import(client, auth_headers, text, goes_to, currency="CHF")
+        assert done == {"sessions": 0, "already": 2, "projects": 0, "clients": 1}
+        mine = _projects(client, auth_headers)
+        billed = {
+            b["project_id"]: b["terms"][0]["billable"]
+            for b in client.get("/api/billing/projects", headers=auth_headers).json()
+        }
+        # What was never billable over there isn't here either.
+        assert (billed[mine["Moss"]["id"]], billed[mine["Fern"]["id"]]) == (True, False)
+
+    def test_a_file_that_never_says_billable_bills_everything(self, client, auth_headers):
+        text = HEAD + _row(project="Dune", client="Gull", billable="No")
+        _import(client, auth_headers, text, {"Dune": "freelance"}, currency="CHF")
+        dune = _projects(client, auth_headers)["Dune"]
+        billed = {
+            b["project_id"]: b["terms"][0]["billable"]
+            for b in client.get("/api/billing/projects", headers=auth_headers).json()
+        }
+        assert billed[dune["id"]] is True
+
+    def test_a_name_two_clients_share_is_nobodys(self, client, auth_headers):
+        _create_project(client, auth_headers, name="Website")
+        text = HEAD + _row(project="Website", client="A") + _row(project="Website", client="B")
+        shown = _preview(client, auth_headers, text)["projects"]
+        assert [p["existing"] for p in shown] == [None, None]
 
     def test_backups_and_these_share_the_hours_imports(self, client, auth_headers, mongo):
         from beats import platform_controls

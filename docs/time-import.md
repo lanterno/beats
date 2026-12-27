@@ -25,7 +25,8 @@ brings the sessions along. What a person is told is in
 5. **Each project's place is a choice, with a first guess.** A project of the same name, or
    the one an earlier import made, is offered first; else work for a client is freelance
    and the rest a side project. One of the same name that is billed to somebody else, or
-   was made for another client's, is not offered, and the new one is then called by both
+   was made for another client's, is not offered, nor is any where two clients in the file
+   have a project of that name, and the new one is then called by both
    names, *Finch: Blog*. What an earlier import made goes on where it is, or is left
    out. Never an organisation's project: its record is not a file's to fill
    ([organisations.md](organisations.md)). An imported project that was connected to an
@@ -39,7 +40,8 @@ brings the sessions along. What a person is told is in
    wherever they are by now. The client and the
    project are in it as the file names them, so renaming one over there makes its entries
    new, and the earlier copies stay. The note is not in it, so one corrected here is
-   not brought in again; an entry whose time or project was changed over there is.
+   not brought in again; an entry whose time or project was changed over there is. A project
+   it made and never billed is offered to be billed even when every session in the file is here.
 7. **Times made up are said to be.** Entries with hours and no time of day, as all of
    Harvest's, are put one after another from nine, or earlier where they would run past
    midnight, or today past now. The days and the hours are right, which is what every balance and every
@@ -54,7 +56,9 @@ brings the sessions along. What a person is told is in
     before were invoiced from the old tracker, and appearing here as unbilled hours would
     be wrong. Each new freelance project is then billed to its client, who is found by name,
     an archived one brought back, or made. A row marked not billable is marked so here
-    wherever its day is billed, in a project that was billed before too. The file's rates are
+    on any freelance project, billed yet or not, so that it stays so once a client is set. A
+    project whose rows are all marked so comes in as not billable. A file with no billable row
+    at all says nothing by it: many people never set the mark. The file's rates are
     not taken along: they stand on each row, after whatever rounding the report had, and
     the person sets theirs once.
 
