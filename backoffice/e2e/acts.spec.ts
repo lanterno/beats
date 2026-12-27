@@ -204,7 +204,12 @@ for (const width of [360, 1440]) {
 		await page.getByLabel("Exact address or account id").fill(match.email);
 		await page.getByRole("button", { name: "Find this account" }).click();
 		await expect(page.getByRole("link", { name: "Open this account" })).toHaveCount(2);
-		await expect(page.getByRole("row", { name: /Only typed .* Never finished/ })).toBeVisible();
+		// A row of the table, which on a phone is a card.
+		await expect(
+			page
+				.getByRole(width === 360 ? "listitem" : "row")
+				.filter({ hasText: /Only typed.*Never finished/ }),
+		).toBeVisible();
 		await settled(page);
 		expect(await inaccessible(page)).toEqual([]);
 		expect(await sticksOut(page)).toEqual([]);
@@ -220,6 +225,31 @@ test("the menu fits a small laptop, and marks where an account was opened from",
 	const menu = page.getByRole("navigation", { name: "Back office" });
 	await expect(menu.getByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
 	await expect(menu.getByRole("button", { name: "Records" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the menu of a phone opens over the page, and a page picked in it closes it", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 640 });
+	await open(page, busy, "/");
+	const button = page.getByRole("button", { name: /^Menu/ });
+	const menu = page.getByRole("navigation", { name: "Back office" });
+	await expect(menu).toBeHidden();
+	await button.click();
+	await expect(menu).toBeVisible();
+	expect(await inaccessible(page)).toEqual([]);
+	expect(await sticksOut(page)).toEqual([]);
+	await page.keyboard.press("Escape");
+	await expect(menu).toBeHidden();
+	await expect(button).toBeFocused();
+
+	// The last of the pages is reached on a small phone too.
+	await button.click();
+	await menu.getByRole("button", { name: "Records" }).click();
+	await menu.getByRole("link", { name: "Who can get in" }).click();
+	await expect(page).toHaveURL("/access");
+	await expect(page).toHaveTitle(/^Who can get in/);
+	await expect(menu).toBeHidden();
 });
 
 test.describe("what is the operator's to do", () => {

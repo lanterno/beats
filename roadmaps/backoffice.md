@@ -26,17 +26,13 @@ or `coach/` in `api/src/beats/`.
 
 ---
 
-## What is wrong with it today
+## What is worth keeping
 
-Measured on 2026-12-22 on two copies with made-up data, a small one and one with 164 accounts. The
-sentences that were not true and the pages that slid sideways on a phone were mended the same day
+What was wrong with it, measured on 2026-12-22 on two copies with made-up data, is mended: the
+sentences that were not true and the pages that slid sideways the same day, the phone on 2026-12-27
 ([docs/backoffice.md](../docs/backoffice.md) § *Deployment* and § *The pages*).
 
-- **It can hardly be used on a phone.** The menu is a strip 2,074 px long with three entries in
-  view, and the link that cancels a job is off the screen. The phone design approved in
-  [docs/backoffice-mock/](../docs/backoffice-mock/) was never built.
-
-Worth keeping: the title that is a sentence, a review before every act, empty states that say what
+The title that is a sentence, a review before every act, empty states that say what
 fills them, the "Back office" mark on every page, and an accessible base (axe finds almost
 nothing).
 
@@ -122,12 +118,7 @@ changed there when its step ships:
 
 In order. Each step ships on its own. Steps 1 and 2, the test that opens every page in a browser and the
 sentences that were not true, shipped on 2026-12-22, steps 3 and 4, Plan with the owner's answers and the *Records* entry of the menu, on 2026-12-25, step 5, the brake for a day with many people
-([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and steps 6 to 8, Results, Today, and one list of people with names and seats, on 2026-12-25.
-
-- [ ] **9. The phone** (M, only if the owner opens it there; Plan and the sign-up review
-  work on one before this). A Menu button in place of the strip, tables as cards under 640 px in the one
-  shared `Table` (`shared/ui/index.tsx:170`), a title and a skip link per page. *Done when* every act can
-  be reached at 360 px without sliding a table.
+([docs/backoffice.md](../docs/backoffice.md) § *Controls* and its runbook), on 2026-12-24, and steps 6 to 8, Results, Today, and one list of people with names and seats, on 2026-12-25, and step 9, the phone, on 2026-12-27.
 
 ### Later, each on its own sign
 

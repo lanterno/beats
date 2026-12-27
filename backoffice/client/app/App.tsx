@@ -12,7 +12,7 @@
  */
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { Palette } from "@/app/Palette";
 import { Access } from "@/pages/Access";
@@ -35,7 +35,7 @@ import { get } from "@/shared/api/client";
 import type { OperatorMe, PlanState, QueueRow } from "@/shared/api/schema";
 import { APP_NAME } from "@/shared/config/brand";
 import { applyHour, type Hour, readHour } from "@/shared/lib/hour";
-import { type Badge, type Entry, GROUPS, isUnder, RECORDS } from "@/shared/lib/menu";
+import { type Badge, type Entry, GROUPS, isUnder, placeOf, RECORDS } from "@/shared/lib/menu";
 import { waitingForOwner } from "@/shared/lib/plan";
 import { jobsOn, yours } from "@/shared/lib/queue";
 import { deployment } from "@/shared/lib/where";
@@ -49,6 +49,7 @@ import {
 	FlagIcon,
 	LinesIcon,
 	LockIcon,
+	MenuIcon,
 	MonitorIcon,
 	MoonIcon,
 	PersonIcon,
@@ -144,7 +145,7 @@ function Topbar() {
 }
 
 const ENTRY =
-	"flex h-11 shrink-0 items-center gap-2.5 rounded-full px-3.5 text-[14px] whitespace-nowrap lg:h-10";
+	"flex h-11 items-center gap-2.5 rounded-full px-3.5 text-[14px] whitespace-nowrap lg:h-10";
 
 function BadgeCount({ count }: { count: number }) {
 	return count > 0 ? (
@@ -168,7 +169,7 @@ function NavEntry({ entry, count }: { entry: Entry; count: number }) {
 	);
 }
 
-function Nav() {
+function useCounts(): Record<Badge, number> {
 	// Under the keys the pages read them by, so that the badges and the pages
 	// are one cache and never disagree.
 	const queue = useQuery({
@@ -179,11 +180,14 @@ function Nav() {
 		queryKey: ["plan"],
 		queryFn: () => get<PlanState>("/api/operator/plan"),
 	});
-	const counts: Record<Badge, number> = {
+	return {
 		yours: queue.data ? yours(queue.data, new Date()).length : 0,
 		jobs: queue.data ? jobsOn(queue.data) : 0,
 		plan: plan.data?.plan ? waitingForOwner(plan.data.plan, plan.data.asked).length : 0,
 	};
+}
+
+function Nav({ counts }: { counts: Record<Badge, number> }) {
 	const countOf = (entry: Entry) => (entry.badge ? counts[entry.badge] : 0);
 
 	const { pathname } = useLocation();
@@ -192,21 +196,18 @@ function Nav() {
 	// The page you are on is never hidden from the menu.
 	const open = opened || inRecords;
 	return (
-		<nav
-			aria-label="Back office"
-			className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:gap-3 lg:overflow-visible lg:px-0"
-		>
+		<nav aria-label="Back office" className="flex flex-col gap-3">
 			{GROUPS.map((group) => (
-				<div key={group.items[0]?.to} className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5">
+				<div key={group.items[0]?.to} className="flex flex-col gap-0.5">
 					{group.label ? (
-						<p className="hidden px-3.5 pb-1 text-[12px] text-ink-muted lg:block">{group.label}</p>
+						<p className="px-3.5 pb-1 text-[12px] text-ink-muted">{group.label}</p>
 					) : null}
 					{group.items.map((entry) => (
 						<NavEntry key={entry.to} entry={entry} count={countOf(entry)} />
 					))}
 				</div>
 			))}
-			<div className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5">
+			<div className="flex flex-col gap-0.5">
 				<button
 					type="button"
 					aria-expanded={open}
@@ -226,22 +227,56 @@ function Nav() {
 	);
 }
 
-function Shell() {
+/** What stands beside every page: the menu, the hour and who you are. On a
+ * phone it is folded behind a button in a bar that stays, and any change of
+ * page folds it again. */
+function Sidebar() {
 	const me = useQuery({ queryKey: ["me"], queryFn: () => get<OperatorMe>("/api/operator/me") });
+	const counts = useCounts();
+	const { key } = useLocation();
+	// The visit it was opened on: on the next one it is closed.
+	const [openedOn, setOpenedOn] = useState<string | null>(null);
+	const open = openedOn === key;
+	const button = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (!open) return;
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key !== "Escape") return;
+			setOpenedOn(null);
+			button.current?.focus();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [open]);
 	return (
-		<div className="min-h-screen lg:flex">
-			<aside className="sticky top-0 z-10 flex flex-col gap-2.5 bg-panel-solid px-4 pt-3 pb-2 shadow-[var(--shadow-hairline)] lg:h-screen lg:w-[236px] lg:shrink-0 lg:gap-6 lg:overflow-y-auto lg:bg-sidebar lg:px-3 lg:py-5 lg:shadow-none">
-				<div className="flex items-center gap-2.5 lg:px-2">
-					<BrandMark className="size-10 shrink-0" />
-					<div className="flex items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
-						<span className="font-heading text-[17px] leading-none font-extrabold">{APP_NAME}</span>
-						<span className="rounded-full bg-ink px-2 py-0.5 text-[12px] leading-tight font-bold text-panel-solid">
-							Back office
-						</span>
-					</div>
+		<aside className="sticky top-0 z-10 flex max-h-dvh flex-col bg-panel-solid px-4 shadow-[var(--shadow-hairline)] lg:h-screen lg:w-[236px] lg:shrink-0 lg:gap-6 lg:overflow-y-auto lg:bg-sidebar lg:px-3 lg:py-5 lg:shadow-none">
+			<div className="flex shrink-0 items-center gap-2.5 py-2 lg:px-2 lg:py-0">
+				<BrandMark className="size-10 shrink-0" />
+				<div className="flex items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
+					<span className="font-heading text-[17px] leading-none font-extrabold">{APP_NAME}</span>
+					<span className="rounded-full bg-ink px-2 py-0.5 text-[12px] leading-tight font-bold whitespace-nowrap text-panel-solid">
+						Back office
+					</span>
 				</div>
-				<Nav />
-				<footer className="mt-auto hidden flex-col gap-2.5 lg:flex lg:px-2">
+				<button
+					ref={button}
+					type="button"
+					aria-expanded={open}
+					aria-controls="menu"
+					onClick={() => setOpenedOn(open ? null : key)}
+					className="ml-auto inline-flex h-11 items-center gap-2 rounded-full bg-wash px-3.5 text-[14px] font-medium lg:hidden"
+				>
+					<MenuIcon />
+					Menu
+					<BadgeCount count={open ? 0 : counts.yours + counts.plan} />
+				</button>
+			</div>
+			<div
+				id="menu"
+				className={`${open ? "flex" : "hidden"} min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain pt-1 pb-5 lg:flex lg:overflow-visible lg:p-0`}
+			>
+				<Nav counts={counts} />
+				<footer className="mt-auto flex flex-col gap-2.5 px-2">
 					<HourPicker />
 					{me.data ? (
 						<p className="text-[13px] leading-snug">
@@ -252,8 +287,30 @@ function Shell() {
 						</p>
 					) : null}
 				</footer>
-			</aside>
-			<main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
+			</div>
+		</aside>
+	);
+}
+
+function Shell() {
+	const { pathname } = useLocation();
+	useEffect(() => {
+		document.title = `${placeOf(pathname)} · Back office · ${APP_NAME}`;
+	}, [pathname]);
+	return (
+		<div className="min-h-screen lg:flex">
+			<a
+				href="#page"
+				className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-20 focus:rounded-full focus:bg-ink focus:px-5 focus:py-2.5 focus:text-[14px] focus:font-bold focus:text-panel-solid"
+			>
+				Skip to the page
+			</a>
+			<Sidebar />
+			<main
+				id="page"
+				tabIndex={-1}
+				className="min-w-0 flex-1 scroll-mt-16 px-4 py-6 outline-none sm:px-8 sm:py-8 lg:scroll-mt-0"
+			>
 				<div className="mx-auto max-w-[1148px]">
 					<Topbar />
 					<Routes>

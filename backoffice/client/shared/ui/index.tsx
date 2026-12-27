@@ -9,6 +9,7 @@ import { type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState }
 import { Link } from "react-router";
 import { plainMessage } from "@/shared/lib/errors";
 import { dayOf } from "@/shared/lib/format";
+import { useNarrow } from "@/shared/lib/useNarrow";
 import { ArrowLeftIcon } from "./icons";
 
 export function Page({
@@ -128,6 +129,7 @@ const COLUMN: Record<ColumnKind, string> = {
 
 const kindOf = (column: Column): ColumnKind => (typeof column === "string" ? "text" : column.kind);
 const labelOf = (column: Column): string => (typeof column === "string" ? column : column.label);
+const isUnseen = (column: Column): boolean => typeof column !== "string" && column.unseen === true;
 
 /**
  * A box that scrolls what does not fit in it, by the keyboard too: while it
@@ -167,6 +169,50 @@ export function Scroller({
 	);
 }
 
+/** A table's rows on a phone, a card each: its name first, then every other
+ * column beside its heading, and last what can be done with it. The name is
+ * the first column of words; a row of dates and figures alone has none. */
+function Cards({ head, rows }: { head: Column[]; rows: ReactNode[][] }) {
+	const name = head.findIndex((column) => kindOf(column) === "text" && !isUnseen(column));
+	const facts = head.flatMap((column, j) => (j === name || isUnseen(column) ? [] : [j]));
+	const acts = head.flatMap((column, j) => (isUnseen(column) ? [j] : []));
+	return (
+		<ul className="pb-3 text-[14px]">
+			{rows.map((cells, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: as the table's rows, below
+				<li key={i} className="border-t border-hairline px-6 py-2.5">
+					{name >= 0 ? (
+						<div className="mb-1 font-medium break-words">
+							<span className="sr-only">{labelOf(head[name] ?? "")}: </span>
+							{cells[name]}
+						</div>
+					) : null}
+					<dl>
+						{facts.map((j) => (
+							<div key={j} className="flex items-baseline justify-between gap-3 py-0.5">
+								<dt className="max-w-[55%] shrink-0 text-[13px] text-ink-muted">
+									{labelOf(head[j] ?? "")}
+								</dt>
+								<dd className={`min-w-0 break-words ${COLUMN[kindOf(head[j] ?? "")]}`}>
+									{cells[j]}
+								</dd>
+							</div>
+						))}
+					</dl>
+					{acts.map((j) =>
+						cells[j] ? (
+							<div key={j} className="flex min-h-10 items-center [&>a]:py-2.5">
+								{cells[j]}
+							</div>
+						) : null,
+					)}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+/** Two columns fit a phone as they are, and more of them are cards there. */
 export function Table({
 	head,
 	rows,
@@ -177,7 +223,9 @@ export function Table({
 	/** Why it is empty and what fills it. */
 	empty: ReactNode;
 }) {
+	const narrow = useNarrow();
 	if (rows.length === 0) return <>{empty}</>;
+	if (narrow && head.length > 2) return <Cards head={head} rows={rows} />;
 	return (
 		<Scroller
 			label={`Table that scrolls: ${head.map(labelOf).join(", ")}`}
@@ -192,8 +240,8 @@ export function Table({
 								scope="col"
 								className={`px-2.5 py-1.5 font-medium first:pl-6 last:pr-6 ${kindOf(column) === "figure" ? "text-right" : ""}`}
 							>
-								{typeof column !== "string" && column.unseen ? (
-									<span className="sr-only">{column.label}</span>
+								{isUnseen(column) ? (
+									<span className="sr-only">{labelOf(column)}</span>
 								) : (
 									labelOf(column)
 								)}
@@ -209,7 +257,7 @@ export function Table({
 								<td
 									// biome-ignore lint/suspicious/noArrayIndexKey: a cell's column is its identity
 									key={j}
-									className={`px-2.5 py-[7px] align-middle first:pl-6 last:pr-6 ${COLUMN[kindOf(head[j] ?? "")]}`}
+									className={`px-2.5 py-[7px] align-middle first:pl-6 last:pr-6 ${COLUMN[kindOf(head[j] ?? "")]} ${narrow && j === 0 ? "wrap-anywhere" : ""}`}
 								>
 									{cell}
 								</td>

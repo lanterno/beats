@@ -116,13 +116,13 @@ export function Audit() {
 					/>
 				</div>
 				<Table
-					head={[day("When"), "Operator", "Command", "Subject", "What changed"]}
+					head={[day("When"), "Command", "Operator", "Subject", "What changed"]}
 					rows={rows.map((r) => [
 						minuteOf(r.at),
+						text(r.command),
 						<span key="who" className="break-words">
 							{text(r.operator_email)}
 						</span>,
-						text(r.command),
 						<Subject key="subject" row={r} />,
 						<Change key="change" row={r} />,
 					])}

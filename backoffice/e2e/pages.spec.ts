@@ -1,13 +1,13 @@
 /**
  * Every page, on every day, at the width of a small phone and of a desk
- * (docs/backoffice.md § The pages): it does not slide sideways, it has one
- * title, nothing lands in the console, axe finds nothing, and no part of it
+ * (docs/backoffice.md § The pages): it does not slide sideways, nor does
+ * anything in it on the phone, it has one title, nothing lands in the console, axe finds nothing, and no part of it
  * says that it failed but on the day everything does.
  */
 
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { inaccessible, open, sticksOut } from "./backoffice";
+import { inaccessible, open, slides, sticksOut } from "./backoffice";
 import { ACCOUNT, busy, JOB, ORGANISATION, outage, quiet } from "./days";
 
 /** Each of a page's faults is told, not only the first. */
@@ -71,6 +71,7 @@ for (const [name, day] of Object.entries({ quiet, busy, outage })) {
 					});
 					softly(await inaccessible(page), "axe").toEqual([]);
 					softly(await sticksOut(page), "sticks out").toEqual([]);
+					if (width === 360) softly(await slides(page), "slides").toEqual([]);
 					softly(await page.locator("h1").count(), "titles").toBe(1);
 					softly(problems, "console").toEqual([]);
 					if (day !== outage)

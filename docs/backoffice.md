@@ -624,7 +624,7 @@ revisit if the back office ever needs to deploy apart from the API.
   the deploy and not in front of it: each route on a quiet day, a busy one and one with
   the database away, at 360 px at dusk and 1,440 px in the afternoon, served by
   `operator_server` with those headers and drawn in its own typefaces. It fails on a page
-  that slides sideways, has no title or two, logs an error, has a fault axe finds, its
+  that slides sideways, or on the phone holds anything that does, has no title or two, logs an error, has a fault axe finds, its
   contrasts included, or says that it could not be read on a day when everything can. The days are made up and typed by the API's schema, so it needs
   neither the API nor a database.
 - **Not in the self-hosted bundle.** IAP doesn't exist outside GCP, and
@@ -838,8 +838,16 @@ cannot keep.
   Releases, Capacity and cost, and Limits and abuse; and last *Records*, one entry that opens
   onto the five pages that are seldom needed: Jobs and windows, Privacy and compliance, Audit
   log, Runbooks and Who can get in. It stands open while one of them is shown, and carries the
-  count of failed jobs while it is closed. The menu, the phone's strip and the palette read one
+  count of failed jobs while it is closed. The menu and the palette read one
   list (`client/shared/lib/menu.ts`), and it fits 1,280 by 800 without sliding.
+- **On a phone** (2026-12-27) the menu is folded behind a *Menu* button in a bar that stays,
+  with the count of what waits for the owner on it, and holds the hour and who you are too;
+  picking a page folds it. A table of three columns or more is a card per row under 640 px,
+  in the one shared `Table`: its name, then each column beside its heading, then its acts.
+  Nothing has to be slid sideways to be read or pressed, which `e2e/pages.spec.ts` holds
+  every page to at 360 px. A tab is named by the kind of page and never by whose it is
+  (*An account*), because its title is kept in the browser's history, and the first thing
+  the keyboard reaches is a link past the menu.
 - **Plan** (`GET /api/operator/plan`; § The plan): how many things wait for the owner and how
   long they take, each opening in place with why, the words to copy, the place's rules
   and its answers, and below them what the owner answered, to be taken back; the bets, each with its count on a line that shows where we stop and go on;

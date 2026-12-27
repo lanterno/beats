@@ -130,6 +130,21 @@ export function sticksOut(page: Page): Promise<string[]> {
 	});
 }
 
+/** The boxes whose content can only be read by sliding it sideways. */
+export function slides(page: Page): Promise<string[]> {
+	return page.evaluate(() =>
+		[...document.querySelectorAll("body *")]
+			.filter(
+				(el) =>
+					/auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1,
+			)
+			.map(
+				(el) =>
+					`${el.getAttribute("aria-label") ?? el.className}: ${el.scrollWidth} in ${el.clientWidth}`,
+			),
+	);
+}
+
 /** Until what the page measures after it has drawn, such as whether a table
  * scrolls, has been measured and drawn in its turn. */
 function drawn(page: Page): Promise<void> {

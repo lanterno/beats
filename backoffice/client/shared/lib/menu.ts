@@ -1,6 +1,5 @@
 /**
- * Every page there is to go to, once: the menu, the phone's strip and ⌘K all
- * read it (docs/backoffice.md § The pages, The menu).
+ * Every page there is to go to, once: the menu and ⌘K both read it (docs/backoffice.md § The pages, The menu).
  */
 
 /** What an entry's badge counts. Today's is what is the operator's to do, as
@@ -58,3 +57,18 @@ export const isUnder = (entry: Entry, pathname: string): boolean =>
 	pathname === entry.to ||
 	(entry.to !== "/" && pathname.startsWith(`${entry.to}/`)) ||
 	(entry.to === "/people" && pathname.startsWith("/accounts/"));
+
+/** The pages that are about one of something, by how their address begins. */
+const ONE_OF: ReadonlyArray<[string, string]> = [
+	["/accounts/", "An account"],
+	["/organisations/", "An organisation"],
+	["/review/", "A review"],
+	["/runbooks/", "A runbook"],
+];
+
+/** What a page is called in its tab. By its address alone, and never by whose
+ * it is or what it found: a tab's title is kept in the browser's history. */
+export const placeOf = (pathname: string): string =>
+	PAGES.find((entry) => entry.to === pathname)?.label ??
+	ONE_OF.find(([start]) => pathname.startsWith(start))?.[1] ??
+	"No such page";
