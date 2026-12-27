@@ -432,6 +432,13 @@ class TestSuggestDailyPlan:
         # capped by remaining (10h = 600m), so stays at 60.
         assert result[0]["suggested_minutes"] == 60
 
+    async def test_what_runs_counts_towards_the_week(self):
+        """As it does on the project's page beside it."""
+        project = Project(id="p1", name="Acme", weekly_goal=1, goal_type=GoalType.TARGET)
+        running = Beat(project_id="p1", start=datetime.now(UTC) - timedelta(hours=2))
+        svc = _intel_service(beats=[running], projects=[project])
+        assert await svc.suggest_daily_plan(running.start.date()) == []
+
     def test_governed_project_counts_remaining_against_the_contracts_expectation(self):
         """On a day job the contract governs, the map carries what the week
         expects after holidays and absences — 25.6 h with a day of vacation

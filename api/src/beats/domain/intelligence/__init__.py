@@ -100,6 +100,9 @@ class IntelligenceService:
 
     async def suggest_daily_plan(self, target_date: date, tz: ZoneInfo = UTC_TZ) -> list[dict]:
         beats = await _beats_covering(self.beat_repo, target_date - timedelta(weeks=8), target_date)
+        # What runs counts towards the week, as on the project's page.
+        if (running := await self.beat_repo.get_active()) is not None:
+            beats.append(running)
         projects = await self.project_repo.list(archived=False)
         goals = await week_goals(projects, _monday_of(target_date), self.contracts)
         return suggest_daily_plan(beats, projects, target_date, tz, goals)

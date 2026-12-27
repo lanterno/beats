@@ -68,6 +68,9 @@ class _FakeIntelBeatRepo(_FakeBeatRepo):
     """Extends _FakeBeatRepo with the methods IntelligenceService
     consumes beyond what AnalyticsService needs."""
 
+    async def get_active(self) -> Beat | None:
+        return next((b for b in self._beats if b.end is None), None)
+
 
 class _FakeProjectRepo:
     """Returns a fixed project list, optionally filtered by archived."""

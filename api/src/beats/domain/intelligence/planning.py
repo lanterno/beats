@@ -28,7 +28,7 @@ def suggest_daily_plan(
     """Suggest up to 3 projects and durations to focus on today.
 
     Pure: `beats` are the completed beats of the eight weeks up to
-    `target_date` (`_beats_covering`), and `goals` is what each project's
+    `target_date` (`_beats_covering`) and the running one, and `goals` is what each project's
     week asks for (`week_goals`) — on a day job the contract governs, the
     week's expectation after holidays and absences, counted against the
     hours of the days the balance counts, so the remaining hours quoted here

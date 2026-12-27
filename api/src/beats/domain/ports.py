@@ -126,14 +126,17 @@ class BeatByIdReader(Protocol):
 
 
 class CoachBeatReader(CompletedBeatReader, PagedBeatReader, BeatByIdReader, Protocol):
-    """What the coach reads of finished beats: the reads the domain services
-    it calls need, and the pages its own tools list."""
+    """What the coach reads of beats: the reads the domain services it calls
+    need, and the pages its own tools list."""
+
+    async def get_active(self) -> Beat | None: ...
 
 
 class RangeBeatReader(Protocol):
-    """Just the date-range read — all the intelligence services need."""
+    """The date-range read and what runs now — all the intelligence services need."""
 
     async def list_completed_in_range(self, start: date, end: date) -> list[Beat]: ...
+    async def get_active(self) -> Beat | None: ...
 
 
 class ProjectLister(Protocol):
