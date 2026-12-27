@@ -44,6 +44,7 @@ from beats.domain.exceptions import (
     OrganisationStillClosing,
     OwnerRoleReserved,
     ProjectHasBilling,
+    ProjectHasContracts,
     ProjectNotFound,
     RequesterNotHighest,
     RetentionBelowFloor,
@@ -65,6 +66,7 @@ from beats.domain.models import (
     OrgMembership,
     OrgProject,
     OrgRole,
+    ProjectKind,
 )
 from beats.domain.organisation_record import (
     Archive,
@@ -820,7 +822,18 @@ class OrganisationService:
     async def update_project(
         self, organisation_id: str, actor: str, project_id: str, fields: dict[str, Any]
     ) -> ProjectMembers:
+        """Write the organisation's fields of one of its projects. A day job
+        with a contract on any assignment, ended ones included, stays one (409
+        PROJECT_HAS_CONTRACTS)."""
         await self._member(organisation_id, actor, OrgRole.ADMIN)
+        kind = fields.get("kind", ProjectKind.DAY_JOB)
+        if kind is not ProjectKind.DAY_JOB:
+            stored = await self.store.get_project(organisation_id, project_id)
+            on_it = await self.store.list_assignments(
+                organisation_id, project_id=project_id, active_only=False
+            )
+            if stored and stored.kind is not kind and any(a.contract for a in on_it):
+                raise ProjectHasContracts()
         project = await self.store.update_project(organisation_id, project_id, fields)
         if project is None:
             raise ProjectNotFound(project_id)

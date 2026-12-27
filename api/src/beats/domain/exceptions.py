@@ -396,6 +396,18 @@ class ProjectHasBilling(DomainException):
     code = "PROJECT_HAS_BILLING"
 
 
+class ProjectHasContracts(DomainException):
+    """Raised when an organisation's day job would become another kind while
+    somebody's contract is on it, a former member's too: the member's pages
+    would stop reading it, and the record would go on with its balance."""
+
+    status_code = 409
+    message = (
+        "Somebody has a contract on this project, now or from before, so it has to stay a day job"
+    )
+    code = "PROJECT_HAS_CONTRACTS"
+
+
 class RetroactiveChange(DomainException):
     """Raised when a write would change billable figures before the current
     month and the caller did not say `rewrite_past`. Those months may have

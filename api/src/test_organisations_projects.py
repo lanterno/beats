@@ -301,6 +301,36 @@ class TestConnectingAProject:
         assert [e["day"] for e in row["entries"]] == ["2026-03-04", "2026-03-05"]
 
 
+class TestTheKindOfAProjectWithContracts:
+    def test_it_stays_a_day_job_for_a_former_members_contract_too(self, client, auth_headers):
+        """Made a side project, the member's pages showed no contract while
+        the record went on with its balance."""
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member)
+
+        def become(project: dict, kind: str, name: str):
+            return client.put(
+                f"/api/organisations/{org['id']}/projects/{project['id']}",
+                json={"name": name, "kind": kind},
+                headers=auth_headers,
+            )
+
+        for _ in ("on it", "taken off it"):
+            refused = become(project, "side_project", "Platform")
+            assert (refused.status_code, refused.json()["code"]) == (409, "PROJECT_HAS_CONTRACTS")
+            client.delete(
+                f"/api/organisations/{org['id']}/projects/{project['id']}/members/{member_id}",
+                headers=auth_headers,
+            )
+        # Its other fields are written as ever, the kind sent along unchanged.
+        assert become(project, "day_job", "Renamed").json()["name"] == "Renamed"
+
+        # With nobody's contract on it, a project changes kind freely.
+        bare = _org_project(client, auth_headers, org["id"], name="Bare", kind="day_job")
+        _assign(client, auth_headers, org["id"], bare["id"], member_id)
+        assert become(bare, "freelance", "Bare").json()["kind"] == "freelance"
+
+
 class TestLeavingAndRemoval:
     def _acme(self, client, admin, member) -> tuple[dict, dict, str]:
         org = _create_org(client, admin)

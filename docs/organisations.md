@@ -449,8 +449,9 @@ anything of the member's. Codes: `ORGANISATION_NOT_FOUND`
 `ABSENCE_REQUEST_NOT_FOUND` 404, `REQUEST_DECIDED` 409, `TEAM_NOT_FOUND`
 404, `OUTSIDE_MANAGER_SCOPE` 403; the later stage-4 work adds
 `MERGE_INTO_ITSELF` 409, `CLOSE_NOTICE_TOO_SHORT` 409,
-`ORGANISATION_NOT_CLOSING` 409, `ORGANISATION_STILL_CLOSING` 409 and
-`RETENTION_BELOW_FLOOR` 409. Shared codes answer here too:
+`ORGANISATION_NOT_CLOSING` 409, `ORGANISATION_STILL_CLOSING` 409,
+`RETENTION_BELOW_FLOOR` 409 and `PROJECT_HAS_CONTRACTS` 409, for a day job made
+another kind while somebody, a former member too, has a contract on it. Shared codes answer here too:
 `PROJECT_HAS_BILLING` 409 on connect, `UNKNOWN_HOLIDAY_REGION` 400 and
 `INVALID_TIMEZONE` 400 on the settings and the employer's contract, and the
 contract's own 409s (`ADJUSTMENT_OUTSIDE_BALANCE`,
@@ -693,7 +694,9 @@ what only matters past a handful of people. Decisions 21–30:
     purge left behind it (decision 38). Refused while
     an approved timesheet exists on either side (409 `PERIOD_APPROVED`
     naming the earliest frozen month): a stored close must not gain or
-    lose rows silently — reopen first. A sheet submitted over the source
+    lose rows silently — reopen first. Refused too where the source's contract
+    would move to a project that is no day job (409 `NOT_A_DAY_JOB`), since no
+    page would read it there. A sheet submitted over the source
     alone is dropped and resubmitted over the merged project; the source
     document is deleted; the audit log holds the whole act, with counts.
     A project holds one day off and one balance adjustment per person and

@@ -64,7 +64,7 @@ class TestMergingAProject:
 
     def test_the_duplicate_folds_in_and_the_stamps_decide_what_crosses(self, client, auth_headers):
         org = _create_org(client, auth_headers)
-        platform = _org_project(client, auth_headers, org["id"], name="Platform")
+        platform = _org_project(client, auth_headers, org["id"], name="Platform", kind="day_job")
         member = _new_user()
         member_id = _member_of(client, auth_headers, org["id"], member)
         mine = self._tracked(client, member)
@@ -109,7 +109,7 @@ class TestMergingAProject:
         self, client, auth_headers
     ):
         org = _create_org(client, auth_headers)
-        platform = _org_project(client, auth_headers, org["id"], name="Platform")
+        platform = _org_project(client, auth_headers, org["id"], name="Platform", kind="day_job")
         member = _new_user()
         member_id = _member_of(client, auth_headers, org["id"], member)
         _assign(client, auth_headers, org["id"], platform["id"], member_id)
@@ -161,7 +161,7 @@ class TestMergingAProject:
         """The two places a member names a project that is not a row of
         theirs. Left behind they point at the document the merge deletes."""
         org = _create_org(client, auth_headers)
-        platform = _org_project(client, auth_headers, org["id"], name="Platform")
+        platform = _org_project(client, auth_headers, org["id"], name="Platform", kind="day_job")
         member = _new_user()
         _member_of(client, auth_headers, org["id"], member)
         mine = self._tracked(client, member)
@@ -309,3 +309,23 @@ class TestMergingAProject:
         merged = self._merge(client, auth_headers, org["id"], source["id"], target["id"])
         assert merged.status_code == 200, merged.text
         assert days(target) == [["2026-03-04"]]
+
+    @pytest.mark.parametrize("already_on_it", [False, True])
+    def test_no_contract_moves_to_a_project_that_is_no_day_job(
+        self, client, auth_headers, already_on_it
+    ):
+        """The member's pages would show none, and the record go on with it."""
+        member = _new_user()
+        org, employed, member_id = _employed(client, auth_headers, member)
+        _beat(client, member, employed["id"], "2026-03-04T09:00:00", 60)
+        side = _org_project(client, auth_headers, org["id"], name="Side", kind="side_project")
+        if already_on_it:
+            _assign(client, auth_headers, org["id"], side["id"], member_id)
+
+        refused = self._merge(client, auth_headers, org["id"], employed["id"], side["id"])
+        assert (refused.status_code, refused.json()["code"]) == (409, "NOT_A_DAY_JOB")
+        [row] = _members_of_record(_record(client, auth_headers, org["id"]), employed["id"])
+        assert (row["has_contract"], len(row["entries"])) == (True, 1)
+        # The other way round the contract stays where it is.
+        merged = self._merge(client, auth_headers, org["id"], side["id"], employed["id"])
+        assert merged.status_code == 200, merged.text

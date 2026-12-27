@@ -7,12 +7,13 @@ and documents go in. Who may ask, and the audit entry, are
 from datetime import date, datetime
 from typing import Any, NamedTuple
 
-from beats.domain.exceptions import PeriodApproved
+from beats.domain.exceptions import NotADayJob, PeriodApproved
 from beats.domain.models import (
     CarriedBalance,
     Organisation,
     OrgAssignment,
     OrgProject,
+    ProjectKind,
     TimesheetStatus,
 )
 from beats.domain.organisation_record import merged_carry
@@ -37,10 +38,10 @@ def _latest[T: (datetime, date)](left: T | None, right: T | None) -> T | None:
     return max(left, right)
 
 
-def _brings_the_contract(existing: OrgAssignment, a: OrgAssignment) -> bool:
+def _brings_the_contract(existing: OrgAssignment | None, a: OrgAssignment) -> bool:
     """Whether the contract that survives is the source's: only where the
-    target's assignment has none."""
-    return existing.contract is None and a.contract is not None
+    target's assignment, if there is one, has none."""
+    return a.contract is not None and (existing is None or existing.contract is None)
 
 
 def fold(
@@ -93,7 +94,8 @@ async def merge_projects(
     PERIOD_APPROVED): a frozen figure must not gain or lose rows silently;
     reopen first. A sheet submitted over the source alone is dropped — its
     month no longer stands apart — and is resubmitted over the merged
-    project.
+    project. Refused too where a contract would move to a project that is no
+    day job (409 NOT_A_DAY_JOB), whose pages read none.
 
     A person may have a day off, or a balance adjustment, on one date on both
     projects, and one project holds one a day. The one from the side whose
@@ -124,6 +126,10 @@ async def merge_projects(
     source_kept_for: set[str] = set()
     for a in on_source:
         existing = await store.assignment(organisation_id, target.id, a.user_id)
+        if _brings_the_contract(existing, a) and target.kind is not ProjectKind.DAY_JOB:
+            raise NotADayJob(
+                f"{target.name} is no day job, so the contracts on {source.name} cannot move to it"
+            )
         if existing is None:
             folded.append(a.model_copy(update={"project_id": target.id}))
             continue

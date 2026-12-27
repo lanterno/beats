@@ -691,7 +691,7 @@ class TestWhenAProjectGoes:
         self, client, auth_headers, life, mongo
     ):
         org_id = mongo.org_members.find_one({"user_id": life.user_id})["organisation_id"]
-        into = _org_project(client, auth_headers, org_id, "Platform")
+        into = _org_project(client, auth_headers, org_id, "Platform", kind="day_job")
         _assign(client, auth_headers, org_id, into["id"], life.user_id)
         one, both = (
             _limited(client, life, ids)
@@ -721,7 +721,7 @@ class TestWhenAProjectGoes:
         gave the other: an admin's merge does not give it for them."""
         org_id = mongo.org_members.find_one({"user_id": life.user_id})["organisation_id"]
         projects = f"/api/organisations/{org_id}/projects"
-        into = _org_project(client, auth_headers, org_id, "Platform")
+        into = _org_project(client, auth_headers, org_id, "Platform", kind="day_job")
         _assign(client, auth_headers, org_id, into["id"], life.user_id)
         _session(client, mongo, life, into["id"], 3, 30)
         assistant = _limited(client, life, [life.job["id"]])

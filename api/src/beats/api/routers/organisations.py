@@ -521,7 +521,9 @@ async def update_project(
 ):
     """Write the organisation's fields of one of its projects — name,
     colour, kind, description, repository, category, archived. A field left
-    out keeps its value. Admins."""
+    out keeps its value. A day job somebody has a contract on, or had when
+    they were taken off it, stays a day job (409 PROJECT_HAS_CONTRACTS).
+    Admins."""
     sent: dict[str, Any] = {k: getattr(request, k) for k in request.model_fields_set}
     return _project(await service.update_project(organisation_id, user_id, project_id, sent))
 
@@ -542,7 +544,9 @@ async def merge_project(
     project for the same work. Every row moves with its stamp untouched,
     assignments fold (the earlier shared-from; the target's contract
     stands), and the merged project is deleted. Refused while an approved
-    timesheet exists on either side (409 PERIOD_APPROVED). Admins."""
+    timesheet exists on either side (409 PERIOD_APPROVED), and where a
+    contract would move to a project that is not a day job (409
+    NOT_A_DAY_JOB). Admins."""
     return _project(await service.merge_project(organisation_id, user_id, project_id, request.into))
 
 
