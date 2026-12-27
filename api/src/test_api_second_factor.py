@@ -279,6 +279,7 @@ class TestSigningIn:
         assert found == {
             "session.refresh_token",
             "account.refresh_token",
+            "account.stay_signed_in",
             # A passkey's, at each door.
             "webauthn.verify_authentication",
             "auth.verify_registration",
@@ -443,6 +444,13 @@ class TestConfirming:
         fresh = {"Authorization": f"Bearer {renewed.json()['token']}"}
         assert on.post("/second-factor/start", headers=stale).status_code == 401
         assert on.post("/credentials/start", headers=fresh).status_code == 200
+
+    def test_a_browser_that_stays_signed_in_goes_on_staying(self, on):
+        stays = on.post("/stay-signed-in", {"stay": True}, headers=signed_in(on.id)).json()
+        held = {"Authorization": f"Bearer {stays['token']}"}
+        renewed = on.post("/reauth/code", {"code": on.code()}, headers=held).json()["token"]
+        payload = jwt.decode(renewed, options={"verify_signature": False})
+        assert payload["exp"] - payload["iat"] == 31 * 24 * 3600
 
     def test_a_provider_doesnt(self, on):
         refused = on.confirm_through_provider()

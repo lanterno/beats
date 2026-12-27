@@ -190,12 +190,20 @@ async def logout(request: Request, user_id: CurrentUserId) -> None:
     _session_manager.revoke_token(token)
     if payload is None:
         return
+    await _end_sign_in(user_id, session_id_of(payload))
+
+
+async def _end_sign_in(user_id: str, session_id: str) -> None:
+    """Have every instance refuse this sign-in's tokens."""
     # The last token this sign-in could hold was refreshed no later than an
-    # instance's cached account entry is stale, and lives a session's TTL.
-    until = datetime.now(UTC) + timedelta(
-        seconds=_session_manager.session_ttl + account_access.TTL_SECONDS
+    # instance's cached account entry is stale. It may be one that stays signed in,
+    # whatever the one in hand is. To the end of that day (UTC), so that the entry
+    # doesn't say at what time somebody stopped working.
+    last = datetime.now(UTC) + timedelta(
+        seconds=_session_manager.longest_ttl + account_access.TTL_SECONDS
     )
-    await account_access.end_session(Database.get_db(), user_id, session_id_of(payload), until)
+    until = (last + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    await account_access.end_session(Database.get_db(), user_id, session_id, until)
 
 
 class SignOutEverywhereRequest(BaseModel):
@@ -260,6 +268,36 @@ async def refresh_token(request: Request) -> RefreshResponse:
             detail="Invalid or expired token",
         )
     return RefreshResponse(token=new_token)
+
+
+class StaySignedInRequest(BaseModel):
+    stay: bool
+
+
+@router.post("/stay-signed-in", response_model=RefreshResponse)
+@limiter.limit("10/minute", key_func=account_key)
+async def stay_signed_in(
+    request: Request, body: StaySignedInRequest, user_id: CurrentUserId
+) -> RefreshResponse:
+    """Stay signed in on this browser until 30 days go by without it, or no longer.
+    Answers the token that takes the place of the one presented (docs/account-controls.md
+    § Staying signed in). Every door signs in for an hour, and this is asked for
+    afterwards, with the sign-in still fresh."""
+    if not body.stay:
+        # A sign-in of its own: what lives for 30 days ends with the one before, on
+        # every instance, where a replaced token ends on this one alone.
+        await _end_sign_in(user_id, request.state.session_id)
+        return RefreshResponse(
+            token=_session_manager.create_session_token(user_id, auth_time=request.state.auth_time)
+        )
+    await require_fresh_sign_in(request, user_id, "stay signed in here")
+    token = _session_manager.refresh_token(request.headers.get("Authorization", "")[7:], stays=True)
+    if token is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+    return RefreshResponse(token=token)
 
 
 @router.get("/me", response_model=UserResponse)

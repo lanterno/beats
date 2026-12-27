@@ -317,13 +317,17 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         time (a session's times are the account's own business). The cached
         entry remembers the day, and the update is conditional, so an account
         costs one write a day, not one a request, however many instances see
-        it."""
-        today = datetime.now(UTC).date()
+        it. The sign-ins a logout ended go with it once their time is up."""
+        now = datetime.now(UTC)
+        today = now.date()
         if access.last_seen_on == today:
             return
         await Database.get_db().users.update_one(
             {"_id": ObjectId(user_id), "last_seen_on": {"$ne": today.isoformat()}},
-            {"$set": {"last_seen_on": today.isoformat()}},
+            {
+                "$set": {"last_seen_on": today.isoformat()},
+                "$pull": {"ended_sessions": {"until": {"$lte": now}}},
+            },
         )
         account_access.note_seen(user_id, today)
 
@@ -499,6 +503,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                 # assistant token has no sign-in to be fresh.
                 request.state.auth_time = payload["auth_time"]
                 request.state.session_id = session_id_of(payload)
+                request.state.stays = payload.get("stay") is True
                 return await call_next(request)
 
             # Try device token

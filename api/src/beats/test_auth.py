@@ -164,13 +164,10 @@ class TestSessionManagerRevocation:
 
 
 class TestSessionManagerRefresh:
-    """refresh_token issues a new token from a valid one and
-    revokes the old. Pin both halves of the trade — losing
-    either would either let stolen tokens live forever (no
-    rotation) or break the user session on every refresh
-    attempt (no replacement)."""
+    """refresh_token issues a new token from a valid one, and the
+    old one ends a minute later."""
 
-    def test_refresh_issues_new_token_and_revokes_old(self):
+    def test_refresh_issues_a_new_token(self):
         sm = _sm()
         old = sm.create_session_token("user-1")
         new = sm.refresh_token(old)
@@ -180,7 +177,25 @@ class TestSessionManagerRefresh:
         payload = sm.validate_session_token(new)
         assert payload is not None
         assert payload["sub"] == "user-1"
-        # Old token is now invalid
+
+    def test_the_old_token_goes_on_for_a_minute_and_no_longer(self, monkeypatch):
+        """The browser's other tabs still hold it: refused at once, they sign out."""
+        sm = _sm()
+        old = sm.create_session_token("user-1")
+        sm.refresh_token(old)
+        assert sm.validate_session_token(old) is not None
+        now = time.time()
+        monkeypatch.setattr(time, "time", lambda: now + 61)
+        assert sm.validate_session_token(old) is None
+
+    def test_a_logout_ends_a_replaced_token_at_once(self):
+        sm = _sm()
+        old = sm.create_session_token("user-1")
+        sm.refresh_token(old)
+        sm.revoke_token(old)
+        assert sm.validate_session_token(old) is None
+        # And nothing gives it its minute back.
+        sm.revoke_token(old, after=60)
         assert sm.validate_session_token(old) is None
 
     def test_refresh_invalid_token_returns_none(self):
@@ -193,6 +208,20 @@ class TestSessionManagerRefresh:
         time.sleep(1.1)
         assert sm.refresh_token(token) is None
         assert sm.refresh_token("garbage") is None
+
+
+class TestStayingSignedIn:
+    @staticmethod
+    def _life(sm, token: str) -> int:
+        payload = sm.validate_session_token(token)
+        assert payload is not None
+        return payload["exp"] - payload["iat"]
+
+    def test_a_refresh_keeps_it_and_begins_the_30_days_again(self):
+        sm = _sm()
+        stays = sm.refresh_token(sm.create_session_token("user-1"), stays=True)
+        assert self._life(sm, stays) == 31 * 24 * 3600
+        assert self._life(sm, sm.refresh_token(stays)) == 31 * 24 * 3600
 
 
 class TestSessionManagerAuthTime:

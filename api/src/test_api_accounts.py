@@ -7,6 +7,7 @@ harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
 
 from api_helpers import arriving_from, signed_in
@@ -153,6 +154,37 @@ class TestLogoutOnEveryInstance:
 
         assert client.get("/api/projects/", headers=self._bearer(copy)).status_code == 401
         assert client.post("/api/account/refresh", headers=self._bearer(copy)).status_code == 401
+
+    def test_a_logout_outlasts_a_token_that_stays_signed_in(self, client, auth_info, mongo):
+        from bson import ObjectId
+
+        def stay(token: str, on: bool) -> str:
+            path = "/api/account/stay-signed-in"
+            resp = client.post(path, json={"stay": on}, headers=self._bearer(token))
+            assert resp.status_code == 200, resp.text
+            return resp.json()["token"]
+
+        def ended() -> list[dict]:
+            found = mongo.users.find_one({"_id": ObjectId(auth_info["user_id"])})
+            return found["ended_sessions"]
+
+        first = self._sign_in(auth_info["user_id"])
+        stays = stay(first, True)
+        logout = client.post("/api/account/logout", headers=self._bearer(first))
+        assert logout.status_code == 204
+        until = ended()[-1]["until"].replace(tzinfo=UTC)
+        assert until > datetime.now(UTC) + timedelta(days=31)
+        # A day, not a time of day.
+        assert (until.hour, until.minute, until.second) == (0, 0, 0)
+        assert client.get("/api/projects/", headers=self._bearer(stays)).status_code == 401
+
+        # And so does turning it off, which leaves an hour's.
+        stays = stay(self._sign_in(auth_info["user_id"]), True)
+        hour = stay(stays, False)
+        self._as_another_instance()
+        assert client.get("/api/projects/", headers=self._bearer(hour)).status_code == 200
+        refused = client.post("/api/account/refresh", headers=self._bearer(stays))
+        assert refused.status_code == 401
 
     def test_the_account_keeps_only_the_sign_ins_whose_tokens_may_still_live(
         self, client, auth_info, mongo
@@ -303,6 +335,20 @@ class TestAccountAPI:
         # The new token actually works on a protected endpoint.
         new_headers = {"Authorization": f"Bearer {new_token}"}
         assert client.get("/api/projects/", headers=new_headers).status_code == 200
+
+    def test_staying_signed_in_takes_a_fresh_sign_in_and_stopping_none(self, client, auth_info):
+        stale = signed_in(auth_info["user_id"], timedelta(minutes=11))
+        path = "/api/account/stay-signed-in"
+        refused = client.post(path, json={"stay": True}, headers=stale)
+        assert (refused.status_code, refused.json()["code"]) == (403, "REAUTH_REQUIRED")
+        assert client.post(path, json={"stay": False}, headers=stale).status_code == 200
+
+        fresh = signed_in(auth_info["user_id"], timedelta(minutes=1))
+        token = client.post(path, json={"stay": True}, headers=fresh).json()["token"]
+        payload = jwt.decode(token, options={"verify_signature": False})
+        assert payload["exp"] - payload["iat"] == 31 * 24 * 3600
+        # As old as the sign-in, so what asks for a recent one still does.
+        assert payload["auth_time"] < payload["iat"]
 
     def test_refresh_without_bearer_returns_401(self, client):
         resp = client.post("/api/account/refresh")

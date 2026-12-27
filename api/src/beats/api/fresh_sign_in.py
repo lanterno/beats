@@ -1,7 +1,7 @@
 """The routes that hand out a credential outliving the session that asks.
 
 Letting an assistant in, by a token or by signing in, adding a passkey, linking
-a single sign-on identity and pairing a device each leave whoever holds the
+a single sign-on identity, pairing a device and staying signed in each leave whoever holds the
 session with something that lasts after it: a session borrowed for a few minutes
 (a script injected into the page, a laptop left open) must not leave with one. So
 each takes a fresh sign-in, not only a live session (docs/account-controls.md

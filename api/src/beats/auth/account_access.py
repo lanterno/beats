@@ -171,7 +171,7 @@ async def end_session(db: AsyncDatabase, user_id: str, session_id: str, until: d
     `until` is when the last token that sign-in could still have is past its
     expiry; the entry is pointless after it, and every write drops the entries
     already past theirs, so the list holds at most the sign-ins ended in the
-    last hour or so. One pipeline update, so two logouts at once cannot lose
+    last month. One pipeline update, so two logouts at once cannot lose
     each other's entry. The ended sessions are deliberately not a field of
     `User`, so that nothing writes them back from a read made earlier.
     """

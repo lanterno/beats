@@ -73,10 +73,12 @@ def get_session_manager() -> SessionManager:
 
 
 def renewed_session(request: Request, user_id: str) -> str:
-    """A token for the sign-in (`sid`) the request came in, signed in now. The
-    one it came with is revoked, as a refresh revokes it."""
+    """A token for the sign-in (`sid`) the request came in, signed in now, and staying
+    signed in if that did. The one it came with is revoked at once."""
     _session_manager.revoke_token(request.headers.get("Authorization", "")[7:])
-    return _session_manager.create_session_token(user_id, session_id=request.state.session_id)
+    return _session_manager.create_session_token(
+        user_id, session_id=request.state.session_id, stays=request.state.stays
+    )
 
 
 def get_credential_storage() -> MongoCredentialStorage:
