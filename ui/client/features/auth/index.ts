@@ -40,6 +40,7 @@ export {
 	signOutEverywhere,
 	startAppSetup,
 	startSsoLink,
+	staySignedIn,
 	takeSsoState,
 } from "./api/authApi";
 export {
@@ -118,4 +119,5 @@ export {
 	subscribeToAuth,
 	takeUpSession,
 	useAuth,
+	useStaysSignedIn,
 } from "./stores/authStore";

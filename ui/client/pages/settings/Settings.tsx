@@ -56,6 +56,7 @@ import { NudgesSection } from "./NudgesSection";
 import { PasskeysSection } from "./PasskeysSection";
 import { SignOutEverywhereSection } from "./SignOutEverywhereSection";
 import { SingleSignOnSection } from "./SingleSignOnSection";
+import { StaySignedInSection } from "./StaySignedInSection";
 import { CHIP_BUTTON, HEADING, HEADING_ICON, LABEL, LEAD } from "./styles";
 import { WebhooksSection } from "./WebhooksSection";
 
@@ -293,6 +294,7 @@ export default function Settings() {
 				<AuthenticatorSection />
 				<NameSection />
 				<EmailAddressesSection />
+				<StaySignedInSection />
 				<SignOutEverywhereSection />
 				<AccountIdSection />
 			</TabPanel>

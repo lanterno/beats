@@ -9,7 +9,7 @@ import type {
 import { ApiError } from "@/shared/api";
 import { config } from "@/shared/config";
 import { deviceName } from "../lib/deviceName";
-import { clearSessionToken, getSessionToken, setSessionToken } from "../stores/authStore";
+import { clearSessionToken, setSessionToken } from "../stores/authStore";
 
 export interface RegisterStartResponse {
 	options: PublicKeyCredentialCreationOptionsJSON;
@@ -408,16 +408,28 @@ export async function logout(): Promise<void> {
 }
 
 /**
- * A fresh token for the session, or null when there is no session left to
- * refresh. A failure is thrown, not swallowed: a 401 ends the session and a
- * network error or a 5xx does not (`endsSession` in the auth store).
+ * The token that takes the place of `sent`. Not through the API client, which goes on with
+ * another tab's token where it finds `sent` replaced: the answer would then be for that
+ * one, and whoever asked would not know which had ended. A failure is thrown, not
+ * swallowed: a 401 ends the session and a network error or a 5xx does not (`endsSession`
+ * in the auth store).
  */
-export async function refreshToken(): Promise<string | null> {
-	const token = getSessionToken();
-	if (!token) return null;
-	const { post } = await import("@/shared/api");
-	const data = await post<{ token: string }>("/api/account/refresh");
-	return data.token;
+export async function refreshToken(sent: string): Promise<string> {
+	const { apiErrorFrom } = await import("@/shared/api");
+	const response = await fetch(`${config.apiBaseUrl}/api/account/refresh`, {
+		method: "POST",
+		headers: { Authorization: `Bearer ${sent}` },
+	});
+	if (!response.ok) throw await apiErrorFrom(response, sent);
+	return ((await response.json()) as { token: string }).token;
+}
+
+/**
+ * Stay signed in here until 30 days go by without it, which takes a recent sign-in, or
+ * no longer (docs/account-controls.md § Staying signed in).
+ */
+export async function staySignedIn(stay: boolean): Promise<void> {
+	await renewWith("/api/account/stay-signed-in", { stay });
 }
 
 /** One of the account's own passkeys, asked to sign. */

@@ -330,6 +330,13 @@ Confirming it's you with a mailed code is `useMailedConfirm`. One that waits ope
 after a reload only where nothing is to be removed with it. The API's "done" is passed on,
 since a removal signed for so may wait a week.
 
+## Staying signed in
+
+A token of an hour is swapped five minutes before it ends, and one that stays signed in once a day
+(`swapAt` in `authStore.ts`; a timer for all 30 days would overflow and go off at once). The box on
+`/sign-in` is remembered in the tab (`stayWanted.ts`) and `begin`, where every way in ends, asks the API for
+it. *This device* in Settings → Security changes it (docs/account-controls.md § *Staying signed in*).
+
 ## A first sign-in through a provider
 
 Somebody no account knows is asked on `/sign-in` what they want (docs/account-controls.md

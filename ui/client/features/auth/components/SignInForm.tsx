@@ -29,6 +29,7 @@ import { deviceName } from "../lib/deviceName";
 import { type FirstSignInWaiting, whoCame } from "../lib/firstSignIn";
 import { hasCode, wasRefused } from "../lib/refused";
 import { forgetSignUp, keepSignUp, type SignUpWaiting, signUpWaiting } from "../lib/signUpWaiting";
+import { stayWanted, wantToStay } from "../lib/stayWanted";
 import { rememberSignUp } from "../lib/told";
 import { Alert } from "./Alert";
 import { CodeEntry } from "./CodeEntry";
@@ -492,6 +493,7 @@ export function SignInForm({
 						)}
 					</>
 				)}
+				{(mode === "login" || mode === "register-email") && <StayBox />}
 				{lost && (
 					<p className="text-sm text-muted-foreground text-center">
 						Any other ways to sign in couldn't be loaded.{" "}
@@ -526,6 +528,34 @@ export function SignInForm({
 						</button>
 					</p>
 				)}
+			</div>
+		</div>
+	);
+}
+
+/** Asked before any of the ways in, and good for each of them. Never ticked for anybody. */
+function StayBox() {
+	const [stay, setStay] = useState(stayWanted);
+	return (
+		<div className="flex items-start justify-center gap-2 text-[12.5px]">
+			<input
+				id="stay-signed-in"
+				type="checkbox"
+				checked={stay}
+				onChange={(e) => {
+					setStay(e.target.checked);
+					wantToStay(e.target.checked);
+				}}
+				aria-describedby="stay-signed-in-note"
+				className="mt-0.5 size-3.5 rounded accent-accent"
+			/>
+			<div>
+				<label htmlFor="stay-signed-in" className="font-medium text-foreground">
+					Stay signed in on this device
+				</label>
+				<p id="stay-signed-in-note" className="text-muted-foreground">
+					For 30 days. Not on a shared device.
+				</p>
 			</div>
 		</div>
 	);

@@ -4,7 +4,7 @@
  * one, on a phone), and that nobody is let into an account they did not mean. Over the
  * real session store, with only the network answered for.
  */
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.fn();
@@ -21,6 +21,7 @@ vi.mock("@simplewebauthn/browser", () => ({
 }));
 
 import {
+	clearSessionToken,
 	emailSignInWaiting,
 	firstSignInWaiting,
 	getSessionToken,
@@ -31,6 +32,7 @@ import {
 	AT,
 	answers,
 	button,
+	EXP,
 	posted,
 	press,
 	refusal,
@@ -96,6 +98,30 @@ const reload = () => {
 };
 
 describe("a right code", () => {
+	it("stays signed in here for who ticked that, over a reload, and asks it for no other", async () => {
+		const STAY = "/api/account/stay-signed-in";
+		const longer = `h.${btoa(JSON.stringify({ sub: "ann", exp: EXP + 9999, stay: true }))}.s`;
+		answers[STAY] = [{ body: { token: longer } }];
+		reopen();
+		const box = () => screen.findByLabelText("Stay signed in on this device");
+		expect(await box()).not.toBeChecked();
+		fireEvent.click(await box());
+		await askForCode();
+		reload();
+		await typeCode();
+		await vi.waitFor(() => expect(getSessionToken()).toBe(longer));
+		expect(posted(STAY)).toEqual([{ stay: true }]);
+
+		// Whoever is next at this browser.
+		clearSessionToken();
+		reload();
+		expect(await box()).not.toBeChecked();
+		await askForCode();
+		await typeCode();
+		await vi.waitFor(() => expect(getSessionToken()).toBe(TOKEN));
+		expect(posted(STAY)).toHaveLength(1);
+	});
+
 	it("signs in, over a reload, and leads to what they came for", async () => {
 		rememberReturnTo("/projects/p1");
 		reopen();

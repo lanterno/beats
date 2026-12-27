@@ -259,6 +259,101 @@ describe("a token with another in its place", () => {
 	});
 });
 
+describe("a token that stays signed in", () => {
+	const DAY = 24 * 60 * 60;
+	const made = (iat: number) =>
+		`h.${btoa(JSON.stringify({ sub: "user-1", iat, exp: iat + 30 * DAY, stay: true }))}.s`;
+	const now = () => Math.floor(Date.now() / 1000);
+	let store: typeof import("./authStore");
+	let refreshed: string[];
+
+	beforeEach(async () => {
+		vi.useFakeTimers();
+		localStorage.clear();
+		vi.resetModules();
+		refreshed = [];
+		store = await import("./authStore");
+		const { provideSession } = await import("@/shared/session");
+		provideSession({
+			getToken: store.getSessionToken,
+			getUserKey: store.getAuthUserKey,
+			subscribe: store.subscribeToAuth,
+			clear: store.dropSessionToken,
+			signOut: async () => {},
+		});
+		vi.stubGlobal("fetch", async () => {
+			const token = made(now());
+			refreshed.push(token);
+			return new Response(JSON.stringify({ token }), { status: 200 });
+		});
+	});
+	afterEach(() => {
+		store.clearSessionToken();
+		vi.unstubAllGlobals();
+		vi.useRealTimers();
+		localStorage.clear();
+	});
+
+	// A timer set for all of the 30 days would overflow, and go off at once, for ever.
+	it("is swapped once a day, and not before", async () => {
+		store.setSessionToken(made(now()));
+		await vi.advanceTimersByTimeAsync((DAY - 60) * 1000);
+		expect(refreshed).toEqual([]);
+		await vi.advanceTimersByTimeAsync(120_000);
+		expect(refreshed).toHaveLength(1);
+		expect(store.getSessionToken()).toBe(refreshed[0]);
+	});
+
+	it("is swapped on coming back after some days", async () => {
+		store.setSessionToken(made(now() - 12 * DAY));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(refreshed).toHaveLength(1);
+	});
+
+	it("gives way to what another tab stored, or that tab would bring it back", () => {
+		store.setSessionToken(made(now()));
+		const hour = fakeJwt(now() + 3600);
+		localStorage.setItem("beats_session_token", hour);
+		window.dispatchEvent(new StorageEvent("storage", { key: "beats_session_token" }));
+		expect(store.getSessionToken()).toBe(hour);
+	});
+
+	// A tab asleep while another one swapped: were its answer dropped, both would be left
+	// with the token it was given for, which the API refuses a minute later.
+	it("takes up another tab's token where its own was refused, and swaps no other", async () => {
+		const other = made(now());
+		const asked: string[] = [];
+		vi.stubGlobal("fetch", async (_: string, { headers }: { headers: Record<string, string> }) => {
+			asked.push(headers.Authorization);
+			return new Response("{}", { status: 401 });
+		});
+		const { provideSession } = await import("@/shared/session");
+		provideSession({
+			getToken: store.getSessionToken,
+			getUserKey: store.getAuthUserKey,
+			subscribe: store.subscribeToAuth,
+			replaced: store.replacedToken,
+			clear: store.dropSessionToken,
+			signOut: async () => {},
+		});
+		const old = made(now() - 2 * DAY);
+		store.setSessionToken(old);
+		localStorage.setItem("beats_session_token", other);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(store.getSessionToken()).toBe(other);
+		expect(asked).toEqual([`Bearer ${old}`]);
+	});
+
+	it("signs nobody in again whose swap was under way as they signed out", async () => {
+		store.setSessionToken(made(now() - 2 * DAY));
+		vi.advanceTimersByTime(0);
+		store.clearSessionToken();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(store.isAuthenticated()).toBe(false);
+		expect(localStorage.getItem("beats_session_token")).toBeNull();
+	});
+});
+
 it("finds what was kept under the account's address, once, under its id", async () => {
 	localStorage.clear();
 	vi.resetModules();

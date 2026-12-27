@@ -16,11 +16,17 @@ const RETRY_MS = 30_000;
 // in-flight requests don't race against the actual expiry.
 const EXPIRY_BUFFER_SECONDS = 60;
 
+// A token that stays signed in lasts 30 days, and is swapped for a new one once a day,
+// so that the 30 days begin again with each day the app is opened.
+const SWAP_AFTER_SECONDS = 24 * 60 * 60;
+
 /**
  * Decode a JWT payload without signature verification.
  * Returns null if the token is malformed.
  */
-function decodeJwtPayload(token: string): { exp?: number; sub?: string } | null {
+function decodeJwtPayload(
+	token: string,
+): { exp?: number; iat?: number; sub?: string; stay?: boolean } | null {
 	try {
 		const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
 		return JSON.parse(atob(base64));
@@ -90,38 +96,43 @@ export function endsSession(error: unknown): boolean {
  * `getSessionToken` ends the session anyway, since the API would refuse it.
  */
 async function refreshSession(): Promise<void> {
+	const { refreshToken } = await import("../api/authApi");
 	const sent = state.token;
+	if (!sent) return;
 	try {
-		const { refreshToken } = await import("../api/authApi");
-		const newToken = await refreshToken();
-		if (newToken) {
-			setSessionToken(newToken);
-		} else {
-			clearSessionToken();
-		}
+		const newToken = await refreshToken(sent);
+		// Signed out meanwhile, or confirmed who they are: the answer comes too late.
+		if (state.token === sent) setSessionToken(newToken, RETRY_MS);
 	} catch (error) {
-		if (endsSession(error) && state.token === sent) {
+		// What stands in its place has a swap of its own to come.
+		if (state.token !== sent) return;
+		if (endsSession(error)) {
 			dropSessionToken();
-		} else if (state.token) {
+		} else {
 			if (refreshTimer) clearTimeout(refreshTimer);
 			refreshTimer = setTimeout(() => void refreshSession(), RETRY_MS);
 		}
 	}
 }
 
+/** When a token is to be swapped, in seconds since the epoch: 5 minutes before it ends, or a day old. */
+function swapAt(token: string): number | null {
+	const payload = decodeJwtPayload(token);
+	if (!payload?.exp) return null;
+	const beforeItEnds = payload.exp - 5 * 60;
+	return payload.iat ? Math.min(beforeItEnds, payload.iat + SWAP_AFTER_SECONDS) : beforeItEnds;
+}
+
 /**
- * Schedule a token refresh 5 minutes before expiry.
- * If the token has less than 5 minutes left, refresh immediately.
+ * Schedule the swap of a token, at once where its time has come, but not before `atLeast`
+ * ms: on a clock days ahead of the API's each new one would be due as it comes.
  */
-function scheduleRefresh(token: string): void {
+function scheduleRefresh(token: string, atLeast = 0): void {
 	if (refreshTimer) clearTimeout(refreshTimer);
 
-	const payload = decodeJwtPayload(token);
-	if (!payload?.exp) return;
-
-	// Refresh 5 minutes before expiry
-	const refreshAt = payload.exp - 5 * 60;
-	const delayMs = Math.max(0, (refreshAt - Date.now() / 1000) * 1000);
+	const refreshAt = swapAt(token);
+	if (refreshAt === null) return;
+	const delayMs = Math.max(atLeast, (refreshAt - Date.now() / 1000) * 1000);
 
 	refreshTimer = setTimeout(() => void refreshSession(), delayMs);
 }
@@ -134,7 +145,7 @@ function cancelRefresh(): void {
 }
 
 /**
- * On window focus, check if the token is near expiry and refresh proactively.
+ * On window focus, check whether the token's swap is due.
  * This handles cases where the user was away and the scheduled refresh missed.
  */
 if (typeof document !== "undefined") {
@@ -142,15 +153,16 @@ if (typeof document !== "undefined") {
 		if (document.visibilityState !== "visible") return;
 		if (!state.token || !state.isAuthenticated) return;
 
-		const payload = decodeJwtPayload(state.token);
-		if (!payload?.exp) return;
-
-		// Refresh if token expires within 5 minutes (the scheduled refresh may have missed)
-		const timeLeft = payload.exp - Date.now() / 1000;
-		if (timeLeft > 5 * 60) return;
-
-		// Token near expiry or expired — try to refresh
+		const refreshAt = swapAt(state.token);
+		if (refreshAt === null || refreshAt > Date.now() / 1000) return;
 		await refreshSession();
+	});
+
+	// What another tab stored for the same account is this tab's too. Left with the old
+	// one, a tab would swap it later and store that, and undo what was chosen since: to
+	// stay signed in here, or no longer.
+	window.addEventListener("storage", (event) => {
+		if (event.key === SESSION_TOKEN_KEY && state.token) replacedToken(state.token);
 	});
 }
 
@@ -205,7 +217,7 @@ export async function initializeAuth(): Promise<void> {
 	}
 }
 
-export function setSessionToken(token: string): void {
+export function setSessionToken(token: string, nextSwapAtLeast = 0): void {
 	localStorage.setItem(SESSION_TOKEN_KEY, token);
 	state = {
 		...state,
@@ -214,7 +226,7 @@ export function setSessionToken(token: string): void {
 		isLoading: false,
 	};
 	emitChange();
-	scheduleRefresh(token);
+	scheduleRefresh(token, nextSwapAtLeast);
 }
 
 /**
@@ -309,6 +321,12 @@ export function getSessionToken(): string | null {
 		return null;
 	}
 	return state.token;
+}
+
+/** Whether this browser stays signed in for 30 days after each day it is used. */
+export function useStaysSignedIn(): boolean {
+	const { token } = useAuth();
+	return token !== null && decodeJwtPayload(token)?.stay === true;
 }
 
 export function isAuthenticated(): boolean {
