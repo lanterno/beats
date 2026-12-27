@@ -11,6 +11,7 @@
     "build": "vite build",
     "dev:month": "vite --config vite.month.config.ts",
     "build:month": "vite build --config vite.month.config.ts",
+    "build:home": "vite build --config vite.home.config.ts && node scripts/prerender-home.mjs",
     "test": "vitest --run",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

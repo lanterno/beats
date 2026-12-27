@@ -210,7 +210,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 - **The shop window** is what a stranger meets, looked at from outside once a day by
   `.github/workflows/shop-window.yml`: `scripts/shop_window.py` (the newest release, the
   daemon in it, the advisories it must have the fixes of, www, the preview picture, the pages
-  in the sitemap and the imprint), `ui/scripts/home-hosts.mjs` (the live home page asks no host off
+  in the sitemap and the imprint, the home page's words without a script, and a 404 for an
+  address that is none), `ui/scripts/home-hosts.mjs` (the live home page asks no host off
   its list; PRIVACY.md comes before a new one) and the README's commands for a copy of one's own. By
   hand, `gh workflow run shop-window.yml -f tag=v0.9.1` must come out red.
 - **The back office's pages** are opened by `backoffice/e2e/` (Playwright, in CI): every

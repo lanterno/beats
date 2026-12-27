@@ -6,7 +6,7 @@ import "../global.css";
 
 import { useEffect, useRef } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { initializeAuth, useAuth } from "@/features/auth";
+import { holdsSession, initializeAuth, useAuth } from "@/features/auth";
 import AssistantRequestPage from "@/pages/assistant-request";
 import Clients from "@/pages/clients";
 import Coach from "@/pages/coach/Coach";
@@ -115,7 +115,10 @@ function HomeOrDashboard() {
 		leaveLanding(takeReturnTo() ?? "/app", navigate);
 	}, [isLoading, isAuthenticated, navigate]);
 
-	if (isLoading || isAuthenticated) {
+	const ownCopy = config.apiBaseUrl === "";
+	// Whoever holds no session reads the page at once: it is in the HTML already where the
+	// deploy wrote it there (scripts/prerender-home.mjs), and "Loading..." would blank it.
+	if (isAuthenticated || (isLoading && (ownCopy || holdsSession()))) {
 		return (
 			<div className="min-h-screen bg-background flex items-center justify-center">
 				<div className="text-muted-foreground">Loading...</div>
@@ -123,7 +126,7 @@ function HomeOrDashboard() {
 		);
 	}
 
-	return config.apiBaseUrl === "" ? <Navigate to="/sign-in" replace /> : <HomePage />;
+	return ownCopy ? <Navigate to="/sign-in" replace /> : <HomePage />;
 }
 
 /** A page outside the shell, with the status banner over it (docs/status-page.md). */
@@ -158,7 +161,8 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
 	return <>{children}</>;
 }
 
-export function App() {
+/** `router` is the browser's, but for the home page written at build time (prerender.tsx). */
+export function App({ router: Router = BrowserRouter }: { router?: typeof BrowserRouter }) {
 	const suspended = useSuspensionNotice();
 	if (suspended !== null) {
 		return (
@@ -173,7 +177,7 @@ export function App() {
 				<TooltipProvider>
 					<Toaster />
 					<AuthInitializer>
-						<BrowserRouter>
+						<Router>
 							<LoadNewReleaseOnNavigation />
 							<Routes>
 								{/* Public routes */}
@@ -287,7 +291,7 @@ export function App() {
 									}
 								/>
 							</Routes>
-						</BrowserRouter>
+						</Router>
 					</AuthInitializer>
 				</TooltipProvider>
 			</QueryProvider>

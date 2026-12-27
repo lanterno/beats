@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { copyFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react-swc";
@@ -65,6 +65,16 @@ export default defineConfig(() => ({
 				}
 			},
 		},
+		// The page every address of the app starts from, under a name of its own: on
+		// lifepete.com `index.html` becomes the home page after the build
+		// (scripts/prerender-home.mjs). Before the worker's list is made, which has this one.
+		{
+			name: "app-html",
+			apply: "build",
+			writeBundle({ dir }: { dir?: string }) {
+				if (dir) copyFileSync(path.join(dir, "index.html"), path.join(dir, "app.html"));
+			},
+		},
 		VitePWA({
 			registerType: "autoUpdate",
 			// The app registers the worker itself (client/app/release.ts), so that
@@ -123,7 +133,11 @@ export default defineConfig(() => ({
 				// build), and all under /docs, which leads to one and has a download: without the second
 				// pattern the app would open instead, also for a link with a `?utm_source=` on it.
 				// Nor the letters most people's pages never have.
+				// And index.html, which on lifepete.com is the home page: offline, and on every
+				// address, the worker answers with app.html.
+				navigateFallback: "/app.html",
 				globIgnores: [
+					"index.html",
 					"privacy.html",
 					"assets/*-{latin-ext,vietnamese,greek,cyrillic,94,107}-*.woff2",
 				],

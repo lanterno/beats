@@ -6,6 +6,7 @@
 			"**/e2e/**",
 			"scripts/**",
 			"vite.config.ts",
+			"vite.home.config.ts",
 			"vite.month.config.ts",
 			"vitest.config.ts",
 			"vitest.setup.ts",

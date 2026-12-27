@@ -38,12 +38,9 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
   *automatic setup* stays off: it would count signed-in pages and report links, whose address held
   their secret until 2026-12-24. The token that reads the counts gets *Account Analytics: Read* and no right on the
   domain.
-- `index.html` is also the fallback for every route in `ui/firebase.json`, `ui/nginx.conf` and the
-  service worker. The home page is not split off it halfway: all three change in one release, or a
-  signed-in person offline gets the marketing page and a report link breaks.
 - A page beside the app is let through by the service worker (`navigateFallbackDenylist`,
-  `ui/vite.config.ts:107`), or everybody who has opened the home page once gets the app's own 404 in its
-  place. It is also kept out of the worker's list (`:104`), or every installed copy of the app downloads it.
+  `ui/vite.config.ts`), or everybody who has opened the home page once gets the app's own 404 in its
+  place. It is also kept out of the worker's list (`globIgnores` there), or every installed copy of the app downloads it.
 
 ## Work
 
@@ -70,7 +67,6 @@ only names the same places as the visitor counts.
 
 | What | The sign |
 |---|---|
-| The home page as real HTML, with true 404s (L). A page that does not exist answers 200 today | Somebody searching finds the pages of step 9 and not the home page |
 | The extension's timer as a page with no account (M). `tracker/keeper.ts` takes its storage, clock and network as arguments; two open tabs need one writer | People leave at sign-up |
 | German, from signing in to the monthly sheet (L) | The count on step 9's month sheet, or organisations that say the language stopped them |
 | A break in a logged session (M) | Employees who stay ask for it |

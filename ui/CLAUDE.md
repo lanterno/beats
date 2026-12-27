@@ -141,6 +141,16 @@ a shared link shows, `public/social-preview.jpg`. Take them again when the pages
 change, and keep them `.webp` and `.jpg`: the service worker stores every `.png` on each
 installed copy. The commands to run your own are the README's, and change with it.
 
+On lifepete.com the page is HTML before any script runs, for the search engines, assistants and
+link previews that run none: the deploy renders the app once in Node (`pnpm build:home`,
+`scripts/prerender-home.mjs`) and writes it into `index.html`, from which the browser goes on
+(`hydrateRoot` in `main.tsx`). So the first render of `/` for somebody with no session must be
+the same in Node: nothing on the page may read the clock, the storage or the window's size as
+it renders. Every other address starts from `app.html`, the empty shell: by the list of
+addresses in `firebase.json`, which a new route has to be in (`app/addresses.test.ts`), by the
+service worker, and as `404.html`, which Firebase sends with a real 404. A copy somebody runs
+has no home page, and there `index.html` stays the shell.
+
 `node scripts/made-up-organisation.mjs` makes an organisation of eight the same way, to look
 at on a copy of your own: contracts, days off, months approved and one waiting. With `--show`
 it leaves the owner's window and an employee's open. Both scripts take their people from

@@ -40,7 +40,10 @@ jobs:
       # none of them affects the emitted schema.
       - run: pnpm gen:types:check
       - run: pnpm test
-      - run: pnpm build && pnpm build:month
+      - run: pnpm build && pnpm build:month && pnpm build:home
+        env:
+          # A copy without one has no home page.
+          VITE_API_URL: https://api.lifepete.com
 
   # Deploys the SPA to Firebase Hosting, which is what serves lifepete.com.
   #
@@ -100,8 +103,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Unlike the self-hosted stack (ui/Dockerfile builds with VITE_API_URL=""
       # because it is same-origin), this deployment is cross-origin and has to
-      # name the API explicitly.
-      - run: pnpm build
+      # name the API explicitly. The home page is then written as HTML, under the same
+      # variables, whose files and links it names.
+      - run: pnpm build && pnpm build:home
         env:
           VITE_API_URL: https://api.lifepete.com
           VITE_GIT_SHA: ${{ github.sha }}

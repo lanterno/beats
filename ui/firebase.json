@@ -16,8 +16,8 @@
 		],
 		"rewrites": [
 			{
-				"source": "**",
-				"destination": "/index.html"
+				"regex": "^/(app|sign-in|auth/callback|r|status|insights|projects|project|clients|organisations|plan|coach|settings|assistant-requests|connect-assistant|connect-browser)(/.*)?$",
+				"destination": "/app.html"
 			}
 		],
 		"headers": [

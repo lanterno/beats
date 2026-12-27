@@ -360,5 +360,11 @@ export function getAuthUserKey(): string | null {
  * Re-renders when auth state changes.
  */
 export function useAuth(): AuthState {
-	return useSyncExternalStore(subscribe, getSnapshot);
+	// The third is for the home page written at build time, where nobody is signed in.
+	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/** Before the store has looked: whether this browser holds a session, good or not. */
+export function holdsSession(): boolean {
+	return localStorage.getItem(SESSION_TOKEN_KEY) !== null;
 }

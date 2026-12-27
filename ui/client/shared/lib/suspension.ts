@@ -39,7 +39,7 @@ export function subscribeSuspension(onChange: () => void): () => void {
 
 /** The notice, reactively, for the full-page gate in App.tsx. */
 export function useSuspensionNotice(): string | null {
-	return useSyncExternalStore(subscribeSuspension, suspensionNotice);
+	return useSyncExternalStore(subscribeSuspension, suspensionNotice, suspensionNotice);
 }
 
 /** Tests only: the store is module-level and must not leak between them. */

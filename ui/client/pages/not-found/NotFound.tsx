@@ -3,7 +3,6 @@
  * 404 error page.
  */
 
-import { Link } from "react-router";
 import { Button } from "@/shared/ui";
 
 export default function NotFound() {
@@ -16,7 +15,8 @@ export default function NotFound() {
 				<p className="mt-4 text-base font-medium text-foreground">This page does not exist.</p>
 				{/* The page's one action, so the accent pill. */}
 				<Button asChild className="mt-8">
-					<Link to="/app">Return home</Link>
+					{/* The home page for a stranger, the app for whoever is signed in. */}
+					<a href="/">Return home</a>
 				</Button>
 			</div>
 		</div>

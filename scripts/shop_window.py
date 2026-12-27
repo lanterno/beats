@@ -162,15 +162,15 @@ def pages() -> None:
         check(False, "the sitemap is XML", str(error))
     else:
         check(f"{SITE}/" in listed, "the sitemap is XML and lists the home page")
-    # An address that is no file answers with the app, the home page's file, and with
-    # 200. So a page that bears the home page's title is gone.
-    home = TITLE.search(get(f"{SITE}/")[2])
     for url in [*listed, f"{SITE}/imprint.html"]:
         status, _, page = get(url)
-        title = TITLE.search(page)
-        own = title is not None and (home is None or title[0] != home[0])
-        there = status == 200 and (own or (url == f"{SITE}/" and title is not None))
-        check(there, f"{url} is there", f"{status}, {'a page' if own else 'the app or no page'}")
+        check(status == 200 and TITLE.search(page) is not None, f"{url} is there", str(status))
+
+    # What a search engine or an assistant reads, which runs no script.
+    check(b"<h1" in get(f"{SITE}/")[2], "the home page says what it says without a script")
+    for path, wanted in (("/sign-in", 200), ("/project/any", 200), ("/no-such-page", 404)):
+        status, _, _ = get(f"{SITE}{path}")
+        check(status == wanted, f"{path} answers {wanted}", str(status))
 
 
 def main() -> int:
