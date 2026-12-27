@@ -15,6 +15,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Report as ReportData } from "@/entities/billing";
+import { APP_NAME } from "@/shared/config";
 import Report from "./Report";
 
 const { state } = vi.hoisted(() => ({
@@ -128,6 +129,38 @@ describe("Report", () => {
 		// The lines and the total are still there: the two flags are independent.
 		expect(screen.getByRole("region", { name: "Work" })).toBeInTheDocument();
 		expect(screen.getByRole("region", { name: "Total" })).toHaveTextContent("30 h");
+	});
+
+	it("says which project an entry is on where the report has more than one", () => {
+		const [line] = OCTOBER.lines;
+		const [entry] = OCTOBER.entries;
+		const entries = [{ ...entry, projectName: "Website" }];
+		renderReport({ entries });
+		expect(screen.getByRole("region", { name: "Entries" })).not.toHaveTextContent("Website");
+		cleanup();
+
+		const lines = [line, { ...line, projectName: "Brand book" }];
+		renderReport({ lines, entries });
+		expect(screen.getByRole("region", { name: "Entries" })).toHaveTextContent("Website");
+	});
+
+	it("puts the client in the tab's title, and the app nowhere in it", () => {
+		// As index.html has it: the browser goes by the first title in the head.
+		const written = document.createElement("title");
+		written.textContent = `${APP_NAME}: hours`;
+		document.head.append(written);
+		try {
+			renderWith({ isLoading: true });
+			expect(document.title).toBe("Report");
+			cleanup();
+			renderWith({ isError: true });
+			expect(document.title).toBe("Report");
+			cleanup();
+			renderReport({ madeWith: false });
+			expect(document.title).toBe("Studio Kite, Oct 1 – Oct 31");
+		} finally {
+			written.remove();
+		}
 	});
 
 	it("says one thing for every way a link fails, and names no reason", () => {

@@ -87,7 +87,7 @@ export function TimeImportSection() {
 		setBusy("importing");
 		setError(null);
 		try {
-			const billed = currency ? taken.filter((p) => toBill(p, chosen[p.key])) : [];
+			const billed = currency ? billable : [];
 			const result = await importTime(file, {
 				...reading,
 				projects: {
@@ -96,7 +96,7 @@ export function TimeImportSection() {
 				},
 				currency: billed.length > 0 ? currency : null,
 			});
-			toast.success(describeResult(result));
+			toast.success(describeResult(result, billed.length));
 			reset();
 			// The button that was pressed is gone.
 			chooser.current?.focus();
@@ -124,7 +124,11 @@ export function TimeImportSection() {
 	const news = ready ? preview.sessions - preview.already : 0;
 	const taken = preview?.projects.filter((p) => chosen[p.key] !== "leave_out") ?? [];
 	const coming = taken.reduce((n, p) => n + p.sessions - p.already, 0);
-	const forClients = taken.some((p) => toBill(p, chosen[p.key]));
+	const billable = taken.filter((p) => toBill(p, chosen[p.key]));
+	// With nothing new in the file, only what an earlier import didn't bill is asked about.
+	const listed =
+		preview?.projects.filter((p) => news > 0 || (isHere(p) && p.existing?.unbilled)) ?? [];
+	const onlyBills = coming === 0 && (news === 0 || billable.length > 0);
 
 	return (
 		<section className="mb-8">
@@ -204,13 +208,15 @@ export function TimeImportSection() {
 							: "Everything in this file is here already"}
 						: {count(preview.sessions, "session")}, from {formatDateOnly(preview.first_day)} to{" "}
 						{formatDateOnly(preview.last_day)}. {describeLeftOut(preview)}
+						{listed.length > 0 &&
+							` ${count(listed.length, "project isn't", "projects aren't")} billed to ${listed.length === 1 ? "its client" : "their clients"} yet.`}
 					</p>
 				)}
-				{ready && news > 0 && (
+				{ready && listed.length > 0 && (
 					<>
-						<Found preview={preview} />
+						{news > 0 && <Found preview={preview} />}
 						<ul className={cn(LIST, "max-h-96 overflow-y-auto")} aria-label="Projects in the file">
-							{preview.projects.map((project) => (
+							{listed.map((project) => (
 								<ProjectRow
 									key={project.key}
 									project={project}
@@ -220,20 +226,24 @@ export function TimeImportSection() {
 								/>
 							))}
 						</ul>
-						{forClients && (
+						{billable.length > 0 && (
 							<BillIn value={currency} disabled={busy !== null} onChange={setCurrency} />
 						)}
 						<div className="flex flex-wrap gap-2">
 							<Button
 								size="sm"
-								disabled={coming === 0}
+								disabled={onlyBills ? billable.length === 0 || currency === "" : coming === 0}
 								aria-disabled={working}
 								className={WAITS}
 								onClick={() => !working && void bring()}
 							>
-								{busy === "importing"
-									? "Bringing them along…"
-									: `Import ${count(coming, "session")}`}
+								{onlyBills
+									? busy === "importing"
+										? "Billing them…"
+										: `Bill ${count(billable.length, "project to its client", "projects to their clients")}`
+									: busy === "importing"
+										? "Bringing them along…"
+										: `Import ${count(coming, "session")}`}
 							</Button>
 							<Button variant="ghost" size="sm" disabled={busy !== null} onClick={reset}>
 								Cancel
@@ -281,7 +291,7 @@ function Whose({
 					)}
 					{preview.people.map((p) => (
 						<option key={p.name} value={p.name}>
-							{p.name} ({p.entries.toLocaleString()})
+							{p.name} ({p.entries.toLocaleString("en-US")})
 						</option>
 					))}
 				</select>
@@ -368,9 +378,11 @@ function ProjectRow({
 	const id = useId();
 	// What an earlier import made goes on where it is.
 	const places = project.existing?.imported ? NEW.filter((o) => o.value === "leave_out") : NEW;
+	// Nothing is left to choose, unless it can still be billed.
+	const settled = isHere(project) && !project.existing?.unbilled;
 	return (
 		<li className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center">
-			<label htmlFor={isHere(project) ? undefined : id} className="min-w-0 flex-1">
+			<label htmlFor={settled ? undefined : id} className="min-w-0 flex-1">
 				<span className="block break-words text-[13px] font-bold text-foreground">
 					{project.name}
 				</span>
@@ -379,7 +391,7 @@ function ProjectRow({
 					{hoursText(project.hours)}
 				</span>
 			</label>
-			{isHere(project) ? (
+			{settled ? (
 				<p className="text-[12.5px] text-muted-foreground sm:w-60 sm:px-3">Here already</p>
 			) : (
 				<select
@@ -434,9 +446,10 @@ function BillIn({
 				))}
 			</select>
 			<p className={LEAD}>
-				Bills the projects this file brings to their clients from the 1st of this month, so past
-				months stay as you invoiced them. A client you don't have yet is made in this currency, and
-				one you have keeps its own. Set your rates on the Clients page afterwards.
+				Bills the projects that come from this file to their clients from the 1st of this month, so
+				past months stay as you invoiced them. A client you don't have yet is made in this currency,
+				and one you have keeps its own. If the file has both billable entries and others, the others
+				stay not billable. Set your rates on the Clients page afterwards.
 			</p>
 		</div>
 	);

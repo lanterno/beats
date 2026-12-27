@@ -54,6 +54,7 @@ import { useArchivedProjects, useProjects } from "@/entities/project";
 import { describeError } from "@/shared/api";
 import { browserTimeZone, cn, hoursText, todayIso as readToday, useNow } from "@/shared/lib";
 import { Button, Panel, useConfirm } from "@/shared/ui";
+import { clientSectionId } from "./anchors";
 import { ClientPanel } from "./ClientPanel";
 import { ClientsOverview } from "./ClientsOverview";
 import { MonthTotals } from "./MonthTotals";
@@ -353,6 +354,14 @@ export default function Clients() {
 					client={editor.mode === "edit" ? editor.client : undefined}
 					todayIso={today}
 					onSave={save}
+					// A panel's "Change when it starts" is gone once that is saved: to its Edit then.
+					returnFocus={() =>
+						editor.mode === "edit"
+							? document
+									.getElementById(clientSectionId(editor.client.id))
+									?.querySelector<HTMLElement>("button")
+							: null
+					}
 					onClose={() => setEditor(null)}
 				/>
 			)}

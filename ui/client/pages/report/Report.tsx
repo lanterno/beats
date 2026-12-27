@@ -7,7 +7,8 @@
  * There is nothing here for a reader to navigate to, and an invitation to
  * make an account would be the wrong thing to put in front of someone who
  * was sent an invoice's backing. The one thing it says of the app is its
- * name, small and last, on a link whose owner left that on.
+ * name, small and last, on a link whose owner left that on. So the tab
+ * names the client and the days, in place of the app's title.
  *
  * Every figure is the API's, as everywhere else in billing: the page adds
  * nothing up and prices nothing. What it shows is decided by the link, not
@@ -63,9 +64,11 @@ function clock(timestamp: string): string {
 	return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ title = "Report", children }: { title?: string; children: React.ReactNode }) {
 	return (
 		<>
+			{/* React puts it in the head, before the title of index.html, and the first one counts. */}
+			<title>{title}</title>
 			<SkyBackdrop />
 			<main className="on-sky min-h-screen px-4 py-10 sm:py-16">
 				<div className="mx-auto w-full max-w-3xl">{children}</div>
@@ -80,6 +83,8 @@ function ReportBody({ report }: { report: ReportData }) {
 	// in which case no money figure is in the response to format.
 	const priced = currency !== undefined && minorUnits !== undefined;
 	const amount = (minor: number) => (priced ? formatMoney(minor, currency, minorUnits) : "—");
+	// Said of each entry only where there is more than one to tell apart.
+	const severalProjects = new Set(report.lines.map((line) => line.projectName)).size > 1;
 	const rate = (minor: number) => (priced ? formatRate(minor, currency, minorUnits) : "—");
 
 	return (
@@ -165,11 +170,18 @@ function ReportBody({ report }: { report: ReportData }) {
 					<ul className="mt-1.5 flex flex-col">
 						{report.entries.map((entry) => (
 							<li
-								key={`${entry.start}-${entry.end}`}
+								key={`${entry.projectName}-${entry.start}-${entry.end}`}
 								className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 items-center py-2 border-t border-border text-[12.5px]"
 							>
-								<span className="font-mono font-bold text-foreground whitespace-nowrap">
-									{entryDay(entry.day)} · {clock(entry.start)} → {clock(entry.end)}
+								<span className="min-w-0">
+									<span className="font-mono font-bold text-foreground whitespace-nowrap">
+										{entryDay(entry.day)} · {clock(entry.start)} → {clock(entry.end)}
+									</span>
+									{severalProjects && entry.projectName && (
+										<span className="block break-words font-medium text-muted-foreground">
+											{entry.projectName}
+										</span>
+									)}
 								</span>
 								<span className="font-mono text-muted-foreground">{hoursText(entry.hours)}</span>
 							</li>
@@ -235,7 +247,7 @@ export default function Report() {
 	}
 
 	return (
-		<Shell>
+		<Shell title={`${report.clientName}, ${range(report.first, report.last)}`}>
 			<ReportBody report={report} />
 		</Shell>
 	);

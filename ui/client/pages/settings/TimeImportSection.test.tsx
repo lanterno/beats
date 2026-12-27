@@ -124,12 +124,7 @@ it("asks whose rows, then how the dates are written, and keeps both answers", as
 	// Going through the names reads nothing yet.
 	expect(fetched).toHaveBeenCalledTimes(1);
 	await userEvent.click(screen.getByRole("button", { name: "Show my hours" }));
-	const day = new Date(2026, 3, 3, 12).toLocaleDateString(undefined, {
-		day: "numeric",
-		month: "long",
-		year: "numeric",
-	});
-	await userEvent.click(await screen.findByRole("button", { name: day }));
+	await userEvent.click(await screen.findByRole("button", { name: "April 3, 2026" }));
 	await screen.findByText("3 sessions, 4.5 h");
 	expect(said(2, "reading")).toEqual({ person: "Grace", day_first: true });
 
@@ -169,6 +164,46 @@ it("goes on where an earlier import went, and counts only what is new", async ()
 	const places = within(await screen.findByLabelText(/^Website/)).getAllByRole("option");
 	expect(places.map((o) => o.textContent)).toEqual(["Your project Site", "Leave out"]);
 	screen.getByRole("button", { name: "Import 2 sessions" });
+	expect(screen.queryByLabelText("Bill the freelance projects")).toBeNull();
+});
+
+it("bills what came before without a currency, once one is chosen", async () => {
+	const [website, garden] = FOUND.projects;
+	const existing = { id: "p1", name: "Website", imported: true, unbilled: true };
+	answer({
+		...FOUND,
+		already: 3,
+		projects: [
+			{ ...website, already: 2, existing },
+			{ ...garden, already: 1, existing: { ...existing, id: "p2", unbilled: false } },
+		],
+	});
+	answer({ sessions: 0, already: 3, projects: 0, clients: 1 });
+	await choose();
+	const bill = await screen.findByRole("button", { name: "Bill 1 project to its client" });
+	expect(bill).toBeDisabled();
+	// What needs no client is not asked about.
+	expect(screen.queryByText("Garden")).toBeNull();
+	await userEvent.selectOptions(screen.getByLabelText("Bill the freelance projects"), "EUR");
+	await userEvent.click(bill);
+	await waitFor(() =>
+		expect(success).toHaveBeenCalledWith("Billed 1 project to its client, with 1 new client"),
+	);
+	expect(said(1, "choices")).toMatchObject({ projects: { a: "freelance" }, currency: "EUR" });
+});
+
+it("asks nothing of a file that is all here and billed", async () => {
+	const [website] = FOUND.projects;
+	const existing = { id: "p1", name: "Website", imported: true, unbilled: false };
+	answer({
+		...FOUND,
+		sessions: 2,
+		already: 2,
+		projects: [{ ...website, already: 2, existing }],
+	});
+	await choose();
+	await screen.findByText(/^Everything in this file is here already/);
+	expect(screen.queryByRole("button", { name: /^(Bill|Import)/ })).toBeNull();
 	expect(screen.queryByLabelText("Bill the freelance projects")).toBeNull();
 });
 

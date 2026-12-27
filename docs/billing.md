@@ -1006,7 +1006,8 @@ also be safe, since it only ever refuses; it is required to match
   scope. With no budget at all, the panel shows a quiet *Set a budget* link
   and nothing else; with project budgets but none of the client's own, the
   block ends with *Set a budget for Studio Kite*. A project row's unpriced
-  note links *Set its rate* to the project. `describeMonth` adds one note
+  note links *Set its rate* to the project, or, where the client has a rate
+  that starts later, opens the client to change when. `describeMonth` adds one note
   per active budget that is near or used up, after 1a's notes. A past month
   reads no budget.
 - **The project's Billing panel** (a billed project only), under "This
@@ -1045,7 +1046,7 @@ also be safe, since it only ever refuses; it is required to match
   | Used up | "40 h of 40 h this month: used up." |
   | Over | "43.5 h of 40 h this month: 3.5 h over." |
   | Total | "€6,842.50 of €10,200.00 since Sep 1 · €3,357.50 left." (a start in another year adds it: "since Sep 1, 2025") |
-  | Unpriced hours, money budget | "Plus 3.5 h with no rate yet." in 1a's no-rate tint, with *Set its rate* on a project's row on the Clients page |
+  | Unpriced hours, money budget | "Plus 3.5 h with no rate yet." in 1a's no-rate tint, with *Set its rate* on a project's row on the Clients page, or *Change when Studio Kite's rate starts* where the client has one |
   | Upcoming | "Starts Nov 1: 120 h in total." |
   | Running | "A timer is running: it uses the last 4.5 h around 13:40." Once past: "The running timer used it up around 13:40." |
   | Running, no instant (two timers, or used up already) | "A timer is running; it counts once stopped." |
@@ -1322,7 +1323,10 @@ class ReportLink(ReportLinkFields):  # collection `report_links`
   beside `/auth/callback`, the only other public one — on its own page with no
   `Layout`, no sidebar and no nav: there is nothing for a reader to navigate
   to. It reads the public route with no bearer token, and a 404 is a plain
-  "This report link is no longer available."
+  "This report link is no longer available." An entry names its project where
+  the lines name more than one. The tab's title is the client and the range,
+  or "Report" while there is none to show, and never the app's name, since a
+  link may leave that out (decision 13).
 - **The SPA still prices nothing**: every hour and amount on the page is the
   API's, `formatMoney` with the API's `minor_units` as everywhere else.
 - **Removing a passkey** in Settings asks first, and the question says how

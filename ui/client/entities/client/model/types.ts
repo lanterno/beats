@@ -24,7 +24,7 @@ export interface Client {
 	/** Kept, in the reports of months it has hours in, and out of the pickers. */
 	archived: boolean;
 	createdAt: string; // ISO datetime
-	/** Something is priced in the currency, so it can no longer change. */
+	/** Something is priced in the currency, so it can't change until that is gone. */
 	currencyLocked: boolean;
 }
 

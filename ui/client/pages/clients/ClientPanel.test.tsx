@@ -16,6 +16,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BillingBudgetStatus, ClientBilling } from "@/entities/billing";
+import type { Client } from "@/entities/client";
 import { ClientPanel, type ClientPanelProps } from "./ClientPanel";
 
 const { idle } = vi.hoisted(() => ({
@@ -103,6 +104,41 @@ describe("ClientPanel", () => {
 		const panel = screen.getByRole("region", { name: "Studio Kite" });
 		expect(panel).not.toHaveTextContent("Nothing logged");
 		expect(panel).toHaveTextContent("a timer is running");
+	});
+
+	it("asks for an earlier start, and not for a rate, where the client's starts later", async () => {
+		const line = {
+			projectId: "p1",
+			projectName: "Packaging",
+			first: "2026-10-01",
+			last: "2026-10-09",
+			hours: 9.48,
+		};
+		const unpriced = { ...KITE, billableHours: 9.48, unpricedHours: 9.48, lines: [line] };
+		const client: Client = {
+			id: "c1",
+			name: "Studio Kite",
+			currency: "EUR",
+			minorUnits: 2,
+			rates: [{ effectiveFrom: "2026-10-17", rateMinor: 5500 }],
+			archived: false,
+			createdAt: "2026-10-01T00:00:00Z",
+			currencyLocked: true,
+		};
+		const onEdit = vi.fn();
+		const budgets = [{ ...WEBSITE_BUDGET, unpricedHours: 9.48 }];
+		const panel = renderPanel(unpriced, { client, budgets, now: Date.now(), onEdit });
+		expect(panel).toHaveTextContent("from before Studio Kite's rate starts on Oct 17");
+		expect(within(panel).queryByRole("link", { name: "Set its rate" })).toBeNull();
+		await userEvent.click(within(panel).getByRole("button", { name: "Change when it starts" }));
+		await userEvent.click(
+			within(panel).getByRole("button", { name: "Change when Studio Kite's rate starts" }),
+		);
+		expect(onEdit).toHaveBeenCalledTimes(2);
+		cleanup();
+
+		const without = renderPanel(unpriced, { client: { ...client, rates: [] } });
+		expect(within(without).getByRole("link", { name: "Set its rate" })).toBeVisible();
 	});
 
 	it("opens the shared reports from the header, and shows nothing of them before", async () => {

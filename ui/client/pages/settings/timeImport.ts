@@ -80,7 +80,7 @@ export function bothDays(unclear: string): { dayFirst: string; monthFirst: strin
 	const [a, b, c] = parts;
 	const year = c < 100 ? 2000 + c : c;
 	const day = (month: number, date: number) =>
-		new Date(year, month - 1, date, 12).toLocaleDateString(undefined, {
+		new Date(year, month - 1, date, 12).toLocaleDateString("en-US", {
 			day: "numeric",
 			month: "long",
 			year: "numeric",
@@ -89,7 +89,7 @@ export function bothDays(unclear: string): { dayFirst: string; monthFirst: strin
 }
 
 export function count(n: number, one: string, many = `${one}s`): string {
-	return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+	return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
 /** What the file holds, in a sentence or two. */
@@ -114,10 +114,11 @@ export function isHere(project: TimeImportProject): boolean {
 }
 
 /** Whether choosing a currency bills it: a new freelance project, or one an earlier import
- * made and didn't get to. */
+ * made and didn't bill, also when all its sessions are here. */
 export function toBill(project: TimeImportProject, to: Destination): boolean {
-	if (!project.client || isHere(project)) return false;
-	return to === "freelance" || (to === "existing" && project.existing?.unbilled === true);
+	if (!project.client) return false;
+	if (to === "existing") return project.existing?.unbilled === true;
+	return to === "freelance" && !isHere(project);
 }
 
 /** Where the times of day come from, which a file may not say of every row. */
@@ -130,12 +131,17 @@ export function describeTimes(p: TimeImportPreview, zone: string): string {
 	return `${read} For ${count(p.without_times, "session")} the file says how long you worked and not when. Those are ${placed}`;
 }
 
-export function describeResult(r: TimeImportResult): string {
-	if (r.sessions === 0 && r.projects === 0) return "Everything you chose was here already.";
+/** What an import did. `billed` is how many projects it was asked to bill, which is all it
+ * does where every session is here already. */
+export function describeResult(r: TimeImportResult, billed: number): string {
+	const nothingNew = r.sessions === 0 && r.projects === 0;
+	if (nothingNew && billed === 0) return "Everything you chose was here already.";
 	const made = [
 		r.projects > 0 && count(r.projects, "new project"),
 		r.clients > 0 && count(r.clients, "new client"),
 	].filter(Boolean);
 	const and = made.length > 0 ? `, with ${made.join(" and ")}` : "";
+	if (nothingNew)
+		return `Billed ${count(billed, "project to its client", "projects to their clients")}${and}`;
 	return `Brought ${count(r.sessions, "session")} along${and}`;
 }

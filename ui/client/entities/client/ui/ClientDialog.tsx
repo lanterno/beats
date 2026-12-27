@@ -6,7 +6,7 @@
  *
  * The currency starts unchosen: a client in the wrong currency is a typo
  * the user would not see until the first invoice, and once anything is
- * priced in it (`currencyLocked`) it can no longer change. The rate is a
+ * priced in it (`currencyLocked`) it can't change until that is gone. The rate is a
  * register of rows "From [day] [amount] /h", and a row's day is picked —
  * with a chip or the calendar — never filled in for the user, since it
  * decides which month's figures the rate moves. Amounts are read off the
@@ -368,7 +368,8 @@ export function ClientDialog({
 					</select>
 					{locked && (
 						<p id={`${id}-currency-hint`} className="mt-1 text-xs text-muted-foreground">
-							Something is already priced in {client?.currency}, so it stays.
+							Something is priced in {client?.currency}. To change it, first remove its rates, its
+							projects' own rates and any budget in money, and save.
 						</p>
 					)}
 					{errors.currency && (

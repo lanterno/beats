@@ -243,6 +243,7 @@ export function toReport(api: ApiReport): Report {
 		})),
 		entries: api.entries.map((entry) => ({
 			day: entry.day,
+			projectName: entry.project_name,
 			start: entry.start,
 			end: entry.end,
 			hours: entry.hours,

@@ -7,8 +7,9 @@
  * source (docs/billing.md), so the table reads as an invoice would: hours
  * × rate = amount on every row, in the client's one currency, and the
  * figure above is their sum. A line with no rate at either level has no
- * amount, and says where to set one. Every figure is the API's; the pill
- * alone is worked out here (`entryBillable`), so a tap shows at once.
+ * amount, and says where to set one, or from which day the client's counts.
+ * Every figure is the API's; the pill alone is worked out here
+ * (`entryBillable`), so a tap shows at once.
  *
  * In the current month the month's figure is followed by the client's
  * billing budgets (docs/billing.md, phase 1b): its own, then each of its
@@ -95,6 +96,9 @@ const PILL =
 	"inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 font-heading text-[12.5px] font-bold text-foreground hover:bg-sidebar-accent transition-colors disabled:opacity-40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 const OP =
 	"grid place-items-center w-[22px] h-[22px] rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+/** A link or a button inside a sentence. */
+const IN_TEXT =
+	"text-left font-bold underline underline-offset-[3px] rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 const TH =
 	"py-1.5 font-body text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground";
 
@@ -120,15 +124,18 @@ function clock(timestamp: string): string {
 	return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+/** "Jan 1", with the year where it isn't this one. */
+function startDay(iso: string, todayIso: string): string {
+	return iso.slice(0, 4) === todayIso.slice(0, 4)
+		? shortDay(iso)
+		: `${shortDay(iso)}, ${iso.slice(0, 4)}`;
+}
+
 /** "€85.00/h since Jan 1, 2026", or that there is none. */
 function rateToday(client: Client, todayIso: string): string {
 	const rate = inForceOn(client.rates, todayIso);
 	if (!rate) return "No default rate";
-	const since = parseIsoDate(rate.effectiveFrom);
-	const sinceText = since
-		? `${formatDateShort(since)}${since.getFullYear() === Number(todayIso.slice(0, 4)) ? "" : `, ${since.getFullYear()}`}`
-		: rate.effectiveFrom;
-	return `${formatRate(rate.rateMinor, client.currency, client.minorUnits)} since ${sinceText}`;
+	return `${formatRate(rate.rateMinor, client.currency, client.minorUnits)} since ${startDay(rate.effectiveFrom, todayIso)}`;
 }
 
 /** The earliest term of these billings: when billing started. */
@@ -217,6 +224,8 @@ export function ClientPanel({
 			hours: (seen?.hours ?? 0) + line.hours,
 		});
 	}
+	// Where the client has a rate, a line without one can only lie before the first.
+	const ratesStart = client?.rates[0]?.effectiveFrom;
 	const nameOf = (projectId: string) =>
 		projectNames.get(projectId) ??
 		billing.lines.find((line) => line.projectId === projectId)?.projectName ??
@@ -292,12 +301,15 @@ export function ClientPanel({
 							title={status.name}
 							actions={pencil(status.name, () => editProjectBudget(status))}
 							unpricedAction={
-								<Link
-									to={`/project/${status.scopeId}`}
-									className="font-bold underline underline-offset-[3px] rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-								>
-									Set its rate
-								</Link>
+								ratesStart ? (
+									<button type="button" onClick={onEdit} className={IN_TEXT}>
+										Change when {billing.name}'s rate starts
+									</button>
+								) : (
+									<Link to={`/project/${status.scopeId}`} className={IN_TEXT}>
+										Set its rate
+									</Link>
+								)
 							}
 						/>
 					</li>
@@ -532,14 +544,23 @@ export function ClientPanel({
 							key={projectId}
 							className="mt-2.5 rounded-2xl bg-tint-sick px-3 py-2 text-[12.5px] font-medium text-tint-sick-ink"
 						>
-							{name} has {hoursText(hours)} with no rate, so no amount.{" "}
-							<Link
-								to={`/project/${projectId}`}
-								className="font-bold underline underline-offset-[3px] rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-							>
-								Set its rate
-							</Link>{" "}
-							or give {billing.name} a default rate.
+							{ratesStart ? (
+								<>
+									{name} has {hoursText(hours)} from before {billing.name}'s rate starts on{" "}
+									{startDay(ratesStart, todayIso)}, so no amount.{" "}
+									<button type="button" onClick={onEdit} className={IN_TEXT}>
+										Change when it starts
+									</button>
+								</>
+							) : (
+								<>
+									{name} has {hoursText(hours)} with no rate, so no amount.{" "}
+									<Link to={`/project/${projectId}`} className={IN_TEXT}>
+										Set its rate
+									</Link>{" "}
+									or give {billing.name} a default rate.
+								</>
+							)}
 						</p>
 					))}
 

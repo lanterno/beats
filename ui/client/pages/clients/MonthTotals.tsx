@@ -62,7 +62,8 @@ export function MonthTotals({
 					key={total.currency}
 					label={priced.length > 1 ? `Billable · ${total.currency}` : "Billable"}
 					figure={formatMoney(total.amountMinor, total.currency, total.minorUnits)}
-					note={`${hoursText(total.billableHours)} priced in ${total.currency}`}
+					// `billableHours` counts those with no rate too.
+					note={`${hoursText(sum([total.billableHours, -total.unpricedHours]))} priced in ${total.currency}`}
 				/>
 			))}
 			<Tile
@@ -75,8 +76,8 @@ export function MonthTotals({
 				figure={String(report.clients.length)}
 				note={
 					billedClients === report.clients.length
-						? `${billedClients === 1 ? "the one" : "all"} with hours in ${monthName}`
-						: `${billedClients} with hours in ${monthName}`
+						? `${billedClients === 1 ? "the one" : "all"} with billable hours in ${monthName}`
+						: `${billedClients} with billable hours in ${monthName}`
 				}
 			/>
 		</section>

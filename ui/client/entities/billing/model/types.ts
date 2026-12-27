@@ -250,6 +250,8 @@ export interface ReportLine {
  */
 export interface ReportEntry {
 	day: string; // YYYY-MM-DD
+	/** Absent from an API older than the name. */
+	projectName?: string;
 	start: string; // ISO datetime
 	end: string; // ISO datetime
 	hours: number;
