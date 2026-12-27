@@ -289,7 +289,9 @@ Then the model's own:
     already holds keeps the stamp it has; one new to the account takes the
     one the project as it stands gives — an organisation's, and started on
     or after the member's `shared_from`. A backup from before a connect
-    cannot strip the record, and an edited one cannot plant it.
+    cannot strip the record, and an edited one cannot plant it. One that moves
+    a stored beat to a project that organisation does not own takes the stamp
+    off it, as that edit does in the app.
 19. **The rows stay the person's to edit, until a month is approved.** A
     member can still delete or move an entry that is an organisation's
     record while they are a member: rule 1 says the data is theirs. After

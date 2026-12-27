@@ -744,3 +744,30 @@ class TestBackupsAndOrganisations:
         assert record.status_code == 200, record.text
         assert "2026-03-03T09:00:00" in record.text
         assert member_id in record.text
+
+    def test_an_entry_the_file_moves_to_a_personal_project_leaves_the_record(
+        self, client, auth_headers
+    ):
+        """It kept the organisation's stamp there, on a project the
+        organisation has no part in, as an edit in the app never leaves it."""
+        member = _new_user()
+        org, project, member_id = _employed(client, auth_headers, member, managed=False)
+        other = _org_project(client, auth_headers, org["id"], name="Other")
+        _assign(client, auth_headers, org["id"], other["id"], member_id)
+        garden = client.post("/api/projects/", json={"name": "Garden"}, headers=member).json()
+        away = _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+        within = _beat(client, member, project["id"], "2026-03-04T09:00:00", 60)
+        backup = client.get("/api/export/full", headers=member).json()
+        moved_to = {away["id"]: garden["id"], within["id"]: other["id"]}
+        backup["beats"] = [{**b, "project_id": moved_to[b["id"]]} for b in backup["beats"]]
+
+        restored = self._import(client, member, backup)
+        assert (restored.status_code, restored.json()["skipped"]) == (200, [])
+        now = {
+            b["id"]: (b["project_id"], b["organisation_id"])
+            for b in client.get("/api/beats/", headers=member).json()
+        }
+        assert now == {
+            away["id"]: (garden["id"], None),
+            within["id"]: (other["id"], org["id"]),
+        }

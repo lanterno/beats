@@ -637,9 +637,11 @@ async def import_full_json(
 
     # A beat's stamp is never the file's. One the account already holds keeps
     # the stamp it has — so a backup from before a connect does not strip the
-    # record, and one edited by hand cannot plant it. One new to the account
-    # takes the stamp the project as it stands gives: an organisation's, and
-    # started on or after the member's `shared_from` (decision 18).
+    # record, and one edited by hand cannot plant it — unless the file moves it
+    # to a project that organisation does not own, where the stamp goes, as it
+    # does on such an edit in the app. One new to the account takes the stamp
+    # the project as it stands gives: an organisation's, and started on or after
+    # the member's `shared_from` (decision 18).
     #
     # That is a stricter line than a live write keeps (`organisation_stamp`,
     # which withholds the stamp only before a *connected* project's
@@ -713,10 +715,14 @@ async def import_full_json(
                 )
             )
             continue
+        owner = project.organisation if project is not None else None
         if stored is not None:
-            beat.organisation_id = stored.organisation_id
+            beat.organisation_id = (
+                stored.organisation_id
+                if owner is not None and owner.id == stored.organisation_id
+                else None
+            )
         else:
-            owner = project.organisation if project is not None else None
             beat.organisation_id = (
                 owner.id
                 if owner is not None and normalize_tz(beat.start) >= normalize_tz(owner.shared_from)
