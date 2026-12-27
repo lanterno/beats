@@ -39,6 +39,7 @@ from beats.domain.exceptions import (
     OrganisationHasOwner,
     OrganisationNotClosing,
     OrganisationNotFound,
+    OrganisationNotJoinable,
     OrganisationProject,
     OrganisationRoleRequired,
     OrganisationStillClosing,
@@ -682,6 +683,8 @@ class OrganisationService:
         existing = await self.store.membership(organisation_id, user_id)
         if existing is not None and existing.active:
             raise AlreadyAMember()
+        if organisation.read_only_since is not None:
+            raise OrganisationNotJoinable(organisation.name)
         identity = await self._identity(user_id, invite.email)
         now = self._now()
         if invite.requires_approval:

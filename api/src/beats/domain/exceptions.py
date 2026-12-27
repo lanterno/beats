@@ -794,6 +794,30 @@ class OrganisationStillClosing(DomainException):
         super().__init__(f"The organisation closes on {closes_on}; deletion waits for that day")
 
 
+class OrganisationReadOnly(DomainException):
+    """A change to an organisation whose seats are not paid for (decision 40)."""
+
+    status_code = 409
+    code = "ORGANISATION_READ_ONLY"
+
+    def __init__(self, name: str):
+        super().__init__(
+            f"{name} is read-only, because its seats are not paid for. Its record can still be "
+            "read and downloaded, and everybody's own hours go on as before"
+        )
+
+
+class OrganisationNotJoinable(DomainException):
+    """An invitation taken to an organisation whose seats are not paid for. Who
+    asks is no member, so it does not say why."""
+
+    status_code = 409
+    code = "ORGANISATION_NOT_JOINABLE"
+
+    def __init__(self, name: str):
+        super().__init__(f"{name} is not taking new members at the moment. Ask whoever invited you")
+
+
 class RetentionBelowFloor(DomainException):
     """A retention setting under the jurisdiction's statutory minimum. The
     floor is the law's, not ours; the message names it."""

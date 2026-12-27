@@ -111,6 +111,9 @@ class MongoOrganisationStore(MongoEmploymentRows, MongoClosingRows):
             raise ValueError("Organisation ID is required for update")
         data = dump_document(organisation)
         data.pop("_id", None)
+        # Never this write's: an admin's settings, read a moment before the
+        # organisation paid, would make it read-only again.
+        data.pop("read_only_since", None)
         # `exclude_none` leaves out a field cleared to None; unset those so a
         # removed logo or region — or a cancelled closing — does not linger.
         unset = {

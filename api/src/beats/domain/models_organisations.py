@@ -126,6 +126,10 @@ class Organisation(OrganisationFields, TzNormalizedModel):
     # member in-app, and the gate deletion waits behind. Not a settings
     # field — the settings PUT replaces OrganisationFields and leaves this.
     closes_on: date_type | None = None
+    # Since when it is read-only for seats that are not paid for (decision 40).
+    # Nothing sets it before a payment provider is there, and the one gate that
+    # reads it is `api/read_only.py`'s.
+    read_only_since: datetime | None = None
 
 
 class MembershipEnd(StrEnum):

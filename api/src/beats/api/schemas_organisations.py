@@ -28,6 +28,8 @@ class OrganisationResponse(OrganisationFields):
     created_at: datetime
     # The closing state (#347): every member's banner reads it.
     closes_on: date_type | None = None
+    # While its seats are not paid for (decision 40). Members are told, former ones not.
+    read_only_since: datetime | None = None
 
 
 class MembershipResponse(BaseModel):

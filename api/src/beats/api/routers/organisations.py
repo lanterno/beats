@@ -29,7 +29,7 @@ are worth stating where they apply:
 import http
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 
 from beats.api.dependencies import (
     AbsenceRepoDep,
@@ -40,6 +40,7 @@ from beats.api.dependencies import (
     TimezoneDep,
 )
 from beats.api.params import MonthQuery
+from beats.api.read_only import refuse_read_only
 from beats.api.routers.addresses import AddressesDep
 from beats.api.schemas import (
     ArchiveProjectResponse,
@@ -79,6 +80,7 @@ router = APIRouter(
     prefix="/api/organisations",
     tags=["Organisations"],
     responses={404: {"description": "Not found"}},
+    dependencies=[Depends(refuse_read_only)],
 )
 
 # The invite token, out of the URL and into a header it is not logged from.
@@ -101,9 +103,13 @@ def _card(organisation: Organisation) -> OrganisationCardResponse:
 
 def _membership(member: Member) -> MembershipResponse:
     m = member.membership
+    organisation = _organisation(member.organisation)
+    if not m.active:
+        # What it pays is not a former member's to know (decision 40).
+        organisation.read_only_since = None
     return MembershipResponse(
         user_id=m.user_id,
-        organisation=_organisation(member.organisation),
+        organisation=organisation,
         role=m.role,
         joined_at=m.joined_at,
         left_at=m.left_at,

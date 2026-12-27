@@ -15,7 +15,7 @@ import http
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator
 
 from beats.api.dependencies import (
@@ -27,6 +27,7 @@ from beats.api.dependencies import (
 )
 from beats.api.instants import Worked
 from beats.api.params import MonthQuery
+from beats.api.read_only import refuse_read_only
 from beats.api.schemas import AdjustmentResponse
 from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
 from beats.domain.employment import EmploymentService
@@ -56,6 +57,7 @@ router = APIRouter(
     prefix="/api/organisations",
     tags=["Employment"],
     responses={404: {"description": "Not found"}},
+    dependencies=[Depends(refuse_read_only)],
 )
 
 
