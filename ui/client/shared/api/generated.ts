@@ -3705,7 +3705,9 @@ export interface paths {
          * Update Project
          * @description Write the organisation's fields of one of its projects — name,
          *     colour, kind, description, repository, category, archived. A field left
-         *     out keeps its value. Admins.
+         *     out keeps its value. A day job somebody has a contract on, or had when
+         *     they were taken off it, stays a day job (409 PROJECT_HAS_CONTRACTS).
+         *     Admins.
          */
         put: operations["update_project_api_organisations__organisation_id__projects__project_id__put"];
         post?: never;
@@ -3871,7 +3873,9 @@ export interface paths {
          *     project for the same work. Every row moves with its stamp untouched,
          *     assignments fold (the earlier shared-from; the target's contract
          *     stands), and the merged project is deleted. Refused while an approved
-         *     timesheet exists on either side (409 PERIOD_APPROVED). Admins.
+         *     timesheet exists on either side (409 PERIOD_APPROVED), and where a
+         *     contract would move to a project that is not a day job (409
+         *     NOT_A_DAY_JOB). Admins.
          */
         post: operations["merge_project_api_organisations__organisation_id__projects__project_id__merge_post"];
         delete?: never;

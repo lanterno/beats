@@ -21890,7 +21890,7 @@
     },
     "/api/organisations/{organisation_id}/projects/{project_id}": {
       "put": {
-        "description": "Write the organisation's fields of one of its projects \u2014 name,\ncolour, kind, description, repository, category, archived. A field left\nout keeps its value. Admins.",
+        "description": "Write the organisation's fields of one of its projects \u2014 name,\ncolour, kind, description, repository, category, archived. A field left\nout keeps its value. A day job somebody has a contract on, or had when\nthey were taken off it, stays a day job (409 PROJECT_HAS_CONTRACTS).\nAdmins.",
         "operationId": "update_project_api_organisations__organisation_id__projects__project_id__put",
         "parameters": [
           {
@@ -22485,7 +22485,7 @@
     },
     "/api/organisations/{organisation_id}/projects/{project_id}/merge": {
       "post": {
-        "description": "Fold this project into another of the organisation's \u2014 the way out\nof the duplicate a connect leaves when the organisation already had a\nproject for the same work. Every row moves with its stamp untouched,\nassignments fold (the earlier shared-from; the target's contract\nstands), and the merged project is deleted. Refused while an approved\ntimesheet exists on either side (409 PERIOD_APPROVED). Admins.",
+        "description": "Fold this project into another of the organisation's \u2014 the way out\nof the duplicate a connect leaves when the organisation already had a\nproject for the same work. Every row moves with its stamp untouched,\nassignments fold (the earlier shared-from; the target's contract\nstands), and the merged project is deleted. Refused while an approved\ntimesheet exists on either side (409 PERIOD_APPROVED), and where a\ncontract would move to a project that is not a day job (409\nNOT_A_DAY_JOB). Admins.",
         "operationId": "merge_project_api_organisations__organisation_id__projects__project_id__merge_post",
         "parameters": [
           {
