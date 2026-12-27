@@ -47,6 +47,8 @@ export function FlowToday({
 
 	if (isLoading) return null;
 	if (!windows || windows.length === 0) {
+		// The hint is for a daemon that stopped. Somebody without one gets no card.
+		if (!baselineWindows || baselineWindows.length === 0) return null;
 		return (
 			<Panel padding="px-6 py-[22px]">
 				<p className={LABEL}>Flow today</p>

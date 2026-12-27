@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useProjects } from "@/entities/project";
 import { useStreaks, useThisWeekSessions } from "@/entities/session";
 import { APP_NAME } from "@/shared/config";
-import { formatDuration, getWeekRange, parseUtcIso } from "@/shared/lib";
+import { formatDateShort, formatDuration, getWeekRange, parseUtcIso } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { LABEL, SKY_BUTTON } from "./styles";
 
@@ -75,7 +75,7 @@ export function WeeklyCard() {
 	}, [weekSessions, projects, projectMap]);
 
 	const { start: weekStart, end: weekEnd } = getWeekRange(0);
-	const weekLabel = `${weekStart.toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${weekEnd.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+	const weekLabel = `${formatDateShort(weekStart)} – ${formatDateShort(weekEnd)}, ${weekEnd.getFullYear()}`;
 
 	const maxDayMinutes = Math.max(...stats.dayMinutes, 1);
 	const dayLabels = ["M", "T", "W", "T", "F", "S", "S"];

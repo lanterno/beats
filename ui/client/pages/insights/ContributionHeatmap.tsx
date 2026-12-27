@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useHeatmap } from "@/entities/session";
 import type { HeatmapDay } from "@/shared/api";
-import { cn } from "@/shared/lib";
+import { cn, todayIso, toIsoDate } from "@/shared/lib";
 import { Panel, Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui";
 import { NAV_BUTTON } from "./styles";
 
@@ -66,7 +66,7 @@ function buildGrid(year: number, data: HeatmapDay[]) {
 	for (let w = 0; w < 53; w++) {
 		const week: (typeof weeks)[0] = [];
 		for (let d = 0; d < 7; d++) {
-			const dateStr = cursor.toISOString().slice(0, 10);
+			const dateStr = toIsoDate(cursor);
 			week.push({
 				date: new Date(cursor),
 				dateStr,
@@ -129,7 +129,7 @@ export function ContributionHeatmap({ projectId, tag }: ContributionHeatmapProps
 	const activeDays = (heatmapData ?? []).filter((d) => d.total_minutes > 0).length;
 	const hasData = activeDays > 0;
 
-	const todayStr = new Date().toISOString().slice(0, 10);
+	const todayStr = todayIso();
 	const isCurrentYear = year === currentYear;
 
 	return (

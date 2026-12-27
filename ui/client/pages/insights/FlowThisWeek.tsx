@@ -8,7 +8,7 @@
 import { useMemo } from "react";
 import { useFlowWindowsLastDays } from "@/entities/session";
 import type { FlowWindow } from "@/shared/api";
-import { aggregateFlowByDay, parseUtcIso } from "@/shared/lib";
+import { aggregateFlowByDay, getDayName, parseIsoDate, parseUtcIso } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { FOOTNOTE, LABEL, META } from "./styles";
 
@@ -112,13 +112,13 @@ export function FlowThisWeek({
 			{peak.count > 0 && (
 				<p className={FOOTNOTE}>
 					Best day this week:{" "}
-					<span className="text-foreground font-bold">{formatDate(peak.date)}</span> at{" "}
+					<span className="text-foreground font-bold">{weekday(peak.date)}</span> at{" "}
 					{Math.round(peak.avg * 100)}/100.
 				</p>
 			)}
 			{higherSince && (
 				<p className={FOOTNOTE}>
-					Scores read higher from {formatDate(higherSince)} on: the daemon was updated and no longer
+					Scores read higher from {weekday(higherSince)} on: the daemon was updated and no longer
 					counts what it can't measure. The days before are on the old scale.
 				</p>
 			)}
@@ -151,8 +151,7 @@ function dateKey(d: Date): string {
 	return `${y}-${m}-${day}`;
 }
 
-function formatDate(yyyymmdd: string): string {
-	const [y, m, d] = yyyymmdd.split("-").map(Number);
-	const date = new Date(y, m - 1, d);
-	return date.toLocaleDateString(undefined, { weekday: "long" });
+function weekday(yyyymmdd: string): string {
+	const date = parseIsoDate(yyyymmdd);
+	return date ? getDayName(date, "long") : yyyymmdd;
 }

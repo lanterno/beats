@@ -4,7 +4,7 @@
  * never connected it sees no empty card.
  */
 import { useBodyDays } from "@/entities/google-health";
-import { addIsoDays, formatDuration, parseIsoDate, useToday } from "@/shared/lib";
+import { addIsoDays, formatDuration, getDayName, parseIsoDate, useToday } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { LABEL, META } from "./styles";
 
@@ -50,7 +50,7 @@ export function Nights() {
 						return (
 							<tr key={date}>
 								<th scope="row" className="py-1.5 pr-3 w-12 text-left text-xs font-medium">
-									{parseIsoDate(date)?.toLocaleDateString(undefined, { weekday: "short" })}
+									{getDayName(parseIsoDate(date) ?? new Date(0))}
 								</th>
 								<td className="hidden py-1.5 sm:table-cell" aria-hidden>
 									<div className="h-1.5 rounded-full bg-muted overflow-hidden">

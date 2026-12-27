@@ -13,8 +13,9 @@ import { toast } from "sonner";
 import { useProjects } from "@/entities/project";
 import { fetchBeats, sessionKeys, toSession, useHeatmap } from "@/entities/session";
 import { APP_NAME } from "@/shared/config";
-import { formatDuration, parseUtcIso } from "@/shared/lib";
+import { formatDuration, parseUtcIso, toIsoDate } from "@/shared/lib";
 import { Button, EmptyState, Panel } from "@/shared/ui";
+import { minutesByHour } from "./hoursOfDay";
 import { CHIP, SKY_CHIP, SKY_ROUND } from "./styles";
 
 const MONTH_NAMES = [
@@ -108,11 +109,7 @@ export default function YearInReview() {
 			}));
 
 		// Work hours distribution (24-hour)
-		const hourBuckets = new Array(24).fill(0);
-		for (const s of sessions) {
-			const startHour = parseUtcIso(s.startTime).getHours();
-			hourBuckets[startHour] += s.duration;
-		}
+		const hourBuckets = minutesByHour(sessions);
 		const peakHour = hourBuckets.indexOf(Math.max(...hourBuckets));
 
 		// Active days from heatmap
@@ -129,7 +126,7 @@ export default function YearInReview() {
 			const start = new Date(year, 0, 1);
 			const end = new Date(year, 11, 31);
 			for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-				const key = d.toISOString().slice(0, 10);
+				const key = toIsoDate(d);
 				if (activeDates.has(key)) {
 					current++;
 					longestStreak = Math.max(longestStreak, current);
@@ -260,7 +257,7 @@ export default function YearInReview() {
 						</div>
 						<div>
 							<p className="font-heading text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
-								{stats.sessionCount.toLocaleString()}
+								{stats.sessionCount.toLocaleString("en-US")}
 							</p>
 							<p className="text-xs font-medium text-muted-foreground mt-1">Sessions</p>
 						</div>
@@ -350,7 +347,7 @@ export default function YearInReview() {
 								Busiest Day
 							</p>
 							<p className="font-heading text-lg font-semibold text-foreground">
-								{new Date(`${stats.busiestDay.date}T12:00:00`).toLocaleDateString(undefined, {
+								{new Date(`${stats.busiestDay.date}T12:00:00`).toLocaleDateString("en-US", {
 									weekday: "long",
 									month: "long",
 									day: "numeric",
@@ -383,20 +380,21 @@ export default function YearInReview() {
 														? "hsl(var(--success) / 0.4)"
 														: "hsl(var(--muted))",
 										}}
-										title={`${h}:00 — ${formatDuration(minutes)}`}
+										title={`${hourLabel(h)} — ${formatDuration(minutes)}`}
 									/>
 								);
 							})}
 						</div>
 						<div className="flex justify-between mt-1">
-							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">12 AM</span>
-							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">6 AM</span>
-							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">12 PM</span>
-							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">6 PM</span>
-							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">12 AM</span>
+							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">00:00</span>
+							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">06:00</span>
+							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">12:00</span>
+							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">18:00</span>
+							<span className="text-[9.5px] font-bold font-mono text-muted-foreground">24:00</span>
 						</div>
 						<p className="text-xs font-medium text-muted-foreground text-center mt-2">
-							Peak hour: <span className="text-foreground font-bold">{stats.peakHour}:00</span>
+							Peak hour:{" "}
+							<span className="text-foreground font-bold">{hourLabel(stats.peakHour)}</span>
 						</p>
 					</div>
 
@@ -443,4 +441,8 @@ export default function YearInReview() {
 			)}
 		</div>
 	);
+}
+
+function hourLabel(hour: number): string {
+	return `${String(hour).padStart(2, "0")}:00`;
 }

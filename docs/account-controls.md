@@ -247,7 +247,8 @@ is, and each prefers the proof:
   suspension, or take over an organisation with no owner — counts for the account
   that has proved the address it came from. Where none has and one account carries
   it, it counts for that one. Where several do, the person gives the account's id
-  as well, which Settings → Security and the suspension message show. None of
+  as well, which Settings → Security and the suspension message show. On
+  lifepete.com the same section says how to have the account deleted. None of
   these requires being inside the account, since a suspended person can't be.
   **An address proved in the last seven days, or taken off the account, is not
   enough by itself** (2026-12-16): somebody with a session taken soon after its

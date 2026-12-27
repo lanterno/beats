@@ -13,8 +13,8 @@ import {
 	Terminal,
 	Upload,
 } from "lucide-react";
-import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link, useNavigationType, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useProjects } from "@/entities/project";
 import { describeError } from "@/shared/api";
@@ -26,6 +26,7 @@ import {
 	downloadFile,
 	LAYOUTS,
 	THEMES,
+	todayIso,
 	useTheme,
 } from "@/shared/lib";
 import { sessionToken } from "@/shared/session";
@@ -57,7 +58,7 @@ import { PasskeysSection } from "./PasskeysSection";
 import { SignOutEverywhereSection } from "./SignOutEverywhereSection";
 import { SingleSignOnSection } from "./SingleSignOnSection";
 import { StaySignedInSection } from "./StaySignedInSection";
-import { CHIP_BUTTON, HEADING, HEADING_ICON, LABEL, LEAD } from "./styles";
+import { CHIP_BUTTON, HEADING, HEADING_ICON, LABEL, LEAD, LINKISH } from "./styles";
 import { TimeImportSection } from "./TimeImportSection";
 import { WebhooksSection } from "./WebhooksSection";
 
@@ -100,6 +101,18 @@ export default function Settings() {
 		setSearchParams({ tab: next }, { replace: true });
 	};
 
+	// A link to another tab, from the foot of this one or from the notice of new access, opens
+	// it at its top. A tab that was pressed is in view, and going back keeps the place.
+	const navigationType = useNavigationType();
+	const tabsRef = useRef<HTMLDivElement>(null);
+	const lastTab = useRef(tab);
+	useLayoutEffect(() => {
+		if (lastTab.current === tab) return;
+		lastTab.current = tab;
+		const above = (tabsRef.current?.getBoundingClientRect().top ?? 0) < 0;
+		if (above && navigationType !== "POP") window.scrollTo(0, 0);
+	}, [tab, navigationType]);
+
 	// The address the Developer examples print: on the same-origin self-hosted
 	// build the configured base is empty, which would read `curl /api/...`.
 	const apiBase = publicApiBase(config.apiBaseUrl, window.location.origin);
@@ -114,16 +127,18 @@ export default function Settings() {
 	};
 
 	const handleExportCSV = (projectId?: string) => {
-		const params = projectId ? `?project_id=${projectId}` : "";
+		// The file's days and times are those of `tz`, UTC's without one.
+		const params = new URLSearchParams({ tz: browserTimeZone() });
+		if (projectId) params.set("project_id", projectId);
 		const suffix = projectId
 			? `_${(projects ?? []).find((p) => p.id === projectId)?.name ?? "project"}`
 			: "";
-		const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-		downloadWithToast(`/api/export/csv/sessions${params}`, `beats_sessions${suffix}_${date}.csv`);
+		const date = todayIso().replace(/-/g, "");
+		downloadWithToast(`/api/export/csv/sessions?${params}`, `beats_sessions${suffix}_${date}.csv`);
 	};
 
 	const handleExportJSON = () => {
-		const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+		const date = todayIso().replace(/-/g, "");
 		downloadWithToast("/api/export/full", `beats_backup_${date}.json`);
 	};
 
@@ -172,7 +187,15 @@ export default function Settings() {
 				Appearance, notifications, data export, and developer tools.
 			</p>
 
-			<Tabs tabs={TABS} value={tab} onChange={setTab} label="Settings sections" className="mb-8" />
+			<div ref={tabsRef}>
+				<Tabs
+					tabs={TABS}
+					value={tab}
+					onChange={setTab}
+					label="Settings sections"
+					className="mb-8"
+				/>
+			</div>
 
 			<TabPanel value="appearance" current={tab}>
 				{/* Appearance — Theme */}
@@ -344,8 +367,11 @@ export default function Settings() {
 								<div className="flex-1 min-w-0">
 									<p className="text-sm font-bold text-foreground">Full JSON Backup</p>
 									<p className={cn(LEAD, "mt-0.5")}>
-										Every project, contract included, every session, and a day job's time off and
-										balance adjustments. Re-importable for disaster recovery.
+										Your projects with their contracts, your sessions, a day job's time off and
+										balance adjustments, your clients and billing, and the notes assistants left.
+										You can bring it back into this account or into a new one. Your daily health
+										figures are in it too, but are not brought back. Weekly plans, webhooks and
+										connections are not in it.
 									</p>
 									<Button variant="secondary" size="sm" onClick={handleExportJSON} className="mt-3">
 										Download backup
@@ -366,8 +392,9 @@ export default function Settings() {
 					</h2>
 					<Panel padding="p-5">
 						<p className={cn(LEAD, "mb-3")}>
-							Restore from a JSON backup file. Records are upserted by ID — safe to re-import
-							without duplicates.
+							Bring back a JSON backup, from this account or from another one. What it holds, but
+							for health figures, goes in beside what is already here. A record that is here already
+							takes the file's version, so importing a file twice doubles nothing.
 						</p>
 						<label
 							className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "cursor-pointer")}
@@ -403,25 +430,30 @@ export default function Settings() {
 						</div>
 						<div className="py-4">
 							<p className={cn(LABEL, "mb-2")}>Quick Start</p>
-							<div className="space-y-2.5">
-								<CodeBlock
-									label="Start timer"
-									code={`curl -X POST ${apiBase}/api/projects/YOUR_PROJECT_ID/start -H "Content-Type: application/json" -H "Authorization: Bearer YOUR_TOKEN" -d '{"time": null}'`}
-								/>
-								<CodeBlock
-									label="Stop timer"
-									code={`curl -X POST ${apiBase}/api/projects/stop -H "Content-Type: application/json" -H "Authorization: Bearer YOUR_TOKEN" -d '{"time": null}'`}
-								/>
-								<CodeBlock label="Get timer status" code={`curl ${apiBase}/api/timer/status`} />
-								<CodeBlock
-									label="Export backup"
-									code={`curl ${apiBase}/api/export/full -o backup.json`}
-								/>
-								<CodeBlock
-									label="Import backup"
-									code={`curl -X POST ${apiBase}/api/export/import -F "file=@backup.json"`}
-								/>
-							</div>
+							<p className={cn(LEAD, "mb-2.5")}>
+								A script of your own reads your figures with an API key, which you make at the end
+								of{" "}
+								<Link to="/settings?tab=integrations" className={LINKISH}>
+									Integrations
+								</Link>
+								.
+							</p>
+							<CodeBlock
+								label="Whether a timer runs"
+								code={`curl ${apiBase}/api/v1/timer -H "Authorization: Bearer YOUR_API_KEY"`}
+							/>
+							{config.docsUrl && (
+								<p className="mt-2.5">
+									<a
+										href={`${config.docsUrl}/api.html`}
+										target="_blank"
+										rel="noreferrer"
+										className={LINKISH}
+									>
+										What a script can ask for
+									</a>
+								</p>
+							)}
 						</div>
 					</Panel>
 				</section>

@@ -18,7 +18,7 @@ export function GitHubSection() {
 	const connectMutation = useConnectGitHub();
 	const disconnectMutation = useDisconnectGitHub();
 	const connectGitHub = connectMutation.mutate;
-	// FF.14: when arriving at /settings#github (the path ProjectGitHubBadge's
+	// FF.14: when arriving at /settings?tab=integrations#github (the path ProjectGitHubBadge's
 	// "Connect GitHub" CTA dispatches to), scroll this section into view +
 	// nudge focus to the connect button so the precondition closes the loop.
 	const sectionRef = useRef<HTMLElement | null>(null);
@@ -57,7 +57,7 @@ export function GitHubSection() {
 	};
 
 	return (
-		<section ref={sectionRef} id="github" className="mb-8 scroll-mt-6">
+		<section ref={sectionRef} id="github" className="mb-8 scroll-mt-20 lg:scroll-mt-6">
 			<h2 className={HEADING}>
 				<GitBranch className={HEADING_ICON} />
 				GitHub commits

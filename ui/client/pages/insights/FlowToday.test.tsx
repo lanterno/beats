@@ -1,6 +1,7 @@
 /**
  * Render tests for FlowToday. Locks in the empty-state copy (this is
- * the prescribed user-facing guidance when the daemon isn't emitting),
+ * the prescribed user-facing guidance when the daemon stopped emitting,
+ * and nobody else's),
  * the avg/peak/count surface, the BaselineDelta ±3 hide rule (same
  * regression class as FlowTrend's TrendDelta), and the peak-time link.
  */
@@ -69,14 +70,20 @@ describe("FlowToday", () => {
 		expect(container.firstChild).toBeNull();
 	});
 
-	it("renders the empty-state copy when there are no windows today", () => {
+	it("renders the empty-state copy when a daemon has gone quiet", () => {
 		// User-facing guidance — pointing them at `beatsd run` is the
 		// correct next step. Lock in the copy so a refactor doesn't
 		// silently drop the actionable hint.
-		setData([]);
+		setData([], [makeWindow()]);
 		render(<FlowToday />);
 		expect(screen.getByText(/No flow windows yet today/)).toBeInTheDocument();
 		expect(screen.getByText("beatsd run")).toBeInTheDocument();
+	});
+
+	it("says nothing of the daemon to somebody with no window in the last week", () => {
+		setData([]);
+		const { container } = render(<FlowToday />);
+		expect(container.firstChild).toBeNull();
 	});
 
 	it("renders avg / peak / count when windows are present", () => {

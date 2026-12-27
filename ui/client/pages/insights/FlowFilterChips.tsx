@@ -13,7 +13,7 @@
  * skip the affordance there to keep the page quiet.)
  */
 import { useState } from "react";
-import { downloadFile, shortRepoPath } from "@/shared/lib";
+import { downloadFile, shortRepoPath, todayIso } from "@/shared/lib";
 import { SKY_CHIP } from "./styles";
 
 export interface FlowFilterChipsProps {
@@ -65,7 +65,7 @@ export function FlowFilterChips({
 			<button
 				type="button"
 				onClick={() => {
-					const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+					const date = todayIso().replace(/-/g, "");
 					downloadFile(
 						flowWindowsCsvHref({ repo, language, bundleId }),
 						`beats_flow_windows_${date}.csv`,

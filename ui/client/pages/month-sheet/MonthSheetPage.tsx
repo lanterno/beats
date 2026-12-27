@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { type MonthSheet, useOrganisationSheets, useOwnSheet } from "@/entities/month-sheet";
-import { personNameQuery } from "@/features/auth";
+import { displayNameQuery, personNameQuery } from "@/features/auth";
 import { describeError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import { useMadeWith } from "@/shared/lib";
@@ -29,12 +29,15 @@ function Page({
 	month,
 	sheets,
 	person,
+	nameless = false,
 	error,
 }: {
 	back: string;
 	month: string;
 	sheets?: MonthSheet[];
 	person?: string;
+	/** The account has no name, so the sheet goes out under its address. */
+	nameless?: boolean;
 	error: unknown;
 }) {
 	const [madeWith, setMadeWith] = useMadeWith();
@@ -72,6 +75,17 @@ function Page({
 						<Printer aria-hidden="true" />
 						Print
 					</Button>
+					{nameless && said === null && (
+						<p className="w-full text-[12.5px] font-medium text-muted-foreground">
+							This goes out under your email address.{" "}
+							<Link
+								to="/settings?tab=security"
+								className="font-bold text-accent-ink hover:underline"
+							>
+								Add your name
+							</Link>
+						</p>
+					)}
 				</Panel>
 				{said !== null && (
 					<Panel role={error ? "alert" : "status"} className="text-[13px] font-medium">
@@ -98,6 +112,7 @@ export function OwnMonthSheet() {
 	const month = useMonth();
 	const sheet = useOwnSheet(projectId, month, month !== "");
 	const person = useQuery(personNameQuery());
+	const { data: name } = useQuery(displayNameQuery());
 	return (
 		<Page
 			back={`/project/${projectId}`}
@@ -105,6 +120,7 @@ export function OwnMonthSheet() {
 			// A sheet without its person's name is not one to hand in.
 			sheets={person.data === undefined ? undefined : sheet.data}
 			person={person.data}
+			nameless={name === ""}
 			error={sheet.error ?? person.error}
 		/>
 	);

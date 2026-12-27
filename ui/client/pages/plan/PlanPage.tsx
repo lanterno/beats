@@ -5,6 +5,7 @@
 
 import { CalendarDays, Save } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import { useUpsertWeeklyPlan, useWeeklyPlan } from "@/entities/planning";
 import { useProjects } from "@/entities/project";
@@ -37,15 +38,17 @@ export default function PlanPage() {
 	const upsertPlan = useUpsertWeeklyPlan();
 
 	const activeProjects = (projects ?? []).filter((p) => !p.archived);
+	const noProjects = projects !== undefined && activeProjects.length === 0;
 
-	const [budgets, setBudgets] = useState<Record<string, number>>({});
+	// A project with no hours yet has none here, so its field is empty and not a 0 to type behind.
+	const [budgets, setBudgets] = useState<Record<string, number | undefined>>({});
 
 	// Initialize budgets from existing plan
 	useEffect(() => {
 		if (thisWeekPlan?.budgets) {
 			const map: Record<string, number> = {};
 			for (const b of thisWeekPlan.budgets) {
-				map[b.project_id] = b.planned_hours;
+				if (b.planned_hours > 0) map[b.project_id] = b.planned_hours;
 			}
 			setBudgets(map);
 		}
@@ -53,15 +56,15 @@ export default function PlanPage() {
 
 	const handleSave = useCallback(() => {
 		const entries = Object.entries(budgets)
-			.filter(([, hours]) => hours > 0)
-			.map(([project_id, planned_hours]) => ({ project_id, planned_hours }));
+			.map(([project_id, hours]) => ({ project_id, planned_hours: hours ?? 0 }))
+			.filter((b) => b.planned_hours > 0);
 		upsertPlan.mutate(
 			{ weekOf: thisMonday, budgets: entries },
 			{ onSuccess: () => toast.success("Weekly plan saved") },
 		);
 	}, [budgets, thisMonday, upsertPlan]);
 
-	const totalHours = Object.values(budgets).reduce((sum, h) => sum + h, 0);
+	const totalHours = Object.values(budgets).reduce<number>((sum, h) => sum + (h ?? 0), 0);
 
 	return (
 		<div className="max-w-4xl mx-auto px-6 py-8">
@@ -123,25 +126,39 @@ export default function PlanPage() {
 									min={0}
 									max={80}
 									step={0.5}
-									value={budgets[p.id] ?? 0}
-									onChange={(e) =>
-										setBudgets((prev) => ({ ...prev, [p.id]: Number(e.target.value) || 0 }))
-									}
+									placeholder="0"
+									value={budgets[p.id] ?? ""}
+									onChange={(e) => {
+										const typed = e.target.value;
+										setBudgets((prev) => ({
+											...prev,
+											[p.id]: typed === "" ? undefined : Number(typed),
+										}));
+									}}
 									className={FIELD}
 								/>
 								<span className="text-xs font-medium text-muted-foreground w-3">h</span>
 							</div>
 						))}
 
-						<div className="pt-3 border-t border-border flex items-center justify-between">
-							<span className="text-sm font-bold text-foreground">
-								Total: {formatDuration(totalHours * 60)}
-							</span>
-							<Button type="button" size="sm" onClick={handleSave}>
-								<Save className="w-3.5 h-3.5" />
-								Save Plan
-							</Button>
-						</div>
+						{noProjects ? (
+							<p className="text-[13px] font-medium text-muted-foreground">
+								A plan gives each project its hours.{" "}
+								<Link to="/projects" className="font-bold text-accent-ink hover:underline">
+									Make a project first.
+								</Link>
+							</p>
+						) : (
+							<div className="pt-3 border-t border-border flex items-center justify-between">
+								<span className="text-sm font-bold text-foreground">
+									Total: {formatDuration(totalHours * 60)}
+								</span>
+								<Button type="button" size="sm" onClick={handleSave}>
+									<Save className="w-3.5 h-3.5" />
+									Save Plan
+								</Button>
+							</div>
+						)}
 					</Panel>
 				</div>
 			</div>

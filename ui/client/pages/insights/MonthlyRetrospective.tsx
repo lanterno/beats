@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useProjects } from "@/entities/project";
 import { fetchBeats, sessionKeys, toSession } from "@/entities/session";
-import { formatDuration, parseUtcIso } from "@/shared/lib";
+import { formatDuration, formatShortDate, parseUtcIso, toIsoDate } from "@/shared/lib";
 import { EmptyState, Panel } from "@/shared/ui";
 import { CHIP, LABEL, SKY_BUTTON, SKY_CHIP, SKY_ROUND } from "./styles";
 
@@ -54,6 +54,9 @@ export default function MonthlyRetrospective() {
 	const [year, month] = yearMonth
 		? [parseInt(yearMonth.split("-")[0], 10), parseInt(yearMonth.split("-")[1], 10) - 1]
 		: [now.getFullYear(), now.getMonth()];
+	const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
+	// The daily average is over the days so far while the month runs, as on Insights.
+	const daysSoFar = isCurrentMonth ? now.getDate() : null;
 
 	const { data: sessions, isLoading } = useMonthSessions(year, month);
 	const { data: projects } = useProjects();
@@ -95,7 +98,7 @@ export default function MonthlyRetrospective() {
 		const daysInMonth = new Date(year, month + 1, 0).getDate();
 
 		// Average daily
-		const avgDaily = totalMinutes / daysInMonth;
+		const avgDaily = totalMinutes / (daysSoFar ?? daysInMonth);
 
 		// Longest session
 		const longestSession = sessions.reduce(
@@ -136,12 +139,11 @@ export default function MonthlyRetrospective() {
 			tagCloud,
 			projectBreakdown,
 		};
-	}, [sessions, projectMap, year, month]);
+	}, [sessions, projectMap, year, month, daysSoFar]);
 
 	const prevMonth = month === 0 ? `${year - 1}-12` : `${year}-${String(month).padStart(2, "0")}`;
 	const nextMonth =
 		month === 11 ? `${year + 1}-01` : `${year}-${String(month + 2).padStart(2, "0")}`;
-	const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
 
 	const handleCopy = () => {
 		if (!stats) return;
@@ -154,7 +156,7 @@ export default function MonthlyRetrospective() {
 				? `Top project: ${stats.topProject.name} (${formatDuration(stats.topProject.minutes)})`
 				: "",
 			stats.busiestDay
-				? `Busiest day: ${stats.busiestDay.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} (${formatDuration(stats.busiestDay.minutes)})`
+				? `Busiest day: ${formatShortDate(toIsoDate(stats.busiestDay.date))} (${formatDuration(stats.busiestDay.minutes)})`
 				: "",
 			stats.tagCloud.length > 0 ? `Tags: ${stats.tagCloud.map((t) => t.tag).join(", ")}` : "",
 		]
@@ -240,11 +242,7 @@ export default function MonthlyRetrospective() {
 								<p className={`${LABEL} mb-2`}>Busiest Day</p>
 								<div className="flex items-center justify-between">
 									<span className="font-bold text-foreground text-sm">
-										{stats.busiestDay.date.toLocaleDateString(undefined, {
-											weekday: "short",
-											month: "short",
-											day: "numeric",
-										})}
+										{formatShortDate(toIsoDate(stats.busiestDay.date))}
 									</span>
 									<span className="text-foreground font-bold font-mono text-sm tabular-nums">
 										{formatDuration(stats.busiestDay.minutes)}

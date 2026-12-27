@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { config } from "@/shared/config";
 import { APP_NAME } from "@/shared/config/brand";
+import { formatDate, formatTime } from "@/shared/lib/date";
 import { fetchStatus, type StatusDoc, statusSentence } from "@/shared/lib/status";
 import { Panel, SkyBackdrop } from "@/shared/ui";
 
@@ -17,9 +18,7 @@ type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ok"; doc: Stat
 
 const when = (iso: string): string => {
 	const d = new Date(iso);
-	return Number.isNaN(d.getTime())
-		? iso
-		: d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	return Number.isNaN(d.getTime()) ? iso : `${formatDate(iso)}, ${formatTime(iso)}`;
 };
 
 const TONE: Record<StatusDoc["state"], string> = {

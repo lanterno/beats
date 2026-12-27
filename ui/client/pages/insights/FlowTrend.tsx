@@ -12,6 +12,7 @@
  */
 import { useMemo, useState } from "react";
 import { useWeeklyFlowTrend } from "@/entities/session";
+import { formatDateShort, parseIsoDate } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import { SparkDot } from "./SparkDot";
 import { AREA_BOTTOM, AREA_TOP, LABEL, META, SPARK_GRID } from "./styles";
@@ -187,7 +188,6 @@ function TrendDelta({ delta }: { delta: number }) {
 }
 
 function formatWeek(yyyymmdd: string): string {
-	const [y, m, d] = yyyymmdd.split("-").map(Number);
-	const date = new Date(y, m - 1, d);
-	return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+	const date = parseIsoDate(yyyymmdd);
+	return date ? formatDateShort(date) : yyyymmdd;
 }

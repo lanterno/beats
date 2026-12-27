@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useFreshSignIn } from "@/features/auth";
 import { del, describeError, get, post } from "@/shared/api";
 import { APP_NAME, config, isLoopbackUrl, publicApiBase } from "@/shared/config";
-import { cn } from "@/shared/lib";
+import { cn, formatDate } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import { pairCommand } from "./pairCommand";
 import { pairingQrPayload } from "./pairingQr";
@@ -258,7 +258,7 @@ export function DaemonSection() {
 									)}
 									{d.last_seen && (
 										<span className="text-muted-foreground ml-2">
-											last seen {new Date(d.last_seen).toLocaleDateString()}
+											last seen {formatDate(d.last_seen)}
 										</span>
 									)}
 								</div>
