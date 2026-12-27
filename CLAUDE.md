@@ -115,7 +115,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 3155 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 3284 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -159,7 +159,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (3155 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (3284 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -182,7 +182,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1453 of them across 177 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1498 of them across 181 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 47 of them, run by
   `.github/workflows/e2e.yml` on a push that touches `ui/` or `api/`, outside the deploy,
   which does not wait for them. By hand they need the API on :7999 and a
@@ -222,7 +222,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   fails on a page that slides sideways, has no title or two, logs an error, breaks a rule
   of axe or says that it could not be read on a good day (backoffice/README.md).
 - **Daemon tests** live next to the code (`*_test.go` per package). The CLI's pure formatters (`formatRecentTable`, `formatStatusJSON`, etc.) are tested directly without spinning up an HTTP server; integration paths use `httptest`.
-- **Companion tests** are in `companion/test/` (flutter_test) — 453 of them. Pure helpers — bundle labels, repo path shortening, brief preview, tray icons — have parity tests that mirror the equivalent Go and TypeScript tests.
+- **Companion tests** are in `companion/test/` (flutter_test) — 458 of them. Pure helpers — bundle labels, repo path shortening, brief preview, tray icons — have parity tests that mirror the equivalent Go and TypeScript tests.
   The SDK is the Homebrew install at `/opt/homebrew/share/flutter`, on
   `PATH` through `/opt/homebrew/bin`, which the lefthook gates inherit from the
   shell that runs `git`. It has to be the version `companion/.fvmrc` pins (3.50.3),
@@ -406,7 +406,10 @@ nothing.
   one absence list, one adjustment list and one holiday calendar, and `/contract/week`
   carries the four terms under its balance (`balance_opening + balance_worked -
   balance_expected_through + balance_adjusted`, equal to `balance` within 0.025, since each
-  term is rounded on its own). A day job's balance takes dated balance adjustments (a
+  term is rounded on its own). Where an employer's contract counts the hours on all of the
+  organisation's projects (below), the ledger's `worked` and `days` stay the project's own and
+  `contract_worked` and `contract_days` are what the contract counts. A day job's balance
+  takes dated balance adjustments (a
   signed `delta`, a `reset` to a value, a `cap` at a ceiling), one per day, each applied at
   the start of its day against the day before's close; they go with the contract. A week's
   closing balance is the Sunday close, before Monday's adjustment, read off one running
@@ -470,7 +473,12 @@ nothing.
   `FrozenMonth` — the one stored derived working-time figure, by decision — after which
   every write dated inside it answers 409 `PERIOD_APPROVED` until a recorded reopen, and a
   contract write, which is dated inside no month, marks the approvals it moves
-  (`superseded_at`, `contract_diverges_from`) rather than being refused; teams
+  (`superseded_at`, `contract_diverges_from`) rather than being refused. A managed contract
+  counts its own project's hours, or with a `reach` on the assignment those on all of the
+  organisation's projects (decision 39): one rule, `holder_of` in `domain/contract_reach.py`,
+  says whose contract an hour counts for, on the member's pages, the record, the frozen month
+  and its lock, and an hour counts for one contract at most. Contract figures carry the part from
+  elsewhere (`worked_elsewhere`), project figures never do; teams
   scope the `manager` role, `viewer` reads the record only, and the audit log is readable
   by admins. Roles are owner ≥ admin ≥ manager ≥ viewer ≥ member, with the real rules on
   the role's capabilities (`administers`, `decides`, `reads_record`);
@@ -617,7 +625,7 @@ changing anything both ends share.
 
 | Prefix | Purpose |
 |--------|---------|
-| `/api/projects` | Projects CRUD (with `kind` and `contract`), timer start/stop and `/{id}/switch` (whatever runs is stopped and this one started at the same instant, `time`), git activity; `/{id}/total/` (hours per local month in `tz`, a running timer up to now); `/{id}/ledger` (any kind: N weeks newest first, the goal and hours per week, and on a day job the adjusted expectation, each week's closing balance and today's with its terms); on a day job `/{id}/contract` (replace), `/{id}/contract/week` (the week, and today's balance with the terms that make it), `/{id}/holidays`, `/{id}/absences`, `/{id}/adjustments` (POST, DELETE: balance adjustments), `/{id}/vacation` (one year of the vacation entitlement, in days), `/{id}/timesheet.csv?month=` (a month, a row per finished day, as CSV), `/{id}/month-sheet?month=` (the same as JSON with each day's first start, last end and breaks, to print) |
+| `/api/projects` | Projects CRUD (with `kind` and `contract`), timer start/stop and `/{id}/switch` (whatever runs is stopped and this one started at the same instant, `time`), git activity; `/{id}/total/` (hours per local month in `tz`, a running timer up to now); `/{id}/ledger` (any kind: N weeks newest first, the goal and hours per week, and on a day job the adjusted expectation, each week's closing balance and today's with its terms); on a day job `/{id}/contract` (replace), `/{id}/contract/week` (the week, and today's balance with the terms that make it; hours its contract counts on other projects in them, and named), `/{id}/holidays`, `/{id}/absences`, `/{id}/adjustments` (POST, DELETE: balance adjustments), `/{id}/vacation` (one year of the vacation entitlement, in days), `/{id}/timesheet.csv?month=` (a month, a row per finished day, as CSV), `/{id}/month-sheet?month=` (the same as JSON with each day's first start, last end and breaks, to print) |
 | `/api/beats` | Sessions CRUD; the list takes a `project_id` and a `date_filter`, a day in `tz` (default UTC), or a `week_of`, its Monday |
 | `/api/timer` | Timer status |
 | `/api/clients` | Clients you bill: CRUD, archive and unarchive; one currency each and dated default rates (`rate_minor`, minor units an hour). `PUT` takes `tz` and `rewrite_past`. `/{id}/links` (GET, POST, DELETE `/{id}/links/{link_id}`): the report links a client reads its own hours through. No device token |
@@ -649,6 +657,6 @@ changing anything both ends share.
 | `/api/auth/sso` | Single sign-on: the providers offered, start and complete a sign-in (public). For an account with an authenticator app it ends in a ticket and no session (`second_factor`; 409 `SECOND_FACTOR_REQUIRED` unless `can_second_factor`). For somebody no account knows it ends in a question (`first_time`; 409 `SSO_ASKS_FIRST` unless `can_ask`), answered with its ticket at `/create` (the account, and a session), after `/create/code` (a code mailed to the address it is to have) where the provider's own isn't enough, or at `/api/account/sso/claim` |
 | `/api/auth/second-factor` | **Public.** That ticket and a code from the app, or a recovery code, for a session; `/turn-off`, with the ticket alone, for somebody who has none: at once or in seven days (docs/account-controls.md § The authenticator app) |
 | `/api/operator` | **Mounted only by `operator_server`, never by this app** (docs/backoffice.md): the control plane's reads (attention, live `/health`, `/releases`, the `/deploy-freeze` and the `/queue` of rows behind it, accounts by exact email in a POST body, one account's `/coach` spend a day and `/audit` of what was done to it, organisations with their detail-less audit, abuse, `/growth` (who came and who stayed, no group under five), the marketing `/plan` out of its private bucket, capacity, the operator audit and job queue, `/controls`, the read-only `/access` allowlist, the public `/status` read back and the `/erasure-requests` log), `POST /commands/{name}/preview` (what an act would change, writing nothing) and `POST /commands/{name}`, the one path a mutation takes. Behind IAP; operational metadata, never user content |
-| `/api/organisations` | Organisations (docs/organisations.md): my memberships and invitations; create; `/join` (GET to preview, POST to take, the token in `X-Invite-Token` rather than the path); per organisation its settings, `/close` (notice, then `DELETE /{id}` hands members their projects back), `/members` (five roles: owner ≥ admin ≥ manager ≥ viewer ≥ member), `/leave`, `/invites`, `/requests`, `/projects` with `/members/{uid}` assignments and `/{pid}/merge`, `/connect`, `/record` (readers; a manager their teams), `/visible`(+`.csv`), `/record/sheets` and `/visible/sheets` (the month to print, a sheet per project and person), `/archive`(+`.csv`). Employment (stages 3–4): `/teams`, `…/members/{uid}/contract` (the employer's, `managed`), `/projects/{pid}/company-holidays` (GET, PUT: one year's for everybody on a day job whose contract is managed), `…/adjustments`, `…/entries` (admin-entered time, `entered_by`), `/absence-requests`(+`/{rid}/decision`), `/timesheets` (submit; `/{tid}/figures`, what an approval would freeze, stored nowhere; `/{tid}/decision` approves and freezes the month, locking its days — 409 PERIOD_APPROVED everywhere after; `/{tid}/reopen` with a reason), `/audit` (admins), `/audit/me` (any member, former ones too: the entries about them), `/record.csv`, `/compliance.csv`. No device token |
+| `/api/organisations` | Organisations (docs/organisations.md): my memberships and invitations; create; `/join` (GET to preview, POST to take, the token in `X-Invite-Token` rather than the path); per organisation its settings, `/close` (notice, then `DELETE /{id}` hands members their projects back), `/members` (five roles: owner ≥ admin ≥ manager ≥ viewer ≥ member), `/leave`, `/invites`, `/requests`, `/projects` with `/members/{uid}` assignments and `/{pid}/merge`, `/connect`, `/record` (readers; a manager their teams), `/visible`(+`.csv`), `/record/sheets` and `/visible/sheets` (the month to print, a sheet per project and person), `/archive`(+`.csv`). Employment (stages 3–4): `/teams`, `…/members/{uid}/contract` (the employer's, `managed`, and `reach`: whether it counts the hours on all of the organisation's projects, and from when), `/projects/{pid}/company-holidays` (GET, PUT: one year's for everybody on a day job whose contract is managed), `…/adjustments`, `…/entries` (admin-entered time, `entered_by`), `/absence-requests`(+`/{rid}/decision`), `/timesheets` (submit; `/{tid}/figures`, what an approval would freeze, stored nowhere; `/{tid}/decision` approves and freezes the month, locking its days — 409 PERIOD_APPROVED everywhere after; `/{tid}/reopen` with a reason), `/audit` (admins), `/audit/me` (any member, former ones too: the entries about them), `/record.csv`, `/compliance.csv`. No device token |
 | `/api/reports` | **Public.** `GET` with the link's token in `X-Report-Token`, never in the path (Cloud Run logs every URL for 30 days): one client's billable work over a report link's frozen range, to a reader with no account. Rate-limited, `no-store`, `noindex`; one 404 for every way a token fails. No device token |
 | `/api/meta` | Static reference data: holiday regions for the contract picker, one region's holidays for a year, and the currencies a client may be billed in, with their minor units (cacheable, still behind auth) |
