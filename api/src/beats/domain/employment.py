@@ -35,7 +35,13 @@ from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from beats.domain.approval import Approval, SheetStanding, freeze_month, sheet_standings
+from beats.domain.approval import (
+    SheetStanding,
+    approve_sheet,
+    freeze_month,
+    send_back,
+    sheet_standings,
+)
 from beats.domain.billing import utc_range
 from beats.domain.ceilings import check_assigned_contract_fits
 from beats.domain.company_holidays import (
@@ -809,7 +815,9 @@ class EmploymentService(OrganisationService):
         member = await self._decider(organisation_id, actor, sheet.user_id)
         if sheet.status is TimesheetStatus.APPROVED:
             raise TimesheetAlreadyApproved()
-        return (await self._freeze(member, sheet)).frozen
+        organisation = member.organisation
+        today = self._today(organisation)
+        return (await freeze_month(self.store, self.records, organisation, sheet, today)).frozen
 
     async def decide_timesheet(
         self,
@@ -821,40 +829,36 @@ class EmploymentService(OrganisationService):
         comment: str | None,
     ) -> OrgTimesheet:
         """Approve, freezing the month's figures as they stand, or send it
-        back with a comment. Approval is refused while a stamped timer still
-        runs inside the month — its hours are in no figure yet, and freezing
-        around it would guarantee a drift."""
+        back with a comment (`approve_sheet`). Approval is refused while a
+        stamped timer still runs inside the month — its hours are in no figure
+        yet, and freezing around it would guarantee a drift."""
         sheet = await self.store.get_timesheet(organisation_id, sheet_id)
         if sheet is None:
             raise TimesheetNotFound()
         member = await self._decider(organisation_id, actor, sheet.user_id)
         if sheet.status is TimesheetStatus.APPROVED:
             raise TimesheetAlreadyApproved()
-        approval = await self._freeze(member, sheet) if approve else None
-        decided = await self.store.set_timesheet_state(
-            organisation_id,
-            sheet_id,
-            status=TimesheetStatus.APPROVED if approve else TimesheetStatus.CHANGES_REQUESTED,
-            only_from=(
-                TimesheetStatus.SUBMITTED,
-                TimesheetStatus.CHANGES_REQUESTED,
-                TimesheetStatus.REOPENED,
-            ),
-            decided_by=actor,
-            at=self._now(),
-            comment=comment,
-            frozen=approval.frozen if approval else None,
-            counted_days=approval.counted_days if approval else [],
-            counted_projects=approval.counted_projects if approval else None,
-        )
+        if approve:
+            decided = await approve_sheet(
+                self.store,
+                self.records,
+                member.organisation,
+                sheet,
+                today=self._today(member.organisation),
+                by=actor,
+                at=self._now(),
+                comment=comment,
+            )
+        else:
+            decided = await send_back(self.store, sheet, by=actor, at=self._now(), comment=comment)
         if decided is None:
             raise TimesheetAlreadyApproved()
         await self._audit(
             organisation_id,
             actor,
             "timesheet.approved" if approve else "timesheet.changes_requested",
-            project_id=sheet.project_id,
-            subject_user_id=sheet.user_id,
+            project_id=decided.project_id,
+            subject_user_id=decided.user_id,
             month=sheet.month.isoformat(),
         )
         return decided
@@ -893,15 +897,6 @@ class EmploymentService(OrganisationService):
             reason=reason,
         )
         return reopened
-
-    async def _freeze(self, member: Member, sheet: OrgTimesheet) -> Approval:
-        return await freeze_month(
-            self.store,
-            self.records,
-            member.organisation,
-            sheet,
-            self._today(member.organisation),
-        )
 
     # --- locks -------------------------------------------------------------------
 

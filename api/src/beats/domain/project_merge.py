@@ -249,6 +249,8 @@ async def merge_projects(
     reached = _months_moved(folded, assignments, sheets, source.id, target.id, day_jobs, zone)
     if reached:
         raise PeriodApproved(min(reached), elsewhere=True)
+    moved = {a.user_id for a in on_source}
+    await store.mark_moving(organisation_id, moved)
     # Before the assignments are written, so that a merge made again after a
     # failure still sees whose contract stays.
     dropped_days = await store.drop_days_on_both(
@@ -264,5 +266,6 @@ async def merge_projects(
     await store.repoint_counted(organisation_id, source.id, target.id)
     await store.delete_assignments(organisation_id, source.id)
     dropped = await store.delete_unapproved_timesheets(organisation_id, source.id)
+    await store.mark_moved(organisation_id, moved, source.id)
     await store.delete_project(organisation_id, source.id)
     return Merged(rows, dropped_days, dropped)

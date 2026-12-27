@@ -577,4 +577,7 @@ class OrgTimesheet(TzNormalizedModel):
     # sheet whose terms still stand.
     superseded_at: datetime | None = None
     superseded_by: str | None = None
+    # True while an erasure or a merge moves the member's rows, False once one
+    # has. Figures read across a change of it may be of rows half moved.
+    moving: bool | None = None
     history: list[TimesheetEvent] = Field(default_factory=list)

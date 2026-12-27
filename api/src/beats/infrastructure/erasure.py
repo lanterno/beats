@@ -224,6 +224,13 @@ async def erase_account(
         # Asked first, while the kept-back rows that answer it still exist.
         withheld = await _withheld_balances(db, org_id, user_id, assignment_docs)
 
+        # An approval of theirs being given meanwhile keeps its first figures:
+        # until the assignments are the tombstone's too, a reading finds the
+        # rows of neither (`correct_approval`).
+        await db.org_timesheets.update_many(
+            {"organisation_id": org_id, "user_id": user_id}, {"$set": {"moving": True}}
+        )
+
         # A timer left running on the organisation's project closes here, as
         # it does when a member leaves: the entry ends when the assignment
         # does, and the record keeps it finished. Left open under the
@@ -259,6 +266,13 @@ async def erase_account(
             {"organisation_id": org_id, "user_id": user_id}, {"$set": {"user_id": stone}}
         )
         keep("org_timesheets", sheets.modified_count)
+        # The steps before the decider: an approval taken back meanwhile reads
+        # its earlier decider off them (`withdraw_approval`).
+        await db.org_timesheets.update_many(
+            {"organisation_id": org_id, "history.by": user_id},
+            {"$set": {"history.$[e].by": stone}},
+            array_filters=[{"e.by": user_id}],
+        )
         await db.org_timesheets.update_many(
             {"organisation_id": org_id, "decided_by": user_id}, {"$set": {"decided_by": stone}}
         )
@@ -291,6 +305,9 @@ async def erase_account(
             ],
         )
         keep("org_assignments", assignments.modified_count)
+        await db.org_timesheets.update_many(
+            {"organisation_id": org_id, "user_id": stone}, {"$set": {"moving": False}}
+        )
 
         await db.org_members.update_one(
             {"_id": membership["_id"]},
@@ -320,9 +337,9 @@ async def erase_account(
             {"organisation_id": org_id, "decided_by": user_id}, {"$set": {"decided_by": stone}}
         )
         # A decider who logged time for others (decision 24) is named on
-        # those members' beats, and every step of a sheet's history names
-        # who took it. Both are columns in the organisation naming this
-        # person, and both kept their raw id until #410.
+        # those members' beats: a column in the organisation naming this
+        # person, which kept their raw id until #410, as the steps of a
+        # sheet's history did.
         await db.timeLogs.update_many(
             {"organisation_id": org_id, "entered_by": user_id},
             {"$set": {"entered_by": stone}},
@@ -335,11 +352,6 @@ async def erase_account(
                 {"project_id": {"$in": org_projects}, "entered_by": user_id},
                 {"$set": {"entered_by": stone}},
             )
-        await db.org_timesheets.update_many(
-            {"organisation_id": org_id, "history.by": user_id},
-            {"$set": {"history.$[e].by": stone}},
-            array_filters=[{"e.by": user_id}],
-        )
         await db.org_audit.update_many(
             {"organisation_id": org_id, "actor_user_id": user_id},
             {"$set": {"actor_user_id": stone}},

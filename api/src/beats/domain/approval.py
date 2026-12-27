@@ -1,12 +1,12 @@
 """What approving a timesheet freezes (docs/organisations.md, decision 23): one
 member's month on one project, read as the organisation reads it, with the
 hours on the organisation's other projects that its contract counts (decision
-39). Who may approve, the states a sheet moves through and the locks an
-approval puts on the month are `EmploymentService`'s.
+39), and the decision stored. Who may take it, and the locks an approval puts
+on the month, are `EmploymentService`'s.
 """
 
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -19,7 +19,7 @@ from beats.domain.contracts import (
     term_on,
     worked_by_local_day,
 )
-from beats.domain.exceptions import DomainException, _spoken_month
+from beats.domain.exceptions import DomainException, TimesheetNotFound, _spoken_month
 from beats.domain.holidays import contract_holidays
 from beats.domain.models import (
     Beat,
@@ -30,6 +30,7 @@ from beats.domain.models import (
     OrgAssignment,
     OrgTimesheet,
     ProjectKind,
+    TimesheetStatus,
 )
 from beats.domain.organisation_record import (
     MemberClose,
@@ -42,6 +43,13 @@ from beats.domain.ports import OrganisationRecords, OrganisationStore
 from beats.domain.retention import effective_retention_years, retention_cutoff
 from beats.domain.timesheet import month_end
 from beats.domain.utils import local_date
+
+# The states a sheet can be decided in: any but approved.
+_UNDECIDED = (
+    TimesheetStatus.SUBMITTED,
+    TimesheetStatus.CHANGES_REQUESTED,
+    TimesheetStatus.REOPENED,
+)
 
 
 class Approval(NamedTuple):
@@ -276,4 +284,105 @@ async def freeze_month(
         ),
         counted_days(assignment, assignments, first, last, tz) if assignment is not None else [],
         _counted_projects(assignment, elsewhere, close),
+    )
+
+
+async def approve_sheet(
+    store: OrganisationStore,
+    records: OrganisationRecords,
+    organisation: Organisation,
+    sheet: OrgTimesheet,
+    *,
+    today: date,
+    by: str,
+    at: datetime,
+    comment: str | None,
+) -> OrgTimesheet | None:
+    """Store the month's figures with its lock, None where somebody else
+    approved it first.
+
+    A session written while they were being worked out is in the record and may
+    not be in them, so they are worked out again once the lock is on, and
+    replaced where they differ. A timer started in the month meanwhile refuses
+    the approval as one that ran before it does, and the sheet is put back as it
+    was: locked, the timer could not be stopped. What is left is a write that
+    passed its own check of the lock before it was there and is stored after
+    the second reading."""
+    organisation_id, sheet_id = sheet.organisation_id, sheet.id or ""
+    while True:  # again from the start where the sheet moved under it
+        approval = await freeze_month(store, records, organisation, sheet, today)
+        approved = await store.set_timesheet_state(
+            organisation_id,
+            sheet_id,
+            status=TimesheetStatus.APPROVED,
+            only_from=(sheet.status,),
+            decided_by=by,
+            at=at,
+            comment=comment,
+            frozen=approval.frozen,
+            counted_days=approval.counted_days,
+            counted_projects=approval.counted_projects,
+            steps=len(sheet.history),
+        )
+        if approved is not None:
+            break
+        moved = await store.get_timesheet(organisation_id, sheet_id)
+        if moved is None:
+            raise TimesheetNotFound()
+        if moved.status is TimesheetStatus.APPROVED:
+            return None
+        sheet = moved
+    try:
+        return await _settle(store, records, organisation, approved, today)
+    except TimerInMonth:
+        await store.withdraw_approval(sheet, approved_at=at)
+        raise
+
+
+async def _settle(
+    store: OrganisationStore,
+    records: OrganisationRecords,
+    organisation: Organisation,
+    approved: OrgTimesheet,
+    today: date,
+) -> OrgTimesheet:
+    """The approval with the figures of its month under the lock. They are not
+    replaced where the approval was reopened meanwhile, or a contract write
+    marked it: the mark says already that they may not hold. Nor are they while a
+    merge or an erasure moves the member's rows, which are then read as half of
+    them or none. Where one has moved them, they are read again off the sheet as
+    it is now."""
+    at = approved.decided_at
+    while approved.superseded_at is None and not approved.moving:
+        stored = (approved.frozen, approved.counted_days or [], approved.counted_projects)
+        locked = await freeze_month(store, records, organisation, approved, today)
+        if locked == stored:
+            break
+        corrected = await store.correct_approval(
+            approved, approved.model_copy(update=locked._asdict())
+        )
+        if corrected is not None:
+            return corrected
+        now = await store.get_timesheet(approved.organisation_id, approved.id or "")
+        if now is None or now.status is not TimesheetStatus.APPROVED or now.decided_at != at:
+            break
+        approved = now
+    return approved
+
+
+async def send_back(
+    store: OrganisationStore, sheet: OrgTimesheet, *, by: str, at: datetime, comment: str | None
+) -> OrgTimesheet | None:
+    """Ask for changes; None where somebody else approved it meanwhile."""
+    return await store.set_timesheet_state(
+        sheet.organisation_id,
+        sheet.id or "",
+        status=TimesheetStatus.CHANGES_REQUESTED,
+        only_from=_UNDECIDED,
+        decided_by=by,
+        at=at,
+        comment=comment,
+        frozen=None,
+        counted_days=[],
+        counted_projects=None,
     )

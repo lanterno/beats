@@ -3,7 +3,7 @@ of `MongoOrganisationStore` that employment added (docs/organisations.md,
 stage 3), scoped by organisation as the rest of it is.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import date, datetime
 from typing import Any
 
@@ -26,6 +26,26 @@ from beats.infrastructure.organisation_documents import (
     oid_or_none,
 )
 from beats.infrastructure.project_repositories import mark_timesheets_superseded
+
+
+def _figure_fields(
+    frozen: FrozenMonth | None,
+    counted_days: Sequence[CountedDays],
+    counted_projects: CountedProjects | None,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """What an approval stores, as a `$set` and an `$unset`. `frozen` keeps its
+    None fields, which it cannot be read back without."""
+    fields: dict[str, Any] = {
+        "frozen": frozen.model_dump(mode="json") if frozen is not None else None,
+        "counted_days": [run.model_dump(mode="json") for run in counted_days] or None,
+        "counted_projects": counted_projects.model_dump(mode="json") if counted_projects else None,
+    }
+    there = {field: value for field, value in fields.items() if value is not None}
+    return there, {field: "" for field in fields if field not in there}
+
+
+def _figures(sheet: OrgTimesheet) -> tuple[dict[str, Any], dict[str, str]]:
+    return _figure_fields(sheet.frozen, sheet.counted_days or [], sheet.counted_projects)
 
 
 class MongoEmploymentRows:
@@ -207,10 +227,13 @@ class MongoEmploymentRows:
         frozen: FrozenMonth | None,
         counted_days: Sequence[CountedDays],
         counted_projects: CountedProjects | None,
+        steps: int | None = None,
     ) -> OrgTimesheet | None:
         """Move a sheet between states, only from the states named — so an
         approval cannot land on a sheet approved by someone else a moment
-        before, and a reopen only opens what is approved."""
+        before, and a reopen only opens what is approved. With `steps`, only
+        while its history has no more of them: every move adds one, so the
+        sheet is still the one that was read."""
         oid = oid_or_none(sheet_id)
         if oid is None:
             return None
@@ -220,12 +243,8 @@ class MongoEmploymentRows:
             "decided_by": decided_by,
             "comment": comment,
         }
-        if frozen is not None:
-            sets["frozen"] = frozen.model_dump(mode="json")
-        if counted_days:
-            sets["counted_days"] = [run.model_dump(mode="json") for run in counted_days]
-        if counted_projects is not None:
-            sets["counted_projects"] = counted_projects.model_dump(mode="json")
+        figures, without = _figure_fields(frozen, counted_days, counted_projects)
+        sets |= figures
         changes: dict[str, Any] = {
             "$set": sets,
             "$push": {
@@ -240,24 +259,101 @@ class MongoEmploymentRows:
         # Any move between states settles the terms question: a reopen drops
         # the frozen figures and the mark with them, and a re-approval
         # freezes against the terms now in force (decision 23).
-        unset: dict[str, Any] = {"superseded_at": "", "superseded_by": ""}
-        if frozen is None and status is not TimesheetStatus.APPROVED:
-            unset["frozen"] = ""
-        if not counted_days:
-            unset["counted_days"] = ""
-        if counted_projects is None:
-            unset["counted_projects"] = ""
-        changes["$unset"] = unset
+        changes["$unset"] = {"superseded_at": "", "superseded_by": "", **without}
+        query: dict[str, Any] = {
+            "_id": oid,
+            "organisation_id": organisation_id,
+            "status": {"$in": [state.value for state in only_from]},
+        }
+        if steps is not None:
+            query[f"history.{steps}"] = {"$exists": False}
         doc = await self.timesheets.find_one_and_update(
-            {
-                "_id": oid,
-                "organisation_id": organisation_id,
-                "status": {"$in": [state.value for state in only_from]},
-            },
+            query,
             changes,
             return_document=ReturnDocument.AFTER,
         )
         return load_document(OrgTimesheet, doc) if doc else None
+
+    async def correct_approval(
+        self, approved: OrgTimesheet, corrected: OrgTimesheet
+    ) -> OrgTimesheet | None:
+        """Give an approval the figures of `corrected`, and nothing else of it.
+        None where it is no longer the one read: decided again, marked by a
+        contract write, or moved, or being moved, by a merge or an erasure."""
+        was, was_not = _figures(approved)
+        sets, unset = _figures(corrected)
+        doc = await self.timesheets.find_one_and_update(
+            {
+                "_id": oid_or_none(approved.id or ""),
+                "organisation_id": approved.organisation_id,
+                "project_id": approved.project_id,
+                "user_id": approved.user_id,
+                "status": TimesheetStatus.APPROVED.value,
+                "history": {"$size": len(approved.history)},
+                "superseded_at": None,
+                "moving": approved.moving,
+                **dict.fromkeys(was_not),
+                **was,
+            },
+            {"$set": sets, **({"$unset": unset} if unset else {})},
+            return_document=ReturnDocument.AFTER,
+        )
+        return load_document(OrgTimesheet, doc) if doc else None
+
+    async def withdraw_approval(self, before: OrgTimesheet, *, approved_at: datetime) -> None:
+        """Take back the approval given at that instant, and all that was
+        written on the sheet since: it is again as `before` has it. Who decided
+        it then is read off that step of its history as stored, where somebody
+        erased meanwhile is a tombstone."""
+        was: dict[str, Any] = {
+            "status": before.status.value,
+            "history": {"$slice": ["$history", len(before.history)]},
+        }
+        gone = ["frozen", "counted_days", "counted_projects", "superseded_at", "superseded_by"]
+        steps: list[dict[str, Any]] = [{"$set": was}]
+        if before.decided_at is None:
+            gone += ["decided_at", "decided_by", "comment"]
+        else:
+            at = before.decided_at.isoformat()
+            step = {"$filter": {"input": "$history", "cond": {"$eq": ["$$this.at", at]}}}
+            decider = {"$let": {"vars": {"step": {"$last": step}}, "in": "$$step.by"}}
+            decided = {
+                "decided_at": at,
+                "decided_by": {"$ifNull": [decider, before.decided_by]},
+                "comment": {"$literal": before.comment},
+            }
+            steps.append({"$set": decided})
+        steps.append({"$unset": gone})
+        await self.timesheets.update_one(
+            {
+                "_id": oid_or_none(before.id or ""),
+                "organisation_id": before.organisation_id,
+                "status": TimesheetStatus.APPROVED.value,
+                "decided_at": approved_at.isoformat(),
+            },
+            steps,
+        )
+
+    async def mark_moving(self, organisation_id: str, who: Collection[str]) -> None:
+        """Before their rows move from one project to another. An approval
+        being given meanwhile keeps its first figures (`correct_approval`)
+        rather than ones read off rows half moved."""
+        await self.timesheets.update_many(
+            {"organisation_id": organisation_id, "user_id": {"$in": list(who)}},
+            {"$set": {"moving": True}},
+        )
+
+    async def mark_moved(self, organisation_id: str, who: Collection[str], source: str) -> None:
+        """After it. A sheet left on `source` keeps its mark: no hours are
+        there any more to read its month off."""
+        await self.timesheets.update_many(
+            {
+                "organisation_id": organisation_id,
+                "user_id": {"$in": list(who)},
+                "project_id": {"$ne": source},
+            },
+            {"$set": {"moving": False}},
+        )
 
     async def repoint_counted(self, organisation_id: str, source_id: str, target_id: str) -> None:
         """After a merge, the days and hours an approved month counted on the
