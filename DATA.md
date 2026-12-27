@@ -217,12 +217,13 @@ None of these is scoped by `user_id` (docs/organisations.md):
 
 - **Organisations**: `name`, `logo_url`, `week_start`, `holiday_country`,
   `holiday_subdivision`, `timezone`, `retention_years` (see *Retention*, below),
-  `created_at`, `created_by`, and `closes_on` while an owner is closing it.
+  `created_at`, `created_by`, `closes_on` while an owner is closing it, and `read_only_since`,
+  which nothing sets yet: since when it can't be changed because its seats are not paid for.
 - **Memberships** (`org_members`): one per person per organisation — `organisation_id`,
   `user_id`, `role` (`owner`, `admin`, `manager`, `viewer`, `member`), the `name` and
   `email` the person joined under (the invited address, where one was), `email_proved`
   (whether they had confirmed that address, or have since), `joined_at`, `left_at`, `left_reason` (`left`,
-  `removed`, `erased`). After an account is erased, `user_id` is a tombstone
+  `removed`, `erased`), and `earlier`: the times they were in before, each a `joined_at` and a `left_at`. After an account is erased, `user_id` is a tombstone
   (`erased:<membership id>`) and the name, the email and `email_proved` stay, as the employer's record.
 - **Invites** (`org_invites`): `organisation_id`, `token` (32 random bytes, stored as
   read), `email` or null for a link, `role`, `requires_approval`, `created_by`,
