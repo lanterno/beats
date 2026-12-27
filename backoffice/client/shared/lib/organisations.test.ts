@@ -5,6 +5,7 @@ import {
 	deletionReady,
 	highestRole,
 	projectsFact,
+	seatRows,
 	seats,
 	standing,
 } from "./organisations";
@@ -115,5 +116,17 @@ describe("seats", () => {
 	it("counts everybody who has joined, a viewer too, and the fifth is still free", () => {
 		expect(seats({ owner: 1, member: 3, viewer: 1 })).toBe("5 of 5 free");
 		expect(seats({ owner: 1, member: 4, viewer: 1 })).toBe("6, past the free 5");
+	});
+
+	it("names each month as the API does, wherever the operator is", () => {
+		expect(
+			seatRows([
+				{ month: "2027-01-01", seats: 6 },
+				{ month: "2026-12-01", seats: 5 },
+			]),
+		).toEqual([
+			["Jan 2027", "6, past the free 5"],
+			["Dec 2026", "5"],
+		]);
 	});
 });

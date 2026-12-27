@@ -340,6 +340,7 @@ export const quiet: Day = {
 			projects: 0,
 			connected_projects: 0,
 			timesheets_by_status: {},
+			seats_by_month: [{ month: on(0).slice(0, 8).concat("01"), seats: 1 }],
 		},
 		"/api/operator/organisations/{organisation_id}/audit": [],
 		"/api/operator/hours": hours(0, 0),
@@ -708,6 +709,10 @@ export const busy: Day = {
 			projects: 12,
 			connected_projects: 4,
 			timesheets_by_status: { approved: 212, submitted: 9, changes_requested: 1 },
+			seats_by_month: Array.from({ length: 12 }, (_, i) => ({
+				month: `2026-${String(12 - i).padStart(2, "0")}-01`,
+				seats: 34 - 3 * i,
+			})),
 		},
 		"/api/operator/organisations/{organisation_id}/audit": [
 			{

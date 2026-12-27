@@ -134,6 +134,19 @@ export function seats(byRole: Record<string, number> | undefined): string {
 	return n > FREE_SEATS ? `${n}, past the free ${FREE_SEATS}` : `${n} of ${FREE_SEATS} free`;
 }
 
+/** A row a month, the newest first: "Mar 2027" and its seats. The month that
+ * runs is as of now, and the others as they ended. */
+export function seatRows(months: ReadonlyArray<{ month: string; seats: number }>) {
+	return months.map(({ month, seats }): [string, string] => [
+		new Date(`${month}T00:00:00Z`).toLocaleDateString("en-GB", {
+			month: "short",
+			year: "numeric",
+			timeZone: "UTC",
+		}),
+		seats > FREE_SEATS ? `${seats}, past the free ${FREE_SEATS}` : String(seats),
+	]);
+}
+
 /** "Admin, 2 people": the highest role anyone active holds, and how many
  * hold it. Read off the ladder, not off the order the API listed them in. */
 export function highestRole(byRole: Record<string, number> | undefined): string {

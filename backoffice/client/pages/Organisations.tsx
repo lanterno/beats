@@ -32,6 +32,7 @@ import {
 	projectsFact,
 	rolesOnLadder,
 	type Standing,
+	seatRows,
 	seats,
 	standing,
 	timesheets,
@@ -327,6 +328,9 @@ export function Organisation() {
 								["Created", dayOf(s.created_at)],
 							]}
 						/>
+					</Panel>
+					<Panel title="Seats by month" note="As each month ended, and today. Months are UTC.">
+						<Facts items={seatRows(data.seats_by_month)} />
 					</Panel>
 					{deletion ? (
 						<Panel danger title="Its deletion is queued">
