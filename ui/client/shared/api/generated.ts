@@ -3851,6 +3851,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}/contract/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Reach Balances
+         * @description What a choice of hours would do to today's balance, stored nowhere: with
+         *     `all_projects` the stored contract as it would count the member's hours on
+         *     all of the organisation's projects, from `from_day` or its first day, else
+         *     on this project alone. Refused as the write of it would be (409
+         *     NOT_A_DAY_JOB, CONTRACT_REACH_TAKEN, REACH_BEFORE_KEPT). Deciders; a manager for their
+         *     teams.
+         */
+        get: operations["read_reach_balances_api_organisations__organisation_id__projects__project_id__members__member_user_id__contract_balances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}/entries": {
         parameters: {
             query?: never;
@@ -10141,6 +10166,23 @@ export interface components {
             effective_from: string;
             /** Rate Minor */
             rate_minor: number;
+        };
+        /**
+         * ReachBalancesResponse
+         * @description The contract's balance on `as_of`, today in the organisation's timezone:
+         *     as it counts now and as it would with the reach chosen. Null where the record
+         *     has none to show.
+         */
+        ReachBalancesResponse: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Chosen */
+            chosen: number | null;
+            /** Current */
+            current: number | null;
         };
         /** ReauthByEmailRequest */
         ReauthByEmailRequest: {
@@ -17743,6 +17785,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedContractResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_reach_balances_api_organisations__organisation_id__projects__project_id__members__member_user_id__contract_balances_get: {
+        parameters: {
+            query: {
+                all_projects: boolean;
+                from_day?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+                project_id: string;
+                member_user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReachBalancesResponse"];
                 };
             };
             /** @description Not found */

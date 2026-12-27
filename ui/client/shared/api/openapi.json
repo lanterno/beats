@@ -10741,6 +10741,45 @@
         "title": "RateTerm",
         "type": "object"
       },
+      "ReachBalancesResponse": {
+        "description": "The contract's balance on `as_of`, today in the organisation's timezone:\nas it counts now and as it would with the reach chosen. Null where the record\nhas none to show.",
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          }
+        },
+        "required": [
+          "as_of",
+          "current",
+          "chosen"
+        ],
+        "title": "ReachBalancesResponse",
+        "type": "object"
+      },
       "ReauthByEmailRequest": {
         "properties": {
           "address": {
@@ -22770,6 +22809,96 @@
           }
         },
         "summary": "Set Managed Contract",
+        "tags": [
+          "Employment"
+        ]
+      }
+    },
+    "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}/contract/balances": {
+      "get": {
+        "description": "What a choice of hours would do to today's balance, stored nowhere: with\n`all_projects` the stored contract as it would count the member's hours on\nall of the organisation's projects, from `from_day` or its first day, else\non this project alone. Refused as the write of it would be (409\nNOT_A_DAY_JOB, CONTRACT_REACH_TAKEN, REACH_BEFORE_KEPT). Deciders; a manager for their\nteams.",
+        "operationId": "read_reach_balances_api_organisations__organisation_id__projects__project_id__members__member_user_id__contract_balances_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organisation_id",
+            "required": true,
+            "schema": {
+              "title": "Organisation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member_user_id",
+            "required": true,
+            "schema": {
+              "title": "Member User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "all_projects",
+            "required": true,
+            "schema": {
+              "title": "All Projects",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReachBalancesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Reach Balances",
         "tags": [
           "Employment"
         ]
