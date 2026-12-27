@@ -32,8 +32,8 @@ Infrastructure in [CLAUDE.md](./CLAUDE.md).
   and the operator's reason — shown to nobody); the moment you or the operator
   last signed the account out everywhere (`sessions_valid_after`, and
   `assistants_valid_after` for its assistants and API keys); and the
-  sign-ins a logout ended in about the last hour (`ended_sessions`: a random
-  id per sign-in and when the entry lapses, nothing about the browser)
+  sign-ins a logout ended in about the last month (`ended_sessions`: a random
+  id per sign-in and the day the entry lapses, nothing about the browser)
 - **Addresses taken off your account** (`former_addresses`): your account id, the address,
   when you had confirmed it if you had, and when it was taken off, or, for a main one you
   never confirmed, another took its place. If a stranger did that, I still find your account by the address you write

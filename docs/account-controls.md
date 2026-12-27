@@ -121,7 +121,7 @@ that took it.
 
 ## Fresh sign-in
 
-Nine routes hand out a credential that outlives the session asking for it,
+Ten routes hand out a credential that outlives the session asking for it,
 and each takes a **sign-in from the last ten minutes**, not only a live
 session (`beats/api/fresh_sign_in.py`, 2026-12-15): making an assistant token
 or, since 2026-12-25, an API key ([public-api.md](public-api.md)), letting an assistant in that signs in (`/api/oauth/authorization/approve`),
@@ -130,7 +130,8 @@ adding a passkey (`/credentials/start`), linking a single sign-on identity
 device (`/api/device/pair/code`), linking the identity somebody first came with
 (`/sso/claim`, *A first sign-in through a provider*, below), and letting an address sign
 in, one of theirs (`/addresses/code` with `to_sign_in`) or the one they first came with
-(`/addresses/claim`, *Signing in by email*, below). A session borrowed for a few minutes — a script
+(`/addresses/claim`, *Signing in by email*, below), and since 2026-12-27 staying signed
+in (`/stay-signed-in`, below). A session borrowed for a few minutes — a script
 injected into the page, a laptop left open — must not leave with a way in.
 They take the same proof because they would otherwise unlock each other: a
 stale session that could add its own passkey would use it for the fresh
@@ -191,13 +192,13 @@ signs in:
   asked (*The authenticator app*, below).
 
 Either answers with a token for the same sign-in (`sid`) with `auth_time` now,
-revoking the one presented, as a refresh does. Which can confirm is in
+revoking the one presented at once. Which can confirm is in
 `/api/account/me` (`confirms` on each of `ways_in`), and the web app offers the
 passkey first. It asks and sends the refused call once more (`useFreshSignIn` in
 `features/auth`, for Settings, pairing a device among it, and the page that connects an assistant); after a
 provider the person is back on the page they left, and does it again.
 
-Each of the eight also reads the account again past the cached lookup below:
+Each of them also reads the account again past the cached lookup below:
 a sign-out everywhere or a logout another instance took reaches this
 instance's cache only within its TTL, and a credential made in that window
 would outlive the sign-out meant to end it. A session that read shows ended is
@@ -878,6 +879,43 @@ What it does not catch:
   when everything is signed out. They are listed in Settings, and a proved address is
   told by mail.
 
+## Staying signed in
+
+A session token lives for an hour, and an open tab swaps it for a new one before it
+ends, so whoever closes the app signs in again when they come back. Since 2026-12-27 a
+person can say that a device is theirs: they then stay signed in until **30 days** go by
+without opening the app. The token (the `stay` claim) is swapped once a day while the app
+is used and lives for 31 (`STAY_TTL`), since the last visit may be up to a day after the
+last swap.
+
+- **It is asked for, never assumed.** The box on `/sign-in` starts unticked, each time,
+  and is good for every way in: what was ticked is kept in the tab while a provider's
+  page or a code by mail comes between. Settings → Security → *This device* changes it
+  later.
+- **One route, after the sign-in**: `POST /api/account/stay-signed-in` with `stay`
+  answers the token that takes the place of the one presented. No door knows of it, so
+  a new one needs nothing for it. If it fails, the person is signed in for an hour, and
+  is told.
+- **It takes a fresh sign-in** (above), since it makes a session last. Stopping takes
+  none, and begins a sign-in of its own for the hour: the one before is ended as a logout
+  ends it, so that no copy of the long token goes on, on any instance.
+- **It opens nothing.** `auth_time` is still when they signed in, so each route that
+  asks for the last ten minutes asks somebody who stays signed in too, and a sign-out
+  everywhere ends the session as it does any other. That is what to do about a lost
+  device, and Settings says so.
+- **What it costs.** A token copied off a device used to be good for an hour, unless
+  whoever had it kept swapping it, which they could for ever. Now it is good for a month
+  without that. A refresh token beside a short one would not change it: both would lie
+  in the same storage.
+
+A token that was swapped goes on for one minute (`REPLACED_GRACE`), where it used to end
+at once: a browser that opens four tabs in the morning has each of them swap the same
+token, and the later ones were refused and signed the person out. Confirming it's you still ends the
+old one at once. Both are kept in the memory of the instance that made the swap: on
+another, or after a restart, a copy of a replaced token is good to its own end, unless the
+sign-in is ended. The tabs take up what another one stored, for the same account, as it is
+stored: a tab left with the old token would bring back, a day later, what was turned off.
+
 ## Logout, and sid
 
 A logout ends the sign-in it was taken with, on every instance, and nothing
@@ -891,11 +929,14 @@ Each session token carries a **`sid`**, set at sign-in and copied by every
 refresh, as `auth_time` is; `jti`, new on every refresh, names one token
 and could not serve. The logout records the sid on the account
 (`ended_sessions`, written by `account_access.end_session`) with an `until`:
-the session's TTL plus the cached lookup's below, past which no token of
-that sign-in can still be unexpired, since no instance refreshes one after
-reading the entry. The middleware refuses a token whose sid is listed (401
+31 days, the longest a token lives, plus the cached lookup's TTL below, past which
+no token of that sign-in can still be unexpired, since no instance refreshes one
+after reading the entry. It is as long for a sign-in of an hour: there may be a
+token of it that stays signed in. It is moved to the
+end of its day (UTC), so that the entry does not say at what time somebody stopped
+working. The middleware refuses a token whose sid is listed (401
 `INVALID_TOKEN`). Every write drops the entries past their `until`, so the
-list holds about an hour of logouts. It is not a field of `User`, so
+list holds about a month of logouts, and the day's first request drops them too. It is not a field of `User`, so
 that nothing writes it back from a read made earlier; one pipeline update
 writes it, so two logouts at once keep both entries.
 

@@ -319,8 +319,8 @@ asked (terraform/README.md, *Signing in by email*). What is left is the owner's:
 
 - The Play Console's answer on how accounts are made, if it was given: the new one is in
   `companion/store/README.md`, *Account creation*.
-- Watch `MAIL_HALF_SPENT`: a session lasts an hour after the last tab is
-  closed, so somebody with email alone asks for a code most times they come back.
+- Watch `MAIL_HALF_SPENT`: unless they stay signed in, somebody with email alone asks
+  for a code most times they come back.
 
 Left out, and not missed yet: the question as an address is confirmed, moving one between
 accounts, and the first look (all above); wrong codes in the alert on public routes, where a
