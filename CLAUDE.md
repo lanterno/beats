@@ -115,7 +115,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 3304 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 3319 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -159,7 +159,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (3304 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (3319 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -182,7 +182,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1503 of them across 182 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1504 of them across 182 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 47 of them, run by
   `.github/workflows/e2e.yml` on a push that touches `ui/` or `api/`, outside the deploy,
   which does not wait for them. By hand they need the API on :7999 and a
@@ -482,7 +482,9 @@ nothing.
   scope the `manager` role, `viewer` reads the record only, and the audit log is readable
   by admins. Roles are owner ≥ admin ≥ manager ≥ viewer ≥ member, with the real rules on
   the role's capabilities (`administers`, `decides`, `reads_record`);
-  `/api/organisations` is reachable by no device token.
+  `/api/organisations` is reachable by no device token. An organisation that is not paid for is
+  read-only (`read_only_since`, decision 40; nothing sets it yet): `api/read_only.py` is the one
+  gate, and a member's own hours are never behind it.
 - Theme: two hours, `afternoon` (light, the default, on `:root`) and `dusk`
   (`:root[data-theme="dusk"]`), picked in Settings beside the density. `useTheme.ts` owns the
   storage keys, and a stored value that is neither hour reads as afternoon. Behind the app and

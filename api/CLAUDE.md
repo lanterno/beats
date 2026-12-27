@@ -21,6 +21,7 @@ src/beats/
 │   ├── notices.py    The mail that tells a person something changed on their account, to their proved addresses, and to a Google account's own when it is linked to an account that hasn't proved it, after the change and never failing it, but for a removal that waits, which begins only once it is told (`NoticesDep`)
 │   ├── sso_sign_ups.py   The question put to somebody a provider vouched for and no account knows, and whether an account can be made for them (`ask`, `closed_by`, `SignUpsDep`)
 │   ├── instants.py   The instants a request may send: to keep (`Instant`) and to read by (`Bound`)
+│   ├── read_only.py  The one gate on an organisation that is not paid for: every write under `/api/organisations` refused, but for those it lists (`ALWAYS_OPEN`)
 │   ├── params.py     Query parameters more than one router takes (`MonthQuery`)
 │   ├── second_factor.py  The authenticator app for the routes: `signed_in`, where every sign-in but a passkey's ends, what each refusal says, and the app turned off or kept by a way in (`SecondFactorDep`)
 │   ├── ways_in.py        The configured providers, and a way in removed or kept once it is signed for, with each refusal: for the passkey's route and the provider's return
@@ -57,6 +58,7 @@ src/beats/
 │   ├── currencies.py    The ISO 4217 table: the one source of a currency's minor units
 │   ├── organisations.py OrganisationService: membership, roles, invites and requests, the organisation's projects and assignments, connecting a project, leaving, and who may read the record
 │   ├── project_merge.py One of an organisation's projects folded into another: each member's assignment, and the order rows and documents go in
+│   ├── seats.py         Pure: an organisation's seats at an instant and by month, over the times its members were in
 │   ├── hand_back.py     What a deleted organisation hands each member: a copy of each project, and first the balance of a contract that counted several
 │   ├── organisation_record.py The record and archive shapes, and the two assemblies that fill them — given the store and the record reader, not a service, and their CSVs
 │   ├── employment.py    EmploymentService (extends OrganisationService): managed contracts, absence requests, timesheets and the approved month's lock, admin-entered time, teams and manager scope, the audit read (the admin's, and the member's own `/audit/me`), the scoped record and the compliance CSV
@@ -157,7 +159,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-One hundred and twenty-six test files cover different layers; the full run takes about 40
+One hundred and twenty-eight test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
@@ -185,6 +187,7 @@ suite.
 - **`src/test_organisations_projects.py`** — an organisation's projects over their life: connecting from a day, leaving and removal with the archive, and what a backup carries.
 - **`src/test_organisations_merge.py`** — one of an organisation's projects folded into another: what moves, which side's contract stays, and what refuses it.
 - **`src/test_organisations_erasure.py`** — an account erased: what an organisation's record keeps under a tombstone, what goes, and whose an address in an invitation or the audit log is.
+- **`src/test_organisations_read_only.py`** — an organisation that is not paid for: every write refused off the API's own list of routes, the few that stay open, a member's own hours; and the times somebody was in, kept as they come back. `src/beats/test_seats.py` counts seats over those on fixed dates.
 - **`src/test_organisations_closing.py`** — closing and deleting an organisation (#347), the retention purge, and the project index's plan.
 - **`src/test_employment.py`** — employment (stages 3–4): managed contracts and the member's refused writes, absence requests end to end, timesheets (submit, approve-and-freeze, the lock on every write path, changes requested, reopen, the running-timer refusal), teams with manager scope, the viewer, the compliance CSV's breaks, the audit read and admin-entered time.
 - **`src/test_contract_reach.py`** — a contract that counts the hours on all of the organisation's projects, on the member's pages: one balance on every page with a project archived and one left, the reads it costs, a reader given only some of the projects, and what it refuses on the others.

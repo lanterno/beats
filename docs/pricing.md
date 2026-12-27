@@ -40,6 +40,9 @@ and whoever was on no project.
 
 - One rule, and the organisation's own list of members is the count: nobody
   has to work out who is paid for.
+- Who was in when is kept with each membership (`earlier` on `org_members`,
+  since 2026-12-27), so the seats of a past period can be counted
+  (`domain/seats.py`); the back office shows the last twelve months.
 - Invited-but-not-joined, pending join requests, and members who left or were
   removed do not count. A seat begins when somebody joins, never with the
   invitation.
@@ -54,7 +57,8 @@ When it ends:
 - organisations over 5 seats get **notice and a grace period (60 days)**;
 - an organisation that does not pay degrades to **read-only — never deletion**.
   Its working-time record is a legal record: it stays readable and exportable,
-  and members' own data is theirs regardless (rule 1).
+  and members' own data is theirs regardless (rule 1). How is decision 40 in
+  [organisations.md](organisations.md).
 
 ## The market it was priced against
 

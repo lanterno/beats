@@ -323,15 +323,17 @@ New collections, none scoped by `user_id`:
   `saturday`, `sunday`), `holiday_country` / `holiday_subdivision` (checked
   against the calendar library at write time, as a contract's are),
   `timezone` (checked against the tz database), `retention_years` (decision
-  30), `created_at`, `created_by`, and `closes_on` while it is closing
-  (decision 29).
+  30), `created_at`, `created_by`, `closes_on` while it is closing
+  (decision 29), and `read_only_since` while its seats are not paid for (decision 40).
 - **`org_members`**: one per person per organisation, reopened on rejoining
   — `organisation_id`, `user_id` (a tombstone after erasure), `role`,
   `name`, `email` (what the organisation knows them by: the address it
   invited, else the account's main one, as of joining; a member who changes
   their name in Settings changes it here, until they leave), `email_proved`
   (decision 11), `joined_at`, `left_at`, `left_reason` (`left`,
-  `removed`, `erased`). Unique on `(organisation_id, user_id)`.
+  `removed`, `erased`), and `earlier`, the times they were in before
+  (`joined_at`, `left_at`), for the seats of a past period
+  ([pricing.md](pricing.md)). Unique on `(organisation_id, user_id)`.
 - **`org_invites`**: `organisation_id`, `token` (unique), `email` or null,
   `role`, `requires_approval`, `created_by`, `created_at`, `expires_at`
   (1–90 days), `accepted_at` / `accepted_by` (an addressed invite is taken
@@ -460,7 +462,9 @@ that counts other projects' hours (decision 39) adds `DAY_OFF_ON_CONTRACT` 409,
 contract's own 409s (`ADJUSTMENT_OUTSIDE_BALANCE`,
 `VACATION_OPENING_OUTSIDE_CONTRACT`) on the employer's writes, with
 `COMPANY_HOLIDAY_LIMIT` 409 where a project's list would take a contract
-past the 400 days it holds.
+past the 400 days it holds. Every write to an organisation that is not paid for is
+409 `ORGANISATION_READ_ONLY`, but for those decision 40 leaves open, and joining
+one 409 `ORGANISATION_NOT_JOINABLE`.
 
 On the member's own routes, a `Project` gains `organisation` (`id`, `name`,
 `logo_url`, `shared_from`, `private_before`, `contract_managed`), a beat and an absence
@@ -1177,6 +1181,34 @@ when — only one with no owner, only when asked, each act in its own audit log
 under `actor_kind: operator` — is [backoffice.md](backoffice.md), and is not
 repeated here. Decision 31 refuses to auto-promote; it still leaves somebody
 having to act, and that is where they act.
+
+40. **An organisation that is not paid for is read-only, and nobody is locked
+    out.** What happens to one that does not pay was decided with the price
+    ([pricing.md](pricing.md)): read-only, never deletion. The state is one field
+    on it, `read_only_since`. Nothing sets it until money can be taken
+    ([roadmaps/subscriptions.md](../roadmaps/subscriptions.md)), so no organisation
+    is read-only today, and none ever is on a server that takes no payments.
+
+    *One gate* reads it (`api/read_only.py`), on both routers under
+    `/api/organisations`, and refuses every write there with 409
+    `ORGANISATION_READ_ONLY`. A route added later is refused because of where the
+    gate sits. Somebody who is not a member reads 404, as always. Joining names no
+    organisation in its path, so `join` refuses it itself, with 409
+    `ORGANISATION_NOT_JOINABLE` and without the reason: whoever holds a link is
+    no member, and what an organisation pays is not theirs to know. Nor is it a
+    former member's, whose list of organisations leaves it out.
+
+    *What stays open* is listed beside the gate: leaving, closing, deleting,
+    removing a member, changing a role, and taking back a day off one asked for,
+    which needs no answer. An organisation can so end, get back
+    within the free seats, and be handed on by its only owner, who could not
+    leave otherwise. Everything can be read and downloaded.
+
+    *A member's own hours are not its to hold back.* The timer, sessions, notes
+    and exports go through the member's own routes, which know nothing of the
+    gate, on the organisation's projects too. What waits is what the organisation
+    has to answer: a month handed in, or reopened, and a day off on a contract it
+    manages. (Added 2026-12-27.)
 
 ---
 

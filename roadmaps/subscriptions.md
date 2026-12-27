@@ -27,10 +27,18 @@ than carried by us (piece 2 below).
 
 ## What exists
 
-Nothing. There is no payment code anywhere in the repo: no provider, no
-customer id, no invoice, no subscription state, no webhook from a processor.
-The marketing page (`ui/client/pages/homepage/HomePage.tsx`) shows the price
-struck through and says who pays it, and that is the whole of it.
+No payment code: no provider, no customer id, no invoice, no subscription
+state, no webhook from a processor. The marketing page
+(`ui/client/pages/homepage/HomePage.tsx`) shows the price struck through and
+says who pays it.
+
+Two pieces that need no provider were built ahead of it on 2026-12-27:
+
+- **The read-only state** an unpaid organisation ends in, and the one gate that
+  keeps it: decision 40 in [docs/organisations.md](../docs/organisations.md),
+  `api/src/beats/api/read_only.py`. Nothing sets the field yet. This work writes
+  the first line that does, and adds paying to the gate's open routes.
+- **Who was in when**, kept with each membership: *Counting the seats*, below.
 
 That is the honest starting point, and it is why `docs/pricing.md` closes by
 saying collecting the money is its own project rather than a phase of the
@@ -90,15 +98,12 @@ epic that priced it.
 [docs/pricing.md § What a seat is](../docs/pricing.md#what-a-seat-is)
 defines a seat. Two things that definition implies for the code:
 
-- the count at this moment is the active rows of `org_members`; the count
-  over a past period is not in them. Each keeps one document per member,
-  reopened in place
-  ([docs/organisations.md § Data model](../docs/organisations.md#data-model)):
-  rejoining overwrites `joined_at` and clears `left_at`. The history is only
-  in `org_audit`, written after each change rather than with it, so a
-  crash between the two loses the event. Billing a period needs history
-  of its own — seat intervals written with the change, or the count
-  pushed to the provider as it moves — not those dates;
+- the count at any instant is `seats_at` in `api/src/beats/domain/seats.py`, over
+  the times each membership holds (`joined_at`, `left_at` and `earlier`), which
+  are written with the change itself. Two gaps: somebody who left and came back
+  before 2026-12-27 has the earlier time in `org_audit` alone, and deleting an
+  organisation, or a retention purge of somebody erased, takes the memberships,
+  so a last bill is worked out before;
 - **a seat begins when somebody joins, never at the invitation** — at
   `joined_at`. The competitors' fine print is where
   `docs/pricing.md` chose to differ, so the implementation is where that
@@ -121,8 +126,7 @@ after the response, which is not reliably finished
 ([server-push.md](server-push.md)), so the handler makes its few writes and
 then answers.
 
-Whether an organisation is read-only is a field stored here, read by the one
-gate below, never a call to the provider inside a request: an outage at the
+Whether an organisation is read-only is a field stored here, never a call to the provider inside a request: an outage at the
 provider refuses nobody. A seat change never waits on the provider either.
 `org_members` is right and the invoice follows it, so assigning or removing
 someone cannot fail because the provider is down; the new count reaches the
@@ -180,23 +184,12 @@ beyond draining the queue is this work's change to argue.
   membership.** The provider knows a number; `org_members` knows who. If the
   two disagree the organisation is right and the invoice is wrong, and the
   reconciliation has to run that way round.
-- **Read-only must be one gate, in one place**, never a flag checked per
-  route: the shape #342 chose for its attestation, and #340 for money on
-  the billing collections' boundary. Two routers share
-  `/api/organisations` (`routers/organisations.py` and
-  `routers/employment.py`) and neither has a router-level dependency
-  today, so the one check goes on both. It refuses every write by
-  default — a route added later is read-only because of where the check
-  sits, not because somebody remembered — and its exemptions are listed
-  beside it: leaving (`POST /{id}/leave`), closing and deleting (decision
-  29), and paying. Without them an unpaid organisation is a trap, not a
-  degraded state. `POST /join` names no organisation in its path, so a
-  gate keyed on the path misses it.
 - **A deployment that names no payment provider takes no money and makes
   nothing read-only.** The repository is MIT and `compose.selfhost.yml`
   runs the same API as lifepete.com; a gate that fired on "past the free
   tier and no subscription" would lock every larger organisation on a
   self-hosted box, with nothing it could pay. Collecting is something a
   deployment turns on, as single sign-on is off unless `OIDC_PROVIDERS`
-  names a provider (`api/src/beats/settings.py`), and with it off no
-  organisation is ever read-only for payment.
+  names a provider (`api/src/beats/settings.py`). The gate reads the stored
+  field alone, so whatever sets it asks that setting first, and turning
+  collecting off clears the field everywhere.

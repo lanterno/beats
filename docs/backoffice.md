@@ -822,7 +822,7 @@ cannot keep.
 - **Organisations**: each one's state — needs you (no owner, and nothing
   under way), watching (every owner suspended), closing or deleting, active —
   with its seats against the free five ([pricing.md](pricing.md): everybody who has
-  joined), how many months are approved and the day of the last event in its audit log that
+  joined) and how many it had at the end of each of the last twelve months, how many months are approved and the day of the last event in its audit log that
   was not the operator's, which say whether anybody there relies on it (2026-12-25);
   counts by role, timesheet counts, its retention, and its audit
   without each event's `details`. **Never a roster**: the API answers how
