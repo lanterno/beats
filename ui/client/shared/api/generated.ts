@@ -2402,7 +2402,8 @@ export interface paths {
         };
         /**
          * Export Sessions Csv
-         * @description Export sessions as CSV.
+         * @description Export sessions as CSV, each on the day it began in `tz` (default UTC) and
+         *     with its times there.
          */
         get: operations["export_sessions_csv_api_export_csv_sessions_get"];
         put?: never;
@@ -2458,14 +2459,14 @@ export interface paths {
          *     budget the one on its scope and an override the one on its beat, and an
          *     absence or an adjustment replaces the one on its project and date, as
          *     its own route does. Nothing is deleted: the account's own budgets
-         *     survive a file without them.
+         *     survive a file without them. A project, a session, a client or a note
+         *     whose id is another account's comes in under a new id, the same one each
+         *     time, and that account's own is left as it is.
          *
          *     The whole file is checked first, and a file that fails writes nothing:
          *
          *     - a malformed record, a project's, a session's, a client's or a note's
          *       id included, is a 422 that names it;
-         *     - a file holding a project, a session, a client or a note whose id is
-         *       another account's is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`;
          *     - a billing whose project or client, an override whose session, or a
          *       billing budget whose client or project is in neither the file nor the
          *       account is a 422 that names it;
@@ -10167,8 +10168,8 @@ export interface components {
         };
         /**
          * ReportEntryResponse
-         * @description One billable entry: the local day it started on, when it ran, and how
-         *     long. Empty on a link that does not show entries.
+         * @description One billable entry: the local day it started on, its project, when it ran,
+         *     and how long. Empty on a link that does not show entries.
          */
         ReportEntryResponse: {
             /**
@@ -10183,6 +10184,8 @@ export interface components {
             end: string;
             /** Hours */
             hours: number;
+            /** Project Name */
+            project_name: string;
             /**
              * Start
              * Format: date-time
@@ -15054,6 +15057,8 @@ export interface operations {
         parameters: {
             query?: {
                 project_id?: string | null;
+                /** @description IANA timezone name (e.g. America/New_York). Defaults to UTC. */
+                tz?: string | null;
             };
             header?: never;
             path?: never;
