@@ -191,7 +191,13 @@ No passwords are stored — Beats does not have a password login path.
   project `organisation_id` — the stamp that says the entry is that organisation's
   working-time record, set when it is tracked there (or shared with it when a project is
   connected, from the day chosen) and cleared when the entry is moved to a personal
-  project. The organisation's read asks for the stamp and nothing else.
+  project. The organisation's read asks for the stamp and nothing else. Where a retention
+  purge took the stamp off, `expired_from` has that organisation's id instead: the entry is
+  yours alone and in none of its reads, and the mark says only that it had been on the
+  record, so that a contract which counts the hours on several projects goes on counting it
+  on your own pages. It is in no answer, export or assistant's read, it goes when the entry
+  moves to a project that isn't that organisation's, when the organisation is deleted, and
+  with the entry.
   The tags are derived from the daemon's flow windows when a session is logged, stopped
   or its times are edited; an edit over no windows keeps the tags it had. The note is
   written by an import, by the web app's session editor, and by a decider entering time
@@ -233,9 +239,11 @@ None of these is scoped by `user_id` (docs/organisations.md):
   project are the organisation's), `assigned_at`, `assigned_by`, `ended_at`, and the
   member's personal half of the project: `weekly_goal`, `goal_type`, `goal_overrides`,
   `autostart_repos`, `contract`, and `contract_managed` while the organisation holds the
-  contract's pen; after an erasure, `balance_withheld` where the organisation's record
+  contract's pen, and `reach` where that contract counts the member's hours on all of the
+  organisation's projects, with the day it does so from; after an erasure, `balance_withheld` where the organisation's record
   never showed the balance; after a retention purge, `carried`: the first day still kept,
-  the instant it began, and the balance at the close of the day before it (see *Retention*, below).
+  the instant it began, the balance at the close of the day before it, and whether hours on
+  the organisation's other projects may be in that (`counts_others`; see *Retention*, below).
 - **Teams** (`org_teams`): a name and `member_ids` — the scope a manager decides and
   reads for (docs/organisations.md, decision 25).
 - **Absence requests** (`org_absence_requests`): a day off asked for on a managed
@@ -244,9 +252,17 @@ None of these is scoped by `user_id` (docs/organisations.md):
   with the account; the approved absence itself is the record and stays.
 - **Timesheets** (`org_timesheets`): one per project · member · month — the `status`, who
   decided and when, the comment or reopen reason, a `history` of every step, and while
-  approved the `frozen` figures (worked, expected, entries, absence days, the balance at
-  the close): the one place a derived working-time figure is stored, deliberately, so an
-  approved month cannot drift silently (decision 23). Kept at erasure under the tombstone,
+  approved the `frozen` figures (worked, with how much of it was on other projects and
+  whether the contract counted those, expected, entries, absence days, the balance at the
+  close) and, where the contract counted the hours on other projects, `counted_days`: the
+  first and last day of each run of days it counted, per project, whether or not anything
+  was logged on them, so that they stay locked with the month, and `counted_projects`: the
+  ids of the other projects with a session in the figures, earlier months in the balance
+  included, and whether a balance kept from before a retention purge may have such hours in it,
+  which decide whether an assistant limited to some projects is told them. Both name the member's other
+  projects and are in no answer or export, nor told to an assistant; a reopening deletes them
+  with the figures. `frozen` is the one place a derived working-time figure is stored,
+  deliberately, so an approved month cannot drift silently (decision 23). Kept at erasure under the tombstone,
   as the employer's record of the approval.
 - **Audit log** (`org_audit`): `organisation_id`, `at`, `actor_user_id`, `event`,
   `subject_user_id`, `project_id`, `details` — every membership, role, invite, request,
@@ -449,7 +465,8 @@ four years, Germany two; the table and the default of four are
 purge (`api/scripts/retention_purge.py` — dry by default, audited per
 organisation, scheduled by nothing), rows older than the period stop being
 the organisation's record: **your own entries and absences lose the
-organisation's stamp and stay yours**; only a deleted account's tombstoned
+organisation's stamp and stay yours** (an entry keeps a mark that it once
+had it, `expired_from`, which nobody is shown); only a deleted account's tombstoned
 rows — and, once the last of them has expired, the membership's name and
 email and the assignment's contract that erasure kept beside them —
 expired timesheets, decided absence requests and old audit entries are
@@ -475,7 +492,9 @@ A day job with a contract also has a monthly timesheet,
 `GET /api/projects/{id}/timesheet.csv?month=`, for handing to the employer. Per day it
 holds the hours worked and expected, the balance adjustment's kind and what it moved,
 the public holiday's name (a company holiday reads `company holiday`, not the name typed
-for it), the absence type and half-day flag (never the absence's note), and the balance.
+for it), the absence type and half-day flag (never the absence's note), the balance, and how
+many of the hours worked were on the organisation's other projects, where the contract counts
+those too.
 An outside assistant you connected can read the same sheet through `/api/mcp`, and a script
 with an API key through `/api/v1`, both with `day off` in place of the absence type.
 
