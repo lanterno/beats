@@ -6,7 +6,7 @@
  * page's section another page's library.
  */
 
-import { hoursText } from "@/shared/lib";
+import { hoursText, isoDayIn } from "@/shared/lib";
 import type { ChipTone } from "@/shared/ui";
 import type { Timesheet, TimesheetStatus } from "./types";
 
@@ -106,10 +106,5 @@ export function endedMonths(todayIso: string, n: number, since?: string): string
  * month's turn the browser's day and the organisation's can differ.
  */
 export function organisationToday(timezone: string, now: Date = new Date()): string {
-	try {
-		// en-CA formats as YYYY-MM-DD.
-		return now.toLocaleDateString("en-CA", { timeZone: timezone });
-	} catch {
-		return now.toLocaleDateString("en-CA");
-	}
+	return isoDayIn(timezone, now);
 }

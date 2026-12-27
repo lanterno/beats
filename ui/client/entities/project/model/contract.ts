@@ -7,7 +7,7 @@
  */
 
 import type { ApiBeat } from "@/shared/api";
-import { earlierIso, formatDateOnly, laterIso, parseUtcIso, toIsoDate } from "@/shared/lib";
+import { earlierIso, formatDateOnly, isoDayIn, laterIso, parseUtcIso } from "@/shared/lib";
 import type { Contract, ContractTerm, CountedBy, Project, ScheduleType } from "./types";
 
 const WORKDAYS_PER_WEEK = 5;
@@ -308,17 +308,19 @@ export function firstRecordedAt(
  * reads from before that day comes first: one logged from before the assignment
  * or before the contract counts from is its record too. So are the months of a
  * contract that counts other projects' hours, from the day it does: what was kept
- * back on this one is not in them.
+ * back on this one is not in them. The days are those of the organisation's
+ * timezone, whose months these are.
  */
 export function workSince(
 	project: Pick<Project, "id" | "contract" | "organisation">,
 	beats: StampedBeat[],
+	timezone: string,
 ): string | undefined {
 	const owner = project.organisation;
 	if (!owner) return undefined;
 	let since = project.contract
 		? sortTerms(project.contract.terms)[0]?.effectiveFrom
-		: toIsoDate(parseUtcIso(owner.sharedFrom));
+		: isoDayIn(timezone, parseUtcIso(owner.sharedFrom));
 	if (since && owner.privateBefore) {
 		const reaches = reachesFrom(project);
 		since = laterIso(
@@ -328,6 +330,6 @@ export function workSince(
 	}
 	const first = firstRecordedAt(project, beats);
 	if (!first) return since;
-	const day = toIsoDate(parseUtcIso(first));
+	const day = isoDayIn(timezone, parseUtcIso(first));
 	return since ? earlierIso(since, day) : day;
 }

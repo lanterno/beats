@@ -108,6 +108,8 @@ describe("workSince", () => {
 		sharedFrom: "2026-12-10T09:00:00Z",
 		contractManaged: false,
 	};
+	const sinceIn = (project: Parameters<typeof workSince>[0], beats: ReturnType<typeof beat>[]) =>
+		workSince(project, beats, "Europe/Zurich");
 	const beat = (
 		start: string,
 		over: Partial<{ project_id: string; organisation_id: string | null; end: string | null }> = {},
@@ -121,10 +123,10 @@ describe("workSince", () => {
 
 	it("goes back from the assignment to the member's first finished session on the project", () => {
 		const project = { id: "p1", organisation };
-		expect(workSince(project, [])).toBe("2026-12-10");
-		expect(workSince(project, [beat("2026-12-20T09:00:00Z")])).toBe("2026-12-10");
+		expect(sinceIn(project, [])).toBe("2026-12-10");
+		expect(sinceIn(project, [beat("2026-12-20T09:00:00Z")])).toBe("2026-12-10");
 		expect(
-			workSince(project, [
+			sinceIn(project, [
 				beat("2026-12-02T09:00:00Z"),
 				beat("2026-11-25T09:00:00Z"),
 				beat("2026-10-01T09:00:00Z", { project_id: "p2" }),
@@ -140,15 +142,15 @@ describe("workSince", () => {
 			privateBefore: "2026-11-15",
 		};
 		const older = [beat("2026-08-03T09:00:00Z", { organisation_id: null })];
-		expect(workSince({ id: "p1", organisation: connected }, older)).toBe("2026-11-15");
+		expect(sinceIn({ id: "p1", organisation: connected }, older)).toBe("2026-11-15");
 		const contract: Contract = {
 			terms: [{ effectiveFrom: "2026-01-05", scheduleType: "objective" }],
 			openingBalanceHours: 0,
 			companyHolidays: [],
 			holidaysNotGiven: [],
 		};
-		expect(workSince({ id: "p1", organisation: connected, contract }, older)).toBe("2026-11-15");
-		expect(workSince({ id: "p1", organisation, contract }, older)).toBe("2026-01-05");
+		expect(sinceIn({ id: "p1", organisation: connected, contract }, older)).toBe("2026-11-15");
+		expect(sinceIn({ id: "p1", organisation, contract }, older)).toBe("2026-01-05");
 	});
 
 	it("goes back past a day kept back to where the contract counts the other projects' hours", () => {
@@ -160,7 +162,7 @@ describe("workSince", () => {
 			holidaysNotGiven: [],
 		};
 		const since = (reach: ProjectOrganisation["reach"]) =>
-			workSince({ id: "p1", organisation: { ...connected, reach }, contract }, []);
+			sinceIn({ id: "p1", organisation: { ...connected, reach }, contract }, []);
 		expect(since({})).toBe("2026-01-05");
 		expect(since({ fromDay: "2026-09-01" })).toBe("2026-09-01");
 		expect(since({ fromDay: "2026-12-01" })).toBe("2026-11-15");
@@ -169,14 +171,21 @@ describe("workSince", () => {
 	it("goes back to what the organisation reads from before a merge's day or the contract's", () => {
 		const stamped = [beat("2026-10-05T09:00:00Z")];
 		const merged = { ...organisation, privateBefore: "2026-12-10" };
-		expect(workSince({ id: "p1", organisation: merged }, stamped)).toBe("2026-10-05");
+		expect(sinceIn({ id: "p1", organisation: merged }, stamped)).toBe("2026-10-05");
 		const contract: Contract = {
 			terms: [{ effectiveFrom: "2026-12-14", scheduleType: "objective" }],
 			openingBalanceHours: 0,
 			companyHolidays: [],
 			holidaysNotGiven: [],
 		};
-		expect(workSince({ id: "p1", organisation, contract }, stamped)).toBe("2026-10-05");
+		expect(sinceIn({ id: "p1", organisation, contract }, stamped)).toBe("2026-10-05");
+	});
+
+	it("reads the days in the organisation's timezone, whose months they are", () => {
+		const project = { id: "p1", organisation };
+		const turn = [beat("2026-11-30T23:30:00Z")];
+		expect(workSince(project, turn, "Europe/Zurich")).toBe("2026-12-01");
+		expect(workSince(project, turn, "America/New_York")).toBe("2026-11-30");
 	});
 });
 

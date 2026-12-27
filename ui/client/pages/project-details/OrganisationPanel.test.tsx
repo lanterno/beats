@@ -81,13 +81,17 @@ function renderPanel(project: ProjectWithDuration, billed = false) {
 
 describe("OrganisationPanel", () => {
 	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-24T10:00:00Z") });
 		hooks.memberships.mockReturnValue([]);
 		hooks.timesheets.mockReturnValue([]);
 		hooks.submit.mockReset();
 		hooks.beats.mockReturnValue([]);
 		hooks.projects.mockReturnValue([]);
 	});
-	afterEach(cleanup);
+	afterEach(() => {
+		cleanup();
+		vi.useRealTimers();
+	});
 
 	it("names the owner of an organisation's project and links to what they see", () => {
 		renderPanel({
@@ -269,6 +273,20 @@ describe("OrganisationPanel", () => {
 			"2026-08-01",
 			"2026-09-01",
 		]);
+	});
+
+	it("offers a month once it has ended in the organisation's timezone, whatever the day is here", () => {
+		vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
+		hooks.memberships.mockReturnValue([ACME]);
+		const organisation = {
+			id: "o1",
+			name: "Acme",
+			sharedFrom: "2026-10-05T09:00:00Z",
+			contractManaged: false,
+		};
+		renderPanel({ ...PERSONAL, organisation });
+		// The page's day is still in October; in Zurich it is November.
+		expect(screen.getByLabelText("Month to submit")).toHaveDisplayValue("October 2026");
 	});
 
 	it("offers to connect a personal project once the member belongs to an organisation", () => {

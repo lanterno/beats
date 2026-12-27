@@ -80,6 +80,16 @@ export function toIsoDate(d: Date): string {
 	return `${y}-${m}-${day}`;
 }
 
+/** The calendar day of an instant in an IANA timezone; the browser's for one it does not know. */
+export function isoDayIn(timezone: string, at: Date): string {
+	try {
+		// en-CA formats as YYYY-MM-DD.
+		return at.toLocaleDateString("en-CA", { timeZone: timezone });
+	} catch {
+		return toIsoDate(at);
+	}
+}
+
 /** Today's local calendar day as 'YYYY-MM-DD'. */
 export function todayIso(): string {
 	return toIsoDate(new Date());

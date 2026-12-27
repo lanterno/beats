@@ -18,6 +18,7 @@ import {
 	describeHoursSeen,
 	endedMonths,
 	OrganisationMark,
+	organisationToday,
 	sheetMonthTitle,
 	useMemberships,
 	useSubmitTimesheet,
@@ -69,7 +70,7 @@ function TimesheetsBlock({
 	organisationId,
 	projectId,
 	userId,
-	todayIso,
+	timezone,
 	since,
 	countedBy,
 }: {
@@ -77,7 +78,8 @@ function TimesheetsBlock({
 	projectId: string;
 	/** The caller's own, off their membership. */
 	userId: string;
-	todayIso: string;
+	/** The organisation's: it decides when a month has ended. */
+	timezone: string;
 	since?: string;
 	/** The contract on another project that counts these hours too. */
 	countedBy?: CountedBy;
@@ -91,7 +93,7 @@ function TimesheetsBlock({
 	const settled = new Set(
 		mine.filter((t) => t.status === "submitted" || t.status === "approved").map((t) => t.month),
 	);
-	const open = endedMonths(todayIso, 6, since).filter((m) => !settled.has(m));
+	const open = endedMonths(organisationToday(timezone), 6, since).filter((m) => !settled.has(m));
 	const [month, setMonth] = useState("");
 	const chosen = open.includes(month) ? month : (open[0] ?? "");
 
@@ -221,8 +223,8 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 						organisationId={organisation.id}
 						projectId={project.id}
 						userId={me.userId}
-						todayIso={todayIso}
-						since={workSince(project, beats ?? [])}
+						timezone={me.organisation.timezone}
+						since={workSince(project, beats ?? [], me.organisation.timezone)}
 						countedBy={organisation.countedBy}
 					/>
 				)}

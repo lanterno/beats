@@ -65,7 +65,7 @@ export function MyTimesheetsSection({
 				.map((s) => s.month),
 		);
 	const project = mine.find((p) => p.id === projectId);
-	const since = project && workSince(project, beats);
+	const since = project && workSince(project, beats, timezone);
 	const ended = endedMonths(organisationToday(timezone), 6, since);
 	const settled = projectId ? settledOn(projectId) : new Set<string>();
 	const openMonths = ended.filter((m) => !settled.has(m));
