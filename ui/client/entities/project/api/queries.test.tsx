@@ -120,6 +120,50 @@ describe("useProject detail after a mutation", () => {
 	});
 });
 
+function Connected() {
+	const { data: list } = useProjects();
+	const { data } = useProject(PROJECT_ID);
+	return <div data-testid="connected">{list && data ? data.name : "loading"}</div>;
+}
+
+describe("useProject beside a list that is being read again", () => {
+	it("waits for the new list, and takes nothing out of the one a write made stale", async () => {
+		vi.mocked(fetchProjects).mockResolvedValue([apiProject(5)]);
+		render(<Connected />, { wrapper });
+		await screen.findByText("Deep Work");
+
+		vi.mocked(fetchProjects).mockClear();
+		vi.mocked(fetchProjects).mockImplementation(async () => {
+			await new Promise((done) => setTimeout(done, 20));
+			return [{ ...apiProject(5), name: "Theirs now" }];
+		});
+		await act(() => queryClient.invalidateQueries({ queryKey: ["projects"] }));
+
+		await screen.findByText("Theirs now");
+		expect(fetchProjects).toHaveBeenCalledTimes(1);
+	});
+});
+
+function Listed({ timerRuns }: { timerRuns: boolean }) {
+	return <div>{useProjects({ timerRuns }).data?.length ?? "loading"}</div>;
+}
+
+describe("useProjects while a timer runs", () => {
+	it("reads the list again each minute, and only then", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		vi.mocked(fetchProjects).mockResolvedValue([apiProject(5)]);
+		const { rerender } = render(<Listed timerRuns={false} />, { wrapper });
+		await screen.findByText("1");
+		await act(() => vi.advanceTimersByTimeAsync(130_000));
+		expect(fetchProjects).toHaveBeenCalledTimes(1);
+
+		rerender(<Listed timerRuns />);
+		await act(() => vi.advanceTimersByTimeAsync(61_000));
+		expect(fetchProjects).toHaveBeenCalledTimes(2);
+		vi.useRealTimers();
+	});
+});
+
 function Detail() {
 	const { data, isLoading } = useProject(PROJECT_ID);
 	if (isLoading) return <div data-testid="detail">loading</div>;

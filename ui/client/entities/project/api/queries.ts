@@ -81,28 +81,34 @@ function toProjectWithDuration(item: ApiProjectListItem): ProjectWithDuration {
 	};
 }
 
+/** A list of projects, active or archived: one request and one cache entry, whoever asks. */
+const projectList = (archived: boolean) => ({
+	queryKey: archived ? projectKeys.archivedList() : projectKeys.list(),
+	queryFn: async (): Promise<ProjectWithDuration[]> => {
+		const items = await fetchProjects({
+			archived,
+			include: ["totals", "this_week", "last_tracked"],
+		});
+		return items.map(toProjectWithDuration);
+	},
+	staleTime: 30_000, // Consider fresh for 30 seconds
+	// The dashboard draws nothing without it, so it keeps trying a server it
+	// cannot reach rather than giving up (shared/api/reach.ts).
+	retry: retryWhileUnreachable,
+});
+
 /**
  * Hook to fetch all projects augmented with totals + this-week + last-tracked.
  *
  * P3.0 of the project-management revamp: this used to fan out 2 extra requests
  * per project (the total and the week), so a user with 30 projects paid for 61
  * round-trips on a cold load. The augmented list endpoint collapses that to one.
+ *
+ * A running timer is in a contract's week and balance up to now, so a page that
+ * shows them asks again each minute while one runs (`timerRuns`).
  */
-export function useProjects() {
-	return useQuery({
-		queryKey: projectKeys.list(),
-		queryFn: async (): Promise<ProjectWithDuration[]> => {
-			const items = await fetchProjects({
-				include: ["totals", "this_week", "last_tracked"],
-			});
-
-			return items.map(toProjectWithDuration);
-		},
-		staleTime: 30_000, // Consider fresh for 30 seconds
-		// The dashboard draws nothing without it, so it keeps trying a server it
-		// cannot reach rather than giving up (shared/api/reach.ts).
-		retry: retryWhileUnreachable,
-	});
+export function useProjects({ timerRuns = false }: { timerRuns?: boolean } = {}) {
+	return useQuery({ ...projectList(false), refetchInterval: timerRuns ? 60_000 : false });
 }
 
 /**
@@ -113,21 +119,12 @@ export function useProjects() {
  * the project-management revamp.
  */
 export function useArchivedProjects() {
-	return useQuery({
-		queryKey: projectKeys.archivedList(),
-		queryFn: async (): Promise<ProjectWithDuration[]> => {
-			const items = await fetchProjects({
-				archived: true,
-				include: ["totals", "this_week", "last_tracked"],
-			});
-			return items.map(toProjectWithDuration);
-		},
-		staleTime: 30_000,
-	});
+	return useQuery(projectList(true));
 }
 
 /**
- * Hook to get a single project by ID (from cache or fetch)
+ * Hook to get a single project by ID, archived or not: an archived one's page is
+ * where it is restored.
  */
 export function useProject(projectId: string | undefined) {
 	const queryClient = useQueryClient();
@@ -135,32 +132,18 @@ export function useProject(projectId: string | undefined) {
 	return useQuery({
 		queryKey: projectKeys.detail(projectId || ""),
 		queryFn: async (): Promise<ProjectWithDuration | null> => {
-			// Try to get from cached list first
-			const cachedProjects = queryClient.getQueryData<ProjectWithDuration[]>(projectKeys.list());
-			const cached = cachedProjects?.find((p) => p.id === projectId);
-			if (cached) return cached;
-
-			// Otherwise fetch the augmented list and find — uses the same
-			// single-round-trip path useProjects does (P3.0).
-			const items = await fetchProjects({
-				include: ["totals", "this_week", "last_tracked"],
-			});
-			const item = items.find((p) => p.id === projectId);
-			if (item) return toProjectWithDuration(item);
-
-			// An archived project is not in the active list, and its page is
-			// where it is restored — the header's Archived chip, the settings
-			// drawer — so look there before calling it not found.
-			const archivedCached = queryClient
-				.getQueryData<ProjectWithDuration[]>(projectKeys.archivedList())
-				?.find((p) => p.id === projectId);
-			if (archivedCached) return archivedCached;
-			const archived = await fetchProjects({
-				archived: true,
-				include: ["totals", "this_week", "last_tracked"],
-			});
-			const archivedItem = archived.find((p) => p.id === projectId);
-			return archivedItem ? toProjectWithDuration(archivedItem) : null;
+			// Out of the lists the pages share, as they are: one that a write has made
+			// stale is read again first, and with whoever is reading it already.
+			for (const list of [projectList(false), projectList(true)]) {
+				const known = await queryClient.fetchQuery({ ...list, staleTime: Infinity });
+				const found = known.find((p) => p.id === projectId);
+				if (found) return found;
+				// Not in it, but it may have been read before there was one: not one of just now.
+				const now = await queryClient.fetchQuery({ ...list, staleTime: 1_000 });
+				const added = now.find((p) => p.id === projectId);
+				if (added) return added;
+			}
+			return null;
 		},
 		enabled: !!projectId,
 	});
