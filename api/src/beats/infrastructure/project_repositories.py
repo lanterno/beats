@@ -96,6 +96,7 @@ class ProjectRepository(Protocol):
     async def update(self, project: Project) -> Project: ...
     async def list(self, archived: bool = False) -> builtins.list[Project]: ...
     async def ids_held_elsewhere(self, ids: Iterable[str]) -> set[str]: ...
+    async def ids_of_organisations(self, ids: Iterable[str]) -> set[str]: ...
 
 
 @contextmanager
@@ -603,6 +604,15 @@ class MongoProjectRepository(MongoStore[Project], ProjectRepository):
         # write over an organisation's project. The import handles those
         # before asking this.
         return await self._ids_held_elsewhere(ids)
+
+    async def ids_of_organisations(self, ids: Iterable[str]) -> set[str]:
+        """Which of these projects belong to an organisation, whichever it is and
+        whether or not the account is in it. The ids must be valid ObjectIds."""
+        docs = await self.collection.find(
+            {"_id": {"$in": [ObjectId(i) for i in ids]}, "organisation_id": {"$ne": None}},
+            {"_id": 1},
+        ).to_list(length=None)
+        return {str(doc["_id"]) for doc in docs}
 
 
 class MongoPeriodLocks:

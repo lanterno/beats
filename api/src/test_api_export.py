@@ -501,29 +501,48 @@ class TestBackupImport:
         listed = client.get("/api/projects/", headers=auth_headers).json()
         assert next(p for p in listed if p["id"] == project["id"])["name"] == project["name"]
 
-    def test_another_accounts_records_are_refused_and_stay_theirs(
+    def test_another_accounts_backup_comes_in_beside_theirs(
         self, client, auth_headers, other_auth_headers
     ):
-        # The other account's file, imported here: a restore keeps ids, and
-        # these are theirs. Before, the session moved into this account.
-        theirs = _create_project(client, other_auth_headers)
+        """Somebody who lost the only way into an account has its backup, and a
+        new account. The old one's records stay its own, and the file twice
+        leaves everything once."""
+        theirs = _create_project(client, other_auth_headers, name="Moved", kind="freelance")
         _log(client, other_auth_headers, theirs["id"], "2026-03-02T08:00:00+00:00", 60)
+        (session,) = client.get("/api/beats/", headers=other_auth_headers).json()
+        billed_to = _create_client(client, other_auth_headers, name="Moved client")
+        assert _bill(
+            client,
+            other_auth_headers,
+            theirs["id"],
+            billed_to["id"],
+            _billable_from("2026-03-01"),
+        )
+        marked = client.put(
+            f"/api/billing/entries/{session['id']}?tz=UTC",
+            json={"billable": False, "rewrite_past": True},
+            headers=other_auth_headers,
+        )
+        assert marked.is_success, marked.text
         their_backup = self._export(client, other_auth_headers)
-        mine = _create_project(client, auth_headers)
-        my_backup = self._export(client, auth_headers)
-        for record in my_backup["projects"]:
-            if record["id"] == mine["id"]:
-                record["name"] = "renamed by the backup"
 
-        for backup in (
-            {"beats": their_backup["beats"]},
-            {"projects": their_backup["projects"]},
-            # Mine first: nothing of it is written either.
-            {"projects": my_backup["projects"] + their_backup["projects"]},
-        ):
-            resp = self._import(client, auth_headers, backup)
-            assert resp.status_code == 409, resp.text
-            assert resp.json()["code"] == "BACKUP_OF_ANOTHER_ACCOUNT"
+        for _ in range(2):
+            resp = self._import(client, auth_headers, their_backup)
+            assert resp.status_code == 200, resp.text
+            assert resp.json()["skipped"] == []
+
+        (project,) = [
+            p
+            for p in client.get("/api/projects/", headers=auth_headers).json()
+            if p["name"] == "Moved"
+        ]
+        assert project["id"] != theirs["id"]
+        listed = client.get(f"/api/beats/?project_id={project['id']}", headers=auth_headers)
+        (beat,) = listed.json()
+        assert beat["id"] != session["id"]
+        month = client.get("/api/billing/month?month=2026-03&tz=UTC", headers=auth_headers).json()
+        (its,) = [c for c in month["clients"] if c["name"] == "Moved client"]
+        assert (its["billable_hours"], its["client_id"] == billed_to["id"]) == (0, False)
 
         their_sessions = client.get("/api/beats/", headers=other_auth_headers).json()
         assert [b["id"] for b in their_sessions] == [b["id"] for b in their_backup["beats"]]
@@ -531,7 +550,6 @@ class TestBackupImport:
         assert [(p["id"], p["name"]) for p in their_projects] == [(theirs["id"], theirs["name"])]
         listed = client.get("/api/projects/", headers=auth_headers).json()
         assert theirs["id"] not in {p["id"] for p in listed}
-        assert next(p for p in listed if p["id"] == mine["id"])["name"] == mine["name"]
 
     def test_a_malformed_id_is_a_422_naming_it_and_writes_nothing(self, client, auth_headers):
         project = _create_project(client, auth_headers)
@@ -671,21 +689,6 @@ class TestBackupImport:
         listed = client.get("/api/projects/", headers=auth_headers).json()
         assert next(p for p in listed if p["id"] == website["id"])["name"] == website["name"]
         assert client.get("/api/beats/", headers=auth_headers).json() == sessions
-
-    def test_another_accounts_client_is_refused_and_stays_theirs(
-        self, client, auth_headers, other_auth_headers
-    ):
-        theirs = _create_client(client, other_auth_headers, name="Their client")
-        their_backup = self._export(client, other_auth_headers)
-
-        resp = self._import(client, auth_headers, {"clients": their_backup["clients"]})
-
-        assert resp.status_code == 409, resp.text
-        assert resp.json()["code"] == "BACKUP_OF_ANOTHER_ACCOUNT"
-        resp = client.get(f"/api/clients/{theirs['id']}", headers=other_auth_headers)
-        assert resp.json() == theirs
-        mine = client.get("/api/clients/", headers=auth_headers).json()
-        assert theirs["id"] not in [c["id"] for c in mine]
 
     def test_a_write_billing_would_refuse_is_refused_naming_it_and_writes_nothing(
         self, client, auth_headers

@@ -1,6 +1,7 @@
 """Export API router — CSV and JSON data export/import."""
 
 import csv
+import hashlib
 import io
 import json
 import logging
@@ -25,6 +26,7 @@ from beats.api.dependencies import (
     BiometricRepoDep,
     ClientRepoDep,
     ContractServiceDep,
+    CurrentUserId,
     ProjectBillingRepoDep,
     ProjectRepoDep,
     ProjectServiceDep,
@@ -36,7 +38,6 @@ from beats.api.rate_limits import account_key, imports_limit, imports_off
 from beats.api.routers.auth import limiter
 from beats.api.schemas import ImportCounts, ImportResponse, ImportSkip
 from beats.domain.exceptions import (
-    BackupOfAnotherAccount,
     BeatNotFound,
     DomainException,
     PeriodApproved,
@@ -274,16 +275,21 @@ class _Backup(BaseModel):
 async def _split_organisation_projects(
     backup: _Backup, project_repo: ProjectRepository, skipped: list[ImportSkip]
 ) -> tuple[list[_BackupProject], _Backup]:
-    """Take the organisation-owned projects out of the file. Those the
-    account still sees (assigned, in that organisation) are returned to be
-    written as their personal half; the rest, and every session, absence,
-    adjustment and assistant's note on them, go to `skipped`, each with
-    ORGANISATION_PROJECT."""
+    """Take the organisation-owned projects out of the file, one connected to an
+    organisation since the file was made among them. Those the account still
+    sees (assigned, in that organisation) are returned to be written as their
+    personal half; the rest, and every session, absence, adjustment and
+    assistant's note on them, go to `skipped`, each with
+    ORGANISATION_PROJECT. Left in, one connected since would come in as a new
+    project and take its sessions out of the organisation's record."""
+    connected = await project_repo.ids_of_organisations(
+        p.id for p in backup.projects if p.id is not None
+    )
     held: list[_BackupProject] = []
     dropped: set[str] = set()
     personal: list[_BackupProject] = []
     for project in backup.projects:
-        if project.organisation is None:
+        if project.organisation is None and project.id not in connected:
             personal.append(project)
             continue
         current = None
@@ -295,7 +301,7 @@ async def _split_organisation_projects(
         if (
             current is not None
             and current.organisation is not None
-            and current.organisation.id == project.organisation.id
+            and (project.organisation is None or current.organisation.id == project.organisation.id)
         ):
             held.append(project)
             continue
@@ -307,7 +313,8 @@ async def _split_organisation_projects(
                 date=None,
                 code="ORGANISATION_PROJECT",
                 detail=(
-                    f"{project.organisation.name} owns this project; a backup does not "
+                    f"{project.organisation.name if project.organisation else 'An organisation'}"
+                    " owns this project; a backup does not "
                     "restore it, nor the sessions, absences and adjustments on it"
                 ),
             )
@@ -339,13 +346,53 @@ async def _split_organisation_projects(
                 kept.append(record)
         return kept
 
+    # Billed when the file was made and connected since: a project is one or the other.
+    on_dropped = {b.id for b in backup.beats if b.project_id in dropped}
     return held, backup.model_copy(
         update={
             "projects": personal,
+            "project_billing": [b for b in backup.project_billing if b.project_id not in dropped],
+            "billing_budgets": [b for b in backup.billing_budgets if b.scope_id not in dropped],
+            "billable_overrides": [
+                o for o in backup.billable_overrides if o.beat_id not in on_dropped
+            ],
             "beats": keep(backup.beats, "beats"),
             "absences": keep(backup.absences, "absences"),
             "balance_adjustments": keep(backup.balance_adjustments, "balance_adjustments"),
             "assistant_notes": keep(backup.assistant_notes, "assistant_notes"),
+        }
+    )
+
+
+def _under_new_ids(backup: _Backup, user_id: str, foreign: set[str]) -> _Backup:
+    """The file with every id that is another account's changed, wherever it stands, and
+    nothing of that account's touched. Whoever lost the way into one has it back in the
+    next. The new id is worked out from the account and the old one, so that the same file
+    twice leaves everything once here too."""
+    new = {
+        old: hashlib.sha256(f"restored\x1f{user_id}\x1f{old}".encode()).hexdigest()[:24]
+        for old in foreign
+    }
+
+    def moved[T: BaseModel](records: list[T], *fields: str) -> list[T]:
+        return [
+            record.model_copy(
+                update={f: new[at] for f in fields if (at := getattr(record, f)) in new}
+            )
+            for record in records
+        ]
+
+    return backup.model_copy(
+        update={
+            "projects": moved(backup.projects, "id"),
+            "beats": moved(backup.beats, "id", "project_id"),
+            "absences": moved(backup.absences, "project_id"),
+            "balance_adjustments": moved(backup.balance_adjustments, "project_id"),
+            "clients": moved(backup.clients, "id"),
+            "project_billing": moved(backup.project_billing, "project_id", "client_id"),
+            "billable_overrides": moved(backup.billable_overrides, "beat_id"),
+            "billing_budgets": moved(backup.billing_budgets, "scope_id"),
+            "assistant_notes": moved(backup.assistant_notes, "id", "project_id", "beat_id"),
         }
     )
 
@@ -434,6 +481,7 @@ async def refuse_paused_imports() -> None:
 async def import_full_json(
     request: Request,
     file: UploadFile,
+    user_id: CurrentUserId,
     beat_repo: BeatRepoDep,
     project_repo: ProjectRepoDep,
     project_service: ProjectServiceDep,
@@ -449,14 +497,14 @@ async def import_full_json(
     budget the one on its scope and an override the one on its beat, and an
     absence or an adjustment replaces the one on its project and date, as
     its own route does. Nothing is deleted: the account's own budgets
-    survive a file without them.
+    survive a file without them. A project, a session, a client or a note
+    whose id is another account's comes in under a new id, the same one each
+    time, and that account's own is left as it is.
 
     The whole file is checked first, and a file that fails writes nothing:
 
     - a malformed record, a project's, a session's, a client's or a note's
       id included, is a 422 that names it;
-    - a file holding a project, a session, a client or a note whose id is
-      another account's is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`;
     - a billing whose project or client, an override whose session, or a
       billing budget whose client or project is in neither the file nor the
       account is a 422 that names it;
@@ -512,7 +560,8 @@ async def import_full_json(
     )
 
     # Every write is scoped to the caller, so a record of someone else's
-    # would not move across but collide with theirs, partway through.
+    # would not move across but collide with theirs, partway through: it comes
+    # in under an id of its own.
     foreign_projects = await project_repo.ids_held_elsewhere(
         p.id for p in backup.projects if p.id is not None
     )
@@ -525,10 +574,9 @@ async def import_full_json(
     foreign_notes = await note_repo.ids_held_elsewhere(
         n.id for n in backup.assistant_notes if n.id is not None
     )
-    if foreign_projects or foreign_beats or foreign_clients or foreign_notes:
-        raise BackupOfAnotherAccount(
-            len(foreign_projects), len(foreign_beats), len(foreign_clients), len(foreign_notes)
-        )
+    foreign = {*foreign_projects, *foreign_beats, *foreign_clients, *foreign_notes}
+    if foreign:
+        backup = _under_new_ids(backup, user_id, foreign)
     await _check_references(backup, project_repo, client_repo, beat_repo)
     await project_service.check_room([*backup.projects, *organisation_projects])
     await billing_service.check_restore(

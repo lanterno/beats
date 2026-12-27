@@ -685,13 +685,17 @@ class TestBackup:
             on = mongo.assistant_notes.find_one({"beat_id": noted.beat["id"]})
             assert on["project_id"] == noted.side["id"]
 
-    def test_one_of_another_accounts_stops_the_import(self, client, noted, mongo):
+    def test_one_of_another_accounts_is_copied(self, client, noted, mongo):
         stranger = _new_user()
         garden = _create_project(client, stranger, name="Garden")
         note = self._export(client, noted.session)["assistant_notes"][0]
-        theirs = {"projects": [], "assistant_notes": [note | {"project_id": garden["id"]}]}
+        theirs = {
+            "projects": [],
+            "assistant_notes": [note | {"project_id": garden["id"], "beat_id": None}],
+        }
         resp = self._import(client, stranger, theirs)
-        assert (resp.status_code, resp.json()["code"]) == (409, "BACKUP_OF_ANOTHER_ACCOUNT")
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["imported"]["assistant_notes"] == 1
         assert len(_stored(mongo, noted)) == 2
 
     def test_one_no_assistant_could_have_left_is_refused(self, client, noted, mongo):

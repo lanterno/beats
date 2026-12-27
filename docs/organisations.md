@@ -245,7 +245,10 @@ Then the model's own:
     organisation (a rename since the backup is not undone); one it does not
     hold is left out with everything on it, reported under `skipped` as
     `ORGANISATION_PROJECT`. A backup never writes over an organisation's
-    document.
+    document. A project that was personal in the file and was connected since
+    is an organisation's here too, by what it is now and not by what the file
+    says: otherwise it would come in as a new project and take its sessions
+    out of the record.
 14. **No device reaches `/api/organisations`.** A paired device tracks on an
     organisation's project through `/api/projects` like any other — the
     project document it is handed carries the organisation's name and logo,

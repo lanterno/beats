@@ -890,3 +890,52 @@ class TestBackupsAndOrganisations:
             ("beats", "ORGANISATION_PROJECT"),
         ]
         assert [p["name"] for p in _projects(client, other)] == ["Garden"]
+
+    def test_a_backup_from_before_a_connect_takes_nothing_out_of_the_record(
+        self, client, auth_headers
+    ):
+        """The file has the project as personal; since then it is the
+        organisation's, and the sessions on it are its record."""
+        org = _create_org(client, auth_headers)
+        member = _new_user()
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        project = client.post("/api/projects/", json={"name": "Platform"}, headers=member).json()
+        beat = _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+        backup = client.get("/api/export/full", headers=member).json()
+        connected = client.post(
+            f"/api/organisations/{org['id']}/connect",
+            params={"tz": "UTC"},
+            json={"project_id": project["id"], "share_from": "2026-01-01"},
+            headers=member,
+        )
+        assert connected.status_code == 200, connected.text
+
+        def on_record() -> list[tuple]:
+            b = client.get(f"/api/beats/{beat['id']}", headers=member).json()
+            return [(p["id"], p["name"]) for p in _projects(client, member)] + [
+                (b["project_id"], b["organisation_id"])
+            ]
+
+        there = on_record()
+        assert there == [(project["id"], "Platform"), (project["id"], org["id"])]
+        restored = self._import(client, member, backup)
+        assert (restored.status_code, restored.json()["skipped"]) == (200, [])
+        assert on_record() == there
+
+        # Once they have left, the project and its sessions are left out.
+        client.post(f"/api/organisations/{org['id']}/leave", headers=member)
+        restored = self._import(client, member, backup)
+        assert restored.status_code == 200, restored.text
+        assert [(s["collection"], s["code"]) for s in restored.json()["skipped"]] == [
+            ("projects", "ORGANISATION_PROJECT"),
+            ("beats", "ORGANISATION_PROJECT"),
+        ]
+        assert _projects(client, member) == []
+        record = client.get(
+            f"/api/organisations/{org['id']}/record",
+            params={"month": "2026-03"},
+            headers=auth_headers,
+        )
+        assert record.status_code == 200, record.text
+        assert "2026-03-03T09:00:00" in record.text
+        assert member_id in record.text

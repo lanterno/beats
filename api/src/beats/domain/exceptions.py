@@ -274,25 +274,6 @@ class AdjustmentNotFound(DomainException):
             super().__init__()
 
 
-class BackupOfAnotherAccount(DomainException):
-    """Raised when a backup being imported holds a project, a session, a
-    client or an assistant's note whose id is another account's. A restore
-    keeps ids, so writing it would collide with that account's record, or,
-    unscoped, take it over."""
-
-    status_code = 409
-    message = "This backup holds projects, sessions, clients or notes of another account"
-    code = "BACKUP_OF_ANOTHER_ACCOUNT"
-
-    def __init__(self, projects: int, beats: int, clients: int, assistant_notes: int):
-        super().__init__(
-            f"This backup holds {projects} project(s), {beats} session(s), {clients} client(s) "
-            f"and {assistant_notes} assistant note(s) of another account; import it into the "
-            "account it was exported from"
-        )
-
-
-# Billing exceptions
 class ClientNotFound(DomainException):
     """Raised when a client cannot be found by ID among the caller's own."""
 

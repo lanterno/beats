@@ -171,9 +171,8 @@ connector. A *Verified* review is Anthropic's to start.
 
 3. **Have an account ready for a reviewer**, with made-up projects and sessions,
    in case of a Verified review. LifePete has no password to hand over, so the
-   reviewer signs up with a passkey of their own, and needs a backup to import
-   that was made up for them: one taken from another account is refused (409
-   `BACKUP_OF_ANOTHER_ACCOUNT`).
+   reviewer signs up with a passkey of their own, and imports a backup of a
+   made-up account, which comes in as a copy.
 
 Two things the scan or a reviewer may stop at:
 

@@ -499,14 +499,14 @@ matched by id, a billing by its project, a billing budget by its client or proje
 billable mark by its session, an absence or an adjustment by its project and date. An import
 never deletes, so the account's own billing budgets survive a file without them. The file is
 checked whole first, and a file that fails writes nothing: a malformed record, a malformed
-id included, is a 422; a file holding projects, sessions, clients or notes of another
-account is a 409 `BACKUP_OF_ANOTHER_ACCOUNT`; a billing whose project or client, a billing
+id included, is a 422; a billing whose project or client, a billing
 budget whose client or project, or a mark whose session, is in neither the file nor the
 account is a 422 naming it; and a client, a billing or a billing budget that its own route
 would refuse, against the file laid on the account (an unknown currency, billing on a
 project that is not freelance, a budget on a project billed nowhere, and the rest in
 [docs/billing.md](docs/billing.md)), is that route's error, naming the record. A restore is
-not asked to confirm a change to a past month.
+not asked to confirm a change to a past month. Projects, sessions, clients and notes that
+are another account's come in as copies under new ids, and that account's own stay as they are.
 
 The rest goes through the same rules as the app's own writes, in this order: the clients;
 the projects, each as a project write; each project's billing; the billing budgets; the

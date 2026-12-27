@@ -475,7 +475,10 @@ The import checks the whole file before writing anything:
 1. A record that does not parse is a 422, a client's id included (24
    hexadecimal digits, since it is kept).
 2. A project, a session, a client or an assistant's note whose id is another
-   account's is 409 `BACKUP_OF_ANOTHER_ACCOUNT`.
+   account's comes in under a new one, and that account's own is not touched.
+   Somebody who lost the way into an account has their hours back in the next.
+   The new id is worked out from the account and the old id, so the same file
+   twice leaves everything once.
 3. Each billing's project and client, each override's session, and each
    billing budget's client or project, must be in the file or the account;
    otherwise a 422 names the record (`project_billing.0.client_id`,
