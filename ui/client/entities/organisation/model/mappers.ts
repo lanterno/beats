@@ -65,6 +65,7 @@ export function toOrganisation(api: ApiOrganisation): Organisation {
 		timezone: api.timezone ?? "UTC",
 		createdAt: api.created_at,
 		closesOn: api.closes_on ?? undefined,
+		readOnly: Boolean(api.read_only_since),
 	};
 }
 

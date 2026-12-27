@@ -207,6 +207,20 @@ describe("Organisation", () => {
 		);
 	});
 
+	it("says that an unpaid organisation is read-only, and to an admin what is left to do", () => {
+		const unpaid = (role: OrgRole) => {
+			const mine = membership(role);
+			return { ...mine, organisation: { ...mine.organisation, readOnly: true } };
+		};
+		setMembership(unpaid("member"));
+		renderPage();
+		expect(screen.getByRole("status")).toHaveTextContent(/your own hours go on as before\.$/);
+		cleanup();
+		setMembership(unpaid("admin"));
+		renderPage();
+		expect(screen.getByRole("status")).toHaveTextContent(/You can still remove members/);
+	});
+
 	it("wears what waits on the tab it is decided on", () => {
 		setMembership(membership("owner"));
 		state.waiting = new Map([["o1", { joinRequests: 1, absences: 2, timesheets: 3 }]]);

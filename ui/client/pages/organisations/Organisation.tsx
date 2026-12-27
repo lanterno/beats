@@ -290,6 +290,19 @@ export default function Organisation() {
 				</Link>
 			</Panel>
 
+			{org.readOnly && (
+				<Panel role="status" padding="px-6 py-[18px]">
+					<p className="font-heading text-[15px] font-extrabold text-foreground">
+						{org.name} is read-only.
+					</p>
+					<p className={cn(LEAD, "mt-1")}>
+						Its seats are not paid for, so nothing here can be changed. Everything can still be read
+						and downloaded, and your own hours go on as before.
+						{admin && " You can still remove members, and an owner can close the organisation."}
+					</p>
+				</Panel>
+			)}
+
 			{org.closesOn && (
 				<Panel role="status" padding="px-6 py-[18px]">
 					<p className="font-heading text-[15px] font-extrabold text-foreground">

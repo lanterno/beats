@@ -879,6 +879,7 @@ export const ApiOrganisationSchema = z.object({
 	timezone: z.string().optional().default("UTC"),
 	created_at: z.string(),
 	closes_on: z.string().nullable().optional(),
+	read_only_since: z.string().nullable().optional(),
 });
 export type ApiOrganisation = z.infer<typeof ApiOrganisationSchema>;
 

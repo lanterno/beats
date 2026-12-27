@@ -27,6 +27,9 @@ export interface Organisation {
 	createdAt: string;
 	/** Set while the organisation is closing (#347): the day it is deleted. */
 	closesOn?: string;
+	/** While its seats are not paid for: nobody can change it, or what is the
+	 * organisation's to write (docs/organisations.md, decision 40). */
+	readOnly?: boolean;
 }
 
 /** What an organisation is set up with: the fields its admins write. */
