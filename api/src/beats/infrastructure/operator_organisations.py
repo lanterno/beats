@@ -13,6 +13,8 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo.asynchronous.database import AsyncDatabase
 
+from beats.domain.models import Stay
+from beats.domain.seats import seats_by_month
 from beats.infrastructure.operator_usage import as_date, as_datetime
 from beats.operator.reads import OrganisationDetail, OrganisationSummary, OrgAuditRow
 
@@ -158,7 +160,20 @@ async def organisation(db: AsyncDatabase, organisation_id: str) -> OrganisationD
         projects=projects,
         connected_projects=connected,
         timesheets_by_status=by_status,
+        seats_by_month=seats_by_month(await _stays(db, organisation_id), datetime.now(UTC)),
     )
+
+
+async def _stays(db: AsyncDatabase, organisation_id: str) -> list[Stay]:
+    """When each of its members was in, and nothing of who they are."""
+    cursor = db.org_members.find(
+        {"organisation_id": organisation_id},
+        projection={"_id": 0, "joined_at": 1, "left_at": 1, "earlier": 1},
+    )
+    stays: list[Stay] = []
+    async for doc in cursor:
+        stays += [Stay(**stay) for stay in [*doc.pop("earlier", []), doc]]
+    return stays
 
 
 async def organisation_audit(

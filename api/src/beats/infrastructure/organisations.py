@@ -165,14 +165,28 @@ class MongoOrganisationStore(MongoEmploymentRows, MongoClosingRows):
     async def open_membership(self, membership: OrgMembership) -> OrgMembership:
         """Add a member, or reopen the membership they had: one document per
         person per organisation, so a person who left and comes back has one
-        history there."""
+        history there. The time they were in before goes to `earlier` in the same
+        write; not where it is that very one being taken up again, as when the
+        last owner's leaving is undone."""
         data = dump_document(membership)
         data.pop("_id", None)
+        data.pop("earlier", None)
         data["left_at"] = None
         data["left_reason"] = None
+        # Literal, since a pipeline would read a name that starts with a "$" as a field.
+        sets: dict[str, Any] = {field: {"$literal": value} for field, value in data.items()}
+        came_back = {
+            "$and": [
+                {"$gt": ["$left_at", None]},
+                {"$ne": ["$joined_at", {"$literal": data["joined_at"]}]},
+            ]
+        }
+        last = [{"joined_at": "$joined_at", "left_at": "$left_at"}]
+        before = {"$ifNull": ["$earlier", []]}
+        sets["earlier"] = {"$concatArrays": [before, {"$cond": [came_back, last, []]}]}
         doc = await self.members.find_one_and_update(
             {"organisation_id": membership.organisation_id, "user_id": membership.user_id},
-            {"$set": data},
+            [{"$set": sets}],
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )

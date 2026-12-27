@@ -342,3 +342,32 @@ class TestPeopleRead:
         body = operator_client.get("/api/operator/accounts?limit=2").json()
         assert body["total"] == 3
         assert len(body["rows"]) == 2
+
+
+class TestSeatsRead:
+    def test_an_organisations_months_count_who_came_back_once(self, operator_client, mongo):
+        """And nobody of another organisation. The times come without who it was."""
+        org = mongo.organisations.insert_one({"name": "Quay"}).inserted_id
+        now = datetime.now(UTC)
+        year_ago = (now - timedelta(days=400)).isoformat()
+        this_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        before = (this_month - timedelta(days=40)).isoformat()
+        came_back = {"earlier": [{"joined_at": year_ago, "left_at": before}]}
+        row = {"organisation_id": str(org), "role": "member"}
+        try:
+            mongo.org_members.insert_many(
+                [
+                    {**row, "user_id": "a", "joined_at": this_month.isoformat(), **came_back},
+                    {**row, "user_id": "b", "joined_at": year_ago},
+                    {**row, "organisation_id": "another", "user_id": "b", "joined_at": year_ago},
+                ]
+            )
+            detail = operator_client.get(f"/api/operator/organisations/{org}").json()
+        finally:
+            mongo.org_members.delete_many({})
+            mongo.organisations.delete_many({})
+        months = detail["seats_by_month"]
+        assert len(months) == 12
+        # Forty days before the 1st is always in the month before the last.
+        assert [m["seats"] for m in months[:4]] == [2, 1, 1, 2]
+        assert months[0]["month"] == this_month.date().isoformat()

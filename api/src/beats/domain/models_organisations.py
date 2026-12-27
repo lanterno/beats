@@ -140,6 +140,14 @@ class MembershipEnd(StrEnum):
     ERASED = "erased"  # the account was deleted; the record stays (decision 3)
 
 
+class Stay(TzNormalizedModel):
+    """From when until when somebody was in an organisation; still there while
+    `left_at` is None."""
+
+    joined_at: datetime
+    left_at: datetime | None = None
+
+
 class OrgMembership(TzNormalizedModel):
     """One person in one organisation, once: a membership that ends keeps its
     document, with `left_at`, and joining again reopens it.
@@ -167,6 +175,10 @@ class OrgMembership(TzNormalizedModel):
     joined_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     left_at: datetime | None = None
     left_reason: MembershipEnd | None = None
+    # The times they were in before `joined_at`, oldest first, each put here by
+    # the write that let them in again: what a past period had for seats. One
+    # from before 2026-12-27 is in the audit log alone.
+    earlier: list[Stay] = Field(default_factory=list)
 
     @property
     def active(self) -> bool:

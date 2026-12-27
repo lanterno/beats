@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal, Protocol
 
 from beats.domain.models import DeviceApp
+from beats.domain.seats import MonthSeats
 from beats.domain.ways_in import WayKind
 from beats.platform_controls import Control
 
@@ -329,6 +330,7 @@ class OrganisationDetail:
     projects: int
     connected_projects: int
     timesheets_by_status: dict[str, int]
+    seats_by_month: list[MonthSeats]
 
 
 @dataclass(frozen=True)

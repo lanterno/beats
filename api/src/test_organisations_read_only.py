@@ -22,6 +22,7 @@ from organisation_helpers import (
     _members_of_record,
     _new_user,
     _org_project,
+    _seeded_id,
 )
 
 
@@ -164,3 +165,60 @@ class TestAnUnpaidOrganisation:
         resp = client.post(f"/api/organisations/{org}/close", json={}, headers=auth_headers)
         assert resp.status_code == 200, resp.text
         assert "read_only_since" not in _db().organisations.find_one({"_id": ObjectId(org)})
+
+
+class TestTheTimesSomebodyWasIn:
+    """What a past period had for seats (docs/pricing.md, *What a seat is*)."""
+
+    @staticmethod
+    def _membership(org: str, user_id: str) -> dict:
+        return _db().org_members.find_one({"organisation_id": org, "user_id": user_id})
+
+    def test_are_kept_when_they_come_back(self, client, auth_headers):
+        """By an invitation, and by a request approved, under a name that
+        Mongo would read as a field."""
+        org = _create_org(client, auth_headers)["id"]
+        member = _new_user()
+        member_id = _member_of(client, auth_headers, org, member)
+        assert self._membership(org, member_id)["earlier"] == []
+        stays = []
+        for back_by_request in (False, True):
+            assert client.post(f"/api/organisations/{org}/leave", headers=member).status_code == 200
+            left = self._membership(org, member_id)
+            stays.append({"joined_at": left["joined_at"], "left_at": left["left_at"]})
+            _db().users.update_one(
+                {"_id": ObjectId(member_id)}, {"$set": {"display_name": "$role"}}
+            )
+            if back_by_request:
+                link = _invite(client, auth_headers, org, requires_approval=True)["token"]
+                assert _join(client, member, link).json()["status"] == "pending"
+                [asked] = client.get(
+                    f"/api/organisations/{org}/requests", headers=auth_headers
+                ).json()
+                resp = client.post(
+                    f"/api/organisations/{org}/requests/{asked['id']}",
+                    json={"decision": "approved"},
+                    headers=auth_headers,
+                )
+                assert resp.status_code == 200, resp.text
+            else:
+                _member_of(client, auth_headers, org, member)
+            back = self._membership(org, member_id)
+            assert (back["earlier"], back["left_at"], back["name"]) == (stays, None, "$role")
+
+    def test_hold_no_leaving_that_was_undone(self, client, auth_headers, monkeypatch):
+        """Of two owners leaving at once, one is let in again by the refusal."""
+        org = _create_org(client, auth_headers)["id"]
+        me = _seeded_id(auth_headers)
+        before = self._membership(org, me)
+        counts = [2, 0]
+
+        async def counted(self, organisation_id):
+            return counts.pop(0)
+
+        monkeypatch.setattr(MongoOrganisationStore, "count_owners", counted)
+        resp = client.post(f"/api/organisations/{org}/leave", headers=auth_headers)
+        assert resp.json()["code"] == "LAST_OWNER"
+        after = self._membership(org, me)
+        assert after["left_at"] is None
+        assert (after["earlier"], after["joined_at"]) == ([], before["joined_at"])
