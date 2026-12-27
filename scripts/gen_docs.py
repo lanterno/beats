@@ -51,6 +51,12 @@ PAGES = [
         "answers with.",
     ),
     (
+        "switching",
+        "Switching",
+        f"Bring your hours from Clockify, Harvest, Toggl Track or another time tracker to {NAME}, "
+        "from the CSV file it exports.",
+    ),
+    (
         "grandtotal",
         "GrandTotal",
         f"Bring your billable hours from {NAME} into GrandTotal's invoices on the Mac, with a "

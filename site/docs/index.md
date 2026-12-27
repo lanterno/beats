@@ -6,4 +6,6 @@
 
 **[REST API](api.html).** For a script, a spreadsheet or a display of your own: how to make a key, and every address it can read.
 
+**[Coming from another tracker](switching.html).** Bring your hours along from Clockify, Harvest, Toggl Track or another time tracker.
+
 **[GrandTotal](grandtotal.html).** Your billable hours in the invoices you write on the Mac, with a free plug-in.
