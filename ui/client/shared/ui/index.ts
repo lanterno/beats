@@ -15,6 +15,7 @@ export { Dialog, type DialogProps } from "./dialog";
 export { EmptyState } from "./empty-state";
 export { FocusMode } from "./focus-mode";
 export { GoalRing } from "./goal-ring";
+export { LocalTimeInput, type LocalTimeInputProps } from "./local-time-input";
 export { Panel, type PanelProps } from "./panel";
 export { Pete, type PeteCrop, type PeteMood } from "./pete";
 

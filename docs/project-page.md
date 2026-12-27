@@ -246,9 +246,22 @@ yet — start the timer in the sidebar."
   grouped by the same local-start rule, so they add up to it; the live
   row's duration ticks every 30 s while the figure beside it moves with the
   query. The "+0.4" delta shows on days before today only. Session times
-  are the 24 h clock.
+  are the 24 h clock, and so is every other time in the app (`formatTime` in
+  `ui/client/shared/lib/date.ts`): one session must not read 1 PM on the home
+  page and 13:00 here. Dates are written in English, like the text around them,
+  whatever the browser's language.
+- **Hours are added on the day they are missing from.** Every day up to today
+  opens, an empty one too, on "Add hours" and, where the contract has it, "Book
+  time off", in words, since a phone has no room for them on the row; with a
+  mouse they show on the row as well. An empty weekend that is over opens as
+  its two days. A day in an approved month takes none.
+- **A session on the home page leads to its own day here**: `?week=` with the
+  day, and the day in the router's state, which opens it beside today and
+  scrolls to it. Going back keeps the place instead, and a reload does not
+  scroll to it again.
 - **Today keeps its own row on the weekend.** Saturday and Sunday fold into
-  "Sat–Sun" only when both are empty and neither is today.
+  "Sat–Sun" only when both are empty and neither is today, until the person
+  opens them.
 - **Remaining is never negative**: 0.0 h once the week is met, and the
   sentence carries the over. Decision 1 leaves no "Over" label to switch to.
 - **A governed past week's "closed" line is the ledger's +/−**, so the
@@ -423,7 +436,7 @@ yet — start the timer in the sidebar."
   /api/billing/entries/{id}`), at once in the cache and put back if the
   write fails. A marked entry reads "marked by you" with a reset to the
   project's rule (`DELETE`), whether or not the mark agrees with the term.
-  `SessionEditForm`, QuickLog and the timer are unchanged.
+  `SessionEditForm`, `QuickLog` and the timer are unchanged.
 - **A billed project keeps its kind.** The settings form shows the API's
   `PROJECT_HAS_BILLING` on the kind input: "Stop billing this project
   before changing its kind".
@@ -613,7 +626,12 @@ What the shape settles:
   is in `DEVICE_ALLOWED_PREFIXES`.
 - The projects index (`include=this_week`) does not read the ledger. Its
   `weekly_minutes` and goal come from `ProjectService._this_week_from_beats`:
-  completed beats, the current week in the request's `tz`.
+  completed beats, the current week in the request's `tz`. The sidebar's
+  *Today*, *This week* and hours per project and the home page's *This
+  Week* and *Projects* are summed in the browser from the list of beats
+  instead, and count a running timer up to now, on the day it started, so
+  that they say what this page says. Streaks, Insights and the home page's
+  list of sessions keep to finished ones.
 - The all-time line under the ledger is the list's `total_minutes`
   (`include=totals`): every beat, a running timer up to now, as the ledger
   counts it. `GET /api/projects/{id}/total/` gives the same hours by month,

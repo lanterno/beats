@@ -41,7 +41,9 @@ export function FocusMode({
 	useEffect(() => {
 		if (!open) return;
 		function handleKey(e: KeyboardEvent) {
-			if (e.key === "Escape" || e.key === "f" || e.key === "F") {
+			// Ctrl+F and the like stay the browser's.
+			const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+			if (e.key === "Escape" || (plain && (e.key === "f" || e.key === "F"))) {
 				e.preventDefault();
 				onClose();
 				if (document.fullscreenElement) {

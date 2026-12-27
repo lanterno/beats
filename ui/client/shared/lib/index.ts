@@ -85,14 +85,14 @@ export { recordSuspension, suspensionNotice, useSuspensionNotice } from "./suspe
 // Focus for what takes the place of the focused
 export { takeFocus } from "./takeFocus";
 export { countryOfTimeZone } from "./timeZoneCountry";
-export { type CommandContext, useCommandActions } from "./useCommandActions";
+export { asksToLog, type CommandContext, useCommandActions } from "./useCommandActions";
 export { useFavicon } from "./useFavicon";
 export { useInstallPrompt } from "./useInstallPrompt";
 export { useInView } from "./useInView";
 export { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 export { useLinkSecret } from "./useLinkSecret";
 export { useMadeWith } from "./useMadeWith";
-export { useNow } from "./useNow";
+export { useMinute, useNow } from "./useNow";
 export { useOAuthCallback } from "./useOAuthCallback";
 export {
 	notifySyncWork,

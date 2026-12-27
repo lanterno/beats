@@ -1,6 +1,7 @@
 /**
  * Sidebar Stats Component
- * Shows today, this week (with comparison), and streak at a glance.
+ * Shows today, this week (with comparison), and streak at a glance. Today and
+ * this week count the running session up to now.
  */
 import { Flame } from "lucide-react";
 import {

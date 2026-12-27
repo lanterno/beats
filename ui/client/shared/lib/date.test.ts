@@ -133,6 +133,10 @@ describe("toLocalDatetimeLocalString", () => {
 		const result = toLocalDatetimeLocalString(date);
 		expect(result).toBe("2026-01-03T08:02");
 	});
+
+	it("writes the year 2 with four digits, as it is while a year is being typed", () => {
+		expect(toLocalDatetimeLocalString(new Date("0002-12-26T21:45"))).toBe("0002-12-26T21:45");
+	});
 });
 
 describe("getWeekRange", () => {
@@ -223,6 +227,16 @@ describe("addIsoDays and mondayOfIso", () => {
 		expect(mondayOfIso("2026-09-10")).toBe("2026-09-07");
 		expect(mondayOfIso("2026-09-13")).toBe("2026-09-07");
 		expect(mondayOfIso("2026-09-07")).toBe("2026-09-07");
+	});
+});
+
+describe("formatTime", () => {
+	it.each([
+		[0, "00:05"],
+		[12, "12:05"],
+		[21, "21:05"],
+	])("writes %i o'clock on the 24 h clock", (hour, text) => {
+		expect(formatTime(new Date(2026, 11, 15, hour, 5).toISOString())).toBe(text);
 	});
 });
 

@@ -4,7 +4,7 @@
  */
 
 import { ChevronDown, Clock, Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { type AssistantNote, SessionNotes, useSessionNotes } from "@/entities/assistant-note";
@@ -16,10 +16,20 @@ import {
 	useGaps,
 	useThisWeekSessions,
 	useTodaySessions,
+	useYesterdaySessions,
 } from "@/entities/session";
 import { useTimerControls } from "@/features/timer";
 import { describeError, type FocusScore, type Gap } from "@/shared/api";
-import { cn, formatDuration, formatTime, parseUtcIso, startOfDay } from "@/shared/lib";
+import {
+	addIsoDays,
+	cn,
+	formatDuration,
+	formatShortDate,
+	formatTime,
+	parseUtcIso,
+	toIsoDate,
+	useToday,
+} from "@/shared/lib";
 import { Button, EmptyState, Panel } from "@/shared/ui";
 
 const LABEL = "font-body text-[10.5px] font-bold uppercase tracking-[0.14em]";
@@ -36,6 +46,9 @@ function focusColor(score: number): string {
 	if (score >= 40) return "var(--color-muted-foreground)";
 	return "var(--color-destructive)";
 }
+
+/** The local day a session counts on: the one it started on. */
+const dayOf = (session: Session) => toIsoDate(parseUtcIso(session.startTime));
 
 /** A session whose project has no colour. */
 const NO_COLOR = "var(--color-muted-foreground)";
@@ -102,6 +115,7 @@ function SessionRow({
 }) {
 	const navigate = useNavigate();
 	const [confirming, setConfirming] = useState(false);
+	const day = dayOf(session);
 
 	return (
 		<div>
@@ -115,7 +129,8 @@ function SessionRow({
 				>
 					<button
 						type="button"
-						onClick={() => navigate(`/project/${projectId}`)}
+						// The project page opens that week, with the day unfolded.
+						onClick={() => navigate(`/project/${projectId}?week=${day}`, { state: { day } })}
 						className={cn(
 							"flex items-center gap-2 flex-1 min-w-0 text-left rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
 							confirming && "basis-full sm:basis-0",
@@ -268,6 +283,7 @@ function SessionGroup({
 	totalMinutes,
 	projectMap,
 	defaultOpen,
+	severalDays = false,
 	focusScoreMap,
 	assistantNotes,
 	onDelete,
@@ -278,6 +294,8 @@ function SessionGroup({
 	totalMinutes: number;
 	projectMap: Map<string, ProjectInfo>;
 	defaultOpen: boolean;
+	/** Names each day over its sessions, which come newest first. */
+	severalDays?: boolean;
 	focusScoreMap?: Map<string, FocusScore>;
 	assistantNotes: ReadonlyMap<string, AssistantNote[]>;
 	onDelete?: (sessionId: string) => void;
@@ -310,22 +328,29 @@ function SessionGroup({
 			</button>
 			{open && (
 				<div className="mt-0.5">
-					{sessions.map((session) => {
+					{sessions.map((session, i) => {
 						const info = projectMap.get(session.projectId);
+						const day = dayOf(session);
 						return (
-							<SessionRow
-								key={session.id}
-								session={session}
-								projectName={info?.name || "Unknown"}
-								projectColor={info?.color || NO_COLOR}
-								projectId={session.projectId}
-								projectArchived={info?.archived}
-								organisationName={info?.organisation?.name}
-								focusScore={focusScoreMap?.get(session.id)}
-								assistantNotes={assistantNotes.get(session.id)}
-								onDelete={onDelete}
-								deleting={deleting}
-							/>
+							<Fragment key={session.id}>
+								{severalDays && (i === 0 || day !== dayOf(sessions[i - 1])) && (
+									<h3 className="px-3 pt-2 pb-0.5 font-body text-xs font-bold text-muted-foreground">
+										{formatShortDate(day)}
+									</h3>
+								)}
+								<SessionRow
+									session={session}
+									projectName={info?.name || "Unknown"}
+									projectColor={info?.color || NO_COLOR}
+									projectId={session.projectId}
+									projectArchived={info?.archived}
+									organisationName={info?.organisation?.name}
+									focusScore={focusScoreMap?.get(session.id)}
+									assistantNotes={assistantNotes.get(session.id)}
+									onDelete={onDelete}
+									deleting={deleting}
+								/>
+							</Fragment>
 						);
 					})}
 				</div>
@@ -337,14 +362,16 @@ function SessionGroup({
 export function TodayFeed() {
 	const timer = useTimerControls();
 	const { data: todaySessions } = useTodaySessions();
+	const { data: yesterday } = useYesterdaySessions();
 	const { data: weekSessions } = useThisWeekSessions();
 	const { data: projects } = useProjects();
 	const { data: focusScores } = useFocusScores();
 	const { data: gaps } = useGaps();
 	const deleteSession = useDeleteSession();
-	// Today's as well: on a Sunday they reach past the week, with a session set for tomorrow.
+	// All three: today's reach past the week on a Sunday, with a session set for tomorrow, and
+	// on a Monday yesterday's are the week's before.
 	const assistantNotes = useSessionNotes(
-		[...(todaySessions ?? []), ...(weekSessions ?? [])].map((s) => s.id),
+		[...(todaySessions ?? []), ...(yesterday ?? []), ...(weekSessions ?? [])].map((s) => s.id),
 	);
 
 	const handleDelete = (sessionId: string) => {
@@ -399,24 +426,10 @@ export function TodayFeed() {
 				inOwnerScope(projectMap.get(s.projectId), ownerScope),
 		);
 
-	const today = startOfDay();
-
-	const yesterday = new Date(today);
-	yesterday.setDate(yesterday.getDate() - 1);
-
-	// Split week sessions into yesterday and earlier (excluding today)
-	const yesterdaySessions = scopeToFilter(
-		(weekSessions || []).filter((s) => {
-			const d = parseUtcIso(s.startTime);
-			return d >= yesterday && d < today;
-		}),
-	);
-
+	const yesterdaySessions = scopeToFilter(yesterday || []);
+	const yesterdayIso = addIsoDays(useToday(), -1);
 	const earlierSessions = scopeToFilter(
-		(weekSessions || []).filter((s) => {
-			const d = parseUtcIso(s.startTime);
-			return d < yesterday;
-		}),
+		(weekSessions || []).filter((s) => dayOf(s) < yesterdayIso),
 	);
 
 	const filteredTodaySessions = scopeToFilter(todaySessions || []);
@@ -581,6 +594,7 @@ export function TodayFeed() {
 						/>
 						<SessionGroup
 							label="Earlier this week"
+							severalDays
 							sessions={earlierSessions}
 							totalMinutes={earlierTotal}
 							projectMap={projectMap}

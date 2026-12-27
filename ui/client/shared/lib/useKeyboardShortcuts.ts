@@ -1,11 +1,11 @@
 /**
  * Keyboard Shortcuts Hook
- * Handles global keyboard shortcuts for timer control and navigation.
+ * Handles global keyboard shortcuts for navigation. None starts or stops the
+ * timer: a key pressed by accident would write or end recorded hours.
  */
 import { useEffect } from "react";
 
 interface ShortcutActions {
-	toggleTimer: () => void;
 	selectProject: (index: number) => void;
 	openCommandPalette: () => void;
 	toggleFocusMode: () => void;
@@ -36,19 +36,14 @@ export function useKeyboardShortcuts(actions: ShortcutActions) {
 			// Skip shortcuts when typing in inputs
 			if (isInputFocused()) return;
 
+			// With one of these the key is the browser's, such as Ctrl+F to find. Shift is
+			// not among them: "/" is Shift+7 on a German keyboard.
+			if (e.ctrlKey || e.metaKey || e.altKey) return;
+
 			// "/" — command palette (not in input)
 			if (e.key === "/") {
 				e.preventDefault();
 				actions.openCommandPalette();
-				return;
-			}
-
-			// Space — toggle timer
-			if (e.key === " " || e.code === "Space") {
-				// On a button that has the focus, Space presses that button.
-				if (document.activeElement?.closest("button, summary, [role='button']")) return;
-				e.preventDefault();
-				actions.toggleTimer();
 				return;
 			}
 

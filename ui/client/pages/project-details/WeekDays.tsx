@@ -4,6 +4,8 @@
  * today open, the others one line that opens on click. Holidays and
  * absences sit on the day they cost. The running beat is a live row on
  * today. Older weeks are reached with ‹ › (the open week is in the URL).
+ * Every day up to today opens, an empty one too: "Add hours" is in it, for a
+ * session the timer missed (docs/work-contracts.md, decision 7).
  *
  * A day's figure is the API's — `/contract/week` on a governed week, the
  * ledger elsewhere — so it agrees with the standing above and the ledger
@@ -12,7 +14,8 @@
  */
 
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigationType } from "react-router";
 import { toast } from "sonner";
 import { ABSENCE_TYPE_LABELS } from "@/entities/absence";
 import { SessionNotes, useSessionNotes } from "@/entities/assistant-note";
@@ -37,11 +40,13 @@ import {
 	useSessions,
 	useUpdateSession,
 } from "@/entities/session";
+import { LogSessionForm } from "@/features/quick-log";
 import { describeError } from "@/shared/api";
 import {
 	addIsoDays,
 	browserTimeZone,
 	cn,
+	describeWhen,
 	getDayName,
 	mondayOfIso,
 	parseIsoDate,
@@ -51,6 +56,7 @@ import {
 import { Button, Panel } from "@/shared/ui";
 import { clock, hours1, hoursMinutes } from "./dates";
 import { LABEL, LINKISH, LIVE_DOT, NAV_BUTTON, SUB, TINT, TINT_PILL, TONE } from "./styles";
+import { useApprovedMonths } from "./useApprovedMonths";
 import type { RunningBeat } from "./useRunningBeat";
 
 export interface WeekDaysProps {
@@ -63,6 +69,8 @@ export interface WeekDaysProps {
 	contractWeek?: ContractWeek;
 	/** The ledger's week, for a day's figure where the contract does not govern. */
 	ledgerWeek?: LedgerWeek;
+	/** A day that was asked for, on the way here: open beside today, and scrolled to. */
+	openDay?: string;
 	/** The timer, when it runs on this project. */
 	running: RunningBeat | null;
 	/**
@@ -85,6 +93,8 @@ interface DayModel {
 	name: string;
 	/** "7", or "12–13" for the folded weekend. */
 	number: string;
+	/** Saturday and Sunday as one row, under Saturday's date; opening it splits them. */
+	folded?: boolean;
 	sessions: Session[];
 	live: boolean;
 	/** Hours. */
@@ -107,6 +117,8 @@ const ROW =
  */
 const TOGGLE =
 	"text-left cursor-pointer rounded-2xl focus-visible:outline-hidden after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring";
+/** "Add hours" and "Book time off", on a day's row and in the day once it is open. */
+const ACTION = cn(LINKISH, "relative z-10 shrink-0 inline-flex items-center gap-1 h-6");
 const OP =
 	"grid place-items-center w-6 h-6 rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -122,7 +134,7 @@ function isoOfTimestamp(timestamp: string): string {
 	return `${y}-${m}-${day}`;
 }
 
-/** The seven days as rows, Saturday and Sunday folded into one when both are empty. */
+/** The seven days as rows, Saturday and Sunday folded into one when both are empty and unopened. */
 function buildDays(
 	weekOf: string,
 	todayIso: string,
@@ -131,6 +143,7 @@ function buildDays(
 	ledgerWeek: LedgerWeek | undefined,
 	running: RunningBeat | null,
 	now: number,
+	keepsRow: (date: string) => boolean,
 ): DayModel[] {
 	const governed = contractWeek?.expected !== undefined;
 	const byDay = groupSessionsByLocalDay(sessions, weekOf);
@@ -176,13 +189,21 @@ function buildDays(
 	const empty = (d: DayModel) =>
 		d.sessions.length === 0 && !d.live && !d.off && !(d.expected !== undefined && d.expected > 0);
 	// Today keeps its own row, open by default, whatever the weekend holds.
-	if (empty(sat) && empty(sun) && !sat.isToday && !sun.isToday) {
+	if (
+		empty(sat) &&
+		empty(sun) &&
+		!sat.isToday &&
+		!sun.isToday &&
+		!keepsRow(sat.date) &&
+		!keepsRow(sun.date)
+	) {
 		return [
 			...days.slice(0, 5),
 			{
 				...sat,
 				name: "Sat–Sun",
 				number: `${sat.number}–${sun.number}`,
+				folded: true,
 				worked: 0,
 				isToday: sat.isToday || sun.isToday,
 			},
@@ -244,6 +265,7 @@ export function WeekDays({
 	onWeekChange,
 	contractWeek,
 	ledgerWeek,
+	openDay,
 	running,
 	billing,
 	onChangeAbsence,
@@ -270,11 +292,55 @@ export function WeekDays({
 	const [open, setOpen] = useState<Record<string, boolean>>({});
 	const [editing, setEditing] = useState<string | null>(null);
 	const [confirming, setConfirming] = useState<string | null>(null);
+	// The day whose form for a past session is open.
+	const [adding, setAdding] = useState<string | null>(null);
+	const listRef = useRef<HTMLDivElement>(null);
 
-	const isOpen = (date: string) => open[date] ?? date === todayIso;
-	const toggle = (date: string) => setOpen((prev) => ({ ...prev, [date]: !isOpen(date) }));
+	const isOpen = (date: string) => open[date] ?? (date === todayIso || date === openDay);
+	const toggle = ({ date, folded }: DayModel) =>
+		setOpen((prev) =>
+			folded
+				? { ...prev, [date]: true, [addIsoDays(date, 1)]: true }
+				: { ...prev, [date]: !isOpen(date) },
+		);
 
-	const days = buildDays(weekOf, todayIso, sessions ?? [], contractWeek, ledgerWeek, running, now);
+	const approvedMonths = useApprovedMonths(project);
+	/** Hours are added to a day that has come, in no month that is approved and so locked. */
+	const takesHours = (date: string) =>
+		date <= todayIso && !project.archived && !approvedMonths.has(date.slice(0, 7));
+	const startAdding = (date: string) => {
+		setOpen((prev) => ({ ...prev, [date]: true }));
+		setAdding(date);
+	};
+	const stopAdding = (date: string) => {
+		setAdding(null);
+		// The form had the focus, and the day's own button is always there to take it.
+		listRef.current?.querySelector<HTMLElement>(`[data-day="${date}"] button`)?.focus();
+	};
+
+	// Once the sessions are there, since they move the rows. After the page's own scroll to
+	// its top (`Layout`), which is a layout effect. A reload or Back (POP) has the day in its
+	// state still, and nobody asked for it again there.
+	const loaded = sessions !== undefined;
+	const arrived = useNavigationType() !== "POP";
+	useEffect(() => {
+		if (!openDay || !loaded || !arrived) return;
+		listRef.current
+			?.querySelector(`[data-day="${openDay}"]`)
+			?.scrollIntoView?.({ block: "center" });
+	}, [openDay, loaded, arrived]);
+
+	const days = buildDays(
+		weekOf,
+		todayIso,
+		sessions ?? [],
+		contractWeek,
+		ledgerWeek,
+		running,
+		now,
+		// Once opened a weekend stays two rows: folding would take the button under the focus.
+		(date) => open[date] !== undefined || isOpen(date),
+	);
 	// What assistants left on the week's sessions, under each one's row and apart from its own note.
 	const assistantNotes = useSessionNotes(days.flatMap((day) => day.sessions.map((s) => s.id)));
 	const focusByBeat = new Map((focusScores ?? []).map((f) => [f.beat_id, f.score]));
@@ -322,7 +388,41 @@ export function WeekDays({
 	const foot: string[] = [];
 	if (plannedHours !== undefined) foot.push(`Planned ${Math.round(plannedHours * 10) / 10} h`);
 	if (commitCount !== undefined) foot.push(`${commitCount} commit${commitCount === 1 ? "" : "s"}`);
-	if (running && isCurrent) foot.push(`Timer running since ${clock(running.since)}`);
+	if (running && isCurrent) {
+		const since =
+			isoOfTimestamp(running.since) === todayIso
+				? clock(running.since)
+				: describeWhen(running.since, clock);
+		foot.push(`Timer running since ${since}`);
+	}
+
+	const addHours = (day: DayModel) => (
+		<button
+			type="button"
+			// Which of a folded weekend's two days it is, is asked by showing both.
+			onClick={() => (day.folded ? toggle(day) : startAdding(day.date))}
+			aria-label={`Add hours on ${day.name} ${day.number}`}
+			className={ACTION}
+		>
+			<Plus className="w-3 h-3" aria-hidden="true" />
+			Add hours
+		</button>
+	);
+	const bookTimeOff = (day: DayModel, plusOnPhone = false) => (
+		<button
+			type="button"
+			data-booking=""
+			onClick={() => onBookTimeOff?.(day.date)}
+			aria-label={`Book time off on ${day.name} ${day.number}`}
+			className={cn(
+				ACTION,
+				plusOnPhone && "@max-[560px]/content:w-6 @max-[560px]/content:justify-center",
+			)}
+		>
+			<Plus className="w-3 h-3" aria-hidden="true" />
+			<span className={plusOnPhone ? "@max-[560px]/content:hidden" : undefined}>Book time off</span>
+		</button>
+	);
 
 	const noSessionsAtAll = (sessions?.length ?? 0) === 0 && !running;
 
@@ -362,9 +462,12 @@ export function WeekDays({
 				</div>
 			</div>
 
-			<div className="mt-3">
+			<div className="mt-3" ref={listRef}>
 				{days.map((day) => {
-					const expandable = day.sessions.length > 0 || day.live;
+					const hasSessions = day.sessions.length > 0 || day.live;
+					const canAdd = takesHours(day.date);
+					const canBook = day.bookable && onBookTimeOff !== undefined && !managed;
+					const expandable = hasSessions || canAdd;
 					const opened = expandable && isOpen(day.date);
 					const closed = day.date < todayIso;
 					const count = day.sessions.length;
@@ -395,8 +498,9 @@ export function WeekDays({
 									Change
 								</button>
 							)}
+							{day.live && <span className="shrink-0">running</span>}
 						</>
-					) : expandable ? (
+					) : hasSessions ? (
 						<span className="min-w-0 truncate">
 							{/* Beside a contract's figures a phone has no room for it; the row opens on them. */}
 							<span className={cn(day.expected !== undefined && "@max-[420px]/content:sr-only")}>
@@ -438,7 +542,7 @@ export function WeekDays({
 								<button
 									type="button"
 									aria-expanded={opened}
-									onClick={() => toggle(day.date)}
+									onClick={() => toggle(day)}
 									className={TOGGLE}
 								>
 									{name}
@@ -453,24 +557,22 @@ export function WeekDays({
 								)}
 							>
 								{mid}
-								{day.bookable && onBookTimeOff && !managed && (
-									// On a hover device it waits for the row's hover or its own focus;
-									// by keyboard it is the next stop after the day's toggle. Its box
-									// is 24 px tall, and 24 px wide once only the "+" shows, without
-									// growing the row (the negative margin; the cell clips x alone).
-									<button
-										type="button"
-										data-booking=""
-										onClick={() => onBookTimeOff(day.date)}
-										aria-label={`Book time off on ${day.name} ${day.number}`}
+								{!opened && !day.off && (canAdd || canBook) && (
+									// On a hover device they wait for the row's hover or their own focus; by
+									// keyboard they come after the day's toggle. Their box is 24 px tall
+									// without growing the row (the negative margin; the cell clips x alone).
+									// A phone has no room for the words: there a day up to today opens on
+									// them, and one still to come, which has only time off, keeps its "+".
+									<span
 										className={cn(
-											LINKISH,
-											"relative z-10 shrink-0 ml-auto inline-flex items-center justify-center gap-1 h-6 -my-1.5 @max-[560px]/content:w-6 [@media(hover:hover)]:opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100 transition-opacity",
+											"ml-auto -my-1.5 flex gap-3 [@media(hover:hover)]:opacity-0 group-hover/day:opacity-100 focus-within:opacity-100 transition-opacity",
+											canAdd && "@max-[560px]/content:hidden",
 										)}
 									>
-										<Plus className="w-3 h-3" aria-hidden="true" />
-										<span className="@max-[560px]/content:hidden">Book time off</span>
-									</button>
+										{canAdd && addHours(day)}
+										{/* Beside its sessions a row has room for one of the two. */}
+										{canBook && !(canAdd && hasSessions) && bookTimeOff(day, !canAdd)}
+									</span>
 								)}
 							</div>
 							<div className="col-start-3 row-start-1 text-[13.5px] font-bold text-foreground whitespace-nowrap flex gap-2 items-center font-mono">
@@ -628,6 +730,24 @@ export function WeekDays({
 												)}
 											</span>
 										</div>
+									)}
+									{adding === day.date ? (
+										<div className="pt-1.5">
+											<LogSessionForm
+												projectId={project.id}
+												day={day.date}
+												inPanel
+												onClose={() => stopAdding(day.date)}
+												onSaved={refreshFocusScores}
+											/>
+										</div>
+									) : (
+										(canAdd || canBook) && (
+											<div className="flex flex-wrap gap-x-4 px-3 pt-1">
+												{canAdd && addHours(day)}
+												{canBook && bookTimeOff(day)}
+											</div>
+										)
 									)}
 								</div>
 							)}

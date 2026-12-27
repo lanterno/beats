@@ -7,38 +7,32 @@ function fireKey(key: string, opts: Partial<KeyboardEventInit> = {}) {
 }
 
 describe("useKeyboardShortcuts", () => {
-	it("triggers toggleTimer on Space", () => {
+	it("leaves Space, and what is pressed with Ctrl, Cmd or Alt, to the browser", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
-			selectProject: vi.fn(),
-			openCommandPalette: vi.fn(),
-			toggleFocusMode: vi.fn(),
-		};
-
-		renderHook(() => useKeyboardShortcuts(actions));
-		fireKey(" ", { code: "Space" });
-
-		expect(actions.toggleTimer).toHaveBeenCalledOnce();
-	});
-
-	it("leaves Space to the button that has the focus", () => {
-		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
 		};
 		renderHook(() => useKeyboardShortcuts(actions));
-		const button = document.body.appendChild(document.createElement("button"));
-		button.focus();
-		fireKey(" ", { code: "Space" });
-		button.remove();
-		expect(actions.toggleTimer).not.toHaveBeenCalled();
+		const pressed = (key: string, opts: KeyboardEventInit = {}) => {
+			const event = new KeyboardEvent("keydown", { key, cancelable: true, ...opts });
+			window.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+
+		expect(pressed(" ", { code: "Space" })).toBe(false);
+		for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+			for (const key of ["f", "1", "/"]) expect(pressed(key, held)).toBe(false);
+		}
+		for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
+
+		// "/" on a German keyboard.
+		expect(pressed("/", { shiftKey: true })).toBe(true);
+		expect(actions.openCommandPalette).toHaveBeenCalledOnce();
 	});
 
 	it("triggers openCommandPalette on Cmd+K", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -52,7 +46,6 @@ describe("useKeyboardShortcuts", () => {
 
 	it("triggers openCommandPalette on Ctrl+K", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -66,7 +59,6 @@ describe("useKeyboardShortcuts", () => {
 
 	it("triggers openCommandPalette on /", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -80,7 +72,6 @@ describe("useKeyboardShortcuts", () => {
 
 	it("triggers toggleFocusMode on F", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -94,7 +85,6 @@ describe("useKeyboardShortcuts", () => {
 
 	it("triggers selectProject with correct index for number keys", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -113,7 +103,6 @@ describe("useKeyboardShortcuts", () => {
 
 	it("does not trigger shortcuts when input is focused", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -126,13 +115,11 @@ describe("useKeyboardShortcuts", () => {
 		document.body.appendChild(input);
 		input.focus();
 
-		fireKey(" ", { code: "Space" });
 		fireKey("f");
 		fireKey("/");
 		fireKey("1");
 
 		// None of the non-meta shortcuts should fire
-		expect(actions.toggleTimer).not.toHaveBeenCalled();
 		expect(actions.toggleFocusMode).not.toHaveBeenCalled();
 		expect(actions.selectProject).not.toHaveBeenCalled();
 
@@ -141,7 +128,6 @@ describe("useKeyboardShortcuts", () => {
 
 	it("still triggers Cmd+K when input is focused", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -162,7 +148,6 @@ describe("useKeyboardShortcuts", () => {
 
 	it("cleans up listeners on unmount", () => {
 		const actions = {
-			toggleTimer: vi.fn(),
 			selectProject: vi.fn(),
 			openCommandPalette: vi.fn(),
 			toggleFocusMode: vi.fn(),
@@ -171,7 +156,7 @@ describe("useKeyboardShortcuts", () => {
 		const { unmount } = renderHook(() => useKeyboardShortcuts(actions));
 		unmount();
 
-		fireKey(" ", { code: "Space" });
-		expect(actions.toggleTimer).not.toHaveBeenCalled();
+		fireKey("f");
+		expect(actions.toggleFocusMode).not.toHaveBeenCalled();
 	});
 });

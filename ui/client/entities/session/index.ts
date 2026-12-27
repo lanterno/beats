@@ -35,6 +35,8 @@ export {
 	useUpdateSession,
 	useWeeklyFlowTrend,
 	useWeeklySessionsByProject,
+	useWeekMinutesByProject,
+	useYesterdaySessions,
 } from "./api";
 // Model layer
 export type {

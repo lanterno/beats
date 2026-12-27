@@ -17,6 +17,8 @@ import {
 	useThisWeekSessions,
 	useTodaySessions,
 	useWeeklySessionsByProject,
+	useWeekMinutesByProject,
+	useYesterdaySessions,
 } from "./queries";
 
 notifyManager.setScheduler((tell) => tell());
@@ -99,4 +101,58 @@ it("follows a write and the local day", () => {
 		],
 		streak: { current: 0, longest: 3 },
 	});
+});
+
+it("counts the running session up to now, on the day it started, and once when it stops", () => {
+	vi.setSystemTime(new Date(2026, 8, 13, 0, 30));
+	// Since half past ten on Saturday evening; now it is Sunday.
+	const running = { ...beat(12, "b"), start: new Date(2026, 8, 12, 22, 30).toISOString() };
+	const projects = [
+		{ id: "a", name: "Acme" },
+		{ id: "b", name: "Beta" },
+	] as Parameters<typeof useWeeklySessionsByProject>[0];
+	show([beat(12), { ...running, end: null }]);
+	let renders = 0;
+	const { result } = renderHook(
+		() => {
+			renders += 1;
+			return {
+				days: useAllCurrentWeekSessions().data?.map((d) => d.totalMinutes),
+				chart: useWeeklySessionsByProject(projects).data?.map((d) => d.totalMinutes),
+				byProject: Object.fromEntries(useWeekMinutesByProject().data ?? []),
+				finished: useThisWeekSessions().data?.map((s) => s.id),
+				streak: useStreaks().data?.longest,
+			};
+		},
+		{ wrapper },
+	);
+	const of = (minutes: number) => ({
+		days: [0, 0, 0, 0, 0, 60 + minutes, 0],
+		chart: [0, 0, 0, 0, 0, 60 + minutes, 0],
+		byProject: { a: 60, b: minutes },
+	});
+	expect(result.current).toEqual({ ...of(120), finished: ["a12"], streak: 1 });
+
+	// A minute is one move for all of them, not one for each second.
+	const before = renders;
+	act(() => void vi.advanceTimersByTime(59_000));
+	expect(renders).toBe(before);
+	act(() => void vi.advanceTimersByTime(1_000));
+	expect(result.current).toMatchObject(of(121));
+
+	const end = new Date(2026, 8, 13, 0, 31).toISOString();
+	act(() => void show([beat(12), { ...running, end }]));
+	expect(result.current).toEqual({ ...of(121), finished: ["b12", "a12"], streak: 1 });
+	act(() => void vi.advanceTimersByTime(120_000));
+	expect(result.current).toMatchObject(of(121));
+});
+
+it("has Sunday's sessions as yesterday's on a Monday, when they are no longer the week's", () => {
+	vi.setSystemTime(new Date(2026, 8, 14, 7));
+	show([beat(12), beat(13), beat(14)]);
+	const { result } = renderHook(
+		() => [useYesterdaySessions().data, useThisWeekSessions().data].map((l) => l?.map((s) => s.id)),
+		{ wrapper },
+	);
+	expect(result.current).toEqual([["a13"], ["a14"]]);
 });

@@ -16,7 +16,7 @@ client/
 │                  not-found
 ├── widgets/       Cross-page composite UI — sidebar (desktop) + mobile header,
 │                  new-access (the notice of a new way into the account)
-├── features/      User interactions — timer, auth, assistant-access, api-keys
+├── features/      User interactions — timer, quick-log, auth, assistant-access, api-keys
 ├── entities/      Business objects — project, absence, session, planning,
 │                  coach, intelligence, calendar, github, client, billing,
 │                  organisation, assistant-note, assistant-request
@@ -167,21 +167,36 @@ changed sets nothing; writes go one after another. A stop names the timer it is 
 (`expected`), so that one sent late, or queued offline, never ends a timer another device has
 started since (409 `TIMER_CHANGED`, said in a toast). While a start or a stop waits in the
 queue, the polled status is not shown, and what runs is read once the queue was sent
-(`onReplayed`). A stop keeps the project picked, and a pause is a stop that also keeps when it was (`pausedAt`,
-in this browser alone), so that the sidebar offers to go on for the rest of the day; `Layout` drops a pick that is gone and picks an only project.
+(`onReplayed`). A stop refused because the session had ended is queued too, under the account it was
+made in, and sent once that account signs in again; a start or a switch is not, since days later it
+would open a timer that has run since then (`outlivesSession` in `shared/api/client.ts`). Until such
+a stop has its answer, no other call's 401 loads the page anew: `ProtectedRoute` leads to signing in
+without. A write waiting for another account is neither counted, shown nor waited behind (`isOfAccount`). A stop
+keeps the project picked, and a pause is a stop that also keeps when it was (`pausedAt`, in this
+browser alone), so that the sidebar offers to go on for the rest of the day; `Layout` drops a pick that is gone and picks an only project.
 
 The home page (`pages/index`) of an account with no session is `FirstRun`: one name, three
 kinds, *Start the clock*; a day job is asked its hours, country and region too, or the
-projects there are, each with its play button. A member of an organisation without a project
+projects there are, each with its play button, and under them *Log a past session*. Somebody in
+no organisation is told in a line where to make one for a team. A member of an organisation without a project
 reads first that an admin gives them one. The score, the brief and the week wait for finished
 sessions on three days (`newcomer.ts`), since the score would grade the days before the
 account existed. `e2e/first-timer.spec.ts` goes through it. For two weeks after the first session, once one is
 finished, `HeardOf` asks in one line where the person heard of the product, on lifepete.com alone and not where
 the browser asks not to be tracked; that it was answered or skipped is kept in this browser, never on the account.
 
+A past session is entered by hand in `features/quick-log`: `QuickLog` on the home page, which the
+command palette's *Log a past session* opens through the router's state, and `LogSessionForm` on a
+day of the project page. How End follows Start's day, the night that is offered over midnight and
+what is refused are pure functions in `logTimes.ts`. A start still to come is refused; an end still to
+come is only said. The other fields for a time, in the edit form and the sidebar, are `LocalTimeInput`
+(`shared/ui`): while it is half typed it has no time, which it reports, and nothing is written back into it.
+
 The day's and the week's figures there, in the sidebar and in Insights are worked out from the one read of all
 beats with `select` (`useFigure` in `entities/session`) and have no cache entry of their own, so they follow
-every write; the local day comes from `useToday`, which renders again at midnight.
+every write; the local day comes from `useToday`, which renders again at midnight. The sidebar's Today, This
+week and hours per project and the home page's This Week and Projects count the running session as well, up to
+now and on the day it started (`useFigureUpToNow`), and move together as a minute begins; the rest keep to finished ones.
 
 While no timer runs, the Inbox on that page asks once a minute for the timers the daemon found
 worth offering (`useTimerOffers`, daemon/README.md § *The timer offer*) and shows the newest
@@ -225,7 +240,8 @@ the paper: a sheet per project and person, black on white in both hours, each on
 own (docs/work-contracts.md § *The month, printed*). Every figure is the API's
 (`entities/month-sheet`), and the clock is read in the sheet's timezone, never the reader's.
 The sheet names the app in its last sentence until the box in the bar is taken off (`useMadeWith`,
-one choice with the client's report).
+one choice with the client's report). On the person's own sheet, while the account has no name, the
+bar says that it goes out under their address and links to where the name is set.
 The register's *Print* and the record page's lead there.
 
 ## Notes from assistants
@@ -286,6 +302,8 @@ Settings → Integrations → API keys (`ApiKeysSection`, `features/api-keys`) m
 person's own scripts read the public API with (docs/public-api.md). The choices of projects and
 of how long are the assistants' (`ProjectsChoice`, `LifetimeChoice`), and so is the fresh
 sign-in. A key is shown once. An API older than keys answers 404, which is no section.
+Settings → Data & API prints one call to try a key with, and no call of the app's own routes, which
+no key opens.
 
 ## Connecting the browser extension
 
@@ -396,8 +414,9 @@ A service that sends the browser back to `/settings?<service>=callback` lands on
 `TimeImportSection` in Settings → Data & API takes another tracker's CSV file (docs/time-import.md).
 The file goes to the API to be shown and again with what was chosen, by a `fetch` of its own in
 `timeImport.ts`, since the API client sends JSON. What the API still has to ask, whose rows and which
-day comes first, is put before anything else, and each answer reads the file again. The first screen
-of a new account links there.
+day comes first, is put before anything else, and each answer reads the file again. A file whose
+sessions are all here still offers to bill what it made and nobody bills yet (`toBill`). The first
+screen of a new account links there.
 
 ## Clients and billing
 
@@ -444,7 +463,8 @@ otherwise be a request per client on load — and Copy builds the URL from the S
 origin, since the API returns a bare token. The reader's page is `/r#<token>`
 (`pages/report`), the second route outside `ProtectedRoute` and the only one that shows
 anyone's data: no `Layout`, no nav, no sign-in prompt, and one message for every way a
-link fails, because the API answers one 404 for all of them. It reads through
+link fails, because the API answers one 404 for all of them. Its `<title>` is the client and
+the range, never the app's name. It reads through
 `getPublic`, a GET that never attaches the session, so the page cannot read differently
 for its owner than for the client they sent it to.
 
@@ -471,8 +491,10 @@ the settings drawer disables the organisation's fields; a note shown on an
 organisation's project says "Acme can read this note".
 Every write that changes what is on the member's own timeline — joining, leaving, an
 assignment, a connect — invalidates the project and session roots too. The Organisations
-nav item wears a dot while an invitation to this account waits
-(`widgets/sidebar/useInvitationAttention.ts`); the invitation itself is joined through the
+nav item wears a count of the invitations to this account and of what waits on the person's
+decision (`useOrganisationAttention`), a dot on a phone, and its label says what they are. The
+decisions are counted by `useWaitingDecisions` for the organisation's tabs and its card too, and
+nothing is read for a role that decides nothing. An invitation itself is joined through the
 link the inviter sent, since the API hands out no token. A page behind `ProtectedRoute`
 opened while signed out — an invite URL, a project link — is kept (`shared/lib/returnTo.ts`)
 and is where sign-in, passkey or SSO, lands.

@@ -6,6 +6,7 @@ import { CloudOff } from "lucide-react";
 import { useRef } from "react";
 import { LoadingSpinner, useProjects, visibleProjects } from "@/entities/project";
 import { useAllBeats } from "@/entities/session";
+import { QuickLog } from "@/features/quick-log";
 import { useTimerControls } from "@/features/timer";
 import { describeError, waitingFor } from "@/shared/api";
 import { takeFocus } from "@/shared/lib";
@@ -18,7 +19,6 @@ import { Inbox } from "./Inbox";
 import { hasEnoughForFigures, hasJustBegun } from "./newcomer";
 import { ProductivityScore } from "./ProductivityScore";
 import { ProjectPulseList } from "./ProjectPulseList";
-import { QuickLog } from "./QuickLog";
 import { TodayFeed } from "./TodayFeed";
 import { WeekPanel } from "./WeekPanel";
 

@@ -18,9 +18,9 @@ import {
 	formatTime,
 	parseUtcIso,
 	toIsoDate,
-	toLocalDatetimeLocalString,
 } from "@/shared/lib";
-import { AnimatedDigits } from "@/shared/ui";
+import { AnimatedDigits, LocalTimeInput } from "@/shared/ui";
+import { stopToOffer } from "./stopToOffer";
 
 export interface TimerProps {
 	projects: ProjectWithDuration[];
@@ -87,6 +87,14 @@ export function SidebarTimer({
 		totalSeconds = Math.floor((now.getTime() - startDate.getTime()) / 1000);
 	}
 
+	// The clock's figure alone does not say that a timer was left on overnight.
+	const sinceAnEarlierDay =
+		isRunning &&
+		customStartTime &&
+		toIsoDate(parseUtcIso(customStartTime)) !== toIsoDate(new Date())
+			? customStartTime
+			: null;
+
 	// A pause is a break in a day. By the next one the timer was simply stopped.
 	const paused =
 		!isRunning &&
@@ -98,7 +106,11 @@ export function SidebarTimer({
 
 	const handleStart = () => {
 		if (selectedProjectId) {
-			if (showStartTimeInput && customStartTime) {
+			if (showStartTimeInput) {
+				if (!customStartTime) {
+					toast.error("Fill in the whole start time first.");
+					return;
+				}
 				if (new Date(customStartTime) > new Date()) {
 					toast.error("The start is still to come. Choose a time that has passed.");
 					return;
@@ -113,6 +125,10 @@ export function SidebarTimer({
 
 	const handleStop = async () => {
 		const project = selectedProject;
+		if (showStopTimeInput && !customStopTime) {
+			toast.error("Fill in the whole stop time first.");
+			return;
+		}
 		const stopTime = showStopTimeInput && customStopTime ? customStopTime : undefined;
 		const endDate = stopTime ? new Date(stopTime) : new Date();
 		if (endDate > new Date()) {
@@ -176,6 +192,11 @@ export function SidebarTimer({
 						</span>
 					</div>
 				)}
+				{sinceAnEarlierDay && (
+					<p className="mt-1.5 text-muted-foreground text-[12.5px] font-medium">
+						Since {describeWhen(sinceAnEarlierDay)}
+					</p>
+				)}
 				{paused && (
 					<p className="mt-1.5 text-muted-foreground text-[12.5px] font-medium">
 						Paused at {formatTime(paused)}
@@ -223,7 +244,7 @@ export function SidebarTimer({
 							onClick={() => {
 								setShowStopTimeInput(!showStopTimeInput);
 								if (!showStopTimeInput && !customStopTime) {
-									setCustomStopTime(new Date().toISOString());
+									setCustomStopTime(stopToOffer(customStartTime, new Date()).toISOString());
 								}
 							}}
 							className={cn(TOGGLE, showStopTimeInput && "bg-sidebar-accent text-foreground")}
@@ -234,18 +255,10 @@ export function SidebarTimer({
 					</div>
 
 					{showStopTimeInput && (
-						<input
-							type="datetime-local"
+						<LocalTimeInput
 							aria-label="Stop time"
-							value={
-								customStopTime
-									? toLocalDatetimeLocalString(new Date(customStopTime))
-									: toLocalDatetimeLocalString(new Date())
-							}
-							onChange={(e) => {
-								// A cleared field has no time in it.
-								if (e.target.value) setCustomStopTime(new Date(e.target.value).toISOString());
-							}}
+							initial={customStopTime}
+							onChange={setCustomStopTime}
 							className={FIELD}
 						/>
 					)}
@@ -288,17 +301,10 @@ export function SidebarTimer({
 					)}
 
 					{showStartTimeInput && (
-						<input
-							type="datetime-local"
+						<LocalTimeInput
 							aria-label="Start time"
-							value={
-								customStartTime
-									? toLocalDatetimeLocalString(new Date(customStartTime))
-									: toLocalDatetimeLocalString(new Date(Date.now() - 60 * 60 * 1000))
-							}
-							onChange={(e) => {
-								if (e.target.value) setCustomStartTime(new Date(e.target.value).toISOString());
-							}}
+							initial={customStartTime}
+							onChange={setCustomStartTime}
 							className={FIELD}
 						/>
 					)}

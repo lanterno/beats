@@ -11,8 +11,8 @@
  * Child components are stubbed to capture their props. The hooks are
  * mocked so we can drive Layout into specific states.
  */
-import { cleanup, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter, type NavigateFunction, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ── Mocks ──────────────────────────────────────────────────────────
@@ -123,6 +123,13 @@ function renderLayout(at = "/app") {
 	);
 }
 
+/** What a link does, from outside the page. */
+let navigate: NavigateFunction = () => {};
+function Links() {
+	navigate = useNavigate();
+	return null;
+}
+
 // ── Tests ──────────────────────────────────────────────────────────
 
 describe("Layout", () => {
@@ -148,6 +155,28 @@ describe("Layout", () => {
 			renderLayout(at);
 			expect(screen.queryByTestId("new-access-notice") !== null).toBe(there);
 		});
+	});
+
+	it("opens a page at its top, but not one gone back to, one named by a hash, or the same one", () => {
+		const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+		setupHooks();
+		render(
+			<MemoryRouter initialEntries={["/app"]}>
+				<Links />
+				<Layout />
+			</MemoryRouter>,
+		);
+		const scrolls = (go: () => void) => {
+			scrollTo.mockClear();
+			act(go);
+			return scrollTo.mock.calls;
+		};
+		expect(scrolls(() => navigate("/project/p1"))).toEqual([[0, 0]]);
+		expect(scrolls(() => navigate("/project/p1?week=2026-12-14"))).toEqual([]);
+		expect(scrolls(() => navigate("/settings#github"))).toEqual([]);
+		expect(scrolls(() => navigate("/insights#repo=beats"))).toEqual([[0, 0]]);
+		expect(scrolls(() => navigate(-1))).toEqual([]);
+		scrollTo.mockRestore();
 	});
 
 	describe("timer prop forwarding", () => {

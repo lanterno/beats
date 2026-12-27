@@ -3,10 +3,12 @@
  * "Personal" leaves only the personal projects' sessions, an organisation's
  * pill only its own, and a note on an organisation's project says the
  * organisation can read it where a personal note says nothing. What assistants
- * left on a session is beside its own note, under their names.
+ * left on a session is beside its own note, under their names. A session of another day
+ * says which day, and leads to it.
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantNote } from "@/entities/assistant-note";
 import type { ProjectWithDuration } from "@/entities/project";
@@ -16,6 +18,8 @@ import { TodayFeed } from "./TodayFeed";
 const { hooks } = vi.hoisted(() => ({
 	hooks: {
 		today: vi.fn<() => Session[]>(() => []),
+		yesterday: vi.fn<() => Session[]>(() => []),
+		week: vi.fn<() => Session[]>(() => []),
 		projects: vi.fn<() => ProjectWithDuration[]>(() => []),
 		deleteSession: vi.fn(),
 		notes: vi.fn<() => Map<string, AssistantNote[]>>(() => new Map()),
@@ -27,7 +31,8 @@ vi.mock("@/entities/session", async () => {
 	return {
 		...actual,
 		useTodaySessions: () => ({ data: hooks.today() }),
-		useThisWeekSessions: () => ({ data: [] }),
+		useYesterdaySessions: () => ({ data: hooks.yesterday() }),
+		useThisWeekSessions: () => ({ data: hooks.week() }),
 		useGaps: () => ({ data: [] }),
 		useDeleteSession: () => ({ mutate: hooks.deleteSession, isPending: false }),
 	};
@@ -93,7 +98,6 @@ function session(id: string, projectId: string, hoursAgo: number, note?: string)
 }
 
 async function renderFeed(initialEntry = "/app") {
-	const { MemoryRouter } = await import("react-router");
 	return render(
 		<MemoryRouter initialEntries={[initialEntry]}>
 			<TodayFeed />
@@ -199,5 +203,63 @@ describe("TodayFeed — owner scope", () => {
 		expect(
 			screen.queryByRole("group", { name: "Filter activity by owner" }),
 		).not.toBeInTheDocument();
+	});
+});
+
+function Arrived() {
+	const { pathname, search, state } = useLocation();
+	return <output>{`${pathname}${search} ${JSON.stringify(state)}`}</output>;
+}
+
+describe("TodayFeed — the days before", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		hooks.today.mockReturnValue([]);
+		hooks.projects.mockReturnValue(PROJECTS);
+		hooks.notes.mockReturnValue(new Map());
+	});
+	afterEach(() => {
+		cleanup();
+		hooks.yesterday.mockReturnValue([]);
+		hooks.week.mockReturnValue([]);
+		vi.useRealTimers();
+	});
+
+	const on = (day: number, hour: number): Session => ({
+		...session(`s${day}-${hour}`, "mine", 0),
+		startTime: new Date(2026, 11, day, hour).toISOString(),
+		endTime: new Date(2026, 11, day, hour, 30).toISOString(),
+	});
+
+	it("names each day of the earlier ones once, and has yesterday's in their own group", async () => {
+		vi.setSystemTime(new Date(2026, 11, 27, 12)); // a Sunday
+		hooks.yesterday.mockReturnValue([on(26, 9)]);
+		hooks.week.mockReturnValue([on(26, 9), on(23, 14), on(23, 0), on(21, 10)]);
+		await renderFeed();
+
+		expect(screen.getByRole("button", { name: /Yesterday— 1 session/ })).toBeInTheDocument();
+		await userEvent.click(screen.getByRole("button", { name: /Earlier this week— 3 sessions/ }));
+		expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+			"Wed Dec 23",
+			"Mon Dec 21",
+		]);
+	});
+
+	it("leads from Sunday's session, on a Monday, to its week and its day", async () => {
+		vi.setSystemTime(new Date(2026, 11, 28, 8));
+		hooks.yesterday.mockReturnValue([on(27, 22)]);
+		render(
+			<MemoryRouter initialEntries={["/app"]}>
+				<Routes>
+					<Route path="/app" element={<TodayFeed />} />
+					<Route path="/project/:id" element={<Arrived />} />
+				</Routes>
+			</MemoryRouter>,
+		);
+		await userEvent.click(screen.getByRole("button", { name: /Yesterday/ }));
+		await userEvent.click(screen.getByRole("button", { name: /Garden/ }));
+		expect(screen.getByRole("status")).toHaveTextContent(
+			'/project/mine?week=2026-12-27 {"day":"2026-12-27"}',
+		);
 	});
 });

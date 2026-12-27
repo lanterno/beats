@@ -2,8 +2,10 @@
  * The open week's days: today open and the others toggled by click and
  * keyboard, a governed day's figure and its delta, a day off with its tint,
  * the folded weekend, the running beat's live row, ‹ › and Today, the
- * session actions reachable without a mouse, and each session's focus mark.
+ * session actions reachable without a mouse, each session's focus mark, and
+ * the hours added to a day by hand.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,8 +20,12 @@ const { hooks } = vi.hoisted(() => ({
 		deleteSession: vi.fn(),
 		useFocusScores: vi.fn(),
 		refreshFocusScores: vi.fn(),
+		timesheets: vi.fn<() => unknown[]>(() => []),
+		navigationType: "PUSH",
 	},
 }));
+
+vi.mock("react-router", () => ({ useNavigationType: () => hooks.navigationType }));
 
 vi.mock("@/entities/session", async () => {
 	const actual = await vi.importActual<typeof import("@/entities/session")>("@/entities/session");
@@ -44,6 +50,10 @@ vi.mock("@/entities/assistant-note", async () => {
 	);
 	return { ...actual, useSessionNotes: () => new Map() };
 });
+vi.mock("@/entities/organisation", () => ({
+	useMemberships: () => ({ data: [{ userId: "me", organisation: { id: "o1" } }] }),
+	useTimesheets: () => ({ data: hooks.timesheets() }),
+}));
 vi.mock("@/entities/planning", () => ({
 	useProjectPlannedByWeek: () => ({ byMondayIso: new Map([["2026-09-07", 28]]) }),
 }));
@@ -143,7 +153,11 @@ function renderDays(overrides: Partial<WeekDaysProps> = {}) {
 		onChangeAbsence: vi.fn(),
 		...overrides,
 	};
-	render(<WeekDays {...props} />);
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<WeekDays {...props} />
+		</QueryClientProvider>,
+	);
 	return props;
 }
 
@@ -258,13 +272,15 @@ describe("WeekDays", () => {
 		// Friday is already off; its row changes the absence instead.
 		expect(screen.queryByRole("button", { name: /Book time off on Fri/ })).not.toBeInTheDocument();
 
-		row("Mon").focus();
+		row("Tue").focus();
 		await userEvent.tab();
-		const book = screen.getByRole("button", { name: "Book time off on Mon 7" });
+		expect(screen.getByRole("button", { name: "Add hours on Tue 8" })).toHaveFocus();
+		await userEvent.tab();
+		const book = screen.getByRole("button", { name: "Book time off on Tue 8" });
 		expect(book).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
-		expect(onBookTimeOff).toHaveBeenCalledWith("2026-09-07");
-		expect(row("Mon")).toHaveAttribute("aria-expanded", "false");
+		expect(onBookTimeOff).toHaveBeenCalledWith("2026-09-08");
+		expect(row("Tue")).toHaveAttribute("aria-expanded", "false");
 	});
 
 	it("keeps today's own row when today is on the weekend", () => {
@@ -279,6 +295,73 @@ describe("WeekDays", () => {
 		expect(dayRow("Thu")).toHaveTextContent("1 session · running");
 		expect(region).toHaveTextContent("13:10 → now");
 		expect(region).toHaveTextContent("Timer running since 13:10");
+	});
+
+	it("says of a timer left running since an earlier day which day that was", () => {
+		renderDays({ running: { since: at(9, 8, 10) } });
+		expect(screen.getByRole("region", { name: "Days" })).toHaveTextContent(
+			"Timer running since Sep 9, 2026 at 08:10",
+		);
+	});
+
+	it("adds hours on an empty past day, and gives the focus back to the day", async () => {
+		renderDays();
+		await userEvent.click(screen.getByRole("button", { name: "Add hours on Wed 9" }));
+		const form = screen.getByRole("group", { name: "Log a session" });
+		expect(form).toHaveFocus();
+		expect(within(form).getByLabelText("Start")).toHaveValue("2026-09-09T09:00");
+
+		await userEvent.click(within(form).getByRole("button", { name: "Close" }));
+		expect(row("Wed")).toHaveFocus();
+		expect(row("Wed")).toHaveAttribute("aria-expanded", "true");
+		expect(screen.queryByRole("button", { name: /Add hours on Fri/ })).not.toBeInTheDocument();
+	});
+
+	it("splits an empty weekend that is over, so that each day takes its hours", async () => {
+		renderDays({ weekOf: "2026-08-31", contractWeek: undefined });
+		await userEvent.click(screen.getByRole("button", { name: "Add hours on Sat–Sun 5–6" }));
+		expect(screen.getByRole("button", { name: "Add hours on Sat 5" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Add hours on Sun 6" })).toBeInTheDocument();
+	});
+
+	it("keeps an opened weekend two rows, so that shutting them does not drop the focus", async () => {
+		renderDays({ weekOf: "2026-08-31", contractWeek: undefined });
+		await userEvent.click(screen.getByRole("button", { name: /^Sat–Sun/ }));
+		await userEvent.click(row("Sat"));
+		await userEvent.click(row("Sun"));
+		expect(row("Sun")).toHaveFocus();
+	});
+
+	it("adds no hours to a month of mine that is approved, whatever became of a colleague's", () => {
+		const project = { ...PROJECT, organisation: { id: "o1", name: "Acme" } } as ProjectWithDuration;
+		const sheet = { projectId: "p1", month: "2026-09-01", status: "approved" };
+		hooks.timesheets.mockReturnValue([{ ...sheet, userId: "colleague" }]);
+		renderDays({ project });
+		expect(screen.getByRole("button", { name: "Add hours on Wed 9" })).toBeInTheDocument();
+		cleanup();
+
+		hooks.timesheets.mockReturnValue([{ ...sheet, userId: "me" }]);
+		renderDays({ project });
+		expect(screen.queryByRole("button", { name: /Add hours/ })).not.toBeInTheDocument();
+		hooks.timesheets.mockReturnValue([]);
+	});
+
+	it("opens the day that was asked for beside today", () => {
+		renderDays({ openDay: "2026-09-07" });
+		expect(row("Mon")).toHaveAttribute("aria-expanded", "true");
+		expect(row("Thu")).toHaveAttribute("aria-expanded", "true");
+		expect(row("Tue")).toHaveAttribute("aria-expanded", "false");
+	});
+
+	it.each([
+		["PUSH", 1],
+		["POP", 0],
+	])("on a %s scrolls to the day that was asked for %i times", (type, times) => {
+		const scrollIntoView = vi.fn();
+		Element.prototype.scrollIntoView = scrollIntoView;
+		hooks.navigationType = type;
+		renderDays({ openDay: "2026-09-07" });
+		expect(scrollIntoView).toHaveBeenCalledTimes(times);
 	});
 
 	it("moves the open week with ‹ › and back with Today", async () => {

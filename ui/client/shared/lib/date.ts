@@ -22,11 +22,12 @@ export function parseUtcIso(iso: string): Date {
 }
 
 /**
- * Format a date for display in the user's local timezone (e.g., "Dec 11, 2024")
+ * Format a date for display in the user's local timezone (e.g., "Dec 11, 2024").
+ * In English like the text around it, whatever the browser's language.
  */
 export function formatDate(dateString: string): string {
 	const date = parseUtcIso(dateString);
-	return date.toLocaleDateString(undefined, {
+	return date.toLocaleDateString("en-US", {
 		month: "short",
 		day: "numeric",
 		year: "numeric",
@@ -51,7 +52,7 @@ export function formatDateOnly(yyyyMmDd: string | null | undefined, fallback = "
 	const [, y, mo, d] = m;
 	const date = new Date(Number(y), Number(mo) - 1, Number(d), 12, 0, 0, 0);
 	if (Number.isNaN(date.getTime())) return fallback;
-	return date.toLocaleDateString(undefined, {
+	return date.toLocaleDateString("en-US", {
 		month: "short",
 		day: "numeric",
 		year: "numeric",
@@ -73,7 +74,7 @@ export function browserTimeZone(): string {
  * yesterday for an evening user east of Greenwich.
  */
 export function toIsoDate(d: Date): string {
-	const y = d.getFullYear();
+	const y = String(d.getFullYear()).padStart(4, "0");
 	const m = String(d.getMonth() + 1).padStart(2, "0");
 	const day = String(d.getDate()).padStart(2, "0");
 	return `${y}-${m}-${day}`;
@@ -94,7 +95,9 @@ export function parseIsoDate(yyyyMmDd: string | null | undefined): Date | null {
 	const m = yyyyMmDd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
 	if (!m) return null;
 	const [, y, mo, d] = m;
-	const date = new Date(Number(y), Number(mo) - 1, Number(d), 12, 0, 0, 0);
+	const date = new Date(2000, 0, 1, 12, 0, 0, 0);
+	// Not through the constructor, which reads the years 0 to 99 as 1900 to 1999.
+	date.setFullYear(Number(y), Number(mo) - 1, Number(d));
 	return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -131,19 +134,20 @@ export function mondayOfIso(yyyyMmDd: string): string {
 }
 
 /**
- * Format a time for display in the user's local timezone (e.g., "02:30 PM")
+ * Format a time for display in the user's local timezone: "14:30", the 24 h clock,
+ * which the whole app writes, whatever the browser's language (docs/project-page.md).
  */
 export function formatTime(dateString: string): string {
 	const date = parseUtcIso(dateString);
-	return date.toLocaleTimeString(undefined, {
+	return date.toLocaleTimeString("en-US", {
 		hour: "2-digit",
 		minute: "2-digit",
-		hour12: true,
+		hourCycle: "h23",
 	});
 }
 
 /**
- * "today at 02:03 PM", "yesterday at …", "Dec 3, 2026 at …", on the person's
+ * "today at 14:03", "yesterday at …", "Dec 3, 2026 at …", on the person's
  * clock: `time` writes the hour, for a page that writes its hours another way.
  */
 export function describeWhen(at: string, time: (at: string) => string = formatTime): string {
@@ -156,9 +160,11 @@ export function describeWhen(at: string, time: (at: string) => string = formatTi
 
 /**
  * Format a Date as "YYYY-MM-DDTHH:mm" in local time for <input type="datetime-local">.
+ * The year always has four digits: while one is typed it is 2, then 20, and the input
+ * empties itself on a shorter one.
  */
 export function toLocalDatetimeLocalString(date: Date): string {
-	const y = date.getFullYear();
+	const y = String(date.getFullYear()).padStart(4, "0");
 	const m = String(date.getMonth() + 1).padStart(2, "0");
 	const d = String(date.getDate()).padStart(2, "0");
 	const h = String(date.getHours()).padStart(2, "0");

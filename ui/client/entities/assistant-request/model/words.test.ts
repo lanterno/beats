@@ -8,12 +8,12 @@ const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOStr
 
 describe("spanText", () => {
 	it("names the day of an end past midnight", () => {
-		expect(spanText("2026-12-14", at(14, 9), at(14, 11))).toBe("09:00 AM → 11:00 AM");
-		expect(spanText("2026-12-14", at(14, 23), at(15, 1))).toBe("11:00 PM → 01:00 AM on Tue Dec 15");
+		expect(spanText("2026-12-14", at(14, 9), at(14, 11))).toBe("09:00 → 11:00");
+		expect(spanText("2026-12-14", at(14, 23), at(15, 1))).toBe("23:00 → 01:00 on Tue Dec 15");
 	});
 
 	it("names the day of a start before the day asked for, and runs a timer to now", () => {
-		expect(spanText("2026-12-14", at(13, 23), undefined)).toBe("11:00 PM on Sun Dec 13 → now");
+		expect(spanText("2026-12-14", at(13, 23), undefined)).toBe("23:00 on Sun Dec 13 → now");
 	});
 });
 

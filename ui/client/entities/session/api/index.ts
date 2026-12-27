@@ -23,6 +23,8 @@ export {
 	useUpdateSession,
 	useWeeklyFlowTrend,
 	useWeeklySessionsByProject,
+	useWeekMinutesByProject,
+	useYesterdaySessions,
 } from "./queries";
 // Low-level API functions
 export {

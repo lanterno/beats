@@ -29,6 +29,7 @@ import {
 	parseUtcIso,
 	startOfDay,
 	toIsoDate,
+	useMinute,
 	useToday,
 } from "@/shared/lib";
 import type { DayProjectBreakdown, DaySummary, Session } from "../model";
@@ -80,6 +81,31 @@ function useFigure<T>(figure: (beats: ApiBeat[]) => T) {
 
 const finishedSessions = (beats: ApiBeat[]): Session[] =>
 	beats.filter((beat) => beat.start && beat.end).map(toSession);
+
+const runs = (beat: ApiBeat): boolean => Boolean(beat.start && !beat.end);
+const anyRuns = (beats: ApiBeat[]): boolean => beats.some(runs);
+
+/** The finished sessions, and the running one as if it ended at `now`. */
+const sessionsUpTo = (beats: ApiBeat[], now: number): Session[] => [
+	...finishedSessions(beats),
+	...beats.filter(runs).map((beat) => {
+		const minutes = (now - parseUtcIso(beat.start).getTime()) / 60_000;
+		return { ...toSession(beat), duration: Math.max(0, minutes) };
+	}),
+];
+
+/**
+ * A figure that counts the running session up to now, as the project page does
+ * (docs/project-page.md). The running session is the one in the list without an end, so
+ * that a list read after the stop has it once, finished.
+ */
+function useFigureUpToNow<T>(figure: (sessions: Session[]) => T) {
+	const { data: enabled = false } = useFigure(anyRuns);
+	const now = useMinute({ enabled });
+	return useFigure(
+		useCallback((beats: ApiBeat[]) => figure(sessionsUpTo(beats, now)), [figure, now]),
+	);
+}
 
 /** The local day a session counts on: the one it started on. */
 const dayOf = (session: Session): string => toIsoDate(parseUtcIso(session.startTime));
@@ -171,13 +197,32 @@ export function useDeleteSession() {
 }
 
 /**
- * Hook for the daily summary across all projects for the current week
+ * Hook for the daily summary across all projects for the current week, the
+ * running session up to now
  */
 export function useAllCurrentWeekSessions() {
 	const today = useToday();
-	return useFigure(
+	return useFigureUpToNow(
+		useCallback((sessions: Session[]) => calculateDailySummary(sessions, today), [today]),
+	);
+}
+
+/**
+ * The current week's whole minutes by project, the running session up to now.
+ * From the same list as the days' totals, so that the projects add up to them.
+ */
+export function useWeekMinutesByProject() {
+	const today = useToday();
+	return useFigureUpToNow(
 		useCallback(
-			(beats: ApiBeat[]) => calculateDailySummary(finishedSessions(beats), today),
+			(sessions: Session[]) => {
+				const minutes = new Map<string, number>();
+				for (const s of ofWeek(sessions, mondayOfIso(today))) {
+					minutes.set(s.projectId, (minutes.get(s.projectId) ?? 0) + s.duration);
+				}
+				for (const [id, sum] of minutes) minutes.set(id, Math.round(sum));
+				return minutes;
+			},
 			[today],
 		),
 	);
@@ -198,7 +243,8 @@ function calculateDailySummary(sessions: Session[], today: string): DaySummary[]
 }
 
 /**
- * Hook for the weekly sessions grouped by project per day (for stacked bar chart)
+ * Hook for the weekly sessions grouped by project per day (for stacked bar chart),
+ * the running one up to now
  * @param weekOffset 0 = current week, -1 = last week, etc.
  */
 export function useWeeklySessionsByProject(
@@ -206,14 +252,14 @@ export function useWeeklySessionsByProject(
 	weekOffset = 0,
 ) {
 	const today = useToday();
-	return useFigure(
+	return useFigureUpToNow(
 		useCallback(
-			(beats: ApiBeat[]): DayProjectBreakdown[] | undefined => {
+			(sessions: Session[]): DayProjectBreakdown[] | undefined => {
 				if (!projects?.length) return undefined;
 				const projectMap = new Map(projects.map((p) => [p.id, { name: p.name, color: p.color }]));
 				const monday = addIsoDays(mondayOfIso(today), 7 * weekOffset);
 
-				return groupSessionsByLocalDay(finishedSessions(beats), monday).map((day) => {
+				return groupSessionsByLocalDay(sessions, monday).map((day) => {
 					const date = startOfDay(parseIsoDate(day.date) ?? undefined);
 
 					// Group by project
@@ -259,6 +305,20 @@ export function useTodaySessions() {
 				finishedSessions(beats)
 					.filter((s) => dayOf(s) >= today)
 					.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()),
+			[today],
+		),
+	);
+}
+
+/** Yesterday's sessions across all projects, newest first. On a Monday they are last week's. */
+export function useYesterdaySessions() {
+	const today = useToday();
+	return useFigure(
+		useCallback(
+			(beats: ApiBeat[]) =>
+				finishedSessions(beats)
+					.filter((s) => dayOf(s) === addIsoDays(today, -1))
+					.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()),
 			[today],
 		),
 	);

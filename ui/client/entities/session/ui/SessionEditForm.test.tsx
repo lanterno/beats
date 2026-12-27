@@ -88,6 +88,23 @@ describe("SessionEditForm start/end validation", () => {
 	});
 });
 
+it("leaves a half typed field as it is, and saves only once it has a time again", () => {
+	const { onSave } = renderForm(makeSession());
+	const start = screen.getByLabelText("Start");
+	fireEvent.change(start, { target: { value: "" } });
+	expect(start).toHaveValue("");
+	expect(screen.getByRole("button", { name: /Save/i })).toBeDisabled();
+	expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+	fireEvent.change(start, { target: { value: "2026-04-06T09:30" } });
+	fireEvent.click(screen.getByRole("button", { name: /Save/i }));
+	// The end was not touched, and goes back as it came.
+	expect(onSave.mock.calls[0].slice(1, 3)).toEqual([
+		new Date(2026, 3, 6, 9, 30).toISOString(),
+		"2026-04-07T11:00:00Z",
+	]);
+});
+
 describe("SessionEditForm note (#348)", () => {
 	const withOrg: ProjectOption[] = [
 		{ id: "p1", name: "Personal" },

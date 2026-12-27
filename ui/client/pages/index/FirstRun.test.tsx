@@ -90,12 +90,21 @@ it("asks a day job for the canton, which no time zone tells", async () => {
 	});
 });
 
+it("leads somebody here for a team to make an organisation", () => {
+	open();
+	expect(screen.getByRole("link", { name: "Make an organisation" })).toHaveAttribute(
+		"href",
+		"/organisations",
+	);
+});
+
 it("tells an organisation's new member where their projects come from, before asking", () => {
 	api.memberships = [{ organisation: { id: "o", name: "Acme" }, role: "member" }];
 	open();
 	expect(screen.getByText(/An admin at Acme gives you its projects/)).toBeInTheDocument();
 	expect(screen.getByText(/No organisation sees it/)).toBeInTheDocument();
 	expect(screen.queryByText("What are you working on?")).not.toBeInTheDocument();
+	expect(screen.queryByText(/Here for a team/)).not.toBeInTheDocument();
 });
 
 it("offers the projects there are instead of asking for one", async () => {

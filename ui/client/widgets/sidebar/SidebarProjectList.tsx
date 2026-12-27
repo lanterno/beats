@@ -17,6 +17,7 @@ import {
 	sortProjectsForList,
 	usePinnedProjects,
 } from "@/entities/project";
+import { useWeekMinutesByProject } from "@/entities/session";
 import { ProjectTimerButton, type TimerControls } from "@/features/timer";
 import { cn, formatDuration } from "@/shared/lib";
 
@@ -45,7 +46,14 @@ export function SidebarProjectList({ projects, timer, limit }: SidebarProjectLis
 	const [showArchived, setShowArchived] = useState(false);
 	const { pins, toggle: togglePinId, isPinned } = usePinnedProjects();
 
-	const { visible, archived } = partitionByArchived(projects);
+	// From the sessions once they are there, as Today and This week above the list, so that
+	// the running one counts in all of them alike.
+	const { data: weekMinutes } = useWeekMinutesByProject();
+	const counted = weekMinutes
+		? projects.map((p) => ({ ...p, weeklyMinutes: weekMinutes.get(p.id) ?? 0 }))
+		: projects;
+
+	const { visible, archived } = partitionByArchived(counted);
 	const sortedAll = sortProjectsForList(visible, { pinnedIds: pins });
 	const sortedVisible = limit === undefined ? sortedAll : sortedAll.slice(0, limit);
 	const hidden = sortedAll.length - sortedVisible.length;

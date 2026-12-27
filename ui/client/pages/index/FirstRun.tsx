@@ -3,7 +3,8 @@
  * kinds, and the clock runs. A day job is asked three things more, since its balance needs
  * them from the first day; everything else about a project waits on its own page.
  *
- * Somebody with projects already sees those with a play button and is not asked. Somebody an
+ * Somebody with projects already sees those with a play button and is not asked, and may log a
+ * session that is over in place of running the clock. Somebody an
  * organisation has, and who has no project, is told first that an admin there gives them one:
  * they would otherwise make a private project, and their team would never see the hours.
  */
@@ -24,6 +25,7 @@ import {
 	useHolidayRegions,
 } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
+import { QuickLog } from "@/features/quick-log";
 import { ProjectTimerButton, type TimerControls } from "@/features/timer";
 import { describeError, organisationsRootKey } from "@/shared/api";
 import { browserTimeZone, cn, countryOfTimeZone } from "@/shared/lib";
@@ -181,6 +183,7 @@ function PickProject({
 					))}
 				</ul>
 			</Panel>
+			<QuickLog label="Log a past session" />
 		</Frame>
 	);
 }
@@ -431,6 +434,15 @@ function FirstProject({
 					</Link>
 					.
 				</p>
+				{!ownTime && (
+					<p className="text-sm text-muted-foreground">
+						Here for a team?{" "}
+						<Link to="/organisations" className={LINK}>
+							Make an organisation
+						</Link>
+						.
+					</p>
+				)}
 			</form>
 		</Panel>
 	);

@@ -9,12 +9,16 @@
 import {
 	ArrowRight,
 	BarChart3,
+	Briefcase,
+	Building2,
 	CalendarCheck,
 	Clock,
 	FileBarChart2,
+	Layers,
 	LogOut,
 	Moon,
 	Palette,
+	Plus,
 	Settings as SettingsIcon,
 } from "lucide-react";
 import { useCallback, useMemo } from "react";
@@ -27,6 +31,13 @@ const RECENCY_KEY = "beats_command_recency";
 const RECENCY_MAX = 20;
 const BOOST_PER_HIT = 0.08;
 const BOOST_CAP = 0.4;
+
+/** Router state for the home page: open the form for a past session (`features/quick-log`). */
+const LOG_A_SESSION = { logSession: true };
+
+export function asksToLog(state: unknown): boolean {
+	return (state as Partial<typeof LOG_A_SESSION> | null)?.logSession === true;
+}
 
 export interface CommandContext {
 	projects: Array<{ id: string; name: string; color: string }>;
@@ -107,10 +118,19 @@ function buildItems(
 		id: "timer.toggle",
 		label: ctx.isTimerRunning ? "Stop timer" : "Start timer",
 		keywords: ["beat", "pomodoro", "session"],
-		sublabel: "Space",
 		icon: <Clock className="w-4 h-4" />,
 		action: ctx.onToggleTimer,
 	});
+	// Without a project there is nothing to log on, and the home page asks for one.
+	if (ctx.projects.length > 0) {
+		items.push({
+			id: "session.log",
+			label: "Log a past session",
+			keywords: ["add", "hours", "forgot", "manual", "quick log", "entry"],
+			icon: <Plus className="w-4 h-4" />,
+			action: () => navigate("/app", { state: LOG_A_SESSION }),
+		});
+	}
 
 	// Navigation
 	const nav: Array<[string, string, string, React.ReactNode, string[]]> = [
@@ -120,6 +140,13 @@ function buildItems(
 			"/app",
 			<ArrowRight key="d" className="w-4 h-4" />,
 			["home", "today"],
+		],
+		[
+			"nav.projects",
+			"Go to Projects",
+			"/projects",
+			<Layers key="o" className="w-4 h-4" />,
+			["all", "list", "archived", "new project"],
 		],
 		[
 			"nav.insights",
@@ -141,6 +168,20 @@ function buildItems(
 			"/plan",
 			<CalendarCheck key="p" className="w-4 h-4" />,
 			["targets", "budget", "week", "plan"],
+		],
+		[
+			"nav.clients",
+			"Go to Clients",
+			"/clients",
+			<Briefcase key="c" className="w-4 h-4" />,
+			["billing", "invoice", "freelance", "rate", "customer"],
+		],
+		[
+			"nav.organisations",
+			"Go to Organisations",
+			"/organisations",
+			<Building2 key="r" className="w-4 h-4" />,
+			["organization", "team", "invite", "employees", "members", "company"],
 		],
 		[
 			"nav.settings",

@@ -30,7 +30,7 @@ import { SidebarProjectList } from "./SidebarProjectList";
 import { SidebarStats } from "./SidebarStats";
 import { SidebarTimer, type TimerProps } from "./SidebarTimer";
 import { useBillingBudgetAttention } from "./useBillingBudgetAttention";
-import { useInvitationAttention } from "./useInvitationAttention";
+import { useOrganisationAttention } from "./useOrganisationAttention";
 import { useShowClients } from "./useShowClients";
 
 interface MobileHeaderProps extends TimerProps {
@@ -65,15 +65,13 @@ export function MobileHeader(props: MobileHeaderProps) {
 			(item.to !== "/clients" || showClients) && (item.to !== "/coach" || coachConfigured === true),
 	);
 	const budgetUsedUp = useBillingBudgetAttention(showClients);
-	// With a dot while an invitation to this account waits (`useInvitationAttention`).
-	const invitations = useInvitationAttention();
-	const dotted = (to: string) =>
-		(to === "/clients" && budgetUsedUp) || (to === "/organisations" && invitations > 0);
-	const dotLabel = (to: string, title: string) =>
+	const organisations = useOrganisationAttention();
+	/** Why an item wears a dot, in words; undefined where it wears none. */
+	const dotLabel = (to: string) =>
 		to === "/clients" && budgetUsedUp
 			? "Clients, a billing budget is used up"
-			: to === "/organisations" && invitations > 0
-				? `${title}, ${invitations === 1 ? "an invitation is" : `${invitations} invitations are`} waiting`
+			: to === "/organisations"
+				? organisations?.label
 				: undefined;
 	const selectedProject = projects.find((p) => p.id === selectedProjectId);
 
@@ -84,6 +82,7 @@ export function MobileHeader(props: MobileHeaderProps) {
 		totalSeconds = Math.floor((now.getTime() - startDate.getTime()) / 1000);
 	}
 
+	const showsTimer = isRunning && selectedProject !== undefined;
 	const closeDrawer = () => setDrawerOpen(false);
 
 	const handleLogout = async () => {
@@ -107,18 +106,25 @@ export function MobileHeader(props: MobileHeaderProps) {
 					</button>
 					<Link
 						to="/app"
-						className="flex items-center gap-2 font-heading text-base font-extrabold tracking-[-0.01em] text-sidebar-foreground"
+						className="flex items-center gap-2 whitespace-nowrap font-heading text-base font-extrabold tracking-[-0.01em] text-sidebar-foreground"
 					>
 						<BrandMark className="w-6 h-6 shrink-0" />
 						{APP_NAME}
 					</Link>
-					<SyncStatus />
+					{/* A phone has no room for its words beside the clock. */}
+					<SyncStatus compact={showsTimer} />
 				</div>
 
-				{isRunning && selectedProject && (
-					<div className="flex items-center gap-2 rounded-full bg-secondary pl-2.5 pr-3 py-1">
+				{showsTimer && (
+					<button
+						type="button"
+						onClick={() => setDrawerOpen(true)}
+						aria-label={`Timer running on ${selectedProject.name}, open the timer`}
+						aria-expanded={drawerOpen}
+						className="flex items-center gap-2 h-8 rounded-full bg-secondary pl-2.5 pr-3 hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+					>
 						<span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-						<div
+						<span
 							className="w-2 h-2 rounded-full shrink-0"
 							style={{ backgroundColor: selectedProject.color }}
 						/>
@@ -126,7 +132,7 @@ export function MobileHeader(props: MobileHeaderProps) {
 							value={formatSecondsToTime(totalSeconds)}
 							className="font-mono font-bold text-foreground text-xs"
 						/>
-					</div>
+					</button>
 				)}
 			</header>
 
@@ -165,18 +171,19 @@ export function MobileHeader(props: MobileHeaderProps) {
 									<X className="w-5 h-5" />
 								</button>
 							</div>
-							<nav aria-label="Pages" className="flex items-center justify-between">
+							{/* Named in words, unlike the desktop's row: a phone has no tooltip. */}
+							<nav aria-label="Pages" className="grid grid-cols-2 gap-1.5">
 								{nav.map(({ to, title, Icon }) => (
 									<Link
 										key={to}
 										to={to}
 										onClick={closeDrawer}
-										className="relative grid place-items-center w-8 h-8 rounded-full bg-secondary text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-										title={title}
-										aria-label={dotLabel(to, title)}
+										className="relative flex items-center gap-1.5 h-9 min-w-0 px-2 rounded-full bg-secondary text-[12.5px] font-bold text-sidebar-foreground hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+										aria-label={dotLabel(to)}
 									>
-										<Icon className="w-4 h-4" />
-										{dotted(to) && (
+										<Icon className="w-4 h-4 shrink-0 text-sidebar-foreground/70" />
+										<span className="truncate">{title}</span>
+										{dotLabel(to) && (
 											<span
 												aria-hidden="true"
 												className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-destructive ring-2 ring-sidebar"

@@ -5,8 +5,8 @@
  * Mobile: sticky header with hamburger drawer.
  * Handles favicon indicator, keyboard shortcuts, command palette, and focus mode.
  */
-import { useCallback, useMemo, useState } from "react";
-import { Outlet, useLocation } from "react-router";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { Outlet, useLocation, useNavigationType } from "react-router";
 import { useNudgeNotifications } from "@/entities/coach";
 import { useProjects, visibleProjects } from "@/entities/project";
 import { type TimerControls, useTimer } from "@/features/timer";
@@ -31,8 +31,18 @@ export function Layout() {
 	const { data: projects } = useProjects();
 	const timer = useTimer();
 	const location = useLocation();
+	const navigationType = useNavigationType();
 	const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 	const [focusModeOpen, setFocusModeOpen] = useState(false);
+
+	// A page opens at its top. Going back (POP) is left to the browser, which remembers the
+	// place, and a hash names a section that is scrolled to by itself, but for one like
+	// `#repo=beats`, which is a filter of Insights (`useUrlParam`).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: on a change of page alone, not of ?week= or ?tab=
+	useLayoutEffect(() => {
+		const section = location.hash !== "" && !location.hash.includes("=");
+		if (navigationType !== "POP" && !section) window.scrollTo(0, 0);
+	}, [location.pathname]);
 
 	// Initialize theme + density from localStorage
 	useTheme();
@@ -100,12 +110,11 @@ export function Layout() {
 
 	const shortcutActions = useMemo(
 		() => ({
-			toggleTimer,
 			selectProject: selectProjectByIndex,
 			openCommandPalette: () => setCommandPaletteOpen(true),
 			toggleFocusMode,
 		}),
-		[toggleTimer, selectProjectByIndex, toggleFocusMode],
+		[selectProjectByIndex, toggleFocusMode],
 	);
 
 	useKeyboardShortcuts(shortcutActions);

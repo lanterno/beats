@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectWithDuration } from "@/entities/project";
+import { sessionKeys } from "@/entities/session";
 import { SidebarProjectList } from "./SidebarProjectList";
 
 vi.mock("@/entities/project", async () => {
@@ -27,10 +29,14 @@ function project(overrides: Partial<ProjectWithDuration>): ProjectWithDuration {
 }
 
 function renderList(projects: ProjectWithDuration[]) {
+	const client = new QueryClient();
+	client.setQueryData(sessionKeys.allBeats(), []);
 	return render(
-		<MemoryRouter>
-			<SidebarProjectList projects={projects} timer={null} />
-		</MemoryRouter>,
+		<QueryClientProvider client={client}>
+			<MemoryRouter>
+				<SidebarProjectList projects={projects} timer={null} />
+			</MemoryRouter>
+		</QueryClientProvider>,
 	);
 }
 

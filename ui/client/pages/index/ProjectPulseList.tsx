@@ -16,49 +16,35 @@ import {
 	visibleProjects,
 	weekGoalView,
 } from "@/entities/project";
-import { useAllBeats } from "@/entities/session";
+import { type DayProjectBreakdown, useWeeklySessionsByProject } from "@/entities/session";
 import { ProjectTimerButton, useTimerControls } from "@/features/timer";
-import type { ApiBeat } from "@/shared/api";
-import {
-	addIsoDays,
-	cn,
-	getDayName,
-	mondayOfIso,
-	parseIsoDate,
-	parseUtcIso,
-	startOfDay,
-	toIsoDate,
-	useToday,
-} from "@/shared/lib";
+import { cn } from "@/shared/lib";
 import { Button, EmptyState, GoalRing, Panel } from "@/shared/ui";
 
 /** A section heading on the sky: the mockup's `.lbl`, in ink so it reads there. */
 const SKY_HEADING =
 	"flex items-center gap-2 px-2 mb-2.5 font-body text-[10.5px] font-bold uppercase tracking-[0.14em] text-foreground";
 
-interface DaySummary {
-	day: string;
-	hours: number;
-	date: Date;
-	totalMinutes: number;
+interface ProjectDay {
+	isToday: boolean;
+	minutes: number;
 }
 
-function MiniSparkline({ data, className }: { data: DaySummary[]; className?: string }) {
-	const maxMinutes = Math.max(...data.map((d) => d.totalMinutes), 1);
+function MiniSparkline({ data, className }: { data: ProjectDay[]; className?: string }) {
+	const maxMinutes = Math.max(...data.map((d) => d.minutes), 1);
 
 	return (
 		<div className={cn("flex items-end gap-px h-3 shrink-0", className)}>
 			{data.map((day, i) => {
-				const h = day.totalMinutes > 0 ? Math.max((day.totalMinutes / maxMinutes) * 12, 1.5) : 0;
-				const isToday = day.date.toDateString() === new Date().toDateString();
+				const h = day.minutes > 0 ? Math.max((day.minutes / maxMinutes) * 12, 1.5) : 0;
 				return (
 					<div
 						key={i}
 						className={cn(
 							"w-1.5 rounded-t-sm origin-bottom",
-							isToday
+							day.isToday
 								? "bg-accent"
-								: day.totalMinutes > 0
+								: day.minutes > 0
 									? "bg-muted-foreground/35"
 									: "bg-muted-foreground/10",
 						)}
@@ -73,55 +59,37 @@ function MiniSparkline({ data, className }: { data: DaySummary[]; className?: st
 	);
 }
 
-/** Each project's days of the week that begins on `monday`. */
-function buildSummaries(beats: ApiBeat[], monday: string): Record<string, DaySummary[]> {
-	const days = Array.from({ length: 7 }, (_, i) => addIsoDays(monday, i));
-
-	// Group by project
-	const byProject = new Map<string, Map<string, number>>();
-	for (const beat of beats) {
-		if (!beat.start || !beat.end || !beat.project_id) continue;
-		const dayKey = toIsoDate(parseUtcIso(beat.start));
-		if (!days.includes(dayKey)) continue;
-		const duration = (new Date(beat.end).getTime() - new Date(beat.start).getTime()) / 1000 / 60;
-		if (!byProject.has(beat.project_id)) byProject.set(beat.project_id, new Map());
-		const dailyTotals = byProject.get(beat.project_id)!;
-		dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + duration);
-	}
-
-	const result: Record<string, DaySummary[]> = {};
-	for (const [projectId, dailyTotals] of byProject) {
-		result[projectId] = days.map((day) => {
-			const dayDate = startOfDay(parseIsoDate(day) ?? undefined);
-			const minutes = dailyTotals.get(day) || 0;
-			return {
-				day: getDayName(dayDate),
-				hours: minutes / 60,
-				date: dayDate,
-				totalMinutes: minutes,
-			};
-		});
-	}
-	return result;
+/** Each project's days, of the projects that have hours in the week. */
+function byProject(week: DayProjectBreakdown[]): Map<string, ProjectDay[]> {
+	const worked = new Set(week.flatMap((day) => day.segments.map((s) => s.projectId)));
+	return new Map(
+		[...worked].map((id) => [
+			id,
+			week.map((day) => ({
+				isToday: day.isToday,
+				minutes: day.segments.find((s) => s.projectId === id)?.minutes ?? 0,
+			})),
+		]),
+	);
 }
 
 export function ProjectPulseList() {
 	const navigate = useNavigate();
 	const timer = useTimerControls();
 	const { data: projects } = useProjects();
-	const { data: allBeats } = useAllBeats();
+	// The running session counts here as it does in the sidebar and in This Week beside it.
+	const { data: week } = useWeeklySessionsByProject(projects);
 	const [dialogOpen, setDialogOpen] = useState(false);
 
-	const monday = mondayOfIso(useToday());
-	const summaries = useMemo(
-		() => (allBeats ? buildSummaries(allBeats, monday) : undefined),
-		[allBeats, monday],
-	);
+	const days = useMemo(() => (week ? byProject(week) : undefined), [week]);
 
 	const { pins, toggle: togglePinId, isPinned } = usePinnedProjects();
-	const sorted = sortProjectsForList(visibleProjects(projects), { pinnedIds: pins });
-
-	const today = startOfDay();
+	const counted = visibleProjects(projects).map((project) => {
+		if (!days) return project;
+		const minutes = (days.get(project.id) ?? []).reduce((sum, day) => sum + day.minutes, 0);
+		return { ...project, weeklyMinutes: Math.round(minutes) };
+	});
+	const sorted = sortProjectsForList(counted, { pinnedIds: pins });
 
 	if (sorted.length === 0) {
 		return (
@@ -156,21 +124,18 @@ export function ProjectPulseList() {
 			<Panel padding="px-4 py-2.5" className="@container">
 				<div className="flex flex-col">
 					{sorted.map((project) => {
-						const summary = summaries?.[project.id];
-						const todayMinutes =
-							summary?.find((d) => d.date.toDateString() === today.toDateString())?.totalMinutes ??
-							0;
-						const todayHours = todayMinutes / 60;
+						const summary = days?.get(project.id);
+						const todayHours = (summary?.find((day) => day.isToday)?.minutes ?? 0) / 60;
 						const isInactive = project.weeklyMinutes === 0;
 						// The contract's expected and worked on a day job it governs, with
 						// the running balance; the personal goal's figures on everything else.
-						const week = weekGoalView(project);
-						const goalPct = week.goal ? Math.min((week.hours / week.goal) * 100, 100) : null;
+						const goal = weekGoalView(project);
+						const goalPct = goal.goal ? Math.min((goal.hours / goal.goal) * 100, 100) : null;
 
 						const pinned = isPinned(project.id);
 						// The bars give way to the name in a narrow list, and sooner beside the
 						// balance chip and the day's hours.
-						const crowded = week.balance !== null && todayHours > 0;
+						const crowded = goal.balance !== null && todayHours > 0;
 						return (
 							<div key={project.id} className="border-t border-border first:border-t-0">
 								<div
@@ -220,10 +185,10 @@ export function ProjectPulseList() {
 												percent={goalPct}
 												size={22}
 												strokeWidth={2.5}
-												isCap={week.goalType === "cap"}
+												isCap={goal.goalType === "cap"}
 											/>
 										)}
-										{week.balance !== null && <BalanceChip hours={week.balance} />}
+										{goal.balance !== null && <BalanceChip hours={goal.balance} />}
 									</button>
 									<ProjectTimerButton project={project} timer={timer} />
 									{/* In the row's right padding, so a hidden pin takes no room from the name. */}

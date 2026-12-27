@@ -8,7 +8,7 @@
  */
 
 import { Search } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { fuzzyRank } from "@/shared/lib/fuzzyMatch";
 
@@ -46,26 +46,18 @@ export function CommandPalette({
 	const [selectedIndex, setSelectedIndex] = useState(0);
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	const close = useCallback(() => {
-		setQuery("");
-		setSelectedIndex(0);
-		onClose();
-	}, [onClose]);
-
 	const filtered = useMemo(() => {
 		const matchText = (item: CommandItem) => [item.label, ...(item.keywords ?? [])].join(" ");
 		const boost = recencyBoost ? (item: CommandItem) => recencyBoost(item.id) : undefined;
 		return fuzzyRank(items, query, matchText, boost).map((r) => r.item);
 	}, [items, query, recencyBoost]);
 
+	// Emptied as it opens, since a command that ran closes it from outside.
 	useEffect(() => {
+		if (!open) return;
+		setQuery("");
 		setSelectedIndex(0);
-	}, []);
-
-	useEffect(() => {
-		if (open) {
-			requestAnimationFrame(() => inputRef.current?.focus());
-		}
+		requestAnimationFrame(() => inputRef.current?.focus());
 	}, [open]);
 
 	useEffect(() => {
@@ -74,7 +66,7 @@ export function CommandPalette({
 		function handleKey(e: KeyboardEvent) {
 			if (e.key === "Escape") {
 				e.preventDefault();
-				close();
+				onClose();
 			} else if (e.key === "ArrowDown") {
 				e.preventDefault();
 				setSelectedIndex((i) => Math.min(i + 1, filtered.length - 1));
@@ -93,7 +85,7 @@ export function CommandPalette({
 
 		window.addEventListener("keydown", handleKey);
 		return () => window.removeEventListener("keydown", handleKey);
-	}, [open, close, filtered, selectedIndex, onInvoke]);
+	}, [open, onClose, filtered, selectedIndex, onInvoke]);
 
 	if (!open) return null;
 
@@ -104,7 +96,7 @@ export function CommandPalette({
 				type="button"
 				aria-label="Close command palette"
 				className="absolute inset-0 bg-veil backdrop-blur-sm"
-				onClick={close}
+				onClick={onClose}
 			/>
 
 			{/* Palette */}
@@ -118,7 +110,11 @@ export function CommandPalette({
 					<input
 						ref={inputRef}
 						value={query}
-						onChange={(e) => setQuery(e.target.value)}
+						onChange={(e) => {
+							setQuery(e.target.value);
+							// The first of the new results, whatever was marked in the list before.
+							setSelectedIndex(0);
+						}}
 						placeholder="Search projects, actions..."
 						className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
 					/>
@@ -142,7 +138,8 @@ export function CommandPalette({
 									item.action();
 									onInvoke?.(item.id);
 								}}
-								onMouseEnter={() => setSelectedIndex(i)}
+								// A move, not an entry: results that change under a resting pointer would be marked.
+								onMouseMove={() => setSelectedIndex(i)}
 								className={cn(
 									"w-full flex items-center gap-3 px-4 py-2 text-left transition-colors",
 									i === selectedIndex ? "bg-secondary text-foreground" : "text-foreground",

@@ -10,13 +10,8 @@
 
 import { Save, X } from "lucide-react";
 import { useId, useState } from "react";
-import {
-	calculateDurationMinutes,
-	formatDuration,
-	isValidTimeRange,
-	toLocalDatetimeLocalString,
-} from "@/shared/lib";
-import { Button } from "@/shared/ui";
+import { calculateDurationMinutes, formatDuration, isValidTimeRange } from "@/shared/lib";
+import { Button, LocalTimeInput } from "@/shared/ui";
 import type { ProjectOption, Session } from "../model";
 
 /** `.lbl` — the small-caps label, above its field. */
@@ -44,17 +39,19 @@ interface SessionEditFormProps {
 }
 
 export function SessionEditForm({ session, projects, onSave, onCancel }: SessionEditFormProps) {
-	const [editStartTime, setEditStartTime] = useState(session.startTime);
-	const [editEndTime, setEditEndTime] = useState(session.endTime);
+	// Null while the field is half typed.
+	const [editStartTime, setEditStartTime] = useState<string | null>(session.startTime);
+	const [editEndTime, setEditEndTime] = useState<string | null>(session.endTime);
 	const [editProjectId, setEditProjectId] = useState(session.projectId);
 	const [editNote, setEditNote] = useState(session.note ?? "");
 
-	const validRange = isValidTimeRange(editStartTime, editEndTime);
+	const times = editStartTime && editEndTime ? { start: editStartTime, end: editEndTime } : null;
+	const validRange = times !== null && isValidTimeRange(times.start, times.end);
 	const noteReader = projects.find((p) => p.id === editProjectId)?.organisation;
 
 	const handleSave = () => {
-		if (!validRange) return;
-		onSave(session.id, editStartTime, editEndTime, editProjectId, editNote);
+		if (!times || !validRange) return;
+		onSave(session.id, times.start, times.end, editProjectId, editNote);
 	};
 
 	const fieldId = useId();
@@ -82,11 +79,10 @@ export function SessionEditForm({ session, projects, onSave, onCancel }: Session
 				<label htmlFor={`${fieldId}-start`} className={LABEL}>
 					Start
 				</label>
-				<input
+				<LocalTimeInput
 					id={`${fieldId}-start`}
-					type="datetime-local"
-					value={toLocalDatetimeLocalString(new Date(editStartTime))}
-					onChange={(e) => setEditStartTime(new Date(e.target.value).toISOString())}
+					initial={session.startTime}
+					onChange={setEditStartTime}
 					className={`${FIELD} font-mono font-bold`}
 				/>
 			</div>
@@ -94,11 +90,10 @@ export function SessionEditForm({ session, projects, onSave, onCancel }: Session
 				<label htmlFor={`${fieldId}-end`} className={LABEL}>
 					End
 				</label>
-				<input
+				<LocalTimeInput
 					id={`${fieldId}-end`}
-					type="datetime-local"
-					value={toLocalDatetimeLocalString(new Date(editEndTime))}
-					onChange={(e) => setEditEndTime(new Date(e.target.value).toISOString())}
+					initial={session.endTime}
+					onChange={setEditEndTime}
 					className={`${FIELD} font-mono font-bold`}
 				/>
 			</div>
@@ -128,11 +123,11 @@ export function SessionEditForm({ session, projects, onSave, onCancel }: Session
 				<p className="text-muted-foreground text-[13px] font-medium">
 					Duration{" "}
 					<span className="font-mono font-bold text-foreground">
-						{formatDuration(calculateDurationMinutes(editStartTime, editEndTime))}
+						{times ? formatDuration(calculateDurationMinutes(times.start, times.end)) : "—"}
 					</span>
 				</p>
 			</div>
-			{!validRange && (
+			{times && !validRange && (
 				<p className="text-[13px] font-medium text-destructive-ink" role="alert">
 					End time must be after the start time.
 				</p>

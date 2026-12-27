@@ -19,8 +19,8 @@ export function dayOf(at: string): string {
 }
 
 /**
- * "09:00 AM → 11:30 AM", naming the day of an end that is not on `day`:
- * "11:00 PM → 01:00 AM on Tue Dec 15". No end is the running timer.
+ * "09:00 → 11:30", naming the day of an end that is not on `day`:
+ * "23:00 → 01:00 on Tue Dec 15". No end is the running timer.
  */
 export function spanText(day: string, start: string, end: string | undefined): string {
 	const time = (at: string) =>

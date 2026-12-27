@@ -17,7 +17,7 @@
 
 import { ChevronLeft, Clock } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { useProjectNotes } from "@/entities/assistant-note";
 import { useBillableOverrides, useProjectBillings } from "@/entities/billing";
 import {
@@ -32,6 +32,7 @@ import { useSessions } from "@/entities/session";
 import {
 	addIsoDays,
 	mondayOfIso,
+	parseIsoDate,
 	parseUtcIso,
 	todayIso as readToday,
 	toIsoDate,
@@ -84,8 +85,15 @@ function nextDueDay(todayIso: string, weeks: (ContractWeek | undefined)[]): stri
 	return day;
 }
 
+/** The day a session was pressed on, as the home page's Activity sends it along. */
+function dayAskedFor(state: unknown): string | undefined {
+	const day = (state as { day?: unknown } | null)?.day;
+	return typeof day === "string" && parseIsoDate(day) ? day : undefined;
+}
+
 export default function ProjectDetails() {
 	const { projectId } = useParams<{ projectId: string }>();
+	const openDay = dayAskedFor(useLocation().state);
 	const today = readToday();
 	const thisMonday = mondayOfIso(today);
 	const [weekOf, setWeekOf] = useOpenWeek(today);
@@ -230,6 +238,7 @@ export default function ProjectDetails() {
 								onWeekChange={setWeekOf}
 								contractWeek={openQuery.data}
 								ledgerWeek={ledgerWeek}
+								openDay={openDay}
 								running={running}
 								billing={billing && overrides ? { billing, overrides } : undefined}
 								onChangeAbsence={(date, absence) =>

@@ -17,7 +17,7 @@ vi.mock("./DailyBrief", () => ({ DailyBrief: () => <p>brief</p> }));
 vi.mock("./WeekPanel", () => ({ WeekPanel: () => <p>week</p> }));
 vi.mock("./TodayFeed", () => ({ TodayFeed: () => <p>feed</p> }));
 vi.mock("./FlowHeadline", () => ({ FlowHeadline: () => null }));
-vi.mock("./QuickLog", () => ({ QuickLog: () => null }));
+vi.mock("@/features/quick-log", () => ({ QuickLog: () => null }));
 vi.mock("./ProjectPulseList", () => ({ ProjectPulseList: () => null }));
 
 import Index from "./Index";

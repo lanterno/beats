@@ -37,7 +37,9 @@ goal. Git history has the plans.
    `full_time_hours` (40, 42, 35 …) and `percentage`; weekly hours are
    the product. A `custom` term stores `weekly_hours` directly.
 3. **No working pattern.** A week owes `weekly_hours`; a day off owes
-   `weekly_hours / 5` less. We never ask which weekdays are worked.
+   `weekly_hours / 5` less. We never ask which weekdays are worked, and
+   the forms say what follows: with a part-time term, a whole week off is
+   five days, the free ones included.
    The divisor stays five: the contract in use is a five-day week. Some
    employers run a four-day full-time week, where a day off is worth a
    quarter of the week. That would need a `days_per_week` on the term,
@@ -53,7 +55,9 @@ goal. Git history has the plans.
    no absence recorded and no work done: expectation stands, worked is
    zero, the balance goes down by itself.
 7. **Worked time is whatever the timer says** on that project. No
-   breaks, no rounding, no manual day entries.
+   breaks, no rounding, no manual day entries. A session the timer
+   missed is added from its day's row with a start and an end, as a
+   session like any other; there is no field for a day's hours.
 8. **Objective-based day jobs** have no expectation and no balance —
    but the user may still set a *personal* weekly goal on them, which
    is the existing `weekly_goal` field doing what it always did. The
@@ -579,6 +583,8 @@ on the screen is what is printed: one A4 page, black on white in either theme.
   lifepete.com" (2026-12-26), until the box beside *Print* is taken off. The
   choice is the person's, kept in the browser, and the same as for a client's
   report ([billing.md](billing.md), 1c decision 13).
+- **An account with no name prints its address.** The person's own page says so
+  above the sheet, off the paper, with the way to add a name.
 - **A break is a gap of a minute or more between two entries of a day.** On an
   organisation's project, the person's time on that organisation's other projects
   is no break. Their time on anything else is one, and on a personal project no
