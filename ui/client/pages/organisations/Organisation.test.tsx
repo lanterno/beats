@@ -22,6 +22,7 @@ const { state, idle, list } = vi.hoisted(() => ({
 			isFetching: boolean;
 		},
 		members: [] as unknown[],
+		waiting: new Map<string, unknown>(),
 	},
 	idle: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
 	list: () => ({ data: [], error: null }),
@@ -51,6 +52,7 @@ vi.mock("@/entities/organisation", async () => {
 		useTeams: list,
 		useAbsenceRequests: list,
 		useTimesheets: list,
+		useWaitingDecisions: () => state.waiting,
 		useAuditLog: () => ({ data: { pages: [[]] }, error: null }),
 		useMyAuditLog: () => ({ data: { pages: [[]] }, error: null }),
 		useManagedContract: list,
@@ -109,7 +111,10 @@ function renderPage() {
 	);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	state.waiting = new Map();
+});
 
 /** Switch to the tab named `name` in the organisation tablist. */
 function openTab(name: string) {
@@ -200,6 +205,15 @@ describe("Organisation", () => {
 			"href",
 			"/organisations/o1/record",
 		);
+	});
+
+	it("wears what waits on the tab it is decided on", () => {
+		setMembership(membership("owner"));
+		state.waiting = new Map([["o1", { joinRequests: 1, absences: 2, timesheets: 3 }]]);
+		renderPage();
+
+		expect(screen.getByRole("tab", { name: /^People ?1 ?waiting$/ })).toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: /^Approvals ?5 ?waiting$/ })).toBeInTheDocument();
 	});
 
 	it("an unknown ?tab= falls back to the first tab the role can see", () => {

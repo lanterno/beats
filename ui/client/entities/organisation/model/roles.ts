@@ -1,10 +1,10 @@
 /**
  * The small rules the organisation pages share: which role may do what,
  * what the roles and week starts are called, how an invite becomes a URL,
- * and how a connected project's `sharedFrom` reads.
+ * and what a member's place on a project says about their hours.
  */
 
-import { formatDateShort, parseUtcIso } from "@/shared/lib";
+import { formatDate, formatDateOnly, formatTime, parseUtcIso } from "@/shared/lib";
 import type { OrgRole, WeekStart } from "./types";
 
 const RANK: Record<OrgRole, number> = { member: 0, viewer: 1, manager: 2, admin: 3, owner: 4 };
@@ -58,12 +58,41 @@ export function inviteUrl(token: string, origin: string = window.location.origin
 }
 
 /**
- * "since Mar 4, 2026" — the day the member's hours on a project became the
- * organisation's, in the reader's own zone. `sharedFrom` is an instant,
- * local midnight of the day they chose when they connected the project, or
- * the moment of assignment.
+ * "since Mar 4, 2026" — the day a member was put on a project, or the one they
+ * shared from when they connected it, in the reader's own zone. It says how
+ * long they have been on it and never what is shared: on an ordinary
+ * assignment a day logged from before it is shared as well.
  */
 export function describeShareFrom(sharedFrom: string): string {
-	const d = parseUtcIso(sharedFrom);
-	return `since ${formatDateShort(d)}, ${d.getFullYear()}`;
+	return `since ${formatDate(sharedFrom)}`;
+}
+
+/**
+ * Which of a member's hours on a project its organisation reads, told to the
+ * member (decision 7): all of them, unless they connected the project and kept
+ * back what was before. `earlierToo` is whether it reads some from before all the
+ * same, as after a merge; left out while that is not known, and then not said.
+ */
+export function describeHoursSeen(
+	{ privateBefore, privateBeforeAt }: { privateBefore?: string; privateBeforeAt?: string },
+	earlierToo?: boolean,
+): string {
+	if (!privateBefore) return "every hour you log on it, earlier days included";
+	const since = `your hours on it since ${describeKeptUntil(privateBefore, privateBeforeAt)}`;
+	if (earlierToo === undefined) return since;
+	return earlierToo
+		? `${since}, and those from before that were already its record`
+		: `${since}, and nothing from before`;
+}
+
+/**
+ * The day shared from, with the time where it was shared from the middle of it:
+ * that day's earlier hours were kept back. A day starts on a whole minute in
+ * every timezone, and the moment of a click practically never is one.
+ */
+function describeKeptUntil(day: string, at: string | undefined): string {
+	const instant = at ? parseUtcIso(at) : undefined;
+	return at && instant && instant.getTime() % 60_000 !== 0
+		? `${formatDate(at)} at ${formatTime(at)}`
+		: formatDateOnly(day);
 }

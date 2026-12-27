@@ -20,8 +20,8 @@ export type ProjectKind = "day_job" | "freelance" | "side_project";
 /**
  * The organisation that owns a project, as its member sees it on the
  * project (docs/organisations.md): enough to mark it in a list, and the
- * instant from which the member's hours on it are the organisation's. On
- * such a project the name, colour, kind, description, repository, category
+ * day before which a member who connected it kept their rows to themselves.
+ * On such a project the name, colour, kind, description, repository, category
  * and archive flag are the organisation's to change; the goal, the local
  * repo paths and the contract stay the member's.
  */
@@ -29,7 +29,18 @@ export interface ProjectOrganisation {
 	id: string;
 	name: string;
 	logoUrl?: string;
-	sharedFrom: string; // ISO datetime
+	/**
+	 * When the member was last put on it, an ISO datetime. No line between their
+	 * hours and the organisation's: a day logged from before it is shared too.
+	 */
+	sharedFrom: string;
+	/**
+	 * Only on a project the member connected: the local day before which their rows
+	 * stay theirs alone (decision 7). Without it every hour on the project is shared.
+	 */
+	privateBefore?: string;
+	/** The same line as the instant it is, an ISO datetime: within that day where they shared from "now". */
+	privateBeforeAt?: string;
 	/** Stage 3: the contract, absences and adjustments are the employer's to write. */
 	contractManaged: boolean;
 }

@@ -551,7 +551,8 @@ function ContractVariant({
 					// Stage 3: the contract is the employer's to write (409 CONTRACT_MANAGED).
 					<p className="text-xs text-muted-foreground font-medium leading-[1.6]">
 						Managed by {project.organisation.name}: the terms, the holidays, the region, the opening
-						balance and the end are the organisation's to change.
+						balance and the end are the organisation's to change. Only hours on {project.name} count
+						towards this contract, not those on other projects.
 					</p>
 				) : (
 					<Button

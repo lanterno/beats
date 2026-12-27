@@ -457,6 +457,7 @@ export function TimeOff({
 				<RequestAbsenceDialog
 					organisationId={managed.id}
 					projectId={project.id}
+					contract={contract}
 					defaultDate={tomorrow}
 					onClose={() => setAsking(false)}
 				/>

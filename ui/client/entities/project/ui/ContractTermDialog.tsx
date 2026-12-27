@@ -51,6 +51,11 @@ export function ContractTermDialog({
 	const [errors, setErrors] = useState<TermFieldErrors>({});
 	const [general, setGeneral] = useState<string[]>([]);
 
+	// No other term is earlier, so this one's date is where the balance starts. A date
+	// half typed is empty, and keeps the answer it had.
+	const date = values.effectiveFrom || initial.effectiveFrom;
+	const startsBalance = !takenDates.some((taken) => taken < date);
+
 	const handleSubmit = () => {
 		const next = validateTerm(values);
 		if (!next.effectiveFrom && takenDates.includes(values.effectiveFrom)) {
@@ -91,6 +96,7 @@ export function ContractTermDialog({
 					onChange={setValues}
 					errors={errors}
 					dateLabel="From"
+					startsBalance={startsBalance}
 					withNote
 					noteReader={noteReader}
 					autoFocusField="effectiveFrom"

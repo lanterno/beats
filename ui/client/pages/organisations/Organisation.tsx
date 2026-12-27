@@ -19,21 +19,23 @@
 import { Eye, LogOut, Settings } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import type { Membership, OrganisationInput, OrgRole } from "@/entities/organisation";
+import type {
+	Membership,
+	OrganisationInput,
+	OrgRole,
+	WaitingDecisions,
+} from "@/entities/organisation";
 import {
 	canAdminister,
 	decides,
 	OrganisationMark,
 	ROLE_LABELS,
 	readsRecord,
-	requestRuns,
-	useAbsenceRequests,
-	useJoinRequests,
 	useLeaveOrganisation,
 	useMembers,
 	useMembership,
-	useTimesheets,
 	useUpdateOrganisation,
+	useWaitingDecisions,
 } from "@/entities/organisation";
 import { ApiError, describeError } from "@/shared/api";
 import { ASSISTANT_NAME } from "@/shared/config";
@@ -59,15 +61,25 @@ export type TabValue = "people" | "projects" | "approvals" | "timesheets" | "aud
 /**
  * The tabs this role can see, in order; the first is the default. The index
  * page reads the same list to deep-link its cards, so what a card offers and
- * what the page then shows cannot drift apart.
+ * what the page then shows cannot drift apart. `count` is the work waiting on
+ * the caller behind a tab.
  */
-export function tabsFor(role: OrgRole): { value: TabValue; label: string }[] {
+export function tabsFor(
+	role: OrgRole,
+	waiting?: WaitingDecisions,
+): { value: TabValue; label: string; count?: number }[] {
 	const admin = canAdminister(role);
-	const tabs: { value: TabValue; label: string }[] = [];
+	const tabs: { value: TabValue; label: string; count?: number }[] = [];
 	if (admin) {
-		tabs.push({ value: "people", label: "People" }, { value: "projects", label: "Projects" });
+		tabs.push(
+			{ value: "people", label: "People", count: waiting?.joinRequests },
+			{ value: "projects", label: "Projects" },
+		);
 	}
-	if (readsRecord(role)) tabs.push({ value: "approvals", label: "Approvals" });
+	if (readsRecord(role)) {
+		const approvals = waiting && waiting.absences + waiting.timesheets;
+		tabs.push({ value: "approvals", label: "Approvals", count: approvals });
+	}
 	tabs.push({ value: "timesheets", label: "Timesheets" });
 	if (admin) {
 		tabs.push({ value: "audit", label: "Audit" }, { value: "settings", label: "Settings" });
@@ -113,15 +125,7 @@ export default function Organisation() {
 	// before trying rather than after. Only an owner can be the last one, so
 	// nobody else pays for the read.
 	const owners = useMembers(id, { enabled: membership.data?.role === "owner" });
-	// What the tabs wear as counts: work waiting on the caller. The sections
-	// read the same queries, so an open tab costs nothing twice.
-	const role = membership.data?.role;
-	const waitingRequests = useJoinRequests(id, { enabled: role ? canAdminister(role) : false });
-	const waitingAbsences = useAbsenceRequests(id, {
-		pending: true,
-		enabled: role ? decides(role) : false,
-	});
-	const allSheets = useTimesheets(id, { enabled: role ? decides(role) : false });
+	const waiting = useWaitingDecisions(membership.data ? [membership.data] : undefined).get(id);
 	const { confirm, confirmDialog } = useConfirm();
 	const [searchParams, setSearchParams] = useSearchParams();
 
@@ -176,15 +180,7 @@ export default function Organisation() {
 
 	const org = data.organisation;
 	const admin = canAdminister(data.role);
-	const waiting = {
-		people: waitingRequests.data?.length ?? 0,
-		approvals:
-			requestRuns(waitingAbsences.data ?? []).length +
-			(allSheets.data?.filter((s) => s.status === "submitted").length ?? 0),
-	};
-	const tabs = tabsFor(data.role).map((t) =>
-		t.value === "people" || t.value === "approvals" ? { ...t, count: waiting[t.value] } : t,
-	);
+	const tabs = tabsFor(data.role, waiting);
 	const asked = searchParams.get("tab");
 	const tab = tabs.find((t) => t.value === asked)?.value ?? tabs[0].value;
 	const openTab = (value: TabValue) =>

@@ -67,7 +67,7 @@ export function AssignMembersDialog({
 			open
 			onClose={() => !assign.isPending && onClose()}
 			title={`Assign members to ${project.name}`}
-			description="Anyone picked is on the project from the moment you assign them: their hours on it become the organisation's, nothing before."
+			description="Anyone picked has the project from now on. Every hour they log on it is the organisation's record, earlier days included. Only what somebody kept back when they connected this project stays theirs."
 			contentClassName="sm:w-full sm:max-w-[420px]"
 		>
 			<form

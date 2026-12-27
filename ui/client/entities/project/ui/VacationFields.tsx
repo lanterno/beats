@@ -203,7 +203,8 @@ export function VacationFields({
 					</div>
 					<p id="project-form-vacation-opening-hint" className={hintCls}>
 						From your contract or HR statement: the days left for the rest of that year, carry-over
-						included. Leave taken before this date is not counted.
+						included. Leave taken before this date is not counted. Also for a five-day week: 6 days
+						of a 4-day week are 7.5.
 					</p>
 				</>
 			)}

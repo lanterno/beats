@@ -59,6 +59,7 @@ export {
 	useUpdateOrganisation,
 	useUpdateOrgProject,
 	useVisible,
+	useWaitingDecisions,
 	useWithdrawAbsenceRequest,
 	visibleCsvUrl,
 } from "./api";
@@ -71,8 +72,10 @@ export {
 	type CompanyHolidays,
 	canAdminister,
 	decides,
+	describeHoursSeen,
 	describeMyAuditEvent,
 	describeShareFrom,
+	describeWaiting,
 	endedMonths,
 	frozenText,
 	type Invitation,
@@ -113,6 +116,7 @@ export {
 	type Timesheet,
 	type TimesheetAction,
 	type TimesheetStatus,
+	type WaitingDecisions,
 	WEEK_START_LABELS,
 	type WeekStart,
 } from "./model";

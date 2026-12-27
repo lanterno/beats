@@ -11,6 +11,7 @@ export {
 	describeBalance,
 	describeTerm,
 	displayTermOn,
+	firstRecordedAt,
 	formatSignedHours,
 	isTimeBased,
 	isTimeBasedOn,

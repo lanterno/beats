@@ -44,7 +44,7 @@ import { SidebarProjectList } from "./SidebarProjectList";
 import { SidebarStats } from "./SidebarStats";
 import { SidebarTimer, type TimerProps } from "./SidebarTimer";
 import { useBillingBudgetAttention } from "./useBillingBudgetAttention";
-import { useInvitationAttention } from "./useInvitationAttention";
+import { useOrganisationAttention } from "./useOrganisationAttention";
 import { useShowClients } from "./useShowClients";
 
 interface SidebarProps extends TimerProps {
@@ -83,8 +83,7 @@ export function Sidebar(props: SidebarProps) {
 	// answered, no Coach rather than one that comes and goes.
 	const { configured: coachConfigured } = useCoachStatus();
 	const budgetUsedUp = useBillingBudgetAttention(showClients);
-	// With a count while invitations to this account wait (`useInvitationAttention`).
-	const invitations = useInvitationAttention();
+	const organisations = useOrganisationAttention();
 
 	const nav = NAV.filter((item) => item.to !== "/coach" || coachConfigured === true);
 	const utilities = UTILITIES.filter((item) => item.to !== "/clients" || showClients);
@@ -93,13 +92,8 @@ export function Sidebar(props: SidebarProps) {
 	const attentionFor = (to: string): { count?: number; label: string } | null =>
 		to === "/clients" && budgetUsedUp
 			? { label: "Clients, a billing budget is used up" }
-			: to === "/organisations" && invitations > 0
-				? {
-						count: invitations,
-						label: `Organisations, ${
-							invitations === 1 ? "an invitation is" : `${invitations} invitations are`
-						} waiting`,
-					}
+			: to === "/organisations"
+				? organisations
 				: null;
 
 	const handleLogout = async () => {
@@ -248,7 +242,7 @@ export function Sidebar(props: SidebarProps) {
 											)}
 										</Link>
 									</TooltipTrigger>
-									<TooltipContent side="top">{title}</TooltipContent>
+									<TooltipContent side="top">{attention?.label ?? title}</TooltipContent>
 								</Tooltip>
 							);
 						})}

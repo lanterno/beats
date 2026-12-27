@@ -29,6 +29,7 @@ export { type RequestRun, requestRuns, runDates } from "./requestRuns";
 export {
 	canAdminister,
 	decides,
+	describeHoursSeen,
 	describeShareFrom,
 	inviteUrl,
 	ROLE_HINTS,
@@ -87,3 +88,4 @@ export type {
 	TimesheetStatus,
 	WeekStart,
 } from "./types";
+export { describeWaiting, type WaitingDecisions } from "./waiting";

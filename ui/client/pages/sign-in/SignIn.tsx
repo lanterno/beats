@@ -226,7 +226,7 @@ export default function SignIn() {
 				{invited && (
 					<p className="mb-5 rounded-2xl bg-secondary px-4 py-3 text-[13px] leading-normal font-medium text-foreground">
 						You have an invitation to an organisation. It opens once you are in: make an account, or
-						sign in to the one you have.
+						sign in to the one you have. If it was sent to your address, use that one.
 					</p>
 				)}
 				<SignInForm

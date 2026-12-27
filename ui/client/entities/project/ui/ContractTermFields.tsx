@@ -29,6 +29,8 @@ export interface ContractTermFieldsProps {
 	errors?: TermFieldErrors;
 	/** Label for the effective-from input: "Effective from" on a first term, "Change from" on a later one. */
 	dateLabel?: string;
+	/** Whether this is the contract's first term, whose date is where the balance starts. */
+	startsBalance?: boolean;
 	/** Whether to offer the free-text note. Off in the project form, where the section is long already. */
 	withNote?: boolean;
 	/**
@@ -61,6 +63,7 @@ export function ContractTermFields({
 	onChange,
 	errors = {},
 	dateLabel = "Effective from",
+	startsBalance = false,
 	withNote = false,
 	noteReader,
 	autoFocusField,
@@ -68,6 +71,13 @@ export function ContractTermFields({
 	const id = useId();
 	const set = <K extends keyof TermFormValues>(k: K, v: TermFormValues[K]) =>
 		onChange({ ...values, [k]: v });
+
+	// An objective term keeps no balance for the date to start.
+	const explainsDate = startsBalance && values.scheduleType !== "objective";
+	const dateDescribedBy = [
+		errors.effectiveFrom ? `${id}-effective-from-error` : null,
+		explainsDate ? `${id}-effective-from-hint` : null,
+	].filter((part) => part !== null);
 
 	const timeBased = values.scheduleType === "full_time" || values.scheduleType === "part_time";
 	// A live preview of what the numbers add up to, once they are complete.
@@ -225,6 +235,12 @@ export function ContractTermFields({
 					{preview}
 				</p>
 			)}
+			{/* docs/work-contracts.md, decision 3: no working pattern is asked for. */}
+			{values.scheduleType === "part_time" && (
+				<p className="text-xs text-muted-foreground">
+					A day counts as a fifth of the week, whichever days are worked.
+				</p>
+			)}
 
 			<div>
 				<label htmlFor={`${id}-effective-from`} className={labelCls}>
@@ -238,12 +254,19 @@ export function ContractTermFields({
 					autoFocus={autoFocusField === "effectiveFrom"}
 					required
 					aria-invalid={errors.effectiveFrom ? true : undefined}
-					aria-describedby={errors.effectiveFrom ? `${id}-effective-from-error` : undefined}
+					aria-describedby={dateDescribedBy.length > 0 ? dateDescribedBy.join(" ") : undefined}
 					className={inputCls}
 				/>
 				{errors.effectiveFrom && (
 					<p id={`${id}-effective-from-error`} className={errorCls}>
 						{errors.effectiveFrom}
+					</p>
+				)}
+				{explainsDate && (
+					// Read by an employer too, in the managed contract's dialogs.
+					<p id={`${id}-effective-from-hint`} className="mt-1 text-xs text-muted-foreground">
+						The day the balance starts, not the day of hiring. Every working day from here is owed;
+						hours from before go in Opening balance.
 					</p>
 				)}
 			</div>

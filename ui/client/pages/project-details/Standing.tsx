@@ -70,9 +70,18 @@ export interface StandingProps {
 }
 
 const WHEN = "font-body normal-case tracking-normal font-medium text-[12.5px]";
+/**
+ * The big figure, never wider than its own column (`@container/balance`), or it runs
+ * over the week beside it: the word goes to a line of its own first, then the figure
+ * shrinks, a long one ("−3091.2 h") sooner. The cqw are what the widest figure of each
+ * length measures in this face. The size goes before `BIG` in `cn`, which would drop
+ * the line height set before a size.
+ */
 const BIG =
-	"font-heading font-extrabold text-[50px] @max-[420px]/content:text-[42px] leading-none tracking-[-0.035em] mt-2 whitespace-nowrap";
-const BIG_WORD = "font-body text-[17px] font-medium tracking-normal ml-2 text-muted-foreground";
+	"font-heading font-extrabold leading-none tracking-[-0.035em] mt-2 whitespace-nowrap flex flex-wrap items-baseline gap-x-2 gap-y-1";
+const BIG_SIZE = "text-[min(50px,23cqw)] @max-[420px]/content:text-[min(42px,23cqw)]";
+const BIG_SIZE_LONG = "text-[min(50px,17.5cqw)] @max-[420px]/content:text-[min(42px,17.5cqw)]";
+const BIG_WORD = "font-body text-[17px] font-medium tracking-normal text-muted-foreground";
 const PROOF = "mt-3 text-[12.5px] leading-[1.9] text-muted-foreground";
 const PROJ = "mt-2.5 text-[13px] leading-[1.55] text-foreground font-medium";
 const NOTICE =
@@ -246,7 +255,7 @@ function Balance({
 						{describeError(error, "Could not load the balance")}
 					</p>
 				) : (
-					<p className={`${BIG} text-muted-foreground`}>…</p>
+					<p className={cn(BIG_SIZE, BIG, "text-muted-foreground")}>…</p>
 				)}
 			</>
 		);
@@ -267,6 +276,8 @@ function Balance({
 	}
 
 	const tone = balanceTone(week.balance);
+	const figure = formatSignedHours(week.balance);
+	const size = figure.length > "−999.9 h".length ? BIG_SIZE_LONG : BIG_SIZE;
 	const firstWeek = isFirstWeek(contract, todayIso);
 	const colour = firstWeek ? BIG_TONE.even : BIG_TONE[tone];
 	const word = tone === "over" ? "over" : tone === "owed" ? "owed" : "";
@@ -287,8 +298,8 @@ function Balance({
 						: `as of ${shortDate(week.balanceAsOf)}`}
 				</span>
 			</p>
-			<p className={cn(BIG, colour)} data-tone={firstWeek ? "muted" : tone}>
-				{formatSignedHours(week.balance)}
+			<p className={cn(size, BIG, colour)} data-tone={firstWeek ? "muted" : tone}>
+				{figure}
 				{word && <small className={BIG_WORD}>{word}</small>}
 			</p>
 			<p className={PROOF}>
@@ -519,7 +530,7 @@ export function Standing(props: StandingProps) {
 				}}
 			/>
 			<div className="relative grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-5 px-[26px] pt-6 pb-[22px] @min-[640px]/content:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-				<div className="min-w-0 @min-[640px]/content:pr-[30px]">
+				<div className="@container/balance min-w-0 @min-[640px]/content:pr-[30px]">
 					{dayJob ? (
 						<Balance
 							project={project}

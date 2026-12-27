@@ -219,6 +219,7 @@ export function AbsenceDialog({
 	const removable = onRecord.size > 0 && bookable.every((d) => onRecord.has(d));
 	const mixedNotes =
 		!noteEdited && new Set([...onRecord.values()].map((a) => a.note ?? "")).size > 1;
+	const partTime = contract !== undefined && termOn(contract, from)?.scheduleType === "part_time";
 	const byDate = new Map((monthAbsences ?? []).map((a) => [a.date, a]));
 
 	const cost = valid
@@ -515,6 +516,13 @@ export function AbsenceDialog({
 				{cost && (
 					<p className="mt-2.5 text-[12.5px] font-medium text-muted-foreground" aria-live="polite">
 						{cost}
+					</p>
+				)}
+
+				{/* A day is a fifth of the week whichever are worked (docs/work-contracts.md, decision 3). */}
+				{partTime && (
+					<p className="mt-1 text-[12.5px] font-medium text-muted-foreground">
+						A whole week off is all five weekdays, the ones you don't work included.
 					</p>
 				)}
 

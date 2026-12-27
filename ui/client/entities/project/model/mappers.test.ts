@@ -54,6 +54,33 @@ describe("Project mapper round-trip", () => {
 		expect(backToWire.autostart_repos).toEqual([]);
 	});
 
+	it("takes the day a member kept back from as the API writes it, and none on an assignment", () => {
+		const organisation = {
+			id: "o1",
+			name: "Acme",
+			shared_from: "2026-12-01T09:00:00Z",
+			contract_managed: false,
+		};
+		const kept = (over: object) =>
+			toProject({
+				id: "p1",
+				name: "Payroll",
+				archived: false,
+				goal_type: "target",
+				goal_overrides: [],
+				autostart_repos: [],
+				kind: "day_job",
+				organisation: { ...organisation, ...over },
+			}).organisation?.privateBefore;
+
+		expect(kept({})).toBeUndefined();
+		expect(kept({ private_before: null, private_before_day: null })).toBeUndefined();
+		// Midnight in Tokyo is the day before anywhere west of it: the day is the API's.
+		expect(kept({ private_before: "2026-03-03T15:00:00Z", private_before_day: "2026-03-04" })).toBe(
+			"2026-03-04",
+		);
+	});
+
 	it("carries a day job's contract both ways, holiday lists too, and none on any other kind", () => {
 		const fromWire: ApiProject = {
 			id: "p3",

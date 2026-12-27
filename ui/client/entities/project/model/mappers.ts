@@ -13,9 +13,11 @@ import type {
 	ApiLedgerNote,
 	ApiLedgerWeek,
 	ApiProject,
+	ApiProjectOrganisation,
 	ApiVacationEntitlement,
 	ApiVacationYear,
 } from "@/shared/api";
+import { parseUtcIso, toIsoDate } from "@/shared/lib";
 import { assignColor } from "./colors";
 import type {
 	Contract,
@@ -59,10 +61,18 @@ export function toProject(apiProject: ApiProject): Project {
 					name: apiProject.organisation.name,
 					logoUrl: apiProject.organisation.logo_url ?? undefined,
 					sharedFrom: apiProject.organisation.shared_from,
+					privateBefore: toPrivateBefore(apiProject.organisation),
+					privateBeforeAt: apiProject.organisation.private_before ?? undefined,
 					contractManaged: apiProject.organisation.contract_managed ?? false,
 				}
 			: undefined,
 	};
+}
+
+/** The day, or the instant's own where only that is stored, as the API falls back too. */
+function toPrivateBefore(api: ApiProjectOrganisation): string | undefined {
+	if (!api.private_before) return undefined;
+	return api.private_before_day ?? toIsoDate(parseUtcIso(api.private_before));
 }
 
 export function toApiProject(project: Project): ApiProject {

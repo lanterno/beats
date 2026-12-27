@@ -7,7 +7,7 @@
  * On an organisation's project (docs/organisations.md) the name, colour and
  * description are the organisation's to change, so they are read here, not
  * edited: the dot is a dot, the name a heading, and a chip after the kind
- * names the organisation and since when the hours are shared. The gear stays:
+ * names the organisation; which hours it sees is the rail's panel to say. The gear stays:
  * the goal, the local repo paths and the contract are still the member's.
  */
 
@@ -15,7 +15,7 @@ import { Loader2, Settings } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { describeShareFrom, OrganisationMark } from "@/entities/organisation";
+import { OrganisationMark } from "@/entities/organisation";
 import type { ProjectFormAutoFocusField, ProjectWithDuration } from "@/entities/project";
 import {
 	assignColor,
@@ -181,7 +181,7 @@ export function ProjectHeader({ project, todayIso, onOpenSettings }: ProjectHead
 			{organisation && (
 				<span
 					className={SKY_CHIP}
-					title={`Owned by ${organisation.name} · shared ${describeShareFrom(organisation.sharedFrom)}`}
+					title={`Owned by ${organisation.name}, which sees your hours on it`}
 				>
 					<OrganisationMark
 						name={organisation.name}
@@ -227,7 +227,7 @@ export function ProjectHeader({ project, todayIso, onOpenSettings }: ProjectHead
 			<ProjectGitHubBadge
 				githubRepo={project.githubRepo}
 				onConfigureRepo={() => onOpenSettings("githubRepo")}
-				onConnectGitHub={() => navigate("/settings#github")}
+				onConnectGitHub={() => navigate("/settings?tab=integrations#github")}
 			/>
 
 			{project.archived && (

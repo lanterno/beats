@@ -84,6 +84,7 @@ export {
 	extractCategories,
 	type FilterAndRankOptions,
 	filterAndRankProjects,
+	firstRecordedAt,
 	formatSignedHours,
 	halfDays,
 	hasCompanyDaysIn,

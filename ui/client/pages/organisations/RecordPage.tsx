@@ -5,7 +5,7 @@
  * says), and `/organisations/:id/visible` is the same read narrowed to the
  * caller (`useVisible`, everyone) — the "what Acme can see" page shows the
  * data actually held, not a description of it. Per project, per member:
- * the shared-since date, the month's hours, a contract's balance with the
+ * since when they have been on it, the month's hours, a contract's balance with the
  * four terms that make it, the entries and the absences. The month is the
  * URL's `?month=` in a page bar on a card (the Clients page's idiom), and
  * on the current month the page says that a running timer is in no figure.
@@ -81,7 +81,7 @@ function MemberBlock({ member, project }: { member: MemberRecord; project: strin
 		<section aria-label={member.name} className="space-y-2">
 			<div className="flex items-baseline gap-2 flex-wrap text-[12.5px]">
 				<h3 className="font-heading text-[13px] font-extrabold text-foreground">{member.name}</h3>
-				<span className="text-muted-foreground">shared {describeShareFrom(member.sharedFrom)}</span>
+				<span className="text-muted-foreground">on it {describeShareFrom(member.sharedFrom)}</span>
 				{!member.active && <span className="text-muted-foreground">· no longer assigned</span>}
 				<span className="ml-auto font-mono font-bold text-foreground">
 					{hoursText(member.hours)}

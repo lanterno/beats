@@ -1,9 +1,10 @@
 /**
  * ProjectsSection — the organisation's projects with who is on each.
  * Assigning — any number of members at once, through `AssignMembersDialog` —
- * puts the project on each member's list and makes their hours on it the
- * organisation's from now; a member who connected a project of their own
- * shows the date they chose (`describeShareFrom`). Taking a member off
+ * puts the project on each member's list, and every hour they log on it is
+ * then the organisation's record. Each says since when they have been on it
+ * (`describeShareFrom`): a member who connected the project shows the date
+ * they chose. Taking a member off
  * stops their tracking to it and keeps the hours already shared, which is
  * why it asks first. A day job's company holidays are written for everybody
  * on it at once (`CompanyHolidaysDialog`).

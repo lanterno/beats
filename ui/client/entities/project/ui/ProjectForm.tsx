@@ -576,6 +576,7 @@ export function ProjectForm({
 								values={values.term}
 								onChange={(term) => set("term", term)}
 								errors={errors.term}
+								startsBalance
 								autoFocusField={autoFocusField === "scheduleType" ? "scheduleType" : undefined}
 							/>
 						)

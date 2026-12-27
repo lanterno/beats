@@ -15,6 +15,7 @@ const { state, idle } = vi.hoisted(() => ({
 		invitations: [] as unknown[],
 		memberships: [] as unknown[],
 		account: {} as object,
+		waiting: new Map<string, unknown>(),
 	},
 	idle: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
 }));
@@ -26,6 +27,7 @@ vi.mock("@/entities/organisation", async () => {
 		...actual,
 		useInvitations: () => ({ data: state.invitations, error: null, isLoading: false }),
 		useMemberships: () => ({ data: state.memberships, error: null, isLoading: false }),
+		useWaitingDecisions: () => state.waiting,
 		useJoinOrganisation: idle,
 		useCreateOrganisation: idle,
 	};
@@ -79,7 +81,10 @@ function renderPage() {
 	);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	state.waiting = new Map();
+});
 
 describe("Organisations", () => {
 	it("says of an address not confirmed that an invitation to it is not shown", async () => {
@@ -96,6 +101,16 @@ describe("Organisations", () => {
 		renderPage();
 		await screen.findByText("Kite Studio");
 		expect(screen.queryByText(/ana@home\.test/)).not.toBeInTheDocument();
+	});
+
+	it("shows on an organisation's card what waits there", () => {
+		state.invitations = [];
+		state.memberships = [KITE];
+		state.waiting = new Map([["o2", { joinRequests: 0, absences: 1, timesheets: 1 }]]);
+		renderPage();
+
+		expect(screen.getByRole("link", { name: /^Approvals ?2 ?waiting$/ })).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
 	});
 
 	it("names a waiting invitation and the link it needs, and an organisation left", () => {

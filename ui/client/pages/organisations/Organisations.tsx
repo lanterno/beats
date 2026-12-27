@@ -11,7 +11,8 @@
  * card instead, linking straight to the tabs this member's role can see
  * (`?tab=`, which the detail page round-trips) and to what the organisation
  * can see of them; the tabs come from `tabsFor`, the detail page's own
- * list, so a card never offers what the page would not show.
+ * list, so a card never offers what the page would not show, and wear the
+ * same counts of what waits there.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +20,12 @@ import { Building2, Eye, Mail, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
-import type { Membership, MembershipEnd, OrganisationInput } from "@/entities/organisation";
+import type {
+	Membership,
+	MembershipEnd,
+	OrganisationInput,
+	WaitingDecisions,
+} from "@/entities/organisation";
 import {
 	OrganisationMark,
 	ROLE_LABELS,
@@ -27,6 +33,7 @@ import {
 	useCreateOrganisation,
 	useInvitations,
 	useMemberships,
+	useWaitingDecisions,
 } from "@/entities/organisation";
 import { addressesQuery } from "@/features/auth";
 import { describeError } from "@/shared/api";
@@ -47,9 +54,15 @@ const WHY: Record<MembershipEnd, string> = {
 const DESTINATION =
 	"inline-flex items-center rounded-full bg-secondary px-3 py-1 font-heading text-[12.5px] font-bold text-foreground hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
-function OrganisationCard({ membership }: { membership: Membership }) {
+function OrganisationCard({
+	membership,
+	waiting,
+}: {
+	membership: Membership;
+	waiting?: WaitingDecisions;
+}) {
 	const { organisation: org, role } = membership;
-	const tabs = tabsFor(role);
+	const tabs = tabsFor(role, waiting);
 	// Readers see the organisation's record; everyone else sees their own
 	// half of it — the same two pages the detail page links to.
 	const seen = readsRecord(role)
@@ -82,7 +95,13 @@ function OrganisationCard({ membership }: { membership: Membership }) {
 						to={`/organisations/${org.id}?tab=${tab.value}`}
 						className={DESTINATION}
 					>
-						{tab.label}
+						{tab.label}{" "}
+						{tab.count ? (
+							<span className="ml-1.5 rounded-full bg-destructive-ink px-1.5 text-[11px] font-bold text-destructive-foreground">
+								{tab.count}
+								<span className="sr-only"> waiting</span>
+							</span>
+						) : null}
 					</Link>
 				))}
 				<Link to={seen.to} className={DESTINATION}>
@@ -99,6 +118,7 @@ export default function Organisations() {
 	const [creating, setCreating] = useState(false);
 	const invitations = useInvitations();
 	const memberships = useMemberships();
+	const waiting = useWaitingDecisions(memberships.data);
 	const create = useCreateOrganisation();
 
 	const active = (memberships.data ?? []).filter((m) => !m.leftAt);
@@ -201,7 +221,11 @@ export default function Organisations() {
 				) : (
 					<div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))]">
 						{active.map((m) => (
-							<OrganisationCard key={m.organisation.id} membership={m} />
+							<OrganisationCard
+								key={m.organisation.id}
+								membership={m}
+								waiting={waiting.get(m.organisation.id)}
+							/>
 						))}
 					</div>
 				)}

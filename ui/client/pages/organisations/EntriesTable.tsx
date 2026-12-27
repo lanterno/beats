@@ -1,8 +1,9 @@
 /**
  * EntriesTable — the finished entries an organisation holds, one row each:
  * the local day, start → end in the reader's own zone, the hours and the
- * note. The record page and the archive draw the same table, since both
- * show the same `RecordEntry` from the same read.
+ * note, which stands under the times on a phone, where a column of its own has
+ * no room. The record page and the archive draw the same table, since both show
+ * the same `RecordEntry` from the same read.
  */
 
 import type { RecordEntry } from "@/entities/organisation";
@@ -41,7 +42,7 @@ export function EntriesTable({ entries, label }: EntriesTableProps) {
 						<th scope="col" className={`${TH} text-right`}>
 							Hours
 						</th>
-						<th scope="col" className={TH}>
+						<th scope="col" className={`${TH} max-sm:hidden`}>
 							Note
 						</th>
 					</tr>
@@ -57,11 +58,18 @@ export function EntriesTable({ entries, label }: EntriesTableProps) {
 								{crossesMidnight(entry) && (
 									<span className="font-body text-muted-foreground"> next day</span>
 								)}
+								{entry.note && (
+									<p className="sm:hidden whitespace-normal wrap-anywhere font-body text-muted-foreground">
+										{entry.note}
+									</p>
+								)}
 							</td>
 							<td className={`${TD} whitespace-nowrap font-mono text-right text-foreground`}>
 								{hoursText(entry.hours)}
 							</td>
-							<td className={`${TD} text-muted-foreground`}>{entry.note ?? ""}</td>
+							<td className={`${TD} max-sm:hidden min-w-36 text-muted-foreground`}>
+								{entry.note ?? ""}
+							</td>
 						</tr>
 					))}
 				</tbody>

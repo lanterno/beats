@@ -130,7 +130,11 @@ Then the model's own:
    stage 3 changed who may write and not where it lives.
    `docs/work-contracts.md` decision 1 — the day-job project *is* the contract
    — stands for a personal day job and is read through the assignment for an
-   organisation's.
+   organisation's. So only hours on that one project count towards the
+   contract, and not those on the organisation's other projects: the
+   managed-contract dialog says so before a contract is set up, and the
+   member's page under who manages it. Whoever works on several projects under
+   one contract needs one day job that holds the contract and all the hours.
 7. **The organisation's read is keyed on its own stamp.** A beat or absence
    written against an organisation's project is stamped `organisation_id` by
    the service that writes it (`TimerService.start_timer`,
@@ -161,7 +165,12 @@ Then the model's own:
    had. On a project the organisation has owned all along `private_before` is
    null and a back-dated entry is its record like any other: the member could
    not have tracked on it before they were assigned, so a date before the
-   assignment is late work and not history. A startup pass
+   assignment is late work and not history. Both sides are told in those
+   words: the dialog that assigns members and the member's project page say
+   that earlier days are included, and a day is named on the page only where a
+   connect kept something back, with the time where that was the middle of a
+   day. After a merge (decision 28) that line stands beside rows from before it
+   that were the record already, and the page says so, going by their stamps. A startup pass
    (`mark_connected_assignments`) gives the field to the connects made before
    it existed, read out of the audit log.
 8. **Connecting hands the document over and stamps the chosen history.** The
@@ -460,8 +469,8 @@ project that does not exist.
   ("Day job · Acme").
 - The timeline offers **Everything · Personal · Acme** as pills over one
   feed (`?owner=`), never a workspace to switch into.
-- On the project page the header carries the organisation (since when is
-  in its tooltip, and in plain words in the rail's Organisation panel, with
+- On the project page the header carries the organisation (which hours it
+  sees is said in plain words in the rail's Organisation panel, with
   the timesheets to submit and the links to *What Acme can see* and to the
   organisation); the colour dot and the name are not controls; the settings
   drawer disables the organisation's fields and says whose they are, keeps
@@ -480,7 +489,9 @@ project that does not exist.
 - `/organisations` lists the invitations waiting for me (who, and as what;
   joining takes the link I was sent, decision 11), my organisations with my
   role, and the ones I left ("Acme (left)" → the archive), and creates one.
-  The sidebar's Organisations item counts the invitations waiting.
+  Each card counts what waits on my decision there. The sidebar's
+  Organisations item counts the invitations waiting and those decisions
+  (decision 27), and says in words what they are.
 - `/organisations/:id` is the organisation, as tabs kept in `?tab=`, each
   role seeing only its own: admins *People* (members, teams, invites with
   the URL to copy, requests), *Projects* (assignments, a member's managed
@@ -650,7 +661,12 @@ what only matters past a handful of people. Decisions 21–30:
     an organisation (decision 11); what is missing or waiting shows where people already
     look — the member's timesheet list offers the ended months still to
     submit and marks the ones sent back, and the decider's Approvals tab
-    counts and groups what waits. A push is later work (#351), over the server
+    counts and groups what waits. The Organisations icon counts it too, on
+    every page, since somebody who tracks nothing here has no other reason to
+    look: requests for days off (a range once), submitted months and, for an
+    admin, people asking to join. The icon, the cards on `/organisations` and
+    the tabs share one count (`useWaitingDecisions`), read only for a role that
+    decides. A push is later work (#351), over the server
     push of #298 ([roadmaps/server-push.md](../roadmaps/server-push.md)).
 
 28. **A merge moves rows, never stamps.** `POST /{id}/projects/{pid}/merge`

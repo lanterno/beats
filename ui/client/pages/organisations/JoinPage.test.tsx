@@ -14,6 +14,7 @@ import JoinPage from "./JoinPage";
 const { state, idle } = vi.hoisted(() => ({
 	state: {
 		preview: { data: undefined, error: null } as { data?: unknown; error: unknown },
+		sendsMail: true,
 	},
 	idle: () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }),
 }));
@@ -31,7 +32,7 @@ vi.mock("@/entities/organisation", async () => {
 vi.mock("@/features/auth", () => ({
 	addressesQuery: () => ({
 		queryKey: ["account"],
-		queryFn: () => ({ sendsMail: true, addresses: [] }),
+		queryFn: () => ({ sendsMail: state.sendsMail, addresses: [] }),
 	}),
 }));
 
@@ -55,7 +56,10 @@ function renderPage() {
 	);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	state.sendsMail = true;
+});
 
 describe("JoinPage", () => {
 	it("says a closed invite is no longer valid", () => {
@@ -71,6 +75,14 @@ describe("JoinPage", () => {
 			"This invite isn't for this account, or doesn't exist.",
 		);
 		expect(await screen.findByText(/another address of yours/)).toBeVisible();
+	});
+
+	it("says so where no mail is sent too, and an address can't be added", async () => {
+		state.preview = { data: undefined, error: new ApiError(404, "Not found") };
+		state.sendsMail = false;
+		renderPage();
+		expect(await screen.findByText(/sign in with the account that has it/)).toBeVisible();
+		expect(screen.queryByRole("link", { name: "Security settings" })).not.toBeInTheDocument();
 	});
 
 	it("offers Join on a live invite", () => {

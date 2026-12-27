@@ -19,8 +19,9 @@
  * Every write PUTs the whole contract beside `managed`, as the member's
  * panel PUTs the whole contract, the holiday lists among it as they were. So
  * nothing is offered over a cached contract until this opening's own read is
- * in. A write dated inside an approved month comes back 409 PERIOD_APPROVED,
- * which is shown as it is given.
+ * in. A contract write that reaches into an approved month is saved and marks
+ * that month (decision 23). Only a balance adjustment dated inside one comes
+ * back 409 PERIOD_APPROVED, which is shown as it is given.
  */
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -174,6 +175,12 @@ export function ManagedContractDialog({
 						Managed by the organisation
 					</label>
 
+					{managed && (
+						<p className="text-[13px] leading-normal font-medium text-foreground">
+							Only hours on {projectName} count towards this contract, not those on other projects.
+						</p>
+					)}
+
 					{editable && (
 						<div className="space-y-1.5 rounded-2xl bg-secondary p-3">
 							<h3 className={LABEL}>Terms</h3>
@@ -268,7 +275,7 @@ export function ManagedContractDialog({
 						terms, absences and adjustments are refused, and their days off become requests a
 						decider answers. Handing it back returns all of that to them.{" "}
 						{holdsThePen
-							? "A term dated inside an approved month is refused until the month is reopened."
+							? "A change that reaches into an approved month is saved. The month keeps its figures and is marked until it is reopened."
 							: managed && !(data.managed ?? false)
 								? "Save to take the contract under management; it can then be written here."
 								: "Terms are the member's own while it is unmanaged, edited on their project page."}

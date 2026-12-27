@@ -70,6 +70,10 @@ describe("AboutYouLog", () => {
 					projectName: "Platform",
 					details: { year: 2026, added: 2, renamed: 0, removed: 1, superseded_timesheets: 1 },
 				}),
+				entry("project.connected", {
+					byYou: true,
+					details: { name: "Garden", shared_from: "2026-11-14T12:00:00+00:00" },
+				}),
 			],
 		];
 		render(<AboutYouLog organisationId="o1" organisationName="Acme" />);
@@ -88,6 +92,7 @@ describe("AboutYouLog", () => {
 		expect(items[4]).toContain(
 			"2 days added, 1 day removed in 2026 · 1 approved month changed by it",
 		);
+		expect(items[5]).toContain("shared from Nov 14, 2026");
 		expect(screen.queryByText(/timesheet\.reopened/)).toBeNull();
 	});
 

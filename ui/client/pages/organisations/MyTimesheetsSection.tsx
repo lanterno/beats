@@ -25,6 +25,7 @@ import {
 	useTimesheets,
 } from "@/entities/organisation";
 import { useProjects, workSince } from "@/entities/project";
+import { useAllBeats } from "@/entities/session";
 import { describeError } from "@/shared/api";
 import { Button, Chip } from "@/shared/ui";
 import { projectLabel } from "./labels";
@@ -45,6 +46,7 @@ export function MyTimesheetsSection({
 	const id = useId();
 	const sheets = useTimesheets(organisationId);
 	const projects = useProjects();
+	const beats = useAllBeats().data ?? [];
 	const submit = useSubmitTimesheet(organisationId);
 	const [month, setMonth] = useState("");
 	const [projectId, setProjectId] = useState("");
@@ -63,7 +65,8 @@ export function MyTimesheetsSection({
 				.map((s) => s.month),
 		);
 	const project = mine.find((p) => p.id === projectId);
-	const ended = endedMonths(organisationToday(timezone), 6, project && workSince(project));
+	const since = project && workSince(project, beats);
+	const ended = endedMonths(organisationToday(timezone), 6, since);
 	const settled = projectId ? settledOn(projectId) : new Set<string>();
 	const openMonths = ended.filter((m) => !settled.has(m));
 	const chosen = openMonths.includes(month) ? month : (openMonths[0] ?? "");
@@ -123,7 +126,9 @@ export function MyTimesheetsSection({
 							className={SELECT}
 						>
 							{openMonths.length === 0 ? (
-								<option value="">Every recent month is in</option>
+								<option value="">
+									{settled.size === 0 ? "No month to submit yet" : "Every recent month is in"}
+								</option>
 							) : (
 								openMonths.map((m) => (
 									<option key={m} value={m}>

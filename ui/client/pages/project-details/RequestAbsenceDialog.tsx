@@ -11,7 +11,7 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { ABSENCE_TYPE_LABELS, type AbsenceType } from "@/entities/absence";
 import { useAbsenceRequests, useRequestAbsence } from "@/entities/organisation";
-import { useProjectHolidays } from "@/entities/project";
+import { type Contract, termOn, useProjectHolidays } from "@/entities/project";
 import { describeError } from "@/shared/api";
 import { addIsoDays, cn, isWeekdayIso, parseIsoDate } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
@@ -20,6 +20,8 @@ import { LABEL } from "./styles";
 export interface RequestAbsenceDialogProps {
 	organisationId: string;
 	projectId: string;
+	/** For the term the first day falls under. */
+	contract?: Contract;
 	/** The day the request opens on. */
 	defaultDate: string;
 	onClose: () => void;
@@ -38,6 +40,7 @@ const FIELD =
 export function RequestAbsenceDialog({
 	organisationId,
 	projectId,
+	contract,
 	defaultDate,
 	onClose,
 	returnFocus,
@@ -74,6 +77,8 @@ export function RequestAbsenceDialog({
 	const working =
 		range.length === 1 ? range : range.filter((d) => isWeekdayIso(d) && !holidays.has(d));
 	const dates = working.filter((d) => !waiting.has(d));
+
+	const partTime = contract !== undefined && termOn(contract, date)?.scheduleType === "part_time";
 
 	const submit = () => {
 		if (range.length === 0) {
@@ -178,6 +183,12 @@ export function RequestAbsenceDialog({
 					<p className="mt-1.5 text-xs text-muted-foreground font-medium">
 						{dates.length === 1 ? "1 day" : `${dates.length} days`}; weekends and holidays are
 						skipped.
+					</p>
+				)}
+				{/* A day is a fifth of the week whichever are worked (docs/work-contracts.md, decision 3). */}
+				{partTime && (
+					<p className="mt-1.5 text-xs text-muted-foreground font-medium leading-normal">
+						A whole week off is all five weekdays, the ones you don't work included.
 					</p>
 				)}
 

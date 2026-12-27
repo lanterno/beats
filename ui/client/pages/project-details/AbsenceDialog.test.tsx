@@ -83,7 +83,7 @@ function booked(id: string, date: string, extra: Partial<Absence> = {}): Absence
 }
 
 const dialog = () => screen.getByRole("dialog");
-const cost = () => within(dialog()).getByText(/weekday|Nothing|Counts once/);
+const cost = () => within(dialog()).getByText(/weekdays?;|Nothing|Counts once/);
 const button = (name: string | RegExp) => within(dialog()).getByRole("button", { name });
 const sent = (): AbsenceInput[] => hooks.record.mock.calls[0][0].inputs;
 

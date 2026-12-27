@@ -134,7 +134,7 @@ function detailOf(event: MyAuditEvent): string | undefined {
 		}
 		case "project.connected": {
 			const from = text(d, "shared_from");
-			return from ? `shared from ${formatDateOnly(from)}` : undefined;
+			return from ? `shared from ${formatDate(from)}` : undefined;
 		}
 		default:
 			return undefined;

@@ -1,7 +1,7 @@
 /**
  * OrganisationPanel — the rail's Organisation (docs/organisations.md). On
- * an organisation's project: whose it is, since when the hours on it are
- * theirs, and where to see what they see. On a personal project of a
+ * an organisation's project: whose it is, which hours on it they read, and
+ * where to see what they see. On a personal project of a
  * member: the offer to connect it, from a day they choose — a dialog of
  * its own on the page, not a step buried in the settings drawer. Nothing
  * for a person in no organisation, or on a project billed to a client,
@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import type { Timesheet, TimesheetStatus } from "@/entities/organisation";
 import {
 	ConnectProjectDialog,
-	describeShareFrom,
+	describeHoursSeen,
 	endedMonths,
 	OrganisationMark,
 	sheetMonthTitle,
@@ -23,9 +23,10 @@ import {
 	useSubmitTimesheet,
 	useTimesheets,
 } from "@/entities/organisation";
-import { type ProjectWithDuration, workSince } from "@/entities/project";
+import { firstRecordedAt, type ProjectWithDuration, workSince } from "@/entities/project";
+import { useAllBeats } from "@/entities/session";
 import { describeError } from "@/shared/api";
-import { hoursText } from "@/shared/lib";
+import { hoursText, parseUtcIso } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import { LABEL, LINKISH, SELECT_PILL } from "./styles";
 
@@ -51,17 +52,21 @@ function sheetWords(sheet: Timesheet): string {
 }
 
 /**
- * My timesheets on this project — the API answers a member only their own —
- * and a submit for an ended month without a submitted or approved sheet.
+ * My timesheets on this project, picked out by `userId`, since a decider or a
+ * viewer is answered with everyone's, and a submit for an ended month without
+ * a submitted or approved sheet.
  */
 function TimesheetsBlock({
 	organisationId,
 	projectId,
+	userId,
 	todayIso,
 	since,
 }: {
 	organisationId: string;
 	projectId: string;
+	/** The caller's own, off their membership. */
+	userId: string;
 	todayIso: string;
 	since?: string;
 }) {
@@ -69,14 +74,14 @@ function TimesheetsBlock({
 	const { data: timesheets } = useTimesheets(organisationId);
 	const submit = useSubmitTimesheet(organisationId);
 	const mine = (timesheets ?? [])
-		.filter((t) => t.projectId === projectId)
+		.filter((t) => t.projectId === projectId && t.userId === userId)
 		.sort((a, b) => b.month.localeCompare(a.month));
 	const settled = new Set(
 		mine.filter((t) => t.status === "submitted" || t.status === "approved").map((t) => t.month),
 	);
 	const open = endedMonths(todayIso, 6, since).filter((m) => !settled.has(m));
 	const [month, setMonth] = useState("");
-	const chosen = month || open[0] || "";
+	const chosen = open.includes(month) ? month : (open[0] ?? "");
 
 	return (
 		<div className="mt-3 pt-2.5 border-t border-border">
@@ -100,6 +105,9 @@ function TimesheetsBlock({
 						</li>
 					))}
 				</ul>
+			)}
+			{open.length === 0 && mine.length === 0 && (
+				<p className="mt-1.5 text-[12.5px] font-medium text-foreground">No month to submit yet.</p>
 			)}
 			{open.length > 0 && (
 				<div className="mt-2 flex items-center gap-2">
@@ -144,11 +152,17 @@ function TimesheetsBlock({
 
 export function OrganisationPanel({ project, todayIso, billed = false }: OrganisationPanelProps) {
 	const { data: memberships } = useMemberships();
+	const beats = useAllBeats().data;
 	const [connecting, setConnecting] = useState(false);
 	const active = (memberships ?? []).filter((m) => m.leftAt === undefined);
 	const organisation = project.organisation;
 
 	if (organisation) {
+		const me = active.find((m) => m.organisation.id === organisation.id);
+		const kept = organisation.privateBeforeAt;
+		const first = firstRecordedAt(project, beats ?? []);
+		const earlierToo =
+			beats && kept ? !!first && parseUtcIso(first) < parseUtcIso(kept) : undefined;
 		return (
 			<Panel role="region" aria-label="Organisation" padding="px-6 py-5">
 				<p className={LABEL}>Organisation</p>
@@ -156,8 +170,8 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 					<OrganisationMark name={organisation.name} logoUrl={organisation.logoUrl} size="md" />
 				</div>
 				<p className="mt-1.5 text-[12.5px] font-medium text-muted-foreground leading-normal">
-					{organisation.name} owns this project and sees your hours on it{" "}
-					{describeShareFrom(organisation.sharedFrom)}.{" "}
+					{organisation.name} owns this project and sees{" "}
+					{describeHoursSeen(organisation, earlierToo)}.{" "}
 					{organisation.contractManaged
 						? `Your goal and local repo paths stay yours; ${organisation.name} manages the contract and your days off.`
 						: "Your goal, local repo paths and contract stay yours."}
@@ -170,12 +184,15 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 						Open {organisation.name}
 					</Link>
 				</div>
-				<TimesheetsBlock
-					organisationId={organisation.id}
-					projectId={project.id}
-					todayIso={todayIso}
-					since={workSince(project)}
-				/>
+				{me && (
+					<TimesheetsBlock
+						organisationId={organisation.id}
+						projectId={project.id}
+						userId={me.userId}
+						todayIso={todayIso}
+						since={workSince(project, beats ?? [])}
+					/>
+				)}
 			</Panel>
 		);
 	}

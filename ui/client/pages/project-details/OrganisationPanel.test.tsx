@@ -4,7 +4,7 @@
  * to connect only while the member belongs to an organisation, and never
  * when it is billed to a client, which the API would refuse.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Membership, Timesheet } from "@/entities/organisation";
@@ -16,6 +16,7 @@ const { hooks } = vi.hoisted(() => ({
 		memberships: vi.fn<() => Membership[]>(() => []),
 		timesheets: vi.fn<() => Timesheet[]>(() => []),
 		submit: vi.fn(),
+		beats: vi.fn<() => unknown[]>(() => []),
 	},
 }));
 
@@ -28,6 +29,11 @@ vi.mock("@/entities/organisation", async () => {
 		useTimesheets: () => ({ data: hooks.timesheets() }),
 		useSubmitTimesheet: () => ({ mutate: hooks.submit, isPending: false }),
 	};
+});
+
+vi.mock("@/entities/session", async () => {
+	const actual = await vi.importActual<typeof import("@/entities/session")>("@/entities/session");
+	return { ...actual, useAllBeats: () => ({ data: hooks.beats() }) };
 });
 
 const ACME: Membership = {
@@ -69,6 +75,7 @@ describe("OrganisationPanel", () => {
 		hooks.memberships.mockReturnValue([]);
 		hooks.timesheets.mockReturnValue([]);
 		hooks.submit.mockReset();
+		hooks.beats.mockReturnValue([]);
 	});
 	afterEach(cleanup);
 
@@ -90,11 +97,72 @@ describe("OrganisationPanel", () => {
 		);
 	});
 
+	it("dates what the owner sees only where a day was kept back", () => {
+		const organisation = {
+			id: "o1",
+			name: "Acme",
+			sharedFrom: "2026-10-20T09:00:00Z",
+			contractManaged: false,
+		};
+		hooks.memberships.mockReturnValue([ACME]);
+		renderPanel({ ...PERSONAL, organisation });
+		// Put on it on the 20th, and a day logged from before is Acme's too.
+		const panel = screen.getByRole("region", { name: "Organisation" });
+		expect(panel).toHaveTextContent("every hour you log on it, earlier days included");
+		expect(panel).not.toHaveTextContent(/Oct 20/);
+		expect(panel).toHaveTextContent("No month to submit yet.");
+		cleanup();
+
+		// Midnight in Tokyo: the day is the API's, whatever the instant is here.
+		const connected = {
+			...organisation,
+			privateBefore: "2026-03-04",
+			privateBeforeAt: "2026-03-03T15:00:00Z",
+		};
+		renderPanel({ ...PERSONAL, organisation: connected });
+		expect(screen.getByRole("region", { name: "Organisation" })).toHaveTextContent(
+			"your hours on it since Mar 4, 2026, and nothing from before",
+		);
+		cleanup();
+
+		// Merged into a project Acme already had: rows of its record lie before that day.
+		hooks.beats.mockReturnValue([
+			{
+				project_id: "p1",
+				organisation_id: "o1",
+				start: "2026-02-05T09:00:00Z",
+				end: "2026-02-05T13:00:00Z",
+			},
+		]);
+		renderPanel({ ...PERSONAL, organisation: connected });
+		expect(screen.getByRole("region", { name: "Organisation" })).toHaveTextContent(
+			"since Mar 4, 2026, and those from before that were already its record",
+		);
+	});
+
+	it("gives the time where the project was shared from the middle of a day", () => {
+		const at = new Date(2026, 9, 24, 4, 58, 12, 345);
+		renderPanel({
+			...PERSONAL,
+			organisation: {
+				id: "o1",
+				name: "Acme",
+				sharedFrom: at.toISOString(),
+				privateBefore: "2026-10-24",
+				privateBeforeAt: at.toISOString(),
+				contractManaged: false,
+			},
+		});
+		expect(screen.getByRole("region", { name: "Organisation" })).toHaveTextContent(
+			"your hours on it since Oct 24, 2026 at 04:58, and nothing from before",
+		);
+	});
+
 	it("lists my timesheets with what approval froze, and offers only unsettled ended months", () => {
 		const sheet = (overrides: Partial<Timesheet>): Timesheet => ({
 			id: "t",
 			projectId: "p1",
-			userId: "u1",
+			userId: "u-me",
 			month: "2026-08-01",
 			status: "submitted",
 			submittedAt: "2026-09-01T08:00:00Z",
@@ -111,7 +179,10 @@ describe("OrganisationPanel", () => {
 			sheet({ id: "t-sep", month: "2026-09-01", status: "submitted" }),
 			// Another project's sheet stays out of this panel.
 			sheet({ id: "t-other", projectId: "p2", month: "2026-07-01" }),
+			// So does somebody else's, which a decider is answered with.
+			sheet({ id: "t-theirs", userId: "u-ada", month: "2026-06-01" }),
 		]);
+		hooks.memberships.mockReturnValue([{ ...ACME, role: "owner" }]);
 		renderPanel({
 			...PERSONAL,
 			organisation: {
@@ -137,6 +208,49 @@ describe("OrganisationPanel", () => {
 		expect(options).not.toContain("August 2026");
 		expect(options).toContain("July 2026");
 		expect(options).not.toContain("October 2026");
+		expect(panel).not.toHaveTextContent("June 2026 —");
+		expect(options).toContain("June 2026");
+	});
+
+	it("submits the month that is shown once the one chosen before is in", () => {
+		const project = {
+			...PERSONAL,
+			organisation: {
+				id: "o1",
+				name: "Acme",
+				sharedFrom: "2026-07-03T23:00:00Z",
+				contractManaged: false,
+			},
+		};
+		hooks.memberships.mockReturnValue([ACME]);
+		const panel = () => (
+			<MemoryRouter>
+				<OrganisationPanel project={project} todayIso="2026-10-24" />
+			</MemoryRouter>
+		);
+		const { rerender } = render(panel());
+		fireEvent.change(screen.getByLabelText("Month to submit"), {
+			target: { value: "2026-08-01" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		hooks.timesheets.mockReturnValue([
+			{
+				id: "t-aug",
+				projectId: "p1",
+				userId: "u-me",
+				month: "2026-08-01",
+				status: "submitted",
+				submittedAt: "2026-10-24T08:00:00Z",
+				history: [],
+			},
+		]);
+		rerender(panel());
+		expect(screen.getByLabelText("Month to submit")).toHaveDisplayValue("September 2026");
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(hooks.submit.mock.calls.map(([sent]) => sent.month)).toEqual([
+			"2026-08-01",
+			"2026-09-01",
+		]);
 	});
 
 	it("offers to connect a personal project once the member belongs to an organisation", () => {

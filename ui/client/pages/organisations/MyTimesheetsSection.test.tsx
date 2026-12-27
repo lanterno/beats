@@ -7,12 +7,15 @@
  * own submitted months.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Timesheet } from "@/entities/organisation";
+import type { ProjectWithDuration } from "@/entities/project";
 import { MyTimesheetsSection } from "./MyTimesheetsSection";
 
-const { state } = vi.hoisted(() => ({ state: { sheets: [] as unknown[] } }));
+const { state } = vi.hoisted(() => ({
+	state: { sheets: [] as unknown[], projects: [] as unknown[], beats: [] as unknown[] },
+}));
 
 vi.mock("@/entities/organisation", async () => {
 	const actual =
@@ -25,7 +28,11 @@ vi.mock("@/entities/organisation", async () => {
 });
 vi.mock("@/entities/project", async () => {
 	const actual = await vi.importActual<typeof import("@/entities/project")>("@/entities/project");
-	return { ...actual, useProjects: () => ({ data: [], error: null }) };
+	return { ...actual, useProjects: () => ({ data: state.projects, error: null }) };
+});
+vi.mock("@/entities/session", async () => {
+	const actual = await vi.importActual<typeof import("@/entities/session")>("@/entities/session");
+	return { ...actual, useAllBeats: () => ({ data: state.beats }) };
 });
 
 function sheet(id: string, userId: string, month: string): Timesheet {
@@ -41,7 +48,38 @@ function sheet(id: string, userId: string, month: string): Timesheet {
 	};
 }
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.useRealTimers();
+	state.sheets = [];
+	state.projects = [];
+	state.beats = [];
+});
+
+/** What the month field offers once the project is chosen, on 27 December. */
+function monthsOffered(): (string | null)[] {
+	vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-27T10:00:00Z") });
+	const project: Partial<ProjectWithDuration> = {
+		id: "p1",
+		name: "Backend",
+		organisation: {
+			id: "o1",
+			name: "Acme",
+			sharedFrom: "2026-12-27T09:00:00Z",
+			contractManaged: false,
+		},
+	};
+	state.projects = [project];
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<MyTimesheetsSection organisationId="o1" userId="u-me" timezone="Europe/Berlin" />
+		</QueryClientProvider>,
+	);
+	fireEvent.change(screen.getByLabelText("Project"), { target: { value: "p1" } });
+	return within(screen.getByLabelText("Month"))
+		.getAllByRole("option")
+		.map((option) => option.textContent);
+}
 
 describe("MyTimesheetsSection", () => {
 	it("tells the member when the contract changed after a month was approved", () => {
@@ -64,6 +102,25 @@ describe("MyTimesheetsSection", () => {
 		// Still an approved month, frozen figures and all: nothing to resubmit.
 		expect(screen.getByText(/42.5 h worked/)).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /^Resubmit/ })).not.toBeInTheDocument();
+	});
+
+	it("doesn't tell a member who has just joined that their months are in", () => {
+		expect(monthsOffered()).toEqual(["No month to submit yet"]);
+	});
+
+	it("offers a month they worked before they were put on the project, until it is in", () => {
+		state.beats = [
+			{
+				project_id: "p1",
+				organisation_id: "o1",
+				start: "2026-11-25T08:00:00Z",
+				end: "2026-11-25T15:42:00Z",
+			},
+		];
+		expect(monthsOffered()).toEqual(["November 2026"]);
+		cleanup();
+		state.sheets = [sheet("s1", "u-me", "2026-11-01")];
+		expect(monthsOffered()).toEqual(["Every recent month is in"]);
 	});
 
 	it("shows the caller's own months out of everyone's", () => {

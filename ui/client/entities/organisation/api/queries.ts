@@ -8,6 +8,7 @@
  */
 import {
 	keepPreviousData,
+	queryOptions,
 	useInfiniteQuery,
 	useMutation,
 	useQuery,
@@ -106,6 +107,24 @@ export const organisationKeys = {
 	archive: (id: string) => [...organisationKeys.one(id), "archive"] as const,
 };
 
+// The three lists something can wait in, as options: `useWaitingDecisions` asks for
+// them for several organisations at once, under the same keys as the hooks below.
+export const joinRequestsQuery = (organisationId: string) =>
+	queryOptions({
+		queryKey: organisationKeys.requests(organisationId),
+		queryFn: () => fetchJoinRequests(organisationId),
+	});
+export const absenceRequestsQuery = (organisationId: string, pending: boolean) =>
+	queryOptions({
+		queryKey: organisationKeys.absenceRequests(organisationId, pending),
+		queryFn: () => fetchAbsenceRequests(organisationId, pending),
+	});
+export const timesheetsQuery = (organisationId: string, month?: string) =>
+	queryOptions({
+		queryKey: organisationKeys.timesheets(organisationId, month),
+		queryFn: () => fetchTimesheets(organisationId, month),
+	});
+
 /** Every organisation the caller is or was in. */
 export function useMemberships() {
 	return useQuery({
@@ -159,11 +178,7 @@ export function useInvites(organisationId: string, options: { enabled?: boolean 
 }
 
 export function useJoinRequests(organisationId: string, options: { enabled?: boolean } = {}) {
-	return useQuery({
-		queryKey: organisationKeys.requests(organisationId),
-		queryFn: () => fetchJoinRequests(organisationId),
-		enabled: options.enabled ?? true,
-	});
+	return useQuery({ ...joinRequestsQuery(organisationId), enabled: options.enabled ?? true });
 }
 
 export function useOrgProjects(organisationId: string, options: { enabled?: boolean } = {}) {
@@ -566,10 +581,8 @@ export function useAbsenceRequests(
 	organisationId: string,
 	options: { pending?: boolean; enabled?: boolean } = {},
 ) {
-	const pending = options.pending ?? false;
 	return useQuery({
-		queryKey: organisationKeys.absenceRequests(organisationId, pending),
-		queryFn: () => fetchAbsenceRequests(organisationId, pending),
+		...absenceRequestsQuery(organisationId, options.pending ?? false),
 		enabled: options.enabled ?? true,
 	});
 }
@@ -634,8 +647,7 @@ export function useTimesheets(
 	options: { month?: string; enabled?: boolean } = {},
 ) {
 	return useQuery({
-		queryKey: organisationKeys.timesheets(organisationId, options.month),
-		queryFn: () => fetchTimesheets(organisationId, options.month),
+		...timesheetsQuery(organisationId, options.month),
 		enabled: options.enabled ?? true,
 	});
 }

@@ -10,8 +10,9 @@ import {
 	termHoursPerWeek,
 	termOn,
 	toPercent,
+	workSince,
 } from "./contract";
-import type { Contract, ContractTerm } from "./types";
+import type { Contract, ContractTerm, ProjectOrganisation } from "./types";
 
 describe("term arithmetic", () => {
 	it("owes percentage × basis a week, and a fifth of that a day", () => {
@@ -96,6 +97,70 @@ describe("isTimeBasedOn", () => {
 		expect(isTimeBasedOn(contract, "2026-02-01")).toBe(true);
 		expect(isTimeBasedOn(contract, "2026-04-01")).toBe(false);
 		expect(isTimeBasedOn(undefined, "2026-02-01")).toBe(false);
+	});
+});
+
+describe("workSince", () => {
+	const organisation: ProjectOrganisation = {
+		id: "o1",
+		name: "Acme",
+		sharedFrom: "2026-12-10T09:00:00Z",
+		contractManaged: false,
+	};
+	const beat = (
+		start: string,
+		over: Partial<{ project_id: string; organisation_id: string | null; end: string | null }> = {},
+	) => ({
+		project_id: "p1",
+		organisation_id: "o1",
+		start,
+		end: start,
+		...over,
+	});
+
+	it("goes back from the assignment to the member's first finished session on the project", () => {
+		const project = { id: "p1", organisation };
+		expect(workSince(project, [])).toBe("2026-12-10");
+		expect(workSince(project, [beat("2026-12-20T09:00:00Z")])).toBe("2026-12-10");
+		expect(
+			workSince(project, [
+				beat("2026-12-02T09:00:00Z"),
+				beat("2026-11-25T09:00:00Z"),
+				beat("2026-10-01T09:00:00Z", { project_id: "p2" }),
+				beat("2026-09-01T09:00:00Z", { end: null }),
+			]),
+		).toBe("2026-11-25");
+	});
+
+	it("never reaches a day kept back on a connected project, with a contract or without", () => {
+		const connected = {
+			...organisation,
+			sharedFrom: "2026-08-01T09:00:00Z",
+			privateBefore: "2026-11-15",
+		};
+		const older = [beat("2026-08-03T09:00:00Z", { organisation_id: null })];
+		expect(workSince({ id: "p1", organisation: connected }, older)).toBe("2026-11-15");
+		const contract: Contract = {
+			terms: [{ effectiveFrom: "2026-01-05", scheduleType: "objective" }],
+			openingBalanceHours: 0,
+			companyHolidays: [],
+			holidaysNotGiven: [],
+		};
+		expect(workSince({ id: "p1", organisation: connected, contract }, older)).toBe("2026-11-15");
+		expect(workSince({ id: "p1", organisation, contract }, older)).toBe("2026-01-05");
+	});
+
+	it("goes back to what the organisation reads from before a merge's day or the contract's", () => {
+		const stamped = [beat("2026-10-05T09:00:00Z")];
+		const merged = { ...organisation, privateBefore: "2026-12-10" };
+		expect(workSince({ id: "p1", organisation: merged }, stamped)).toBe("2026-10-05");
+		const contract: Contract = {
+			terms: [{ effectiveFrom: "2026-12-14", scheduleType: "objective" }],
+			openingBalanceHours: 0,
+			companyHolidays: [],
+			holidaysNotGiven: [],
+		};
+		expect(workSince({ id: "p1", organisation, contract }, stamped)).toBe("2026-10-05");
 	});
 });
 

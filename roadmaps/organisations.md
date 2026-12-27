@@ -4,7 +4,7 @@ The epic is GitHub issue #353. Four stages of it have shipped, and so have
 all sixteen bugs the 2026-10-31 audit found. What is left here is **five
 items that wait on something outside the code** — each written out in full
 below — and what was found since, which stands at the end (*Found since the
-last sync*). Its one entry says what it waits for.
+last sync*). Each entry there says what it waits for.
 
 | # | What | Blocked by | Start when |
 |---|------|-----------|------------|
@@ -314,6 +314,27 @@ Labels: <surface: api, ui, companion, daemon, docs, …>, <bug | enhancement | d
 Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
+
+### Should a managed contract count hours over all of the organisation's projects?
+Labels: api, ui, decision
+Where: docs/organisations.md decision 6, docs/work-contracts.md decision 1
+A contract counts the hours on its own project alone. Somebody with 38.5 hours a week who works
+them on two of the office's projects is shown as owing the hours of the second, on their page, in
+the record, in an approved month and on the printed sheet. Since 2026-12-27 both sides are told so,
+and what works today is one day job that holds the contract and all the hours. The alternative is
+that a managed contract counts every hour on the organisation's projects the member is on. It would
+reopen both decisions: which project shows the balance, what approving one project's month freezes,
+and what a connected project with days kept back does to the sum. A question for the owner, before
+any code. Added 2026-12-27.
+
+### A member's days on an organisation's project are read in two timezones
+Labels: api, ui
+Where: ui/client/entities/organisation/model/audit.ts (`shared_from`), ui/client/pages/project-details/OrganisationPanel.tsx
+The log's "shared from" is an instant read in the browser's timezone, so in a browser west of the
+one the project was connected in it names the day before the one the project page names. Write the
+chosen day into the audit entry beside the instant, as `private_before_day` is on the project. And
+the project page decides which months have ended by the browser's day, the organisation's page by
+the organisation's timezone, which differ for some hours at a month's turn. Added 2026-12-27.
 
 ### Show when an organisation's entry was written and changed
 Labels: api, ui, decision

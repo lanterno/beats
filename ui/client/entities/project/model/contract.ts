@@ -6,6 +6,8 @@
  * today, which decides whether the personal goal is shown.
  */
 
+import type { ApiBeat } from "@/shared/api";
+import { earlierIso, laterIso, parseUtcIso, toIsoDate } from "@/shared/lib";
 import type { Contract, ContractTerm, Project, ScheduleType } from "./types";
 
 const WORKDAYS_PER_WEEK = 5;
@@ -205,11 +207,47 @@ export function describeTerm(term: ContractTerm): string {
 	}
 }
 
+type StampedBeat = Pick<ApiBeat, "project_id" | "start" | "end" | "organisation_id">;
+
+/**
+ * When the member's first finished session on the project that its organisation
+ * reads began, an ISO datetime. The stamp is what it reads by, and the only thing
+ * that says so for a session from before a connect: a merge brings in rows that
+ * were its record already (docs/organisations.md, decisions 7 and 28).
+ */
+export function firstRecordedAt(
+	project: Pick<Project, "id" | "organisation">,
+	beats: StampedBeat[],
+): string | undefined {
+	const owner = project.organisation;
+	if (!owner) return undefined;
+	let first: string | undefined;
+	for (const beat of beats) {
+		if (beat.project_id !== project.id || beat.organisation_id !== owner.id || !beat.end) continue;
+		if (!first || parseUtcIso(beat.start) < parseUtcIso(first)) first = beat.start;
+	}
+	return first;
+}
+
 /**
  * The first day an organisation's project can hold a working month to submit:
- * the contract's first, or without one the day its hours began to be shared.
+ * the contract's first, or without one the day the member was put on it, and
+ * neither before the day they connected it from. A session the organisation
+ * reads from before that day comes first: one logged from before the assignment
+ * or before the contract counts from is its record too.
  */
-export function workSince(project: Pick<Project, "contract" | "organisation">): string | undefined {
-	if (project.contract) return sortTerms(project.contract.terms)[0]?.effectiveFrom;
-	return project.organisation?.sharedFrom;
+export function workSince(
+	project: Pick<Project, "id" | "contract" | "organisation">,
+	beats: StampedBeat[],
+): string | undefined {
+	const owner = project.organisation;
+	if (!owner) return undefined;
+	let since = project.contract
+		? sortTerms(project.contract.terms)[0]?.effectiveFrom
+		: toIsoDate(parseUtcIso(owner.sharedFrom));
+	if (since && owner.privateBefore) since = laterIso(since, owner.privateBefore);
+	const first = firstRecordedAt(project, beats);
+	if (!first) return since;
+	const day = toIsoDate(parseUtcIso(first));
+	return since ? earlierIso(since, day) : day;
 }

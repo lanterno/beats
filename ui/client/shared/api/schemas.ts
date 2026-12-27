@@ -440,6 +440,7 @@ const ReportLineSchema = z.object({
 
 const ReportEntrySchema = z.object({
 	day: z.string(), // YYYY-MM-DD, the local day it started on
+	project_name: z.string().optional(), // an API older than the name leaves it out
 	start: z.string(), // ISO datetime
 	end: z.string(), // ISO datetime
 	hours: z.number(),
@@ -541,6 +542,9 @@ export const ProjectOrganisationSchema = z.object({
 	name: z.string(),
 	logo_url: z.string().nullable().optional(),
 	shared_from: z.string(), // ISO datetime
+	// Only where the member connected the project: their rows from before stay theirs.
+	private_before: z.string().nullable().optional(), // ISO datetime
+	private_before_day: z.string().nullable().optional(), // YYYY-MM-DD
 	// Stage 3: the employer writes the contract, the absences and the
 	// adjustments; the member asks for days off.
 	contract_managed: z.boolean().optional().default(false),

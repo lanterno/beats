@@ -51,3 +51,4 @@ export {
 	useVisible,
 	useWithdrawAbsenceRequest,
 } from "./queries";
+export { useWaitingDecisions } from "./waiting";

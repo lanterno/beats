@@ -104,6 +104,7 @@ export function ContractDialog({
 						values={term}
 						onChange={setTerm}
 						errors={errors.term}
+						startsBalance
 						autoFocusField="scheduleType"
 					/>
 				)}
