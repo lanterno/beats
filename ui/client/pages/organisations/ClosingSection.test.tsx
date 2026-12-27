@@ -53,7 +53,7 @@ describe("ClosingSection", () => {
 
 	it("keeps deletion locked until the closing day, and says when", () => {
 		renderSection("2199-01-01");
-		const locked = screen.getByRole("button", { name: "Unlocks 2199-01-01" });
+		const locked = screen.getByRole("button", { name: "Can be deleted from Jan 1, 2199" });
 		expect(locked.hasAttribute("disabled")).toBe(true);
 	});
 

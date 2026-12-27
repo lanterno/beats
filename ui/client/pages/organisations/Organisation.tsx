@@ -39,7 +39,7 @@ import {
 } from "@/entities/organisation";
 import { ApiError, describeError } from "@/shared/api";
 import { ASSISTANT_NAME } from "@/shared/config";
-import { cn } from "@/shared/lib";
+import { cn, formatDateOnly } from "@/shared/lib";
 import { Button, Chip, Panel, TabPanel, Tabs, useConfirm } from "@/shared/ui";
 import { AboutYouLog } from "./AboutYouLog";
 import { AbsenceRequestsSection } from "./AbsenceRequestsSection";
@@ -293,26 +293,24 @@ export default function Organisation() {
 			{org.closesOn && (
 				<Panel role="status" padding="px-6 py-[18px]">
 					<p className="font-heading text-[15px] font-extrabold text-foreground">
-						{org.name} closes on {org.closesOn}.
+						{org.name} closes on {formatDateOnly(org.closesOn)}.
 					</p>
 					<p className={cn(LEAD, "mt-1")}>
 						Your hours stay yours: each of its projects comes back to you as your own when it
-						closes. Take{" "}
+						closes. You can take a copy from{" "}
 						<Link to={`/organisations/${id}/archive`} className={LINKISH}>
-							your archive's CSV
-						</Link>{" "}
-						if you want a copy
+							your archive
+						</Link>
+						.
 						{readsRecord(data.role) && (
 							<>
 								{" "}
-								— and the organisation's own copy is{" "}
 								<Link to={`/organisations/${id}/record`} className={LINKISH}>
-									the record's CSVs
-								</Link>
-								, which do not survive the closing
+									The organisation's record
+								</Link>{" "}
+								is deleted with it: only what is downloaded and printed before then remains.
 							</>
 						)}
-						.
 					</p>
 				</Panel>
 			)}
@@ -379,8 +377,8 @@ export default function Organisation() {
 							</p>
 							<p className="text-[13px] leading-normal font-medium text-foreground">
 								It never sees your flow scores, apps, repositories or idle time; your biometrics,{" "}
-								{ASSISTANT_NAME}, your calendar or insights; your tags; or any personal project.
-								Nothing about now crosses: a running timer is not in its figures.
+								{ASSISTANT_NAME}, your calendar or insights; your tags; or any personal project. A
+								timer that is still running is not in its figures until it stops.
 							</p>
 							<p className="text-[13px] leading-normal font-medium text-foreground">
 								Its audit log keeps a line for each thing done on your record, by whom and when.

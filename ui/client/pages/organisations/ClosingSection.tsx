@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import type { Organisation } from "@/entities/organisation";
 import { useBeginClosing, useCancelClosing, useDeleteOrganisation } from "@/entities/organisation";
 import { describeError } from "@/shared/api";
+import { formatDateOnly } from "@/shared/lib";
 import { Button, Dialog, useConfirm } from "@/shared/ui";
 import { Section } from "./Section";
 import { DANGER_HOVER, FIELD, LABEL, LEAD, LINKISH } from "./styles";
@@ -47,7 +48,7 @@ export function ClosingSection({ organisation }: { organisation: Organisation })
 		setError(null);
 		begin.mutate(closesOn, {
 			onSuccess: () => {
-				toast.success(`${organisation.name} closes on ${closesOn}`);
+				toast.success(`${organisation.name} closes on ${formatDateOnly(closesOn)}`);
 				setAsking(false);
 			},
 			onError: (err) => setError(describeError(err, "The closing could not be started.")),
@@ -58,7 +59,7 @@ export function ClosingSection({ organisation }: { organisation: Organisation })
 		const ok = await confirm({
 			title: `Delete ${organisation.name}?`,
 			detail:
-				"Its working-time record is destroyed with it — the record and compliance CSVs you downloaded are the copy that remains. Every member keeps their own hours: each project comes back to them as a personal one.",
+				"Its working-time record is deleted with it. What you downloaded and printed before is all that remains of it. Every member keeps their own hours: each project comes back to them as a personal one.",
 			confirmLabel: "Delete",
 		});
 		if (!ok) return;
@@ -76,11 +77,12 @@ export function ClosingSection({ organisation }: { organisation: Organisation })
 			{closing ? (
 				<>
 					<p className="text-[13px] leading-normal font-medium text-foreground">
-						{organisation.name} closes on <span className="font-mono">{closing}</span>. Every member
-						sees this and can take their archive; download the record and compliance CSVs for every
-						month the law makes you keep before the day — they are the copy that survives.
+						{organisation.name} closes on {formatDateOnly(closing)}. Every member sees this. From
+						that day you can delete it, and its working-time record is deleted with it. For every
+						month the law makes you keep, download the record and compliance CSVs before then, and
+						print the month too: balances are not in the CSVs. Approvals are in neither.
 					</p>
-					<div className="flex gap-2.5">
+					<div className="flex flex-wrap gap-2.5">
 						<Button
 							type="button"
 							variant="secondary"
@@ -103,17 +105,20 @@ export function ClosingSection({ organisation }: { organisation: Organisation })
 							className={DANGER_HOVER}
 							onClick={() => void deleteNow()}
 							disabled={!due || remove.isPending}
-							title={due ? undefined : `Deletion unlocks on ${closing}`}
 						>
-							{remove.isPending ? "Deleting…" : due ? "Delete now" : `Unlocks ${closing}`}
+							{remove.isPending
+								? "Deleting…"
+								: due
+									? "Delete now"
+									: `Can be deleted from ${formatDateOnly(closing)}`}
 						</Button>
 					</div>
 				</>
 			) : (
 				<>
 					<p className={LEAD}>
-						Closing gives every member notice in-app — at least 30 days — before the organisation
-						and its working-time record are deleted. Members keep their own hours either way: each
+						Closing tells every member in the app, at least 30 days before the organisation and its
+						working-time record can be deleted. Members keep their own hours either way: each
 						project comes back to them as a personal one.
 					</p>
 					<button type="button" onClick={() => setAsking(true)} className={LINKISH}>
@@ -145,8 +150,8 @@ export function ClosingSection({ organisation }: { organisation: Organisation })
 							/>
 						</div>
 						<p className={LEAD}>
-							Tracking carries on until then. Deletion stays locked until the day, and the closing
-							can be called off at any time before it.
+							Tracking carries on until then. You can delete the organisation from that day on, and
+							call the closing off at any time before you do.
 						</p>
 						{error && (
 							<p className="text-sm text-destructive-ink" role="alert">
