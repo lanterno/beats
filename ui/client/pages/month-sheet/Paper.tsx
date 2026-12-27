@@ -16,7 +16,7 @@ import { APP_NAME, HOSTED_WEB } from "@/shared/config";
 import { cn, formatDateOnly, parseIsoDate } from "@/shared/lib";
 
 const TH = "px-1.5 py-1 text-left align-bottom font-bold";
-const TD = "px-1.5 py-[3px] align-top";
+const TD = "px-1.5 py-[3px] align-top print:py-[2px]";
 const NUMBER = "text-right font-mono whitespace-nowrap";
 
 function dayName(iso: string): string {
@@ -50,6 +50,16 @@ function Row({ day, timezone }: { day: SheetDay; timezone: string }) {
 	);
 }
 
+/** That hours of this sheet are on another contract's sheet too, or an employer pays both. */
+function countedToo({ counted_by, worked }: MonthSheet): string {
+	return counted_by
+		.map(({ name, hours }) => {
+			const which = hours < worked ? `${hoursCell(hours)} of these hours are` : "These hours are";
+			return `${which} counted in the contract on ${name}, and are on its sheet too. `;
+		})
+		.join("");
+}
+
 export function Paper({
 	sheet,
 	person,
@@ -60,6 +70,12 @@ export function Paper({
 	madeWith: boolean;
 }) {
 	const title = `${person}, ${sheet.project}, ${monthTitle(sheet.month)}`;
+	// Without this line the total and the balance seem not to add up.
+	const elsewhere = sheet.counted_by.reduce((sum, { hours }) => sum + hours, 0);
+	const countsHere =
+		sheet.carried_forward !== null && elsewhere > 0 && elsewhere < sheet.worked
+			? sheet.worked - elsewhere
+			: undefined;
 	const facts = [
 		["Person", person],
 		["Project", sheet.project],
@@ -80,7 +96,7 @@ export function Paper({
 					</div>
 				))}
 			</dl>
-			<div className="mt-4 overflow-x-auto print:overflow-visible">
+			<div className="mt-4 overflow-x-auto print:mt-2 print:overflow-visible">
 				<table className="w-full min-w-[44rem] border-collapse print:min-w-0">
 					<thead>
 						<tr className="border-b-2 border-black">
@@ -118,15 +134,27 @@ export function Paper({
 							</td>
 							<td className={cn(TD, NUMBER)}>{signedHours(sheet.carried_forward)}</td>
 						</tr>
+						{countsHere !== undefined && (
+							<tr>
+								<th scope="row" colSpan={6} className={cn(TD, "text-left font-medium")}>
+									Of these, in this balance
+								</th>
+								<td className={cn(TD, NUMBER)}>{hoursCell(countsHere)}</td>
+								<td colSpan={2} />
+							</tr>
+						)}
 					</tbody>
 				</table>
 			</div>
 			<p className="mt-2 text-neutral-600">
+				{sheet.worked_elsewhere > 0 &&
+					`${hoursCell(sheet.worked_elsewhere)} of the hours worked were on other projects${sheet.organisation ? ` of ${sheet.organisation}` : ""}. `}
+				{countedToo(sheet)}
 				Hours in decimals: 7.50 is seven and a half. Times are those of {sheet.timezone}. A day's
 				balance is the one at its end.
 				{madeWith && ` Made with ${APP_NAME}, ${new URL(HOSTED_WEB).host}.`}
 			</p>
-			<div className="mt-10 grid grid-cols-2 gap-10 break-inside-avoid">
+			<div className="mt-10 grid grid-cols-2 print:mt-8 gap-10 break-inside-avoid">
 				<p className="border-t border-black pt-1">Date and signature, {person}</p>
 				<p className="border-t border-black pt-1">Date and signature, employer</p>
 			</div>

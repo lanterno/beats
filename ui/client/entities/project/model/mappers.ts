@@ -24,6 +24,7 @@ import type {
 	ContractDay,
 	ContractTerm,
 	ContractWeek,
+	CountedBy,
 	GoalOverride,
 	Ledger,
 	LedgerAdjustment,
@@ -64,6 +65,10 @@ export function toProject(apiProject: ApiProject): Project {
 					privateBefore: toPrivateBefore(apiProject.organisation),
 					privateBeforeAt: apiProject.organisation.private_before ?? undefined,
 					contractManaged: apiProject.organisation.contract_managed ?? false,
+					reach: apiProject.organisation.reach
+						? { fromDay: apiProject.organisation.reach.from_day ?? undefined }
+						: undefined,
+					countedBy: toCountedBy(apiProject.organisation),
 				}
 			: undefined,
 	};
@@ -73,6 +78,19 @@ export function toProject(apiProject: ApiProject): Project {
 function toPrivateBefore(api: ApiProjectOrganisation): string | undefined {
 	if (!api.private_before) return undefined;
 	return api.private_before_day ?? toIsoDate(parseUtcIso(api.private_before));
+}
+
+function toCountedBy(api: ApiProjectOrganisation): CountedBy | undefined {
+	const by = api.counted_by;
+	if (!by) return undefined;
+	const kept = toPrivateBefore(api);
+	return {
+		projectId: by.project_id,
+		name: by.name,
+		fromDay: by.from_day,
+		keptBefore: kept && kept > by.from_day ? kept : undefined,
+		assigned: by.assigned ?? true,
+	};
 }
 
 export function toApiProject(project: Project): ApiProject {
@@ -191,6 +209,7 @@ function toContractDay(api: ApiContractDay): ContractDay {
 		date: api.date,
 		expected: api.expected,
 		worked: api.worked,
+		workedElsewhere: api.worked_elsewhere || undefined,
 		holiday: api.holiday ?? undefined,
 		absence: api.absence
 			? {
@@ -208,6 +227,7 @@ export function toContractWeek(api: ApiContractWeek): ContractWeek {
 		weekOf: api.week_of,
 		expected: api.expected ?? undefined,
 		worked: api.worked,
+		workedElsewhere: api.worked_elsewhere || undefined,
 		remaining: api.remaining ?? undefined,
 		balance: api.balance ?? undefined,
 		balanceAsOf: api.balance_as_of ?? undefined,
@@ -248,6 +268,8 @@ function toLedgerWeek(api: ApiLedgerWeek): LedgerWeek {
 		effectiveGoalType: api.effective_goal_type,
 		effectiveGoalOverridden: api.effective_goal_overridden,
 		contractExpected: api.contract_expected,
+		contractWorked: api.contract_worked ?? undefined,
+		contractDays: api.contract_days ?? undefined,
 		balanceEnd: api.balance_end,
 		balanceMoved: api.balance_moved,
 		notes: api.notes.map(toLedgerNote),

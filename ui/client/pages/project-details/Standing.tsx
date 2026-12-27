@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useDismissInboxItem, useProjectHealth } from "@/entities/intelligence";
 import type {
 	ContractWeek,
+	CountedBy,
 	Ledger,
 	LedgerWeek,
 	ProjectKind,
@@ -23,7 +24,9 @@ import type {
 import {
 	balanceIsFinal,
 	balanceTone,
+	countedHours,
 	countedWeeks,
+	daysOffOn,
 	formatSignedHours,
 	isFirstWeek,
 	isTimeBasedOn,
@@ -41,6 +44,7 @@ import {
 import { describeError } from "@/shared/api";
 import { addIsoDays, cn, getDayName, mondayOfIso, parseIsoDate } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
+import { HoursCountOn } from "./CountedBy";
 import { longDate, shortDate } from "./dates";
 import { BIG_TONE, LABEL, LIVE_DOT } from "./styles";
 
@@ -63,6 +67,8 @@ export interface StandingProps {
 	ledgerError?: unknown;
 	/** The timer runs on this project. */
 	running: boolean;
+	/** The other project the timer runs on, where this one's contract counts its hours. */
+	runningOn?: string;
 	onBookTimeOff: () => void;
 	onEditGoal: () => void;
 	onAddContract: () => void;
@@ -183,6 +189,17 @@ function Balance({
 	onSetRegion: () => void;
 }) {
 	const contract = project.contract;
+	const countedBy = project.organisation?.countedBy;
+	if (!contract && countedBy) {
+		return (
+			<>
+				<p className={LABEL}>Balance</p>
+				<p className="mt-2.5 text-[15.5px] leading-normal text-foreground text-pretty">
+					<HoursCountOn countedBy={countedBy} todayIso={todayIso} />
+				</p>
+			</>
+		);
+	}
 	if (!contract && project.organisation?.contractManaged) {
 		return (
 			<>
@@ -338,6 +355,11 @@ function Balance({
 					{formatSignedHours(proj.stopNow)} if you stop now.
 				</p>
 			) : null}
+			{ended && countedBy && (
+				<p className={PROJ}>
+					<HoursCountOn countedBy={countedBy} todayIso={todayIso} />
+				</p>
+			)}
 			{regionNotice}
 		</>
 	);
@@ -357,12 +379,14 @@ function Average({
 	loading,
 	error,
 	todayIso,
+	countedBy,
 }: {
 	kind: ProjectKind;
 	ledger?: Ledger;
 	loading?: boolean;
 	error?: unknown;
 	todayIso: string;
+	countedBy?: CountedBy;
 }) {
 	const thisMonday = mondayOfIso(todayIso);
 	const closed = (ledger ? countedWeeks(ledger) : [])
@@ -398,7 +422,11 @@ function Average({
 				) : null}
 			</div>
 			<p className={cn(NOTICE, "mt-3.5")}>
-				No contract on {noun} — no balance, nothing owed. The goal is yours.
+				{countedBy ? (
+					<HoursCountOn countedBy={countedBy} todayIso={todayIso} />
+				) : (
+					`No contract on ${noun} — no balance, nothing owed. The goal is yours.`
+				)}
 			</p>
 		</>
 	);
@@ -418,6 +446,7 @@ export function Standing(props: StandingProps) {
 		ledgerLoading,
 		ledgerError,
 		running,
+		runningOn,
 		onBookTimeOff,
 		onEditGoal,
 		onAddContract,
@@ -437,7 +466,9 @@ export function Standing(props: StandingProps) {
 	const weekPending = dayJob && !!contract && !ended && openWeek === undefined;
 	// The contract governs the open week when the week route has an expectation for it.
 	const governed = dayJob && !!contract && openWeek?.expected !== undefined && !ended;
-	const worked = weekPending ? undefined : (openWeek?.worked ?? ledgerWeek?.worked);
+	const worked = weekPending
+		? undefined
+		: (openWeek?.worked ?? (ledgerWeek && countedHours(ledgerWeek)));
 
 	// The personal goal in force on the open week — the ledger resolves the
 	// override; the list's `effective_goal` covers the current week before
@@ -508,10 +539,17 @@ export function Standing(props: StandingProps) {
 				? Math.max(goal - worked, 0)
 				: null;
 
+	const elsewhere = weekPending ? 0 : (openWeek?.workedElsewhere ?? 0);
+	const timer = running ? "Timer running" : runningOn ? `Timer running on ${runningOn}` : null;
+
 	const label = weekLabel(openWeekOf, todayIso);
 	// A managed assignment's absences are the organisation's to write: the
 	// member asks in the rail's Time off panel instead of booking here.
-	const canBookTimeOff = dayJob && !!contract && project.organisation?.contractManaged !== true;
+	const canBookTimeOff =
+		dayJob &&
+		!!contract &&
+		project.organisation?.contractManaged !== true &&
+		!daysOffOn(project, todayIso);
 	const canEditGoal = !dayJob || !isTimeBasedOn(contract, todayIso);
 
 	return (
@@ -547,6 +585,7 @@ export function Standing(props: StandingProps) {
 							loading={ledgerLoading}
 							error={ledgerError}
 							todayIso={todayIso}
+							countedBy={project.organisation?.countedBy}
 						/>
 					)}
 					<HealthNotice projectId={project.id} />
@@ -584,10 +623,10 @@ export function Standing(props: StandingProps) {
 								<dt className={FIG_K}>Worked</dt>
 								<dd className={FIG_V}>
 									{worked === undefined ? (weekPending ? "…" : "—") : hours1(worked)}
-									{running && isCurrent && (
+									{timer && isCurrent && (
 										<>
-											<span className={LIVE_DOT} title="Timer running" aria-hidden="true" />
-											<span className="sr-only">, timer running</span>
+											<span className={LIVE_DOT} title={timer} aria-hidden="true" />
+											<span className="sr-only">, {timer.replace("T", "t")}</span>
 										</>
 									)}
 								</dd>
@@ -601,6 +640,11 @@ export function Standing(props: StandingProps) {
 								</div>
 							)}
 						</dl>
+					)}
+					{elsewhere >= 0.05 && (
+						<p className="mt-2 text-xs text-muted-foreground">
+							Worked includes {hours1(elsewhere)} on other {project.organisation?.name} projects.
+						</p>
 					)}
 					{nominal && <p className="mt-2 text-xs text-muted-foreground">{nominal}</p>}
 					{sentence && <Sentence text={sentence} />}

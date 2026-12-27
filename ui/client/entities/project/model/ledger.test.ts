@@ -513,6 +513,26 @@ describe("ledgerCsv", () => {
 		]);
 	});
 
+	it("sets all that the contract counts against its expectation, other projects' hours included", () => {
+		const elsewhere = (weekOf: string, patch: Partial<LedgerWeek>) =>
+			week(weekOf, { worked: 0, balanceEnd: null, ...patch });
+		const rows = ledgerRows(
+			ledger([
+				elsewhere("2026-08-31", { contractWorked: 40 }),
+				// Weeks with nothing on this project are no quiet ones.
+				elsewhere("2026-08-24", { contractWorked: 8, contractExpected: 0 }),
+				elsewhere("2026-08-17", { contractWorked: 8, contractExpected: 0 }),
+			]),
+			{ kind: "day_job" },
+			TODAY,
+		);
+		expect(ledgerCsv(rows).trim().split("\n").slice(1)).toEqual([
+			"2026-08-31,33.6,40,6.4,",
+			"2026-08-24,0,8,8,",
+			"2026-08-17,0,8,8,",
+		]);
+	});
+
 	it("writes the header, one line a week with blanks for nulls, and escapes a rule's note", () => {
 		const contract: Contract = {
 			...CONTRACT,

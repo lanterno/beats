@@ -10,7 +10,8 @@
  * A day's figure is the API's — `/contract/week` on a governed week, the
  * ledger elsewhere — so it agrees with the standing above and the ledger
  * below; the sessions are grouped by the same local-start-day rule
- * (`groupSessionsByLocalDay`), so they add up to it.
+ * (`groupSessionsByLocalDay`), so they add up to it. Where the contract counts
+ * hours on other projects, a day's are one line of their own under its sessions.
  */
 
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
@@ -31,7 +32,14 @@ import type {
 	LedgerWeek,
 	ProjectWithDuration,
 } from "@/entities/project";
-import { balanceTone, useProjects, weekNumber, weekRange } from "@/entities/project";
+import {
+	balanceTone,
+	countedDays,
+	countingProject,
+	useProjects,
+	weekNumber,
+	weekRange,
+} from "@/entities/project";
 import type { Session } from "@/entities/session";
 import {
 	groupSessionsByLocalDay,
@@ -56,8 +64,8 @@ import {
 import { Button, Panel } from "@/shared/ui";
 import { clock, hours1, hoursMinutes } from "./dates";
 import { LABEL, LINKISH, LIVE_DOT, NAV_BUTTON, SUB, TINT, TINT_PILL, TONE } from "./styles";
-import { useApprovedMonths } from "./useApprovedMonths";
-import type { RunningBeat } from "./useRunningBeat";
+import { useLockedDays } from "./useLockedDays";
+import type { CountedBeat, RunningBeat } from "./useRunningBeat";
 
 export interface WeekDaysProps {
 	project: ProjectWithDuration;
@@ -73,6 +81,8 @@ export interface WeekDaysProps {
 	openDay?: string;
 	/** The timer, when it runs on this project. */
 	running: RunningBeat | null;
+	/** The timer, when it runs on another project whose hours this one's contract counts. */
+	counted?: CountedBeat | null;
 	/**
 	 * A billed project's billing and every entry mark: each finished session
 	 * then carries its Billable pill. The running one has none — it is not
@@ -99,6 +109,8 @@ interface DayModel {
 	live: boolean;
 	/** Hours. */
 	worked: number;
+	/** The part of them on other projects, which the contract here counts. */
+	elsewhere: number;
 	/** Hours the contract expected; undefined off a governed week. */
 	expected?: number;
 	/** A holiday or an absence on the day; `absence` is what "Change" opens. */
@@ -156,7 +168,9 @@ function buildDays(
 		const contractDay = contractWeek?.days[i];
 		const live = liveDate === day.date;
 		const worked =
-			contractDay?.worked ?? ledgerWeek?.days[i] ?? day.totalMinutes / 60 + (live ? liveHours : 0);
+			contractDay?.worked ??
+			(ledgerWeek && countedDays(ledgerWeek)[i]) ??
+			day.totalMinutes / 60 + (live ? liveHours : 0);
 		let off: DayModel["off"];
 		if (contractDay?.holiday) {
 			// An absence stored on a holiday (booked before the region was set)
@@ -178,6 +192,7 @@ function buildDays(
 			sessions: day.sessions,
 			live,
 			worked,
+			elsewhere: contractDay?.workedElsewhere ?? 0,
 			expected: governed ? contractDay?.expected : undefined,
 			off,
 			bookable: governed && i < 5 && off === undefined,
@@ -187,7 +202,11 @@ function buildDays(
 
 	const [sat, sun] = [days[5], days[6]];
 	const empty = (d: DayModel) =>
-		d.sessions.length === 0 && !d.live && !d.off && !(d.expected !== undefined && d.expected > 0);
+		d.sessions.length === 0 &&
+		!d.live &&
+		!d.off &&
+		d.elsewhere <= 0 &&
+		!(d.expected !== undefined && d.expected > 0);
 	// Today keeps its own row, open by default, whatever the weekend holds.
 	if (
 		empty(sat) &&
@@ -267,6 +286,7 @@ export function WeekDays({
 	ledgerWeek,
 	openDay,
 	running,
+	counted,
 	billing,
 	onChangeAbsence,
 	onBookTimeOff,
@@ -304,10 +324,9 @@ export function WeekDays({
 				: { ...prev, [date]: !isOpen(date) },
 		);
 
-	const approvedMonths = useApprovedMonths(project);
+	const isLocked = useLockedDays(project);
 	/** Hours are added to a day that has come, in no month that is approved and so locked. */
-	const takesHours = (date: string) =>
-		date <= todayIso && !project.archived && !approvedMonths.has(date.slice(0, 7));
+	const takesHours = (date: string) => date <= todayIso && !project.archived && !isLocked(date);
 	const startAdding = (date: string) => {
 		setOpen((prev) => ({ ...prev, [date]: true }));
 		setAdding(date);
@@ -388,12 +407,13 @@ export function WeekDays({
 	const foot: string[] = [];
 	if (plannedHours !== undefined) foot.push(`Planned ${Math.round(plannedHours * 10) / 10} h`);
 	if (commitCount !== undefined) foot.push(`${commitCount} commit${commitCount === 1 ? "" : "s"}`);
-	if (running && isCurrent) {
+	const timer = running ?? counted;
+	if (timer && isCurrent) {
 		const since =
-			isoOfTimestamp(running.since) === todayIso
-				? clock(running.since)
-				: describeWhen(running.since, clock);
-		foot.push(`Timer running since ${since}`);
+			isoOfTimestamp(timer.since) === todayIso
+				? clock(timer.since)
+				: describeWhen(timer.since, clock);
+		foot.push(`Timer running${running ? "" : ` on ${counted?.on}`} since ${since}`);
 	}
 
 	const addHours = (day: DayModel) => (
@@ -466,8 +486,14 @@ export function WeekDays({
 				{days.map((day) => {
 					const hasSessions = day.sessions.length > 0 || day.live;
 					const canAdd = takesHours(day.date);
-					const canBook = day.bookable && onBookTimeOff !== undefined && !managed;
-					const expandable = hasSessions || canAdd;
+					// A day off belongs on the project whose contract counts the day.
+					const canBook =
+						day.bookable &&
+						onBookTimeOff !== undefined &&
+						!managed &&
+						!countingProject(project, allProjects ?? [], day.date);
+					const elsewhere = day.elsewhere >= 0.05;
+					const expandable = hasSessions || canAdd || elsewhere;
 					const opened = expandable && isOpen(day.date);
 					const closed = day.date < todayIso;
 					const count = day.sessions.length;
@@ -500,12 +526,17 @@ export function WeekDays({
 							)}
 							{day.live && <span className="shrink-0">running</span>}
 						</>
-					) : hasSessions ? (
+					) : hasSessions || elsewhere ? (
 						<span className="min-w-0 truncate">
 							{/* Beside a contract's figures a phone has no room for it; the row opens on them. */}
 							<span className={cn(day.expected !== undefined && "@max-[420px]/content:sr-only")}>
-								{count > 0 ? `${count} session${count === 1 ? "" : "s"}` : ""}
-								{count > 0 && day.live ? " · " : ""}
+								{[
+									count > 0 && `${count} session${count === 1 ? "" : "s"}`,
+									elsewhere && `${hours1(day.elsewhere)} h elsewhere`,
+								]
+									.filter(Boolean)
+									.join(" · ")}
+								{(count > 0 || elsewhere) && day.live ? " · " : ""}
 							</span>
 							{day.live ? "running" : ""}
 						</span>
@@ -553,6 +584,8 @@ export function WeekDays({
 							<div
 								className={cn(
 									"text-[12.5px] text-muted-foreground font-medium flex gap-2 items-center min-w-0 flex-wrap @max-[560px]/content:flex-nowrap @max-[560px]/content:overflow-x-clip @max-[560px]/content:whitespace-nowrap",
+									// A day off keeps its name whole and wraps; sessions give way on the line.
+									!day.off && "flex-nowrap",
 									offBelow && "@max-[560px]/content:row-start-2 @max-[560px]/content:col-span-full",
 								)}
 							>
@@ -571,7 +604,9 @@ export function WeekDays({
 									>
 										{canAdd && addHours(day)}
 										{/* Beside its sessions a row has room for one of the two. */}
-										{canBook && !(canAdd && hasSessions) && bookTimeOff(day, !canAdd)}
+										{canBook &&
+											!(canAdd && (hasSessions || elsewhere)) &&
+											bookTimeOff(day, !canAdd)}
 									</span>
 								)}
 							</div>
@@ -616,10 +651,10 @@ export function WeekDays({
 													<span className="text-[12.5px] font-bold font-mono text-foreground">
 														{clock(session.startTime)} → {clock(session.endTime)}
 													</span>
-													<span className="text-muted-foreground font-medium truncate flex gap-1.5 items-center min-w-0">
+													<span className="@container text-muted-foreground font-medium truncate flex gap-1.5 items-center min-w-0">
 														{session.note && <span className="truncate">{session.note}</span>}
 														{session.note && project.organisation && (
-															<span className="text-[10.5px] font-medium text-muted-foreground shrink-0 whitespace-nowrap">
+															<span className="text-[10.5px] font-medium text-muted-foreground min-w-0 truncate">
 																{project.organisation.name} can read this note
 															</span>
 														)}
@@ -641,7 +676,7 @@ export function WeekDays({
 														))}
 														{focusByBeat.has(session.id) && (
 															<span
-																className="text-[10.5px] font-bold text-muted-foreground bg-tint-other rounded-full px-1.5"
+																className="text-[10.5px] font-bold text-muted-foreground bg-tint-other rounded-full px-1.5 shrink-0 @max-[37px]:hidden"
 																title="Focus score"
 															>
 																◦ {Math.round(focusByBeat.get(session.id) ?? 0)}
@@ -728,6 +763,16 @@ export function WeekDays({
 												{hoursMinutes(
 													Math.max(0, now - parseUtcIso(running.since).getTime()) / 60_000,
 												)}
+											</span>
+										</div>
+									)}
+									{elsewhere && (
+										<div className="flex justify-between gap-3 px-3 py-1.5 text-[13px] text-muted-foreground">
+											<span className="font-medium min-w-0">
+												On other {project.organisation?.name} projects
+											</span>
+											<span className="shrink-0 whitespace-nowrap text-[12.5px] font-bold font-mono text-foreground">
+												{hoursMinutes(day.elsewhere * 60)}
 											</span>
 										</div>
 									)}

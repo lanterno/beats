@@ -225,13 +225,23 @@ function contractRules(contract: Contract, ledger: Ledger, todayIso: string): Ru
 	return rules;
 }
 
+/** A week's hours as its row shows them: against the contract, all that it counts. */
+export function countedHours(week: LedgerWeek): number {
+	return week.contractWorked ?? week.worked;
+}
+
+/** The seven days `countedHours` is the sum of. */
+export function countedDays(week: LedgerWeek): number[] {
+	return week.contractDays ?? week.days;
+}
+
 /**
  * A week with nothing to show: worked 0, and on a week the contract governs
  * nothing owed; elsewhere no goal and no override either — a missed goal is a
  * figure, and its cell is where the week's "No goal" override is set.
  */
 function isQuiet(week: LedgerWeek): boolean {
-	if (week.worked !== 0) return false;
+	if (countedHours(week) !== 0) return false;
 	if (week.contractExpected !== null) return week.contractExpected === 0;
 	return week.effectiveGoal === null && !week.effectiveGoalOverridden;
 }
@@ -286,7 +296,7 @@ export function weekDelta(ledger: Ledger, weekOf: string): number | null {
 	const week = ledger.weeks.find((w) => w.weekOf === weekOf);
 	if (!week) return null;
 	if (week.balanceMoved !== null) return week.balanceMoved;
-	if (week.contractExpected !== null) return roundHours(week.worked - week.contractExpected);
+	if (week.contractExpected !== null) return roundHours(countedHours(week) - week.contractExpected);
 	if (week.effectiveGoal !== null) return roundHours(week.worked - week.effectiveGoal);
 	return null;
 }
@@ -374,7 +384,7 @@ export function ledgerCsv(rows: LedgerRow[]): string {
 				[
 					week.weekOf,
 					csvCell(week.contractExpected ?? week.effectiveGoal),
-					csvCell(week.worked),
+					csvCell(countedHours(week)),
 					csvCell(row.delta),
 					csvCell(week.balanceEnd),
 				].join(","),

@@ -8,7 +8,7 @@
  * holiday list would come from.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiContract } from "@/shared/api";
 import { ManagedContractDialog } from "./ManagedContractDialog";
 
@@ -49,7 +49,7 @@ vi.mock("@/entities/organisation", async () => {
 		}),
 		useAdjustManagedBalance: () => ({ mutateAsync: adjust }),
 		useMembership: () => ({
-			data: { organisation: { holidayCountry: "DE", holidaySubdivision: "BY" } },
+			data: { organisation: { name: "Acme", holidayCountry: "DE", holidaySubdivision: "BY" } },
 		}),
 		useSetManagedContract: () => ({ isPending: false, mutate: setContract }),
 	};
@@ -146,6 +146,19 @@ describe("ManagedContractDialog", () => {
 		}
 	});
 
+	it("says that a contract has ended, and calls none of its terms in force", () => {
+		const contract = { ...wireContract(), ended_on: "2026-07-31" };
+		state.data = { projectId: "p1", userId: "u1", managed: true, contract };
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-15T10:00:00Z") });
+		try {
+			renderDialog();
+			expect(screen.getByText(/It ended on Jul 31, 2026\./)).toBeInTheDocument();
+			expect(screen.queryByText("(in force)")).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("keeps the rest of the contract when a term is removed", async () => {
 		state.data = { projectId: "p1", userId: "u1", managed: true, contract: wireContract() };
 		renderDialog();
@@ -189,7 +202,7 @@ describe("ManagedContractDialog", () => {
 		state.data = { projectId: "p1", userId: "u1", managed: true, contract: stored };
 		renderDialog();
 
-		fireEvent.click(screen.getByRole("button", { name: "Region, balance and vacation…" }));
+		fireEvent.click(screen.getByRole("button", { name: "Region, balance, vacation and end…" }));
 		fireEvent.change(screen.getByLabelText("Opening balance (hours)"), { target: { value: "3" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save contract" }));
 
@@ -309,5 +322,112 @@ describe("ManagedContractDialog", () => {
 
 		expect(screen.getByText("No contract is on record.")).toBeTruthy();
 		expect(screen.queryByText("Change contract from…")).toBeNull();
+	});
+});
+
+describe("which hours the contract counts", () => {
+	const all = () => screen.getByRole("radio", { name: "All of Acme's projects" });
+	const own = () => screen.getByRole("radio", { name: "Only Platform" });
+	const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+	const show = (data: object) => {
+		state.data = { projectId: "p1", userId: "u1", managed: true, reach: null, ...data };
+		renderDialog();
+	};
+	const setUp = () => {
+		fireEvent.click(screen.getByRole("button", { name: "Set up the contract…" }));
+		fireEvent.change(screen.getByLabelText(/^Full-time/, { selector: "input[type=number]" }), {
+			target: { value: "40" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save contract" }));
+	};
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-15T10:00:00Z") });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("is all projects from the first day for a contract still to be written", () => {
+		show({ contract: null });
+		expect(all()).toBeChecked();
+		setUp();
+		expect(setContract.mock.calls[0][0].reach).toEqual({});
+	});
+
+	it("is this project alone where another contract counts them all, and says which", () => {
+		show({ contract: null, reachTakenBy: { name: "Harbour Books", fromDay: "2026-02-02" } });
+		expect(all()).toBeDisabled();
+		expect(all()).toHaveAccessibleDescription(
+			/The contract on Harbour Books counts the hours on all projects from Feb 2, 2026/,
+		);
+		setUp();
+		expect(setContract.mock.calls[0][0].reach).toBeNull();
+	});
+
+	it("is all projects from today for a contract taken over from the member", () => {
+		show({ managed: false, contract: wireContract() });
+		expect(screen.queryByRole("radio")).toBeNull();
+		fireEvent.click(screen.getByLabelText("Managed by the organisation"));
+		expect(screen.getByLabelText("From")).toHaveValue("2026-03-15");
+		// From today on nothing that was counted changes.
+		expect(screen.queryByText(/This changes the balance/)).toBeNull();
+		save();
+		expect(setContract.mock.calls[0][0]).toMatchObject({
+			managed: true,
+			reach: { fromDay: "2026-03-15" },
+		});
+	});
+
+	it("shows what is stored on a managed contract, and sends it with no other change", () => {
+		show({ contract: wireContract() });
+		expect(own()).toBeChecked();
+		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+		fireEvent.click(screen.getByLabelText("Remove the term from Jun 1, 2026"));
+		expect(setContract.mock.calls[0][0].reach).toBeUndefined();
+	});
+
+	it("says since when a pick changes the balance, and holds Save on an emptied day", () => {
+		show({ contract: wireContract(), reach: { fromDay: "2026-03-01" } });
+		const from = screen.getByLabelText("From");
+		fireEvent.change(from, { target: { value: "" } });
+		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+		// The contract's first day is sent as such, wherever it moves later.
+		fireEvent.change(from, { target: { value: "2026-01-01" } });
+		expect(screen.getByText(/This changes the balance from Jan 1, 2026 on/)).toBeInTheDocument();
+		save();
+		expect(setContract.mock.calls[0][0].reach).toEqual({});
+
+		fireEvent.click(own());
+		expect(screen.getByText(/This changes the balance from Mar 1, 2026 on/)).toBeInTheDocument();
+		save();
+		expect(setContract.mock.calls[1][0].reach).toBeNull();
+	});
+
+	it("puts the stored day back when all projects are picked again", () => {
+		show({ contract: wireContract(), reach: { fromDay: "2026-03-01" } });
+		fireEvent.click(own());
+		fireEvent.click(all());
+		expect(screen.getByLabelText("From")).toHaveValue("2026-03-01");
+		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+	});
+
+	it("says that a term without weekly hours counts none elsewhere, and moves no balance", () => {
+		const objective = { effective_from: "2026-01-01", schedule_type: "objective" };
+		show({ contract: { ...wireContract(), terms: [objective] } });
+		fireEvent.click(all());
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-02-01" } });
+		expect(screen.getByText(/only those on Platform count/)).toBeInTheDocument();
+		expect(screen.queryByText(/This changes the balance/)).toBeNull();
+	});
+
+	it("sends no choice when the contract is handed back", () => {
+		show({ contract: wireContract(), reach: {} });
+		fireEvent.click(own());
+		fireEvent.click(screen.getByLabelText("Managed by the organisation"));
+		save();
+		expect(setContract.mock.calls[0][0]).toMatchObject({ managed: false });
+		expect(setContract.mock.calls[0][0].reach).toBeUndefined();
 	});
 });

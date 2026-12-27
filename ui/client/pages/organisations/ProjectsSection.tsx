@@ -21,14 +21,14 @@ import {
 	useOrgProjects,
 	useUnassignMember,
 } from "@/entities/organisation";
-import { describeError } from "@/shared/api";
+import { ApiError, describeError } from "@/shared/api";
 import { cn } from "@/shared/lib";
 import { Button, useConfirm } from "@/shared/ui";
 import { AssignMembersDialog } from "./AssignMembersDialog";
 import { CompanyHolidaysDialog } from "./CompanyHolidaysDialog";
 import { EnterTimeDialog } from "./EnterTimeDialog";
 import { KIND_LABELS } from "./kinds";
-import { ManagedContractDialog } from "./ManagedContractDialog";
+import { AROUND_THE_TERMS, ManagedContractDialog } from "./ManagedContractDialog";
 import { MergeProjectDialog } from "./MergeProjectDialog";
 import { OrgProjectDialog } from "./OrgProjectDialog";
 import { Section } from "./Section";
@@ -74,9 +74,33 @@ export function ProjectsSection({ organisationId }: { organisationId: string }) 
 			{ projectId: project.id, userId },
 			{
 				onSuccess: () => toast.success(`${name} is off ${project.name}`),
-				onError: (err) => toast.error(describeError(err, "The member could not be taken off.")),
+				onError: (err) => {
+					if (err instanceof ApiError && err.code === "CONTRACT_COUNTS_OTHERS") {
+						void endContractFirst(project, userId, name);
+					} else {
+						toast.error(describeError(err, "The member could not be taken off."));
+					}
+				},
 			},
 		);
+	};
+
+	/** The API refuses while the contract here counts hours on the member's other
+	 * projects, which would then be in no balance. The contract is where to go. */
+	const endContractFirst = async (project: OrgProject, userId: string, name: string) => {
+		const ok = await confirm({
+			title: "Their contract has to end first",
+			detail: `${name}'s contract on ${project.name} counts the hours on their other projects too. Give it a last day under “${AROUND_THE_TERMS}…”, then take ${name} off. If the organisation does not manage it, take it under management there first. Setting it to count ${project.name} alone works as well, but takes the hours on the others out of the balance.`,
+			confirmLabel: "Open the contract",
+		});
+		if (!ok) return;
+		setAct({
+			kind: "contract",
+			projectId: project.id,
+			projectName: project.name,
+			userId,
+			memberName: name,
+		});
 	};
 
 	return (

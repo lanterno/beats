@@ -21,6 +21,7 @@ const { hooks } = vi.hoisted(() => ({
 		useFocusScores: vi.fn(),
 		refreshFocusScores: vi.fn(),
 		timesheets: vi.fn<() => unknown[]>(() => []),
+		projects: vi.fn<() => unknown[]>(() => []),
 		navigationType: "PUSH",
 	},
 }));
@@ -38,7 +39,7 @@ vi.mock("@/entities/session", async () => {
 });
 vi.mock("@/entities/project", async () => {
 	const actual = await vi.importActual<typeof import("@/entities/project")>("@/entities/project");
-	return { ...actual, useProjects: () => ({ data: [] }) };
+	return { ...actual, useProjects: () => ({ data: hooks.projects() }) };
 });
 vi.mock("@/entities/intelligence", () => ({
 	useFocusScores: (weekOf?: string) => hooks.useFocusScores(weekOf),
@@ -344,6 +345,34 @@ describe("WeekDays", () => {
 		renderDays({ project });
 		expect(screen.queryByRole("button", { name: /Add hours/ })).not.toBeInTheDocument();
 		hooks.timesheets.mockReturnValue([]);
+	});
+
+	it("offers no day off on a day whose hours another project's contract counts", () => {
+		const own = { ...PROJECT.contract, endedOn: "2026-09-09" };
+		const organisation = { id: "o1", name: "Acme", contractManaged: false };
+		const project = { ...PROJECT, contract: own, organisation } as ProjectWithDuration;
+		const other = { ...PROJECT, id: "p2", organisation: { ...organisation, reach: {} } };
+		const offered = () =>
+			screen.queryAllByRole("button", { name: /^Book time off on/ }).map((b) => b.ariaLabel);
+		renderDays({ project, onBookTimeOff: vi.fn() });
+		expect(offered()).toContain("Book time off on Thu 10");
+		cleanup();
+
+		hooks.projects.mockReturnValue([other]);
+		renderDays({ project, onBookTimeOff: vi.fn() });
+		expect(offered()).toContain("Book time off on Tue 8");
+		expect(offered()).not.toContain("Book time off on Thu 10");
+		hooks.projects.mockReturnValue([]);
+	});
+
+	it("keeps a Saturday's row for hours on other projects, and says so in the day", async () => {
+		renderDays({
+			project: { ...PROJECT, organisation: { id: "o1", name: "Acme" } } as ProjectWithDuration,
+			contractWeek: { ...CONTRACT_WEEK, days: days({ 5: { worked: 2.5, workedElsewhere: 2.5 } }) },
+		});
+		expect(dayRow("Sat")).toHaveTextContent("2.5 h elsewhere");
+		await userEvent.click(row("Sat"));
+		expect(screen.getByText("On other Acme projects").nextSibling).toHaveTextContent("2h 30m");
 	});
 
 	it("opens the day that was asked for beside today", () => {

@@ -23,10 +23,19 @@ import {
 	useSubmitTimesheet,
 	useTimesheets,
 } from "@/entities/organisation";
-import { firstRecordedAt, type ProjectWithDuration, workSince } from "@/entities/project";
+import {
+	balanceIsFinal,
+	type CountedBy,
+	describeCountedBy,
+	firstRecordedAt,
+	type ProjectWithDuration,
+	reachesFrom,
+	useProjects,
+	workSince,
+} from "@/entities/project";
 import { useAllBeats } from "@/entities/session";
 import { describeError } from "@/shared/api";
-import { hoursText, parseUtcIso } from "@/shared/lib";
+import { hoursText, laterIso, parseUtcIso } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
 import { LABEL, LINKISH, SELECT_PILL } from "./styles";
 
@@ -62,6 +71,7 @@ function TimesheetsBlock({
 	userId,
 	todayIso,
 	since,
+	countedBy,
 }: {
 	organisationId: string;
 	projectId: string;
@@ -69,6 +79,8 @@ function TimesheetsBlock({
 	userId: string;
 	todayIso: string;
 	since?: string;
+	/** The contract on another project that counts these hours too. */
+	countedBy?: CountedBy;
 }) {
 	const id = useId();
 	const { data: timesheets } = useTimesheets(organisationId);
@@ -88,6 +100,8 @@ function TimesheetsBlock({
 			<h4 className={LABEL}>Timesheets</h4>
 			<p className="mt-1 text-xs text-muted-foreground font-medium leading-normal">
 				Approval freezes the month and locks its days; a decider can reopen it.
+				{countedBy && ` ${describeCountedBy(countedBy)}`}
+				{countedBy?.assigned && " Submit its month as well."}
 			</p>
 			{mine.length > 0 && (
 				<ul className="mt-1.5 flex flex-col" aria-label="Timesheets">
@@ -153,9 +167,25 @@ function TimesheetsBlock({
 export function OrganisationPanel({ project, todayIso, billed = false }: OrganisationPanelProps) {
 	const { data: memberships } = useMemberships();
 	const beats = useAllBeats().data;
+	const { data: projects } = useProjects();
 	const [connecting, setConnecting] = useState(false);
 	const active = (memberships ?? []).filter((m) => m.leftAt === undefined);
 	const organisation = project.organisation;
+
+	/** Which contract would count this project's hours, were it connected there and shared from that day. */
+	const countedNote = (organisationId: string, sharedFrom: string) => {
+		const holder = projects?.find(
+			(p) =>
+				p.organisation?.id === organisationId &&
+				p.contract &&
+				!balanceIsFinal(p.contract, todayIso) &&
+				reachesFrom(p),
+		);
+		const reaches = holder && reachesFrom(holder);
+		if (project.contract || !reaches) return undefined;
+		const fromDay = laterIso(reaches, sharedFrom);
+		return describeCountedBy({ projectId: holder.id, name: holder.name, fromDay, assigned: true });
+	};
 
 	if (organisation) {
 		const me = active.find((m) => m.organisation.id === organisation.id);
@@ -174,7 +204,9 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 					{describeHoursSeen(organisation, earlierToo)}.{" "}
 					{organisation.contractManaged
 						? `Your goal and local repo paths stay yours; ${organisation.name} manages the contract and your days off.`
-						: "Your goal, local repo paths and contract stay yours."}
+						: organisation.countedBy && !project.contract
+							? "Your goal and local repo paths stay yours."
+							: "Your goal, local repo paths and contract stay yours."}
 				</p>
 				<div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
 					<Link to={`/organisations/${organisation.id}/visible`} className={LINKISH}>
@@ -191,6 +223,7 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 						userId={me.userId}
 						todayIso={todayIso}
 						since={workSince(project, beats ?? [])}
+						countedBy={organisation.countedBy}
 					/>
 				)}
 			</Panel>
@@ -211,7 +244,7 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 				type="button"
 				variant="secondary"
 				size="sm"
-				className="mt-3"
+				className="mt-3 h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left"
 				onClick={() => setConnecting(true)}
 			>
 				<Building2 aria-hidden="true" />
@@ -222,6 +255,7 @@ export function OrganisationPanel({ project, todayIso, billed = false }: Organis
 					project={{ id: project.id, name: project.name }}
 					memberships={active}
 					todayIso={todayIso}
+					countedNote={countedNote}
 					onConnected={() => setConnecting(false)}
 					onClose={() => setConnecting(false)}
 				/>

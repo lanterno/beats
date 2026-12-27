@@ -10,7 +10,7 @@
 import { ChevronDown, ScrollText } from "lucide-react";
 import { useId, useState } from "react";
 import type { AuditEvent } from "@/entities/organisation";
-import { useAuditLog, useMembers, useOrgProjects } from "@/entities/organisation";
+import { auditDetail, useAuditLog, useMembers, useOrgProjects } from "@/entities/organisation";
 import { describeError } from "@/shared/api";
 import { APP_NAME } from "@/shared/config";
 import { formatDate, formatTime } from "@/shared/lib";
@@ -18,8 +18,17 @@ import { Button } from "@/shared/ui";
 import { Section } from "./Section";
 import { LEAD, LIST } from "./styles";
 
+/** Where the code's own words would say something else than what was done. */
+const EVENT_WORDS: Record<string, string> = {
+	"contract.managed": "Contract written",
+	"contract.released": "Contract handed back",
+	"contract.holidays": "Contract's holidays changed",
+	"timer.stopped_on_leave": "Timer stopped",
+};
+
 /** "timesheet.approved" → "Timesheet approved" — words, not a code. */
 function eventWords(event: string): string {
+	if (EVENT_WORDS[event]) return EVENT_WORDS[event];
 	const words = event.split(".").join(" ").split("_").join(" ");
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -71,47 +80,44 @@ export function AuditSection({ organisationId }: { organisationId: string }) {
 					) : (
 						<>
 							<ul className={`${LIST} mt-2`}>
-								{events.map((event, i) => (
-									<li
-										key={`${event.at}-${event.event}-${i}`}
-										className="py-2 text-[12.5px] space-y-0.5"
-									>
-										<div className="flex items-center gap-2 flex-wrap">
-											<span className="text-muted-foreground whitespace-nowrap">
-												{formatDate(event.at)}, {formatTime(event.at)}
-											</span>
-											<span className="font-bold text-foreground">{eventWords(event.event)}</span>
-											{event.subjectUserId && (
-												<span className="text-muted-foreground">
-													{memberName(event.subjectUserId)}
+								{events.map((event, i) => {
+									const project = event.projectId && projectName(event.projectId);
+									const detail = auditDetail(event);
+									return (
+										<li
+											key={`${event.at}-${event.event}-${i}`}
+											className="py-2 text-[12.5px] space-y-0.5"
+										>
+											<div className="flex items-center gap-2 flex-wrap">
+												<span className="text-muted-foreground whitespace-nowrap">
+													{formatDate(event.at)}, {formatTime(event.at)}
 												</span>
+												<span className="font-bold text-foreground">{eventWords(event.event)}</span>
+												{event.subjectUserId && (
+													<span className="text-muted-foreground">
+														{memberName(event.subjectUserId)}
+													</span>
+												)}
+												{project && <span className="text-muted-foreground">· {project}</span>}
+												{event.actorUserId && (
+													<span className="text-muted-foreground">
+														· by {memberName(event.actorUserId)}
+													</span>
+												)}
+												{event.actorKind === "operator" && (
+													// The platform's act, not a member's: the operator's
+													// id is never in the organisation's log, so the kind
+													// is all there is to say — and enough.
+													<span className="text-muted-foreground">· by {APP_NAME}</span>
+												)}
+											</div>
+											{/* A project's creation says its name, which the line above has. */}
+											{detail && detail !== project && (
+												<p className="text-muted-foreground">{detail}</p>
 											)}
-											{event.projectId && (
-												<span className="text-muted-foreground">
-													· {projectName(event.projectId)}
-												</span>
-											)}
-											{event.actorUserId && (
-												<span className="text-muted-foreground">
-													· by {memberName(event.actorUserId)}
-												</span>
-											)}
-											{event.actorKind === "operator" && (
-												// The platform's act, not a member's: the operator's
-												// id is never in the organisation's log, so the kind
-												// is all there is to say — and enough.
-												<span className="text-muted-foreground">· by {APP_NAME}</span>
-											)}
-										</div>
-										{Object.keys(event.details).length > 0 && (
-											<p className="text-muted-foreground">
-												{Object.entries(event.details)
-													.map(([k, v]) => `${k}: ${String(v)}`)
-													.join(" · ")}
-											</p>
-										)}
-									</li>
-								))}
+										</li>
+									);
+								})}
 							</ul>
 							{audit.hasNextPage && (
 								<Button

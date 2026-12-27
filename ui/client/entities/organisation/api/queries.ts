@@ -20,6 +20,7 @@ import type { ApiContract } from "@/shared/api";
 import { assistantNotesRootKey, organisationsRootKey } from "@/shared/api";
 import type {
 	CompanyDay,
+	ContractReach,
 	InviteInput,
 	OrganisationInput,
 	OrgProjectInput,
@@ -411,9 +412,11 @@ export function useAssignMembers(organisationId: string) {
 			// One PUT per member, in order. Assigning is idempotent on the
 			// server — an already-active assignment is returned, not doubled —
 			// so sending the whole pick again after a failure partway is safe.
+			const assigned = [];
 			for (const userId of userIds) {
-				await assignMember(organisationId, projectId, userId);
+				assigned.push(await assignMember(organisationId, projectId, userId));
 			}
+			return assigned;
 		},
 		// A failure partway has still assigned everyone before it.
 		onSettled: invalidate,
@@ -505,12 +508,14 @@ export function useSetManagedContract(organisationId: string) {
 			userId,
 			contract,
 			managed,
+			reach,
 		}: {
 			projectId: string;
 			userId: string;
 			contract: ApiContract | null;
 			managed: boolean;
-		}) => setManagedContract(organisationId, projectId, userId, contract, managed),
+			reach?: ContractReach | null;
+		}) => setManagedContract(organisationId, projectId, userId, contract, managed, reach),
 		onSuccess: invalidate,
 		retry: false,
 	});

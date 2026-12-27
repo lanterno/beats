@@ -169,6 +169,11 @@ export interface ProjectFormProps {
 	 * editable while the organisation held the pen).
 	 */
 	contractManagedBy?: string;
+	/**
+	 * The project whose contract counts the hours on this one, which has none of its
+	 * own (docs/organisations.md, decision 39): one set up here takes them from it.
+	 */
+	contractOn?: string;
 }
 
 function defaultValues(initial?: Partial<ProjectFormValues>): ProjectFormValues {
@@ -238,6 +243,7 @@ export function ProjectForm({
 	kindNotice,
 	lockedBy,
 	contractManagedBy,
+	contractOn,
 }: ProjectFormProps) {
 	const locked = lockedBy !== undefined;
 	const contractLocked = contractManagedBy !== undefined;
@@ -368,8 +374,10 @@ export function ProjectForm({
 			{locked && (
 				<p className="text-xs text-muted-foreground leading-normal">
 					{lockedBy} owns this project's name, colour, kind, description, repository and category.
-					{contractLocked
-						? ` ${contractManagedBy} manages the contract. Your goal and local repo paths are yours.`
+					{contractLocked &&
+						` ${contractManagedBy} manages the contract${contractOn ? ` on ${contractOn}, which counts the hours here` : ""}.`}
+					{contractLocked || !isDayJob
+						? " Your goal and local repo paths are yours."
 						: " Your goal, local repo paths and contract are yours."}
 				</p>
 			)}
@@ -520,7 +528,12 @@ export function ProjectForm({
 						Contract
 					</h3>
 
-					{!existingContract && (
+					{!existingContract && contractLocked && (
+						<p className="text-sm text-muted-foreground">
+							No contract on this project. Only {contractManagedBy} can set one up.
+						</p>
+					)}
+					{!existingContract && !contractLocked && (
 						<label className="flex items-start gap-2 text-sm text-foreground cursor-pointer">
 							<input
 								type="checkbox"
@@ -571,7 +584,7 @@ export function ProjectForm({
 							</p>
 						</div>
 					) : (
-						values.addContract && (
+						editsContract && (
 							<ContractTermFields
 								values={values.term}
 								onChange={(term) => set("term", term)}
@@ -580,6 +593,13 @@ export function ProjectForm({
 								autoFocusField={autoFocusField === "scheduleType" ? "scheduleType" : undefined}
 							/>
 						)
+					)}
+
+					{editsContract && !existingContract && contractOn && (
+						<p className="text-xs font-medium text-foreground leading-normal">
+							From its first day the hours here count towards this contract, and no longer towards
+							the one on {contractOn}, whose balance changes with them.
+						</p>
 					)}
 
 					{editsContract && (

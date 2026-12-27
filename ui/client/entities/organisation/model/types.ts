@@ -182,6 +182,8 @@ export interface MemberBalance {
 	worked: number;
 	expectedThrough: number;
 	adjusted: number;
+	/** The part of `worked` on other projects, where the contract counts those; absent when none. */
+	workedElsewhere?: number;
 }
 
 export interface MemberTotals {
@@ -192,14 +194,24 @@ export interface MemberTotals {
 }
 
 /** One member's slice of one project, as the organisation reads it. */
+export interface HoursOn {
+	projectId: string;
+	name: string;
+	hours: number;
+}
+
 export interface MemberRecord {
 	userId: string;
 	name: string;
 	sharedFrom: string;
 	/** Still assigned; false once they left the project or the organisation. */
 	active: boolean;
-	/** The month's hours. */
+	/** The month's hours on this project. */
 	hours: number;
+	/** The month's hours on other projects that the contract here counts; absent when none. */
+	monthElsewhere?: number;
+	/** The same, by project; none from an older API. */
+	monthElsewhereOn: HoursOn[];
 	entries: RecordEntry[];
 	absences: RecordAbsence[];
 	hasContract: boolean;
@@ -288,6 +300,10 @@ export interface FrozenMonth {
 	balanceEnd: number | null;
 	entries: number;
 	absenceDays: number;
+	/** The part of `worked` on other projects; absent when none. */
+	workedElsewhere?: number;
+	/** The contract counts the hours on other projects, whose days lock with the month. */
+	countsOtherProjects?: boolean;
 }
 
 /** A step in a sheet's history: a state it entered, or the terms changing under an approval. */
@@ -324,7 +340,24 @@ export interface Timesheet {
 	supersededAt?: string;
 	supersededBy?: string;
 	supersededByName?: string;
+	/** The projects whose own month has hours of this one too, since their contract counts them. */
+	countedBy: string[];
+	/** All of its hours, not only some of them. */
+	countedWhole: boolean;
+	/** On one's own approved sheet: the days on other projects that it keeps closed. */
+	countedDays: { projectId: string; first: string; last: string }[];
+	/** There is a contract on the project, or can be one: a day job's. */
+	takesContract: boolean;
 	history: TimesheetEvent[];
+}
+
+/**
+ * That a contract counts the member's hours on all of the organisation's
+ * projects, from `fromDay` or, without one, from the contract's first day
+ * (docs/organisations.md, decision 39).
+ */
+export interface ContractReach {
+	fromDay?: string; // YYYY-MM-DD
 }
 
 /** The employer's view of one assignment's contract. */
@@ -339,6 +372,10 @@ export interface ManagedContract {
 	 * mapping happens on the page.
 	 */
 	contract: ApiContract | null;
+	/** Null counts this project alone; undefined is an API older than the choice. */
+	reach?: ContractReach | null;
+	/** The person's contract on another project that counts all their hours, and since when. */
+	reachTakenBy?: { name: string; fromDay: string };
 }
 
 /** A day off the employer gives beside the public holidays. */

@@ -330,6 +330,7 @@ import type {
 	AuditEvent,
 	CompanyDay,
 	CompanyHolidays,
+	ContractReach,
 	FrozenMonth,
 	ManagedContract,
 	MyAuditEvent,
@@ -386,17 +387,25 @@ export async function fetchManagedContract(
 	return toManagedContract(parseApiResponse(ApiManagedContractSchema, data));
 }
 
-/** The wire contract comes from the project entity's `toApiContract`. */
+/**
+ * The wire contract comes from the project entity's `toApiContract`. A `reach`
+ * left out stays as it is.
+ */
 export async function setManagedContract(
 	organisationId: string,
 	projectId: string,
 	userId: string,
 	contract: ApiContract | null,
 	managed: boolean,
+	reach?: ContractReach | null,
 ): Promise<ManagedContract> {
 	const data = await put<unknown>(
 		`${BASE}/${organisationId}/projects/${projectId}/members/${userId}/contract`,
-		{ contract, managed },
+		{
+			contract,
+			managed,
+			...(reach !== undefined && { reach: reach && { from_day: reach.fromDay ?? null } }),
+		},
 	);
 	return toManagedContract(parseApiResponse(ApiManagedContractSchema, data));
 }

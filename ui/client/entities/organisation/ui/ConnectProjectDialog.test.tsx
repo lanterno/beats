@@ -67,6 +67,23 @@ describe("ConnectProjectDialog", () => {
 		expect(onConnected).toHaveBeenCalled();
 	});
 
+	it("says from which day the hours count elsewhere, by what is chosen to be shared", async () => {
+		render(
+			<ConnectProjectDialog
+				project={PROJECT}
+				memberships={[ACME]}
+				todayIso={TODAY}
+				countedNote={(_, sharedFrom) => `Counted from ${sharedFrom}.`}
+				onConnected={vi.fn()}
+				onClose={vi.fn()}
+			/>,
+		);
+		expect(screen.getByText(/Counted from 2026-10-24\./)).toBeInTheDocument();
+		await userEvent.click(screen.getByRole("radio", { name: /Share from a date/ }));
+		fireEvent.change(screen.getByLabelText("Share from"), { target: { value: "2026-10-10" } });
+		expect(screen.getByText(/Counted from 2026-10-10\./)).toBeInTheDocument();
+	});
+
 	it("sends the chosen day when sharing from a date, to the organisation picked", async () => {
 		render(
 			<ConnectProjectDialog

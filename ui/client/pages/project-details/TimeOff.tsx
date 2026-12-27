@@ -30,6 +30,7 @@ import {
 } from "@/entities/organisation";
 import type { Holiday, ProjectWithDuration, VacationYearWords } from "@/entities/project";
 import {
+	daysOffOn,
 	describeVacationYear,
 	halfDays,
 	useHolidayRegions,
@@ -40,6 +41,7 @@ import { describeError } from "@/shared/api";
 import { addIsoDays, cn, isWeekdayIso } from "@/shared/lib";
 import { Panel } from "@/shared/ui";
 import type { AbsenceBooking } from "./AbsenceDialog";
+import { CountingProject } from "./CountedBy";
 import { longDate, shortDate } from "./dates";
 import { RequestAbsenceDialog } from "./RequestAbsenceDialog";
 import { LABEL, LINKISH, SUB, TINT, TINT_PILL } from "./styles";
@@ -265,10 +267,13 @@ export function TimeOff({
 	bookButtonRef,
 }: TimeOffProps) {
 	const [expanded, setExpanded] = useState(false);
+	const contract = project.contract;
 	// On a managed assignment the contract is the organisation's to write:
 	// booking and changing give way to a request a decider approves.
 	const managed = project.organisation?.contractManaged === true ? project.organisation : null;
 	const [asking, setAsking] = useState(false);
+	// One recorded here before that stays, to be removed.
+	const bookedThere = daysOffOn(project, todayIso);
 	const year = Number(todayIso.slice(0, 4));
 	// "Fri Jan 1, 2027" under "Fri Dec 25": the list crosses into next year.
 	const dateOf = (iso: string) => (iso.startsWith(`${year}-`) ? shortDate(iso) : longDate(iso));
@@ -282,7 +287,6 @@ export function TimeOff({
 	const { data: nextYear } = useProjectHolidays(project.id, year + 1);
 	const { data: regions } = useHolidayRegions();
 
-	const contract = project.contract;
 	const vacation = contract?.vacation;
 	// The years the entitlement counts: from the opening's through the end's.
 	const counted =
@@ -320,15 +324,23 @@ export function TimeOff({
 				<h3 className={LABEL}>
 					Time off <span className={SUB}>upcoming</span>
 				</h3>
-				<button
-					ref={bookButtonRef}
-					type="button"
-					onClick={() => (managed ? setAsking(true) : onBook())}
-					className={cn(LINKISH, "ml-auto")}
-				>
-					{managed ? "Ask for time off" : "+ Book"}
-				</button>
+				{!bookedThere && (
+					<button
+						ref={bookButtonRef}
+						type="button"
+						onClick={() => (managed ? setAsking(true) : onBook())}
+						className={cn(LINKISH, "ml-auto")}
+					>
+						{managed ? "Ask for time off" : "+ Book"}
+					</button>
+				)}
 			</div>
+			{bookedThere && (
+				<p className="mt-2.5 text-[12.5px] text-muted-foreground font-medium leading-normal">
+					Days off go on <CountingProject countedBy={bookedThere} />, whose contract counts the
+					hours here.
+				</p>
+			)}
 
 			{error ? (
 				<p role="alert" className="mt-2.5 text-[12.5px] text-destructive-ink">
@@ -337,9 +349,11 @@ export function TimeOff({
 			) : isLoading ? (
 				<p className="mt-2.5 text-[12.5px] text-muted-foreground">Loading…</p>
 			) : entries.length === 0 ? (
-				<p className="mt-2.5 text-[12.5px] text-muted-foreground font-medium leading-normal">
-					Nothing coming up.
-				</p>
+				!bookedThere && (
+					<p className="mt-2.5 text-[12.5px] text-muted-foreground font-medium leading-normal">
+						Nothing coming up.
+					</p>
+				)
 			) : (
 				<ul className="mt-2.5 flex flex-col">
 					{visible.map((entry, i) => {
@@ -428,26 +442,28 @@ export function TimeOff({
 				</button>
 			)}
 
-			<div className="mt-2.5 pt-2.5 border-t border-border text-[12.5px] leading-[1.6] font-medium text-muted-foreground">
-				{counted && vacation ? (
-					vacationYear.error ? (
-						<p role="alert" className="text-destructive-ink">
-							{describeError(vacationYear.error, "Could not load the vacation count")}
-						</p>
-					) : vacationYear.data && absences ? (
-						<VacationTally
-							words={describeVacationYear(vacationYear.data, vacation, contract?.endedOn)}
-							year={year}
-							others={recorded(absences, year, ["sick", "other"])}
-						/>
+			{!(bookedThere && !counted && absences?.length === 0) && (
+				<div className="mt-2.5 pt-2.5 border-t border-border text-[12.5px] leading-[1.6] font-medium text-muted-foreground">
+					{counted && vacation ? (
+						vacationYear.error ? (
+							<p role="alert" className="text-destructive-ink">
+								{describeError(vacationYear.error, "Could not load the vacation count")}
+							</p>
+						) : vacationYear.data && absences ? (
+							<VacationTally
+								words={describeVacationYear(vacationYear.data, vacation, contract?.endedOn)}
+								year={year}
+								others={recorded(absences, year, ["sick", "other"])}
+							/>
+						) : (
+							<p>…</p>
+						)
 					) : (
-						<p>…</p>
-					)
-				) : (
-					<p>{absences ? tally(absences, year) : "…"}</p>
-				)}
-			</div>
-			{!contract?.holidayCountry && (
+						<p>{absences ? tally(absences, year) : "…"}</p>
+					)}
+				</div>
+			)}
+			{!contract?.holidayCountry && !bookedThere && (
 				<p className="mt-1 text-xs text-muted-foreground font-medium leading-normal">
 					Public holidays appear once the contract has a region.
 				</p>

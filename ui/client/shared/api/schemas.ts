@@ -73,6 +73,20 @@ export const ContractSchema = z.object({
 
 export type ApiContract = z.infer<typeof ContractSchema>;
 
+// An employer's contract that counts the member's hours on all of the
+// organisation's projects, from `from_day` or, where that is null, from its own
+// first day (docs/organisations.md, decision 39). Every field about it is
+// optional here: an older API sends none.
+const ContractReachSchema = z.object({ from_day: z.string().nullable().optional() });
+
+/** The contract, on another project, that counts a project's hours, and since when. */
+const CountedBySchema = z.object({
+	project_id: z.string(),
+	name: z.string(),
+	from_day: z.string(), // YYYY-MM-DD
+	assigned: z.boolean().optional().default(true), // still on that project
+});
+
 const AbsenceTypeSchema = z.enum(["vacation", "sick", "other"]);
 
 export const ApiAbsenceSchema = z.object({
@@ -119,6 +133,7 @@ export const ContractDaySchema = z.object({
 	date: z.string(), // YYYY-MM-DD
 	expected: z.number(),
 	worked: z.number(),
+	worked_elsewhere: z.number().optional(), // the part of `worked` on other projects
 	holiday: z.string().nullable().optional(),
 	absence: DayAbsenceSchema.nullable().optional(),
 });
@@ -129,6 +144,7 @@ export const ContractWeekSchema = z.object({
 	week_of: z.string(), // the Monday, YYYY-MM-DD
 	expected: z.number().nullable(),
 	worked: z.number(),
+	worked_elsewhere: z.number().optional(), // the part of `worked` on other projects
 	remaining: z.number().nullable(),
 	balance: z.number().nullable(),
 	// The proof of `balance`: opening + worked − expected_through + adjusted,
@@ -178,6 +194,11 @@ export const LedgerWeekSchema = z.object({
 	effective_goal_type: z.enum(["target", "cap"]),
 	effective_goal_overridden: z.boolean(),
 	contract_expected: z.number().nullable(),
+	// What stands against `contract_expected`, other projects' hours included
+	// where the contract counts them; null exactly when it is. `worked` and
+	// `days` are this project's own.
+	contract_worked: z.number().nullable().optional(),
+	contract_days: z.array(z.number()).length(7).nullable().optional(),
 	balance_end: z.number().nullable(),
 	// What the week's work moved the balance by, null exactly when
 	// `balance_end` is.
@@ -548,6 +569,10 @@ export const ProjectOrganisationSchema = z.object({
 	// Stage 3: the employer writes the contract, the absences and the
 	// adjustments; the member asks for days off.
 	contract_managed: z.boolean().optional().default(false),
+	// The contract on this project counts the hours on the organisation's other
+	// projects too; or the one on another project counts the hours on this one.
+	reach: ContractReachSchema.nullable().optional(),
+	counted_by: CountedBySchema.nullable().optional(),
 });
 
 export type ApiProjectOrganisation = z.infer<typeof ProjectOrganisationSchema>;
@@ -985,6 +1010,7 @@ const MemberBalanceSchema = z.object({
 	worked: z.number(),
 	expected_through: z.number(),
 	adjusted: z.number(),
+	worked_elsewhere: z.number().optional(), // the part of `worked` on other projects
 });
 
 const MemberTotalsSchema = z.object({
@@ -1000,6 +1026,11 @@ const MemberRecordSchema = z.object({
 	shared_from: z.string(),
 	active: z.boolean(),
 	hours: z.number(),
+	// The month's hours on other projects that the contract here counts.
+	month_elsewhere: z.number().optional(),
+	month_elsewhere_on: z
+		.array(z.object({ project_id: z.string(), name: z.string(), hours: z.number() }))
+		.optional(),
 	entries: z.array(RecordEntrySchema),
 	absences: z.array(RecordAbsenceSchema),
 	has_contract: z.boolean(),
@@ -1039,6 +1070,9 @@ export const ApiManagedContractSchema = z.object({
 	user_id: z.string(),
 	managed: z.boolean(),
 	contract: ContractSchema.nullable().optional(),
+	reach: ContractReachSchema.nullable().optional(),
+	// The person's contract on another project that counts all their hours already.
+	reach_taken_by: CountedBySchema.nullable().optional(),
 });
 /** The company holidays everybody on a project has in a year, whose contract is managed. */
 export const ApiCompanyHolidaysSchema = z.object({
@@ -1100,6 +1134,9 @@ export const ApiFrozenMonthSchema = z.object({
 	balance_end: z.number().nullable(),
 	entries: z.number(),
 	absence_days: z.number(),
+	worked_elsewhere: z.number().optional(), // the part of `worked` on other projects
+	// Whether the contract counted those, which it can with none of them in the month.
+	counts_other_projects: z.boolean().optional(),
 });
 
 export const ApiTimesheetSchema = z.object({
@@ -1119,6 +1156,15 @@ export const ApiTimesheetSchema = z.object({
 	superseded_at: z.string().nullable().optional(),
 	superseded_by: z.string().nullable().optional(),
 	superseded_by_name: z.string().nullable().optional(),
+	// The projects whose own month has hours of this one too, and whether all.
+	counted_by: z.array(z.string()).optional(),
+	counted_whole: z.boolean().optional(),
+	// On one's own sheet: the days on other projects that it keeps closed.
+	counted_days: z
+		.array(z.object({ project_id: z.string(), first: z.string(), last: z.string() }))
+		.optional(),
+	// Whether there is a contract here, or can be one.
+	takes_contract: z.boolean().optional(),
 	history: z.array(
 		z.object({
 			at: z.string(),

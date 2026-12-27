@@ -223,6 +223,12 @@ function toMemberRecord(api: ApiMemberRecord): MemberRecord {
 		sharedFrom: api.shared_from,
 		active: api.active,
 		hours: api.hours,
+		monthElsewhere: api.month_elsewhere || undefined,
+		monthElsewhereOn: (api.month_elsewhere_on ?? []).map((on) => ({
+			projectId: on.project_id,
+			name: on.name,
+			hours: on.hours,
+		})),
 		entries: api.entries.map(toEntry),
 		absences: api.absences.map((a) => ({ date: a.date, type: a.type, halfDay: a.half_day })),
 		hasContract: api.has_contract,
@@ -234,6 +240,7 @@ function toMemberRecord(api: ApiMemberRecord): MemberRecord {
 					worked: api.balance.worked,
 					expectedThrough: api.balance.expected_through,
 					adjusted: api.balance.adjusted,
+					workedElsewhere: api.balance.worked_elsewhere || undefined,
 				}
 			: undefined,
 		balanceWithheld: !api.balance && api.has_contract && api.balance_withheld,
@@ -314,6 +321,8 @@ export function toFrozenMonth(api: NonNullable<ApiTimesheet["frozen"]>): FrozenM
 		balanceEnd: api.balance_end,
 		entries: api.entries,
 		absenceDays: api.absence_days,
+		workedElsewhere: api.worked_elsewhere || undefined,
+		countsOtherProjects: api.counts_other_projects,
 	};
 }
 
@@ -335,6 +344,14 @@ export function toTimesheet(api: ApiTimesheet): Timesheet {
 		supersededAt: api.superseded_at ?? undefined,
 		supersededBy: api.superseded_by ?? undefined,
 		supersededByName: api.superseded_by_name ?? undefined,
+		countedBy: api.counted_by ?? [],
+		countedWhole: api.counted_whole ?? false,
+		countedDays: (api.counted_days ?? []).map((run) => ({
+			projectId: run.project_id,
+			first: run.first,
+			last: run.last,
+		})),
+		takesContract: api.takes_contract ?? true,
 		history: api.history.map((h) => ({
 			at: h.at,
 			by: h.by,
@@ -358,6 +375,10 @@ export function toManagedContract(api: ApiManagedContract): ManagedContract {
 		userId: api.user_id,
 		managed: api.managed,
 		contract: api.contract ?? null,
+		reach: api.reach && { fromDay: api.reach.from_day ?? undefined },
+		reachTakenBy: api.reach_taken_by
+			? { name: api.reach_taken_by.name, fromDay: api.reach_taken_by.from_day }
+			: undefined,
 	};
 }
 

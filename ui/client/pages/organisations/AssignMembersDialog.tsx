@@ -48,11 +48,24 @@ export function AssignMembersDialog({
 		if (chosen.length === 0) return;
 		setError(null);
 		try {
-			await assign.mutateAsync({ projectId: project.id, userIds: chosen.map((m) => m.userId) });
+			const assigned = await assign.mutateAsync({
+				projectId: project.id,
+				userIds: chosen.map((m) => m.userId),
+			});
+			// Somebody who was on it before has the contract they had then.
+			const back = chosen.filter((m) =>
+				assigned.some((a) => a.userId === m.userId && a.hasContract),
+			);
 			toast.success(
 				chosen.length === 1
 					? `${chosen[0].name} is on ${project.name}`
 					: `${chosen.length} members are on ${project.name}`,
+				back.length > 0
+					? {
+							description: `With the contract from before: ${back.map((m) => m.name).join(", ")}. It is the member's to change until the organisation manages it.`,
+							duration: 12_000,
+						}
+					: undefined,
 			);
 			onClose();
 		} catch (err) {

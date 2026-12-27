@@ -43,6 +43,25 @@ export interface ProjectOrganisation {
 	privateBeforeAt?: string;
 	/** Stage 3: the contract, absences and adjustments are the employer's to write. */
 	contractManaged: boolean;
+	/**
+	 * The contract on this project counts the member's hours on the organisation's
+	 * other projects too, from `fromDay` or, without one, from its first day
+	 * (docs/organisations.md, decision 39).
+	 */
+	reach?: { fromDay?: string };
+	/** The contract on another project that counts the hours on this one. */
+	countedBy?: CountedBy;
+}
+
+/** Whose contract counts a project's hours, and the day since which it does or will. */
+export interface CountedBy {
+	projectId: string;
+	name: string;
+	fromDay: string; // YYYY-MM-DD
+	/** Where the person kept hours back from after `fromDay`: the day before which those lie. */
+	keptBefore?: string; // YYYY-MM-DD
+	/** Still on that project: once they are not, it has no page and takes no month of theirs. */
+	assigned: boolean;
 }
 
 /**
@@ -139,6 +158,8 @@ export interface ContractDay {
 	expected: number;
 	/** Hours worked, by the local day each beat started on. */
 	worked: number;
+	/** The part of `worked` on the organisation's other projects; absent when none. */
+	workedElsewhere?: number;
 	holiday?: string; // the holiday's name
 	absence?: ContractDayAbsence;
 }
@@ -154,6 +175,8 @@ export interface ContractWeek {
 	weekOf: string; // the Monday, YYYY-MM-DD
 	expected?: number;
 	worked: number;
+	/** The part of `worked` on the organisation's other projects; absent when none. */
+	workedElsewhere?: number;
 	remaining?: number;
 	balance?: number;
 	/**
@@ -215,6 +238,10 @@ export interface LedgerAdjustment {
  *   null when nothing time-based governs the week (before the first term, an
  *   objective or 0 h term, any other kind of project), 0 when it owed nothing
  *   by circumstance (a week of vacation, after the contract ended).
+ * - `contractWorked`, `contractDays`: what stands against `contractExpected`,
+ *   with the hours the contract counts on other projects; absent when that is
+ *   null, and on an older API. `worked` and `days` are the project's own.
+ *   Read them through `countedHours` and `countedDays`.
  * - `balanceEnd`: the balance at the close of the week's Sunday, before
  *   Monday's adjustment. Null on the current week (the standing carries
  *   today's) and whenever `contractExpected` is null: one rule for the row.
@@ -238,6 +265,8 @@ export interface LedgerWeek {
 	effectiveGoalType: "target" | "cap";
 	effectiveGoalOverridden: boolean;
 	contractExpected: number | null;
+	contractWorked?: number;
+	contractDays?: number[];
 	balanceEnd: number | null;
 	balanceMoved: number | null;
 	notes: LedgerNote[];

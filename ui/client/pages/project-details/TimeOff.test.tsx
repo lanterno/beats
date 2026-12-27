@@ -8,6 +8,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Absence } from "@/entities/absence";
 import type { AbsenceRequest } from "@/entities/organisation";
@@ -129,7 +130,7 @@ function renderTimeOff(overrides: Partial<TimeOffProps> = {}) {
 		onOpenWeek: vi.fn(),
 		...overrides,
 	};
-	render(<TimeOff {...props} />);
+	render(<TimeOff {...props} />, { wrapper: MemoryRouter });
 	return props;
 }
 
@@ -144,6 +145,51 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("TimeOff", () => {
+	it("books nothing where another project's contract counts the hours, and keeps what is there", async () => {
+		const countedBy = {
+			projectId: "p2",
+			name: "Harbour Books",
+			fromDay: "2026-08-03",
+			assigned: true,
+		};
+		const organisation = { id: "o1", name: "Acme", contractManaged: false, countedBy };
+		const { onOpenAbsence } = renderTimeOff({
+			project: { ...PROJECT, contract: undefined, organisation } as ProjectWithDuration,
+		});
+		expect(screen.queryByRole("button", { name: "+ Book" })).not.toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Harbour Books" })).toBeInTheDocument();
+		// A day recorded before is still the person's to take away.
+		await userEvent.click(screen.getByRole("button", { name: /Zürich trip/ }));
+		expect(onOpenAbsence).toHaveBeenCalled();
+	});
+
+	it("books nothing either once the project's own contract is over, and does until then", () => {
+		const countedBy = {
+			projectId: "p2",
+			name: "Harbour Books",
+			fromDay: "2026-08-03",
+			assigned: true,
+		};
+		const organisation = { id: "o1", name: "Acme", contractManaged: false, countedBy };
+		const over = (endedOn: string) =>
+			({
+				...PROJECT,
+				contract: { ...PROJECT.contract, endedOn },
+				organisation,
+			}) as ProjectWithDuration;
+		renderTimeOff({ project: over("2026-08-02") });
+		expect(screen.queryByRole("button", { name: "+ Book" })).not.toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "Harbour Books" })).toBeInTheDocument();
+		cleanup();
+
+		const fromDay = "2027-01-01";
+		const later = { ...organisation, countedBy: { ...countedBy, fromDay } };
+		renderTimeOff({
+			project: { ...over("2026-12-31"), organisation: later } as ProjectWithDuration,
+		});
+		expect(screen.getByRole("button", { name: "+ Book" })).toBeInTheDocument();
+	});
+
 	it("lists what is coming by date, runs collapsed, holidays among them, and tallies the year", () => {
 		renderTimeOff();
 		const region = screen.getByRole("region", { name: "Time off" });

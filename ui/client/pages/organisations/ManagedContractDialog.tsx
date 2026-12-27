@@ -16,6 +16,10 @@
  * of one that is there (`ContractDialog`), and its holidays
  * (`ManagedHolidaysDialog`).
  *
+ * Which hours it counts, all of the organisation's projects or this one alone, is
+ * asked here too (`WhichHoursCount`), and sent only with the first contract or by
+ * Save where it differs from what is stored.
+ *
  * Every write PUTs the whole contract beside `managed`, as the member's
  * panel PUTs the whole contract, the holiday lists among it as they were. So
  * nothing is offered over a cached contract until this opening's own read is
@@ -36,12 +40,14 @@ import {
 import type { Contract, ContractTerm } from "@/entities/project";
 import {
 	AdjustmentDialog,
+	balanceIsFinal,
 	ContractDialog,
 	ContractTermDialog,
 	describeTerm,
 	placeTerm,
 	sortTerms,
 	termFormDefaults,
+	termHoursPerWeek,
 	termOn,
 	toApiContract,
 	toContract,
@@ -51,7 +57,19 @@ import { describeError } from "@/shared/api";
 import { formatDateOnly, todayIso } from "@/shared/lib";
 import { Button, Dialog } from "@/shared/ui";
 import { ManagedHolidaysDialog } from "./ManagedHolidaysDialog";
+import {
+	allFrom,
+	changedSince,
+	initialPick,
+	type ReachPick,
+	sameReach,
+	toReach,
+} from "./reachChoice";
 import { LABEL, LEAD } from "./styles";
+import { WhichHoursCount } from "./WhichHoursCount";
+
+/** What `ContractDialog` holds of a contract there is; `ProjectsSection` points to it. */
+export const AROUND_THE_TERMS = "Region, balance, vacation and end";
 
 type Editor =
 	| { mode: "contract" }
@@ -83,32 +101,62 @@ export function ManagedContractDialog({
 	// over it. An effect copying the query in would overwrite the toggle on
 	// any refetch an invalidation causes.
 	const [override, setOverride] = useState<boolean | null>(null);
+	const [picked, setPicked] = useState<ReachPick | null>(null);
 	const [editor, setEditor] = useState<Editor | null>(null);
 	const changeButton = useRef<HTMLButtonElement | null>(null);
 
 	const data = read.data;
 	const managed = override ?? data?.managed ?? false;
-	const dirty = data !== undefined && managed !== data.managed;
 	const contract: Contract | null = data?.contract ? toContract(data.contract) : null;
 	const terms = contract ? sortTerms(contract.terms) : [];
 	const today = todayIso();
-	const current = contract ? termOn(contract, today) : undefined;
+	const ended = contract !== null && balanceIsFinal(contract, today);
+	const current = contract && !ended ? termOn(contract, today) : undefined;
 	// Both answers must say managed: the stored one, because terms are the
 	// employer's to write only once the pen has actually changed hands, and
 	// the one on screen, because an unsaved "hand it back" is an intent to
 	// stop writing them.
 	const holdsThePen = (data?.managed ?? false) && managed;
 	const editable = contract !== null && holdsThePen;
+	// An API older than the choice sends no `reach`, and is asked for none.
+	const asksReach = managed && data?.reach !== undefined && (contract !== null || holdsThePen);
+	const first = terms[0]?.effectiveFrom;
+	// Only these terms count hours at all: the others keep no balance.
+	const owing = terms.filter(termHoursPerWeek);
+	const stored = data?.reach ? toReach({ all: true, from: data.reach.fromDay }, first) : null;
+	const pick =
+		picked ?? (data ? initialPick(data, { first, endedOn: contract?.endedOn }, today) : null);
+	const reach = asksReach && pick ? toReach(pick, first) : stored;
+	const reachChanged = !sameReach(stored, reach);
+	// A day field emptied, or half typed, is no day yet.
+	const unfinished = asksReach && pick?.all === true && pick.from === "";
+	// For a contract still to be written the choice goes with it, not by Save.
+	const dirty =
+		data !== undefined &&
+		(managed !== data.managed || (contract !== null && (reachChanged || unfinished)));
 
 	const saveNow = () => {
 		if (!data) return;
 		save.mutate(
-			{ projectId, userId, contract: data.contract, managed },
+			{
+				projectId,
+				userId,
+				contract: data.contract,
+				managed,
+				reach: contract && reachChanged ? reach : undefined,
+			},
 			{
 				onSuccess: () => {
 					toast.success(
-						managed ? "The organisation manages the contract" : "Management handed back",
+						!managed
+							? "Management handed back"
+							: data.managed
+								? "Contract saved"
+								: contract
+									? "The organisation manages the contract"
+									: "The contract can be set up now",
 					);
+					setPicked(null);
 					// Taken, the contract is written here next; handed back, there is
 					// nothing left to do.
 					if (managed) setOverride(null);
@@ -149,7 +197,11 @@ export function ManagedContractDialog({
 			open
 			onClose={() => !save.isPending && onClose()}
 			title={`${memberName}'s contract on ${projectName}`}
-			description="The terms start from what the member recorded; nothing is rewritten silently."
+			description={
+				data && !data.managed && contract
+					? "Taking the contract over changes none of its terms."
+					: undefined
+			}
 			contentClassName="sm:w-full sm:max-w-[420px]"
 		>
 			{read.error ? (
@@ -164,6 +216,8 @@ export function ManagedContractDialog({
 						{contract
 							? `A contract with ${terms.length} dated ${terms.length === 1 ? "term" : "terms"} is on record.`
 							: "No contract is on record."}
+						{contract?.endedOn &&
+							` It ${ended ? "ended" : "ends"} on ${formatDateOnly(contract.endedOn)}.`}
 					</p>
 					<label className="flex items-center gap-2 text-[13px] font-medium text-foreground">
 						<input
@@ -175,10 +229,36 @@ export function ManagedContractDialog({
 						Managed by the organisation
 					</label>
 
-					{managed && (
+					{managed && data.reach === undefined && (
 						<p className="text-[13px] leading-normal font-medium text-foreground">
 							Only hours on {projectName} count towards this contract, not those on other projects.
 						</p>
+					)}
+					{!managed && data.reach && first && (
+						<p className="text-[13px] leading-normal font-medium text-foreground">
+							This contract goes on counting the hours on all projects from{" "}
+							{formatDateOnly(data.reach.fromDay ?? first)}. That can be changed only while the
+							organisation manages it.
+						</p>
+					)}
+					{asksReach && pick && (
+						<WhichHoursCount
+							organisationName={organisation?.name ?? "the organisation"}
+							projectName={projectName}
+							pick={pick}
+							onPick={setPicked}
+							first={first}
+							allFrom={allFrom(stored, first, today)}
+							today={today}
+							takenBy={data.reachTakenBy}
+							partly={owing.length < terms.length}
+							changedSince={
+								first && owing.length > 0 && !unfinished
+									? changedSince(stored, reach, first, today)
+									: undefined
+							}
+							disabled={save.isPending}
+						/>
 					)}
 
 					{editable && (
@@ -242,7 +322,7 @@ export function ManagedContractDialog({
 								onClick={() => setEditor({ mode: "contract" })}
 								disabled={save.isPending}
 							>
-								{contract ? "Region, balance and vacation…" : "Set up the contract…"}
+								{contract ? `${AROUND_THE_TERMS}…` : "Set up the contract…"}
 							</Button>
 							{contract && (
 								<Button
@@ -271,9 +351,8 @@ export function ManagedContractDialog({
 					)}
 
 					<p className={LEAD}>
-						While managed, the contract is the organisation's hand: {memberName}'s own writes to its
-						terms, absences and adjustments are refused, and their days off become requests a
-						decider answers. Handing it back returns all of that to them.{" "}
+						While the organisation manages the contract, {memberName} cannot change it, and asks for
+						days off instead of booking them. Handing it back returns both to them.{" "}
 						{holdsThePen
 							? "A change that reaches into an approved month is saved. The month keeps its figures and is marked until it is reopened."
 							: managed && !(data.managed ?? false)
@@ -291,7 +370,12 @@ export function ManagedContractDialog({
 						>
 							{dirty ? "Cancel" : "Close"}
 						</Button>
-						<Button type="button" size="sm" onClick={saveNow} disabled={save.isPending || !dirty}>
+						<Button
+							type="button"
+							size="sm"
+							onClick={saveNow}
+							disabled={save.isPending || !dirty || unfinished}
+						>
 							{save.isPending ? "Saving…" : "Save"}
 						</Button>
 					</div>
@@ -300,7 +384,7 @@ export function ManagedContractDialog({
 
 			{editor?.mode === "contract" && (
 				<ContractDialog
-					title={contract ? "Region, balance and vacation" : `${memberName}'s contract`}
+					title={contract ? AROUND_THE_TERMS : `${memberName}'s contract`}
 					contract={contract ?? undefined}
 					region={{
 						holidayCountry: organisation?.holidayCountry ?? "",
@@ -310,10 +394,17 @@ export function ManagedContractDialog({
 					onClose={() => setEditor(null)}
 					onSave={(next, onError) =>
 						save.mutate(
-							{ projectId, userId, contract: toApiContract(next), managed: true },
+							{
+								projectId,
+								userId,
+								contract: toApiContract(next),
+								managed: true,
+								reach: !contract && asksReach ? reach : undefined,
+							},
 							{
 								onSuccess: () => {
 									toast.success(contract ? "Contract saved" : "Contract set up");
+									if (!contract) setPicked(null);
 									setEditor(null);
 								},
 								onError,

@@ -199,6 +199,17 @@ describe("ProjectDetails", () => {
 		expect(within(goal).getAllByText("8 h / week · target").length).toBeGreaterThan(0);
 	});
 
+	it("keeps the page of a project it has when a later read of it fails", async () => {
+		hooks.useProject.mockReturnValue({ data: PROJECT, isLoading: false, error: new Error("500") });
+		renderPage();
+		expect(await screen.findByRole("region", { name: "Days" })).toBeInTheDocument();
+		cleanup();
+
+		hooks.useProject.mockReturnValue({ data: null, isLoading: false, error: null });
+		renderPage();
+		expect(await screen.findByText("Project not found")).toBeInTheDocument();
+	});
+
 	it("shows the contract surfaces on a day job, and the region caveat until a region is set", async () => {
 		hooks.useProject.mockReturnValue({ data: DAY_JOB, isLoading: false, error: null });
 		hooks.useContractWeek.mockReturnValue({
@@ -292,6 +303,27 @@ describe("ProjectDetails", () => {
 		renderPage("/?week=garbage");
 		await screen.findByRole("region", { name: "Days" });
 		expect(screen.queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
+	});
+
+	it("polls too while a beat runs on a project whose hours the contract here counts", async () => {
+		const on = (countedBy?: object) => ({ ...PROJECT, id: "p2", organisation: { countedBy } });
+		hooks.fetchTimerStatus.mockResolvedValue({
+			isBeating: true,
+			since: new Date().toISOString(),
+			project: { id: "p2" },
+		});
+		const fromDay = todayIso();
+		hooks.useProjects.mockReturnValue({ data: [on({ projectId: "p1", name: "Alpha", fromDay })] });
+		renderPage();
+		await waitFor(() =>
+			expect(hooks.useProjectLedger).toHaveBeenLastCalledWith("p1", 8, { refetchInterval: 60_000 }),
+		);
+		cleanup();
+
+		hooks.useProjects.mockReturnValue({ data: [on()] });
+		renderPage();
+		await waitFor(() => expect(hooks.fetchTimerStatus).toHaveBeenCalledTimes(2));
+		expect(hooks.useProjectLedger).toHaveBeenLastCalledWith("p1", 8, { refetchInterval: false });
 	});
 
 	it("polls the current week and the ledger only while a beat runs on this project", async () => {

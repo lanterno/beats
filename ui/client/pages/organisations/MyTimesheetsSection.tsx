@@ -24,7 +24,7 @@ import {
 	useSubmitTimesheet,
 	useTimesheets,
 } from "@/entities/organisation";
-import { useProjects, workSince } from "@/entities/project";
+import { describeCountedBy, useProjects, workSince } from "@/entities/project";
 import { useAllBeats } from "@/entities/session";
 import { describeError } from "@/shared/api";
 import { Button, Chip } from "@/shared/ui";
@@ -96,7 +96,7 @@ export function MyTimesheetsSection({
 				</p>
 			) : mine.length > 0 ? (
 				<div className="flex items-end gap-2 flex-wrap">
-					<div>
+					<div className="min-w-0">
 						<label htmlFor={`${id}-project`} className={LABEL}>
 							Project
 						</label>
@@ -148,6 +148,12 @@ export function MyTimesheetsSection({
 					</Button>
 				</div>
 			) : null}
+			{project?.organisation?.countedBy && (
+				<p className={LEAD}>
+					{describeCountedBy(project.organisation.countedBy)}
+					{project.organisation.countedBy.assigned && " Submit its month as well."}
+				</p>
+			)}
 			{sheets.error ? (
 				<p className={LEAD} role="alert">
 					{describeError(sheets.error, "Your timesheets could not be read.")}
@@ -166,7 +172,7 @@ export function MyTimesheetsSection({
 								<Chip tone={TIMESHEET_STATUS_TONE[sheet.status]}>
 									{TIMESHEET_STATUS_LABELS[sheet.status]}
 								</Chip>
-								{supersededText(sheet) && <Chip tone="warn">Terms changed since</Chip>}
+								{supersededText(sheet) && <Chip tone="warn">Changed since</Chip>}
 								{(sheet.status === "changes_requested" || sheet.status === "reopened") && (
 									<Button
 										type="button"

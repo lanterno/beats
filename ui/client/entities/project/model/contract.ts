@@ -7,8 +7,8 @@
  */
 
 import type { ApiBeat } from "@/shared/api";
-import { earlierIso, laterIso, parseUtcIso, toIsoDate } from "@/shared/lib";
-import type { Contract, ContractTerm, Project, ScheduleType } from "./types";
+import { earlierIso, formatDateOnly, laterIso, parseUtcIso, toIsoDate } from "@/shared/lib";
+import type { Contract, ContractTerm, CountedBy, Project, ScheduleType } from "./types";
 
 const WORKDAYS_PER_WEEK = 5;
 
@@ -207,6 +207,78 @@ export function describeTerm(term: ContractTerm): string {
 	}
 }
 
+/**
+ * The first day the project's contract counts the hours on the organisation's
+ * other projects: the one the employer chose, and never before its own first.
+ */
+export function reachesFrom({
+	contract,
+	organisation,
+}: Pick<Project, "contract" | "organisation">): string | undefined {
+	const first = contract && sortTerms(contract.terms)[0]?.effectiveFrom;
+	if (!first || !organisation?.reach) return undefined;
+	return laterIso(first, organisation.reach.fromDay ?? first);
+}
+
+/**
+ * The contract on another project that takes the days off of somebody on this one
+ * today: a contract is owed less by its own project's days off alone, so the API
+ * refuses a new one here. Not while this project's own contract is still to end.
+ */
+export function daysOffOn(
+	{ contract, organisation }: Pick<Project, "contract" | "organisation">,
+	todayIso: string,
+): CountedBy | undefined {
+	const countedBy = organisation?.countedBy;
+	if (!countedBy || countedBy.fromDay > todayIso) return undefined;
+	return contract && !balanceIsFinal(contract, todayIso) ? undefined : countedBy;
+}
+
+/**
+ * The project whose contract counts the hours worked on this one on a day, where
+ * another of the organisation's does: never on a day this project's own contract
+ * covers. What `countedBy` says of today, for any day; the rule is the API's
+ * (`holder_of` in api/src/beats/domain/contract_reach.py).
+ */
+export function countingProject<P extends Pick<Project, "id" | "contract" | "organisation">>(
+	project: Pick<Project, "id" | "contract" | "organisation">,
+	projects: P[],
+	isoDate: string,
+): P | undefined {
+	const term = (contract: Contract | undefined) =>
+		contract && !balanceIsFinal(contract, isoDate) ? termOn(contract, isoDate) : undefined;
+	if (!project.organisation || term(project.contract)) return undefined;
+	// Of two, the one that began to last, then the one with the greater id.
+	let counting: { by: P; since: string } | undefined;
+	for (const other of projects) {
+		const from = reachesFrom(other);
+		const inForce = term(other.contract);
+		const counts =
+			other.id !== project.id &&
+			other.organisation?.id === project.organisation?.id &&
+			from !== undefined &&
+			from <= isoDate &&
+			inForce !== undefined &&
+			(termHoursPerWeek(inForce) ?? 0) > 0;
+		if (!counts) continue;
+		const since = `${from} ${other.id}`;
+		if (!counting || since > counting.since) counting = { by: other, since };
+	}
+	return counting?.by;
+}
+
+/** "From Dec 27, 2026, the contract on Harbour Books counts these hours too." */
+export function describeCountedBy(countedBy: CountedBy): string {
+	return `From ${formatDateOnly(countedBy.fromDay)}, the contract on ${countedBy.name} counts these hours too${butNotKept(countedBy)}.`;
+}
+
+/** What it does not count of them, where the person kept some back when they connected the project. */
+export function butNotKept({ keptBefore }: CountedBy): string {
+	return keptBefore
+		? `, but not those you kept back from before ${formatDateOnly(keptBefore)}`
+		: "";
+}
+
 type StampedBeat = Pick<ApiBeat, "project_id" | "start" | "end" | "organisation_id">;
 
 /**
@@ -234,7 +306,9 @@ export function firstRecordedAt(
  * the contract's first, or without one the day the member was put on it, and
  * neither before the day they connected it from. A session the organisation
  * reads from before that day comes first: one logged from before the assignment
- * or before the contract counts from is its record too.
+ * or before the contract counts from is its record too. So are the months of a
+ * contract that counts other projects' hours, from the day it does: what was kept
+ * back on this one is not in them.
  */
 export function workSince(
 	project: Pick<Project, "id" | "contract" | "organisation">,
@@ -245,7 +319,13 @@ export function workSince(
 	let since = project.contract
 		? sortTerms(project.contract.terms)[0]?.effectiveFrom
 		: toIsoDate(parseUtcIso(owner.sharedFrom));
-	if (since && owner.privateBefore) since = laterIso(since, owner.privateBefore);
+	if (since && owner.privateBefore) {
+		const reaches = reachesFrom(project);
+		since = laterIso(
+			since,
+			reaches ? earlierIso(reaches, owner.privateBefore) : owner.privateBefore,
+		);
+	}
 	const first = firstRecordedAt(project, beats);
 	if (!first) return since;
 	const day = toIsoDate(parseUtcIso(first));

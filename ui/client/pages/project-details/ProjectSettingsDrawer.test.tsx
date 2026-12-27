@@ -227,6 +227,32 @@ describe("ProjectSettingsDrawer", () => {
 		expect(hooks.unarchive).toHaveBeenCalledWith("p1", expect.anything());
 	});
 
+	it("offers no contract where another project's counts the hours, archived though that one is", () => {
+		const counted: Project = {
+			...DAY_JOB,
+			contract: undefined,
+			organisation: {
+				id: "o1",
+				name: "Acme",
+				sharedFrom: "2026-03-04T00:00:00Z",
+				contractManaged: false,
+				countedBy: {
+					projectId: "p2",
+					name: "Harbour Books",
+					fromDay: "2026-08-03",
+					assigned: true,
+				},
+			},
+		};
+		render(
+			<MemoryRouter>
+				<ProjectSettingsDrawer project={counted} open onClose={vi.fn()} />
+			</MemoryRouter>,
+		);
+		expect(screen.getByText(/Only Acme can set one up/)).toBeInTheDocument();
+		expect(screen.queryByLabelText(/Set up the contract now/)).not.toBeInTheDocument();
+	});
+
 	it("locks the organisation's fields on its project, sends them as they came, and names the owner instead of Archive", async () => {
 		const owned: Project = {
 			...DAY_JOB,

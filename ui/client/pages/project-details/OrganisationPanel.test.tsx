@@ -4,6 +4,7 @@
  * to connect only while the member belongs to an organisation, and never
  * when it is billed to a client, which the API would refuse.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,7 @@ const { hooks } = vi.hoisted(() => ({
 		timesheets: vi.fn<() => Timesheet[]>(() => []),
 		submit: vi.fn(),
 		beats: vi.fn<() => unknown[]>(() => []),
+		projects: vi.fn<() => unknown[]>(() => []),
 	},
 }));
 
@@ -30,6 +32,11 @@ vi.mock("@/entities/organisation", async () => {
 		useSubmitTimesheet: () => ({ mutate: hooks.submit, isPending: false }),
 	};
 });
+
+vi.mock("@/entities/project", async () => ({
+	...(await vi.importActual<object>("@/entities/project")),
+	useProjects: () => ({ data: hooks.projects() }),
+}));
 
 vi.mock("@/entities/session", async () => {
 	const actual = await vi.importActual<typeof import("@/entities/session")>("@/entities/session");
@@ -64,9 +71,11 @@ const PERSONAL: ProjectWithDuration = {
 
 function renderPanel(project: ProjectWithDuration, billed = false) {
 	render(
-		<MemoryRouter>
-			<OrganisationPanel project={project} todayIso="2026-10-24" billed={billed} />
-		</MemoryRouter>,
+		<QueryClientProvider client={new QueryClient()}>
+			<MemoryRouter>
+				<OrganisationPanel project={project} todayIso="2026-10-24" billed={billed} />
+			</MemoryRouter>
+		</QueryClientProvider>,
 	);
 }
 
@@ -76,6 +85,7 @@ describe("OrganisationPanel", () => {
 		hooks.timesheets.mockReturnValue([]);
 		hooks.submit.mockReset();
 		hooks.beats.mockReturnValue([]);
+		hooks.projects.mockReturnValue([]);
 	});
 	afterEach(cleanup);
 
@@ -166,6 +176,10 @@ describe("OrganisationPanel", () => {
 			month: "2026-08-01",
 			status: "submitted",
 			submittedAt: "2026-09-01T08:00:00Z",
+			countedBy: [],
+			countedWhole: false,
+			countedDays: [],
+			takesContract: true,
 			history: [],
 			...overrides,
 		});
@@ -241,6 +255,10 @@ describe("OrganisationPanel", () => {
 				month: "2026-08-01",
 				status: "submitted",
 				submittedAt: "2026-10-24T08:00:00Z",
+				countedBy: [],
+				countedWhole: false,
+				countedDays: [],
+				takesContract: true,
 				history: [],
 			},
 		]);
@@ -257,6 +275,41 @@ describe("OrganisationPanel", () => {
 		hooks.memberships.mockReturnValue([ACME]);
 		renderPanel(PERSONAL);
 		expect(screen.getByRole("button", { name: "Connect to Acme…" })).toBeInTheDocument();
+	});
+
+	it("says before a connect which contract would count the hours, from the later of the two days", () => {
+		hooks.memberships.mockReturnValue([ACME]);
+		const terms = [{ effectiveFrom: "2026-01-05", scheduleType: "custom", weeklyHours: 40 }];
+		const organisation = { id: "o1", name: "Acme", reach: {} };
+		hooks.projects.mockReturnValue([
+			{ id: "p2", name: "Office", contract: { terms }, organisation },
+		]);
+		renderPanel(PERSONAL);
+		fireEvent.click(screen.getByRole("button", { name: "Connect to Acme…" }));
+		// Shared from today, which is after the contract's first day.
+		expect(screen.getByRole("dialog")).toHaveTextContent(
+			"From Oct 24, 2026, the contract on Office counts these hours too.",
+		);
+	});
+
+	it("asks for the month of the contract that counts these hours only while the person is on it", () => {
+		hooks.memberships.mockReturnValue([ACME]);
+		const counted = (assigned: boolean) => ({
+			...PERSONAL,
+			organisation: {
+				id: "o1",
+				name: "Acme",
+				sharedFrom: "2026-03-03T23:00:00Z",
+				contractManaged: false,
+				countedBy: { projectId: "p2", name: "Office", fromDay: "2026-08-03", assigned },
+			},
+		});
+		renderPanel(counted(true));
+		expect(screen.getByText(/Submit its month as well\./)).toBeInTheDocument();
+		cleanup();
+		renderPanel(counted(false));
+		expect(screen.getByText(/the contract on Office counts these hours too/)).toBeInTheDocument();
+		expect(screen.queryByText(/Submit its month/)).not.toBeInTheDocument();
 	});
 
 	it("offers nothing without an active membership, or on a billed project", () => {

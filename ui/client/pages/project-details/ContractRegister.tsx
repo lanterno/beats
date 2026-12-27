@@ -35,6 +35,7 @@ import {
 	formatSignedHours,
 	permanentOverrideOn,
 	placeTerm,
+	reachesFrom,
 	sortTerms,
 	standingGoalOn,
 	termFormDefaults,
@@ -51,6 +52,7 @@ import {
 import { describeError } from "@/shared/api";
 import { cn, mondayOfIso } from "@/shared/lib";
 import { Button, Panel } from "@/shared/ui";
+import { CountingProject } from "./CountedBy";
 import { longDate, plainDate } from "./dates";
 import { type ChartStep, stepChartGeometry } from "./stepChart";
 import { LABEL, LINKISH } from "./styles";
@@ -443,6 +445,9 @@ function ContractVariant({
 	// shown at all: the page said "Managed by Acme" and left the per-term
 	// Edit and Remove, Holidays and the constants' Edit live (#419).
 	const managed = project.organisation?.contractManaged ?? false;
+	const reaches = reachesFrom(project);
+	// Said only where it is not simply the contract's first day.
+	const reachSince = reaches === terms[0]?.effectiveFrom ? undefined : reaches;
 
 	const country = regions?.find((r) => r.code === contract.holidayCountry);
 	const subdivision = country?.subdivisions.find((s) => s.code === contract.holidaySubdivision);
@@ -546,13 +551,24 @@ function ContractVariant({
 				})}
 			</ul>
 
-			<div className="mt-3.5">
+			<div className="mt-3.5 space-y-2">
+				{reaches && project.organisation && (
+					// Whoever manages it now: a contract handed back keeps what it counts.
+					<p className="text-xs text-muted-foreground font-medium leading-[1.6]">
+						{reachSince ? `From ${plainDate(reachSince)}, your` : "Your"} hours on{" "}
+						{project.organisation.name}'s other projects {ended ? "counted" : "count"} towards this
+						contract too, but for a project with a contract of its own.
+						{terms.some((term) => !termHoursPerWeek(term)) &&
+							" Under a term without weekly hours they do not."}
+					</p>
+				)}
 				{managed && project.organisation ? (
 					// Stage 3: the contract is the employer's to write (409 CONTRACT_MANAGED).
 					<p className="text-xs text-muted-foreground font-medium leading-[1.6]">
 						Managed by {project.organisation.name}: the terms, the holidays, the region, the opening
-						balance and the end are the organisation's to change. Only hours on {project.name} count
-						towards this contract, not those on other projects.
+						balance and the end are the organisation's to change.
+						{!reaches &&
+							` Only hours on ${project.name} count towards this contract, not those on other projects.`}
 					</p>
 				) : (
 					<Button
@@ -751,19 +767,41 @@ function GoalVariant({
 
 			{dayJobWithoutContract && (
 				<p className="mt-2.5 pt-2.5 border-t border-border text-xs text-muted-foreground font-medium leading-[1.6]">
-					No contract yet
-					{!project.organisation?.contractManaged && (
-						<button
-							type="button"
-							onClick={() => onOpenSettings("scheduleType")}
-							className={CONST_BUTTON}
-						>
-							Add contract
-						</button>
-					)}
+					<NoContract project={project} todayIso={todayIso} onOpenSettings={onOpenSettings} />
 				</p>
 			)}
 		</Panel>
+	);
+}
+
+/** A day job without a contract: how to add one, unless another project's counts its hours. */
+function NoContract({
+	project,
+	todayIso,
+	onOpenSettings,
+}: Pick<ContractRegisterProps, "project" | "todayIso" | "onOpenSettings">) {
+	const countedBy = project.organisation?.countedBy;
+	if (countedBy) {
+		return (
+			<>
+				{countedBy.fromDay > todayIso ? `From ${plainDate(countedBy.fromDay)}, counted` : "Counted"}{" "}
+				in the contract on <CountingProject countedBy={countedBy} />
+			</>
+		);
+	}
+	return (
+		<>
+			No contract yet
+			{!project.organisation?.contractManaged && (
+				<button
+					type="button"
+					onClick={() => onOpenSettings("scheduleType")}
+					className={CONST_BUTTON}
+				>
+					Add contract
+				</button>
+			)}
+		</>
 	);
 }
 
@@ -795,16 +833,7 @@ export function ContractRegister({
 				<h3 className={LABEL}>Contract</h3>
 				{/* The standing says what a contract brings; the rail only names the state. */}
 				<p className="mt-2.5 text-xs text-muted-foreground font-medium leading-[1.6]">
-					No contract yet
-					{!project.organisation?.contractManaged && (
-						<button
-							type="button"
-							onClick={() => onOpenSettings("scheduleType")}
-							className={CONST_BUTTON}
-						>
-							Add contract
-						</button>
-					)}
+					<NoContract project={project} todayIso={todayIso} onOpenSettings={onOpenSettings} />
 				</p>
 			</Panel>
 		);

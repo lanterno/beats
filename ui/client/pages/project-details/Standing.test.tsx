@@ -7,6 +7,7 @@
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
 	Contract,
@@ -237,6 +238,46 @@ describe("Standing on a day job", () => {
 		expect(screen.queryByText(/brought forward/)).not.toBeInTheDocument();
 		screen.getByRole("button", { name: "Add contract" }).click();
 		expect(props.onAddContract).toHaveBeenCalled();
+	});
+
+	it("points at the contract on another project that counts the hours, and offers none here", () => {
+		render(
+			<MemoryRouter>
+				<Standing
+					project={{
+						...BASE,
+						contract: undefined,
+						organisation: {
+							id: "o1",
+							name: "Acme",
+							sharedFrom: "2026-01-05T09:00:00Z",
+							contractManaged: false,
+							countedBy: {
+								projectId: "p2",
+								name: "Harbour Books",
+								fromDay: "2026-08-03",
+								assigned: true,
+							},
+						},
+					}}
+					todayIso={TODAY}
+					openWeekOf="2026-09-07"
+					running={false}
+					onBookTimeOff={vi.fn()}
+					onEditGoal={vi.fn()}
+					onAddContract={vi.fn()}
+					onSetRegion={vi.fn()}
+				/>
+			</MemoryRouter>,
+		);
+		expect(screen.getByRole("region", { name: "Where you stand" })).toHaveTextContent(
+			"Since Aug 3, 2026, hours here count towards your contract on Harbour Books.",
+		);
+		expect(screen.getByRole("link", { name: "Harbour Books" })).toHaveAttribute(
+			"href",
+			"/project/p2",
+		);
+		expect(screen.queryByRole("button", { name: "Add contract" })).not.toBeInTheDocument();
 	});
 
 	it("carries the missing-region caveat under the proof, linking to the drawer", async () => {

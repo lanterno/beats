@@ -30,11 +30,12 @@ export const TIMESHEET_STATUS_TONE: Record<TimesheetStatus, ChipTone> = {
 };
 
 /**
- * The one sentence under an approved month whose contract has since changed
- * (decision 23): the figures above are as approved and the month is still
- * locked, so the reader is told what moved and what the way back is, and
- * nothing is recomputed beside the frozen figure — two numbers side by side
- * is the confusion the frozen month exists to avoid.
+ * The one sentence under an approved month whose contract has since changed, or
+ * the hours it counts, by a contract on another project (decisions 23 and 39):
+ * the figures above are as approved and the month is still locked, so the reader
+ * is told what moved and what the way back is, and nothing is recomputed beside
+ * the frozen figure — two numbers side by side is the confusion the frozen month
+ * exists to avoid.
  */
 export function supersededText(sheet: Timesheet): string | null {
 	if (sheet.status !== "approved" || !sheet.supersededAt) return null;
@@ -44,7 +45,22 @@ export function supersededText(sheet: Timesheet): string | null {
 		year: "numeric",
 	});
 	const by = sheet.supersededByName ? ` by ${sheet.supersededByName}` : "";
-	return `The contract changed on ${day}${by}, after this month was approved. The figures are as approved and the month stays locked; reopen it to approve against the current terms.`;
+	return `The contract, or the hours it counts, changed on ${day}${by}, after this month was approved. The figures are as approved and the month stays locked; reopen it to approve it as it is now.`;
+}
+
+/**
+ * Where another project's month has this month's hours too: whoever decides both
+ * would otherwise read the same hours twice with nothing to say so
+ * (docs/organisations.md, decision 39). An approved month keeps them whatever its
+ * contract counts now, so nothing is said of the contract.
+ */
+export function countedElsewhereText(sheet: Timesheet): string | null {
+	const on = sheet.countedBy;
+	if (on.length === 0) return null;
+	const which = sheet.countedWhole ? "These hours" : "Some of these hours";
+	return on.length === 1
+		? `${which} are in the month on ${on[0]} too, among its hours on other projects.`
+		: `${which} are in the months on ${on.join(" and ")} too, among their hours on other projects.`;
 }
 
 /** "September 2026" from a sheet month's "2026-09-01" (or "2026-09"). */
@@ -53,9 +69,12 @@ export function sheetMonthTitle(month: string): string {
 	return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
-/** "42.5 h worked · 160 h expected · balance −12.3 h at the close". */
+/** "160 h worked (24 h on other projects) · 160 h expected · balance −12.3 h at the close". */
 export function frozenText(frozen: NonNullable<Timesheet["frozen"]>): string {
-	const parts = [`${hoursText(frozen.worked)} worked`];
+	const elsewhere = frozen.workedElsewhere
+		? ` (${hoursText(frozen.workedElsewhere)} on other projects)`
+		: "";
+	const parts = [`${hoursText(frozen.worked)} worked${elsewhere}`];
 	if (frozen.expected !== null) parts.push(`${hoursText(frozen.expected)} expected`);
 	if (frozen.balanceEnd !== null) {
 		const b = frozen.balanceEnd;

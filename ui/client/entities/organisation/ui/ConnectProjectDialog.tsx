@@ -25,6 +25,8 @@ export interface ConnectProjectDialogProps {
 	memberships: Membership[];
 	/** Today, YYYY-MM-DD: the latest day history can be shared from. */
 	todayIso: string;
+	/** What to say where the member's contract on a project there would count the hours shared from that day too. */
+	countedNote?: (organisationId: string, sharedFrom: string) => string | undefined;
 	onConnected: () => void;
 	onClose: () => void;
 }
@@ -42,6 +44,7 @@ export function ConnectProjectDialog({
 	project,
 	memberships,
 	todayIso,
+	countedNote,
 	onConnected,
 	onClose,
 }: ConnectProjectDialogProps) {
@@ -66,6 +69,8 @@ export function ConnectProjectDialog({
 	const pickOrganisation = choose(setOrganisationId);
 
 	const chosen = memberships.find((m) => m.organisation.id === organisationId);
+	const counted =
+		chosen && countedNote?.(chosen.organisation.id, (share === "from" && shareFrom) || todayIso);
 	const canSubmit = chosen !== undefined && (share === "fresh" || shareFrom !== "");
 
 	const submit = () => {
@@ -169,6 +174,7 @@ export function ConnectProjectDialog({
 					<p className="mt-2 text-xs text-muted-foreground leading-normal">
 						{chosen?.organisation.name ?? "The organisation"} will see the hours and absences on
 						this project from that day on, and nothing before.
+						{counted && ` ${counted}`}
 					</p>
 				</fieldset>
 

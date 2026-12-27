@@ -152,9 +152,9 @@ service worker, and as `404.html`, which Firebase sends with a real 404. A copy 
 has no home page, and there `index.html` stays the shell.
 
 `node scripts/made-up-organisation.mjs` makes an organisation of eight the same way, to look
-at on a copy of your own: contracts, days off, months approved and one waiting. With `--show`
-it leaves the owner's window and an employee's open. Both scripts take their people from
-`scripts/people.mjs`.
+at on a copy of your own: contracts, one of which counts its own project alone, days off,
+months approved and one waiting. With `--show` it leaves the owner's window and an employee's
+open. Both scripts take their people from `scripts/people.mjs`.
 
 ## The timer and the first screen
 
@@ -230,7 +230,19 @@ beside the column from 860 px of it. Every figure is the API's, a ledger row's +
 on a week that closes (its `balance_moved`); the page's own arithmetic — the sentence,
 the Sunday projection, the ledger's rows, and the +/− on a week without a close
 (worked − expected, else worked − goal) — is pure functions in `entities/project/model`
-(`standing.ts`, `ledger.ts`), a test per branch. Tests and E2E specs find the panels by their region names, never by class.
+(`standing.ts`, `ledger.ts`), a test per branch.
+
+An organisation's contract may count the hours on its other projects too (docs/organisations.md,
+decision 39). `organisation.reach` says so on the contract's own project: its week and days carry the
+part from elsewhere, a ledger week is read through `countedHours` and `countedDays` (`worked` and
+`days` are the project's own), and the reads poll while a timer runs on a project it counts
+(`useCountedBeat`). On such a project `organisation.countedBy` names the contract: the page points
+there (`CountedBy.tsx`) and, without a contract of its own, offers neither to add one nor to book a
+day off. `useLockedDays` is every day an approved month locks, the counting contract's included, as
+it counts now and as its month was approved (`countedDays`); which contract that is on a day is
+`countingProject`, and that one locks no day kept back at a connect.
+
+Tests and E2E specs find the panels by their region names, never by class.
 
 ## A month to print
 
@@ -239,6 +251,7 @@ the Sunday projection, the ledger's rows, and the +/− on a week without a clos
 the paper: a sheet per project and person, black on white in both hours, each on a page of its
 own (docs/work-contracts.md § *The month, printed*). Every figure is the API's
 (`entities/month-sheet`), and the clock is read in the sheet's timezone, never the reader's.
+Where another project's contract counts the hours too, the footer says so (`counted_by`).
 The sheet names the app in its last sentence until the box in the bar is taken off (`useMadeWith`,
 one choice with the client's report). On the person's own sheet, while the account has no name, the
 bar says that it goes out under their address and links to where the name is set.
@@ -508,7 +521,10 @@ record. Contract… (`ManagedContractDialog`) toggles management and, where the
 organisation manages the contract, lists its terms with edit, remove and "Change
 contract from…" — through `ContractTermDialog`, the same dialog the member's register
 opens, so a term is validated and corrected the same way on both sides; it is offered
-only while managed, since the terms are otherwise the member's own. A first contract, and the
+only while managed, since the terms are otherwise the member's own. *Which hours count*
+(`WhichHoursCount`, its rules in `reachChoice.ts`) is all of the organisation's projects or this one:
+all from the first day for a first contract, all from today for one taken over from the member, and
+for one already managed what is stored, which only a pick changes. A first contract, and the
 region, opening balance, end and vacation of one, are `ContractDialog` there, on the same
 `ContractFrameFields` as the member's project form, and a payout or a reset is the
 `AdjustmentDialog` of the project page, whose "Adjust balance" is then not offered. "Holidays…" there is `ManagedHolidaysDialog`: the

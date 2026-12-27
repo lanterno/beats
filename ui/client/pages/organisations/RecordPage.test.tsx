@@ -25,6 +25,7 @@ const RECORD: OrgRecord = {
 					sharedFrom: "2026-03-03T23:00:00Z",
 					active: true,
 					hours: 12.5,
+					monthElsewhereOn: [],
 					entries: [
 						{
 							day: "2026-10-02",
@@ -112,6 +113,38 @@ describe("RecordPage", () => {
 		cleanup();
 		renderPage("record", { data: without(false) });
 		expect(screen.getByText("No balance: the contract owes no hours today.")).toBeInTheDocument();
+	});
+
+	it("names where hours counted twice are, on both projects", () => {
+		const [payroll] = RECORD.projects;
+		const ada = payroll!.members[0]!;
+		renderPage("record", {
+			data: {
+				...RECORD,
+				projects: [
+					{
+						...payroll!,
+						members: [
+							{
+								...ada,
+								monthElsewhere: 6,
+								monthElsewhereOn: [{ projectId: "p2", name: "Training", hours: 6 }],
+							},
+						],
+					},
+					{
+						project: { id: "p2", name: "Training", archived: false, kind: "side_project" },
+						members: [{ ...ada, hours: 8, hasContract: false, balance: undefined }],
+					},
+				],
+			},
+		});
+		expect(screen.getByRole("region", { name: "Payroll" })).toHaveTextContent(
+			/Also counted in this contract .*: Training 6 h\./,
+		);
+		expect(screen.getByRole("region", { name: "Training" })).toHaveTextContent(
+			"The contract on Payroll counts 6 h of these hours, and has them in its month too.",
+		);
 	});
 
 	it("on /visible, says whose data this is", () => {

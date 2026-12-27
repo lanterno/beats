@@ -6,16 +6,26 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Assignment, Member, OrgProject } from "@/entities/organisation";
+import { ApiError } from "@/shared/api";
 import { ProjectsSection } from "./ProjectsSection";
 
-const { state, assignMembers } = vi.hoisted(() => ({
+vi.mock("./ManagedContractDialog", () => ({
+	AROUND_THE_TERMS: "Region and end",
+	ManagedContractDialog: ({ memberName }: { memberName: string }) => (
+		<div role="dialog" aria-label={`${memberName}'s contract`} />
+	),
+}));
+
+const { state, assignMembers, unassign } = vi.hoisted(() => ({
 	state: {
 		projects: [] as unknown[],
 		members: [] as unknown[],
 	},
-	assignMembers: vi.fn().mockResolvedValue(undefined),
+	assignMembers: vi.fn().mockResolvedValue([]),
+	unassign: vi.fn(),
 }));
 
 vi.mock("@/entities/organisation", async () => {
@@ -26,7 +36,7 @@ vi.mock("@/entities/organisation", async () => {
 		useOrgProjects: () => ({ data: state.projects, error: null }),
 		useMembers: () => ({ data: state.members, error: null }),
 		useAssignMembers: () => ({ isPending: false, mutateAsync: assignMembers }),
-		useUnassignMember: () => ({ isPending: false, mutate: vi.fn() }),
+		useUnassignMember: () => ({ isPending: false, mutate: unassign }),
 	};
 });
 
@@ -95,6 +105,26 @@ describe("ProjectsSection", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 	});
 
+	it("says whose contract from before came back with the assignment", async () => {
+		state.members = [member("u1", "Nour"), member("u2", "Omar")];
+		state.projects = [project([])];
+		const back = { ...assignment("u2", "Omar"), hasContract: true };
+		assignMembers.mockResolvedValueOnce([assignment("u1", "Nour"), back]);
+		const said = vi.spyOn(toast, "success");
+		renderSection();
+		fireEvent.click(screen.getByRole("button", { name: "Assign members to Platform" }));
+		for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+		fireEvent.click(screen.getByRole("button", { name: "Assign 2 members" }));
+		await waitFor(() =>
+			expect(said).toHaveBeenCalledWith(
+				"2 members are on Platform",
+				expect.objectContaining({
+					description: expect.stringContaining("With the contract from before: Omar."),
+				}),
+			),
+		);
+	});
+
 	it("says every member is on the project instead of hiding the control", () => {
 		state.members = [member("u1", "Nour"), member("u2", "Omar")];
 		state.projects = [project([assignment("u1", "Nour"), assignment("u2", "Omar")])];
@@ -118,6 +148,20 @@ describe("ProjectsSection", () => {
 		expect(offered.map((b) => b.getAttribute("aria-label"))).toEqual([
 			"Company holidays on Platform",
 		]);
+	});
+
+	it("leads to the contract that has to end before somebody is taken off", async () => {
+		state.members = [member("u1", "Nour"), member("u2", "Omar")];
+		state.projects = [project([assignment("u2", "Omar")])];
+		unassign.mockImplementation((_which, { onError }) =>
+			onError(new ApiError(409, "End it first.", "CONTRACT_COUNTS_OTHERS")),
+		);
+		renderSection();
+
+		fireEvent.click(screen.getByRole("button", { name: "Take Omar off Platform" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Take off" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Open the contract" }));
+		expect(await screen.findByRole("dialog", { name: "Omar's contract" })).toBeInTheDocument();
 	});
 
 	it("points the only member at inviting people", () => {

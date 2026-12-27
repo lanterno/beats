@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	balanceTone,
+	countingProject,
 	describeBalance,
 	describeTerm,
 	formatSignedHours,
@@ -150,6 +151,21 @@ describe("workSince", () => {
 		expect(workSince({ id: "p1", organisation, contract }, older)).toBe("2026-01-05");
 	});
 
+	it("goes back past a day kept back to where the contract counts the other projects' hours", () => {
+		const connected = { ...organisation, privateBefore: "2026-11-15" };
+		const contract: Contract = {
+			terms: [{ effectiveFrom: "2026-01-05", scheduleType: "custom", weeklyHours: 40 }],
+			openingBalanceHours: 0,
+			companyHolidays: [],
+			holidaysNotGiven: [],
+		};
+		const since = (reach: ProjectOrganisation["reach"]) =>
+			workSince({ id: "p1", organisation: { ...connected, reach }, contract }, []);
+		expect(since({})).toBe("2026-01-05");
+		expect(since({ fromDay: "2026-09-01" })).toBe("2026-09-01");
+		expect(since({ fromDay: "2026-12-01" })).toBe("2026-11-15");
+	});
+
 	it("goes back to what the organisation reads from before a merge's day or the contract's", () => {
 		const stamped = [beat("2026-10-05T09:00:00Z")];
 		const merged = { ...organisation, privateBefore: "2026-12-10" };
@@ -161,6 +177,71 @@ describe("workSince", () => {
 			holidaysNotGiven: [],
 		};
 		expect(workSince({ id: "p1", organisation, contract }, stamped)).toBe("2026-10-05");
+	});
+});
+
+describe("countingProject", () => {
+	const contract = (effectiveFrom: string, endedOn?: string): Contract => ({
+		terms: [{ effectiveFrom, scheduleType: "custom", weeklyHours: 40 }],
+		openingBalanceHours: 0,
+		companyHolidays: [],
+		holidaysNotGiven: [],
+		endedOn,
+	});
+	const of = (id: string): ProjectOrganisation => ({
+		id,
+		name: "Acme",
+		sharedFrom: "2026-01-01T00:00:00Z",
+		contractManaged: true,
+	});
+	const office = {
+		id: "office",
+		organisation: { ...of("o1"), reach: { fromDay: "2026-11-02" } },
+		contract: contract("2026-01-05", "2026-12-24"),
+	};
+	const on = (day: string, own?: Contract, org = "o1") =>
+		countingProject({ id: "team", organisation: of(org), contract: own }, [office], day)?.id;
+
+	it("is the contract that counts all projects, from its day to its last", () => {
+		expect(["2026-11-01", "2026-11-02", "2026-12-24", "2026-12-25"].map((d) => on(d))).toEqual([
+			undefined,
+			"office",
+			"office",
+			undefined,
+		]);
+		expect(on("2026-11-02", undefined, "o2")).toBeUndefined();
+	});
+
+	it("is none on the days the project's own contract covers, and it is before and after", () => {
+		const own = contract("2026-11-23", "2026-12-20");
+		expect(["2026-11-22", "2026-11-23", "2026-12-20", "2026-12-21"].map((d) => on(d, own))).toEqual(
+			["office", undefined, undefined, "office"],
+		);
+	});
+
+	it("is of two the one that began to last, wherever it is in the list", () => {
+		const project = { id: "team", organisation: of("o1") };
+		const older = {
+			id: "yard",
+			organisation: { ...of("o1"), reach: {} },
+			contract: contract("2026-01-05"),
+		};
+		for (const both of [
+			[older, office],
+			[office, older],
+		]) {
+			expect(countingProject(project, both, "2026-11-01")?.id).toBe("yard");
+			expect(countingProject(project, both, "2026-11-02")?.id).toBe("office");
+		}
+	});
+
+	it("is none under a term without weekly hours", () => {
+		const objective = contract("2026-01-05");
+		objective.terms = [{ effectiveFrom: "2026-01-05", scheduleType: "objective" }];
+		const project = { id: "team", organisation: of("o1") };
+		expect(
+			countingProject(project, [{ ...office, contract: objective }], "2026-12-01"),
+		).toBeUndefined();
 	});
 });
 

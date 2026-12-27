@@ -5,7 +5,7 @@
  * viewer are shown this list and may not read the organisation's projects.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Timesheet } from "@/entities/organisation";
@@ -45,6 +45,10 @@ function sheet(overrides: Partial<Timesheet>): Timesheet {
 		month: "2026-09-01",
 		status: "submitted",
 		submittedAt: "2026-10-01T09:00:00Z",
+		countedBy: [],
+		countedWhole: false,
+		countedDays: [],
+		takesContract: true,
 		history: [],
 		...overrides,
 	};
@@ -68,7 +72,14 @@ describe("TimesheetsSection", () => {
 			sheet({
 				id: "s2",
 				status: "approved",
-				frozen: { worked: 42.5, expected: 160, balanceEnd: -12.3, entries: 20, absenceDays: 1 },
+				frozen: {
+					worked: 160,
+					expected: 160,
+					balanceEnd: -12.3,
+					entries: 20,
+					absenceDays: 1,
+					workedElsewhere: 24,
+				},
 			}),
 		];
 		renderSection("admin");
@@ -76,7 +87,9 @@ describe("TimesheetsSection", () => {
 		expect(screen.getByText("Nadia")).toBeInTheDocument();
 		expect(screen.getByText(/Backend/)).toBeInTheDocument();
 		expect(
-			screen.getByText("42.5 h worked · 160 h expected · balance −12.3 h at the close"),
+			screen.getByText(
+				"160 h worked (24 h on other projects) · 160 h expected · balance −12.3 h at the close",
+			),
 		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: /^Reopen/ })).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /^Approve/ })).not.toBeInTheDocument();
@@ -109,9 +122,11 @@ describe("TimesheetsSection", () => {
 		];
 		renderSection("admin");
 
-		expect(screen.getAllByText("Terms changed since")).toHaveLength(1);
-		expect(screen.getByText(/The contract changed on Oct 20, 2026 by Omar/)).toBeInTheDocument();
-		expect(screen.getByText(/reopen it to approve against the current terms/)).toBeInTheDocument();
+		expect(screen.getAllByText("Changed since")).toHaveLength(1);
+		expect(
+			screen.getByText(/The contract, or the hours it counts, changed on Oct 20, 2026 by Omar/),
+		).toBeInTheDocument();
+		expect(screen.getByText(/reopen it to approve it as it is now/)).toBeInTheDocument();
 		expect(screen.getAllByRole("button", { name: /^Reopen/ })).toHaveLength(2);
 	});
 
@@ -136,6 +151,37 @@ describe("TimesheetsSection", () => {
 		expect(
 			screen.getByText("150 h worked · 160 h expected · balance −10 h at the close · 1.5 days off"),
 		).toBeInTheDocument();
+	});
+
+	it("says that days on other projects lock too, whether or not anything was logged there", () => {
+		state.sheets = [sheet({ status: "submitted" })];
+		const figures = { worked: 8, expected: 8, balanceEnd: 0, entries: 1, absenceDays: 0 };
+		const locks = /nobody can change Nadia's September 2026 hours on the other projects either/;
+		state.figures = { data: { ...figures, countsOtherProjects: true } };
+		renderSection("admin");
+		fireEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+		expect(screen.getByText(locks)).toBeInTheDocument();
+
+		cleanup();
+		state.figures = { data: { ...figures, countsOtherProjects: false } };
+		renderSection("admin");
+		fireEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+		expect(screen.queryByText(locks)).not.toBeInTheDocument();
+	});
+
+	it("says whose contract counts the month too, on the row and before it is approved", () => {
+		state.sheets = [sheet({ countedBy: ["Office"], countedWhole: true, takesContract: false })];
+		state.figures = {
+			data: { worked: 19, expected: null, balanceEnd: null, entries: 4, absenceDays: 0 },
+		};
+		const counted =
+			"These hours are in the month on Office too, among its hours on other projects.";
+		renderSection("admin");
+		expect(screen.getByText(counted)).toBeInTheDocument();
+		// A project that can have no contract leads to none.
+		expect(screen.queryByRole("button", { name: /^Contract of/ })).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: /^Approve/ }));
+		expect(within(screen.getByRole("dialog")).getByText(counted)).toBeInTheDocument();
 	});
 
 	it("says why the figures cannot be read, and still lets the month be approved", () => {

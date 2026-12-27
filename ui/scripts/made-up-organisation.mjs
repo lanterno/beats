@@ -12,9 +12,10 @@
  * until they are closed: their passkeys are the browser's and go with it.
  *
  * Three projects, each a client's work with contracts on it, and one nobody has a
- * contract on, where some of a day goes. Three months of hours; days off taken, booked
- * and asked for; an adjustment; last month approved for one team, sent back once and
- * waiting elsewhere, the month before approved for everybody.
+ * contract on, where some of a day goes. Everybody's contract counts those hours too
+ * but Mila's, which counts her own project alone. Three months of hours; days off
+ * taken, booked and asked for; an adjustment; last month approved for one team, sent
+ * back once and waiting elsewhere, the month before approved for everybody.
  */
 import {
 	API,
@@ -121,6 +122,7 @@ for (const [p, person] of staff.entries()) {
 	}
 	await nora.ask("PUT", `${org}/projects/${project.id}/members/${person.id}/contract`, {
 		managed: true,
+		reach: person.name === "mila" ? null : { from_day: null },
 		contract: {
 			terms: [
 				{

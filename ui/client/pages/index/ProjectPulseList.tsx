@@ -76,7 +76,7 @@ function byProject(week: DayProjectBreakdown[]): Map<string, ProjectDay[]> {
 export function ProjectPulseList() {
 	const navigate = useNavigate();
 	const timer = useTimerControls();
-	const { data: projects } = useProjects();
+	const { data: projects } = useProjects({ timerRuns: Boolean(timer?.runningProjectId) });
 	// The running session counts here as it does in the sidebar and in This Week beside it.
 	const { data: week } = useWeeklySessionsByProject(projects);
 	const [dialogOpen, setDialogOpen] = useState(false);
@@ -126,7 +126,9 @@ export function ProjectPulseList() {
 					{sorted.map((project) => {
 						const summary = days?.get(project.id);
 						const todayHours = (summary?.find((day) => day.isToday)?.minutes ?? 0) / 60;
-						const isInactive = project.weeklyMinutes === 0;
+						// A contract may count the hours on other projects of the organisation:
+						// a week it was worked in is not a quiet one.
+						const isInactive = project.weeklyMinutes === 0 && !project.contractWorked;
 						// The contract's expected and worked on a day job it governs, with
 						// the running balance; the personal goal's figures on everything else.
 						const goal = weekGoalView(project);

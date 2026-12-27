@@ -30,6 +30,8 @@ import {
 	AdjustmentDialog,
 	balanceTone,
 	contractGovernsWeek,
+	countedDays,
+	countedHours,
 	countedWeeks,
 	describeLedgerNote,
 	formatSignedHours,
@@ -123,7 +125,7 @@ function Cells({ week, max }: { week: LedgerWeek; max: number }) {
 			className="inline-grid grid-cols-[repeat(7,8px)] gap-[3px] items-end h-4 align-middle"
 			aria-hidden="true"
 		>
-			{week.days.map((hours, i) => {
+			{countedDays(week).map((hours, i) => {
 				const tint = tints.get(i);
 				const key = `${week.weekOf}-${i}`;
 				if (hours <= 0 && !tint) {
@@ -212,7 +214,12 @@ function Delta({ delta }: { delta: number | null }) {
 	const text =
 		tone === "even" ? "0.0" : `${tone === "over" ? "+" : "−"}${Math.abs(delta).toFixed(1)}`;
 	return (
-		<span className={tone === "even" ? "text-muted-foreground font-medium" : TONE[tone]}>
+		<span
+			className={cn(
+				"whitespace-nowrap",
+				tone === "even" ? "text-muted-foreground font-medium" : TONE[tone],
+			)}
+		>
 			{text}
 		</span>
 	);
@@ -245,7 +252,7 @@ export function WeekLedger({
 	const shown = ledger ? { ...ledger, weeks: countedWeeks(ledger) } : undefined;
 	const rows = shown ? ledgerRows(shown, project, todayIso) : [];
 	const weekRows = rows.filter((r): r is LedgerWeekRow => r.type === "week");
-	const maxDay = Math.max(0.1, ...weekRows.flatMap((r) => r.week.days));
+	const maxDay = Math.max(0.1, ...weekRows.flatMap((r) => countedDays(r.week)));
 
 	const oldest =
 		shown && shown.weeks.length > 0 ? shown.weeks[shown.weeks.length - 1].weekOf : null;
@@ -523,7 +530,7 @@ export function WeekLedger({
 											{row.range}
 										</span>
 										{why && (
-											<span className="block text-xs mt-px font-medium text-muted-foreground">
+											<span className="block text-xs mt-px font-medium text-muted-foreground whitespace-normal">
 												{why}
 											</span>
 										)}
@@ -578,8 +585,8 @@ export function WeekLedger({
 										)}
 									</td>
 									<td className={`${TD} min-w-[5ch] @max-[640px]/content:[grid-area:w]`}>
-										{week.worked > 0 ? (
-											week.worked.toFixed(1)
+										{countedHours(week) > 0 ? (
+											countedHours(week).toFixed(1)
 										) : (
 											<span className="text-muted-foreground font-medium">—</span>
 										)}
@@ -636,7 +643,9 @@ export function WeekLedger({
 					</span>
 				)}
 				<span>
-					All time <b className="text-foreground font-extrabold">{allTime}</b> ·{" "}
+					{/* This project's own, where "since" also has the hours its contract counts elsewhere. */}
+					All time{project.organisation?.reach && ` on ${project.name}`}{" "}
+					<b className="text-foreground font-extrabold">{allTime}</b> ·{" "}
 					<b className="text-foreground font-extrabold">
 						{sessionCount.toLocaleString("en-US")} session{sessionCount === 1 ? "" : "s"}
 					</b>

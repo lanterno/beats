@@ -50,16 +50,16 @@ import { QuietFacts } from "./QuietFacts";
 import { Standing } from "./Standing";
 import { TimeOff } from "./TimeOff";
 import { useOpenWeek } from "./useOpenWeek";
-import { useRunningBeat } from "./useRunningBeat";
+import { useCountedBeat, useRunningBeat } from "./useRunningBeat";
 import { WeekDays } from "./WeekDays";
 import { WeekLedger } from "./WeekLedger";
 
 const LEDGER_WEEKS = 8;
 /**
- * While a beat runs on this project its hours move Worked, today's figure,
- * the balance and the sentence. A timer start writes nothing those reads
- * return, so the current week and the ledger poll until it stops — once a
- * minute, the live row's own granularity.
+ * While a beat runs on this project, or on one whose hours its contract counts,
+ * its hours move Worked, today's figure, the balance and the sentence. A timer
+ * start writes nothing those reads return, so the current week and the ledger
+ * poll until it stops — once a minute, the live row's own granularity.
  */
 const LIVE_REFETCH_MS = 60_000;
 
@@ -110,11 +110,12 @@ export default function ProjectDetails() {
 	const daysRef = useRef<HTMLDivElement>(null);
 	const timeOffBookRef = useRef<HTMLButtonElement>(null);
 
-	const { data: project, isLoading: projectLoading, error: projectError } = useProject(projectId);
+	const { data: project, isLoading: projectLoading } = useProject(projectId);
 	const { data: sessions } = useSessions(projectId);
 	const assistantNotes = useProjectNotes(projectId);
 	const running = useRunningBeat(projectId);
-	const poll = running !== null ? LIVE_REFETCH_MS : false;
+	const counted = useCountedBeat(projectId);
+	const poll = running !== null || counted !== null ? LIVE_REFETCH_MS : false;
 
 	const governedProject = project?.kind === "day_job" && project.contract !== undefined;
 	const openWeekQuery = useContractWeek(projectId, weekOf, { enabled: governedProject });
@@ -177,7 +178,8 @@ export default function ProjectDetails() {
 		return <LoadingSpinner message="Loading project..." />;
 	}
 
-	if (projectError || !project) {
+	// A failed read of one that is here keeps it: nothing says that it is gone.
+	if (!project) {
 		return (
 			<div className="max-w-3xl mx-auto px-6 py-12">
 				<div className="text-center py-20">
@@ -225,6 +227,7 @@ export default function ProjectDetails() {
 							ledgerLoading={ledgerQuery.isLoading}
 							ledgerError={ledgerQuery.error}
 							running={running !== null}
+							runningOn={counted?.on}
 							onBookTimeOff={bookFromDefault}
 							onEditGoal={() => openSettings("weeklyGoal")}
 							onAddContract={() => openSettings("scheduleType")}
@@ -240,6 +243,7 @@ export default function ProjectDetails() {
 								ledgerWeek={ledgerWeek}
 								openDay={openDay}
 								running={running}
+								counted={counted}
 								billing={billing && overrides ? { billing, overrides } : undefined}
 								onChangeAbsence={(date, absence) =>
 									openBooking(

@@ -18,6 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { OrgRole, Timesheet } from "@/entities/organisation";
 import {
+	countedElsewhereText,
 	decides,
 	frozenText,
 	sheetMonthTitle,
@@ -63,8 +64,8 @@ function submittedWords(sheet: Timesheet): string {
 /** What pressing Approve would freeze. When it cannot be read — a timer still
  * running in the month, for one — the API's reason stands in its place, and the
  * approval is left to be refused or not by itself. */
-function FiguresToFreeze({ organisationId, sheetId }: { organisationId: string; sheetId: string }) {
-	const { data, error } = useTimesheetFigures(organisationId, sheetId);
+function FiguresToFreeze({ organisationId, sheet }: { organisationId: string; sheet: Timesheet }) {
+	const { data, error } = useTimesheetFigures(organisationId, sheet.id);
 	if (error) {
 		return (
 			<p className={LEAD} role="alert">
@@ -75,10 +76,19 @@ function FiguresToFreeze({ organisationId, sheetId }: { organisationId: string; 
 	if (!data) return <p className={LEAD}>Working out the figures…</p>;
 	const off = data.absenceDays;
 	return (
-		<p className="text-[13px] font-medium font-mono text-foreground">
-			{frozenText(data)}
-			{off > 0 && ` · ${off} ${off === 1 ? "day" : "days"} off`}
-		</p>
+		<>
+			<p className="text-[13px] font-medium font-mono text-foreground">
+				{frozenText(data)}
+				{off > 0 && ` · ${off} ${off === 1 ? "day" : "days"} off`}
+			</p>
+			{data.countsOtherProjects && (
+				<p className={LEAD}>
+					Once it is approved, nobody can change {memberLabel(sheet.memberName)}'s{" "}
+					{sheetMonthTitle(sheet.month)} hours on the other projects either, where this contract
+					counts them.
+				</p>
+			)}
+		</>
 	);
 }
 
@@ -139,7 +149,7 @@ export function TimesheetsSection({
 				<Chip tone={TIMESHEET_STATUS_TONE[sheet.status]}>
 					{TIMESHEET_STATUS_LABELS[sheet.status]}
 				</Chip>
-				{supersededText(sheet) && <Chip tone="warn">Terms changed since</Chip>}
+				{supersededText(sheet) && <Chip tone="warn">Changed since</Chip>}
 				{mayDecide && (
 					<span className="ml-auto flex flex-wrap items-center justify-end gap-2">
 						{sheet.status === "approved" ? (
@@ -177,14 +187,16 @@ export function TimesheetsSection({
 								</Button>
 							</>
 						)}
-						<button
-							type="button"
-							onClick={() => setAct({ sheet, kind: "contract" })}
-							aria-label={`Contract of ${memberLabel(sheet.memberName)} on ${projectLabel(sheet.projectName)}`}
-							className={`${LINKISH} whitespace-nowrap`}
-						>
-							Contract…
-						</button>
+						{sheet.takesContract && (
+							<button
+								type="button"
+								onClick={() => setAct({ sheet, kind: "contract" })}
+								aria-label={`Contract of ${memberLabel(sheet.memberName)} on ${projectLabel(sheet.projectName)}`}
+								className={`${LINKISH} whitespace-nowrap`}
+							>
+								Contract…
+							</button>
+						)}
 						<button
 							type="button"
 							onClick={() => setAct({ sheet, kind: "time" })}
@@ -198,6 +210,9 @@ export function TimesheetsSection({
 			</div>
 			{sheet.status === "approved" && sheet.frozen && (
 				<p className="text-foreground font-medium font-mono">{frozenText(sheet.frozen)}</p>
+			)}
+			{countedElsewhereText(sheet) && (
+				<p className="text-muted-foreground">{countedElsewhereText(sheet)}</p>
 			)}
 			{supersededText(sheet) && <p className="text-muted-foreground">{supersededText(sheet)}</p>}
 			{sheet.comment && <p className="text-muted-foreground">“{sheet.comment}”</p>}
@@ -237,7 +252,12 @@ export function TimesheetsSection({
 					context={`${who(action.sheet)} — its figures freeze as they stand and every day in it locks.`}
 					hint={
 						<>
-							<FiguresToFreeze organisationId={organisationId} sheetId={action.sheet.id} />
+							<FiguresToFreeze organisationId={organisationId} sheet={action.sheet} />
+							{countedElsewhereText(action.sheet) && (
+								<p className="text-[13px] leading-normal font-medium text-foreground">
+									{countedElsewhereText(action.sheet)}
+								</p>
+							)}
 							<p className={LEAD}>
 								{submittedWords(action.sheet)} ·{" "}
 								<RecordMonthLink organisationId={organisationId} month={action.sheet.month}>

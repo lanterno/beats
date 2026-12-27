@@ -22,7 +22,7 @@ export const FIELD =
 
 /** A compact select in a row: the wash, sized to its text, never the row's width. */
 export const SELECT =
-	"min-w-0 bg-secondary border-0 rounded-xl text-foreground px-3 py-1.5 text-xs font-bold focus:outline-hidden focus:ring-[3px] focus:ring-accent disabled:opacity-60";
+	"min-w-0 max-w-full bg-secondary border-0 rounded-xl text-foreground px-3 py-1.5 text-xs font-bold focus:outline-hidden focus:ring-[3px] focus:ring-accent disabled:opacity-60";
 
 /** A field's message, under it. */
 export const ERROR = "mt-1 text-xs text-destructive-ink";

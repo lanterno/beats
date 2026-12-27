@@ -80,6 +80,14 @@ export function ProjectSettingsDrawer({
 	const archiveHeadingId = useId();
 	const organisationHeadingId = useId();
 	const organisation = project.organisation;
+	// A contract here would take these hours out of one on another project. Where the
+	// organisation manages that one, the API refuses the write; so it is taken to
+	// where that project is archived, and not in the list.
+	const countedBy = project.contract ? undefined : organisation?.countedBy;
+	const counting = projects?.find((p) => p.id === countedBy?.projectId);
+	const contractManaged =
+		organisation?.contractManaged ||
+		(countedBy !== undefined && counting?.organisation?.contractManaged !== false);
 	// "Change contract…" closes the drawer and lands on the register.
 	// The hand-over waits for the dialog's own focus return, which would
 	// otherwise put focus back on the settings button a moment later.
@@ -211,7 +219,8 @@ export function ProjectSettingsDrawer({
 				submitError={submitError}
 				kindNotice={kindNotice}
 				lockedBy={organisation?.name}
-				contractManagedBy={organisation?.contractManaged ? organisation.name : undefined}
+				contractManagedBy={contractManaged ? organisation?.name : undefined}
+				contractOn={countedBy?.name}
 			/>
 
 			{organisation ? (

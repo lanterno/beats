@@ -1,4 +1,4 @@
-export { describeMyAuditEvent, type MyAuditWords } from "./audit";
+export { auditDetail, describeMyAuditEvent, type MyAuditWords } from "./audit";
 export {
 	toAbsenceRequest,
 	toApiInviteInput,
@@ -38,6 +38,7 @@ export {
 	WEEK_START_LABELS,
 } from "./roles";
 export {
+	countedElsewhereText,
 	endedMonths,
 	frozenText,
 	organisationToday,
@@ -54,7 +55,9 @@ export type {
 	AuditEvent,
 	CompanyDay,
 	CompanyHolidays,
+	ContractReach,
 	FrozenMonth,
+	HoursOn,
 	Invitation,
 	Invite,
 	InviteInput,

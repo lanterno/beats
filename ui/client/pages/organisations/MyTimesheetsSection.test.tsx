@@ -44,6 +44,10 @@ function sheet(id: string, userId: string, month: string): Timesheet {
 		month,
 		status: "submitted",
 		submittedAt: "2026-10-01T09:00:00Z",
+		countedBy: [],
+		countedWhole: false,
+		countedDays: [],
+		takesContract: true,
 		history: [],
 	};
 }
@@ -97,8 +101,10 @@ describe("MyTimesheetsSection", () => {
 			</QueryClientProvider>,
 		);
 
-		expect(screen.getByText("Terms changed since")).toBeInTheDocument();
-		expect(screen.getByText(/The contract changed on Oct 20, 2026, after/)).toBeInTheDocument();
+		expect(screen.getByText("Changed since")).toBeInTheDocument();
+		expect(
+			screen.getByText(/The contract, or the hours it counts, changed on Oct 20, 2026, after/),
+		).toBeInTheDocument();
 		// Still an approved month, frozen figures and all: nothing to resubmit.
 		expect(screen.getByText(/42.5 h worked/)).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /^Resubmit/ })).not.toBeInTheDocument();

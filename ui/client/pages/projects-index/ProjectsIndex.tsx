@@ -70,7 +70,8 @@ function compareByKey(a: ProjectWithDuration, b: ProjectWithDuration, key: SortK
 		case "category":
 			return (a.category ?? "").localeCompare(b.category ?? "");
 		case "weekly":
-			return a.weeklyMinutes - b.weeklyMinutes;
+			// By the figure the row shows.
+			return weekGoalView(a).hours - weekGoalView(b).hours;
 		case "lastTracked": {
 			const aT = a.lastTrackedAt ? Date.parse(a.lastTrackedAt) : 0;
 			const bT = b.lastTrackedAt ? Date.parse(b.lastTrackedAt) : 0;
@@ -139,7 +140,8 @@ export default function ProjectsIndex() {
 	const [sort, setSort] = useState<SortState>({ key: "weekly", direction: "desc" });
 	const [dialogOpen, setDialogOpen] = useState(false);
 
-	const { data: activeProjects, isLoading: activeLoading } = useProjects();
+	const timerRuns = Boolean(useTimerControls()?.runningProjectId);
+	const { data: activeProjects, isLoading: activeLoading } = useProjects({ timerRuns });
 	// Archived projects are eager-loaded on first paint — the Archived count
 	// badge on the tab and the cross-tab category chips both need to know
 	// the archived set before the user opens that tab. The earlier comment
@@ -680,14 +682,15 @@ function ProjectsCardList({
 								style={{ backgroundColor: project.color }}
 								aria-hidden="true"
 							/>
-							<span className="text-sm font-bold text-foreground truncate flex-1">
+							<span className="text-sm font-bold text-foreground truncate flex-auto">
 								{project.name}
 							</span>
 							{project.organisation && (
 								<OrganisationMark
 									name={project.organisation.name}
 									logoUrl={project.organisation.logoUrl}
-									className="shrink-0"
+									// Gives way before the project's name does, down to its tile.
+									className="min-w-4 shrink-[99999]"
 								/>
 							)}
 							<IntegrationIcons project={project} />

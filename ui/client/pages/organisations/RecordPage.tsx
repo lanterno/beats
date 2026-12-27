@@ -23,7 +23,13 @@ import { ChevronLeft, ChevronRight, Download, Eye, Printer, ScrollText } from "l
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { monthOf, monthTitle, nextMonth, prevMonth, useOpenMonth } from "@/entities/billing";
-import type { MemberBalance, MemberRecord, OrgRecord } from "@/entities/organisation";
+import type {
+	HoursOn,
+	MemberBalance,
+	MemberRecord,
+	OrgRecord,
+	ProjectRecord,
+} from "@/entities/organisation";
 import {
 	complianceCsvUrl,
 	describeShareFrom,
@@ -69,13 +75,49 @@ function balanceTerms(balance: MemberBalance): string {
 		Number(v.toFixed(2)) < 0 ? `−${hoursText(-v)}` : `+${hoursText(v)}`;
 	return [
 		`opening ${signed(balance.opening)}`,
-		`worked ${hoursText(balance.worked)}`,
+		`worked ${hoursText(balance.worked)}${
+			balance.workedElsewhere ? ` (${hoursText(balance.workedElsewhere)} on other projects)` : ""
+		}`,
 		`expected ${hoursText(balance.expectedThrough)}`,
 		`adjusted ${signed(balance.adjusted)}`,
 	].join(" · ");
 }
 
-function MemberBlock({ member, project }: { member: MemberRecord; project: string }) {
+/** "this month" while it runs; a month that is over by its name. */
+function inMonth(month: string, current: boolean): string {
+	return current ? "this month" : `in ${monthTitle(month).split(" ")[0]}`;
+}
+
+/** "Studio 6 h, Team days 6 h", or the sum alone from an API that names none. */
+function elsewhereText(member: MemberRecord): string {
+	if (member.monthElsewhereOn.length === 0) {
+		return `${hoursText(member.monthElsewhere ?? 0)} on other projects`;
+	}
+	return member.monthElsewhereOn.map((on) => `${on.name} ${hoursText(on.hours)}`).join(", ");
+}
+
+/** The other projects whose contract counts this member's hours here, and how many. */
+function countedOn(projects: ProjectRecord[], projectId: string, userId: string): HoursOn[] {
+	return projects.flatMap(({ project, members }) =>
+		members
+			.filter((m) => m.userId === userId)
+			.flatMap((m) => m.monthElsewhereOn.filter((on) => on.projectId === projectId))
+			.map(({ hours }) => ({ projectId: project.id, name: project.name, hours })),
+	);
+}
+
+function MemberBlock({
+	member,
+	project,
+	countedBy,
+	when,
+}: {
+	member: MemberRecord;
+	project: string;
+	countedBy: HoursOn[];
+	/** "this month", or "in November". */
+	when: string;
+}) {
 	const quiet = member.entries.length === 0 && member.absences.length === 0;
 	return (
 		<section aria-label={member.name} className="space-y-2">
@@ -85,7 +127,7 @@ function MemberBlock({ member, project }: { member: MemberRecord; project: strin
 				{!member.active && <span className="text-muted-foreground">· no longer assigned</span>}
 				<span className="ml-auto font-mono font-bold text-foreground">
 					{hoursText(member.hours)}
-					<span className="font-body font-medium text-muted-foreground"> this month</span>
+					<span className="font-body font-medium text-muted-foreground"> {when}</span>
 				</span>
 			</div>
 			{member.balance ? (
@@ -110,6 +152,18 @@ function MemberBlock({ member, project }: { member: MemberRecord; project: strin
 					</p>
 				)
 			)}
+			{member.monthElsewhere && (
+				<p className={LEAD}>
+					Also counted in this contract {when}: {elsewhereText(member)}.
+				</p>
+			)}
+			{countedBy.map((on) => (
+				<p key={on.projectId} className={LEAD}>
+					The contract on {on.name} counts{" "}
+					{on.hours < member.hours - 0.01 ? `${hoursText(on.hours)} of these hours` : "these hours"}
+					, and has them in its month too.
+				</p>
+			))}
 			{member.totals.entries > 0 && (
 				<p className={LEAD}>
 					All time: {hoursText(member.totals.hours)} across {member.totals.entries}{" "}
@@ -118,7 +172,7 @@ function MemberBlock({ member, project }: { member: MemberRecord; project: strin
 				</p>
 			)}
 			{quiet ? (
-				<p className={LEAD}>Nothing this month.</p>
+				<p className={LEAD}>Nothing {when}.</p>
 			) : (
 				<>
 					{member.entries.length > 0 && (
@@ -139,6 +193,7 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 	const today = readToday();
 	const [month, setMonth] = useOpenMonth(today);
 	const current = month === monthOf(today);
+	const when = inMonth(month, current);
 	const query = useRecord(id, month);
 	// The record is a reader's page, but whose slice it shows depends on the
 	// role: a manager's is narrowed to their teams, and the page says so.
@@ -233,7 +288,13 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 						) : (
 							<div className="divide-y divide-border [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
 								{members.map((member) => (
-									<MemberBlock key={member.userId} member={member} project={project.name} />
+									<MemberBlock
+										key={member.userId}
+										member={member}
+										project={project.name}
+										countedBy={countedOn(record.projects, project.id, member.userId)}
+										when={when}
+									/>
 								))}
 							</div>
 						)}
@@ -299,7 +360,7 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 				{record && (
 					<span className="font-mono text-[13px] font-bold text-foreground whitespace-nowrap">
 						{hoursText(monthHours)}
-						<span className="font-body font-medium text-muted-foreground"> this month</span>
+						<span className="font-body font-medium text-muted-foreground"> {when}</span>
 					</span>
 				)}
 				{variant === "visible" && record && (
@@ -313,7 +374,7 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 							}
 						>
 							<Download aria-hidden="true" />
-							This month as CSV
+							Month as CSV
 						</Button>
 						<Button asChild variant="secondary" size="sm">
 							<Link to={`/organisations/${id}/visible/month?month=${month}`}>
@@ -370,7 +431,7 @@ export function RecordPage({ variant, useRecord }: RecordPageProps) {
 					)}
 					{current && (
 						<p className={LEAD}>
-							Nothing about now crosses: a timer still running is in no figure here until it stops.
+							A timer that is still running is not counted here until it stops.
 						</p>
 					)}
 				</Panel>
