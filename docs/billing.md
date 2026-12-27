@@ -1282,8 +1282,8 @@ class ReportLink(ReportLinkFields):  # collection `report_links`
   "lines": [{ "project_name": "Website", "first": "2026-10-01",
               "last": "2026-10-14", "hours": 30.0,
               "rate_minor": 8500, "amount_minor": 255000 }],
-  "entries": [{ "day": "2026-10-02", "start": "…Z", "end": "…Z",
-                "hours": 2.5 }] }
+  "entries": [{ "day": "2026-10-02", "project_name": "Website",
+                "start": "…Z", "end": "…Z", "hours": 2.5 }] }
 ```
 
 - **Only billable work.** The lines are 1a's lines, which are billable by

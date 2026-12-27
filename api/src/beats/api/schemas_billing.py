@@ -221,10 +221,11 @@ class ReportLineResponse(BaseModel):
 
 
 class ReportEntryResponse(BaseModel):
-    """One billable entry: the local day it started on, when it ran, and how
-    long. Empty on a link that does not show entries."""
+    """One billable entry: the local day it started on, its project, when it ran,
+    and how long. Empty on a link that does not show entries."""
 
     day: date_type
+    project_name: str
     start: datetime
     end: datetime
     hours: float

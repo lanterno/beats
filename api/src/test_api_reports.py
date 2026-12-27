@@ -55,7 +55,7 @@ class TestReportLinksAPI:
         assert report["currency"] == "EUR"
         assert report["minor_units"] == 2
         assert [line["project_name"] for line in report["lines"]] == ["Website"]
-        assert len(report["entries"]) == 2
+        assert [e["project_name"] for e in report["entries"]] == ["Website", "Website"]
 
     def test_the_figures_are_the_owners(self, client, auth_headers):
         """One arithmetic serves both pages: what the client is shown and

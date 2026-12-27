@@ -62,6 +62,7 @@ def _report(link: ReportLink, billing: ClientBilling) -> ReportResponse:
     differs. Hiding amounts nulls them; it never changes an hour.
     """
     money = link.show_amounts
+    names = {line.project_id: line.project_name for line in billing.lines}
     return ReportResponse(
         client_name=billing.name,
         first=link.first,
@@ -88,6 +89,7 @@ def _report(link: ReportLink, billing: ClientBilling) -> ReportResponse:
         entries=[
             ReportEntryResponse(
                 day=entry.day,
+                project_name=names[entry.project_id],
                 start=entry.start,
                 end=entry.end,
                 hours=float(entry.hours),
