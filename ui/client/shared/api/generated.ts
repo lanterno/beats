@@ -2484,7 +2484,10 @@ export interface paths {
          *
          *     Clients are written first, then projects as a project write is: the
          *     contract's checks, and the reconcile against the contract it replaces.
-         *     A refusal there is that write's error and stops the import, with no
+         *     An organisation's project whose contract may not be put back (a file
+         *     from before another contract, which the organisation manages, counted its
+         *     hours: CONTRACT_MANAGED) stays as it is and is listed under `skipped`. Any
+         *     other refusal there is that write's error and stops the import, with no
          *     transaction: the clients and the projects before it in the file stay
          *     written, and nothing after them is. Then each project's billing, the
          *     billing budgets, the beats and the overrides. A session whose id is an
@@ -3303,7 +3306,8 @@ export interface paths {
          *     a contract on — their rows repointed and unstamped, theirs as ever —
          *     and everything that was the organisation's goes, its working-time
          *     record with it: the final record.csv and compliance.csv were the notice
-         *     period's job. Owners; 409 before `closes_on`.
+         *     period's job. A contract that counted hours on several projects comes back
+         *     with its balance written down as a reset. Owners; 409 before `closes_on`.
          */
         delete: operations["delete_organisation_api_organisations__organisation_id__delete"];
         options?: never;
@@ -3330,7 +3334,8 @@ export interface paths {
          * @description Ask for a day off on a managed assignment. The note is addressed to
          *     the decider; the organisation's record never carries it (rule 3). On an
          *     unmanaged assignment the member books directly, as ever (409
-         *     NOT_MANAGED here).
+         *     NOT_MANAGED here). On a day whose hours another project's contract counts,
+         *     the day off belongs there (409 DAY_OFF_ON_CONTRACT).
          */
         post: operations["request_absence_api_organisations__organisation_id__absence_requests_post"];
         delete?: never;
@@ -3541,8 +3546,10 @@ export interface paths {
          *     from `share_from` — a local day in `tz`, which is required — are the
          *     organisation's record; null shares nothing before now. Any member.
          *     409 on a project billed to a client (PROJECT_HAS_BILLING), one already
-         *     an organisation's (ORGANISATION_PROJECT), or a day after today
-         *     (SHARE_FROM_IN_FUTURE).
+         *     an organisation's (ORGANISATION_PROJECT), a day after today
+         *     (SHARE_FROM_IN_FUTURE), or one from which a session would land in an
+         *     approved month of a contract that counts the hours on all projects
+         *     (PERIOD_APPROVED).
          */
         post: operations["connect_project_api_organisations__organisation_id__connect_post"];
         delete?: never;
@@ -3766,7 +3773,9 @@ export interface paths {
         /**
          * Unassign
          * @description Take a member off a project: it leaves their list and their tracking
-         *     to it stops; the hours already on it stay the organisation's. Admins.
+         *     to it stops; the hours already on it stay the organisation's. Refused
+         *     while their contract on it counts the hours on other projects they stay on
+         *     (409 CONTRACT_COUNTS_OTHERS). Admins.
          */
         delete: operations["unassign_api_organisations__organisation_id__projects__project_id__members__member_user_id__delete"];
         options?: never;
@@ -3809,7 +3818,8 @@ export interface paths {
         };
         /**
          * Read Managed Contract
-         * @description The assignment's contract, for the decider editing it.
+         * @description The assignment's contract and what it counts, for the decider editing
+         *     it.
          */
         get: operations["read_managed_contract_api_organisations__organisation_id__projects__project_id__members__member_user_id__contract_get"];
         /**
@@ -3825,6 +3835,13 @@ export interface paths {
          *     moved later past one of the member's balance adjustments is refused
          *     (409 ADJUSTMENT_BEFORE_START) — the same rules the member's own route
          *     keeps, which is why the member's adjustments are passed in.
+         *
+         *     With a `reach` the contract counts the member's hours on the
+         *     organisation's other projects too, but for days a contract of their own
+         *     covers (decision 39). One contract at a time may (409
+         *     CONTRACT_REACH_TAKEN, naming the other), and none from a day whose entries
+         *     the retention period has ended for (409 REACH_BEFORE_KEPT). Handing the
+         *     contract back leaves it as it is (409 NOT_MANAGED for another).
          */
         put: operations["set_managed_contract_api_organisations__organisation_id__projects__project_id__members__member_user_id__contract_put"];
         post?: never;
@@ -3848,7 +3865,8 @@ export interface paths {
          * @description Enter a finished session for a member (docs/organisations.md, stage
          *     3): the entry lands on the member's own timeline, stamped as the
          *     organisation's record and marked with who entered it, and the act is in
-         *     the audit log. Refused inside an approved month.
+         *     the audit log. Refused inside an approved month, of this project or of
+         *     another whose contract counts these hours (409 PERIOD_APPROVED).
          */
         post: operations["enter_time_api_organisations__organisation_id__projects__project_id__members__member_user_id__entries_post"];
         delete?: never;
@@ -3873,9 +3891,11 @@ export interface paths {
          *     project for the same work. Every row moves with its stamp untouched,
          *     assignments fold (the earlier shared-from; the target's contract
          *     stands), and the merged project is deleted. Refused while an approved
-         *     timesheet exists on either side (409 PERIOD_APPROVED), and where a
+         *     timesheet exists on either side, or on another project whose contract
+         *     would count more or fewer hours for it (409 PERIOD_APPROVED), where a
          *     contract would move to a project that is not a day job (409
-         *     NOT_A_DAY_JOB). Admins.
+         *     NOT_A_DAY_JOB), and where one that counts hours on all projects would give
+         *     way (409 CONTRACT_COUNTS_OTHERS). Admins.
          */
         post: operations["merge_project_api_organisations__organisation_id__projects__project_id__merge_post"];
         delete?: never;
@@ -4519,7 +4539,10 @@ export interface paths {
          * @description One week of a day job against its contract — expected, worked,
          *     remaining, the running balance as of today, and the seven days with
          *     their holiday and absence. Worked hours are bucketed by the local day
-         *     each beat started on, in `tz`; a running timer counts up to now.
+         *     each beat started on, in `tz`; a running timer counts up to now. Where
+         *     the employer's contract counts the hours on the organisation's other
+         *     projects, `worked` has them, and `worked_elsewhere` says how many they
+         *     are, in the week, on each day and in the balance.
          *     409 on a project that is not a day job (NOT_A_DAY_JOB) or has no
          *     contract yet (NO_CONTRACT).
          */
@@ -4635,7 +4658,10 @@ export interface paths {
          *     close and its absences and holidays — plus the balance as of today with
          *     the terms that make it. Worked hours are bucketed by the local day each
          *     beat started on, in `tz`, and a running timer counts up to now, exactly
-         *     as `/contract/week`. A project the contract does not govern carries its
+         *     as `/contract/week`. A week's `worked` and `days` are this project's own;
+         *     `contract_worked` and `contract_days` are what stands against the
+         *     expectation, with the hours the contract counts on other projects. A
+         *     project the contract does not govern carries its
          *     goal and its hours and nulls for the rest. `first_week` is the Monday
          *     from which there is something to judge: a week before it had no project.
          */
@@ -4750,8 +4776,9 @@ export interface paths {
          *     finished day of the month inside the contract — through yesterday in
          *     `tz`, from the first term, through `ended_on` — with the hours expected,
          *     worked and their difference, the weekday holiday's name and absence
-         *     type, the balance adjustment and what it moved, and the balance at the
-         *     day's close; a "brought forward" row first and a "total" row last. A
+         *     type, the balance adjustment and what it moved, the balance at the
+         *     day's close, and last the part of the hours worked that the contract
+         *     counts on other projects; a "brought forward" row first and a "total" row last. A
          *     figure the contract has no expectation for is blank. Worked hours are
          *     bucketed by the local day each beat started on, in `tz`, and a running
          *     timer counts up to now, as on `/ledger`. The file is sent as an
@@ -5381,8 +5408,9 @@ export interface paths {
         /**
          * Get Project Timesheet
          * @description One month of a day job as CSV, a row for each finished day under the contract: hours
-         *     expected and worked, holidays, days off, adjustments and the balance. A row called
-         *     `brought forward` comes first and one called `total` last.
+         *     expected and worked, holidays, days off, adjustments and the balance, and last how many of
+         *     the hours worked were on other projects, where an employer's contract counts those too. A
+         *     row called `brought forward` comes first and one called `total` last.
          */
         get: operations["get_project_timesheet_api_v1_projects__project_id__timesheet_csv_get"];
         put?: never;
@@ -6817,7 +6845,8 @@ export interface components {
         /**
          * ContractDay
          * @description One day of a contract week: what it owed, what was worked, and why it
-         *     owed less if it did.
+         *     owed less if it did. `worked_elsewhere` is the part of `worked` that was
+         *     on the organisation's other projects.
          */
         ContractDay: {
             absence?: components["schemas"]["DayAbsence"] | null;
@@ -6832,6 +6861,19 @@ export interface components {
             holiday?: string | null;
             /** Worked */
             worked: number;
+            /** Worked Elsewhere */
+            worked_elsewhere: number;
+        };
+        /**
+         * ContractReach
+         * @description That an assignment's contract counts the member's hours on all of the
+         *     organisation's projects, and from which day (docs/organisations.md,
+         *     decision 39). `from_day` None is the contract's first day, wherever that
+         *     moves. What it counts is worked out in `domain/contract_reach.py`.
+         */
+        ContractReach: {
+            /** From Day */
+            from_day?: string | null;
         };
         /**
          * ContractTerm
@@ -6879,7 +6921,10 @@ export interface components {
          *     circumstance (every weekday a holiday, or after `ended_on`). `balance`
          *     is None on the same rule for today. `remaining` goes negative once the
          *     week is over its expectation. `worked` is every hour on the project that
-         *     week; `remaining` subtracts only the hours the balance counts — inside
+         *     week, and those on the organisation's other projects that the contract
+         *     counts (docs/organisations.md, decision 39), which `worked_elsewhere` gives
+         *     on their own: they are in the other projects' own figures too, so a sum over
+         *     projects never takes `worked`. `remaining` subtracts only the hours the balance counts — inside
          *     the contract's dates, under a term that owes hours — so the two differ
          *     on a week it starts or ends, or a term that owes nothing begins or ends.
          *     Each figure is rounded on its own, so `worked + remaining` can miss
@@ -6898,6 +6943,8 @@ export interface components {
             balance_opening: number | null;
             /** Balance Worked */
             balance_worked: number | null;
+            /** Balance Worked Elsewhere */
+            balance_worked_elsewhere: number | null;
             /** Days */
             days: components["schemas"]["ContractDay"][];
             /** Expected */
@@ -6911,6 +6958,50 @@ export interface components {
             week_of: string;
             /** Worked */
             worked: number;
+            /** Worked Elsewhere */
+            worked_elsewhere: number;
+        };
+        /**
+         * CountedBy
+         * @description The contract, on another project of the same organisation, that counts
+         *     the hours on this one, and the day since which it does or will. `assigned`
+         *     is whether the person is still on that project: once they are not, it has no
+         *     page for them and takes no timesheet.
+         */
+        CountedBy: {
+            /**
+             * Assigned
+             * @default true
+             */
+            assigned: boolean;
+            /**
+             * From Day
+             * Format: date
+             */
+            from_day: string;
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id: string;
+        };
+        /**
+         * CountedDays
+         * @description A run of days whose hours on another project an approved month holds,
+         *     its first and last day (`OrgTimesheet.counted_days`).
+         */
+        CountedDays: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Project Id */
+            project_id: string;
         };
         /** CreateAccountRequest */
         CreateAccountRequest: {
@@ -7406,18 +7497,34 @@ export interface components {
          *     one. `expected` is None without a contract, or where no day of the month
          *     has a term that owes hours; `balance_end` where its last day has none, or
          *     where the record withholds the balance (decision 16).
+         *
+         *     `worked` and `entries` are of every session the contract counts, those on
+         *     the organisation's other projects included, whose hours `worked_elsewhere`
+         *     is (decision 39): 0 in a month approved before there were any.
+         *     `counts_other_projects` is whether the contract counted those hours then,
+         *     which the balance can hold of an earlier month where this one has none.
          */
         FrozenMonth: {
             /** Absence Days */
             absence_days: number;
             /** Balance End */
             balance_end: number | null;
+            /**
+             * Counts Other Projects
+             * @default false
+             */
+            counts_other_projects: boolean;
             /** Entries */
             entries: number;
             /** Expected */
             expected: number | null;
             /** Worked */
             worked: number;
+            /**
+             * Worked Elsewhere
+             * @default 0
+             */
+            worked_elsewhere: number;
         };
         /** GenerateBriefRequest */
         GenerateBriefRequest: {
@@ -7537,6 +7644,15 @@ export interface components {
          * @enum {string}
          */
         HolidaySource: "region" | "company";
+        /** HoursOnResponse */
+        HoursOnResponse: {
+            /** Hours */
+            hours: number;
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id: string;
+        };
         /**
          * ImportCounts
          * @description How many of each record a backup import wrote.
@@ -7583,7 +7699,9 @@ export interface components {
          *     the backup restored is another; an organisation's project the account
          *     is no longer assigned to (ORGANISATION_PROJECT), and every session,
          *     absence and adjustment on it, is a third — a backup does not restore a
-         *     project the organisation owns (docs/organisations.md) — and so is a
+         *     project the organisation owns (docs/organisations.md) — as is such a
+         *     project whose contract the organisation's rules no longer let the member
+         *     write (CONTRACT_MANAGED) — and so is a
          *     session that would overwrite an entry in an organisation's record on a
          *     project the account has left. A session still running in the backup is
          *     left out while another runs, and an assistant's note whose project or
@@ -7857,6 +7975,8 @@ export interface components {
          *     contract's own. `worked` is the hours the balance counts: through
          *     `ended_on`, under a term that owes hours. Hours worked under an
          *     objective or 0-hour term are in the weeks' `worked` and not here.
+         *     `worked_elsewhere` is the part of it on the organisation's other
+         *     projects.
          */
         LedgerTotals: {
             /** Adjusted */
@@ -7867,11 +7987,15 @@ export interface components {
             expected: number;
             /** Worked */
             worked: number;
+            /** Worked Elsewhere */
+            worked_elsewhere: number;
         };
         /**
          * LedgerWeek
          * @description One week of the ledger. See `domain/ledger.py` for what each figure is
-         *     and when it is None.
+         *     and when it is None. `worked` and `days` are the project's own, to be added
+         *     up over projects; against `contract_expected` stand `contract_worked` and
+         *     `contract_days`.
          */
         LedgerWeek: {
             /** Adjustments */
@@ -7880,8 +8004,12 @@ export interface components {
             balance_end: number | null;
             /** Balance Moved */
             balance_moved: number | null;
+            /** Contract Days */
+            contract_days: number[] | null;
             /** Contract Expected */
             contract_expected: number | null;
+            /** Contract Worked */
+            contract_worked: number | null;
             /** Days */
             days: number[];
             /** Effective Goal */
@@ -7964,19 +8092,32 @@ export interface components {
          * @description The employer's contract on an assignment. `managed` true takes the
          *     terms under the organisation's hand; false hands them back. `contract`
          *     left null keeps what the assignment has.
+         *
+         *     `reach` has the contract count the member's hours on all of the
+         *     organisation's projects, from `from_day` or, where that is null, from the
+         *     contract's first day. Null counts this project alone; left out, it stays as
+         *     it is.
          */
         ManagedContractRequest: {
             contract?: components["schemas"]["Contract"] | null;
             /** Managed */
             managed: boolean;
+            reach?: components["schemas"]["ContractReach"] | null;
         };
-        /** ManagedContractResponse */
+        /**
+         * ManagedContractResponse
+         * @description `reach_taken_by` is the person's contract on another project that counts
+         *     their hours on all of them on some of the same days, so that this one
+         *     cannot (409 CONTRACT_REACH_TAKEN); null when none does.
+         */
         ManagedContractResponse: {
             contract: components["schemas"]["Contract"] | null;
             /** Managed */
             managed: boolean;
             /** Project Id */
             project_id: string;
+            reach: components["schemas"]["ContractReach"] | null;
+            reach_taken_by: components["schemas"]["CountedBy"] | null;
             /** User Id */
             user_id: string;
         };
@@ -8084,6 +8225,8 @@ export interface components {
             opening: number;
             /** Worked */
             worked: number;
+            /** Worked Elsewhere */
+            worked_elsewhere: number;
         };
         /** MemberRecordResponse */
         MemberRecordResponse: {
@@ -8100,6 +8243,10 @@ export interface components {
             has_contract: boolean;
             /** Hours */
             hours: number;
+            /** Month Elsewhere */
+            month_elsewhere: number;
+            /** Month Elsewhere On */
+            month_elsewhere_on: components["schemas"]["HoursOnResponse"][];
             /** Name */
             name: string;
             /**
@@ -8211,6 +8358,8 @@ export interface components {
             brought_forward: number | null;
             /** Carried Forward */
             carried_forward: number | null;
+            /** Counted By */
+            counted_by: components["schemas"]["SheetCountedByResponse"][];
             /** Days */
             days: components["schemas"]["SheetDayResponse"][];
             /** Expected */
@@ -8243,6 +8392,8 @@ export interface components {
             user_id: string | null;
             /** Worked */
             worked: number;
+            /** Worked Elsewhere */
+            worked_elsewhere: number;
         };
         /**
          * MonthlyTotalsResponse
@@ -8765,6 +8916,7 @@ export interface components {
              * @default false
              */
             contract_managed: boolean;
+            counted_by?: components["schemas"]["CountedBy"] | null;
             /** Id */
             id: string;
             /** Logo Url */
@@ -8775,6 +8927,7 @@ export interface components {
             private_before?: string | null;
             /** Private Before Day */
             private_before_day?: string | null;
+            reach?: components["schemas"]["ContractReach"] | null;
             /**
              * Shared From
              * Format: date-time
@@ -8869,6 +9022,8 @@ export interface components {
             contract_remaining?: number | null;
             /** Contract Worked */
             contract_worked?: number | null;
+            /** Contract Worked Elsewhere */
+            contract_worked_elsewhere?: number | null;
             /** Description */
             description?: string | null;
             /** Effective Goal */
@@ -8948,6 +9103,11 @@ export interface components {
         PublicBalance: {
             /** Adjusted Hours */
             adjusted_hours: number;
+            /**
+             * Counted From Other Projects Hours
+             * @description How many of worked_hours were on the organisation's other projects.
+             */
+            counted_from_other_projects_hours: number;
             /**
              * Counted Since
              * Format: date
@@ -9420,7 +9580,10 @@ export interface components {
          * @description One week of a project, Monday to Sunday.
          */
         PublicPastWeek: {
-            /** Adjustments */
+            /**
+             * Adjustments
+             * @description Empty where contract_withheld, since what one moved tells the balance.
+             */
             adjustments: components["schemas"]["PublicAdjustment"][];
             /**
              * Balance At Close Hours
@@ -9429,9 +9592,14 @@ export interface components {
             balance_at_close_hours: number | null;
             /**
              * Balance Moved Hours
-             * @description What the week's work did to the balance, adjustments apart. Not always worked_hours less goal_hours, where the contract counts only some of the week's days.
+             * @description What the week's work did to the balance, adjustments apart. Not always worked_hours and counted_from_other_projects_hours less goal_hours, where the contract counts only some of the week's days.
              */
             balance_moved_hours: number | null;
+            /**
+             * Counted From Other Projects Hours
+             * @description Hours on the organisation's other projects that the contract counts towards goal_hours too, beside worked_hours. Null where contract_withheld.
+             */
+            counted_from_other_projects_hours: number | null;
             /** Goal Hours */
             goal_hours: number | null;
             /**
@@ -9455,7 +9623,10 @@ export interface components {
              * @description The week's Monday.
              */
             week_of: string;
-            /** Worked Hours */
+            /**
+             * Worked Hours
+             * @description On this project.
+             */
             worked_hours: number;
         };
         /** PublicPlan */
@@ -9534,6 +9705,11 @@ export interface components {
             /** Archived */
             archived: boolean;
             /**
+             * Contract Counts Other Projects
+             * @description Whether the contract counts the hours on all of the organisation's projects and not only those on this one. Only an employer can set that.
+             */
+            contract_counts_other_projects: boolean;
+            /**
              * Goal Set By
              * @description Whether a work contract sets the goal, or you did.
              */
@@ -9572,6 +9748,16 @@ export interface components {
              */
             balance_hours: number | null;
             /**
+             * Contract Withheld
+             * @description True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here.
+             */
+            contract_withheld: boolean;
+            /**
+             * Counted From Other Projects Hours
+             * @description Hours on the organisation's other projects that this one's contract counts towards goal_hours too, beside worked_hours. They are in that project's own row too, if it is still on the list. 0 for most, null where contract_withheld.
+             */
+            counted_from_other_projects_hours: number | null;
+            /**
              * Goal Hours
              * @description Null without a goal. A contract's is after holidays and days off, so 0 in a week with nothing else, and once the contract has ended.
              */
@@ -9593,7 +9779,7 @@ export interface components {
             goal_type: ("target" | "cap") | null;
             /**
              * Left Hours
-             * @description Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, so not always goal_hours less worked_hours.
+             * @description Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, and with counted_from_other_projects_hours taken off too, so not always goal_hours less worked_hours.
              */
             left_hours: number | null;
             /** Project Id */
@@ -9602,7 +9788,7 @@ export interface components {
             project_name: string;
             /**
              * Worked Hours
-             * @description A running timer included.
+             * @description On this project, a running timer included. For a total over projects, add up these alone.
              */
             worked_hours: number;
         };
@@ -9905,6 +10091,11 @@ export interface components {
              * @description Null until that day is over.
              */
             contract_ended_on: string | null;
+            /**
+             * Contract Withheld
+             * @description True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here.
+             */
+            contract_withheld: boolean;
             /**
              * Covers
              * @description Whether the key reads every project or only some. Every total and every empty list is of those alone.
@@ -10513,6 +10704,20 @@ export interface components {
             start: string;
         };
         /**
+         * SheetCountedByResponse
+         * @description A contract on another of the organisation's projects that counts hours of
+         *     this sheet. `hours` are those that are on that contract's sheet too, and
+         *     must not be paid twice.
+         */
+        SheetCountedByResponse: {
+            /** Hours */
+            hours: number;
+            /** Name */
+            name: string;
+            /** Project Id */
+            project_id: string;
+        };
+        /**
          * SheetDayResponse
          * @description One day: when it was worked, what it owed and where the balance stood
          *     at its end. A figure the day has no expectation for is null.
@@ -10545,6 +10750,8 @@ export interface components {
             running: boolean;
             /** Worked */
             worked: number;
+            /** Worked Elsewhere */
+            worked_elsewhere: number;
         };
         /**
          * SheetLanguage
@@ -10815,6 +11022,12 @@ export interface components {
         TimesheetResponse: {
             /** Comment */
             comment: string | null;
+            /** Counted By */
+            counted_by: string[];
+            /** Counted Days */
+            counted_days: components["schemas"]["CountedDays"][];
+            /** Counted Whole */
+            counted_whole: boolean;
             /** Decided At */
             decided_at: string | null;
             /** Decided By */
@@ -10849,6 +11062,8 @@ export interface components {
             superseded_by: string | null;
             /** Superseded By Name */
             superseded_by_name: string | null;
+            /** Takes Contract */
+            takes_contract: boolean;
             /** User Id */
             user_id: string;
         };

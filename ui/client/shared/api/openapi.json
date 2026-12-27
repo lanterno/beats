@@ -3252,7 +3252,7 @@
         "type": "object"
       },
       "ContractDay": {
-        "description": "One day of a contract week: what it owed, what was worked, and why it\nowed less if it did.",
+        "description": "One day of a contract week: what it owed, what was worked, and why it\nowed less if it did. `worked_elsewhere` is the part of `worked` that was\non the organisation's other projects.",
         "properties": {
           "absence": {
             "anyOf": [
@@ -3287,14 +3287,38 @@
           "worked": {
             "title": "Worked",
             "type": "number"
+          },
+          "worked_elsewhere": {
+            "title": "Worked Elsewhere",
+            "type": "number"
           }
         },
         "required": [
           "date",
           "expected",
-          "worked"
+          "worked",
+          "worked_elsewhere"
         ],
         "title": "ContractDay",
+        "type": "object"
+      },
+      "ContractReach": {
+        "description": "That an assignment's contract counts the member's hours on all of the\norganisation's projects, and from which day (docs/organisations.md,\ndecision 39). `from_day` None is the contract's first day, wherever that\nmoves. What it counts is worked out in `domain/contract_reach.py`.",
+        "properties": {
+          "from_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Day"
+          }
+        },
+        "title": "ContractReach",
         "type": "object"
       },
       "ContractTerm": {
@@ -3361,7 +3385,7 @@
         "type": "object"
       },
       "ContractWeek": {
-        "description": "A day job's week against its contract, plus the running balance.\n\nTyped because it crosses the wire (see `ProjectBreakdownEntry`).\n`expected` and `remaining` are None when the contract owes nothing by\nnature that week \u2014 no weekday has a time-based term in force \u2014 as\ndistinct from 0, which is a week the contract owed nothing by\ncircumstance (every weekday a holiday, or after `ended_on`). `balance`\nis None on the same rule for today. `remaining` goes negative once the\nweek is over its expectation. `worked` is every hour on the project that\nweek; `remaining` subtracts only the hours the balance counts \u2014 inside\nthe contract's dates, under a term that owes hours \u2014 so the two differ\non a week it starts or ends, or a term that owes nothing begins or ends.\nEach figure is rounded on its own, so `worked + remaining` can miss\n`expected` by a hundredth.",
+        "description": "A day job's week against its contract, plus the running balance.\n\nTyped because it crosses the wire (see `ProjectBreakdownEntry`).\n`expected` and `remaining` are None when the contract owes nothing by\nnature that week \u2014 no weekday has a time-based term in force \u2014 as\ndistinct from 0, which is a week the contract owed nothing by\ncircumstance (every weekday a holiday, or after `ended_on`). `balance`\nis None on the same rule for today. `remaining` goes negative once the\nweek is over its expectation. `worked` is every hour on the project that\nweek, and those on the organisation's other projects that the contract\ncounts (docs/organisations.md, decision 39), which `worked_elsewhere` gives\non their own: they are in the other projects' own figures too, so a sum over\nprojects never takes `worked`. `remaining` subtracts only the hours the balance counts \u2014 inside\nthe contract's dates, under a term that owes hours \u2014 so the two differ\non a week it starts or ends, or a term that owes nothing begins or ends.\nEach figure is rounded on its own, so `worked + remaining` can miss\n`expected` by a hundredth.",
         "properties": {
           "balance": {
             "anyOf": [
@@ -3430,6 +3454,17 @@
             ],
             "title": "Balance Worked"
           },
+          "balance_worked_elsewhere": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Worked Elsewhere"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/ContractDay"
@@ -3467,22 +3502,84 @@
           "worked": {
             "title": "Worked",
             "type": "number"
+          },
+          "worked_elsewhere": {
+            "title": "Worked Elsewhere",
+            "type": "number"
           }
         },
         "required": [
           "week_of",
           "expected",
           "worked",
+          "worked_elsewhere",
           "remaining",
           "balance",
           "days",
           "balance_as_of",
           "balance_opening",
           "balance_worked",
+          "balance_worked_elsewhere",
           "balance_expected_through",
           "balance_adjusted"
         ],
         "title": "ContractWeek",
+        "type": "object"
+      },
+      "CountedBy": {
+        "description": "The contract, on another project of the same organisation, that counts\nthe hours on this one, and the day since which it does or will. `assigned`\nis whether the person is still on that project: once they are not, it has no\npage for them and takes no timesheet.",
+        "properties": {
+          "assigned": {
+            "default": true,
+            "title": "Assigned",
+            "type": "boolean"
+          },
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "from_day"
+        ],
+        "title": "CountedBy",
+        "type": "object"
+      },
+      "CountedDays": {
+        "description": "A run of days whose hours on another project an approved month holds,\nits first and last day (`OrgTimesheet.counted_days`).",
+        "properties": {
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "first",
+          "last"
+        ],
+        "title": "CountedDays",
         "type": "object"
       },
       "CreateAccountRequest": {
@@ -4726,7 +4823,7 @@
         "type": "object"
       },
       "FrozenMonth": {
-        "description": "What approval freezes (docs/organisations.md, stage 3): the figures\nas they stood, stored for the first time anywhere in the system. The\nlive arithmetic goes on; an approved month's edits are refused, so the\ntwo cannot drift silently, and a reopen is the recorded way to change\none. `expected` is None without a contract, or where no day of the month\nhas a term that owes hours; `balance_end` where its last day has none, or\nwhere the record withholds the balance (decision 16).",
+        "description": "What approval freezes (docs/organisations.md, stage 3): the figures\nas they stood, stored for the first time anywhere in the system. The\nlive arithmetic goes on; an approved month's edits are refused, so the\ntwo cannot drift silently, and a reopen is the recorded way to change\none. `expected` is None without a contract, or where no day of the month\nhas a term that owes hours; `balance_end` where its last day has none, or\nwhere the record withholds the balance (decision 16).\n\n`worked` and `entries` are of every session the contract counts, those on\nthe organisation's other projects included, whose hours `worked_elsewhere`\nis (decision 39): 0 in a month approved before there were any.\n`counts_other_projects` is whether the contract counted those hours then,\nwhich the balance can hold of an earlier month where this one has none.",
         "properties": {
           "absence_days": {
             "title": "Absence Days",
@@ -4742,6 +4839,11 @@
               }
             ],
             "title": "Balance End"
+          },
+          "counts_other_projects": {
+            "default": false,
+            "title": "Counts Other Projects",
+            "type": "boolean"
           },
           "entries": {
             "title": "Entries",
@@ -4760,6 +4862,11 @@
           },
           "worked": {
             "title": "Worked",
+            "type": "number"
+          },
+          "worked_elsewhere": {
+            "default": 0.0,
+            "title": "Worked Elsewhere",
             "type": "number"
           }
         },
@@ -5084,6 +5191,29 @@
         "title": "HolidaySource",
         "type": "string"
       },
+      "HoursOnResponse": {
+        "properties": {
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "hours"
+        ],
+        "title": "HoursOnResponse",
+        "type": "object"
+      },
       "ImportCounts": {
         "description": "How many of each record a backup import wrote.",
         "properties": {
@@ -5166,7 +5296,7 @@
         "type": "object"
       },
       "ImportSkip": {
-        "description": "A record in a backup that the import left out, with the code and\ndetail its own route would have answered. An absence on a project that\nis no longer a day job is one; an adjustment dated outside the contract\nthe backup restored is another; an organisation's project the account\nis no longer assigned to (ORGANISATION_PROJECT), and every session,\nabsence and adjustment on it, is a third \u2014 a backup does not restore a\nproject the organisation owns (docs/organisations.md) \u2014 and so is a\nsession that would overwrite an entry in an organisation's record on a\nproject the account has left. A session still running in the backup is\nleft out while another runs, and an assistant's note whose project or\nsession the account does not have after the rest was restored.",
+        "description": "A record in a backup that the import left out, with the code and\ndetail its own route would have answered. An absence on a project that\nis no longer a day job is one; an adjustment dated outside the contract\nthe backup restored is another; an organisation's project the account\nis no longer assigned to (ORGANISATION_PROJECT), and every session,\nabsence and adjustment on it, is a third \u2014 a backup does not restore a\nproject the organisation owns (docs/organisations.md) \u2014 as is such a\nproject whose contract the organisation's rules no longer let the member\nwrite (CONTRACT_MANAGED) \u2014 and so is a\nsession that would overwrite an entry in an organisation's record on a\nproject the account has left. A session still running in the backup is\nleft out while another runs, and an assistant's note whose project or\nsession the account does not have after the rest was restored.",
         "properties": {
           "code": {
             "title": "Code",
@@ -5746,7 +5876,7 @@
         "type": "string"
       },
       "LedgerTotals": {
-        "description": "The balance as of today and the three terms that move it, since the\ncontract started \u2014 the standing's \"worked since \u00b7 expected through \u00b7\nadjusted\" lines and the ledger's foot. The opening balance is the\ncontract's own. `worked` is the hours the balance counts: through\n`ended_on`, under a term that owes hours. Hours worked under an\nobjective or 0-hour term are in the weeks' `worked` and not here.",
+        "description": "The balance as of today and the three terms that move it, since the\ncontract started \u2014 the standing's \"worked since \u00b7 expected through \u00b7\nadjusted\" lines and the ledger's foot. The opening balance is the\ncontract's own. `worked` is the hours the balance counts: through\n`ended_on`, under a term that owes hours. Hours worked under an\nobjective or 0-hour term are in the weeks' `worked` and not here.\n`worked_elsewhere` is the part of it on the organisation's other\nprojects.",
         "properties": {
           "adjusted": {
             "title": "Adjusted",
@@ -5763,11 +5893,16 @@
           "worked": {
             "title": "Worked",
             "type": "number"
+          },
+          "worked_elsewhere": {
+            "title": "Worked Elsewhere",
+            "type": "number"
           }
         },
         "required": [
           "expected",
           "worked",
+          "worked_elsewhere",
           "adjusted",
           "balance"
         ],
@@ -5775,7 +5910,7 @@
         "type": "object"
       },
       "LedgerWeek": {
-        "description": "One week of the ledger. See `domain/ledger.py` for what each figure is\nand when it is None.",
+        "description": "One week of the ledger. See `domain/ledger.py` for what each figure is\nand when it is None. `worked` and `days` are the project's own, to be added\nup over projects; against `contract_expected` stand `contract_worked` and\n`contract_days`.",
         "properties": {
           "adjustments": {
             "items": {
@@ -5806,6 +5941,20 @@
             ],
             "title": "Balance Moved"
           },
+          "contract_days": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Days"
+          },
           "contract_expected": {
             "anyOf": [
               {
@@ -5816,6 +5965,17 @@
               }
             ],
             "title": "Contract Expected"
+          },
+          "contract_worked": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Worked"
           },
           "days": {
             "items": {
@@ -5867,6 +6027,8 @@
           "effective_goal_type",
           "effective_goal_overridden",
           "contract_expected",
+          "contract_worked",
+          "contract_days",
           "balance_end",
           "balance_moved",
           "notes",
@@ -6013,7 +6175,7 @@
         "type": "object"
       },
       "ManagedContractRequest": {
-        "description": "The employer's contract on an assignment. `managed` true takes the\nterms under the organisation's hand; false hands them back. `contract`\nleft null keeps what the assignment has.",
+        "description": "The employer's contract on an assignment. `managed` true takes the\nterms under the organisation's hand; false hands them back. `contract`\nleft null keeps what the assignment has.\n\n`reach` has the contract count the member's hours on all of the\norganisation's projects, from `from_day` or, where that is null, from the\ncontract's first day. Null counts this project alone; left out, it stays as\nit is.",
         "properties": {
           "contract": {
             "anyOf": [
@@ -6028,6 +6190,16 @@
           "managed": {
             "title": "Managed",
             "type": "boolean"
+          },
+          "reach": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractReach"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6037,6 +6209,7 @@
         "type": "object"
       },
       "ManagedContractResponse": {
+        "description": "`reach_taken_by` is the person's contract on another project that counts\ntheir hours on all of them on some of the same days, so that this one\ncannot (409 CONTRACT_REACH_TAKEN); null when none does.",
         "properties": {
           "contract": {
             "anyOf": [
@@ -6056,6 +6229,26 @@
             "title": "Project Id",
             "type": "string"
           },
+          "reach": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractReach"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reach_taken_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CountedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "user_id": {
             "title": "User Id",
             "type": "string"
@@ -6065,7 +6258,9 @@
           "project_id",
           "user_id",
           "managed",
-          "contract"
+          "contract",
+          "reach",
+          "reach_taken_by"
         ],
         "title": "ManagedContractResponse",
         "type": "object"
@@ -6349,6 +6544,10 @@
           "worked": {
             "title": "Worked",
             "type": "number"
+          },
+          "worked_elsewhere": {
+            "title": "Worked Elsewhere",
+            "type": "number"
           }
         },
         "required": [
@@ -6357,7 +6556,8 @@
           "opening",
           "worked",
           "expected_through",
-          "adjusted"
+          "adjusted",
+          "worked_elsewhere"
         ],
         "title": "MemberBalanceResponse",
         "type": "object"
@@ -6404,6 +6604,17 @@
             "title": "Hours",
             "type": "number"
           },
+          "month_elsewhere": {
+            "title": "Month Elsewhere",
+            "type": "number"
+          },
+          "month_elsewhere_on": {
+            "items": {
+              "$ref": "#/components/schemas/HoursOnResponse"
+            },
+            "title": "Month Elsewhere On",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6427,6 +6638,8 @@
           "shared_from",
           "active",
           "hours",
+          "month_elsewhere",
+          "month_elsewhere_on",
           "entries",
           "absences",
           "has_contract",
@@ -6675,6 +6888,13 @@
             ],
             "title": "Carried Forward"
           },
+          "counted_by": {
+            "items": {
+              "$ref": "#/components/schemas/SheetCountedByResponse"
+            },
+            "title": "Counted By",
+            "type": "array"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/SheetDayResponse"
@@ -6759,6 +6979,10 @@
           "worked": {
             "title": "Worked",
             "type": "number"
+          },
+          "worked_elsewhere": {
+            "title": "Worked Elsewhere",
+            "type": "number"
           }
         },
         "required": [
@@ -6774,10 +6998,12 @@
           "brought_forward",
           "expected",
           "worked",
+          "worked_elsewhere",
           "adjusted",
           "holidays",
           "absence_days",
           "carried_forward",
+          "counted_by",
           "days"
         ],
         "title": "MonthSheetResponse",
@@ -8027,6 +8253,16 @@
             "title": "Contract Managed",
             "type": "boolean"
           },
+          "counted_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CountedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -8069,6 +8305,16 @@
               }
             ],
             "title": "Private Before Day"
+          },
+          "reach": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractReach"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shared_from": {
             "format": "date-time",
@@ -8334,6 +8580,17 @@
             ],
             "title": "Contract Worked"
           },
+          "contract_worked_elsewhere": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Worked Elsewhere"
+          },
           "description": {
             "anyOf": [
               {
@@ -8562,6 +8819,11 @@
             "title": "Adjusted Hours",
             "type": "number"
           },
+          "counted_from_other_projects_hours": {
+            "description": "How many of worked_hours were on the organisation's other projects.",
+            "title": "Counted From Other Projects Hours",
+            "type": "number"
+          },
           "counted_since": {
             "format": "date",
             "title": "Counted Since",
@@ -8592,6 +8854,7 @@
           "counted_since",
           "opening_hours",
           "worked_hours",
+          "counted_from_other_projects_hours",
           "expected_hours",
           "adjusted_hours"
         ],
@@ -9400,6 +9663,7 @@
         "description": "One week of a project, Monday to Sunday.",
         "properties": {
           "adjustments": {
+            "description": "Empty where contract_withheld, since what one moved tells the balance.",
             "items": {
               "$ref": "#/components/schemas/PublicAdjustment"
             },
@@ -9427,8 +9691,20 @@
                 "type": "null"
               }
             ],
-            "description": "What the week's work did to the balance, adjustments apart. Not always worked_hours less goal_hours, where the contract counts only some of the week's days.",
+            "description": "What the week's work did to the balance, adjustments apart. Not always worked_hours and counted_from_other_projects_hours less goal_hours, where the contract counts only some of the week's days.",
             "title": "Balance Moved Hours"
+          },
+          "counted_from_other_projects_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hours on the organisation's other projects that the contract counts towards goal_hours too, beside worked_hours. Null where contract_withheld.",
+            "title": "Counted From Other Projects Hours"
           },
           "goal_hours": {
             "anyOf": [
@@ -9485,6 +9761,7 @@
             "type": "string"
           },
           "worked_hours": {
+            "description": "On this project.",
             "title": "Worked Hours",
             "type": "number"
           }
@@ -9493,6 +9770,7 @@
           "week_of",
           "in_progress",
           "worked_hours",
+          "counted_from_other_projects_hours",
           "goal_hours",
           "goal_type",
           "goal_set_by",
@@ -9632,6 +9910,11 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "contract_counts_other_projects": {
+            "description": "Whether the contract counts the hours on all of the organisation's projects and not only those on this one. Only an employer can set that.",
+            "title": "Contract Counts Other Projects",
+            "type": "boolean"
+          },
           "goal_set_by": {
             "anyOf": [
               {
@@ -9702,7 +9985,8 @@
           "archived",
           "weekly_goal_hours",
           "goal_type",
-          "goal_set_by"
+          "goal_set_by",
+          "contract_counts_other_projects"
         ],
         "title": "PublicProject",
         "type": "object"
@@ -9721,6 +10005,23 @@
             ],
             "description": "A day job's overtime balance as of today, also once its contract has ended. Above zero is time over, below zero is time owed. Null without one.",
             "title": "Balance Hours"
+          },
+          "contract_withheld": {
+            "description": "True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here.",
+            "title": "Contract Withheld",
+            "type": "boolean"
+          },
+          "counted_from_other_projects_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hours on the organisation's other projects that this one's contract counts towards goal_hours too, beside worked_hours. They are in that project's own row too, if it is still on the list. 0 for most, null where contract_withheld.",
+            "title": "Counted From Other Projects Hours"
           },
           "goal_hours": {
             "anyOf": [
@@ -9787,7 +10088,7 @@
                 "type": "null"
               }
             ],
-            "description": "Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, so not always goal_hours less worked_hours.",
+            "description": "Hours to go to a target, 0 once it is met. Null without one. In a week a contract starts or ends in, its own days' alone, and with counted_from_other_projects_hours taken off too, so not always goal_hours less worked_hours.",
             "title": "Left Hours"
           },
           "project_id": {
@@ -9799,7 +10100,7 @@
             "type": "string"
           },
           "worked_hours": {
-            "description": "A running timer included.",
+            "description": "On this project, a running timer included. For a total over projects, add up these alone.",
             "title": "Worked Hours",
             "type": "number"
           }
@@ -9808,12 +10109,14 @@
           "project_id",
           "project_name",
           "worked_hours",
+          "counted_from_other_projects_hours",
           "goal_hours",
           "goal_type",
           "goal_set_by",
           "left_hours",
           "goal_met",
-          "balance_hours"
+          "balance_hours",
+          "contract_withheld"
         ],
         "title": "PublicProjectWeek",
         "type": "object"
@@ -10356,6 +10659,11 @@
             "description": "Null until that day is over.",
             "title": "Contract Ended On"
           },
+          "contract_withheld": {
+            "description": "True when the key reads only some projects and the contract counts hours on others too. Its goal, what is left of it and its balance are then not told, and null here.",
+            "title": "Contract Withheld",
+            "type": "boolean"
+          },
           "covers": {
             "description": "Whether the key reads every project or only some. Every total and every empty list is of those alone.",
             "enum": [
@@ -10396,7 +10704,8 @@
           "weeks",
           "balance_today",
           "contract_ended_on",
-          "balance_when_the_contract_ended_hours"
+          "balance_when_the_contract_ended_hours",
+          "contract_withheld"
         ],
         "title": "PublicWeeks",
         "type": "object"
@@ -11660,6 +11969,30 @@
         "title": "SheetBreakResponse",
         "type": "object"
       },
+      "SheetCountedByResponse": {
+        "description": "A contract on another of the organisation's projects that counts hours of\nthis sheet. `hours` are those that are on that contract's sheet too, and\nmust not be paid twice.",
+        "properties": {
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "hours"
+        ],
+        "title": "SheetCountedByResponse",
+        "type": "object"
+      },
       "SheetDayResponse": {
         "description": "One day: when it was worked, what it owed and where the balance stood\nat its end. A figure the day has no expectation for is null.",
         "properties": {
@@ -11774,6 +12107,10 @@
           "worked": {
             "title": "Worked",
             "type": "number"
+          },
+          "worked_elsewhere": {
+            "title": "Worked Elsewhere",
+            "type": "number"
           }
         },
         "required": [
@@ -11787,6 +12124,7 @@
           "half_day",
           "expected",
           "worked",
+          "worked_elsewhere",
           "adjustment",
           "adjusted",
           "balance"
@@ -12459,6 +12797,24 @@
             ],
             "title": "Comment"
           },
+          "counted_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Counted By",
+            "type": "array"
+          },
+          "counted_days": {
+            "items": {
+              "$ref": "#/components/schemas/CountedDays"
+            },
+            "title": "Counted Days",
+            "type": "array"
+          },
+          "counted_whole": {
+            "title": "Counted Whole",
+            "type": "boolean"
+          },
           "decided_at": {
             "anyOf": [
               {
@@ -12587,6 +12943,10 @@
             ],
             "title": "Superseded By Name"
           },
+          "takes_contract": {
+            "title": "Takes Contract",
+            "type": "boolean"
+          },
           "user_id": {
             "title": "User Id",
             "type": "string"
@@ -12609,6 +12969,10 @@
           "superseded_at",
           "superseded_by",
           "superseded_by_name",
+          "counted_by",
+          "counted_whole",
+          "counted_days",
+          "takes_contract",
           "history"
         ],
         "title": "TimesheetResponse",
@@ -18869,7 +19233,7 @@
     },
     "/api/export/import": {
       "post": {
-        "description": "Import a full JSON backup, version 1.0 to 1.5, into the caller's\naccount. Safe to re-import: projects, beats, clients and assistants' notes\nare written by id, a project's billing replaces the one on its project, a billing\nbudget the one on its scope and an override the one on its beat, and an\nabsence or an adjustment replaces the one on its project and date, as\nits own route does. Nothing is deleted: the account's own budgets\nsurvive a file without them. A project, a session, a client or a note\nwhose id is another account's comes in under a new id, the same one each\ntime, and that account's own is left as it is.\n\nThe whole file is checked first, and a file that fails writes nothing:\n\n- a malformed record, a project's, a session's, a client's or a note's\n  id included, is a 422 that names it;\n- a billing whose project or client, an override whose session, or a\n  billing budget whose client or project is in neither the file nor the\n  account is a 422 that names it;\n- more projects or contracts than an account can hold, or a contract\n  longer than one may be, is the project write's error (409\n  `PROJECT_LIMIT`, `CONTRACT_LIMIT`, `CONTRACT_OUT_OF_RANGE`);\n- a client, a billing or a billing budget that its route would refuse,\n  against the file over the account (a currency the API does not know,\n  or one changed once priced or under a money budget; billing on a\n  project that is not freelance, or a billed project moved away from\n  freelance; billing moved to a client in another currency; a budget on\n  a project billed nowhere), is that route's error, its detail naming\n  the record. The retroactive gate is not applied: a restore puts back\n  what was.\n\nClients are written first, then projects as a project write is: the\ncontract's checks, and the reconcile against the contract it replaces.\nA refusal there is that write's error and stops the import, with no\ntransaction: the clients and the projects before it in the file stay\nwritten, and nothing after them is. Then each project's billing, the\nbilling budgets, the beats and the overrides. A session whose id is an\nentry in an organisation's record on a project the account is no longer\non is left out (ORGANISATION_PROJECT): once a member has left, nobody\nchanges those. Absences and adjustments go last, through their\nown routes' rules, against the projects as restored, and one those rules\nrefuse (an absence on a project that is no longer a day job; an\nadjustment outside the contract's first day through today in `tz`) is\nleft out and listed under `skipped` with the code its route would\nanswer. An assistant's note is put back on the session or the project it\nnames when the account has it by then, and is listed under `skipped` when\nit does not. Billing, budgets included, is never skipped: its rules ran\nbefore the first write.",
+        "description": "Import a full JSON backup, version 1.0 to 1.5, into the caller's\naccount. Safe to re-import: projects, beats, clients and assistants' notes\nare written by id, a project's billing replaces the one on its project, a billing\nbudget the one on its scope and an override the one on its beat, and an\nabsence or an adjustment replaces the one on its project and date, as\nits own route does. Nothing is deleted: the account's own budgets\nsurvive a file without them. A project, a session, a client or a note\nwhose id is another account's comes in under a new id, the same one each\ntime, and that account's own is left as it is.\n\nThe whole file is checked first, and a file that fails writes nothing:\n\n- a malformed record, a project's, a session's, a client's or a note's\n  id included, is a 422 that names it;\n- a billing whose project or client, an override whose session, or a\n  billing budget whose client or project is in neither the file nor the\n  account is a 422 that names it;\n- more projects or contracts than an account can hold, or a contract\n  longer than one may be, is the project write's error (409\n  `PROJECT_LIMIT`, `CONTRACT_LIMIT`, `CONTRACT_OUT_OF_RANGE`);\n- a client, a billing or a billing budget that its route would refuse,\n  against the file over the account (a currency the API does not know,\n  or one changed once priced or under a money budget; billing on a\n  project that is not freelance, or a billed project moved away from\n  freelance; billing moved to a client in another currency; a budget on\n  a project billed nowhere), is that route's error, its detail naming\n  the record. The retroactive gate is not applied: a restore puts back\n  what was.\n\nClients are written first, then projects as a project write is: the\ncontract's checks, and the reconcile against the contract it replaces.\nAn organisation's project whose contract may not be put back (a file\nfrom before another contract, which the organisation manages, counted its\nhours: CONTRACT_MANAGED) stays as it is and is listed under `skipped`. Any\nother refusal there is that write's error and stops the import, with no\ntransaction: the clients and the projects before it in the file stay\nwritten, and nothing after them is. Then each project's billing, the\nbilling budgets, the beats and the overrides. A session whose id is an\nentry in an organisation's record on a project the account is no longer\non is left out (ORGANISATION_PROJECT): once a member has left, nobody\nchanges those. Absences and adjustments go last, through their\nown routes' rules, against the projects as restored, and one those rules\nrefuse (an absence on a project that is no longer a day job; an\nadjustment outside the contract's first day through today in `tz`) is\nleft out and listed under `skipped` with the code its route would\nanswer. An assistant's note is put back on the session or the project it\nnames when the account has it by then, and is listed under `skipped` when\nit does not. Billing, budgets included, is never skipped: its rules ran\nbefore the first write.",
         "operationId": "import_full_json_api_export_import_post",
         "parameters": [
           {
@@ -20535,7 +20899,7 @@
     },
     "/api/organisations/{organisation_id}": {
       "delete": {
-        "description": "Delete the organisation, once its notice has run out (#347). Every\nmember is handed back a personal copy of each project they hold rows or\na contract on \u2014 their rows repointed and unstamped, theirs as ever \u2014\nand everything that was the organisation's goes, its working-time\nrecord with it: the final record.csv and compliance.csv were the notice\nperiod's job. Owners; 409 before `closes_on`.",
+        "description": "Delete the organisation, once its notice has run out (#347). Every\nmember is handed back a personal copy of each project they hold rows or\na contract on \u2014 their rows repointed and unstamped, theirs as ever \u2014\nand everything that was the organisation's goes, its working-time\nrecord with it: the final record.csv and compliance.csv were the notice\nperiod's job. A contract that counted hours on several projects comes back\nwith its balance written down as a reset. Owners; 409 before `closes_on`.",
         "operationId": "delete_organisation_api_organisations__organisation_id__delete",
         "parameters": [
           {
@@ -20732,7 +21096,7 @@
         ]
       },
       "post": {
-        "description": "Ask for a day off on a managed assignment. The note is addressed to\nthe decider; the organisation's record never carries it (rule 3). On an\nunmanaged assignment the member books directly, as ever (409\nNOT_MANAGED here).",
+        "description": "Ask for a day off on a managed assignment. The note is addressed to\nthe decider; the organisation's record never carries it (rule 3). On an\nunmanaged assignment the member books directly, as ever (409\nNOT_MANAGED here). On a day whose hours another project's contract counts,\nthe day off belongs there (409 DAY_OFF_ON_CONTRACT).",
         "operationId": "request_absence_api_organisations__organisation_id__absence_requests_post",
         "parameters": [
           {
@@ -21343,7 +21707,7 @@
     },
     "/api/organisations/{organisation_id}/connect": {
       "post": {
-        "description": "Connect one of the caller's own projects to the organisation (rule 4):\nthe project becomes the organisation's, its goal, local repo paths and\ncontract stay the caller's, and the caller's hours and absences on it\nfrom `share_from` \u2014 a local day in `tz`, which is required \u2014 are the\norganisation's record; null shares nothing before now. Any member.\n409 on a project billed to a client (PROJECT_HAS_BILLING), one already\nan organisation's (ORGANISATION_PROJECT), or a day after today\n(SHARE_FROM_IN_FUTURE).",
+        "description": "Connect one of the caller's own projects to the organisation (rule 4):\nthe project becomes the organisation's, its goal, local repo paths and\ncontract stay the caller's, and the caller's hours and absences on it\nfrom `share_from` \u2014 a local day in `tz`, which is required \u2014 are the\norganisation's record; null shares nothing before now. Any member.\n409 on a project billed to a client (PROJECT_HAS_BILLING), one already\nan organisation's (ORGANISATION_PROJECT), a day after today\n(SHARE_FROM_IN_FUTURE), or one from which a session would land in an\napproved month of a contract that counts the hours on all projects\n(PERIOD_APPROVED).",
         "operationId": "connect_project_api_organisations__organisation_id__connect_post",
         "parameters": [
           {
@@ -22084,7 +22448,7 @@
     },
     "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}": {
       "delete": {
-        "description": "Take a member off a project: it leaves their list and their tracking\nto it stops; the hours already on it stay the organisation's. Admins.",
+        "description": "Take a member off a project: it leaves their list and their tracking\nto it stops; the hours already on it stay the organisation's. Refused\nwhile their contract on it counts the hours on other projects they stay on\n(409 CONTRACT_COUNTS_OTHERS). Admins.",
         "operationId": "unassign_api_organisations__organisation_id__projects__project_id__members__member_user_id__delete",
         "parameters": [
           {
@@ -22277,7 +22641,7 @@
     },
     "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}/contract": {
       "get": {
-        "description": "The assignment's contract, for the decider editing it.",
+        "description": "The assignment's contract and what it counts, for the decider editing\nit.",
         "operationId": "read_managed_contract_api_organisations__organisation_id__projects__project_id__members__member_user_id__contract_get",
         "parameters": [
           {
@@ -22339,7 +22703,7 @@
         ]
       },
       "put": {
-        "description": "Write the employer's contract on an assignment, or hand it back\n(docs/organisations.md, stage 3). Taking a contract under management\nstarts from the terms the member recorded \u2014 nothing is rewritten\nsilently \u2014 and from then on the member's own contract, absence and\nadjustment writes answer 409 CONTRACT_MANAGED. Deciders; a manager for\ntheir teams.\n\nOnly a day job carries a contract (409 NOT_A_DAY_JOB), and a first day\nmoved later past one of the member's balance adjustments is refused\n(409 ADJUSTMENT_BEFORE_START) \u2014 the same rules the member's own route\nkeeps, which is why the member's adjustments are passed in.",
+        "description": "Write the employer's contract on an assignment, or hand it back\n(docs/organisations.md, stage 3). Taking a contract under management\nstarts from the terms the member recorded \u2014 nothing is rewritten\nsilently \u2014 and from then on the member's own contract, absence and\nadjustment writes answer 409 CONTRACT_MANAGED. Deciders; a manager for\ntheir teams.\n\nOnly a day job carries a contract (409 NOT_A_DAY_JOB), and a first day\nmoved later past one of the member's balance adjustments is refused\n(409 ADJUSTMENT_BEFORE_START) \u2014 the same rules the member's own route\nkeeps, which is why the member's adjustments are passed in.\n\nWith a `reach` the contract counts the member's hours on the\norganisation's other projects too, but for days a contract of their own\ncovers (decision 39). One contract at a time may (409\nCONTRACT_REACH_TAKEN, naming the other), and none from a day whose entries\nthe retention period has ended for (409 REACH_BEFORE_KEPT). Handing the\ncontract back leaves it as it is (409 NOT_MANAGED for another).",
         "operationId": "set_managed_contract_api_organisations__organisation_id__projects__project_id__members__member_user_id__contract_put",
         "parameters": [
           {
@@ -22413,7 +22777,7 @@
     },
     "/api/organisations/{organisation_id}/projects/{project_id}/members/{member_user_id}/entries": {
       "post": {
-        "description": "Enter a finished session for a member (docs/organisations.md, stage\n3): the entry lands on the member's own timeline, stamped as the\norganisation's record and marked with who entered it, and the act is in\nthe audit log. Refused inside an approved month.",
+        "description": "Enter a finished session for a member (docs/organisations.md, stage\n3): the entry lands on the member's own timeline, stamped as the\norganisation's record and marked with who entered it, and the act is in\nthe audit log. Refused inside an approved month, of this project or of\nanother whose contract counts these hours (409 PERIOD_APPROVED).",
         "operationId": "enter_time_api_organisations__organisation_id__projects__project_id__members__member_user_id__entries_post",
         "parameters": [
           {
@@ -22485,7 +22849,7 @@
     },
     "/api/organisations/{organisation_id}/projects/{project_id}/merge": {
       "post": {
-        "description": "Fold this project into another of the organisation's \u2014 the way out\nof the duplicate a connect leaves when the organisation already had a\nproject for the same work. Every row moves with its stamp untouched,\nassignments fold (the earlier shared-from; the target's contract\nstands), and the merged project is deleted. Refused while an approved\ntimesheet exists on either side (409 PERIOD_APPROVED), and where a\ncontract would move to a project that is not a day job (409\nNOT_A_DAY_JOB). Admins.",
+        "description": "Fold this project into another of the organisation's \u2014 the way out\nof the duplicate a connect leaves when the organisation already had a\nproject for the same work. Every row moves with its stamp untouched,\nassignments fold (the earlier shared-from; the target's contract\nstands), and the merged project is deleted. Refused while an approved\ntimesheet exists on either side, or on another project whose contract\nwould count more or fewer hours for it (409 PERIOD_APPROVED), where a\ncontract would move to a project that is not a day job (409\nNOT_A_DAY_JOB), and where one that counts hours on all projects would give\nway (409 CONTRACT_COUNTS_OTHERS). Admins.",
         "operationId": "merge_project_api_organisations__organisation_id__projects__project_id__merge_post",
         "parameters": [
           {
@@ -24340,7 +24704,7 @@
     },
     "/api/projects/{project_id}/contract/week": {
       "get": {
-        "description": "One week of a day job against its contract \u2014 expected, worked,\nremaining, the running balance as of today, and the seven days with\ntheir holiday and absence. Worked hours are bucketed by the local day\neach beat started on, in `tz`; a running timer counts up to now.\n409 on a project that is not a day job (NOT_A_DAY_JOB) or has no\ncontract yet (NO_CONTRACT).",
+        "description": "One week of a day job against its contract \u2014 expected, worked,\nremaining, the running balance as of today, and the seven days with\ntheir holiday and absence. Worked hours are bucketed by the local day\neach beat started on, in `tz`; a running timer counts up to now. Where\nthe employer's contract counts the hours on the organisation's other\nprojects, `worked` has them, and `worked_elsewhere` says how many they\nare, in the week, on each day and in the balance.\n409 on a project that is not a day job (NOT_A_DAY_JOB) or has no\ncontract yet (NO_CONTRACT).",
         "operationId": "get_contract_week_api_projects__project_id__contract_week_get",
         "parameters": [
           {
@@ -24696,7 +25060,7 @@
     },
     "/api/projects/{project_id}/ledger": {
       "get": {
-        "description": "The last `weeks` weeks of any project, newest first, ending with the\ncurrent week in `tz` \u2014 worked hours by day, the goal in force, and on a\nday job the contract's adjusted expectation, the balance at each week's\nclose and its absences and holidays \u2014 plus the balance as of today with\nthe terms that make it. Worked hours are bucketed by the local day each\nbeat started on, in `tz`, and a running timer counts up to now, exactly\nas `/contract/week`. A project the contract does not govern carries its\ngoal and its hours and nulls for the rest. `first_week` is the Monday\nfrom which there is something to judge: a week before it had no project.",
+        "description": "The last `weeks` weeks of any project, newest first, ending with the\ncurrent week in `tz` \u2014 worked hours by day, the goal in force, and on a\nday job the contract's adjusted expectation, the balance at each week's\nclose and its absences and holidays \u2014 plus the balance as of today with\nthe terms that make it. Worked hours are bucketed by the local day each\nbeat started on, in `tz`, and a running timer counts up to now, exactly\nas `/contract/week`. A week's `worked` and `days` are this project's own;\n`contract_worked` and `contract_days` are what stands against the\nexpectation, with the hours the contract counts on other projects. A\nproject the contract does not govern carries its\ngoal and its hours and nulls for the rest. `first_week` is the Monday\nfrom which there is something to judge: a week before it had no project.",
         "operationId": "get_ledger_api_projects__project_id__ledger_get",
         "parameters": [
           {
@@ -25006,7 +25370,7 @@
     },
     "/api/projects/{project_id}/timesheet.csv": {
       "get": {
-        "description": "A day job's month as a timesheet, for the employer: one row per\nfinished day of the month inside the contract \u2014 through yesterday in\n`tz`, from the first term, through `ended_on` \u2014 with the hours expected,\nworked and their difference, the weekday holiday's name and absence\ntype, the balance adjustment and what it moved, and the balance at the\nday's close; a \"brought forward\" row first and a \"total\" row last. A\nfigure the contract has no expectation for is blank. Worked hours are\nbucketed by the local day each beat started on, in `tz`, and a running\ntimer counts up to now, as on `/ledger`. The file is sent as an\nattachment without a filename; the caller names it.\n409 on a project that is not a day job (NOT_A_DAY_JOB), without a\ncontract (NO_CONTRACT), or for a month with no finished day inside the\ncontract (OUTSIDE_CONTRACT).",
+        "description": "A day job's month as a timesheet, for the employer: one row per\nfinished day of the month inside the contract \u2014 through yesterday in\n`tz`, from the first term, through `ended_on` \u2014 with the hours expected,\nworked and their difference, the weekday holiday's name and absence\ntype, the balance adjustment and what it moved, the balance at the\nday's close, and last the part of the hours worked that the contract\ncounts on other projects; a \"brought forward\" row first and a \"total\" row last. A\nfigure the contract has no expectation for is blank. Worked hours are\nbucketed by the local day each beat started on, in `tz`, and a running\ntimer counts up to now, as on `/ledger`. The file is sent as an\nattachment without a filename; the caller names it.\n409 on a project that is not a day job (NOT_A_DAY_JOB), without a\ncontract (NO_CONTRACT), or for a month with no finished day inside the\ncontract (OUTSIDE_CONTRACT).",
         "operationId": "get_timesheet_csv_api_projects__project_id__timesheet_csv_get",
         "parameters": [
           {
@@ -26742,7 +27106,7 @@
     },
     "/api/v1/projects/{project_id}/timesheet.csv": {
       "get": {
-        "description": "One month of a day job as CSV, a row for each finished day under the contract: hours\nexpected and worked, holidays, days off, adjustments and the balance. A row called\n`brought forward` comes first and one called `total` last.",
+        "description": "One month of a day job as CSV, a row for each finished day under the contract: hours\nexpected and worked, holidays, days off, adjustments and the balance, and last how many of\nthe hours worked were on other projects, where an employer's contract counts those too. A\nrow called `brought forward` comes first and one called `total` last.",
         "operationId": "get_project_timesheet_api_v1_projects__project_id__timesheet_csv_get",
         "parameters": [
           {
@@ -26804,7 +27168,8 @@
                   "half_day",
                   "adjustment",
                   "adjusted",
-                  "balance"
+                  "balance",
+                  "worked_elsewhere"
                 ]
               }
             },
