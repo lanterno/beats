@@ -35,6 +35,7 @@ import {
 	useAdjustManagedBalance,
 	useManagedContract,
 	useMembership,
+	useReachBalances,
 	useSetManagedContract,
 } from "@/entities/organisation";
 import type { Contract, ContractTerm } from "@/entities/project";
@@ -60,6 +61,7 @@ import { ManagedHolidaysDialog } from "./ManagedHolidaysDialog";
 import {
 	allFrom,
 	changedSince,
+	describeBalances,
 	initialPick,
 	type ReachPick,
 	sameReach,
@@ -130,6 +132,12 @@ export function ManagedContractDialog({
 	const reachChanged = !sameReach(stored, reach);
 	// A day field emptied, or half typed, is no day yet.
 	const unfinished = asksReach && pick?.all === true && pick.from === "";
+	const balances = useReachBalances(
+		organisationId,
+		projectId,
+		userId,
+		contract && reachChanged && !unfinished ? reach : undefined,
+	).data;
 	// For a contract still to be written the choice goes with it, not by Save.
 	const dirty =
 		data !== undefined &&
@@ -257,6 +265,7 @@ export function ManagedContractDialog({
 									? changedSince(stored, reach, first, today)
 									: undefined
 							}
+							balance={balances && describeBalances(balances, ended)}
 							disabled={save.isPending}
 						/>
 					)}

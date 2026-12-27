@@ -33,6 +33,7 @@ export {
 	useMyAuditLog,
 	useOrgProjects,
 	useOrgRecord,
+	useReachBalances,
 	useRemoveMember,
 	useReopenTimesheet,
 	useRequestAbsence,

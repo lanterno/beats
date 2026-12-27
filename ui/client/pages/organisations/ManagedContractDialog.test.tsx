@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiContract } from "@/shared/api";
 import { ManagedContractDialog } from "./ManagedContractDialog";
 
-const { state, setContract, adjust, regionCalendar } = vi.hoisted(() => ({
+const { state, setContract, adjust, regionCalendar, balancesUnder } = vi.hoisted(() => ({
 	regionCalendar: vi.fn((_country: string, _subdivision: string, _years: number[]) => ({
 		status: "success",
 		holidays: new Map([
@@ -24,7 +24,9 @@ const { state, setContract, adjust, regionCalendar } = vi.hoisted(() => ({
 		data: undefined as unknown,
 		error: null as unknown,
 		fresh: true,
+		balances: undefined as unknown,
 	},
+	balancesUnder: vi.fn(),
 	setContract: vi.fn(),
 	adjust: vi.fn(async () => {}),
 }));
@@ -47,6 +49,10 @@ vi.mock("@/entities/organisation", async () => {
 			error: state.error,
 			isFetchedAfterMount: state.fresh,
 		}),
+		useReachBalances: (_org: string, _project: string, _user: string, reach: unknown) => {
+			balancesUnder(reach);
+			return { data: reach === undefined ? undefined : state.balances };
+		},
 		useAdjustManagedBalance: () => ({ mutateAsync: adjust }),
 		useMembership: () => ({
 			data: { organisation: { name: "Acme", holidayCountry: "DE", holidaySubdivision: "BY" } },
@@ -107,6 +113,8 @@ afterEach(() => {
 	state.data = undefined;
 	state.error = null;
 	state.fresh = true;
+	state.balances = undefined;
+	balancesUnder.mockReset();
 });
 
 describe("ManagedContractDialog", () => {
@@ -403,6 +411,37 @@ describe("which hours the contract counts", () => {
 		expect(screen.getByText(/This changes the balance from Mar 1, 2026 on/)).toBeInTheDocument();
 		save();
 		expect(setContract.mock.calls[1][0].reach).toBeNull();
+	});
+
+	it("says what a pick does to today's balance, and asks only about a whole one", () => {
+		state.balances = { current: -3.5, chosen: 12 };
+		show({ contract: wireContract(), reach: { fromDay: "2026-03-01" } });
+		expect(balancesUnder).not.toHaveBeenCalledWith(expect.anything());
+		expect(screen.queryByText(/Today's balance/)).toBeNull();
+
+		fireEvent.click(own());
+		expect(balancesUnder).toHaveBeenLastCalledWith(null);
+		expect(screen.getByText("Today's balance goes from −3.5 h to +12.0 h.")).toBeInTheDocument();
+
+		fireEvent.click(all());
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-02-01" } });
+		expect(balancesUnder).toHaveBeenLastCalledWith({ fromDay: "2026-02-01" });
+		fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
+		expect(balancesUnder).toHaveBeenLastCalledWith(undefined);
+	});
+
+	it("says a balance that stays, a final one, and nothing where the record shows none", () => {
+		const over = { ...wireContract(), ended_on: "2026-03-10" };
+		state.balances = { current: 2, chosen: 2.04 };
+		show({ contract: over, reach: {} });
+		fireEvent.click(own());
+		expect(screen.getByText("The final balance stays at +2.0 h.")).toBeInTheDocument();
+		cleanup();
+
+		state.balances = { current: null, chosen: null };
+		show({ contract: over, reach: {} });
+		fireEvent.click(own());
+		expect(screen.queryByText(/balance (stays|goes)/)).toBeNull();
 	});
 
 	it("puts the stored day back when all projects are picked again", () => {

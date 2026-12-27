@@ -170,6 +170,7 @@ export {
 	ApiProjectBillingSchema,
 	ApiProjectListSchema,
 	ApiProjectSchema,
+	ApiReachBalancesSchema,
 	ApiRecordSchema,
 	ApiReportLinkListSchema,
 	ApiReportLinkSchema,

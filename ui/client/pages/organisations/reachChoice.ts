@@ -1,11 +1,12 @@
 /**
  * Which hours an employer's contract counts, as the contract dialog asks it: what
- * is chosen before anybody picks, what a pick is on the wire, and since when it
- * changes hours that were counted already (docs/organisations.md, decision 39).
+ * is chosen before anybody picks, what a pick is on the wire, since when it
+ * changes hours that were counted already and what that does to the balance (docs/organisations.md, decision 39).
  * Pure; the refusals are the API's.
  */
 
-import type { ContractReach, ManagedContract } from "@/entities/organisation";
+import type { ContractReach, ManagedContract, ReachBalances } from "@/entities/organisation";
+import { formatSignedHours } from "@/entities/project";
 import { earlierIso } from "@/shared/lib";
 
 export interface ReachPick {
@@ -73,4 +74,17 @@ export function changedSince(
 	const starts = [stored, next].flatMap((reach) => (reach ? [reach.fromDay ?? first] : []));
 	const since = starts.reduce(earlierIso);
 	return since < today ? since : undefined;
+}
+
+/** What the pick does to the balance; undefined where there is none to tell. A contract that is over has a final one. */
+export function describeBalances(
+	{ current, chosen }: ReachBalances,
+	over: boolean,
+): string | undefined {
+	if (current === null || chosen === null) return undefined;
+	const [before, after] = [current, chosen].map(formatSignedHours);
+	const which = over ? "The final balance" : "Today's balance";
+	return before === after
+		? `${which} stays at ${after}.`
+		: `${which} goes from ${before} to ${after}.`;
 }

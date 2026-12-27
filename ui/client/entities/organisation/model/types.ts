@@ -360,6 +360,12 @@ export interface ContractReach {
 	fromDay?: string; // YYYY-MM-DD
 }
 
+/** A contract's balance today, as it counts now and with another choice; null where none is shown. */
+export interface ReachBalances {
+	current: number | null;
+	chosen: number | null;
+}
+
 /** The employer's view of one assignment's contract. */
 export interface ManagedContract {
 	projectId: string;

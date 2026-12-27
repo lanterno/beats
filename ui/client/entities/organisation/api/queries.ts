@@ -57,6 +57,7 @@ import {
 	fetchMemberships,
 	fetchMyAuditLog,
 	fetchOrgProjects,
+	fetchReachBalances,
 	fetchRecord,
 	fetchTeams,
 	fetchTimesheetFigures,
@@ -100,6 +101,19 @@ export const organisationKeys = {
 		[...organisationKeys.one(id), "timesheet-figures", sheetId] as const,
 	managedContract: (id: string, projectId: string, userId: string) =>
 		[...organisationKeys.one(id), "managed-contract", projectId, userId] as const,
+	// Nothing asked has a key of its own: a query that is off still shows what its key
+	// holds, and in a key undefined is the same as null, which is a choice.
+	reachBalances: (
+		id: string,
+		projectId: string,
+		userId: string,
+		reach: ContractReach | null | undefined,
+	) =>
+		[
+			...organisationKeys.managedContract(id, projectId, userId),
+			"balances",
+			reach === undefined ? "none" : reach,
+		] as const,
 	companyHolidays: (id: string, projectId: string, year: number) =>
 		[...organisationKeys.one(id), "company-holidays", projectId, year] as const,
 	audit: (id: string) => [...organisationKeys.one(id), "audit"] as const,
@@ -494,6 +508,26 @@ export function useManagedContract(
 		queryFn: () => fetchManagedContract(organisationId, projectId, userId),
 		refetchOnMount: "always",
 		enabled: options.enabled ?? true,
+		retry: false,
+	});
+}
+
+/**
+ * What a choice of hours does to today's balance; `reach` undefined asks nothing.
+ * Without an answer, as from an API older than the read, nothing is said.
+ */
+export function useReachBalances(
+	organisationId: string,
+	projectId: string,
+	userId: string,
+	reach: ContractReach | null | undefined,
+) {
+	return useQuery({
+		queryKey: organisationKeys.reachBalances(organisationId, projectId, userId, reach),
+		queryFn: () => fetchReachBalances(organisationId, projectId, userId, reach ?? null),
+		enabled: reach !== undefined,
+		staleTime: 0,
+		gcTime: 0,
 		retry: false,
 	});
 }

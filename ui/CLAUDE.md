@@ -524,7 +524,8 @@ opens, so a term is validated and corrected the same way on both sides; it is of
 only while managed, since the terms are otherwise the member's own. *Which hours count*
 (`WhichHoursCount`, its rules in `reachChoice.ts`) is all of the organisation's projects or this one:
 all from the first day for a first contract, all from today for one taken over from the member, and
-for one already managed what is stored, which only a pick changes. A first contract, and the
+for one already managed what is stored, which only a pick changes. A pick is followed by what it does to today's
+balance (`useReachBalances`), which the API works out and stores nowhere. A first contract, and the
 region, opening balance, end and vacation of one, are `ContractDialog` there, on the same
 `ContractFrameFields` as the member's project form, and a payout or a reset is the
 `AdjustmentDialog` of the project page, whose "Adjust balance" is then not offered. "Holidays…" there is `ManagedHolidaysDialog`: the

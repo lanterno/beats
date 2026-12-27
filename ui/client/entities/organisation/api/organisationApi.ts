@@ -320,6 +320,7 @@ import {
 	ApiFrozenMonthSchema,
 	ApiManagedContractSchema,
 	ApiMyAuditEventListSchema,
+	ApiReachBalancesSchema,
 	ApiTeamListSchema,
 	ApiTeamSchema,
 	ApiTimesheetListSchema,
@@ -334,6 +335,7 @@ import type {
 	FrozenMonth,
 	ManagedContract,
 	MyAuditEvent,
+	ReachBalances,
 	Team,
 	TeamInput,
 	Timesheet,
@@ -385,6 +387,22 @@ export async function fetchManagedContract(
 		`${BASE}/${organisationId}/projects/${projectId}/members/${userId}/contract`,
 	);
 	return toManagedContract(parseApiResponse(ApiManagedContractSchema, data));
+}
+
+/** Today's balance as the stored contract counts and as it would with `reach`, which stores nothing. */
+export async function fetchReachBalances(
+	organisationId: string,
+	projectId: string,
+	userId: string,
+	reach: ContractReach | null,
+): Promise<ReachBalances> {
+	const asked = new URLSearchParams({ all_projects: String(reach !== null) });
+	if (reach?.fromDay) asked.set("from_day", reach.fromDay);
+	const data = await get<unknown>(
+		`${BASE}/${organisationId}/projects/${projectId}/members/${userId}/contract/balances?${asked}`,
+	);
+	const { current, chosen } = parseApiResponse(ApiReachBalancesSchema, data);
+	return { current, chosen };
 }
 
 /**

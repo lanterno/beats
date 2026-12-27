@@ -80,6 +80,7 @@ export type {
 	OrgRecord,
 	OrgRole,
 	ProjectRecord,
+	ReachBalances,
 	RecordAbsence,
 	RecordEntry,
 	RequestStatus,

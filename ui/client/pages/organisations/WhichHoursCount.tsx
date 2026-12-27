@@ -23,6 +23,7 @@ export function WhichHoursCount({
 	takenBy,
 	partly,
 	changedSince,
+	balance,
 	disabled,
 }: {
 	organisationName: string;
@@ -40,6 +41,8 @@ export function WhichHoursCount({
 	partly: boolean;
 	/** The first day before today that the pick changes, where it changes any. */
 	changedSince?: string;
+	/** What the pick does to the balance (`describeBalances`). */
+	balance?: string;
 	disabled: boolean;
 }) {
 	const id = useId();
@@ -106,6 +109,12 @@ export function WhichHoursCount({
 					approved since then.
 				</p>
 			)}
+			<p
+				role="status"
+				className="text-[13px] leading-normal font-medium text-foreground empty:hidden"
+			>
+				{balance}
+			</p>
 			{first === undefined && <p className={LEAD}>This is saved with the contract.</p>}
 		</fieldset>
 	);

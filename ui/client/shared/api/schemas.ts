@@ -1074,6 +1074,12 @@ export const ApiManagedContractSchema = z.object({
 	// The person's contract on another project that counts all their hours already.
 	reach_taken_by: CountedBySchema.nullable().optional(),
 });
+/** What a choice of hours would do to the contract's balance; null where the record shows none. */
+export const ApiReachBalancesSchema = z.object({
+	as_of: z.string(),
+	current: z.number().nullable(),
+	chosen: z.number().nullable(),
+});
 /** The company holidays everybody on a project has in a year, whose contract is managed. */
 export const ApiCompanyHolidaysSchema = z.object({
 	year: z.number(),
@@ -1085,6 +1091,7 @@ export type ApiCompanyHolidays = z.infer<typeof ApiCompanyHolidaysSchema>;
 export const ApiCompanyHolidaysChangedSchema = z.object({ changed: z.number() });
 
 export type ApiManagedContract = z.infer<typeof ApiManagedContractSchema>;
+export type ApiReachBalances = z.infer<typeof ApiReachBalancesSchema>;
 
 export const RequestStatusSchema = z.enum(["pending", "approved", "declined"]);
 
