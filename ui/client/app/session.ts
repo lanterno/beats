@@ -12,6 +12,7 @@ import {
 	dropSessionToken,
 	getAuthUserKey,
 	getSessionToken,
+	heldSessionToken,
 	logout,
 	replacedToken,
 	subscribeToAuth,
@@ -38,6 +39,7 @@ function keepAccountsApart(): void {
 export function wireSession(): void {
 	provideSession({
 		getToken: getSessionToken,
+		heldToken: heldSessionToken,
 		getUserKey: getAuthUserKey,
 		subscribe: subscribeToAuth,
 		replaced: replacedToken,

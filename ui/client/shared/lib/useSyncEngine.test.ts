@@ -12,10 +12,19 @@
  * and drain continues.
  */
 import "fake-indexeddb/auto";
+import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/api";
-import { clearAll, enqueueMutation } from "./mutationQueue";
-import { notifySyncWork, onReplayed, replayPoisonAware, timerWriteWaits } from "./useSyncEngine";
+import { provideSession } from "@/shared/session";
+import { clearAll, enqueueMutation, listPending } from "./mutationQueue";
+import {
+	notifySyncWork,
+	onReplayed,
+	replayPoisonAware,
+	timerWriteWaits,
+	useSyncEngine,
+	useSyncStatus,
+} from "./useSyncEngine";
 
 const mutation = {
 	id: 1,
@@ -147,6 +156,10 @@ describe("the queue and the timer", () => {
 		notifySyncWork();
 		await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
 		await vi.waitFor(() => expect(timerWriteWaits()).toBe(true));
+		// Nor does it count as one of this person's.
+		const { result, unmount } = renderHook(() => useSyncStatus());
+		expect(result.current.pendingCount).toBe(1);
+		unmount();
 		expect(replayed).not.toHaveBeenCalled();
 
 		answer(409, "TIMER_CHANGED");
@@ -158,5 +171,46 @@ describe("the queue and the timer", () => {
 		});
 		expect(timerWriteWaits()).toBe(false);
 		off();
+	});
+
+	it("sends a stop kept from an ended session once its own account is back in the app", async () => {
+		const as = (sub: string | null) => {
+			const token = sub && `h.${btoa(JSON.stringify({ sub }))}.s`;
+			provideSession({
+				getToken: () => token,
+				getUserKey: () => null,
+				subscribe: () => () => {},
+				clear: () => {},
+				signOut: async () => {},
+			});
+		};
+		const sent = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
+		globalThis.fetch = sent as unknown as typeof fetch;
+		const body = { time: "2026-12-15T17:00:00Z", expected: { project_id: "a", start: "x" } };
+		await enqueueMutation({
+			method: "POST",
+			path: "/api/projects/stop",
+			body,
+			clientId: "c1",
+			accountId: "u-1",
+		});
+
+		for (const other of [null, "u-2"]) {
+			as(other);
+			const { unmount } = renderHook(() => useSyncEngine());
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			unmount();
+		}
+		expect(sent).not.toHaveBeenCalled();
+
+		// No page load in between: the engine has been running since the first of them.
+		as("u-1");
+		const { unmount } = renderHook(() => useSyncEngine());
+		await vi.waitFor(async () => expect(await listPending()).toHaveLength(0));
+		expect(sent).toHaveBeenCalledOnce();
+		expect(sent.mock.calls[0][0]).toContain("/api/projects/stop");
+		expect(JSON.parse(String(sent.mock.calls[0][1].body))).toEqual(body);
+		unmount();
+		as(null);
 	});
 });

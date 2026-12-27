@@ -4,7 +4,13 @@
  * Mirrors the backend's exception handling pattern.
  */
 
-import { endSession, sessionAccountId, sessionToken, tokenReplaced } from "@/shared/session";
+import {
+	endSession,
+	heldAccountId,
+	sessionAccountId,
+	sessionToken,
+	tokenReplaced,
+} from "@/shared/session";
 import { config } from "../config";
 import {
 	countPending,
@@ -77,10 +83,15 @@ export class ApiError extends Error {
  * envelope's detail + code + (for 422) fields[] suffix.
  *
  * Pass a fallback that makes sense without context — it's what the
- * user sees when something exotic blew up (a thrown string, a
- * network TypeError before the wrapper got to run, etc.).
+ * user sees when something exotic blew up (a thrown string, etc.).
+ *
+ * A request that got no answer has only the browser's own words
+ * ("Failed to fetch"), so that is said in ours.
  */
 export function describeError(err: unknown, fallback: string): string {
+	if (!(err instanceof ApiError) && isNetworkError(err)) {
+		return "Can't reach the server. Check your connection and try again.";
+	}
 	if (err instanceof Error && err.message) {
 		return err.message;
 	}
@@ -170,6 +181,13 @@ async function isOld(refused: string | null, waits: boolean): Promise<boolean> {
 }
 
 /**
+ * How many stops are on their way that are kept should the session have ended
+ * (`outlivesSession`). Pressing Stop makes the page ask for other things too, and the
+ * first 401 among those would load the page anew and the stop be lost with it.
+ */
+let stopsOnTheWay = 0;
+
+/**
  * The ApiError a non-ok response stands for, read off the envelope
  * (`{detail, code, fields?}`). A 401 also ends the session and sends the
  * browser to sign in, whoever made the call: an expired token is the same on
@@ -178,6 +196,9 @@ async function isOld(refused: string | null, waits: boolean): Promise<boolean> {
  * ACCOUNT_SUSPENDED instead shows the suspension notice (shared/lib/suspension.ts):
  * the session ends there too, but the person is told why rather than finding
  * themselves signed out into a loop.
+ *
+ * The page is not loaded anew while a stop is on its way: ending the session leads the
+ * app to sign in too, and cuts nothing off.
  */
 export async function apiErrorFrom(
 	response: Response,
@@ -189,7 +210,9 @@ export async function apiErrorFrom(
 	if (response.status === 401 && sent !== null && !(await isOld(sent, waits))) {
 		endSession();
 		// Not from the page itself, where that would take what it says away.
-		if (window.location.pathname !== "/sign-in") window.location.replace("/sign-in");
+		if (stopsOnTheWay === 0 && window.location.pathname !== "/sign-in") {
+			window.location.replace("/sign-in");
+		}
 	}
 	if (response.status === 403 && errorBody.code === "ACCOUNT_SUSPENDED") {
 		recordSuspension(
@@ -372,6 +395,8 @@ export interface MutateOptions {
 	clientId?: string;
 	/** Opt out of queuing on network failure. Defaults to true. */
 	queueOnFailure?: boolean;
+	/** The write before this one, which it is sent after. Never rejects. */
+	after?: Promise<unknown>;
 }
 
 export interface MutateResult<T> {
@@ -379,6 +404,21 @@ export interface MutateResult<T> {
 	data?: T;
 	clientId: string;
 	queueError?: string;
+	/** Queued because the session had ended: it is sent once the person has signed in again. */
+	signedOut?: boolean;
+}
+
+/**
+ * Whether a write is kept when the session it was made in has ended. Only a stop, which
+ * names the timer it is for (`expected`) and so can end no other, however late it is sent.
+ * A start or a switch sent days later would open a timer that has run since then.
+ */
+function outlivesSession(method: HttpMethod, path: string, body: unknown): boolean {
+	return (
+		method === "POST" &&
+		path === "/api/projects/stop" &&
+		!!(body as { expected?: unknown } | undefined)?.expected
+	);
 }
 
 /**
@@ -395,7 +435,8 @@ export interface MutateResult<T> {
  * - On a TypeError (network failure) or navigator.onLine === false, writes the
  *   mutation to IndexedDB and returns `{status: "queued"}`. The sync engine
  *   drains the queue on reconnect.
- * - HTTP errors (4xx/5xx) propagate as `ApiError` and are NOT queued.
+ * - HTTP errors (4xx/5xx) propagate as `ApiError` and are NOT queued, but for a stop
+ *   refused because the session had ended (`outlivesSession`).
  */
 export async function apiMutate<T>(
 	method: HttpMethod,
@@ -403,26 +444,55 @@ export async function apiMutate<T>(
 	body: unknown,
 	options: MutateOptions = {},
 ): Promise<MutateResult<T>> {
+	// Every queued write is stamped with the account it was made under, read
+	// synchronously off the token's `sub`, and replays only under that
+	// account (drainPending): the IndexedDB queue is the browser's, not the
+	// account's, and an unstamped write would replay under whoever signs in
+	// next on this machine. Read before anything is waited for, and before
+	// `sessionToken`, which lets go of a session that has ended: the page asks
+	// for that as it draws, and the account goes with it.
+	const accountId = heldAccountId() ?? undefined;
+	const kept =
+		options.queueOnFailure !== false &&
+		accountId !== undefined &&
+		outlivesSession(method, path, body);
+	if (!kept) return sendOrQueue(method, path, body, options, accountId, false);
+	stopsOnTheWay += 1;
+	try {
+		return await sendOrQueue(method, path, body, options, accountId, true);
+	} finally {
+		stopsOnTheWay -= 1;
+	}
+}
+
+/** `kept` is for a write that waits for the person to sign in again, had the session ended. */
+async function sendOrQueue<T>(
+	method: HttpMethod,
+	path: string,
+	body: unknown,
+	options: MutateOptions,
+	accountId: string | undefined,
+	kept: boolean,
+): Promise<MutateResult<T>> {
 	const { idempotent = true, queueOnFailure = true } = options;
 	const clientId = options.clientId ?? newClientId();
 
 	const headers: Record<string, string> = {};
 	if (idempotent) headers["X-Client-Id"] = clientId;
 
-	// Every queued write is stamped with the account it was made under, read
-	// synchronously off the token's `sub`, and replays only under that
-	// account (drainPending): the IndexedDB queue is the browser's, not the
-	// account's, and an unstamped write would replay under whoever signs in
-	// next on this machine.
-	const accountId = sessionAccountId() ?? undefined;
+	await options.after;
+
+	// Whoever may have signed in meanwhile is not who made the write.
+	const hasEnded = () => accountId !== undefined && sessionAccountId() !== accountId;
 
 	// Queued behind earlier writes, not raced past them. Only for a caller
 	// that would have queued on failure anyway: `queueOnFailure: false` asks
-	// for the answer now and gets to keep asking.
-	if (queueOnFailure && (await countPending()) > 0) {
+	// for the answer now and gets to keep asking. Once the session has ended,
+	// a kept write waits and any other is sent, for the API to say so.
+	if (queueOnFailure && (hasEnded() ? kept : (await countPending(accountId)) > 0)) {
 		try {
 			await enqueueMutation({ method, path, body, clientId, accountId });
-			return { status: "queued", clientId };
+			return { status: "queued", clientId, signedOut: kept && hasEnded() };
 		} catch {
 			// The queue could not take it. Sending is then better than
 			// losing it, even out of order.
@@ -438,7 +508,8 @@ export async function apiMutate<T>(
 		});
 		return { status: "sent", data, clientId };
 	} catch (err) {
-		if (queueOnFailure && isNetworkError(err)) {
+		const signedOut = kept && (hasEnded() || (err instanceof ApiError && err.isUnauthorized()));
+		if (queueOnFailure && (signedOut || isNetworkError(err))) {
 			try {
 				const pending: Omit<PendingMutation, "id" | "enqueuedAt" | "attempts"> = {
 					method,
@@ -448,8 +519,10 @@ export async function apiMutate<T>(
 					accountId,
 				};
 				await enqueueMutation(pending);
-				return { status: "queued", clientId };
+				return { status: "queued", clientId, signedOut };
 			} catch (queueErr) {
+				// Not kept after all, so not promised either.
+				if (signedOut) throw err;
 				const message = queueErr instanceof Error ? queueErr.message : String(queueErr);
 				return { status: "queued", clientId, queueError: message };
 			}

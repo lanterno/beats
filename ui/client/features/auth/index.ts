@@ -112,6 +112,7 @@ export {
 	dropSessionToken,
 	getAuthUserKey,
 	getSessionToken,
+	heldSessionToken,
 	holdsSession,
 	initializeAuth,
 	replacedToken,

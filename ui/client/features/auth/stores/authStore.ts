@@ -315,6 +315,11 @@ export function takeUpSession(): boolean {
 	return true;
 }
 
+/** The token as it is held, ended or not. */
+export function heldSessionToken(): string | null {
+	return state.token;
+}
+
 export function getSessionToken(): string | null {
 	if (state.token && isTokenExpired(state.token)) {
 		clearSessionToken();

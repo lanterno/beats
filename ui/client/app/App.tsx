@@ -142,13 +142,14 @@ function Public({ children }: { children: React.ReactNode }) {
 /**
  * Loads the new release, when one has taken control while this page was open,
  * as the visitor moves to another page: never at once, which would throw away
- * whatever is half-typed (app/release.ts).
+ * whatever is half-typed (app/release.ts). Nor on the way to signing in, where a
+ * session that ended leads by itself: a stop pressed as it did may still be on its
+ * way, and what is said of it would go with the page.
  */
 function LoadNewReleaseOnNavigation() {
 	const { pathname } = useLocation();
-	// biome-ignore lint/correctness/useExhaustiveDependencies: runs on each change of page
 	useEffect(() => {
-		if (newReleaseWaiting()) window.location.reload();
+		if (pathname !== "/sign-in" && newReleaseWaiting()) window.location.reload();
 	}, [pathname]);
 	return null;
 }

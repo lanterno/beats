@@ -29,7 +29,10 @@ export interface TimerControls {
 	 * when it said no, which a toast says, and while the write waits for a connection.
 	 */
 	play: (projectId: string) => Promise<boolean>;
-	/** Whether the stop stands: false when the server said no, which a toast says. */
+	/**
+	 * Whether the stop stands: false when the server said no, or it waits for the person to
+	 * sign in again, which a toast says.
+	 */
 	stop: () => Promise<boolean>;
 }
 

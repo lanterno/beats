@@ -84,23 +84,34 @@ export async function listPending(): Promise<PendingMutation[]> {
 }
 
 /**
- * How many writes are waiting, without reading their bodies.
- *
- * `apiMutate` asks this before every write, so it is on the hot path: a
- * `count()` over the store beats `getAll()` once the queue holds anything at
- * all. Zero when IndexedDB cannot be opened (private mode, SSR, a test with
- * no fake) — the queue cannot hold anything there either, so there is
- * nothing a write could overtake.
+ * Whether a queued write is replayed under this account: its own, or one from before rows
+ * were stamped. Another account's can wait for ever in a shared browser, so it is neither
+ * shown nor waited behind.
  */
-export async function countPending(): Promise<number> {
+export function isOfAccount(mutation: PendingMutation, accountId?: string | null): boolean {
+	return mutation.accountId === undefined || mutation.accountId === accountId;
+}
+
+/**
+ * How many writes of this account are waiting.
+ *
+ * `apiMutate` asks this before every write, so it is on the hot path, and the
+ * queue is nearly always empty: only one that is not is read. Zero when
+ * IndexedDB cannot be opened (private mode, SSR, a test with no fake) — the
+ * queue cannot hold anything there either, so there is nothing a write could
+ * overtake.
+ */
+export async function countPending(accountId?: string | null): Promise<number> {
 	try {
 		const db = await openDb();
-		return await new Promise<number>((resolve, reject) => {
+		const all = await new Promise<number>((resolve, reject) => {
 			const tx = db.transaction(STORE_NAME, "readonly");
 			const request = tx.objectStore(STORE_NAME).count();
 			request.onsuccess = () => resolve(request.result);
 			request.onerror = () => reject(request.error);
 		});
+		if (all === 0) return 0;
+		return (await listPending()).filter((m) => isOfAccount(m, accountId)).length;
 	} catch {
 		return 0;
 	}
@@ -172,7 +183,7 @@ export async function drainPending(
 	let skipped = 0;
 
 	for (const mutation of pending) {
-		if (mutation.accountId !== undefined && mutation.accountId !== accountId) {
+		if (!isOfAccount(mutation, accountId)) {
 			skipped += 1;
 			continue;
 		}

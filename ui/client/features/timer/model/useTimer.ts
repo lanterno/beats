@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { projectKeys } from "@/entities/project";
 import { sessionKeys } from "@/entities/session";
 import {
+	type ApiBeat,
 	ApiError,
 	apiMutate,
 	assistantNotesRootKey,
@@ -27,9 +28,11 @@ const STORAGE_KEY = "project_hours_timer";
  * "→ now" row) rather than a second query on a second interval.
  */
 export const timerStatusKey = ["timer", "status"] as const;
+const NOTHING_RUNS = { isBeating: false, project: null, since: null };
 const REFETCH_WHILE_RUNNING_MS = 15_000;
 const REFETCH_WHILE_IDLE_MS = 30_000;
 const TIMER_CHANGED = "The timer had changed on another device, so your stop was not applied.";
+const SIGNED_OUT = "You were signed out. Sign in again and your stop is saved.";
 
 function refusalText(err: unknown, fallback: string): string {
 	return err instanceof ApiError && err.code === "TIMER_CHANGED"
@@ -37,8 +40,14 @@ function refusalText(err: unknown, fallback: string): string {
 		: describeError(err, fallback);
 }
 
-/** How a write ended: `queued` waits for a connection, and `refused` has been said in a toast. */
-type Change<T> = { status: "sent"; data?: T; latest: boolean } | { status: "queued" | "refused" };
+/**
+ * How a write ended: `queued` waits for a connection, or `signedOut` for the person to sign
+ * in again, which has been said in a toast, as has why one was `refused`.
+ */
+type Change<T> =
+	| { status: "sent"; data?: T; latest: boolean }
+	| { status: "queued"; signedOut: boolean }
+	| { status: "refused" };
 
 const runningOn = (projectId: string, since: string): TimerState => ({
 	isRunning: true,
@@ -224,7 +233,9 @@ export function useTimer() {
 			apiStartTimeRef.current = next.customStartTime;
 			setTimerState(next);
 			try {
-				const sending = queueRef.current.then(() => apiMutate<T>("POST", path, body));
+				// Handed over at once, not once the one before was answered: whose it is has to
+				// be read before this draws, which lets go of a session that has ended.
+				const sending = apiMutate<T>("POST", path, body, { after: queueRef.current });
 				queueRef.current = sending.catch(() => {});
 				pendingRef.current += 1;
 				const result = await sending.finally(() => {
@@ -233,8 +244,9 @@ export function useTimer() {
 				if (result.status === "sent") {
 					return { status: "sent", data: result.data, latest: changesRef.current === mine };
 				}
+				if (result.signedOut) toast.error(SIGNED_OUT);
 				notifySyncWork();
-				return { status: "queued" };
+				return { status: "queued", signedOut: result.signedOut === true };
 			} catch (err) {
 				toast.error(refusalText(err, refusal));
 				// A later change is on the page by now, and answers for itself.
@@ -262,6 +274,19 @@ export function useTimer() {
 		queryClient.invalidateQueries({ queryKey: projectKeys.all });
 		queryClient.invalidateQueries({ queryKey: sessionKeys.all });
 	}, [queryClient, refreshAfterStart]);
+
+	/**
+	 * A stop that waits ends the session in this page's list at once: the figures count one
+	 * without an end up to now, and the list cannot be read again before the stop was sent.
+	 */
+	const endInList = useCallback(
+		(time: string) => {
+			queryClient.setQueryData<ApiBeat[]>(sessionKeys.allBeats(), (beats) =>
+				beats?.map((beat) => (beat.end ? beat : { ...beat, end: time })),
+			);
+		},
+		[queryClient],
+	);
 
 	// The queue was sent: a status read before that showed a timer the queue has since stopped.
 	useEffect(
@@ -305,12 +330,20 @@ export function useTimer() {
 				"The timer could not be stopped.",
 			);
 			if (stopped.status === "sent") refreshAfterStop();
-			return stopped.status !== "refused";
+			if (stopped.status === "queued") {
+				endInList(time);
+				// The next page to open, after signing in, draws the last status read at once.
+				if (stopped.signedOut) queryClient.setQueryData(timerStatusKey, NOTHING_RUNS);
+			}
+			return stopped.status === "sent" || (stopped.status === "queued" && !stopped.signedOut);
 		},
-		[change, refreshAfterStop],
+		[change, refreshAfterStop, endInList, queryClient],
 	);
 
-	/** Whether the stop stands, sent or waiting for a connection: false once it was refused. */
+	/**
+	 * Whether the stop stands, sent or waiting for a connection: false once it was refused,
+	 * or waits for the person to sign in again. Either has been said.
+	 */
 	const stopTimer = useCallback(
 		(customStopTime?: string) => stop(customStopTime || new Date().toISOString(), false),
 		[stop],
@@ -331,6 +364,7 @@ export function useTimer() {
 				{ time },
 				"The timer could not be switched.",
 			);
+			if (sent.status === "queued") endInList(time);
 			if (sent.status !== "sent") return false;
 			const started = !sent.data || sent.data.running !== null;
 			if (!started) {
@@ -344,7 +378,7 @@ export function useTimer() {
 			refreshAfterStop();
 			return started;
 		},
-		[change, refreshAfterStop, startTimer],
+		[change, refreshAfterStop, startTimer, endInList],
 	);
 
 	const selectProject = useCallback((projectId: string | null) => {

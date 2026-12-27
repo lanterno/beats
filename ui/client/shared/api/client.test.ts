@@ -15,7 +15,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { provideSession, type SessionPort } from "@/shared/session";
-import { clearAll, listPending } from "../lib/mutationQueue";
+import { clearAll, enqueueMutation, listPending } from "../lib/mutationQueue";
 import { resetSuspensionForTests, suspensionNotice } from "../lib/suspension";
 import { ApiError, type ApiErrorField, apiClient, apiMutate, describeError } from "./client";
 
@@ -418,9 +418,19 @@ describe("describeError", () => {
 	});
 
 	it("returns plain Error.message verbatim", () => {
-		// Non-API errors (network TypeError, manual `new Error(...)`)
-		// still have a useful message; surface it.
+		// Non-API errors (a manual `new Error(...)`) still have a
+		// useful message; surface it.
 		expect(describeError(new Error("Failed to fetch"), "x")).toBe("Failed to fetch");
+	});
+
+	it("says that the server was not reached, where the browser says 'Failed to fetch'", () => {
+		const said = "Can't reach the server. Check your connection and try again.";
+		expect(describeError(new TypeError("Failed to fetch"), "x")).toBe(said);
+		// An answer of the API's is told as it is, whatever the browser thinks of the network.
+		vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+		expect(describeError(new ApiError(409, "This month is approved."), "x")).toBe(
+			"This month is approved.",
+		);
 	});
 
 	it("falls back when the value is not an Error", () => {
@@ -504,5 +514,106 @@ describe("apiMutate — the queued write carries its account", () => {
 		const pending = await listPending();
 		expect(pending).toHaveLength(1);
 		expect(pending[0].accountId).toBe("u-1");
+	});
+});
+
+// An hour's session can end with the page open. The stop pressed then is the end of
+// somebody's working day, so it waits for them to sign in again.
+describe("apiMutate — a session that has ended", () => {
+	const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+	const stop = { time: "2026-12-15T17:00:00Z", expected: { project_id: "a", start: "x" } };
+	const replace = vi.fn();
+	let held: string | null;
+
+	beforeEach(async () => {
+		await clearAll();
+		replace.mockReset();
+		vi.stubGlobal("location", { ...window.location, pathname: "/app", replace });
+		held = tokenOf("u-1");
+		mockFetchOnce(401, { detail: "Authentication required.", code: "UNAUTHORIZED" });
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		provideSession(signedOutPort);
+	});
+
+	/** As the auth store does it: asking for a token that has ended lets go of it. */
+	const signedIn = (inTime: boolean) =>
+		provideSession({
+			...signedOutPort,
+			heldToken: () => held,
+			getToken: () => {
+				if (!inTime) held = null;
+				return held;
+			},
+			clear: () => {
+				held = null;
+			},
+		});
+
+	it.each([
+		["the browser knows of", false],
+		["only the API knows of", true],
+	])("queues a stop for the account it was made in, after an end %s", async (_, inTime) => {
+		signedIn(inTime);
+		const result = await apiMutate("POST", "/api/projects/stop", stop);
+		expect(result).toMatchObject({ status: "queued", signedOut: true });
+		expect(await listPending()).toMatchObject([
+			{ path: "/api/projects/stop", body: stop, accountId: "u-1" },
+		]);
+		// A page load would take the sentence about it away; the app leads to sign in itself.
+		expect(held).toBeNull();
+		expect(replace).not.toHaveBeenCalled();
+	});
+
+	it("loses no stop to what the page asks for beside it, nor to its own drawing", async () => {
+		signedIn(true);
+		let refuseStop = () => {};
+		const refused = () => Response.json({ detail: "no" }, { status: 401 });
+		globalThis.fetch = vi.fn((url: string) =>
+			url.endsWith("/stop")
+				? new Promise((resolve) => (refuseStop = () => resolve(refused())))
+				: Promise.resolve(refused()),
+		) as unknown as typeof fetch;
+		const stopping = apiMutate("POST", "/api/projects/stop", stop);
+		await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+		// Stopping makes the home page ask for a suggestion, and that is refused first.
+		await expect(apiClient("/api/signals/pending-suggestions")).rejects.toThrow();
+		expect(held).toBeNull();
+		refuseStop();
+		expect(await stopping).toMatchObject({ status: "queued", signedOut: true });
+		expect(replace).not.toHaveBeenCalled();
+
+		// Behind another write, the session is let go of before the stop's turn comes.
+		held = tokenOf("u-1");
+		let answered = () => {};
+		const after = new Promise<void>((resolve) => (answered = resolve));
+		const behind = apiMutate("POST", "/api/projects/stop", stop, { after });
+		held = null;
+		answered();
+		expect(await behind).toMatchObject({ status: "queued", signedOut: true });
+		expect(await listPending()).toMatchObject([{ accountId: "u-1" }, { accountId: "u-1" }]);
+
+		// With no stop on its way a refusal leads to signing in as before.
+		held = tokenOf("u-1");
+		await expect(apiClient("/api/projects/")).rejects.toThrow();
+		expect(replace).toHaveBeenCalledWith("/sign-in");
+	});
+
+	it.each([
+		["a start", "/api/projects/a/start", { time: stop.time }],
+		["a switch", "/api/projects/a/switch", { time: stop.time }],
+		["a stop that names no timer", "/api/projects/stop", { time: stop.time }],
+	])("does not queue %s, even behind what another account left", async (_, path, body) => {
+		await enqueueMutation({
+			method: "POST",
+			path: "/x",
+			body: {},
+			clientId: "c",
+			accountId: "u-2",
+		});
+		signedIn(false);
+		await expect(apiMutate("POST", path, body)).rejects.toMatchObject({ statusCode: 401 });
+		expect(await listPending()).toHaveLength(1);
 	});
 });

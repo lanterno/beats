@@ -17,6 +17,8 @@ import { useSyncExternalStore } from "react";
 
 export interface SessionPort {
 	getToken(): string | null;
+	/** The token as it is held, ended or not; `getToken` lets go of one that has ended. */
+	heldToken?(): string | null;
 	/** A stable per-account key for scoping browser storage. Null when signed out. */
 	getUserKey(): string | null;
 	/** Notify on any change to the above. Returns the unsubscribe. */
@@ -58,6 +60,11 @@ export function sessionToken(): string | null {
  */
 export function sessionAccountId(): string | null {
 	return accountIdOf(port.getToken());
+}
+
+/** The account the page is still open for, even where its session has just ended. */
+export function heldAccountId(): string | null {
+	return accountIdOf(port.heldToken?.() ?? port.getToken());
 }
 
 /** The same for a token nobody is signed in with yet. */

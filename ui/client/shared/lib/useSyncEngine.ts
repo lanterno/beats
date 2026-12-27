@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, replayMutation } from "@/shared/api";
 import { sessionAccountId } from "@/shared/session";
-import { drainPending, listPending, type PendingMutation } from "./mutationQueue";
+import { drainPending, isOfAccount, listPending, type PendingMutation } from "./mutationQueue";
 import { subscribeSuspension, suspensionNotice } from "./suspension";
 
 const IDLE_POLL_MS = 30_000;
@@ -27,15 +27,16 @@ export interface Replayed {
 	refused: ApiError | null;
 }
 
-/** A timer write of the signed-in account, or one from before rows were stamped (`drainPending`). */
-function isOwnTimerWrite({ path, accountId }: PendingMutation): boolean {
+/** A timer write that the signed-in account's drain would send. */
+function isOwnTimerWrite(mutation: PendingMutation): boolean {
 	return (
-		/^\/api\/projects\/(.+\/)?(start|switch|stop)$/.test(path) &&
-		(accountId === undefined || accountId === sessionAccountId())
+		/^\/api\/projects\/(.+\/)?(start|switch|stop)$/.test(mutation.path) &&
+		isOfAccount(mutation, sessionAccountId())
 	);
 }
 
 export interface SyncSnapshot {
+	/** The signed-in account's own: another's is not theirs to wonder about. */
 	pendingCount: number;
 	syncing: boolean;
 	online: boolean;
@@ -82,7 +83,8 @@ class SyncController {
 
 	async refreshPending(): Promise<void> {
 		try {
-			const pending = await listPending();
+			const account = sessionAccountId();
+			const pending = (await listPending()).filter((m) => isOfAccount(m, account));
 			this.timerWriteWaits = pending.some(isOwnTimerWrite);
 			this.emit({ pendingCount: pending.length });
 		} catch {
@@ -122,7 +124,12 @@ class SyncController {
 	}
 
 	start(): void {
-		if (this.started) return;
+		if (this.started) {
+			// The app is back after somebody signed in, without a page load: what waited for
+			// their account is sent now, not at the next look.
+			notifySyncWork();
+			return;
+		}
 		this.started = true;
 
 		// A suspension stops the polling outright, until the page reloads:

@@ -18,10 +18,13 @@ interface SyncStatusProps {
 	className?: string;
 	/** Always show the badge, even when fully synced. Defaults to false. */
 	verbose?: boolean;
+	/** On a phone the icon alone, its words left to screen readers. */
+	compact?: boolean;
 }
 
-export function SyncStatus({ className, verbose = false }: SyncStatusProps) {
+export function SyncStatus({ className, verbose = false, compact = false }: SyncStatusProps) {
 	const { pendingCount, syncing, online, lastError } = useSyncStatus();
+	const words = compact ? "max-sm:sr-only" : undefined;
 
 	if (syncing) {
 		return (
@@ -33,7 +36,7 @@ export function SyncStatus({ className, verbose = false }: SyncStatusProps) {
 				title="Syncing queued changes…"
 			>
 				<Loader2 className="w-3 h-3 animate-spin" />
-				<span>Syncing…</span>
+				<span className={words}>Syncing…</span>
 			</span>
 		);
 	}
@@ -48,7 +51,7 @@ export function SyncStatus({ className, verbose = false }: SyncStatusProps) {
 				title={lastError ?? label}
 			>
 				<AlertCircle className="w-3 h-3" />
-				<span>{label}</span>
+				<span className={words}>{label}</span>
 			</span>
 		);
 	}
@@ -64,7 +67,7 @@ export function SyncStatus({ className, verbose = false }: SyncStatusProps) {
 			title="All changes synced"
 		>
 			<CheckCircle2 className="w-3 h-3 text-success" />
-			<span>Synced</span>
+			<span className={words}>Synced</span>
 		</span>
 	);
 }

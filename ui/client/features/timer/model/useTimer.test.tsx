@@ -17,7 +17,16 @@ const { fetchTimerStatus, apiMutate, onReplayed, timerWriteWaits } = vi.hoisted(
 vi.mock("../api", () => ({ fetchTimerStatus }));
 vi.mock("@/shared/api", async (actual) => ({
 	...(await actual<typeof import("@/shared/api")>()),
-	apiMutate,
+	// A write behind another is sent once that was answered, as the real one does it.
+	apiMutate: async (
+		method: string,
+		path: string,
+		body: unknown,
+		{ after }: { after?: Promise<unknown> } = {},
+	) => {
+		await after;
+		return apiMutate(method, path, body);
+	},
 }));
 // The queue it wakes lives in IndexedDB, which jsdom has not got.
 vi.mock("@/shared/lib", async (actual) => ({
@@ -152,6 +161,21 @@ it("stays stopped until the queued stop was sent, and then reads what runs", asy
 	);
 	await waitFor(() => expect(timer.current.selectedProjectId).toBe("b"));
 	expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("your stop was not applied"));
+});
+
+it("says that a stop waits for the person to sign in, and counts the session no further", async () => {
+	const { timer, client } = await open(RUNNING);
+	const list = [{ id: "1", project_id: "a", tags: [], start: RUNNING.since, end: null }];
+	client.setQueryData(sessionKeys.allBeats(), list);
+	apiMutate.mockResolvedValue({ status: "queued", signedOut: true });
+	const at = "2026-12-15T17:00:00Z";
+	// It is not logged yet, so nobody is told that it was.
+	await act(async () => expect(await timer.current.stopTimer(at)).toBe(false));
+	expect(timer.current.isRunning).toBe(false);
+	// The page they come back to draws this before it has read anything.
+	expect(client.getQueryData(timerStatusKey)).toMatchObject({ isBeating: false });
+	expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Sign in again"));
+	expect(client.getQueryData(sessionKeys.allBeats())).toEqual([{ ...list[0], end: at }]);
 });
 
 it("sends a stop only after the start before it", async () => {
