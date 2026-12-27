@@ -2451,6 +2451,48 @@
         "title": "Body_import_full_json_api_export_import_post",
         "type": "object"
       },
+      "Body_import_time_api_time_import_post": {
+        "properties": {
+          "choices": {
+            "description": "`TimeImportChoices`, as JSON",
+            "title": "Choices",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "choices"
+        ],
+        "title": "Body_import_time_api_time_import_post",
+        "type": "object"
+      },
+      "Body_preview_time_import_api_time_import_preview_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "reading": {
+            "default": "{}",
+            "description": "`TimeImportReading`, as JSON",
+            "title": "Reading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_time_import_api_time_import_preview_post",
+        "type": "object"
+      },
       "BriefFeedbackRequest": {
         "properties": {
           "rating": {
@@ -12049,6 +12091,235 @@
           "ticket"
         ],
         "title": "TicketRequest",
+        "type": "object"
+      },
+      "TimeImportPerson": {
+        "properties": {
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "entries"
+        ],
+        "title": "TimeImportPerson",
+        "type": "object"
+      },
+      "TimeImportPreview": {
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/TimeImportPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/TimeImportProject"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "unclear_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unclear Date"
+          },
+          "without_times": {
+            "title": "Without Times",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "person",
+          "unclear_date",
+          "without_times",
+          "sessions",
+          "hours",
+          "first_day",
+          "last_day",
+          "already",
+          "left_out",
+          "projects"
+        ],
+        "title": "TimeImportPreview",
+        "type": "object"
+      },
+      "TimeImportProject": {
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "existing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeImportTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "client",
+          "name",
+          "sessions",
+          "hours",
+          "already",
+          "existing"
+        ],
+        "title": "TimeImportProject",
+        "type": "object"
+      },
+      "TimeImportResult": {
+        "properties": {
+          "already": {
+            "title": "Already",
+            "type": "integer"
+          },
+          "clients": {
+            "title": "Clients",
+            "type": "integer"
+          },
+          "projects": {
+            "title": "Projects",
+            "type": "integer"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sessions",
+          "already",
+          "projects",
+          "clients"
+        ],
+        "title": "TimeImportResult",
+        "type": "object"
+      },
+      "TimeImportTarget": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "imported": {
+            "title": "Imported",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unbilled": {
+            "title": "Unbilled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "imported",
+          "unbilled"
+        ],
+        "title": "TimeImportTarget",
         "type": "object"
       },
       "TimerStatusResponse": {
@@ -25859,6 +26130,118 @@
         "summary": "Get Timer Context",
         "tags": [
           "signals"
+        ]
+      }
+    },
+    "/api/time-import": {
+      "post": {
+        "description": "Write that file's sessions, each to the project chosen for its own. Safe to repeat:\na session or a project an earlier import made is found by its id and left as it is,\nso a try that broke off is finished by the next. What the account can't hold is\nrefused before the first write.",
+        "operationId": "import_time_api_time_import_post",
+        "parameters": [
+          {
+            "description": "IANA timezone name (e.g. America/New_York). Required: which day is today decides what the request may do.",
+            "in": "query",
+            "name": "tz",
+            "required": true,
+            "schema": {
+              "description": "IANA timezone name (e.g. America/New_York). Required: which day is today decides what the request may do.",
+              "minLength": 1,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_time_api_time_import_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Time",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/time-import/preview": {
+      "post": {
+        "description": "What a CSV file of time entries from Clockify, Harvest, Toggl Track or another\ntracker holds, its times read in `tz`. Writes nothing. 422 `NOT_A_TIME_EXPORT` says\nwhy a file can't be read.",
+        "operationId": "preview_time_import_api_time_import_preview_post",
+        "parameters": [
+          {
+            "description": "IANA timezone name (e.g. America/New_York). Required: which day is today decides what the request may do.",
+            "in": "query",
+            "name": "tz",
+            "required": true,
+            "schema": {
+              "description": "IANA timezone name (e.g. America/New_York). Required: which day is today decides what the request may do.",
+              "minLength": 1,
+              "title": "Tz",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_time_import_api_time_import_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Time Import",
+        "tags": [
+          "export"
         ]
       }
     },

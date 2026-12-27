@@ -5174,6 +5174,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/time-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Time
+         * @description Write that file's sessions, each to the project chosen for its own. Safe to repeat:
+         *     a session or a project an earlier import made is found by its id and left as it is,
+         *     so a try that broke off is finished by the next. What the account can't hold is
+         *     refused before the first write.
+         */
+        post: operations["import_time_api_time_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/time-import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Time Import
+         * @description What a CSV file of time entries from Clockify, Harvest, Toggl Track or another
+         *     tracker holds, its times read in `tz`. Writes nothing. 422 `NOT_A_TIME_EXPORT` says
+         *     why a file can't be read.
+         */
+        post: operations["preview_time_import_api_time_import_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/timer/status": {
         parameters: {
             query?: never;
@@ -6427,6 +6472,33 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** Body_import_time_api_time_import_post */
+        Body_import_time_api_time_import_post: {
+            /**
+             * Choices
+             * @description `TimeImportChoices`, as JSON
+             */
+            choices: string;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_preview_time_import_api_time_import_preview_post */
+        Body_preview_time_import_api_time_import_preview_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Reading
+             * @description `TimeImportReading`, as JSON
+             * @default {}
+             */
+            reading: string;
         };
         /** BriefFeedbackRequest */
         BriefFeedbackRequest: {
@@ -10606,6 +10678,76 @@ export interface components {
         TicketRequest: {
             /** Ticket */
             ticket: string;
+        };
+        /** TimeImportPerson */
+        TimeImportPerson: {
+            /** Entries */
+            entries: number;
+            /** Name */
+            name: string;
+        };
+        /** TimeImportPreview */
+        TimeImportPreview: {
+            /** Already */
+            already: number;
+            /** First Day */
+            first_day: string | null;
+            /** Hours */
+            hours: number;
+            /** Last Day */
+            last_day: string | null;
+            /** Left Out */
+            left_out: number;
+            /** People */
+            people: components["schemas"]["TimeImportPerson"][];
+            /** Person */
+            person: string | null;
+            /** Projects */
+            projects: components["schemas"]["TimeImportProject"][];
+            /** Sessions */
+            sessions: number;
+            /** Unclear Date */
+            unclear_date: string | null;
+            /** Without Times */
+            without_times: number;
+        };
+        /** TimeImportProject */
+        TimeImportProject: {
+            /** Already */
+            already: number;
+            /** Client */
+            client: string | null;
+            existing: components["schemas"]["TimeImportTarget"] | null;
+            /** Hours */
+            hours: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Sessions */
+            sessions: number;
+        };
+        /** TimeImportResult */
+        TimeImportResult: {
+            /** Already */
+            already: number;
+            /** Clients */
+            clients: number;
+            /** Projects */
+            projects: number;
+            /** Sessions */
+            sessions: number;
+        };
+        /** TimeImportTarget */
+        TimeImportTarget: {
+            /** Id */
+            id: string;
+            /** Imported */
+            imported: boolean;
+            /** Name */
+            name: string;
+            /** Unbilled */
+            unbilled: boolean;
         };
         /** TimerStatusResponse */
         TimerStatusResponse: {
@@ -19821,6 +19963,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimerStatusResponse"];
+                };
+            };
+        };
+    };
+    import_time_api_time_import_post: {
+        parameters: {
+            query: {
+                /** @description IANA timezone name (e.g. America/New_York). Required: which day is today decides what the request may do. */
+                tz: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_time_api_time_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_time_import_api_time_import_preview_post: {
+        parameters: {
+            query: {
+                /** @description IANA timezone name (e.g. America/New_York). Required: which day is today decides what the request may do. */
+                tz: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_time_import_api_time_import_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeImportPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
