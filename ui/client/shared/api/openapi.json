@@ -11886,6 +11886,19 @@
         "title": "SigningAddress",
         "type": "object"
       },
+      "StaySignedInRequest": {
+        "properties": {
+          "stay": {
+            "title": "Stay",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stay"
+        ],
+        "title": "StaySignedInRequest",
+        "type": "object"
+      },
       "StopTimerRequest": {
         "description": "Request body for stopping the timer. `expected` names the running\nsession the stop was made against; when another one is running, the stop\nis refused (409 TIMER_CHANGED) rather than stopping it. A client replaying\na stop it queued offline sends it; one that leaves it out stops whatever\nruns, as ever.",
         "properties": {
@@ -14591,6 +14604,48 @@
           }
         },
         "summary": "Start Link",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/stay-signed-in": {
+      "post": {
+        "description": "Stay signed in on this browser until 30 days go by without it, or no longer.\nAnswers the token that takes the place of the one presented (docs/account-controls.md\n\u00a7 Staying signed in). Every door signs in for an hour, and this is asked for\nafterwards, with the sign-in still fresh.",
+        "operationId": "stay_signed_in_api_account_stay_signed_in_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaySignedInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stay Signed In",
         "tags": [
           "account"
         ]

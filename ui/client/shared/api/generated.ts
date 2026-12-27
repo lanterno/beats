@@ -755,6 +755,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/stay-signed-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stay Signed In
+         * @description Stay signed in on this browser until 30 days go by without it, or no longer.
+         *     Answers the token that takes the place of the one presented (docs/account-controls.md
+         *     § Staying signed in). Every door signs in for an hour, and this is asked for
+         *     afterwards, with the sign-in still fresh.
+         */
+        post: operations["stay_signed_in_api_account_stay_signed_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/ways-in": {
         parameters: {
             query?: never;
@@ -10511,6 +10534,11 @@ export interface components {
              */
             signs_in_since: string;
         };
+        /** StaySignedInRequest */
+        StaySignedInRequest: {
+            /** Stay */
+            stay: boolean;
+        };
         /**
          * StopTimerRequest
          * @description Request body for stopping the timer. `expected` names the running
@@ -12110,6 +12138,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SSOStartResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stay_signed_in_api_account_stay_signed_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaySignedInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshResponse"];
                 };
             };
             /** @description Validation Error */
