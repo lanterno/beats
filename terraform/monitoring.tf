@@ -356,8 +356,8 @@ resource "google_logging_metric" "second_factor_unreadable" {
   depends_on = [google_project_service.logging]
 }
 
-# How big the backups people restore are (`IMPORT_RECEIVED` in
-# api/src/beats/api/routers/export.py) — the Abuse page's import sizes. A
+# How big the backups people restore and the other trackers' files they bring along are
+# (`IMPORT_RECEIVED` in routers/export.py and time_import.py of api/src/beats/api) — the Abuse page's import sizes. A
 # distribution rather than a count: one 400 MB restore is the thing to see,
 # and a mean over a month would hide it. The buckets are powers of two from
 # 1 KiB to about 1 GiB, which covers an empty account to one no backup
@@ -365,7 +365,7 @@ resource "google_logging_metric" "second_factor_unreadable" {
 resource "google_logging_metric" "import_bytes" {
   name        = "${var.api_service_name}/import_bytes"
   project     = var.project_id
-  description = "The size of each backup posted to /api/export/import, in bytes."
+  description = "The size of each backup or other tracker's file imported, in bytes."
   filter = chomp(<<-EOT
     ${local.api_app_log}
     AND textPayload=~"${local.api_own_line}IMPORT_RECEIVED"
@@ -692,7 +692,7 @@ resource "google_monitoring_dashboard" "api" {
           width  = 24
           height = 16
           widget = {
-            title = "Backup sizes posted to /api/export/import"
+            title = "Sizes of imported files: backups and other trackers'"
             xyChart = {
               dataSets = [
                 {
