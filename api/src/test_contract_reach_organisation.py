@@ -344,6 +344,57 @@ class TestWhatAPurgeTook:
         assert not stored.keys() & {"organisation_id", "expired_from"}
 
 
+class TestWhatAChoiceOfHoursWouldDo:
+    """Today's balance before and after, told before anything is saved."""
+
+    def _asked(self, firm, project_id: str | None = None, **params):
+        path = f"/projects/{project_id or firm.dock}/members/{firm.member_id}/contract/balances"
+        return firm.employer("get", path, **params)
+
+    def test_is_what_the_record_says_once_it_is_saved(self, firm):
+        quay = firm.project("Quay")
+        firm.log(firm.dock, "2026-03-03T09:00:00", 6)
+        firm.log(quay, "2026-03-09T09:00:00", 1)
+        firm.log(quay, "2026-03-17T09:00:00", 2)
+        stored = firm.assignment(firm.dock)
+
+        def recorded() -> float:
+            record = _record(firm.client, firm.admin, firm.org)
+            return _members_of_record(record, firm.dock)[0]["balance"]["balance"]
+
+        alone = recorded()
+        for from_day, more in ((None, 3), ("2026-03-10", 2)):
+            choice = {"from_day": from_day} if from_day else {}
+            told = self._asked(firm, all_projects=True, **choice).json()
+            assert (told["current"], told["chosen"]) == (alone, pytest.approx(alone + more))
+        assert firm.assignment(firm.dock) == stored
+
+        firm.manage(firm.dock, reach={"from_day": "2026-03-10"})
+        assert recorded() == told["chosen"]
+        back = self._asked(firm, all_projects=False).json()
+        assert (back["current"], back["chosen"]) == (told["chosen"], alone)
+
+    def test_tells_no_figure_that_the_record_withholds_or_a_save_refuses(self, firm):
+        own = _own_project(firm, kind="day_job")
+        firm.log(own, "2026-03-02T09:00:00", 4)  # kept back
+        assert _connect(firm, own, "2026-03-15").status_code == 200
+        firm.manage(own, {"terms": FULL_TIME})
+        told = self._asked(firm, own, all_projects=True).json()
+        assert (told["current"], told["chosen"]) == (None, None)
+
+        firm.manage(firm.dock, reach={"from_day": None})
+        _refused(self._asked(firm, own, all_projects=True), "CONTRACT_REACH_TAKEN")
+
+    def test_is_for_whoever_decides_for_the_member(self, firm):
+        path = f"/projects/{firm.dock}/members/{firm.member_id}/contract/balances"
+        resp = firm.client.get(
+            f"/api/organisations/{firm.org}{path}",
+            params={"all_projects": True},
+            headers=firm.member,
+        )
+        assert resp.status_code == 403, resp.text
+
+
 class TestAContractOnAProjectThatIsNoDayJob:
     """One left there from before a kind could not change under a contract: no
     page reads it, so it keeps no hours from the contract that counts the rest."""
@@ -354,6 +405,10 @@ class TestAContractOnAProjectThatIsNoDayJob:
         contract = firm.assignment(firm.dock)["contract"]
         firm.assignment(yard, contract=contract, contract_managed=True, reach={})
         return yard
+
+    def test_has_no_balance_to_choose_by(self, firm, yard):
+        path = f"/projects/{yard}/members/{firm.member_id}/contract/balances"
+        _refused(firm.employer("get", path, all_projects=True), "NOT_A_DAY_JOB")
 
     def test_keeps_no_hours_and_claims_none(self, firm, yard):
         firm.log(yard, "2026-03-03T09:00:00", 6)

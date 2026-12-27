@@ -101,6 +101,16 @@ class ManagedContractResponse(BaseModel):
     reach_taken_by: CountedBy | None
 
 
+class ReachBalancesResponse(BaseModel):
+    """The contract's balance on `as_of`, today in the organisation's timezone:
+    as it counts now and as it would with the reach chosen. Null where the record
+    has none to show."""
+
+    as_of: date
+    current: float | None
+    chosen: float | None
+
+
 class CompanyHolidaysLeftOut(BaseModel):
     """Somebody on the project whose contract is not written: it is their own,
     or there is none."""
@@ -390,6 +400,32 @@ async def read_managed_contract(
     return _contract(
         *await service.read_contract(organisation_id, user_id, project_id, member_user_id)
     )
+
+
+@router.get(
+    "/{organisation_id}/projects/{project_id}/members/{member_user_id}/contract/balances",
+    response_model=ReachBalancesResponse,
+)
+async def read_reach_balances(
+    organisation_id: str,
+    project_id: str,
+    member_user_id: str,
+    all_projects: bool,
+    user_id: CurrentUserId,
+    service: OrganisationServiceDep,
+    from_day: date | None = None,
+):
+    """What a choice of hours would do to today's balance, stored nowhere: with
+    `all_projects` the stored contract as it would count the member's hours on
+    all of the organisation's projects, from `from_day` or its first day, else
+    on this project alone. Refused as the write of it would be (409
+    NOT_A_DAY_JOB, CONTRACT_REACH_TAKEN, REACH_BEFORE_KEPT). Deciders; a manager for their
+    teams."""
+    reach = ContractReach(from_day=from_day) if all_projects else None
+    found = await service.reach_balances(
+        organisation_id, user_id, project_id, member_user_id, reach
+    )
+    return ReachBalancesResponse(as_of=found.as_of, current=found.current, chosen=found.chosen)
 
 
 @router.put(

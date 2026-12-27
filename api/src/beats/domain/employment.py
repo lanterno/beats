@@ -102,6 +102,8 @@ from beats.domain.organisation_record import (
 from beats.domain.organisations import Member, OrganisationService
 from beats.domain.ports import ContractAdjustments
 from beats.domain.reach_guards import (
+    ReachBalances,
+    balances_under,
     check_reach_write,
     mark_moved,
     moved_by,
@@ -251,6 +253,34 @@ class EmploymentService(OrganisationService):
         assignment = await self._active_assignment(organisation_id, project_id, user_id)
         return assignment, await self._reach_taken_by(member, assignment)
 
+    async def reach_balances(
+        self,
+        organisation_id: str,
+        actor: str,
+        project_id: str,
+        user_id: str,
+        reach: ContractReach | None,
+    ) -> ReachBalances:
+        """Today's balance as the contract counts and as it would with that
+        reach, stored nowhere, for the decider choosing it."""
+        organisation = (await self._decider(organisation_id, actor, user_id)).organisation
+        assignment = await self._active_assignment(organisation_id, project_id, user_id)
+        await self._refuse_no_day_job(organisation_id, project_id)
+        today = self._today(organisation)
+        return await balances_under(
+            self.store, self.records, organisation, assignment, reach, today
+        )
+
+    async def _refuse_no_day_job(self, organisation_id: str, project_id: str) -> None:
+        """`check_contract_rules_for` validates through a shell day job, so
+        without this the employer could put a contract on a freelance or side
+        project, which the member's own route refuses."""
+        project = await self.store.get_project(organisation_id, project_id)
+        if project is None:
+            raise ProjectNotFound(project_id)
+        if project.kind is not ProjectKind.DAY_JOB:
+            raise NotADayJob()
+
     async def _reach_taken_by(self, member: Member, assignment: OrgAssignment) -> CountedBy | None:
         organisation = member.organisation
         return await reach_taken_by(self.store, organisation, assignment, self._today(organisation))
@@ -295,14 +325,7 @@ class EmploymentService(OrganisationService):
         """
         member = await self._decider(organisation_id, actor, user_id)
         await self._active_assignment(organisation_id, project_id, user_id)
-        project = await self.store.get_project(organisation_id, project_id)
-        if project is None:
-            raise ProjectNotFound(project_id)
-        if project.kind is not ProjectKind.DAY_JOB:
-            # `check_contract_rules_for` validates through a shell day job,
-            # so without this the employer could put a contract on a
-            # freelance or side project the member's own route refuses.
-            raise NotADayJob()
+        await self._refuse_no_day_job(organisation_id, project_id)
         while True:  # again from the start where the assignment changed under it
             assignment = await self._active_assignment(organisation_id, project_id, user_id)
             wanted = assignment.reach if keep_reach else reach

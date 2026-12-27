@@ -5,10 +5,12 @@ decision 39).
 `contract_reach.py` says whose an hour is; here that is asked of the store, for
 the acts of `OrganisationService` and `EmploymentService` that would move it.
 They write the mark on an approved month and, in `write_reach`, the contract.
+`balances_under` says beforehand what a reach does to the balance.
 """
 
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from beats.domain.contract_reach import (
@@ -24,9 +26,17 @@ from beats.domain.contract_reach import (
     reaching_over,
 )
 from beats.domain.exceptions import CountingMonthApproved, PeriodApproved, ProjectHasContracts
-from beats.domain.models import CountedBy, Organisation, OrgAssignment, ProjectKind, TimesheetStatus
-from beats.domain.organisation_record import organisation_zone
-from beats.domain.ports import ConnectedBeats, OrganisationStore
+from beats.domain.models import (
+    ContractReach,
+    CountedBy,
+    Organisation,
+    OrgAssignment,
+    ProjectKind,
+    TimesheetStatus,
+)
+from beats.domain.organisation_record import member_balance, organisation_zone
+from beats.domain.ports import ConnectedBeats, OrganisationRecords, OrganisationStore
+from beats.domain.retention import effective_retention_years, retention_cutoff
 from beats.domain.utils import local_date
 
 
@@ -98,6 +108,46 @@ async def _refuse_taken(
     taken = await taken_by(store, organisation, after, days, assignments)
     if taken is not None:
         raise ContractReachTaken(taken.name, taken.from_day)
+
+
+class ReachBalances(NamedTuple):
+    """A contract's balance today as it counts now and as it would with
+    another reach, each None where the record has none to show."""
+
+    as_of: date
+    current: float | None
+    chosen: float | None
+
+
+async def balances_under(
+    store: OrganisationStore,
+    records: OrganisationRecords,
+    organisation: Organisation,
+    assignment: OrgAssignment,
+    reach: ContractReach | None,
+    today: date,
+) -> ReachBalances:
+    """Both as the record has them. A reach that a write would be refused is
+    refused here too, or this would tell a figure nobody can have."""
+    assignments = await _all_of(store, organisation, assignment.user_id)
+    after = assignment.model_copy(update={"reach": reach if assignment.contract else None})
+    await check_reach_write(store, organisation, assignment, after, assignments)
+    years = effective_retention_years(organisation.retention_years, organisation.holiday_country)
+    others = [a for a in assignments if a.project_id != assignment.project_id]
+
+    async def of(it: OrgAssignment) -> float | None:
+        found = await member_balance(
+            records,
+            organisation.id or "",
+            it,
+            [*others, it],
+            today,
+            organisation_zone(organisation),
+            retention_cutoff(today, years),
+        )
+        return found.balance if found is not None else None
+
+    return ReachBalances(as_of=today, current=await of(assignment), chosen=await of(after))
 
 
 async def write_reach(
