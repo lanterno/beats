@@ -39,7 +39,7 @@ from beats.coach.reads.projects import GOAL_KIND, GoalKind, ProjectRef
 from beats.coach.repos import fmt_hours, fmt_minutes
 from beats.coach.timesheets import timesheet_listed
 from beats.coach.views import LEDGER_VIEW
-from beats.domain.contracts import round_hours
+from beats.domain.contracts import round_hours, worked_by_local_day
 from beats.domain.exceptions import UnknownHolidayRegion
 from beats.domain.models import (
     Contract,
@@ -49,7 +49,6 @@ from beats.domain.models import (
     LedgerWeek,
     Project,
 )
-from beats.domain.services import worked_by_local_day
 
 logger = logging.getLogger(__name__)
 

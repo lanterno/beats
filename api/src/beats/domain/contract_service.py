@@ -2,9 +2,9 @@
 
 Split out of `services.py` at the size ceiling (CLAUDE.md § Conventions); it sits
 beside the `contracts.py` arithmetic it reads. The shared project guards
-(`refuse_locked`, `_refuse_managed`, `organisation_stamp_for_day`) and
-`worked_by_local_day` stay in `services.py`, which also writes contracts
-(`ProjectService.replace_contract`), so the dependency runs one way.
+(`refuse_locked`, `_refuse_managed`, `organisation_stamp_for_day`) stay in
+`services.py`, which also writes contracts (`ProjectService.replace_contract`),
+so the dependency runs one way.
 """
 
 import logging
@@ -21,6 +21,7 @@ from beats.domain.contracts import (
     round_hours,
     term_on,
     week_expectation,
+    worked_by_local_day,
 )
 from beats.domain.exceptions import (
     AbsenceNotFound,
@@ -70,7 +71,6 @@ from beats.domain.services import (
     _refuse_managed,
     organisation_stamp_for_day,
     refuse_locked,
-    worked_by_local_day,
 )
 from beats.domain.timesheet import (
     COMPANY_HOLIDAY,

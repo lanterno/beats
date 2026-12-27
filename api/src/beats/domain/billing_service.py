@@ -6,7 +6,7 @@ Every store here is user-scoped, so someone else's client, project or beat
 is not found (404) rather than forbidden. The rules a write must satisfy
 beyond the models' own validators are checked here, not on the models: a
 model is re-validated on every read, and a rule that later started failing
-there would make every stored record unreadable (`_check_contract` and
+there would make every stored record unreadable (`check_contract` and
 `check_region` keep a contract's the same way).
 
 A write that would change billable figures before the current month, in

@@ -113,6 +113,8 @@ from beats.domain.models_contracts import (
     VacationYear,
 )
 from beats.domain.models_organisations import (
+    ORGANISATION_FIELDS,
+    PERSONAL_FIELDS,
     ActorKind,
     CarriedBalance,
     FrozenMonth,
@@ -131,6 +133,7 @@ from beats.domain.models_organisations import (
     OrgRole,
     OrgTeam,
     OrgTimesheet,
+    ProjectOrganisation,
     RequestStatus,
     TimesheetAction,
     TimesheetEvent,
@@ -356,53 +359,6 @@ class ExpectedBeat(TzNormalizedModel):
             and _same_instant(beat.start, self.start)
             and _same_instant(beat.end, self.end)
         )
-
-
-class ProjectOrganisation(BaseModel):
-    """The organisation that owns a project, as its member sees it on the
-    project: enough to mark it in a list, and the instant from which the
-    member's hours on it are the organisation's (docs/organisations.md).
-    `shared_from` is the member's own choice when they connected a project of
-    theirs, and the moment of assignment otherwise."""
-
-    id: str
-    name: str
-    logo_url: str | None = None
-    shared_from: datetime
-    # What the member kept back when they handed the project over: on a
-    # project they connected, rows before this instant are theirs alone,
-    # and nothing stamps them (rule 4, `organisation_stamp`). Null on a
-    # project the organisation has owned all along, where the member had no
-    # history to keep back and a back-dated entry is its record like any
-    # other.
-    #
-    # Not `shared_from`, which a reassignment moves forward to the new
-    # assignment's day: what was private at the connect stays private for
-    # good. The day is kept beside the instant because an absence is dated
-    # and not timed, and `private_before` is that day's local midnight in a
-    # timezone nothing stores.
-    private_before: datetime | None = None
-    private_before_day: date_type | None = None
-    # The employer writes the contract (docs/organisations.md, stage 3): the
-    # member reads their week and balance as ever, but the contract, the
-    # absences (which become requests) and the balance adjustments are the
-    # organisation's to change, through its own routes.
-    contract_managed: bool = False
-
-
-# On an organisation's project, which fields are whose. The organisation's
-# fields live on the project document and only an organisation admin writes
-# them; the personal fields live on the member's assignment, so two members
-# of one project each keep their own goal, their own local repo paths and —
-# until an employer owns it (stage 3) — their own contract. The repository
-# merges the two on read and splits them on write; `ProjectService` refuses a
-# member's write that changes an organisation field (409 ORGANISATION_PROJECT).
-ORGANISATION_FIELDS = frozenset(
-    {"name", "description", "color", "archived", "kind", "github_repo", "category"}
-)
-PERSONAL_FIELDS = frozenset(
-    {"weekly_goal", "goal_type", "goal_overrides", "autostart_repos", "contract"}
-)
 
 
 class Project(BaseModel):

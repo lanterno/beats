@@ -24,7 +24,13 @@ from zoneinfo import ZoneInfo
 import pytest
 from pymongo import AsyncMongoClient
 
-from beats.domain.contracts import balance, expected_hours, running_balance, term_on
+from beats.domain.contracts import (
+    balance,
+    expected_hours,
+    running_balance,
+    term_on,
+    worked_by_local_day,
+)
 from beats.domain.holidays import (
     HolidaySource,
     contract_calendar,
@@ -43,7 +49,6 @@ from beats.domain.models import (
     ContractTerm,
     ScheduleType,
 )
-from beats.domain.services import worked_by_local_day
 from beats.infrastructure.contract_repositories import MongoAbsenceRepository
 
 # A week with nothing special about it. Monday 2 March 2026 through Friday 6 March.

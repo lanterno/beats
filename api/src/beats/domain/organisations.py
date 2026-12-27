@@ -43,7 +43,6 @@ from beats.domain.exceptions import (
     OrganisationRoleRequired,
     OrganisationStillClosing,
     OwnerRoleReserved,
-    PeriodApproved,
     ProjectHasBilling,
     ProjectNotFound,
     RequesterNotHighest,
@@ -66,14 +65,12 @@ from beats.domain.models import (
     OrgMembership,
     OrgProject,
     OrgRole,
-    TimesheetStatus,
 )
 from beats.domain.organisation_record import (
     Archive,
     Record,
     assemble_archive,
     assemble_record,
-    merged_carry,
     organisation_zone,
 )
 from beats.domain.ports import (
@@ -86,6 +83,7 @@ from beats.domain.ports import (
     OrganisationStore,
     UserDirectory,
 )
+from beats.domain.project_merge import merge_projects
 from beats.domain.retention import (
     retention_floor,
 )
@@ -111,16 +109,6 @@ class OrgLabels(NamedTuple):
 
     projects: dict[str, str]
     members: dict[str, str]
-
-
-def _latest[T: (datetime, date)](left: T | None, right: T | None) -> T | None:
-    """The later of two optional marks, where unset means no mark at all —
-    used where folding two assignments must keep whichever reaches further."""
-    if left is None:
-        return right
-    if right is None:
-        return left
-    return max(left, right)
 
 
 MIN_CLOSE_NOTICE_DAYS = 30  # members export on their own clock, not the owner's
@@ -1006,21 +994,9 @@ class OrganisationService:
     ) -> ProjectMembers:
         """Fold one of the organisation's projects into another (decision
         28) — the way out of the duplicate a connect leaves when the
-        organisation already had a project for the same work. Admins.
-
-        Every row keyed by the source moves to the target with its stamp
-        untouched, so rule 4 holds without being re-decided: what the
-        member chose to share stays shared from that instant, and what was
-        private stays private, now under the surviving project on their
-        own timeline. Each active assignment folds into the target's,
-        which survives as it stands (decision 17's spirit) — the earlier
-        `shared_from`, and the source's contract only where the target's
-        assignment has none. Refused while an approved timesheet exists on
-        either side (409 PERIOD_APPROVED): a frozen figure must not gain
-        or lose rows silently; reopen first. A sheet submitted over the
-        source alone is dropped — its month no longer stands apart — and
-        is resubmitted over the merged project. The source document is
-        then deleted, and the audit log holds the whole act."""
+        organisation already had a project for the same work. Admins. What
+        moves and what refuses it is `merge_projects`'; the audit log holds
+        the whole act."""
         organisation = (await self._member(organisation_id, actor, OrgRole.ADMIN)).organisation
         if source_id == target_id:
             raise MergeIntoItself()
@@ -1030,65 +1006,9 @@ class OrganisationService:
         target = await self.store.get_project(organisation_id, target_id)
         if target is None:
             raise ProjectNotFound(target_id)
-        approved = [
-            sheet.month
-            for project_id in (source_id, target_id)
-            for sheet in await self.store.list_timesheets(organisation_id, project_id=project_id)
-            if sheet.status is TimesheetStatus.APPROVED
-        ]
-        if approved:
-            raise PeriodApproved(min(approved))
-        # Ended assignments fold too. The source's rows move to the target
-        # whoever wrote them, and the record is built from assignments — so
-        # folding only the active ones and deleting the rest takes a former
-        # member, and an erased one, out of a record the employer may be
-        # bound to keep (#406).
-        on_source = await self.store.list_assignments(
-            organisation_id, project_id=source_id, active_only=False
+        merged = await merge_projects(
+            self.store, self.records, organisation, source, target, self._today(organisation)
         )
-        for a in on_source:
-            existing = await self.store.assignment(organisation_id, target_id, a.user_id)
-            if existing is None:
-                folded = a.model_copy(update={"project_id": target_id})
-            else:
-                update: dict[str, Any] = {
-                    "shared_from": min(existing.shared_from, a.shared_from),
-                    # Both projects' rows now live under the target, so the
-                    # merged assignment keeps back both windows of history:
-                    # the later instant covers the earlier one.
-                    "private_before": _latest(existing.private_before, a.private_before),
-                    "private_before_day": _latest(
-                        existing.private_before_day, a.private_before_day
-                    ),
-                    # What an erasure found kept back it deleted, so nothing
-                    # but this mark withholds the balance any more.
-                    "balance_withheld": existing.balance_withheld or a.balance_withheld,
-                    # Active on either side is active: the member is still on
-                    # the surviving project. Ended on both ends at the later
-                    # of the two, so the record still knows when they left.
-                    "ended_at": (
-                        None if existing.active or a.active else max(existing.ended_at, a.ended_at)  # ty: ignore[invalid-argument-type]
-                    ),
-                }
-                theirs = existing.contract is None and a.contract is not None
-                kept, other = (a, existing) if theirs else (existing, a)
-                update["carried"] = await merged_carry(
-                    self.records, organisation, kept, other, self._today(organisation)
-                )
-                if theirs:
-                    # The contract travels whole, `contract_managed` with it:
-                    # who holds the pen is a term of the contract, not of the
-                    # assignment it is parked on.
-                    update["contract"] = a.contract
-                    update["contract_managed"] = a.contract_managed
-                folded = existing.model_copy(update=update)
-            await self.store.open_assignment(folded, keep_personal=False, reopen=False)
-        await self.store.delete_assignments(organisation_id, source_id)
-        moved = await self.store.repoint_project_rows(
-            source_id, target_id, members={a.user_id for a in on_source if a.active}
-        )
-        dropped = await self.store.delete_unapproved_timesheets(organisation_id, source_id)
-        await self.store.delete_project(organisation_id, source_id)
         await self._audit(
             organisation_id,
             actor,
@@ -1096,8 +1016,8 @@ class OrganisationService:
             project_id=target_id,
             source=source.name,
             target=target.name,
-            moved=moved,
-            dropped_timesheets=dropped,
+            moved=merged.moved,
+            dropped_timesheets=merged.dropped_timesheets,
         )
         [with_members] = await self._with_members(organisation_id, [target])
         return with_members

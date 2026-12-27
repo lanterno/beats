@@ -44,7 +44,8 @@ src/beats/
 │   │                    guards the rest share
 │   ├── contract_service.py ContractService: a day job read against its contract, its
 │   │                    absences and its balance adjustments
-│   ├── contracts.py     Work-contract arithmetic: term in force, expected hours, balance adjustments, and one running pass for the balance, its terms and the closes
+│   ├── contract_rules.py What a contract write must satisfy, the member's and the employer's alike: the checks, the fields kept when left out, what it does to the balance adjustments
+│   ├── contracts.py     Work-contract arithmetic: worked hours by local day, term in force, expected hours, balance adjustments, and one running pass for the balance, its terms and the closes
 │   ├── ledger.py        Pure assembly of the project page's weeks (goal, expectation, closing balance and its move, adjustments)
 │   ├── vacation.py      Vacation arithmetic: a year of the entitlement from its dated opening, the carry-over, what a day off costs
 │   ├── timesheet.py     Pure assembly of a day job's month: a row per finished day, brought and carried forward, off the ledger's one pass; and its CSV, for the route and the MCP resource
@@ -53,8 +54,10 @@ src/beats/
 │   ├── billing_service.py BillingService: clients, project billing, billable overrides, billing budgets and report links, their write-time rules, the month report, one client's range for a link (`client_period`), the budgets' reading, the backup's dry run
 │   ├── currencies.py    The ISO 4217 table: the one source of a currency's minor units
 │   ├── organisations.py OrganisationService: membership, roles, invites and requests, the organisation's projects and assignments, connecting a project, leaving, and who may read the record
+│   ├── project_merge.py One of an organisation's projects folded into another: each member's assignment, and the order rows and documents go in
 │   ├── organisation_record.py The record and archive shapes, and the two assemblies that fill them — given the store and the record reader, not a service, and their CSVs
-│   ├── employment.py    EmploymentService (extends OrganisationService): managed contracts, absence requests, timesheets with the frozen month and its lock, admin-entered time, teams and manager scope, the audit read (the admin's, and the member's own `/audit/me`), the scoped record and the compliance CSV
+│   ├── employment.py    EmploymentService (extends OrganisationService): managed contracts, absence requests, timesheets and the approved month's lock, admin-entered time, teams and manager scope, the audit read (the admin's, and the member's own `/audit/me`), the scoped record and the compliance CSV
+│   ├── approval.py      What approving a timesheet freezes: the month's figures as the organisation reads them
 │   ├── company_holidays.py The company holidays everybody on an organisation's project has in common, and what a change to them does to one contract
 │   ├── member_audit.py  What a member reads of an organisation's audit log: `MEMBER_AUDIT_DETAILS`, the details allowed per event
 │   ├── holidays.py      The only importer of the `holidays` package: calendars, regions, and a contract's holiday set (`contract_calendar`, `contract_holidays`)
@@ -107,6 +110,8 @@ src/beats/
 │   │                    features taken out had stored is dropped
 │   ├── plan_migration.py Startup pass: weekly plans stored under a Sunday move to their Monday
 │   ├── organisations.py MongoOrganisationStore — the organisation's own collections, scoped by organisation, never by user_id
+│   ├── employment_rows.py MongoEmploymentRows — its absence requests and timesheets, the part of that store employment added
+│   ├── organisation_documents.py How those documents are read and written, and the collections that hold a member's own rows
 │   ├── organisation_audit.py The audit rows no member's act writes: the erasure's and the retention purge's
 │   ├── organisation_records.py MongoOrganisationRecords — its read of beats and absences by its stamp, the other class not scoped by user_id
 │   ├── own_approvals.py MongoOwnApprovals — one person's own timesheets and absence requests over that store, the user bound where it is built, for the coach's tools
@@ -173,7 +178,8 @@ suite.
 - **`src/test_status_page.py`** — the public status file: a failed write leaving the old file, the generation conflict and a post made between the review and the act, a file that cannot be read refused and a bucket that does not answer said, the commands.
 - **`src/beats/test_platform_controls.py`**, **`test_signup_networks.py`**, **`test_operator_health.py`**, **`test_operator_releases.py`** — the pure halves: what control documents mean and the cache's safety, address truncation and the day's key, Monitoring's answers read side by side, the instances counted per revision, and the health cache; release sources merged, read side by side and failing alone, one live build, and the held build to re-run.
 - **`src/test_organisations.py`** — the organisations contract (docs/organisations.md), same harness: the lifecycle, an organisation's project on a member's own routes, the record and the member's view of it, and the wall (`TestOrganisationWall`).
-- **`src/test_organisations_projects.py`** — an organisation's projects over their life: connecting from a day, merging, leaving and removal with the archive, and what a backup carries.
+- **`src/test_organisations_projects.py`** — an organisation's projects over their life: connecting from a day, leaving and removal with the archive, and what a backup carries.
+- **`src/test_organisations_merge.py`** — one of an organisation's projects folded into another: what moves, which side's contract stays, and what refuses it.
 - **`src/test_organisations_erasure.py`** — an account erased: what an organisation's record keeps under a tombstone, what goes, and whose an address in an invitation or the audit log is.
 - **`src/test_organisations_closing.py`** — closing and deleting an organisation (#347), the retention purge, and the project index's plan.
 - **`src/test_employment.py`** — employment (stages 3–4): managed contracts and the member's refused writes, absence requests end to end, timesheets (submit, approve-and-freeze, the lock on every write path, changes requested, reopen, the running-timer refusal), teams with manager scope, the viewer, the compliance CSV's breaks, the audit read and admin-entered time.

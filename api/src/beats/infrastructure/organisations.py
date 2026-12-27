@@ -15,12 +15,10 @@ call site why the account did not come from a token.
 """
 
 from collections.abc import Collection, Iterable
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
-from bson.errors import InvalidId
-from pydantic import BaseModel
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
@@ -31,7 +29,6 @@ from beats.domain.models import (
     Contract,
     JoinDecision,
     MembershipEnd,
-    OrgAbsenceRequest,
     Organisation,
     OrgAssignment,
     OrgAuditEvent,
@@ -41,60 +38,40 @@ from beats.domain.models import (
     OrgProject,
     OrgRole,
     OrgTeam,
-    OrgTimesheet,
     Project,
-    RequestStatus,
     TimesheetStatus,
+)
+from beats.infrastructure.employment_rows import MongoEmploymentRows
+from beats.infrastructure.organisation_documents import (
+    dump_document,
+    load_document,
+    member_row_collections,
+    oid_or_none,
 )
 from beats.infrastructure.project_references import (
     repoint_assistant_records,
     repoint_assistant_tokens,
     repoint_plans_and_windows,
 )
-from beats.infrastructure.project_repositories import mark_timesheets_superseded
 from beats.infrastructure.repositories import (
     serialize_from_document,
     serialize_to_document,
 )
 
 
-def oid_or_none(value: str) -> ObjectId | None:
-    try:
-        return ObjectId(value)
-    except InvalidId, TypeError:
-        return None
-
-
-def _load[T: BaseModel](model: type[T], doc: dict[str, Any]) -> T:
-    return model(**serialize_from_document(doc))
-
-
-def _dump(model: BaseModel) -> dict[str, Any]:
-    return serialize_to_document(model.model_dump(mode="json", exclude_none=True))
-
-
-def member_row_collections(db: AsyncDatabase) -> tuple[tuple[str, AsyncCollection], ...]:
-    """The three collections of a member's own rows that can carry an
-    organisation's stamp. One list, so the merge, the hand-back, the wipe
-    and the retention purge agree on what "the rows" means."""
-    return (
-        ("beats", db.timeLogs),
-        ("absences", db.absences),
-        ("adjustments", db.balance_adjustments),
-    )
-
-
 def _org_project(doc: dict[str, Any]) -> OrgProject:
     return OrgProject(**{**serialize_from_document(doc), "id": str(doc["_id"])})
 
 
-class MongoOrganisationStore:
+class MongoOrganisationStore(MongoEmploymentRows):
     """Organisations, their members, invites, join requests, assignments,
-    projects and audit log. Scoped by organisation on every read and write
+    projects and audit log; the absence requests and timesheets are
+    `MongoEmploymentRows`'. Scoped by organisation on every read and write
     that has one; the few that do not (an invite by token, a person's own
     memberships) are named as such."""
 
     def __init__(self, db: AsyncDatabase):
+        super().__init__(db)
         self._db = db  # the merge repoints member rows across users, as erasure does
         self.organisations: AsyncCollection = db.organisations
         self.members: AsyncCollection = db.org_members
@@ -104,34 +81,32 @@ class MongoOrganisationStore:
         self.audit: AsyncCollection = db.org_audit
         self.projects: AsyncCollection = db.projects
         self.teams: AsyncCollection = db.org_teams
-        self.absence_requests: AsyncCollection = db.org_absence_requests
-        self.timesheets: AsyncCollection = db.org_timesheets
 
     # --- organisations -------------------------------------------------
 
     async def create_organisation(self, organisation: Organisation) -> Organisation:
-        data = _dump(organisation)
+        data = dump_document(organisation)
         result = await self.organisations.insert_one(data)
-        return _load(Organisation, {**data, "_id": result.inserted_id})
+        return load_document(Organisation, {**data, "_id": result.inserted_id})
 
     async def get_organisation(self, organisation_id: str) -> Organisation | None:
         oid = oid_or_none(organisation_id)
         if oid is None:
             return None
         doc = await self.organisations.find_one({"_id": oid})
-        return _load(Organisation, doc) if doc else None
+        return load_document(Organisation, doc) if doc else None
 
     async def get_organisations(self, ids: Iterable[str]) -> dict[str, Organisation]:
         oids = [o for o in (oid_or_none(i) for i in ids) if o is not None]
         if not oids:
             return {}
         docs = await self.organisations.find({"_id": {"$in": oids}}).to_list(length=None)
-        return {str(doc["_id"]): _load(Organisation, doc) for doc in docs}
+        return {str(doc["_id"]): load_document(Organisation, doc) for doc in docs}
 
     async def update_organisation(self, organisation: Organisation) -> Organisation:
         if organisation.id is None:
             raise ValueError("Organisation ID is required for update")
-        data = _dump(organisation)
+        data = dump_document(organisation)
         data.pop("_id", None)
         # `exclude_none` leaves out a field cleared to None; unset those so a
         # removed logo or region — or a cancelled closing — does not linger.
@@ -157,7 +132,7 @@ class MongoOrganisationStore:
     async def membership(self, organisation_id: str, user_id: str) -> OrgMembership | None:
         """The person's membership of the organisation, active or ended."""
         doc = await self.members.find_one({"organisation_id": organisation_id, "user_id": user_id})
-        return _load(OrgMembership, doc) if doc else None
+        return load_document(OrgMembership, doc) if doc else None
 
     async def memberships_of(self, user_id: str) -> list[OrgMembership]:
         """Every membership one person has or had — not scoped by
@@ -165,7 +140,7 @@ class MongoOrganisationStore:
         docs = (
             await self.members.find({"user_id": user_id}).sort("joined_at", 1).to_list(length=None)
         )
-        return [_load(OrgMembership, doc) for doc in docs]
+        return [load_document(OrgMembership, doc) for doc in docs]
 
     async def list_members(
         self, organisation_id: str, *, active_only: bool = True
@@ -174,7 +149,7 @@ class MongoOrganisationStore:
         if active_only:
             query["left_at"] = None
         docs = await self.members.find(query).sort("joined_at", 1).to_list(length=None)
-        return [_load(OrgMembership, doc) for doc in docs]
+        return [load_document(OrgMembership, doc) for doc in docs]
 
     async def count_owners(self, organisation_id: str) -> int:
         return await self.members.count_documents(
@@ -185,7 +160,7 @@ class MongoOrganisationStore:
         """Add a member, or reopen the membership they had: one document per
         person per organisation, so a person who left and comes back has one
         history there."""
-        data = _dump(membership)
+        data = dump_document(membership)
         data.pop("_id", None)
         data["left_at"] = None
         data["left_reason"] = None
@@ -197,7 +172,7 @@ class MongoOrganisationStore:
         )
         if doc is None:
             raise RuntimeError("upsert of OrgMembership returned no document")
-        return _load(OrgMembership, doc)
+        return load_document(OrgMembership, doc)
 
     async def set_role(
         self, organisation_id: str, user_id: str, role: OrgRole
@@ -207,7 +182,7 @@ class MongoOrganisationStore:
             {"$set": {"role": role.value}},
             return_document=ReturnDocument.AFTER,
         )
-        return _load(OrgMembership, doc) if doc else None
+        return load_document(OrgMembership, doc) if doc else None
 
     async def end_membership(
         self, organisation_id: str, user_id: str, reason: MembershipEnd, at: datetime
@@ -217,14 +192,14 @@ class MongoOrganisationStore:
             {"$set": {"left_at": at.isoformat(), "left_reason": reason.value}},
             return_document=ReturnDocument.AFTER,
         )
-        return _load(OrgMembership, doc) if doc else None
+        return load_document(OrgMembership, doc) if doc else None
 
     # --- invites -------------------------------------------------------------
 
     async def create_invite(self, invite: OrgInvite) -> OrgInvite:
-        data = _dump(invite)
+        data = dump_document(invite)
         result = await self.invites.insert_one(data)
-        return _load(OrgInvite, {**data, "_id": result.inserted_id})
+        return load_document(OrgInvite, {**data, "_id": result.inserted_id})
 
     async def list_invites(self, organisation_id: str) -> list[OrgInvite]:
         docs = (
@@ -232,28 +207,28 @@ class MongoOrganisationStore:
             .sort("created_at", -1)
             .to_list(length=None)
         )
-        return [_load(OrgInvite, doc) for doc in docs]
+        return [load_document(OrgInvite, doc) for doc in docs]
 
     async def invite_by_token(self, token: str) -> OrgInvite | None:
         """The one read keyed on something other than an organisation: the
         joiner presents a token and nothing else, as a report link's reader
         does. An exact match on the unique-indexed token."""
         doc = await self.invites.find_one({"token": token})
-        return _load(OrgInvite, doc) if doc else None
+        return load_document(OrgInvite, doc) if doc else None
 
     async def invites_for(self, addresses: Collection[str]) -> list[OrgInvite]:
         """Invitations addressed to any of these, open or not; the service
         filters to the open ones with its own clock."""
         found = self.invites.find({"email": {"$in": list(addresses)}}).sort("created_at", -1)
         docs = await found.to_list(length=None)
-        return [_load(OrgInvite, doc) for doc in docs]
+        return [load_document(OrgInvite, doc) for doc in docs]
 
     async def get_invite(self, organisation_id: str, invite_id: str) -> OrgInvite | None:
         oid = oid_or_none(invite_id)
         if oid is None:
             return None
         doc = await self.invites.find_one({"_id": oid, "organisation_id": organisation_id})
-        return _load(OrgInvite, doc) if doc else None
+        return load_document(OrgInvite, doc) if doc else None
 
     async def mark_invite_accepted(self, invite_id: str, user_id: str, at: datetime) -> None:
         await self.invites.update_one(
@@ -274,15 +249,15 @@ class MongoOrganisationStore:
     # --- join requests -----------------------------------------------------
 
     async def create_request(self, request: OrgJoinRequest) -> OrgJoinRequest:
-        data = _dump(request)
+        data = dump_document(request)
         result = await self.requests.insert_one(data)
-        return _load(OrgJoinRequest, {**data, "_id": result.inserted_id})
+        return load_document(OrgJoinRequest, {**data, "_id": result.inserted_id})
 
     async def pending_request(self, organisation_id: str, user_id: str) -> OrgJoinRequest | None:
         doc = await self.requests.find_one(
             {"organisation_id": organisation_id, "user_id": user_id, "decided_at": None}
         )
-        return _load(OrgJoinRequest, doc) if doc else None
+        return load_document(OrgJoinRequest, doc) if doc else None
 
     async def list_requests(self, organisation_id: str) -> list[OrgJoinRequest]:
         docs = (
@@ -290,7 +265,7 @@ class MongoOrganisationStore:
             .sort("requested_at", 1)
             .to_list(length=None)
         )
-        return [_load(OrgJoinRequest, doc) for doc in docs]
+        return [load_document(OrgJoinRequest, doc) for doc in docs]
 
     async def decide_request(
         self,
@@ -314,7 +289,7 @@ class MongoOrganisationStore:
             },
             return_document=ReturnDocument.AFTER,
         )
-        return _load(OrgJoinRequest, doc) if doc else None
+        return load_document(OrgJoinRequest, doc) if doc else None
 
     # --- projects ------------------------------------------------------------
 
@@ -376,7 +351,7 @@ class MongoOrganisationStore:
         if oid is None:
             return None
         doc = await self.projects.find_one({"_id": oid, "user_id": user_id})
-        return _load(Project, doc) if doc else None
+        return load_document(Project, doc) if doc else None
 
     async def hand_project_to_organisation(
         self, project_id: str, user_id: str, organisation_id: str
@@ -417,7 +392,7 @@ class MongoOrganisationStore:
         doc = await self.assignments.find_one(
             {"organisation_id": organisation_id, "project_id": project_id, "user_id": user_id}
         )
-        return _load(OrgAssignment, doc) if doc else None
+        return load_document(OrgAssignment, doc) if doc else None
 
     async def list_assignments(
         self,
@@ -435,7 +410,7 @@ class MongoOrganisationStore:
         if active_only:
             query["ended_at"] = None
         docs = await self.assignments.find(query).sort("assigned_at", 1).to_list(length=None)
-        return [_load(OrgAssignment, doc) for doc in docs]
+        return [load_document(OrgAssignment, doc) for doc in docs]
 
     async def open_assignment(
         self, assignment: OrgAssignment, *, keep_personal: bool, reopen: bool = True
@@ -449,7 +424,7 @@ class MongoOrganisationStore:
         `reopen` is what assigning means, and the merge is the one caller
         that turns it off: folding an assignment must not put a former
         member back on a project, only move their half of it."""
-        data = _dump(assignment)
+        data = dump_document(assignment)
         data.pop("_id", None)
         if reopen:
             data["ended_at"] = None
@@ -476,7 +451,7 @@ class MongoOrganisationStore:
         )
         if doc is None:
             raise RuntimeError("upsert of OrgAssignment returned no document")
-        return _load(OrgAssignment, doc)
+        return load_document(OrgAssignment, doc)
 
     async def write_assigned_contract(
         self, read: OrgAssignment, contract: Contract | None, *, managed: bool
@@ -490,7 +465,7 @@ class MongoOrganisationStore:
             "ended_at": None,
         }
         doc = await self.assignments.find_one(query)
-        now = _load(OrgAssignment, doc) if doc else None
+        now = load_document(OrgAssignment, doc) if doc else None
         if (
             doc is None
             or now is None
@@ -499,11 +474,14 @@ class MongoOrganisationStore:
             return None
         # As stored rather than as dumped: an older document has fewer fields.
         query.update({field: doc.get(field) for field in ("contract", "contract_managed")})
-        fields = {"contract": _dump(contract) if contract else None, "contract_managed": managed}
+        fields = {
+            "contract": dump_document(contract) if contract else None,
+            "contract_managed": managed,
+        }
         saved = await self.assignments.find_one_and_update(
             query, {"$set": fields}, return_document=ReturnDocument.AFTER
         )
-        return _load(OrgAssignment, saved) if saved else None
+        return load_document(OrgAssignment, saved) if saved else None
 
     async def end_assignments(
         self, organisation_id: str, user_id: str, at: datetime, project_id: str | None = None
@@ -682,9 +660,9 @@ class MongoOrganisationStore:
     # --- teams (stage 4) --------------------------------------------------------
 
     async def create_team(self, team: OrgTeam) -> OrgTeam:
-        data = _dump(team)
+        data = dump_document(team)
         result = await self.teams.insert_one(data)
-        return _load(OrgTeam, {**data, "_id": result.inserted_id})
+        return load_document(OrgTeam, {**data, "_id": result.inserted_id})
 
     async def list_teams(self, organisation_id: str) -> list[OrgTeam]:
         docs = (
@@ -692,27 +670,27 @@ class MongoOrganisationStore:
             .sort("name", 1)
             .to_list(length=None)
         )
-        return [_load(OrgTeam, doc) for doc in docs]
+        return [load_document(OrgTeam, doc) for doc in docs]
 
     async def get_team(self, organisation_id: str, team_id: str) -> OrgTeam | None:
         oid = oid_or_none(team_id)
         if oid is None:
             return None
         doc = await self.teams.find_one({"_id": oid, "organisation_id": organisation_id})
-        return _load(OrgTeam, doc) if doc else None
+        return load_document(OrgTeam, doc) if doc else None
 
     async def update_team(self, organisation_id: str, team: OrgTeam) -> OrgTeam | None:
         oid = oid_or_none(team.id or "")
         if oid is None:
             return None
-        data = _dump(team)
+        data = dump_document(team)
         data.pop("_id", None)
         doc = await self.teams.find_one_and_update(
             {"_id": oid, "organisation_id": organisation_id},
             {"$set": data},
             return_document=ReturnDocument.AFTER,
         )
-        return _load(OrgTeam, doc) if doc else None
+        return load_document(OrgTeam, doc) if doc else None
 
     async def delete_team(self, organisation_id: str, team_id: str) -> bool:
         oid = oid_or_none(team_id)
@@ -740,239 +718,10 @@ class MongoOrganisationStore:
             {"organisation_id": organisation_id}, {"$pull": {"member_ids": user_id}}
         )
 
-    # --- absence requests (stage 3) ---------------------------------------------
-
-    async def create_absence_request(self, request: OrgAbsenceRequest) -> OrgAbsenceRequest:
-        data = _dump(request)
-        result = await self.absence_requests.insert_one(data)
-        return _load(OrgAbsenceRequest, {**data, "_id": result.inserted_id})
-
-    async def get_absence_request(
-        self, organisation_id: str, request_id: str
-    ) -> OrgAbsenceRequest | None:
-        oid = oid_or_none(request_id)
-        if oid is None:
-            return None
-        doc = await self.absence_requests.find_one({"_id": oid, "organisation_id": organisation_id})
-        return _load(OrgAbsenceRequest, doc) if doc else None
-
-    async def list_absence_requests(
-        self,
-        organisation_id: str,
-        *,
-        user_id: str | None = None,
-        pending_only: bool = False,
-    ) -> list[OrgAbsenceRequest]:
-        query: dict[str, Any] = {"organisation_id": organisation_id}
-        if user_id is not None:
-            query["user_id"] = user_id
-        if pending_only:
-            query["status"] = RequestStatus.PENDING.value
-        docs = await self.absence_requests.find(query).sort("requested_at", -1).to_list(length=None)
-        return [_load(OrgAbsenceRequest, doc) for doc in docs]
-
-    async def decide_absence_request(
-        self,
-        organisation_id: str,
-        request_id: str,
-        status: RequestStatus,
-        decided_by: str,
-        at: datetime,
-        comment: str | None,
-    ) -> OrgAbsenceRequest | None:
-        """Decide a pending request; one already decided resolves to None, so
-        two deciders racing cannot both write the absence."""
-        oid = oid_or_none(request_id)
-        if oid is None:
-            return None
-        doc = await self.absence_requests.find_one_and_update(
-            {
-                "_id": oid,
-                "organisation_id": organisation_id,
-                "status": RequestStatus.PENDING.value,
-            },
-            {
-                "$set": {
-                    "status": status.value,
-                    "decided_at": at.isoformat(),
-                    "decided_by": decided_by,
-                    "comment": comment,
-                }
-            },
-            return_document=ReturnDocument.AFTER,
-        )
-        return _load(OrgAbsenceRequest, doc) if doc else None
-
-    async def withdraw_absence_request(
-        self, organisation_id: str, request_id: str, user_id: str
-    ) -> bool:
-        """The asker takes a pending request back; a decided one stays."""
-        oid = oid_or_none(request_id)
-        if oid is None:
-            return False
-        result = await self.absence_requests.delete_one(
-            {
-                "_id": oid,
-                "organisation_id": organisation_id,
-                "user_id": user_id,
-                "status": RequestStatus.PENDING.value,
-            }
-        )
-        return result.deleted_count > 0
-
-    # --- timesheets (stage 3) ------------------------------------------------------
-
-    async def upsert_timesheet(self, sheet: OrgTimesheet) -> OrgTimesheet:
-        """Submit, or resubmit: one document per (project, member, month),
-        its history appended to. Never touches an approved sheet — the
-        filter excludes it, so a resubmission racing an approval loses.
-
-        A field the sheet clears is `$unset`, not left out. `_dump` excludes
-        None, so resubmitting a sheet that was sent back used to keep the
-        decider, the instant and the "changes requested" comment of the
-        decision it was answering: the sheet read as submitted and still
-        carried the complaint (#413)."""
-        data = _dump(sheet)
-        data.pop("_id", None)
-        history = data.pop("history", [])
-        cleared = {
-            field: ""
-            for field in ("decided_at", "decided_by", "comment", "frozen")
-            if getattr(sheet, field) is None
-        }
-        changes: dict[str, Any] = {"$set": data, "$push": {"history": {"$each": history}}}
-        if cleared:
-            changes["$unset"] = cleared
-        doc = await self.timesheets.find_one_and_update(
-            {
-                "project_id": sheet.project_id,
-                "user_id": sheet.user_id,
-                "month": data["month"],
-                "status": {"$ne": TimesheetStatus.APPROVED.value},
-            },
-            changes,
-            upsert=True,
-            return_document=ReturnDocument.AFTER,
-        )
-        if doc is None:
-            raise RuntimeError("upsert of OrgTimesheet returned no document")
-        return _load(OrgTimesheet, doc)
-
-    async def get_timesheet(self, organisation_id: str, sheet_id: str) -> OrgTimesheet | None:
-        oid = oid_or_none(sheet_id)
-        if oid is None:
-            return None
-        doc = await self.timesheets.find_one({"_id": oid, "organisation_id": organisation_id})
-        return _load(OrgTimesheet, doc) if doc else None
-
-    async def find_timesheet(
-        self, project_id: str, user_id: str, month: date
-    ) -> OrgTimesheet | None:
-        doc = await self.timesheets.find_one(
-            {"project_id": project_id, "user_id": user_id, "month": month.isoformat()}
-        )
-        return _load(OrgTimesheet, doc) if doc else None
-
-    async def list_timesheets(
-        self,
-        organisation_id: str,
-        *,
-        user_id: str | None = None,
-        month: date | None = None,
-        project_id: str | None = None,
-    ) -> list[OrgTimesheet]:
-        query: dict[str, Any] = {"organisation_id": organisation_id}
-        if user_id is not None:
-            query["user_id"] = user_id
-        if month is not None:
-            query["month"] = month.isoformat()
-        if project_id is not None:
-            query["project_id"] = project_id
-        docs = await self.timesheets.find(query).sort("month", -1).to_list(length=None)
-        return [_load(OrgTimesheet, doc) for doc in docs]
-
-    async def set_timesheet_state(
-        self,
-        organisation_id: str,
-        sheet_id: str,
-        *,
-        status: TimesheetStatus,
-        only_from: Iterable[TimesheetStatus],
-        decided_by: str,
-        at: datetime,
-        comment: str | None,
-        frozen: dict[str, Any] | None,
-    ) -> OrgTimesheet | None:
-        """Move a sheet between states, only from the states named — so an
-        approval cannot land on a sheet approved by someone else a moment
-        before, and a reopen only opens what is approved."""
-        oid = oid_or_none(sheet_id)
-        if oid is None:
-            return None
-        sets: dict[str, Any] = {
-            "status": status.value,
-            "decided_at": at.isoformat(),
-            "decided_by": decided_by,
-            "comment": comment,
-        }
-        if frozen is not None:
-            sets["frozen"] = frozen
-        changes: dict[str, Any] = {
-            "$set": sets,
-            "$push": {
-                "history": {
-                    "at": at.isoformat(),
-                    "by": decided_by,
-                    "action": status.value,
-                    "comment": comment,
-                }
-            },
-        }
-        # Any move between states settles the terms question: a reopen drops
-        # the frozen figures and the mark with them, and a re-approval
-        # freezes against the terms now in force (decision 23).
-        unset: dict[str, Any] = {"superseded_at": "", "superseded_by": ""}
-        if frozen is None and status is not TimesheetStatus.APPROVED:
-            unset["frozen"] = ""
-        changes["$unset"] = unset
-        doc = await self.timesheets.find_one_and_update(
-            {
-                "_id": oid,
-                "organisation_id": organisation_id,
-                "status": {"$in": [state.value for state in only_from]},
-            },
-            changes,
-            return_document=ReturnDocument.AFTER,
-        )
-        return _load(OrgTimesheet, doc) if doc else None
-
-    async def mark_timesheets_superseded(
-        self,
-        organisation_id: str,
-        project_id: str,
-        user_id: str,
-        *,
-        from_day: date,
-        by: str,
-        at: datetime,
-    ) -> int:
-        """The employer's contract write marking the approved months it moves
-        — the same write the member's makes (`mark_timesheets_superseded` in
-        `repositories.py`), bound to the organisation."""
-        return await mark_timesheets_superseded(
-            self.timesheets,
-            project_id=project_id,
-            user_id=user_id,
-            from_day=from_day,
-            by=by,
-            at=at,
-            organisation_id=organisation_id,
-        )
-
     # --- audit -------------------------------------------------------------------
 
     async def record(self, event: OrgAuditEvent) -> None:
-        await self.audit.insert_one(_dump(event))
+        await self.audit.insert_one(dump_document(event))
 
     async def list_audit(
         self,
@@ -996,4 +745,4 @@ class MongoOrganisationStore:
             .limit(max(1, min(limit, 500)))
             .to_list(length=None)
         )
-        return [_load(OrgAuditEvent, doc) for doc in docs]
+        return [load_document(OrgAuditEvent, doc) for doc in docs]

@@ -16,7 +16,15 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from beats.domain.billing import utc_midnight, utc_range
-from beats.domain.contracts import CountedFrom, Running, owes, round_hours, running_balance, term_on
+from beats.domain.contracts import (
+    CountedFrom,
+    Running,
+    owes,
+    round_hours,
+    running_balance,
+    term_on,
+    worked_by_local_day,
+)
 from beats.domain.exceptions import (
     UnknownHolidayRegion,
 )
@@ -40,7 +48,6 @@ from beats.domain.retention import (
     effective_retention_years,
     retention_cutoff,
 )
-from beats.domain.services import worked_by_local_day
 from beats.domain.timesheet import month_end
 from beats.domain.utils import local_date, normalize_tz
 

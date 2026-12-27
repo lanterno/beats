@@ -35,6 +35,7 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from beats.domain.approval import freeze_month
 from beats.domain.billing import utc_range
 from beats.domain.ceilings import check_assigned_contract_fits
 from beats.domain.company_holidays import (
@@ -46,12 +47,13 @@ from beats.domain.company_holidays import (
     company_holiday_scope,
 )
 from beats.domain.compliance import compliance_csv, read_span
+from beats.domain.contract_rules import (
+    check_contract_rules_for,
+    keep_unsent_contract_fields,
+    reconcile_adjustments,
+)
 from beats.domain.contracts import (
-    absences_by_day,
     contract_diverges_from,
-    expected_on,
-    owes,
-    term_on,
 )
 from beats.domain.exceptions import (
     AbsenceRequestNotFound,
@@ -70,7 +72,6 @@ from beats.domain.exceptions import (
     TimesheetAlreadyApproved,
     TimesheetNotFound,
 )
-from beats.domain.holidays import contract_holidays
 from beats.domain.member_audit import member_facing
 from beats.domain.models import (
     Absence,
@@ -95,21 +96,12 @@ from beats.domain.organisation_record import (
     Record,
     RecordEntry,
     assemble_record,
-    member_close,
     organisation_zone,
     record_entry,
 )
 from beats.domain.organisations import Member, OrganisationService
 from beats.domain.ports import ContractAdjustments
 from beats.domain.retention import effective_retention_years, retention_cutoff
-from beats.domain.services import (
-    _check_contract as check_contract_rules,
-)
-from beats.domain.services import (
-    keep_unsent_contract_fields,
-    reconcile_adjustments,
-    worked_by_local_day,
-)
 from beats.domain.timesheet import month_end
 from beats.domain.utils import local_date
 
@@ -806,70 +798,12 @@ class EmploymentService(OrganisationService):
         return reopened
 
     async def _freeze(self, member: Member, sheet: OrgTimesheet) -> FrozenMonth:
-        """The month's figures as approval sees them, from the organisation's
-        own record reads: the stamped finished entries, the stamped
-        absences, and — when the assignment carries a contract — the
-        expectation over the month and the balance at its close. The balance
-        follows decision 16: withheld (None) while any entry or absence on
-        the project is not the organisation's. A month that ends under a term
-        that owes no hours has none either."""
-        tz = self._zone(member.organisation)
-        organisation_id = member.organisation.id or ""
-        first, last = sheet.month, month_end(sheet.month)
-        start, end = utc_range(first, last, tz)
-        if await self.records.running_in(
-            organisation_id, sheet.project_id, sheet.user_id, start, end
-        ):
-            raise PeriodApproved(sheet.month)
-        beats = [
-            beat
-            for _, beat in await self.records.beats_between(
-                organisation_id, [sheet.project_id], start, end, user_id=sheet.user_id
-            )
-        ]
-        absences = [
-            a
-            for _, a in await self.records.absences_between(
-                organisation_id, [sheet.project_id], first, last, user_id=sheet.user_id
-            )
-        ]
-        worked_map = worked_by_local_day(beats, tz)
-        worked = round(sum(worked_map.values()), 2)
-        assignment = await self.store.assignment(organisation_id, sheet.project_id, sheet.user_id)
-        expected: float | None = None
-        balance_end: float | None = None
-        contract = assignment.contract if assignment else None
-        if contract is not None:
-            holidays = contract_holidays(contract, first, last)
-            by_day = absences_by_day(absences)
-            total = 0.0
-            day = first
-            while day <= last:
-                total += expected_on(contract, day, set(holidays), by_day)
-                day += timedelta(days=1)
-            # None, and not 0, for a month in which no term owes hours.
-            if any(
-                owes(term_on(contract, first + timedelta(days=n)))
-                for n in range((last - first).days + 1)
-            ):
-                expected = round(total, 2)
-            if assignment is not None:
-                expired_before = retention_cutoff(
-                    self._today(member.organisation),
-                    effective_retention_years(
-                        member.organisation.retention_years,
-                        member.organisation.holiday_country,
-                    ),
-                )
-                balance_end = await member_close(
-                    self.records, organisation_id, assignment, last, tz, expired_before
-                )
-        return FrozenMonth(
-            worked=worked,
-            expected=expected,
-            balance_end=balance_end,
-            entries=len(beats),
-            absence_days=sum(0.5 if a.half_day else 1.0 for a in absences),
+        return await freeze_month(
+            self.store,
+            self.records,
+            member.organisation,
+            sheet,
+            self._today(member.organisation),
         )
 
     # --- locks -------------------------------------------------------------------
@@ -976,16 +910,3 @@ class EmploymentService(OrganisationService):
             effective_retention_years(organisation.retention_years, organisation.holiday_country),
         )
         return await record_sheets(self.store, self.records, record, today, expired_before)
-
-
-def check_contract_rules_for(contract: Contract, stored: Contract | None) -> None:
-    """The member's own contract checks, on the employer's write: a region
-    the calendar knows, a vacation opening inside the contract's dates."""
-    from beats.domain.holidays import check_region
-    from beats.domain.models import Project, ProjectKind
-
-    # Reuse the project write's checks through a shell project: the rules are
-    # the contract's own, not the shell's.
-    check_contract_rules(Project(name="-", kind=ProjectKind.DAY_JOB, contract=contract), stored)
-    if contract.holiday_country is not None:
-        check_region(contract.holiday_country, contract.holiday_subdivision)

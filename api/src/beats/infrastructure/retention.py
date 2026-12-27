@@ -53,8 +53,9 @@ from beats.domain.retention import (
 )
 from beats.domain.utils import local_date
 from beats.infrastructure.organisation_audit import record_org_audit
+from beats.infrastructure.organisation_documents import member_row_collections
 from beats.infrastructure.organisation_records import MongoOrganisationRecords
-from beats.infrastructure.organisations import MongoOrganisationStore, member_row_collections
+from beats.infrastructure.organisations import MongoOrganisationStore
 from beats.infrastructure.repositories import serialize_from_document
 
 _TOMBSTONE = {"$regex": "^erased:"}

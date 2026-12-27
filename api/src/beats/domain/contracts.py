@@ -30,8 +30,8 @@ company's. The rules are docs/work-contracts.md's ("The arithmetic"):
         reset  -> hours - b                    (the balance becomes hours)
         cap    -> min(0, hours - b)            (no higher than hours)
 
-Worked time arrives already bucketed by local day: only the caller knows the
-request timezone, and a beat that crosses midnight belongs to whichever day
+Worked time arrives already bucketed by local day (`worked_by_local_day`): only
+the caller knows the request timezone, and a beat that crosses midnight belongs to whichever day
 the caller says it does. A reset or a cap makes that choice visible: a beat
 late on the eve of a reset is absorbed by it in one timezone and counted
 after it in another, so the balance after a reset depends on the timezone it
@@ -43,17 +43,21 @@ week has no expectation at all, as distinct from one of 0 h) and the rounding
 every hour figure gets on the wire (`round_hours`).
 """
 
+from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import date, timedelta
 from typing import NamedTuple
+from zoneinfo import ZoneInfo
 
 from beats.domain.models import (
     Absence,
     AdjustmentKind,
     BalanceAdjustment,
+    Beat,
     Contract,
     ContractTerm,
 )
+from beats.domain.utils import local_date
 
 
 def term_on(contract: Contract, day: date) -> ContractTerm | None:
@@ -65,6 +69,20 @@ def term_on(contract: Contract, day: date) -> ContractTerm | None:
     without importing this module; this is the arithmetic's name for it.
     """
     return contract.term_on(day)
+
+
+def worked_by_local_day(beats: Iterable[Beat], tz: ZoneInfo) -> dict[date, float]:
+    """Hours per local calendar day, by the day each beat *started*.
+
+    A beat that crosses midnight belongs whole to the day it started on: the
+    contract counts hours, not which side of twelve they fell, and one late
+    session is one session. A running beat counts up to now (`Beat.duration`),
+    so the week's `worked` moves while the timer runs.
+    """
+    hours: dict[date, float] = defaultdict(float)
+    for beat in beats:
+        hours[local_date(beat.start, tz)] += beat.duration.total_seconds() / 3600
+    return hours
 
 
 def absences_by_day(absences: Iterable[Absence]) -> dict[date, Absence]:

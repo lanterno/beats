@@ -194,7 +194,7 @@ class BillableOverride:         # collection `billable_overrides`, one per beat
 
 A model is re-validated on every read. A rule there that later started
 failing would make every stored record unreadable, which is why
-`_check_contract` and `check_region` sit in the service, and these do too
+`check_contract` and `check_region` sit outside the models, and these do too
 (`domain/billing_service.py`).
 
 - **The currency is known.** `domain/currencies.py` is a hand-kept table of

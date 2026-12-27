@@ -29,6 +29,7 @@ from beats.api.schemas import (
 )
 from beats.api.schemas_month_sheet import MonthSheetResponse, month_sheet_response
 from beats.api.timer_actions import TimerActionsDep
+from beats.domain.contract_rules import keep_unsent_contract_fields
 from beats.domain.holidays import Holiday
 from beats.domain.models import (
     Contract,
@@ -39,7 +40,6 @@ from beats.domain.models import (
     ProjectKind,
     VacationYear,
 )
-from beats.domain.services import keep_unsent_contract_fields
 from beats.domain.timesheet import timesheet_csv
 
 router = APIRouter(
