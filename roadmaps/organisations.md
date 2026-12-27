@@ -315,23 +315,14 @@ Where: path/to/file.py:~line (function)
 What is wrong, why it matters, and what you would do about it.
 ```
 
-### A session written while its month is being approved
+### A month approved while its project is being merged
 Labels: api
-Where: api/src/beats/domain/employment.py (`decide_timesheet`), api/src/beats/domain/approval.py
-An approval works out the month's figures and then stores them with the lock. A session created,
-changed or deleted between the two is in the record and not in the frozen figure, and nothing marks
-the sheet. The gap is some milliseconds, and it was there before a contract could count the hours on
-several projects (decision 39), which only makes more sessions able to fall into it. Comparing the
-figures again after the lock is stored, and marking the sheet where they differ, would close it.
-Left as it is for now. Added 2026-12-27.
-
-### The contract dialog does not say what a choice of hours does to the balance
-Labels: api, ui, enhancement
-Where: ui/client/pages/organisations/WhichHoursCount.tsx, api/src/beats/domain/reach_guards.py
-Somebody choosing which hours count reads from which day the balance changes, but not from what to
-what, and has to save, open the record and come back to compare. The figures are the API's, so it
-takes a read that works out today's balance under a reach that is not stored, as an approval's
-figures are worked out before it is given. Added 2026-12-27.
+Where: api/src/beats/domain/project_merge.py (`merge_projects`), api/src/beats/domain/approval.py
+A merge refuses while a month of either project is approved, and looks once, before it writes. A
+month approved between that look and its last write keeps the figures it was approved with: on the
+target they lack the source's hours, and on the source the sheet stays behind with no project. The
+gap is some milliseconds and needs two admins at once. Marking such a sheet at the end of the merge,
+as a contract write does (decision 23), would tell the decider to look again. Added 2026-12-27.
 
 ### Two projects cannot be merged when somebody who left had a contract on each that counted all projects
 Labels: api, ui, decision
@@ -344,15 +335,6 @@ hours are safe, the refusal says why, and it takes a person whose employment mov
 the other before they left. A way out would be to keep both contracts' balances as they closed,
 as a purge does (`carried`, decision 38), and drop the reach of an ended assignment then. A question
 for the owner, once somebody meets it. Added 2026-12-27.
-
-### A member's days on an organisation's project are read in two timezones
-Labels: api, ui
-Where: ui/client/entities/organisation/model/audit.ts (`shared_from`), ui/client/pages/project-details/OrganisationPanel.tsx
-The log's "shared from" is an instant read in the browser's timezone, so in a browser west of the
-one the project was connected in it names the day before the one the project page names. Write the
-chosen day into the audit entry beside the instant, as `private_before_day` is on the project. And
-the project page decides which months have ended by the browser's day, the organisation's page by
-the organisation's timezone, which differ for some hours at a month's turn. Added 2026-12-27.
 
 ### Show when an organisation's entry was written and changed
 Labels: api, ui, decision

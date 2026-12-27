@@ -419,6 +419,7 @@ and viewers, and managers narrowed to their teams (decision 25).
 | `GET /{id}/archive`, `/archive.csv` | members, former members | My own entries and absences that are its record |
 | `GET`, `POST /{id}/teams`, `PUT`, `DELETE /{id}/teams/{tid}` | readers / admins | Teams: a manager's scope |
 | `GET`, `PUT /{id}/projects/{pid}/members/{uid}/contract` | deciders | The contract on an assignment, managed or not (decision 32); `managed` takes or returns the pen |
+| `GET /{id}/projects/{pid}/members/{uid}/contract/balances?all_projects=&from_day=` | deciders | Today's balance as the contract counts and as it would with another choice of hours, stored nowhere (decision 39) |
 | `GET` (`?year=`), `PUT /{id}/projects/{pid}/company-holidays` | deciders | One year's company holidays for everybody on a day job whose contract is managed: what they all have, how many they are and who is left out; add, rename and take away |
 | `POST /{id}/projects/{pid}/members/{uid}/adjustments` | deciders | A payout, reset or cap on a managed assignment |
 | `POST /{id}/projects/{pid}/members/{uid}/entries` | deciders | Enter a finished session for a member, marked `entered_by` |
@@ -621,7 +622,14 @@ what only matters past a handful of people. Decisions 21–30:
     back. Any later move between states clears the mark; a reopen and
     re-approval is the recorded way back, and it already existed.
     Approval itself refuses while a stamped timer still runs inside the
-    month — its hours are in no figure yet. Reopening needs a reason, is
+    month — its hours are in no figure yet. A session can be written while the
+    figures are being worked out, so they are worked out again once the lock is
+    on, and replaced where they differ; a timer started in between takes the
+    approval back, since nobody could stop it behind the lock (`approve_sheet`).
+    An erasure or a merge marks the member's sheets while it moves their rows
+    (`moving`), and the first figures then stay, since a second reading could
+    find half of the rows or none. A write that had passed its check before the
+    lock was on, and is stored after the second reading, can still be missed. Reopening needs a reason, is
     recorded in the sheet's history and the audit log, lifts the lock and
     drops the frozen figures; re-approval freezes afresh. Of the three
     options weighed (refused / flagged / amendment), this is "refused with a
@@ -1053,6 +1061,11 @@ Three questions found re-reading the legal drafts against the code
     whose entries a purge has taken (409 `REACH_BEFORE_KEPT`, naming the first
     day that can be): it would owe those days without the hours. That holds for
     the member's own write of a contract handed back as well.
+
+    Before it is saved the dialog says what the choice does to today's balance,
+    from what to what (`GET …/contract/balances`): two readings of the record,
+    one of them with a reach that is not stored. It is refused as the write
+    would be, and says nothing where the record shows no balance.
 
     *The record* takes the same sessions, by their stamp and on the projects of
     the member's assignments, so its balance is the member's own to the
