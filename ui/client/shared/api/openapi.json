@@ -7583,6 +7583,18 @@
             "title": "Name",
             "type": "string"
           },
+          "read_only_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Only Since"
+          },
           "retention_years": {
             "anyOf": [
               {

@@ -8641,6 +8641,8 @@ export interface components {
             logo_url?: string | null;
             /** Name */
             name: string;
+            /** Read Only Since */
+            read_only_since?: string | null;
             /** Retention Years */
             retention_years?: number | null;
             /**
