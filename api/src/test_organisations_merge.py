@@ -4,12 +4,15 @@ makes of a balance the retention purge carried is
 `test_organisations_retention.py`'s.
 """
 
+import pytest
+
 from organisation_helpers import (
     FULL_TIME,
     MONTH,
     _assign,
     _beat,
     _create_org,
+    _db,
     _decide_sheet,
     _employed,
     _member_of,
@@ -212,3 +215,97 @@ class TestMergingAProject:
         assert (
             self._merge(client, auth_headers, org["id"], other["id"], "0" * 24).status_code == 404
         )
+
+    @pytest.mark.parametrize("contract_on", ["target", "source"])
+    def test_a_day_held_on_both_projects_is_kept_once(self, client, auth_headers, contract_on):
+        """There is one day off and one balance adjustment per project and
+        date, and somebody on both projects books the same holiday on each. The
+        merge failed on it half way. The contract that stays decides whose
+        is kept."""
+        org = _create_org(client, auth_headers)
+        member = _new_user()
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        sides = {}
+        for side, day_off in (("source", "sick"), ("target", "vacation")):
+            project = _org_project(client, auth_headers, org["id"], name=side, kind="day_job")
+            _assign(client, auth_headers, org["id"], project["id"], member_id)
+            sides[side] = project["id"]
+            path = f"/api/projects/{project['id']}"
+            for day in ("2026-03-06", "2026-03-09" if side == "source" else "2026-03-10"):
+                booked = client.post(
+                    f"{path}/absences", json={"date": day, "type": day_off}, headers=member
+                )
+                assert booked.status_code == 201, booked.text
+        adjusted = {"source": 3, "target": 5}
+        for side, project_id in sides.items():
+            path = f"/api/projects/{project_id}"
+            written = client.put(f"{path}/contract", json={"terms": FULL_TIME}, headers=member)
+            assert written.status_code == 200, written.text
+            settled = client.post(
+                f"{path}/adjustments",
+                params={"tz": "UTC"},
+                json={"date": "2026-03-16", "kind": "delta", "hours": adjusted[side]},
+                headers=member,
+            )
+            assert settled.status_code == 201, settled.text
+        # The other side's contract is gone; its adjustment is what a purge
+        # that failed would have left.
+        [without] = {"source", "target"} - {contract_on}
+        _db().org_assignments.update_one(
+            {"project_id": sides[without], "user_id": member_id}, {"$unset": {"contract": ""}}
+        )
+
+        merged = self._merge(client, auth_headers, org["id"], sides["source"], sides["target"])
+        assert merged.status_code == 200, merged.text
+
+        off = client.get(f"/api/projects/{sides['target']}/absences", headers=member).json()
+        kept = {"source": "sick", "target": "vacation"}[contract_on]
+        assert {a["date"]: a["type"] for a in off} == {
+            "2026-03-06": kept,
+            "2026-03-09": "sick",
+            "2026-03-10": "vacation",
+        }
+        [adjustment] = _db().balance_adjustments.find({"user_id": member_id})
+        assert adjustment["project_id"] == sides["target"]
+        assert adjustment["hours"] == adjusted[contract_on]
+        [entry] = [
+            e
+            for e in client.get(
+                f"/api/organisations/{org['id']}/audit", headers=auth_headers
+            ).json()
+            if e["event"] == "project.merged"
+        ]
+        assert entry["details"]["dropped_days"] == {"absences": 1, "adjustments": 1}
+
+    def test_a_merge_that_fails_half_way_loses_nobody_and_can_be_made_again(
+        self, client, auth_headers, monkeypatch
+    ):
+        """The record is built from assignments: the source's went before its
+        rows did, so a failure between left hours nobody was listed for."""
+        from beats.infrastructure.organisations import MongoOrganisationStore
+
+        org = _create_org(client, auth_headers)
+        member = _new_user()
+        member_id = _member_of(client, auth_headers, org["id"], member)
+        source = _org_project(client, auth_headers, org["id"], name="Duplicate")
+        target = _org_project(client, auth_headers, org["id"], name="Platform")
+        _assign(client, auth_headers, org["id"], source["id"], member_id)
+        _beat(client, member, source["id"], "2026-03-04T09:00:00", 60)
+
+        async def crash(self, *args, **kwargs):
+            raise RuntimeError("the rows never moved")
+
+        monkeypatch.setattr(MongoOrganisationStore, "repoint_project_rows", crash)
+        with pytest.raises(RuntimeError):
+            self._merge(client, auth_headers, org["id"], source["id"], target["id"])
+        monkeypatch.undo()
+
+        def days(project: dict) -> list[list[str]]:
+            record = _record(client, auth_headers, org["id"])
+            rows = _members_of_record(record, project["id"])
+            return [[e["day"] for e in row["entries"]] for row in rows]
+
+        assert days(source) == [["2026-03-04"]]
+        merged = self._merge(client, auth_headers, org["id"], source["id"], target["id"])
+        assert merged.status_code == 200, merged.text
+        assert days(target) == [["2026-03-04"]]

@@ -717,6 +717,9 @@ class OrganisationStore(Protocol):
     async def end_assignments(
         self, organisation_id: str, user_id: str, at: datetime, project_id: str | None = None
     ) -> int: ...
+    async def drop_days_on_both(
+        self, source_id: str, target_id: str, *, source_kept_for: Collection[str]
+    ) -> dict[str, int]: ...
     async def repoint_project_rows(
         self, source_id: str, target_id: str, *, members: Collection[str]
     ) -> dict[str, int]: ...

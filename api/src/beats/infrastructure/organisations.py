@@ -498,6 +498,31 @@ class MongoOrganisationStore(MongoEmploymentRows):
 
     # --- merging a connected project (docs/organisations.md, decision 28) --------
 
+    async def drop_days_on_both(
+        self, source_id: str, target_id: str, *, source_kept_for: Collection[str]
+    ) -> dict[str, int]:
+        """Of two absences, or two balance adjustments, a person has on one
+        date, one on each project, delete the one that gives way: the target's
+        for those in `source_kept_for`, the source's for anybody else. There is
+        one a day per person and project (the unique indexes), so the rows
+        cannot move while both are there. How many went."""
+        dropped: dict[str, int] = {}
+        for name, collection in member_row_collections(self._db):
+            if name == "beats":
+                continue  # any number a day
+            on: dict[str, dict[tuple[str, str], Any]] = {}
+            for project_id in (source_id, target_id):
+                docs = collection.find({"project_id": project_id}, {"user_id": 1, "date": 1})
+                on[project_id] = {(d["user_id"], d["date"]): d["_id"] async for d in docs}
+            gives_way = [
+                on[target_id if key[0] in source_kept_for else source_id][key]
+                for key in on[source_id].keys() & on[target_id].keys()
+            ]
+            if gives_way:
+                await collection.delete_many({"_id": {"$in": gives_way}})
+            dropped[name] = len(gives_way)
+        return dropped
+
     async def repoint_project_rows(
         self, source_id: str, target_id: str, *, members: Collection[str]
     ) -> dict[str, int]:

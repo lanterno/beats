@@ -23,6 +23,7 @@ class Merged(NamedTuple):
     """What a merge did, for its audit entry."""
 
     moved: dict[str, int]
+    dropped_days: dict[str, int]
     dropped_timesheets: int
 
 
@@ -92,7 +93,16 @@ async def merge_projects(
     PERIOD_APPROVED): a frozen figure must not gain or lose rows silently;
     reopen first. A sheet submitted over the source alone is dropped — its
     month no longer stands apart — and is resubmitted over the merged
-    project. The source document is then deleted."""
+    project.
+
+    A person may have a day off, or a balance adjustment, on one date on both
+    projects, and one project holds one a day. The one from the side whose
+    contract stays is kept and the other deleted; that is counted.
+
+    Nothing is taken from the source before it is on the target: its
+    assignments go after its rows, and its document last. So a merge that
+    fails half way leaves everybody's hours on a project they are listed on,
+    and making it again finishes it."""
     organisation_id = organisation.id or ""
     approved = [
         sheet.month
@@ -110,19 +120,30 @@ async def merge_projects(
     on_source = await store.list_assignments(
         organisation_id, project_id=source.id, active_only=False
     )
+    folded: list[OrgAssignment] = []
+    source_kept_for: set[str] = set()
     for a in on_source:
         existing = await store.assignment(organisation_id, target.id, a.user_id)
         if existing is None:
-            folded = a.model_copy(update={"project_id": target.id})
-        else:
-            kept, other = (a, existing) if _brings_the_contract(existing, a) else (existing, a)
-            carried = await merged_carry(records, organisation, kept, other, today)
-            folded = fold(existing, a, carried)
-        await store.open_assignment(folded, keep_personal=False, reopen=False)
-    await store.delete_assignments(organisation_id, source.id)
+            folded.append(a.model_copy(update={"project_id": target.id}))
+            continue
+        kept, other = existing, a
+        if _brings_the_contract(existing, a):
+            kept, other = a, existing
+            source_kept_for.add(a.user_id)
+        carried = await merged_carry(records, organisation, kept, other, today)
+        folded.append(fold(existing, a, carried))
+    # Before the assignments are written, so that a merge made again after a
+    # failure still sees whose contract stays.
+    dropped_days = await store.drop_days_on_both(
+        source.id, target.id, source_kept_for=source_kept_for
+    )
+    for assignment in folded:
+        await store.open_assignment(assignment, keep_personal=False, reopen=False)
     moved = await store.repoint_project_rows(
         source.id, target.id, members={a.user_id for a in on_source if a.active}
     )
+    await store.delete_assignments(organisation_id, source.id)
     dropped = await store.delete_unapproved_timesheets(organisation_id, source.id)
     await store.delete_project(organisation_id, source.id)
-    return Merged(moved, dropped)
+    return Merged(moved, dropped_days, dropped)

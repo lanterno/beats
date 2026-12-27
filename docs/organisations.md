@@ -687,6 +687,13 @@ what only matters past a handful of people. Decisions 21–30:
     lose rows silently — reopen first. A sheet submitted over the source
     alone is dropped and resubmitted over the merged project; the source
     document is deleted; the audit log holds the whole act, with counts.
+    A project holds one day off and one balance adjustment per person and
+    date, so where somebody has one on both projects, that of the side whose
+    contract stays is kept (the target's, where neither has one) and the
+    other is deleted, and counted in the audit entry (`dropped_days`). The
+    source's assignments go only after its rows, so a merge that fails half
+    way leaves nobody's hours on a project they are not listed on, and can be
+    made again. (Added 2026-12-27.)
     Where a member names the source outside those rows moves too: a plan's
     budget, a flow window, and, for a member still on the source, the list
     an assistant token is limited to ([mcp.md](mcp.md), decision 41). So do

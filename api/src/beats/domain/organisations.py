@@ -1017,6 +1017,7 @@ class OrganisationService:
             source=source.name,
             target=target.name,
             moved=merged.moved,
+            dropped_days=merged.dropped_days,
             dropped_timesheets=merged.dropped_timesheets,
         )
         [with_members] = await self._with_members(organisation_id, [target])
