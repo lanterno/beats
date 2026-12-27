@@ -78,9 +78,11 @@ router = APIRouter(prefix="/api/export", tags=["export"])
 async def export_sessions_csv(
     beat_repo: BeatRepoDep,
     project_repo: ProjectRepoDep,
+    tz: TimezoneDep,
     project_id: str | None = Query(default=None),
 ):
-    """Export sessions as CSV."""
+    """Export sessions as CSV, each on the day it began in `tz` (default UTC) and
+    with its times there."""
     if project_id:
         beats = await beat_repo.list_by_project(project_id)
     else:
@@ -98,14 +100,16 @@ async def export_sessions_csv(
     for beat in sorted(beats, key=lambda b: b.start):
         if beat.end is None:
             continue
-        duration_min = int(beat.duration.total_seconds() / 60)
+        start = normalize_tz(beat.start).astimezone(tz)
+        end = normalize_tz(beat.end).astimezone(tz)
         writer.writerow(
             [
-                beat.day.isoformat(),
+                start.date().isoformat(),
                 project_map.get(beat.project_id, "Unknown"),
-                beat.start.isoformat(),
-                beat.end.isoformat(),
-                duration_min,
+                start.isoformat(),
+                end.isoformat(),
+                # To the hundredth, so that a sum of them agrees with the app's hours.
+                f"{beat.duration.total_seconds() / 60:.2f}".rstrip("0").rstrip("."),
                 beat.note or "",
                 ";".join(beat.tags) if beat.tags else "",
             ]

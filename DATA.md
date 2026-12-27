@@ -468,7 +468,8 @@ retention ended.
   balance adjustment; every client, archived ones too; every project's billing; every
   billable mark; every billing budget whose client, or billed project, is still there. With
   them goes every note an assistant left.
-- **`/csv/sessions`** is a CSV of the completed sessions alone.
+- **`/csv/sessions`** is a CSV of the completed sessions alone, with days and times in the
+  timezone asked for (`tz`, else UTC).
 
 A day job with a contract also has a monthly timesheet,
 `GET /api/projects/{id}/timesheet.csv?month=`, for handing to the employer. Per day it

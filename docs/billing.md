@@ -462,8 +462,10 @@ too, ids kept), `project_billing` and `billable_overrides`; 1.3 added
 `billing_budgets`, every budget whose scope still exists (a client, or a
 project that is still billed), archived scopes included, and 1.4 the notes
 assistants left ([mcp.md](mcp.md)), which no bill is made of. The sessions CSV
-does not change: its columns are a contract with spreadsheets, and billing
-has its own report. Every list may be missing from a file, so a 1.0 or 1.1
+keeps its columns, which are a contract with spreadsheets, and billing has
+its own report; its days and times are those of the `tz` asked for (UTC
+without one) and its minutes go to the hundredth, so that a sum of them
+agrees with the app. Every list may be missing from a file, so a 1.0 or 1.1
 backup imports as one with no billing, and a 1.2 one as one with no
 budgets. An import writes and never deletes, so the account's own budgets
 survive a file without them.

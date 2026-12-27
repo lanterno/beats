@@ -110,6 +110,23 @@ class TestCsvAndJsonExport:
         rows = list(csv.reader(io.StringIO(resp.text)))
         assert [r[1] for r in rows[1:] if r[0] == "2026-04-15"] == ["CSV Archived"]
 
+    def test_csv_sessions_export_is_on_the_persons_own_days(self, client, auth_headers):
+        """And to the hundredth of a minute, so that a column of them adds up."""
+        project = _create_project(client, auth_headers, name="Late shift")
+        beat = {
+            "project_id": project["id"],
+            "start": "2026-07-09T23:15:00Z",
+            "end": "2026-07-10T00:45:20Z",
+        }
+        assert client.post("/api/beats/", json=beat, headers=auth_headers).is_success
+        resp = client.get(
+            f"/api/export/csv/sessions?project_id={project['id']}&tz=Europe/Lisbon",
+            headers=auth_headers,
+        )
+        (_, row) = csv.reader(io.StringIO(resp.text))
+        assert row[0] == "2026-07-10"
+        assert row[2:5] == ["2026-07-10T00:15:00+01:00", "2026-07-10T01:45:20+01:00", "90.33"]
+
     def test_csv_sessions_export_filters_by_project(self, client, auth_headers):
         """`?project_id=X` scopes the export to one project. Pin so
         a regression doesn't leak other projects' rows when the
