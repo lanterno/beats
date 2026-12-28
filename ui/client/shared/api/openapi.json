@@ -3952,10 +3952,6 @@
             "title": "Deleted Suggestions",
             "type": "integer"
           },
-          "deleted_summaries": {
-            "title": "Deleted Summaries",
-            "type": "integer"
-          },
           "deleted_windows": {
             "title": "Deleted Windows",
             "type": "integer"
@@ -3963,8 +3959,7 @@
         },
         "required": [
           "deleted_windows",
-          "deleted_suggestions",
-          "deleted_summaries"
+          "deleted_suggestions"
         ],
         "title": "DeleteSignalsResponse",
         "type": "object"
@@ -8049,37 +8044,6 @@
           "idle_fraction"
         ],
         "title": "PostFlowWindowRequest",
-        "type": "object"
-      },
-      "PostSignalSummaryRequest": {
-        "properties": {
-          "categories": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Categories",
-            "type": "object"
-          },
-          "hour": {
-            "format": "date-time",
-            "title": "Hour",
-            "type": "string"
-          },
-          "idle_samples": {
-            "default": 0,
-            "title": "Idle Samples",
-            "type": "integer"
-          },
-          "total_samples": {
-            "default": 0,
-            "title": "Total Samples",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "hour"
-        ],
-        "title": "PostSignalSummaryRequest",
         "type": "object"
       },
       "ProductivityScoreResponse": {
@@ -12258,43 +12222,6 @@
           "ticket"
         ],
         "title": "SignUpTicket",
-        "type": "object"
-      },
-      "SignalSummaryResponse": {
-        "properties": {
-          "categories": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Categories",
-            "type": "object"
-          },
-          "hour": {
-            "format": "date-time",
-            "title": "Hour",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "idle_samples": {
-            "title": "Idle Samples",
-            "type": "integer"
-          },
-          "total_samples": {
-            "title": "Total Samples",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "hour",
-          "categories",
-          "total_samples",
-          "idle_samples"
-        ],
-        "title": "SignalSummaryResponse",
         "type": "object"
       },
       "SigningAddress": {
@@ -25903,7 +25830,7 @@
     },
     "/api/signals/all": {
       "delete": {
-        "description": "Delete everything the daemon sent for the caller: its readings with the\ndistractions among them, the timers it offered, and the hourly summaries. No\ndevice may (`DEVICE_REFUSED` in server.py). The folder names and languages a\nsession took from the readings as tags stay on the session, what the coach\nwrote from them stays too, and a daemon that is still paired goes on sending.",
+        "description": "Delete everything the daemon sent for the caller: its readings with the\ndistractions among them, and the timers it offered. No\ndevice may (`DEVICE_REFUSED` in server.py). The folder names and languages a\nsession took from the readings as tags stay on the session, what the coach\nwrote from them stays too, and a daemon that is still paired goes on sending.",
         "operationId": "delete_all_signals_api_signals_all_delete",
         "responses": {
           "200": {
@@ -26532,108 +26459,6 @@
           }
         },
         "summary": "Suggest Timer",
-        "tags": [
-          "signals"
-        ]
-      }
-    },
-    "/api/signals/summaries": {
-      "get": {
-        "description": "List signal summaries for the current user within a date range.",
-        "operationId": "list_signal_summaries_api_signals_summaries_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "start",
-            "required": false,
-            "schema": {
-              "format": "date-time",
-              "title": "Start",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "end",
-            "required": false,
-            "schema": {
-              "format": "date-time",
-              "title": "End",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SignalSummaryResponse"
-                  },
-                  "title": "Response List Signal Summaries Api Signals Summaries Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Signal Summaries",
-        "tags": [
-          "signals"
-        ]
-      },
-      "post": {
-        "description": "Upsert an hourly signal summary from the daemon (device token required).",
-        "operationId": "post_signal_summary_api_signals_summaries_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PostSignalSummaryRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Post Signal Summary Api Signals Summaries Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Post Signal Summary",
         "tags": [
           "signals"
         ]

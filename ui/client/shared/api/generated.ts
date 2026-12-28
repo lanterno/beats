@@ -4967,7 +4967,7 @@ export interface paths {
         /**
          * Delete All Signals
          * @description Delete everything the daemon sent for the caller: its readings with the
-         *     distractions among them, the timers it offered, and the hourly summaries. No
+         *     distractions among them, and the timers it offered. No
          *     device may (`DEVICE_REFUSED` in server.py). The folder names and languages a
          *     session took from the readings as tags stay on the session, what the coach
          *     wrote from them stays too, and a daemon that is still paired goes on sending.
@@ -5181,30 +5181,6 @@ export interface paths {
          *     of autostart_repos didn't reflect the implementation.
          */
         post: operations["suggest_timer_api_signals_suggest_timer_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/signals/summaries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Signal Summaries
-         * @description List signal summaries for the current user within a date range.
-         */
-        get: operations["list_signal_summaries_api_signals_summaries_get"];
-        put?: never;
-        /**
-         * Post Signal Summary
-         * @description Upsert an hourly signal summary from the daemon (device token required).
-         */
-        post: operations["post_signal_summary_api_signals_summaries_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7183,8 +7159,6 @@ export interface components {
         DeleteSignalsResponse: {
             /** Deleted Suggestions */
             deleted_suggestions: number;
-            /** Deleted Summaries */
-            deleted_summaries: number;
             /** Deleted Windows */
             deleted_windows: number;
         };
@@ -8823,28 +8797,6 @@ export interface components {
              * Format: date-time
              */
             window_start: string;
-        };
-        /** PostSignalSummaryRequest */
-        PostSignalSummaryRequest: {
-            /** Categories */
-            categories?: {
-                [key: string]: number;
-            };
-            /**
-             * Hour
-             * Format: date-time
-             */
-            hour: string;
-            /**
-             * Idle Samples
-             * @default 0
-             */
-            idle_samples: number;
-            /**
-             * Total Samples
-             * @default 0
-             */
-            total_samples: number;
         };
         /**
          * ProductivityScoreResponse
@@ -10830,24 +10782,6 @@ export interface components {
         SignUpTicket: {
             /** Ticket */
             ticket: string;
-        };
-        /** SignalSummaryResponse */
-        SignalSummaryResponse: {
-            /** Categories */
-            categories: {
-                [key: string]: number;
-            };
-            /**
-             * Hour
-             * Format: date-time
-             */
-            hour: string;
-            /** Id */
-            id: string;
-            /** Idle Samples */
-            idle_samples: number;
-            /** Total Samples */
-            total_samples: number;
         };
         /** SigningAddress */
         SigningAddress: {
@@ -20178,73 +20112,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutoTimerSuggestion"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_signal_summaries_api_signals_summaries_get: {
-        parameters: {
-            query?: {
-                start?: string;
-                end?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignalSummaryResponse"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_signal_summary_api_signals_summaries_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PostSignalSummaryRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
                 };
             };
             /** @description Validation Error */
