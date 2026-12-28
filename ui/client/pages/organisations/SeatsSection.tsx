@@ -1,13 +1,15 @@
 /**
  * SeatsSection — an owner's, beside the members, since the members are the seats
  * (docs/pricing.md § What a seat is): how many there are, and what they will cost once
- * the beta is over, struck through while nothing is charged. On lifepete.com alone;
+ * the beta is over, struck through while nothing is charged, and the address to ask
+ * at: an account's address gets codes and notices and no other mail (PRIVACY.md), so a
+ * firm that tries this in silence has to be told that it can write. On lifepete.com alone;
  * a copy somebody runs charges nobody.
  */
 
 import { ReceiptEuro } from "lucide-react";
 import { useMembers } from "@/entities/organisation";
-import { FREE_SEATS, SEAT_PRICE } from "@/shared/config";
+import { APP_NAME, CONTACT_EMAIL, FREE_SEATS, SEAT_PRICE } from "@/shared/config";
 import { QueryBody, Section } from "./Section";
 import { euros, seats, seatsCost } from "./seats";
 import { LEAD } from "./styles";
@@ -52,6 +54,16 @@ function Seats({ count }: { count: number }) {
 			<p className={LEAD}>
 				Everybody who has joined counts as a seat, whatever their role. An invitation does not count
 				until the person joins.
+			</p>
+			<p className={LEAD}>
+				A question about the price, or about using {APP_NAME} in your firm? Write to{" "}
+				<a
+					href={`mailto:${CONTACT_EMAIL}`}
+					className="font-bold text-accent-ink underline underline-offset-[3px] rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					{CONTACT_EMAIL}
+				</a>
+				.
 			</p>
 		</>
 	);
