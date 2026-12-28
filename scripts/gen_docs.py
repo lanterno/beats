@@ -54,7 +54,7 @@ PAGES = [
         "recipes",
         "Recipes",
         f"Show your running timer, your week and your overtime balance from {NAME} in a status "
-        "bar: tmux, Waybar, SwiftBar, xbar and Argos.",
+        "bar (tmux, Waybar, SwiftBar, xbar, Argos) or on a Glance or Homepage dashboard.",
     ),
     (
         "switching",

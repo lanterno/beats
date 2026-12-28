@@ -1,11 +1,11 @@
 # Recipes
 
-Put your hours where you already look: the bar at the top of your screen, or the bottom of a terminal. Each recipe reads the [REST API](api.html) with a key, and a key only reads.
+Put your hours where you already look: the bar at the top of your screen, the bottom of a terminal, or a dashboard you run at home. Each recipe reads the [REST API](api.html) with a key, and a key only reads.
 
 ## Before you start
 
 1. In LifePete, open Settings → Integrations → API keys and make a key for this alone, so that you can revoke it and leave the rest. If others can see the screen, give the key only the projects they may see.
-2. Put the key into a file that only you can read:
+2. For a status bar, put the key into a file that only you can read:
 
 ```sh
 mkdir -p ~/.config/lifepete
@@ -15,6 +15,8 @@ mkdir -p ~/.config/lifepete
 Paste the key, press Enter, then Ctrl-D. `ls -l ~/.config/lifepete/key` should begin with `-rw-------`.
 
 Keep the key out of the script and out of a bar's own settings, which other accounts on the computer can often read.
+
+For a dashboard, do step 1 only, and go on to [On a dashboard you run yourself](#on-a-dashboard-you-run-yourself).
 
 ## One line for a status bar
 
@@ -123,7 +125,7 @@ When something is wrong, it says so in the bar:
 | `hours: offline` | The computer could not reach the API |
 | `hours: server error`, `hours: odd answer` | The API did not answer as it should. Try again later |
 
-The time on the timer is the time at the last run. It does not count on in between. Days and weeks are in the time zone your browser was in when you made the key.
+The time on the timer is the time at the last run. It stays as it is until the next run. Days and weeks are in the time zone your browser was in when you made the key.
 
 ### tmux
 
@@ -170,6 +172,184 @@ exec "$HOME/.config/lifepete/hours.sh" menu
 
 The first line is shown in the bar, and a click opens a line for each project. Keep `hours.sh` itself and the key outside the plug-in folder, since these programs try to run whatever is in it.
 
+## On a dashboard you run yourself
+
+[Glance](https://github.com/glanceapp/glance) and [Homepage](https://gethomepage.dev/) are dashboards that people run on a computer at home. Each program calls the API itself, from the computer it runs on. The key stays on that computer and never reaches your browser. Three things first:
+
+- **Whoever can open the dashboard reads these hours.** Neither program asks for a password unless you set one up. Make a key for the dashboard alone, as in step 1 of [Before you start](#before-you-start), and give it only the projects that may be seen there. Skip step 2: each program has its own place for the key, named below.
+- **Use a current version.** Both programs fixed security faults in 2026. Glance should be 0.8.8 or later, and Homepage 2.6.0 or later. Each program shows its version at the bottom of its page. For a newer one, run `docker compose pull` and then `docker compose up -d` in its folder.
+- If you run your own LifePete, write your own address in place of `https://api.lifepete.com`, and in Homepage in place of `https://lifepete.com/` too. Use an address that the dashboard's container can reach: `localhost` there is the container itself.
+
+### Glance
+
+Glance takes the key from an environment variable named `LIFEPETE_KEY`. Look into your `docker-compose.yml`.
+
+**If it has the line `env_file: .env`**, as Glance's own template has, add one line to the `.env` file in the same folder, with your key in place of `lpk_your_key`:
+
+```
+LIFEPETE_KEY=lpk_your_key
+```
+
+**If it has no such line**, a `.env` file does not reach Glance. In that case, add these two lines to the `glance` service in `docker-compose.yml`. The first begins in the same column as `volumes:`:
+
+```yaml
+    environment:
+      LIFEPETE_KEY: lpk_your_key
+```
+
+If the service has an `environment:` already, add only the second line under it, or `- LIFEPETE_KEY=lpk_your_key` if its lines begin with `-`.
+
+Then run `chmod 600` on the file that now holds the key, so that other accounts on the computer cannot read it. Keep that file out of places that others can read, such as a public repository.
+
+Save this as `hours.yml` in Glance's `config` folder:
+
+```yaml
+- type: custom-api
+  title: Hours this week
+  cache: 1m
+  url: https://api.lifepete.com/api/v1/timer
+  headers:
+    Authorization: Bearer ${LIFEPETE_KEY}
+    Accept: application/json
+  subrequests:
+    week:
+      url: https://api.lifepete.com/api/v1/week
+      headers:
+        Authorization: Bearer ${LIFEPETE_KEY}
+        Accept: application/json
+  template: |
+    {{ $week := .Subrequest "week" }}
+
+    {{ if ne .Response.StatusCode 200 }}
+      <p class="color-negative">Timer: {{ .Response.StatusCode }} {{ .JSON.String "detail" }}</p>
+    {{ else if .JSON.Exists "timer.project_name" }}
+      {{ $seconds := .JSON.Int "timer.seconds_so_far" }}
+      <div class="flex justify-between gap-10">
+        <span class="size-h3 color-highlight text-truncate">{{ .JSON.String "timer.project_name" }}</span>
+        <span class="size-h3 color-primary shrink-0">{{ printf "%d:%02d" (div $seconds 3600) (mod (div $seconds 60) 60) }}</span>
+      </div>
+    {{ else }}
+      <div class="size-h3 color-subdue">No timer</div>
+    {{ end }}
+
+    {{ if ne $week.Response.StatusCode 200 }}
+      <p class="color-negative margin-top-15">Week: {{ $week.Response.StatusCode }} {{ $week.JSON.String "detail" }}</p>
+    {{ else }}
+      <ul class="list list-gap-10 collapsible-container margin-top-15" data-collapse-after="5">
+      {{ range $week.JSON.Array "projects" | sortByString "project_name" "asc" }}
+        <li class="flex flex-wrap justify-between gap-5">
+          <span class="color-highlight text-truncate">{{ .String "project_name" }}</span>
+          <ul class="list-horizontal-text shrink-0">
+            <li>{{ add (.Float "worked_hours") (.Float "counted_from_other_projects_hours") | printf "%.2f" }}{{ if gt (.Float "goal_hours") 0.0 }} of {{ .Float "goal_hours" | printf "%.2f" }}{{ end }} h</li>
+            {{ if ne (.String "balance_hours") "" }}
+              {{ $balance := add (.Float "balance_hours") 0.0 }}
+              <li class="{{ if lt $balance 0.0 }}color-negative{{ else }}color-positive{{ end }}">{{ printf "%+.2f" $balance }} h</li>
+            {{ end }}
+          </ul>
+        </li>
+      {{ else }}
+        <li class="color-subdue">No projects</li>
+      {{ end }}
+      </ul>
+    {{ end }}
+```
+
+Open the file that holds your page. It is `home.yml` in the `config` folder if you started from Glance's template, and `glance.yml` if not. Under the `widgets:` of the column where you want it, add this line. It begins in the same column as the `- type:` lines of the other widgets:
+
+```yaml
+- $include: hours.yml
+```
+
+Then run `docker compose up -d`, so that Glance starts again with the key.
+
+It shows the running timer first, and then a line for each project: the hours this week, the goal where there is one, and the overtime balance of a day job. It shows five projects, and a click on `Show more` opens the rest.
+
+- Glance asks the API when you open or reload the page, and at most once a minute. The time on the timer stays as it is until Glance asks again.
+- When the API refuses, the widget says why in the API's own words, for example `Week: 401 Invalid or revoked API key`. `401` means that the key was revoked or has expired: make a new one, write it in place of the old one and run `docker compose up -d` again. `429` means too many requests: wait a minute.
+- If Glance cannot reach the API, it keeps the last figures and puts a small mark beside the widget's title. Hold the mouse over the mark to read why. If it has no figures yet, it shows a box of its own with the word `ERROR`.
+- If the widget does not appear, or the whole dashboard is gone, run `docker compose logs glance`. The last lines say what is wrong. `LIFEPETE_KEY not found` means that Glance did not get the variable: check its name where you wrote it, and run `docker compose up -d` again. Any other error names a file or a line: check that `hours.yml` is in the `config` folder, and that the `$include` line begins in the same column as the other widgets. Glance keeps its old page while the files have an error, and does not start with one.
+- If you keep keys in Docker secrets, name the secret `lifepete_key` and write `${secret:lifepete_key}` in both places where `hours.yml` says `${LIFEPETE_KEY}`. The user that Glance runs as must be able to read the secret's file, or Glance does not start.
+
+### Homepage
+
+Homepage takes the key from an environment variable of its container, named `HOMEPAGE_VAR_LIFEPETE_KEY`. In Homepage's `docker-compose.yml`, find the line that begins with `HOMEPAGE_ALLOWED_HOSTS`, under `environment:`. Add one line below it. The new line begins in the same column as that line, and has your key in place of `lpk_your_key`:
+
+```yaml
+HOMEPAGE_VAR_LIFEPETE_KEY: lpk_your_key
+```
+
+If the lines there begin with `-`, write `- HOMEPAGE_VAR_LIFEPETE_KEY=lpk_your_key`. The file now holds the key. Run `chmod 600 docker-compose.yml`, and keep the file out of places that others can read, such as a public repository.
+
+Add this at the end of `services.yaml` in Homepage's `config` folder. Its first line starts at the left edge:
+
+```yaml
+- Hours:
+    - This week:
+        href: https://lifepete.com/
+        description: Hours worked on each project since Monday
+        widget:
+          type: customapi
+          url: https://api.lifepete.com/api/v1/week
+          refreshInterval: 60000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_LIFEPETE_KEY}}
+          display: dynamic-list
+          mappings:
+            items: projects
+            name: project_name
+            label: worked_hours
+            format: float
+            suffix: h
+
+    - Balance (hours):
+        href: https://lifepete.com/
+        description: Overtime balance of each day job
+        widget:
+          type: customapi
+          url: https://api.lifepete.com/api/v1/week
+          refreshInterval: 60000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_LIFEPETE_KEY}}
+          display: dynamic-list
+          mappings:
+            items: projects
+            name: project_name
+            label: balance_hours
+            remap:
+              - value: ""
+                to: none
+
+    - Timer:
+        href: https://lifepete.com/
+        widget:
+          type: customapi
+          url: https://api.lifepete.com/api/v1/timer
+          refreshInterval: 30000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_LIFEPETE_KEY}}
+          mappings:
+            - field: timer.project_name
+              label: Project
+              remap:
+                - value: null
+                  to: No timer
+            - field: timer.seconds_so_far
+              label: Running
+              format: duration
+```
+
+Then run `docker compose up -d`.
+
+It shows three cards: the hours on each project this week, the overtime balance of each, and the running timer. A list in Homepage shows one figure in each row. So the hours and the balance are two cards.
+
+- **Homepage does not check the API's certificate** when it calls, so it cannot tell the real API from a server that pretends to be it. Such a server, anywhere between Homepage and the API, could read the key. Give this key only projects whose hours others may see, and revoke it if you are in doubt.
+- For a project without a balance, the card shows `none`. A balance has no plus sign: `3` means three hours of overtime, and `-3.5` means that you owe three and a half hours.
+- Each row shows the hours worked on that project alone. If your employer's contract also counts your hours on other projects, Glance and the status bar add them, and Homepage does not.
+- With no timer, the last card shows `No timer`, and the time is empty.
+- When the API refuses, a card shows a red box, and a click on it opens the API's own words. `Invalid or revoked API key` means that the key was revoked or has expired: make a new one, write it in place of the old one and run `docker compose up -d` again. `The API takes a key` means that Homepage did not get the variable: check its name in `docker-compose.yml` and run `docker compose up -d` again.
+- Each open page asks the API four times a minute. A key may make [[calls_key]] requests a minute.
+- If you keep the key in a file, give the container the file, with a line under `volumes:` or as a Compose secret. Set `HOMEPAGE_FILE_LIFEPETE_KEY` to the file's path inside the container, for example `/run/secrets/lifepete_key`. Then write `{{HOMEPAGE_FILE_LIFEPETE_KEY}}` in the three places where `services.yaml` says `{{HOMEPAGE_VAR_LIFEPETE_KEY}}`. If Homepage cannot read that file, it shows no cards at all, not even your own, and its log names the file.
+
 ## If one does not work
 
-These were written from each program's own documentation, and the script was run in `dash`, `bash`, `zsh` and BusyBox's `sh`. If a recipe does not work on your computer, [write to me](mailto:[[contact]]) and say which one.
+The status bars were written from each program's own documentation, and their script was run in `dash`, `bash`, `zsh` and BusyBox's `sh`. The two dashboards were run with Docker Compose as they are written here, in Glance 0.8.9 and Homepage 2.11.0. If a recipe does not work on your computer, [write to me](mailto:[[contact]]) and say which one.

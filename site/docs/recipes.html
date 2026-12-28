@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recipes · LifePete</title>
-<meta name="description" content="Show your running timer, your week and your overtime balance from LifePete in a status bar: tmux, Waybar, SwiftBar, xbar and Argos.">
+<meta name="description" content="Show your running timer, your week and your overtime balance from LifePete in a status bar (tmux, Waybar, SwiftBar, xbar, Argos) or on a Glance or Homepage dashboard.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
 :root { color-scheme: light dark; --page: hsl(45 56% 96%); --ink: hsl(204 23% 20%); --link: hsl(37 77% 31%); --wash: hsl(203 35% 85%); }
@@ -92,23 +92,25 @@ details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
 <ul>
 <li><a href="#before-you-start">Before you start</a></li>
 <li><a href="#one-line-for-a-status-bar">One line for a status bar</a></li>
+<li><a href="#on-a-dashboard-you-run-yourself">On a dashboard you run yourself</a></li>
 <li><a href="#if-one-does-not-work">If one does not work</a></li>
 </ul>
 </details>
 </nav>
 <div class="text">
 <h1 id="recipes">Recipes</h1>
-<p>Put your hours where you already look: the bar at the top of your screen, or the bottom of a terminal. Each recipe reads the <a href="api.html">REST API</a> with a key, and a key only reads.</p>
+<p>Put your hours where you already look: the bar at the top of your screen, the bottom of a terminal, or a dashboard you run at home. Each recipe reads the <a href="api.html">REST API</a> with a key, and a key only reads.</p>
 <h2 id="before-you-start">Before you start</h2>
 <ol>
 <li>In LifePete, open Settings → Integrations → API keys and make a key for this alone, so that you can revoke it and leave the rest. If others can see the screen, give the key only the projects they may see.</li>
-<li>Put the key into a file that only you can read:</li>
+<li>For a status bar, put the key into a file that only you can read:</li>
 </ol>
 <pre tabindex="0"><code class="language-sh">mkdir -p ~/.config/lifepete
 (umask 077; cat &gt; ~/.config/lifepete/key)
 </code></pre>
 <p>Paste the key, press Enter, then Ctrl-D. <code>ls -l ~/.config/lifepete/key</code> should begin with <code>-rw-------</code>.</p>
 <p>Keep the key out of the script and out of a bar's own settings, which other accounts on the computer can often read.</p>
+<p>For a dashboard, do step 1 only, and go on to <a href="#on-a-dashboard-you-run-yourself">On a dashboard you run yourself</a>.</p>
 <h2 id="one-line-for-a-status-bar">One line for a status bar</h2>
 <p>One small script asks for the running timer and the week, and prints one line:</p>
 <pre tabindex="0"><code>Harbour 1:12 · 19.5 of 25.6 h · +4.25 h
@@ -232,7 +234,7 @@ jq --null-input --raw-output --arg shape &quot;$shape&quot; \
 </tr>
 </tbody>
 </table></div>
-<p>The time on the timer is the time at the last run. It does not count on in between. Days and weeks are in the time zone your browser was in when you made the key.</p>
+<p>The time on the timer is the time at the last run. It stays as it is until the next run. Days and weeks are in the time zone your browser was in when you made the key.</p>
 <h3 id="tmux">tmux</h3>
 <p>In <code>~/.tmux.conf</code>:</p>
 <pre tabindex="0"><code>set -g status-right-length 80
@@ -259,8 +261,159 @@ set -g status-right '#(while :; do ~/.config/lifepete/hours.sh tmux; sleep 60; d
 exec &quot;$HOME/.config/lifepete/hours.sh&quot; menu
 </code></pre>
 <p>The first line is shown in the bar, and a click opens a line for each project. Keep <code>hours.sh</code> itself and the key outside the plug-in folder, since these programs try to run whatever is in it.</p>
+<h2 id="on-a-dashboard-you-run-yourself">On a dashboard you run yourself</h2>
+<p><a href="https://github.com/glanceapp/glance">Glance</a> and <a href="https://gethomepage.dev/">Homepage</a> are dashboards that people run on a computer at home. Each program calls the API itself, from the computer it runs on. The key stays on that computer and never reaches your browser. Three things first:</p>
+<ul>
+<li><strong>Whoever can open the dashboard reads these hours.</strong> Neither program asks for a password unless you set one up. Make a key for the dashboard alone, as in step 1 of <a href="#before-you-start">Before you start</a>, and give it only the projects that may be seen there. Skip step 2: each program has its own place for the key, named below.</li>
+<li><strong>Use a current version.</strong> Both programs fixed security faults in 2026. Glance should be 0.8.8 or later, and Homepage 2.6.0 or later. Each program shows its version at the bottom of its page. For a newer one, run <code>docker compose pull</code> and then <code>docker compose up -d</code> in its folder.</li>
+<li>If you run your own LifePete, write your own address in place of <code>https://api.lifepete.com</code>, and in Homepage in place of <code>https://lifepete.com/</code> too. Use an address that the dashboard's container can reach: <code>localhost</code> there is the container itself.</li>
+</ul>
+<h3 id="glance">Glance</h3>
+<p>Glance takes the key from an environment variable named <code>LIFEPETE_KEY</code>. Look into your <code>docker-compose.yml</code>.</p>
+<p><strong>If it has the line <code>env_file: .env</code></strong>, as Glance's own template has, add one line to the <code>.env</code> file in the same folder, with your key in place of <code>lpk_your_key</code>:</p>
+<pre tabindex="0"><code>LIFEPETE_KEY=lpk_your_key
+</code></pre>
+<p><strong>If it has no such line</strong>, a <code>.env</code> file does not reach Glance. In that case, add these two lines to the <code>glance</code> service in <code>docker-compose.yml</code>. The first begins in the same column as <code>volumes:</code>:</p>
+<pre tabindex="0"><code class="language-yaml">    environment:
+      LIFEPETE_KEY: lpk_your_key
+</code></pre>
+<p>If the service has an <code>environment:</code> already, add only the second line under it, or <code>- LIFEPETE_KEY=lpk_your_key</code> if its lines begin with <code>-</code>.</p>
+<p>Then run <code>chmod 600</code> on the file that now holds the key, so that other accounts on the computer cannot read it. Keep that file out of places that others can read, such as a public repository.</p>
+<p>Save this as <code>hours.yml</code> in Glance's <code>config</code> folder:</p>
+<pre tabindex="0"><code class="language-yaml">- type: custom-api
+  title: Hours this week
+  cache: 1m
+  url: https://api.lifepete.com/api/v1/timer
+  headers:
+    Authorization: Bearer ${LIFEPETE_KEY}
+    Accept: application/json
+  subrequests:
+    week:
+      url: https://api.lifepete.com/api/v1/week
+      headers:
+        Authorization: Bearer ${LIFEPETE_KEY}
+        Accept: application/json
+  template: |
+    {{ $week := .Subrequest &quot;week&quot; }}
+
+    {{ if ne .Response.StatusCode 200 }}
+      &lt;p class=&quot;color-negative&quot;&gt;Timer: {{ .Response.StatusCode }} {{ .JSON.String &quot;detail&quot; }}&lt;/p&gt;
+    {{ else if .JSON.Exists &quot;timer.project_name&quot; }}
+      {{ $seconds := .JSON.Int &quot;timer.seconds_so_far&quot; }}
+      &lt;div class=&quot;flex justify-between gap-10&quot;&gt;
+        &lt;span class=&quot;size-h3 color-highlight text-truncate&quot;&gt;{{ .JSON.String &quot;timer.project_name&quot; }}&lt;/span&gt;
+        &lt;span class=&quot;size-h3 color-primary shrink-0&quot;&gt;{{ printf &quot;%d:%02d&quot; (div $seconds 3600) (mod (div $seconds 60) 60) }}&lt;/span&gt;
+      &lt;/div&gt;
+    {{ else }}
+      &lt;div class=&quot;size-h3 color-subdue&quot;&gt;No timer&lt;/div&gt;
+    {{ end }}
+
+    {{ if ne $week.Response.StatusCode 200 }}
+      &lt;p class=&quot;color-negative margin-top-15&quot;&gt;Week: {{ $week.Response.StatusCode }} {{ $week.JSON.String &quot;detail&quot; }}&lt;/p&gt;
+    {{ else }}
+      &lt;ul class=&quot;list list-gap-10 collapsible-container margin-top-15&quot; data-collapse-after=&quot;5&quot;&gt;
+      {{ range $week.JSON.Array &quot;projects&quot; | sortByString &quot;project_name&quot; &quot;asc&quot; }}
+        &lt;li class=&quot;flex flex-wrap justify-between gap-5&quot;&gt;
+          &lt;span class=&quot;color-highlight text-truncate&quot;&gt;{{ .String &quot;project_name&quot; }}&lt;/span&gt;
+          &lt;ul class=&quot;list-horizontal-text shrink-0&quot;&gt;
+            &lt;li&gt;{{ add (.Float &quot;worked_hours&quot;) (.Float &quot;counted_from_other_projects_hours&quot;) | printf &quot;%.2f&quot; }}{{ if gt (.Float &quot;goal_hours&quot;) 0.0 }} of {{ .Float &quot;goal_hours&quot; | printf &quot;%.2f&quot; }}{{ end }} h&lt;/li&gt;
+            {{ if ne (.String &quot;balance_hours&quot;) &quot;&quot; }}
+              {{ $balance := add (.Float &quot;balance_hours&quot;) 0.0 }}
+              &lt;li class=&quot;{{ if lt $balance 0.0 }}color-negative{{ else }}color-positive{{ end }}&quot;&gt;{{ printf &quot;%+.2f&quot; $balance }} h&lt;/li&gt;
+            {{ end }}
+          &lt;/ul&gt;
+        &lt;/li&gt;
+      {{ else }}
+        &lt;li class=&quot;color-subdue&quot;&gt;No projects&lt;/li&gt;
+      {{ end }}
+      &lt;/ul&gt;
+    {{ end }}
+</code></pre>
+<p>Open the file that holds your page. It is <code>home.yml</code> in the <code>config</code> folder if you started from Glance's template, and <code>glance.yml</code> if not. Under the <code>widgets:</code> of the column where you want it, add this line. It begins in the same column as the <code>- type:</code> lines of the other widgets:</p>
+<pre tabindex="0"><code class="language-yaml">- $include: hours.yml
+</code></pre>
+<p>Then run <code>docker compose up -d</code>, so that Glance starts again with the key.</p>
+<p>It shows the running timer first, and then a line for each project: the hours this week, the goal where there is one, and the overtime balance of a day job. It shows five projects, and a click on <code>Show more</code> opens the rest.</p>
+<ul>
+<li>Glance asks the API when you open or reload the page, and at most once a minute. The time on the timer stays as it is until Glance asks again.</li>
+<li>When the API refuses, the widget says why in the API's own words, for example <code>Week: 401 Invalid or revoked API key</code>. <code>401</code> means that the key was revoked or has expired: make a new one, write it in place of the old one and run <code>docker compose up -d</code> again. <code>429</code> means too many requests: wait a minute.</li>
+<li>If Glance cannot reach the API, it keeps the last figures and puts a small mark beside the widget's title. Hold the mouse over the mark to read why. If it has no figures yet, it shows a box of its own with the word <code>ERROR</code>.</li>
+<li>If the widget does not appear, or the whole dashboard is gone, run <code>docker compose logs glance</code>. The last lines say what is wrong. <code>LIFEPETE_KEY not found</code> means that Glance did not get the variable: check its name where you wrote it, and run <code>docker compose up -d</code> again. Any other error names a file or a line: check that <code>hours.yml</code> is in the <code>config</code> folder, and that the <code>$include</code> line begins in the same column as the other widgets. Glance keeps its old page while the files have an error, and does not start with one.</li>
+<li>If you keep keys in Docker secrets, name the secret <code>lifepete_key</code> and write <code>${secret:lifepete_key}</code> in both places where <code>hours.yml</code> says <code>${LIFEPETE_KEY}</code>. The user that Glance runs as must be able to read the secret's file, or Glance does not start.</li>
+</ul>
+<h3 id="homepage">Homepage</h3>
+<p>Homepage takes the key from an environment variable of its container, named <code>HOMEPAGE_VAR_LIFEPETE_KEY</code>. In Homepage's <code>docker-compose.yml</code>, find the line that begins with <code>HOMEPAGE_ALLOWED_HOSTS</code>, under <code>environment:</code>. Add one line below it. The new line begins in the same column as that line, and has your key in place of <code>lpk_your_key</code>:</p>
+<pre tabindex="0"><code class="language-yaml">HOMEPAGE_VAR_LIFEPETE_KEY: lpk_your_key
+</code></pre>
+<p>If the lines there begin with <code>-</code>, write <code>- HOMEPAGE_VAR_LIFEPETE_KEY=lpk_your_key</code>. The file now holds the key. Run <code>chmod 600 docker-compose.yml</code>, and keep the file out of places that others can read, such as a public repository.</p>
+<p>Add this at the end of <code>services.yaml</code> in Homepage's <code>config</code> folder. Its first line starts at the left edge:</p>
+<pre tabindex="0"><code class="language-yaml">- Hours:
+    - This week:
+        href: https://lifepete.com/
+        description: Hours worked on each project since Monday
+        widget:
+          type: customapi
+          url: https://api.lifepete.com/api/v1/week
+          refreshInterval: 60000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_LIFEPETE_KEY}}
+          display: dynamic-list
+          mappings:
+            items: projects
+            name: project_name
+            label: worked_hours
+            format: float
+            suffix: h
+
+    - Balance (hours):
+        href: https://lifepete.com/
+        description: Overtime balance of each day job
+        widget:
+          type: customapi
+          url: https://api.lifepete.com/api/v1/week
+          refreshInterval: 60000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_LIFEPETE_KEY}}
+          display: dynamic-list
+          mappings:
+            items: projects
+            name: project_name
+            label: balance_hours
+            remap:
+              - value: &quot;&quot;
+                to: none
+
+    - Timer:
+        href: https://lifepete.com/
+        widget:
+          type: customapi
+          url: https://api.lifepete.com/api/v1/timer
+          refreshInterval: 30000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_LIFEPETE_KEY}}
+          mappings:
+            - field: timer.project_name
+              label: Project
+              remap:
+                - value: null
+                  to: No timer
+            - field: timer.seconds_so_far
+              label: Running
+              format: duration
+</code></pre>
+<p>Then run <code>docker compose up -d</code>.</p>
+<p>It shows three cards: the hours on each project this week, the overtime balance of each, and the running timer. A list in Homepage shows one figure in each row. So the hours and the balance are two cards.</p>
+<ul>
+<li><strong>Homepage does not check the API's certificate</strong> when it calls, so it cannot tell the real API from a server that pretends to be it. Such a server, anywhere between Homepage and the API, could read the key. Give this key only projects whose hours others may see, and revoke it if you are in doubt.</li>
+<li>For a project without a balance, the card shows <code>none</code>. A balance has no plus sign: <code>3</code> means three hours of overtime, and <code>-3.5</code> means that you owe three and a half hours.</li>
+<li>Each row shows the hours worked on that project alone. If your employer's contract also counts your hours on other projects, Glance and the status bar add them, and Homepage does not.</li>
+<li>With no timer, the last card shows <code>No timer</code>, and the time is empty.</li>
+<li>When the API refuses, a card shows a red box, and a click on it opens the API's own words. <code>Invalid or revoked API key</code> means that the key was revoked or has expired: make a new one, write it in place of the old one and run <code>docker compose up -d</code> again. <code>The API takes a key</code> means that Homepage did not get the variable: check its name in <code>docker-compose.yml</code> and run <code>docker compose up -d</code> again.</li>
+<li>Each open page asks the API four times a minute. A key may make 60 requests a minute.</li>
+<li>If you keep the key in a file, give the container the file, with a line under <code>volumes:</code> or as a Compose secret. Set <code>HOMEPAGE_FILE_LIFEPETE_KEY</code> to the file's path inside the container, for example <code>/run/secrets/lifepete_key</code>. Then write <code>{{HOMEPAGE_FILE_LIFEPETE_KEY}}</code> in the three places where <code>services.yaml</code> says <code>{{HOMEPAGE_VAR_LIFEPETE_KEY}}</code>. If Homepage cannot read that file, it shows no cards at all, not even your own, and its log names the file.</li>
+</ul>
 <h2 id="if-one-does-not-work">If one does not work</h2>
-<p>These were written from each program's own documentation, and the script was run in <code>dash</code>, <code>bash</code>, <code>zsh</code> and BusyBox's <code>sh</code>. If a recipe does not work on your computer, <a href="mailto:hello@lifepete.com">write to me</a> and say which one.</p>
+<p>The status bars were written from each program's own documentation, and their script was run in <code>dash</code>, <code>bash</code>, <code>zsh</code> and BusyBox's <code>sh</code>. The two dashboards were run with Docker Compose as they are written here, in Glance 0.8.9 and Homepage 2.11.0. If a recipe does not work on your computer, <a href="mailto:hello@lifepete.com">write to me</a> and say which one.</p>
 </div>
 </div>
 <!--/email_off-->
