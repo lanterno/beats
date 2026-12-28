@@ -1,18 +1,30 @@
 # Marketing and selling LifePete
 
-**Blocks:** nothing in the code. **Blocked by:** for organisations the owner does not know, counsel's review (#352) and
-payments (#345).
+**Blocks:** nothing in the code. **Blocked by:** almost nothing of ours. What is left waits for the owner's accounts
+and words, for other people's answers, and, for firms, for the first one that wants to try it.
 
-Written on 2026-12-08 for #280, and rewritten on 2026-12-22 after nine pieces of research and a walk
-through the product as a stranger. Three things in the first version did not hold: that everything
-developers need exists today, that running your own copy is one command, and that one launch post could
-go to three communities on one day. The same day the owner widened the audience (*Decided*), and a second round
-of research followed.
+Written on 2026-12-08 for #280, rewritten on 2026-12-22 after nine pieces of research and a walk through the product
+as a stranger, when the owner also widened the audience (*Decided*), and brought up to date on 2026-12-28.
 
 **This file says what we do and what we promise. The when and the where are not here.** The repository is
 public, so days, targets, drafts, which communities and how we approach them live in the private plan,
 which the back office shows as its *Plan* page ([docs/backoffice.md](../docs/backoffice.md) § *The plan*). Neither holds the name
 of a person or a company we might write to.
+
+## Where it stands
+
+**The building is done, and little of it has been shown to anybody.**
+
+- **Built and live:** a home page of what works, with real pictures; a first screen that starts a timer; a month
+  sheet with no account, in German and English; the documentation, the imprint and the daily look from outside;
+  images to run your own; the way for assistants to sign in; hours brought along from another tracker; and the
+  back office's counts of who came and who stayed.
+- **Built, and not out:** the browser extension, but for Firefox, where it waits for Mozilla; the add-on for
+  GrandTotal, which our documentation offers and its maker's list does not; the one for Obsidian; the listing for
+  Claude's directory.
+- **Not begun:** every form, post and list, and the trial with a firm.
+
+So the next hour is better spent on putting out what exists than on building another thing to put out.
 
 ## Whom it is for, and what it says
 
@@ -37,10 +49,11 @@ Who would pay and who would use it are not the same people, so each has a place 
    gathered about 101,000 App Store ratings in Germany, Austria and Switzerland, against 3,200 for Clockify,
    Toggl and Harvest together (Apple's own figures, 2026-12-22; ratings over their lifetime, not users). They
    pay nothing here, and seldom bring their employer along: of 2,750 German reviews of such apps, one tells
-   clearly of a firm that took the app over. The product has the engine and a month to print. It
-   lacks their language, which comes next, and then a phone app in a store.
-3. **Anybody who wants a timer in the browser** gets the extension. It is built and needs no account; what
-   comes before its first upload is in [store-apps.md](store-apps.md), *Work*.
+   clearly of a firm that took the app over. The product has the engine, a month to print
+   and a month sheet in German. The app itself is in English, and there is no phone app that works without an
+   account; what each waits for is in [shop-window.md](shop-window.md) (*Later*) and [store-apps.md](store-apps.md).
+3. **Anybody who wants a timer in the browser** gets the extension, which needs no account
+   ([store-apps.md](store-apps.md)).
 4. **Developers and people who run their own software** are the first to read and test it in public. They can be
    reached in English now, they check what they are told, and what they find wrong is mended before others are
    asked. What they hear: a working-time account you can run yourself, with contract, regional holidays,
@@ -73,25 +86,26 @@ vacation, public holidays and corrections, and Nextcloud's WorkTime is free (rea
 
 ## Where people can find it
 
-In this order, each waiting for what it needs. A listing or a form is quiet and can go early; a post brings
-a crowd and goes once.
+A listing or a form is quiet and needs no particular day; a post brings a crowd and goes once. What each still
+waits for is in the last column.
 
-| | Needs | Notes |
+| | State | What it waits for |
 |---|---|---|
-| The browsers' stores: Firefox, Edge, Chrome | the owner's accounts, an app that says which one it is when it pairs (shop-window.md, step 3) | The extension is a timer with no account. A listing brings few people by itself; it is a place to link to ([store-apps.md](store-apps.md)) |
-| Newsletters and directories that take a form | images to pull, pictures, a tagged release | Slow queues and no crowd, so they are the right first readers |
-| Communities of people who run their own software | the same, and the paragraph on AI | One at a time, in the owner's words |
-| Lists on GitHub that people browse | a release more than four months old, documentation that works | Some accept no text by an AI |
-| A month sheet of our own, with no account | shop-window.md, step 9 | In German and in English, for people who keep a sheet today. Beside it, what a balance is and how it is counted. Results over a year, not a week |
-| The editor's marketplaces | the owner's word | Decided 2026-12-08: later. Publishing needs no stored token any more, so the note in `release-vscode.yml` is out of date |
-| Assistants' directories | the page on connecting an assistant and the texts in [api/store/listing.md](../api/store/listing.md), both built | Late: the one we counted holds some 26,000 connectors, and a listing takes hours of the owner's. Its short name is permanent ([mcp.md](mcp.md), *Listings*) |
-| The phone stores | for Google Play a closed test of the new app's own (12 testers, 14 days), since #289 and #290 are about today's app and wait; #300 for Apple | Not with today's app, which opens on a pairing code. A small app of its own that needs no account ([store-apps.md](store-apps.md)), once people ask for one |
-| Launch sites | something to download and open | The best known allows a launch every two months for one root domain, not one for ever |
+| **Browser stores** | Firefox: sent, Mozilla is looking at it. Chrome and Edge: not sent | The owner's accounts. A listing brings few people by itself; it is a place to link to ([store-apps.md](store-apps.md)) |
+| **Add-ons in other programs** | GrandTotal: a download in our documentation, in no list yet. Obsidian: built, not published | The owner tries each once and sends it. What could come after them, and what was left out, is in [add-ons.md](add-ons.md) |
+| **Assistants' directories** | The page on connecting one is live, and the texts are written ([api/store/listing.md](../api/store/listing.md)) | About two hours of the owner's, who calls every tool once. It brings no crowd, so it no longer comes last. Expect little: the largest holds some 26,000 connectors. The short name is permanent ([mcp.md](mcp.md), *Listings*) |
+| **Newsletters and directories that take a form** | Not sent | The paragraph on AI, since one of them asks. Slow queues and no crowd, so they are the right first readers |
+| **Communities of people who run their own software** | Not begun | The same paragraph, and the forms first. One at a time, in the owner's words |
+| **Lists on GitHub that people browse** | Not begun | A release more than four months old. Some accept no text by an AI |
+| **A month sheet with no account** | Live in German and English, with a page on how a balance is counted | A German speaker who reads it once. Results over a year, not a week |
+| **The editor's marketplaces** | Decided 2026-12-08: later | The owner's word. Publishing needs no stored token any more, so the note in `release-vscode.yml` is out of date |
+| **The phone stores** | Not with today's app, which opens on a pairing code | People who ask for a small app that needs no account ([store-apps.md](store-apps.md)). Google Play then wants a closed test of that app (12 testers, 14 days), since #289 and #290 are about today's; Apple wants #300 |
+| **Launch sites** | Not begun | Something to download and open. The best known allows a launch every two months for one root domain, not one for ever |
 
 **Not worth it now:** communities that bar self-promotion, AI-assisted projects or projects with one author;
-paid launch sites; server app catalogues that ask for an existing audience. Counted on 2026-12-22 and left out
-too: an add-on for Trello (of 22 about hours listed there since 2024, 18 are on fewer than 500 boards); a page
-for people leaving another tracker, since many tools already wait for them; and apps for one country's rules on
+paid launch sites; server app catalogues that ask for an existing audience. Left out too: most shops for add-ons,
+Salesforce's and Trello's among them (read on 2026-12-26, [add-ons.md](add-ons.md), *Left out, and why*); and, counted
+on 2026-12-22, a page for people leaving another tracker, since many tools already wait for them; and apps for one country's rules on
 logging hours, such as those of US rental owners, where 23 of 29 came out this year.
 
 Paid advertising stays out where it needs tracking, which is every ad network. A flat fee to a newsletter
@@ -106,17 +120,19 @@ The duty to record hours exists already in Germany, Austria, Switzerland and Spa
 whether organisations would rely on this and pay for it, and a few small ones answer it before anything large is
 built for them.
 
-1. **A pilot with organisations the owner knows**, beside the record they keep now. Built for it: a month to print
-   ([docs/work-contracts.md](../docs/work-contracts.md)), a made-up organisation to look at
-   (`ui/scripts/made-up-organisation.mjs`) and a spreadsheet that makes a month into lines for a bill
-   ([docs/files/month-to-bill.xlsx](../docs/files/month-to-bill.xlsx)). Before it come the corrections in
-   [organisations.md](organisations.md). The month's download already has project, person, day, start, end, hours and note. Rates and
-   budgets on an organisation's projects, which nobody has designed yet (#340 says only who may read them,
-   [organisations.md](organisations.md)), handing over to bookkeeping, an importer for a whole team and German each wait until an
-   organisation asks for them.
-2. **If that shows they would:** the company, its papers through counsel (#352), payments (#345,
-   [subscriptions.md](subscriptions.md)) and a page for employers. Of the payments, only what the first bills need
-   is built at first. The beta ends by 2027-06-30, and taking a payment has to work by then if anybody is to pay.
+1. **A trial with one to three small firms**, beside the record they keep now. It **starts when a firm writes to us, or
+   when the owner gets to know one**. What can bring one without writing to strangers: the listings above, people
+   the owner meets, and a page for employers, if the owner wants it that early (*Still the owner's*).
+   Ready for it: a month to print ([docs/work-contracts.md](../docs/work-contracts.md)), a made-up organisation to
+   look at (`ui/scripts/made-up-organisation.mjs`), a spreadsheet that makes a month into lines for a bill
+   ([docs/files/month-to-bill.xlsx](../docs/files/month-to-bill.xlsx)), and an owner's own page that says what the
+   seats will cost ([docs/pricing.md](../docs/pricing.md)). Rates and budgets on an organisation's projects, which
+   nobody has designed yet (#340 says only who may read them, [organisations.md](organisations.md)), handing over to
+   bookkeeping, an importer for a whole team and German each wait until an organisation asks for them.
+2. **If that shows they would pay:** the company, its papers through counsel (#352, put away until then; an
+   organisation that asks is told that an agreement is possible) and payments (#345,
+   [subscriptions.md](subscriptions.md)). Of the payments, only what the first bills need is built at first. The beta
+   ends by 2027-06-30, and taking a payment has to work by then if anybody is to pay.
 3. **Strangers after that**, and only as the law of their country allows. Unasked advertising mail to
    companies is banned in Germany, Austria and Spain; Switzerland bans mass advertising without consent. A
    letter to a firm, and people who write first, are the way in.
@@ -149,12 +165,27 @@ on an empty machine. What to press on the day is the runbook *Many people come a
 
 ## Work
 
-- [ ] The extension in the browsers' stores ([store-apps.md](store-apps.md), *Work*).
-- [ ] The quiet forms, then the communities, then the lists, each when its row above is met.
-- [ ] The pilot, and the corrections an employer would look for ([organisations.md](organisations.md)).
-- [ ] After all of the above: the assistants' directory and the MCP Registry.
+**The owner's**, since each needs their account, their name or their own words. The weeks are in the private plan.
+
+- [ ] The extension to Chrome and to Edge ([store-apps.md](store-apps.md), *Work*).
+- [ ] The two add-ons that are built ([add-ons.md](add-ons.md), *Work*).
+- [ ] The paragraph for the README on how AI helps to build this. The forms and the first post wait for it.
+- [ ] Claude's directory, then the MCP Registry ([mcp.md](mcp.md), *Listings*).
+- [ ] The quiet forms, then one community, then the lists.
+- [ ] Somebody who has never seen the product is watched as they start.
 - [ ] When the owner says so: the editor's marketplaces.
-- [ ] The phone stores, as [store-apps.md](store-apps.md) says.
+
+**Claude's:**
+
+- [ ] Once a store has the extension: links from the home page, the README and Settings ([store-apps.md](store-apps.md)).
+- [ ] The address to write to, beside the price on the home page (S). The page has it only in its footer, so a firm
+  that reads the price is not told there how to ask.
+- [ ] The price says *plus VAT where it applies* on the home page and in an owner's *Seats* panel, as the approved
+  words do ([docs/pricing.md](../docs/pricing.md)).
+- [ ] What stopped the person who was watched is mended, before anybody else is asked.
+- [ ] The evening before a post, everything in *A busy day*.
+- [ ] Once the owner says so: **a page for employers** (M). What an organisation sees and never sees, the month to
+  print, the price, and how to write to us, with no word that *Words to avoid* bars.
 
 ## Decided
 
@@ -184,3 +215,5 @@ on an empty machine. What to press on the day is the runbook *Many people come a
 ## Still the owner's
 
 - **The first sentence of a page for employers.**
+- **When that page is built**: before the trial, where it could bring a firm before the owner knows one, or after it,
+  as first planned. Its words are held to *Words to avoid* and to `docs/` either way.
