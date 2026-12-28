@@ -167,7 +167,10 @@ def pages() -> None:
         check(status == 200 and TITLE.search(page) is not None, f"{url} is there", str(status))
 
     # What a search engine or an assistant reads, which runs no script.
-    check(b"<h1" in get(f"{SITE}/")[2], "the home page says what it says without a script")
+    home = get(f"{SITE}/")[2]
+    check(b"<h1" in home, "the home page says what it says without a script")
+    # Cloudflare hides an address unless the page marks it (docs/pricing.md, *The beta*).
+    check(b'href="mailto:' in home, "the home page gives the address to write to without a script")
     for path, wanted in (("/sign-in", 200), ("/project/any", 200), ("/no-such-page", 404)):
         status, _, _ = get(f"{SITE}{path}")
         check(status == wanted, f"{path} answers {wanted}", str(status))
