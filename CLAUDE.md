@@ -115,7 +115,7 @@ Pre-commit (parallel, fast — runs only on staged files for the relevant surfac
 - `flutter analyze` (Dart)
 
 Pre-push (sequential, full test suites):
-- `pytest src/` (API, with testcontainers Mongo — ~40s for 3319 tests)
+- `pytest src/` (API, with testcontainers Mongo — ~40s for 3316 tests)
 - `tsc` + `vitest` + `pnpm gen:types:check` (UI typecheck, unit tests, generated-API-types drift check; backoffice/ runs the same three against the operator API's schema)
 - `go test ./...` + `go vet ./...` + `staticcheck ./...` (daemon)
 - `flutter test` (companion)
@@ -159,7 +159,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 ## Testing Strategy
 
 - **API integration tests** use testcontainers (auto-starts MongoDB). Just run `pytest` —
-  the full suite (3319 tests) takes about 40 seconds. `src/test_organisations.py` holds
+  the full suite (3316 tests) takes about 40 seconds. `src/test_organisations.py` holds
   the organisations contract, including the wall tests in the shape of 1c's: a sentinel
   planted on a personal project, a tag, a flow window and a biometric is in no byte the
   organisation can read.
@@ -642,7 +642,7 @@ changing anything both ends share.
 | `/api/calendar` | Google Calendar OAuth + events |
 | `/api/github` | GitHub OAuth + status |
 | `/api/fitbit`, `/api/oura` | `/status` and `/disconnect`, for whoever connected one before. Neither can be connected any more: `/connect`, and Fitbit's `/auth-url`, answer 410 `FITBIT_CLOSED`, `OURA_TOKENS_ENDED` (roadmaps/biometric-sync.md) |
-| `/api/signals` | Daemon-emitted flow windows and signal summaries |
+| `/api/signals` | Daemon-emitted flow windows, the distractions among them and the timers it offered |
 | `/api/device` | Wall clock status, favorites, weekly bars, heartbeat, pairing (`/pair/code` takes a sign-in from the last ten minutes, else 403 `REAUTH_REQUIRED`; `/pair/exchange` is public and spends the code) |
 | `/api/export` | CSV/JSON export and import |
 | `/api/time-import` | Hours from another tracker's CSV file (docs/time-import.md): `POST /preview` says what is in it and writes nothing, `POST` writes it as chosen. Both take the file, which is kept nowhere, and `tz`. 422 `NOT_A_TIME_EXPORT` says why a file can't be read. Safe to repeat. No device token and no MCP token |

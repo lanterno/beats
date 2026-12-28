@@ -139,7 +139,7 @@ src/beats/
 │   ├── assistant_notes.py The notes assistants leave, which follow their session
 │   ├── assistant_requests.py What they ask the person to approve, gone some days after
 │   ├── oauth.py         The codes and tokens of an assistant that signed in, each under its hash, each step one write
-│   ├── signal_repositories.py Flow windows, signal summaries, pending suggestions, biometrics
+│   ├── signal_repositories.py Flow windows, pending suggestions, biometrics
 │   └── database_sizes.py The database's size, kept once a UTC day by the operator's job runner
 ├── settings.py   pydantic-settings (reads .env / env vars)
 ├── mail_trial.py `python -m beats.mail_trial ADDRESS …`: one plain mail each, to try a mail server from where it will be used

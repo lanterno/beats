@@ -276,11 +276,10 @@ None of these is scoped by `user_id` (docs/organisations.md):
 ### Intelligence and coach
 
 - **Signals**: what the daemon sent. Its readings, one a minute, and the distractions it
-  reported (`flow_windows`), the timers it offered you (`pending_suggestions`), and hourly
-  summaries (`signal_summaries`), which no daemon sends today. *Delete all signals* in
-  Settings → Daemon deletes all three. The folder names and languages your sessions took
-  from the readings as tags stay on the sessions, and what the coach wrote from them stays
-  until you delete the coach's data on its page
+  reported (`flow_windows`), and the timers it offered you (`pending_suggestions`). *Delete
+  all signals* in Settings → Daemon deletes all of it. The folder names and languages your
+  sessions took from the readings as tags stay on the sessions, and what the coach wrote from
+  them stays until you delete the coach's data on its page
 - **Focus scores**: per-session scores derived from sessions, computed on request and not stored
 - **Inbox items**: surfaced patterns and suggestions
 - **Weekly digests**: the generated summary of a week — hours, session count,

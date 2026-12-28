@@ -74,7 +74,7 @@ api/src/
             ├── intelligence.py  # Digests, score, patterns, focus, inbox
             ├── planning.py      # Weekly plans
             ├── coach.py         # Brief generation, streaming chat, usage
-            ├── signals.py       # Daemon flow windows and summaries
+            ├── signals.py       # Daemon flow windows and timer offers
             ├── biometrics.py    # Daily health data
             ├── webhooks.py      # Webhook CRUD + dispatch
             ├── export.py        # JSON backup/restore, CSV export
