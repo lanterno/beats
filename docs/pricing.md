@@ -55,10 +55,12 @@ real price shown struck through**, so no one builds on a price they have not
 seen: on the home page, and to an organisation's owners with the count of its
 seats and what they come to (its *People* tab, on lifepete.com alone; both take
 the price from `ui/client/shared/config/price.ts`). Both say *plus VAT where it applies*, as the
-approved words do. Beside the price, the home page also gives the address to write to, for a firm
-that wants to ask before it starts. The address is written out there, between two `email_off`
-comments: Cloudflare, in front of lifepete.com, hides every other address in a page from a reader
-that runs no script. **The beta ends by 2027-06-30** (decided by the owner 2026-12-08).
+approved words do. Beside the price, both also give the address to write to, for a firm that wants
+to ask: an account's address is sent codes and security notices and nothing else (PRIVACY.md,
+*Mail*), so nobody writes first to a firm that tries an organisation in silence, and it has to be
+told that it can write. On the home page the address is written out between two
+`email_off` comments: Cloudflare, in front of lifepete.com, hides every other address in a page from
+a reader that runs no script. **The beta ends by 2027-06-30** (decided by the owner 2026-12-08).
 When it ends:
 
 - organisations over 5 seats get **notice and a grace period (60 days)**;
