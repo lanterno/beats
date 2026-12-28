@@ -63,7 +63,7 @@ beforeEach(() => {
 	del.mockImplementation(async () => {
 		const deleted_windows = stored.length;
 		stored = [];
-		return { deleted_windows, deleted_suggestions: 1, deleted_summaries: 0 };
+		return { deleted_windows, deleted_suggestions: 1 };
 	});
 });
 
@@ -108,7 +108,7 @@ describe("what the daemon sent", () => {
 	// The web app and the API are deployed apart, so this page can meet an older
 	// one, which does not count the readings.
 	it("does not say they are gone when the API did not say so", async () => {
-		del.mockImplementationOnce(async () => ({ deleted_summaries: 0 }));
+		del.mockImplementationOnce(async () => ({}));
 		show();
 		await screen.findByText("VS Code");
 		await ask();
@@ -157,14 +157,13 @@ describe("what the daemon sent", () => {
 });
 
 describe("whatWent", () => {
-	const gone = (deleted_windows: number, deleted_suggestions = 0, deleted_summaries = 0) =>
-		whatWent({ deleted_windows, deleted_suggestions, deleted_summaries });
+	const gone = (deleted_windows: number, deleted_suggestions = 0) =>
+		whatWent({ deleted_windows, deleted_suggestions });
 
 	it("counts what the API says went, and says so when that is nothing", () => {
 		expect(gone(1)).toBe("Deleted 1 reading");
 		expect(gone(4, 2)).toBe("Deleted 4 readings and 2 timer offers");
 		expect(gone(0, 1)).toBe("Deleted 1 timer offer");
-		expect(gone(0, 0, 3)).toBe("Deleted 3 readings");
 		expect(gone(0)).toBe("There was nothing to delete");
 	});
 });

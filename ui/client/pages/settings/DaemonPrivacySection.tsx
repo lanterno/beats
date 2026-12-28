@@ -24,7 +24,7 @@ const some = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one
  * web app and the API are deployed apart, and an older API has no such count. */
 export function whatWent(gone: Partial<Deleted>): string | null {
 	if (gone.deleted_windows === undefined) return null;
-	const readings = gone.deleted_windows + (gone.deleted_summaries ?? 0);
+	const readings = gone.deleted_windows;
 	const offers = gone.deleted_suggestions ?? 0;
 	const parts = [
 		readings > 0 && some(readings, "reading"),
