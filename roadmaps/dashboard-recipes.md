@@ -16,13 +16,47 @@ seen on a page.
 
 ## Work
 
-- [ ] Run Glance (v0.8.9, and v0.8.3 as the oldest that should do) and Homepage (2.11.0) against an
-  API with a made-up account, settle the list under each draft, and take one picture of each.
+- [ ] Run Glance (v0.8.9) and Homepage (2.11.0) as *Before a run* says, against an API with a
+  made-up account, settle the list under each draft, and take one picture of each. Downloading
+  the two images waits for the owner's yes.
 - [ ] Add both to the page, each with: where the key goes, the block to paste, and what to know.
   Say on the page that whoever can open the dashboard reads these hours, and that a key for a
-  dashboard should be one for the projects that may be seen there.
+  dashboard should be one for the projects that may be seen there. Name the oldest version with
+  every published fix (Glance 0.8.8, Homepage 2.6.0), not the oldest that would draw it.
 - [ ] Then, if somebody writes that they use Glance's: its folder for the community list, which
   needs the picture ([add-ons.md](add-ons.md); the pull request is the owner's).
+
+## Before a run
+
+Both programs were looked at on 2026-12-28 without downloading either: their releases, their
+published advisories, how each image is built, and the source of the newest release for what it
+calls and what it asks of the computer.
+
+| | Glance | Homepage |
+|---|---|---|
+| First release | April 2024 | August 2022 |
+| Use | 38,800 stars, 12.2 million pulls | 34,300 stars, 259 million pulls |
+| Who releases | one person | one person |
+| Published advisories | 8, all of October and November 2026, fixed by 0.8.8 | 5, the last a login bypass of October 2026, fixed by 2.6.0 |
+| Newest | v0.8.9, 25 December 2026, 10 MB | v2.11.0, 22 December 2026, 93 MB |
+| Tampered release or telemetry | none found | none found |
+
+Neither image is signed or carries a record of its build, so nothing shows that an image is what
+the source says; both run as root unless told otherwise, listen on every interface and have no
+login by default. Their own instructions publish the port to the whole network and offer the Docker
+socket. So a run here is:
+
+- The image by its digest, never `latest`: Glance
+  `sha256:fc61df09f3fcd996df2a860687af6103556bcf88477c9b6a58b2754ef295a24a`, Homepage from
+  `ghcr.io/gethomepage` `sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3`.
+- The port on `127.0.0.1` alone. No Docker socket, no host network, no privileges, and not root
+  where the program starts without.
+- A new folder with the configuration and nothing else: Glance's read-only; Homepage's writable,
+  since it writes its defaults and a log there, with `disableUpdateCheck: true` and empty
+  `widgets.yaml` and `bookmarks.yaml`. No icons, which the browser would fetch from a CDN.
+- A made-up key against the local API. Afterwards the container, the image and the folder go.
+
+Not looked at: what is inside either image, and the packages each is built on.
 
 ## Glance
 
@@ -95,7 +129,6 @@ Only a run settles:
 - That Glance loads this file: the template was run in a stand-in built from Glance's source, not in
   Glance.
 - How it looks: the room for a project's name in a narrow column, the fold after five projects.
-- That v0.8.3 is enough.
 - What is shown when a call takes longer than five seconds, and that no error text carries the key.
 - That a Docker secret's file can be read inside the container.
 
