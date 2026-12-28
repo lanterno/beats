@@ -1,6 +1,6 @@
 # Add-ons for other platforms
 
-**Blocks:** nothing. **Blocked by:** for GrandTotal, Obsidian and the MCP Registry's entry, the owner; VS Code is decided for later; the page of recipes, nothing; for the rest, the sign beside each.
+**Blocks:** nothing. **Blocked by:** for GrandTotal, Obsidian and the MCP Registry's entry, the owner; VS Code is decided for later; the dashboards' recipes, a run in each program; for the rest, the sign beside each.
 
 Small pieces of LifePete inside a program people already use: a notes app, an invoicing app, a help desk, a chat.
 The owner asked on 2026-12-26 where else the product could be put, niche shops included. More than a hundred
@@ -96,13 +96,13 @@ the sixty wait for somebody to ask, or are left out. What was learned on the way
   account. It is a test: GitHub's count is read 30 and 60 days after the app's release that carries the
   listing, against the figure in the private notes, and a plug-in that fails it is taken off the list and not
   left there.
-- [ ] **One page of recipes in the documentation** (S, no shop and nothing of the owner's): the week's hours,
-  the balance and the running timer on a self-hosted dashboard (Glance, Homepage, and Dashy through its own
-  proxy alone, since no page of another site can use a key: [docs/public-api.md](../docs/public-api.md),
-  decision 11) and in a menu bar, each a few lines to paste, with a key that only reads. It finds nobody. It
-  answers *does it work with X?* for a dozen X at once. A folder in Glance's community list, which has no time
-  tracker, follows once somebody writes that they use the recipe or asks for a dashboard. **Owner:** that pull
-  request, which needs somebody from Glance's community to vouch for it.
+- [ ] **Recipes for self-hosted dashboards** (S, nothing of the owner's). The page of recipes is there for
+  status bars ([docs/public-api.md](../docs/public-api.md), *Recipes*): it finds nobody, and answers *does it
+  work with X?* for several X at once. Two dashboards are still to be added to it, **Glance** and
+  **Homepage**, drafted in [dashboard-recipes.md](dashboard-recipes.md), which says why each is run in its
+  program before it is published. A folder in Glance's community list, which has no time tracker, follows
+  once somebody writes that they use the recipe or asks for a dashboard. **Owner:** that pull request, which
+  needs somebody from Glance's community to vouch for it.
 - **The entry in the MCP Registry** is the second chore, and the owner's. Its checkbox is in
   [marketing.md](marketing.md), *Work*, and its steps in [mcp.md](mcp.md), *The MCP Registry*. What is still to
   choose is the entry's name in the registry, under the GitHub account or under the domain, which cannot be
@@ -185,9 +185,13 @@ Read in December 2026. One of these is opened again when a paying customer uses 
 - **Home Assistant, Thunderbird, Telegram, phone widget galleries**: opened one by one, and next to nobody
   there looks for hours. **Moodle, other messengers, new-tab pages, sheets in Coda or Grist**: could not be
   counted, and nothing points to hours there.
+- **A recipe for Dashy**: its widget for such figures asks through Dashy's own proxy, which fills the key in
+  for whoever calls it, so anybody who can open the dashboard could get the key out. Dashy's own documentation
+  says it is the wrong choice for a page that holds secrets.
 - **Extensions for the terminal and the menu bar, a figure to embed in a README**: shelves where a new hours
-  tool is not seen. What is of use in them is the page of recipes above. **Open VSX** is one more upload of
-  the VS Code extension once that is published, and waits with it.
+  tool is not seen. What is of use in them is the page of recipes
+  ([docs/public-api.md](../docs/public-api.md), *Recipes*). **Open VSX** is one more upload of the VS Code
+  extension once that is published, and waits with it.
 - **Help desks and the programs IT service firms run on** (FreeScout, GLPI, Zammad, TANSS, HaloPSA and the
   like): where prepaid hours are wanted the maker's own module has them, and elsewhere a newcomer's add-on is
   seen by next to nobody. **Cal.com**: its hosted product is closed source now, so nobody outside adds to the

@@ -71,6 +71,39 @@ sign-out everywhere, is one choice for both, since `assistants_valid_after` is o
 The back office counts keys among the assistants and can't tell which is which, as it
 can't tell a token from an assistant that signed in.
 
+## Recipes
+
+`site/docs/recipes.md`, on lifepete.com at `/docs/recipes.html`, is one script that prints the
+timer, the week and the balance in a line, and what tmux, Waybar, SwiftBar, xbar and Argos each
+need around it. Written 2026-12-28 ([roadmaps/add-ons.md](../roadmaps/add-ons.md) says why: it
+answers *does it work with X?* without a shop or an add-on to keep).
+
+- **The key is in a file of the person's own, mode 600, and reaches `curl` on its standard
+  input.** As an argument it would be in the list of processes that every account on the
+  computer reads, and a bar's own settings for a plug-in are often a file others can read.
+- **It always prints something short and exits 0**: one line, and for a menu a row for each
+  project under it. A bar shows whatever is printed, and several hide a module or show an error
+  for anything else. So a missing program, a missing or refused key, too many requests, no
+  network and an answer that can't be read each have their words, by the API's status and not by
+  `curl --fail`, which says the same for all of them.
+- **The figures beside a goal are what the goal counts**: `worked_hours` and
+  `counted_from_other_projects_hours` together, since an employer's contract may count both. A
+  goal of 0, as in a week of holidays or after a contract has ended, is shown as none, and such
+  a project is not the one the line is about while another has a goal.
+- **A timer on a project the week does not list** (an archived one) is shown beside another
+  project's week, with that project's name, never as its own.
+- **A project's name is somebody's text.** A `|` begins a menu line's parameters, a leading
+  `--` makes a submenu, and tmux reads `#[` as a style, so each is taken out or doubled.
+- **No cache.** A run is two requests, and a bar asks once a minute, against 60 allowed. tmux
+  alone would not: it starts a `#()` command again each time it draws its status line, up to
+  once a second and for each client, so its recipe is a loop that tmux starts once and that
+  sleeps a minute between runs.
+- **What was run and what was not.** The script against a local API, in dash, bash, zsh and
+  BusyBox's sh, through each refusal and with stand-in answers for what a made-up account
+  doesn't have. Not with jq 1.6 or the bash 3.2 that is a Mac's `sh`, which were read. None of
+  the five bars was started: their parts are a line or a few of configuration from each
+  program's documentation and source, and the page says so and asks to be told.
+
 ## The routes
 
 All in `api/routers/public_api.py`, all `GET`: `projects`, `sessions`, `timer`, `week`,
