@@ -66,8 +66,7 @@ epic that priced it.
    established in Switzerland — a merchant of record, or a tax service that
    files on the seller's behalf. Which of the two changes who issues the
    invoice (piece 3) and who keeps it, so it is settled with piece 1.
-   For the owner to decide with it: whether the €8 and €10 include VAT, to
-   be said wherever the price stands.
+   The €8 and €10 are before VAT ([docs/pricing.md](../docs/pricing.md)).
 3. **Invoices.** Ours, to an organisation; a freelancer's to a client is
    [billing.md](billing.md), issued by the freelancer in their own series.
    Across the EU an invoice is a legal document with a sequential number
