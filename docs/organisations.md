@@ -511,7 +511,8 @@ project that does not exist.
   (decision 27), and says in words what they are.
 - `/organisations/:id` is the organisation, as tabs kept in `?tab=`, each
   role seeing only its own: admins *People* (members, teams, invites with
-  the URL to copy, requests), *Projects* (assignments, a member's managed
+  the URL to copy, requests, and for the owner on lifepete.com the seats and
+  their price, [pricing.md](pricing.md)), *Projects* (assignments, a member's managed
   contract, entering time, Merge…), *Approvals*, *Timesheets*, *Audit* and
   *Settings* (with Closing for the owner); managers and viewers *Approvals*
   and *Timesheets*; members *Timesheets*. Everyone has *What Acme can see*

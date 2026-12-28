@@ -30,7 +30,9 @@ than carried by us (piece 2 below).
 No payment code: no provider, no customer id, no invoice, no subscription
 state, no webhook from a processor. The marketing page
 (`ui/client/pages/homepage/HomePage.tsx`) shows the price struck through and
-says who pays it.
+says who pays it, and an owner's *Seats* panel
+(`ui/client/pages/organisations/SeatsSection.tsx`) what their organisation will
+pay. Both speak of the beta, so both change on the day it ends.
 
 Two pieces that need no provider were built ahead of it on 2026-12-27:
 
@@ -64,6 +66,8 @@ epic that priced it.
    established in Switzerland — a merchant of record, or a tax service that
    files on the seller's behalf. Which of the two changes who issues the
    invoice (piece 3) and who keeps it, so it is settled with piece 1.
+   For the owner to decide with it: whether the €8 and €10 include VAT, to
+   be said wherever the price stands.
 3. **Invoices.** Ours, to an organisation; a freelancer's to a client is
    [billing.md](billing.md), issued by the freelancer in their own series.
    Across the EU an invoice is a legal document with a sequential number

@@ -51,7 +51,9 @@ and whoever was on no project.
 
 Everything is free during the beta, framed as a **100% beta discount with the
 real price shown struck through**, so no one builds on a price they have not
-seen. **The beta ends by 2027-06-30** (decided by the owner 2026-12-08).
+seen: on the home page, and to an organisation's owners with the count of its
+seats and what they come to (its *People* tab, on lifepete.com alone; both take
+the price from `ui/client/shared/config/price.ts`). **The beta ends by 2027-06-30** (decided by the owner 2026-12-08).
 When it ends:
 
 - organisations over 5 seats get **notice and a grace period (60 days)**;
