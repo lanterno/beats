@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<!-- Written by scripts/gen_docs.py from site/docs/recipes.md. Edit that. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipes · LifePete</title>
+<meta name="description" content="Show your running timer, your week and your overtime balance from LifePete in a status bar: tmux, Waybar, SwiftBar, xbar and Argos.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: light dark; --page: hsl(45 56% 96%); --ink: hsl(204 23% 20%); --link: hsl(37 77% 31%); --wash: hsl(203 35% 85%); }
+@media (prefers-color-scheme: dark) {
+  :root { --page: hsl(225 41% 21%); --ink: hsl(210 36% 95%); --link: hsl(41 89% 66%); --wash: hsl(225 30% 33%); }
+}
+body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; overflow-wrap: break-word; }
+h1, h2 { line-height: 1.25; text-wrap: balance; }
+h2 { margin-top: 2.5rem; }
+li { margin: .4rem 0; }
+a { color: var(--link); }
+code { background: var(--wash); border-radius: .3rem; padding: .1em .3em; font-size: .9em; }
+main { max-width: 72rem; }
+.top { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; padding-bottom: .9rem; border-bottom: 1px solid var(--wash); }
+.top a { text-decoration: none; padding: .35rem 0; }
+.top a:hover { text-decoration: underline; }
+.top a:first-child { font-weight: 700; font-size: 1.15rem; color: inherit; margin-right: .5rem; }
+.top a[aria-current] { color: inherit; box-shadow: 0 2px var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: .2rem; }
+.text { max-width: 46rem; min-width: 0; }
+.text > h1:first-child { margin-top: 1.5rem; }
+.contents ul { list-style: none; margin: 0; padding: 0; }
+.contents li { margin: 0; }
+.contents a { display: block; padding: .28rem 0; text-decoration: none; font-size: .92rem; line-height: 1.35; }
+.contents a:hover { text-decoration: underline; }
+.contents li li a { padding-left: .8rem; font-family: ui-monospace, monospace; font-size: .82rem; }
+.contents summary { cursor: pointer; font-weight: 700; padding: .5rem 0; }
+@media (min-width: 64rem) {
+  .columns { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; }
+  .contents { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 1.6rem .5rem 1.5rem 0; }
+}
+@supports selector(::details-content) {
+  @media (min-width: 64rem) {
+    .contents summary { display: none; }
+    .contents details::details-content { content-visibility: visible; }
+  }
+}
+h3 { margin: 2.2rem 0 .4rem; line-height: 1.3; }
+h2, h3 { scroll-margin-top: 1rem; }
+.table { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: .5rem .9rem .5rem 0; border-bottom: 1px solid var(--wash); overflow-wrap: normal; }
+th { font-size: .82rem; }
+td code { overflow-wrap: anywhere; }
+pre { background: var(--wash); border-radius: .7rem; padding: .9rem 1.1rem; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: .85rem; }
+.tool { border-top: 1px solid var(--wash); padding-top: .2rem; margin-top: 2.2rem; }
+.tool h3 { margin-top: 1.2rem; }
+.tool h3 code { font-size: 1.05rem; }
+.tool .called { font-weight: 400; margin-left: .4rem; }
+.tool p { margin: .5rem 0; }
+h4 { margin: 1.3rem 0 .2rem; font-size: .92rem; }
+details > summary { cursor: pointer; padding: .4rem 0; color: var(--link); }
+.listed { margin: .3rem 0; font-size: .92rem; }
+.listed > div { padding: .5rem 0; border-bottom: 1px solid var(--wash); }
+.listed dt span { font-size: .85rem; margin-left: .3rem; }
+.listed dd { margin: .15rem 0 0; }
+.listed code { overflow-wrap: anywhere; }
+@media (min-width: 48rem) {
+  td:first-child code { white-space: nowrap; }
+  .listed > div { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; }
+  .listed dt span { display: block; margin: .15rem 0 0; }
+  .listed dd { margin: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+<nav class="top" aria-label="Documentation">
+<a href="/">LifePete</a>
+<a href="index.html">Documentation</a>
+<a href="connect-an-assistant.html">Connect an assistant</a>
+<a href="mcp.html">MCP server</a>
+<a href="api.html">REST API</a>
+<a href="recipes.html" aria-current="page">Recipes</a>
+<a href="switching.html">Switching</a>
+<a href="grandtotal.html">GrandTotal</a>
+</nav>
+<!--email_off-->
+<div class="columns">
+<nav class="contents" aria-label="On this page">
+<details><summary>On this page</summary>
+<ul>
+<li><a href="#before-you-start">Before you start</a></li>
+<li><a href="#one-line-for-a-status-bar">One line for a status bar</a></li>
+<li><a href="#if-one-does-not-work">If one does not work</a></li>
+</ul>
+</details>
+</nav>
+<div class="text">
+<h1 id="recipes">Recipes</h1>
+<p>Put your hours where you already look: the bar at the top of your screen, or the bottom of a terminal. Each recipe reads the <a href="api.html">REST API</a> with a key, and a key only reads.</p>
+<h2 id="before-you-start">Before you start</h2>
+<ol>
+<li>In LifePete, open Settings → Integrations → API keys and make a key for this alone, so that you can revoke it and leave the rest. If others can see the screen, give the key only the projects they may see.</li>
+<li>Put the key into a file that only you can read:</li>
+</ol>
+<pre tabindex="0"><code class="language-sh">mkdir -p ~/.config/lifepete
+(umask 077; cat &gt; ~/.config/lifepete/key)
+</code></pre>
+<p>Paste the key, press Enter, then Ctrl-D. <code>ls -l ~/.config/lifepete/key</code> should begin with <code>-rw-------</code>.</p>
+<p>Keep the key out of the script and out of a bar's own settings, which other accounts on the computer can often read.</p>
+<h2 id="one-line-for-a-status-bar">One line for a status bar</h2>
+<p>One small script asks for the running timer and the week, and prints one line:</p>
+<pre tabindex="0"><code>Harbour 1:12 · 19.5 of 25.6 h · +4.25 h
+</code></pre>
+<ul>
+<li><strong>The timer comes first</strong>, where one runs: its project and the time so far.</li>
+<li><strong>Then the week</strong> of that project: the hours worked, and its goal where it has one. With no timer, it is the first project by name that has a goal. If none has, it is the week's total.</li>
+<li><strong>Then the overtime balance</strong>, on a day job with a contract.</li>
+</ul>
+<p>It needs <code>curl</code> and <code>jq</code>. <code>jq --version</code> says whether you have <code>jq</code>. If not, install it as you install other programs: <code>brew install jq</code> on a Mac, <code>sudo apt install jq</code> on Debian and Ubuntu.</p>
+<p>Run <code>cat &gt; ~/.config/lifepete/hours.sh</code>, paste the script below, press Enter, then Ctrl-D, as you did with the key. Then run <code>chmod +x ~/.config/lifepete/hours.sh</code>. If you run your own LifePete, put your own address into the line that begins with <code>API=</code>.</p>
+<pre tabindex="0"><code class="language-sh">#!/bin/sh
+# The running timer and this week's hours in one line, for a status bar.
+# Needs curl and jq. For another shape, add one word: menu, waybar or tmux.
+
+API=&quot;https://api.lifepete.com&quot;
+KEY_FILE=&quot;$HOME/.config/lifepete/key&quot;
+PATH=&quot;$PATH:/opt/homebrew/bin:/usr/local/bin&quot;
+
+shape=&quot;${1:-plain}&quot;
+
+say() {
+    if [ &quot;$shape&quot; = waybar ]; then
+        printf '{&quot;text&quot;: &quot;%s&quot;, &quot;class&quot;: &quot;off&quot;}\n' &quot;$1&quot;
+    else
+        printf '%s\n' &quot;$1&quot;
+    fi
+    exit 0
+}
+
+command -v curl &gt;/dev/null &amp;&amp; command -v jq &gt;/dev/null || say &quot;hours: needs curl and jq&quot;
+[ -r &quot;$KEY_FILE&quot; ] || say &quot;hours: no key&quot;
+read -r key &lt;&quot;$KEY_FILE&quot;
+key=${key%&quot;$(printf '\r')&quot;}
+[ -n &quot;$key&quot; ] || say &quot;hours: no key&quot;
+
+# The key reaches curl on its standard input, so it is in no list of processes.
+ask() {
+    printf 'header = &quot;Authorization: Bearer %s&quot;\n' &quot;$key&quot; |
+        curl --disable --silent --max-time 8 --config - --write-out '\n%{http_code}' \
+            &quot;${API%/}/api/v1/$1&quot;
+}
+
+get() {
+    answer=$(ask &quot;$1&quot;) || say &quot;hours: offline&quot;
+    case ${answer##*[!0-9]} in
+    200) answer=${answer%???} ;;
+    401 | 403) say &quot;hours: key refused&quot; ;;
+    429) say &quot;hours: too many requests&quot; ;;
+    *) say &quot;hours: server error&quot; ;;
+    esac
+}
+
+get timer
+timer=$answer
+get week
+week=$answer
+
+jq --null-input --raw-output --arg shape &quot;$shape&quot; \
+    --argjson timer &quot;$timer&quot; --argjson week &quot;$week&quot; '
+    def hours: (. * 100 | round) / 100 | if . == 0 then 0 else . end;
+    def signed: hours | if . &gt; 0 then &quot;+\(.) h&quot; else &quot;\(.) h&quot; end;
+    def clock: (. / 60 | floor) as $m | &quot;\($m / 60 | floor):\($m % 60 + 100 | tostring | .[1:])&quot;;
+    def name: (.project_name // &quot;?&quot;) | gsub(&quot;[[:cntrl:]|]&quot;; &quot; &quot;) | sub(&quot;^-+&quot;; &quot;&quot;)
+        | if $shape == &quot;tmux&quot; then gsub(&quot;#&quot;; &quot;##&quot;) else . end;
+    def figures:
+        &quot;\((.worked_hours // 0) + (.counted_from_other_projects_hours // 0) | hours)&quot;
+        + (if (.goal_hours // 0) &gt; 0 then &quot; of \(.goal_hours | hours)&quot; else &quot;&quot; end) + &quot; h&quot;
+        + (if .balance_hours != null then &quot; · \(.balance_hours | signed)&quot; else &quot;&quot; end);
+
+    ($week.projects // [] | sort_by(.project_name // &quot;&quot; | ascii_downcase)) as $projects
+    | $timer.timer as $running
+    | ($projects | map(select(.project_id == $running.project_id)) | first) as $timed
+    | ($timed // ($projects | map(select((.goal_hours // 0) &gt; 0)) | first)
+        // ($projects | map(select(.goal_hours != null)) | first)) as $main
+    | ( if $running then &quot;\($running | name) \($running.seconds_so_far // 0 | clock)&quot; else null end ) as $clock
+    | ( if $main == null then &quot;\($projects | map(.worked_hours // 0) | add // 0 | hours) h this week&quot;
+        elif $timed then $main | figures
+        else &quot;\($main | name) \($main | figures)&quot; end ) as $week_part
+    | ([$clock, $week_part] | map(select(. != null)) | join(&quot; · &quot;)) as $line
+    | ($projects | map(&quot;\(name): \(figures)&quot;)) as $rows
+    | if $shape == &quot;menu&quot; then $line, &quot;---&quot;, $rows[]
+      elif $shape == &quot;waybar&quot; then
+        { text: $line, tooltip: ($rows | join(&quot;\n&quot;)), class: (if $running then &quot;running&quot; else &quot;idle&quot; end) } | tojson
+      else $line end
+' 2&gt;/dev/null || say &quot;hours: odd answer&quot;
+</code></pre>
+<p>Try it in a terminal before you give it to a bar: <code>~/.config/lifepete/hours.sh</code>. With <code>menu</code> after it, it adds a line for each project.</p>
+<p>When something is wrong, it says so in the bar:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>It says</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hours: needs curl and jq</code></td>
+<td>One of the two programs is not installed</td>
+</tr>
+<tr>
+<td><code>hours: no key</code></td>
+<td>The file with the key is missing or empty</td>
+</tr>
+<tr>
+<td><code>hours: key refused</code></td>
+<td>The key was revoked or has expired. Make a new one and put it into the file as before. On a copy of your own, a wrong address after <code>API=</code> can read the same</td>
+</tr>
+<tr>
+<td><code>hours: too many requests</code></td>
+<td>The bar asks more often than a key may, which is 60 requests a minute. A run makes two</td>
+</tr>
+<tr>
+<td><code>hours: offline</code></td>
+<td>The computer could not reach the API</td>
+</tr>
+<tr>
+<td><code>hours: server error</code>, <code>hours: odd answer</code></td>
+<td>The API did not answer as it should. Try again later</td>
+</tr>
+</tbody>
+</table></div>
+<p>The time on the timer is the time at the last run. It does not count on in between. Days and weeks are in the time zone your browser was in when you made the key.</p>
+<h3 id="tmux">tmux</h3>
+<p>In <code>~/.tmux.conf</code>:</p>
+<pre tabindex="0"><code>set -g status-right-length 80
+set -g status-right '#(while :; do ~/.config/lifepete/hours.sh tmux; sleep 60; done)  %H:%M'
+</code></pre>
+<p>Then run <code>tmux source-file ~/.tmux.conf</code>. If the file sets <code>status-right</code> already, put the <code>#(...)</code> part into that line.</p>
+<p>The loop keeps it to one run a minute. tmux starts a <code>#(...)</code> command again whenever it draws its status line, which can be every second, but it leaves one that is still running alone and shows its latest line.</p>
+<h3 id="waybar">Waybar</h3>
+<p>In Waybar's configuration, <code>~/.config/waybar/config.jsonc</code> or <code>config</code> in the same folder, add <code>&quot;custom/hours&quot;</code> to one of the <code>modules-</code> lists, and this beside the other modules:</p>
+<pre tabindex="0"><code class="language-json">&quot;custom/hours&quot;: {
+    &quot;exec&quot;: &quot;~/.config/lifepete/hours.sh waybar&quot;,
+    &quot;return-type&quot;: &quot;json&quot;,
+    &quot;interval&quot;: 60,
+    &quot;escape&quot;: true
+}
+</code></pre>
+<p>Hold the mouse over it to see every project. The module has the class <code>running</code> while a timer runs, <code>idle</code> without one and <code>off</code> when there are no figures, for your <code>style.css</code>:</p>
+<pre tabindex="0"><code class="language-css">#custom-hours.running { color: #e0a030; }
+</code></pre>
+<p>Then start Waybar again, or run <code>killall -SIGUSR2 waybar</code>, which makes it read the file again.</p>
+<h3 id="swiftbar-and-xbar-on-a-mac-argos-on-gnome">SwiftBar and xbar on a Mac, Argos on GNOME</h3>
+<p>All three run every file in their plug-in folder, and read from the file's name how often. xbar's folder is <code>~/Library/Application Support/xbar/plugins</code>, Argos's is <code>~/.config/argos</code>, and SwiftBar asks you for one when it first starts. Save this as <code>hours.1m.sh</code> in that folder, and run <code>chmod +x</code> on it:</p>
+<pre tabindex="0"><code class="language-sh">#!/bin/sh
+exec &quot;$HOME/.config/lifepete/hours.sh&quot; menu
+</code></pre>
+<p>The first line is shown in the bar, and a click opens a line for each project. Keep <code>hours.sh</code> itself and the key outside the plug-in folder, since these programs try to run whatever is in it.</p>
+<h2 id="if-one-does-not-work">If one does not work</h2>
+<p>These were written from each program's own documentation, and the script was run in <code>dash</code>, <code>bash</code>, <code>zsh</code> and BusyBox's <code>sh</code>. If a recipe does not work on your computer, <a href="mailto:hello@lifepete.com">write to me</a> and say which one.</p>
+</div>
+</div>
+<!--/email_off-->
+</main>
+</body>
+</html>

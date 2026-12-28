@@ -51,6 +51,12 @@ PAGES = [
         "answers with.",
     ),
     (
+        "recipes",
+        "Recipes",
+        f"Show your running timer, your week and your overtime balance from {NAME} in a status "
+        "bar: tmux, Waybar, SwiftBar, xbar and Argos.",
+    ),
+    (
         "switching",
         "Switching",
         f"Bring your hours from Clockify, Harvest, Toggl Track or another time tracker to {NAME}, "
@@ -356,6 +362,8 @@ def rendered(name: str, title: str, description: str) -> str:
                 for _, short, one in addresses(api)
             ]}
         calls = api["x-calls-per-minute"]
+    if name == "recipes":
+        calls = json.loads((DOCS / "api.json").read_text())["x-calls-per-minute"]
     for key, rate in calls.items():
         text = text.replace(f"[[calls_{key}]]", rate.split("/")[0])
 
