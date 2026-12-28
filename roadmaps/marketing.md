@@ -182,10 +182,6 @@ on an empty machine. What to press on the day is the runbook *Many people come a
 **Claude's:**
 
 - [ ] Once a store has the extension: links from the home page, the README and Settings ([store-apps.md](store-apps.md)).
-- [ ] The address to write to, beside the price on the home page (S). The page has it only in its footer, so a firm
-  that reads the price is not told there how to ask.
-- [ ] The price says *plus VAT where it applies* on the home page and in an owner's *Seats* panel, as the approved
-  words do ([docs/pricing.md](../docs/pricing.md)).
 - [ ] What stopped the person who was watched is mended, before anybody else is asked.
 - [ ] The evening before a post, everything in *A busy day*.
 - [ ] Once the owner says so: **a page for employers** (M). What an organisation sees and never sees, the month to
