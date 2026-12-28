@@ -133,6 +133,18 @@ schema of 2025-12-11. It is named `io.github.lanterno/lifepete`, because a name
 under a GitHub account is proved by signing in to GitHub and by nothing else: no
 DNS record, no file to serve and no key to keep. `com.lifepete/…` would need one
 of those. Choose before publishing, since a published name is not changed later.
+The registry's own search matches the name alone, by any part of it. So the
+name is the only thing a stranger can find there: one that says what is ours is
+found by that word, and `lifepete` by nobody who does not know it. Read in full
+on 2026-12-28 the registry held some 109,000 entries, about 240 of them for time
+tracking and four for an overtime or leave balance, each of those reading
+another firm's HR system or planning vacation days. GitHub's list of MCP servers
+(github.com/mcp) carried 2.2% of the entries that name a repository: about 1% of
+those named like ours, under a GitHub account with the server in a subfolder,
+and about 2% of those named under a domain with a subfolder too (6% with the
+server at the repository's root), which may only mean that companies are picked.
+So publish for the clients that read the registry, and expect no place on that
+list.
 
 1. Install `mcp-publisher` (Homebrew, or the registry's releases on GitHub).
 2. Prove the namespace: `mcp-publisher login github`, as `lanterno`.

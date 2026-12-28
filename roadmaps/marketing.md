@@ -93,7 +93,7 @@ waits for is in the last column.
 |---|---|---|
 | **Browser stores** | Firefox: sent, Mozilla is looking at it. Chrome and Edge: not sent | The owner's accounts. A listing brings few people by itself; it is a place to link to ([store-apps.md](store-apps.md)) |
 | **Add-ons in other programs** | GrandTotal: a download in our documentation, in no list yet. Obsidian: built, not published | The owner tries each once and sends it. What could come after them, and what was left out, is in [add-ons.md](add-ons.md) |
-| **Assistants' directories** | The page on connecting one is live, and the texts are written ([api/store/listing.md](../api/store/listing.md)) | About two hours of the owner's, who calls every tool once. It brings no crowd, so it no longer comes last. Expect little: the largest holds some 26,000 connectors. The short name is permanent ([mcp.md](mcp.md), *Listings*) |
+| **Assistants' directories** | The page on connecting one is live, and the texts are written ([api/store/listing.md](../api/store/listing.md)) | About two hours of the owner's, who calls every tool once. It brings no crowd, so it no longer comes last. Expect little: Claude's holds some 26,000 connectors, and the MCP Registry some 109,000 entries. The short name is permanent ([mcp.md](mcp.md), *Listings*) |
 | **Newsletters and directories that take a form** | Not sent | The paragraph on AI, since one of them asks. Slow queues and no crowd, so they are the right first readers |
 | **Communities of people who run their own software** | Not begun | The same paragraph, and the forms first. One at a time, in the owner's words |
 | **Lists on GitHub that people browse** | Not begun | A release more than four months old. Some accept no text by an AI |
@@ -129,6 +129,10 @@ built for them.
    seats will cost ([docs/pricing.md](../docs/pricing.md)). Rates and budgets on an organisation's projects, which
    nobody has designed yet (#340 says only who may read them, [organisations.md](organisations.md)), handing over to
    bookkeeping, an importer for a whole team and German each wait until an organisation asks for them.
+   The reading of 2026-12-28 expects a firm to ask first for something wider than the first of these: a client
+   and a rate on an organisation's project, and its month for each client, with the firm's name and what was done
+   ([add-ons.md](add-ons.md), *What the second reading found*). Two questions for every talk with a firm cost nothing and say which piece comes next: how its client
+   confirms the month's hours and through whom it is paid, and whether any of its staff live across a border.
 2. **If that shows they would pay:** the company, its papers through counsel (#352, put away until then; an
    organisation that asks is told that an agreement is possible) and payments (#345,
    [subscriptions.md](subscriptions.md)). Of the payments, only what the first bills need is built at first. The beta
