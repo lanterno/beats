@@ -1,6 +1,6 @@
 # Add-ons for other platforms
 
-**Blocks:** nothing. **Blocked by:** for GrandTotal, Obsidian and the MCP Registry's entry, the owner; VS Code is decided for later; the dashboards' recipes, a run in each program; for the rest, the sign beside each.
+**Blocks:** nothing. **Blocked by:** for GrandTotal, Obsidian and the MCP Registry's entry, the owner; VS Code is decided for later; for the rest, the sign beside each.
 
 Small pieces of LifePete inside a program people already use: a notes app, an invoicing app, a help desk, a chat.
 The owner asked on 2026-12-26 where else the product could be put, niche shops included. More than a hundred
@@ -32,7 +32,7 @@ sign is that somebody asks for it by name.
 The owner asked for two things, and each has a short answer. **For a few customers who pay: nothing.** No shelf
 brings a firm, and what a firm would miss is a gap in the product (below). **For many people who see the name:
 one small test**, a plug-in in Super Productivity's list. Expect it to be fetched often, to bring few visits
-and no firm. Two more things are small chores that serve neither aim: they keep people we have. The rest of
+and no firm. Two more things are small and serve neither aim: a folder in another program's list, which waits for its sign, and a chore that keeps people we have. The rest of
 the sixty wait for somebody to ask, or are left out. What was learned on the way is worth more than the list:
 
 - **No add-on brings a firm that pays.** The shelves where firms are (assistants' plug-ins, automation sites,
@@ -82,7 +82,7 @@ the sixty wait for somebody to ask, or are left out. What was learned on the way
   marketplace. Decided 2026-12-08: later. Expect little of it, since the typical new time tracker there has a handful
   of installs.
 
-### The one test, and two chores
+### The one test, and two small things
 
 - [ ] **A balance plug-in for Super Productivity** (S to M), a free task and time tracker that keeps everything
   on the person's own computer. Its list of community plug-ins is shipped inside the app, an entry is one pull
@@ -96,14 +96,14 @@ the sixty wait for somebody to ask, or are left out. What was learned on the way
   account. It is a test: GitHub's count is read 30 and 60 days after the app's release that carries the
   listing, against the figure in the private notes, and a plug-in that fails it is taken off the list and not
   left there.
-- [ ] **Recipes for self-hosted dashboards** (S, nothing of the owner's). The page of recipes is there for
-  status bars ([docs/public-api.md](../docs/public-api.md), *Recipes*): it finds nobody, and answers *does it
-  work with X?* for several X at once. Two dashboards are still to be added to it, **Glance** and
-  **Homepage**, drafted in [dashboard-recipes.md](dashboard-recipes.md), which says why each is run in its
-  program before it is published. A folder in Glance's community list, which has no time tracker, follows
-  once somebody writes that they use the recipe or asks for a dashboard. **Owner:** that pull request, which
-  needs somebody from Glance's community to vouch for it.
-- **The entry in the MCP Registry** is the second chore, and the owner's. Its checkbox is in
+- [ ] **A folder in Glance's list of community widgets** (S), which has no time tracker. The recipes for
+  Glance and Homepage are on the page of recipes ([docs/public-api.md](../docs/public-api.md), *Recipes*).
+  That page brings no new people by itself. It answers *does it work with X?* for several programs at once.
+  **Sign:** somebody writes that they use the recipe, or asks for a dashboard. A folder there needs a
+  picture of the widget. One was taken when the recipe was run on 2026-12-28, and it is kept with the
+  private notes. **Owner:** the pull request that adds the folder. Somebody from Glance's community has to
+  speak for it before it is taken.
+- **The entry in the MCP Registry** is the one chore here, and it is the owner's to do. Its checkbox is in
   [marketing.md](marketing.md), *Work*, and its steps in [mcp.md](mcp.md), *The MCP Registry*. What is still to
   choose is the entry's name in the registry, under the GitHub account or under the domain, which cannot be
   changed later; the product's name is settled. Expect nothing of GitHub's own list of MCP servers

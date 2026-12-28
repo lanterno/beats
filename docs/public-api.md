@@ -75,8 +75,10 @@ can't tell a token from an assistant that signed in.
 
 `site/docs/recipes.md`, on lifepete.com at `/docs/recipes.html`, is one script that prints the
 timer, the week and the balance in a line, and what tmux, Waybar, SwiftBar, xbar and Argos each
-need around it. Written 2026-12-28 ([roadmaps/add-ons.md](../roadmaps/add-ons.md) says why: it
-answers *does it work with X?* without a shop or an add-on to keep).
+need around it. After the script the page has a recipe for each of two dashboards that people
+host themselves, Glance and Homepage (*The two dashboards*, below). Written 2026-12-28
+([roadmaps/add-ons.md](../roadmaps/add-ons.md) says why: it answers *does it work with X?*
+without a shop or an add-on to keep).
 
 - **The key is in a file of the person's own, mode 600, and reaches `curl` on its standard
   input.** As an argument it would be in the list of processes that every account on the
@@ -103,6 +105,78 @@ answers *does it work with X?* without a shop or an add-on to keep).
   doesn't have. Not with jq 1.6 or the bash 3.2 that is a Mac's `sh`, which were read. None of
   the five bars was started: their parts are a line or a few of configuration from each
   program's documentation and source, and the page says so and asks to be told.
+
+### The two dashboards
+
+A dashboard's recipe is configuration and nothing else, which only the dashboard's own program
+reads: a template in Glance, a list of mappings in Homepage. So each was drafted from the
+program's documentation and source, and neither was published before it had been seen working
+in its dashboard.
+
+- **Both call the API from the computer they run on**, so the key never reaches the browser.
+  Dashy has no recipe, because whoever opens its page can get the key
+  ([roadmaps/add-ons.md](../roadmaps/add-ons.md)).
+- **The key is where each program's own documentation puts a secret**: Glance's `.env`, or its
+  `docker-compose.yml` where that has no `env_file`, and Homepage's `environment:`. Other
+  accounts on the computer can read those files, unlike the status bars' key file. So the page
+  has the reader run `chmod 600` on the file and keep it out of a public repository. Before
+  that, it says that a dashboard's key should open only the projects that may be seen there.
+- **Both were looked at on 2026-12-28, before either was downloaded.** Glance is from April
+  2024 and Homepage from August 2022. Both are widely used, and each is released by one person.
+  Glance had eight advisories published in October and November 2026, fixed by 0.8.8. Homepage
+  had five since 2024. The last let a visitor pass the login, and 2.6.0 fixed it. No tampered release and no
+  telemetry was found. What is inside either image, and the packages each is built on, were not
+  looked at. Neither image is signed, and both run as root by default, listen on
+  every interface and ask for no login. So the page names those two versions as the oldest to
+  use, and says first that whoever can open the dashboard reads the hours.
+- **How they were run.** Glance v0.8.9
+  (`sha256:fc61df09f3fcd996df2a860687af6103556bcf88477c9b6a58b2754ef295a24a`) and Homepage
+  v2.11.0 (`sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3`), on a
+  Docker network with no way out, beside the API built from the checkout and a stand-in server
+  for the answers that a made-up account does not give. In that first run neither ran as root
+  and neither had a capability, and Glance's folder was read-only. For a key in a file, Glance
+  was also started once as root with Docker's default capabilities, as its image is, on the
+  same closed network. What was run are the blocks copied out of the rendered page, with only
+  the address changed. Every call was plain http, so neither program has called the API over
+  https with this recipe.
+- **The steps around the blocks were run with Docker Compose**, after three readers showed that
+  they had only been read. The compose files were written after each project's own, not
+  downloaded. For Glance: the key in `.env` of mode 600 behind `env_file`, the widget included
+  from a `home.yml` that `glance.yml` includes, as in Glance's template, and the key under
+  `environment:` where there is no `env_file`. For Homepage: the key under `environment:` as a
+  map, which Compose reads as the same configuration as the list form, and the block at the end
+  of a `services.yaml` that had a group already.
+- **What the run changed.** In a narrow column Glance cut a project's name to five letters
+  beside its figures, so a row now wraps and a long name takes a line of its own. A key from a
+  file needs a placeholder of its own in Homepage, `{{HOMEPAGE_FILE_…}}`, where the draft used
+  the variable's for both. And the page said that Glance does not start without its variable,
+  which is true of a start only: one that is running keeps its old page, without the widget.
+- **What was seen.** Both draw a name with HTML in it as text. A refusal is shown in the API's
+  own words, by Glance in the widget and by Homepage behind a click. An answer that is no JSON,
+  an address that does not answer and one that takes longer than Glance's five seconds are
+  drawn by Glance in a box of its own, with the address and without the key, while the widget
+  has had no answer yet. After a first answer Glance keeps the old figures and marks the
+  widget's title, with the error behind the mark. A running Glance also keeps its old page
+  when a file has an error, and its log says which. Homepage's box names the host alone. No error's text and neither program's log held the key, though Glance's
+  log prints the body of an answer that is no JSON. With its variable unset, Homepage sends the
+  placeholder as the key and shows the API's refusal.
+- **A key in a file.** Glance reads a Compose secret only if the user it runs as can read the
+  file: as root as the image is, or as another user with a file of mode 644, and not as another
+  user with one of mode 600, where it does not start. Homepage read its file as the user who
+  owns it. As another user, or with the file missing, it shows no cards at all, the reader's
+  own included, which the page says.
+- **What a recipe cannot do.** Homepage does not check a certificate when it calls, which the
+  page says in bold. Its list shows one field in each row, so the hours and the balance are two
+  cards, a balance has no plus sign, and a row under a contract that counts several projects
+  shows the project's own hours. Glance sorts names with capitals first. In Glance's template
+  a figure is compared with `0.0`, never `0`: its template language refuses to compare a float
+  with a whole number.
+- **What rests on Homepage's source and not on its documentation.** In a list, `suffix` and
+  `remap` are read because the whole of `mappings` goes to the formatter, and `none` is drawn
+  because the list turns a null into an empty text first. Both are the same from 2.6.0 to
+  2.11.0. A release that changes either needs the block read again.
+- **Not run:** an older version of either, and a page in a hidden tab, of which the page says
+  nothing: Homepage only hands the interval to the library it polls with.
 
 ## The routes
 
