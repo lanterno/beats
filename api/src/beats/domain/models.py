@@ -798,24 +798,6 @@ class FlowWindow(TzNormalizedModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
-class SignalSummary(TzNormalizedModel):
-    """How many readings of each category an hour held. No daemon sends one;
-    the companion's Flow screen asks for them.
-
-    Keyed by (user_id, device_id, hour) for upsert.
-    """
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    id: str | None = None
-    device_id: str = ""
-    hour: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    categories: dict[str, int] = Field(default_factory=dict)
-    total_samples: int = 0
-    idle_samples: int = 0
-    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-
-
 class Webhook(TzNormalizedModel):
     """A registered webhook URL that receives timer events.
 
@@ -955,7 +937,6 @@ __all__ = [
     "ScheduleType",
     "Scope",
     "SessionToLog",
-    "SignalSummary",
     "Stay",
     "SuspensionKind",
     "TimesheetAction",

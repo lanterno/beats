@@ -1,4 +1,4 @@
-"""Signals API router — flow windows and signal summaries from the daemon."""
+"""Signals API router — flow windows and timer offers from the daemon."""
 
 import csv
 import io
@@ -14,7 +14,6 @@ from beats.api.dependencies import (
     FlowWindowRepoDep,
     PendingSuggestionRepoDep,
     ProjectServiceDep,
-    SignalSummaryRepoDep,
     TimerServiceDep,
 )
 from beats.api.instants import Bound, Instant, dated_everywhere
@@ -22,7 +21,7 @@ from beats.api.rate_limits import account_key, signals_writes_limit, signals_wri
 from beats.api.routers.auth import limiter
 from beats.domain.exceptions import NoObjectMatched
 from beats.domain.flow import flow_figures
-from beats.domain.models import FlowWindow, PendingSuggestion, Project, SignalSummary
+from beats.domain.models import FlowWindow, PendingSuggestion, Project
 from beats.domain.project_places import projects_at_path
 
 router = APIRouter(prefix="/api/signals", tags=["signals"])
@@ -95,28 +94,12 @@ class FlowWindowResponse(BaseModel):
     editor_language: str | None = None
 
 
-class PostSignalSummaryRequest(BaseModel):
-    hour: Instant
-    categories: dict[str, int] = Field(default_factory=dict)
-    total_samples: int = 0
-    idle_samples: int = 0
-
-
-class SignalSummaryResponse(BaseModel):
-    id: str
-    hour: datetime
-    categories: dict[str, int]
-    total_samples: int
-    idle_samples: int
-
-
 class DeleteSignalsResponse(BaseModel):
     """How many of each went. A window is a reading, the daemon's minute; a
     distraction it reported is stored as one too."""
 
     deleted_windows: int
     deleted_suggestions: int
-    deleted_summaries: int
 
 
 class TopBucket(BaseModel):
@@ -407,48 +390,6 @@ def _top_bucket(windows: list[FlowWindow], key_of) -> TopBucket | None:
     )
 
 
-@router.post("/summaries", status_code=status.HTTP_200_OK)
-@_write_limit()
-async def post_signal_summary(
-    body: PostSignalSummaryRequest,
-    request: Request,
-    user_id: CurrentUserId,
-    repo: SignalSummaryRepoDep,
-) -> dict[str, str]:
-    """Upsert an hourly signal summary from the daemon (device token required)."""
-    device_id = getattr(request.state, "device_id", "")
-    summary = SignalSummary(
-        device_id=device_id,
-        hour=body.hour,
-        categories=body.categories,
-        total_samples=body.total_samples,
-        idle_samples=body.idle_samples,
-    )
-    result = await repo.upsert(summary)
-    return {"id": result.id or ""}
-
-
-@router.get("/summaries", response_model=list[SignalSummaryResponse])
-async def list_signal_summaries(
-    user_id: CurrentUserId,
-    repo: SignalSummaryRepoDep,
-    start: RangeStart,
-    end: RangeEnd,
-) -> list[SignalSummaryResponse]:
-    """List signal summaries for the current user within a date range."""
-    summaries = await repo.list_by_range(start, end)
-    return [
-        SignalSummaryResponse(
-            id=s.id or "",
-            hour=s.hour,
-            categories=s.categories,
-            total_samples=s.total_samples,
-            idle_samples=s.idle_samples,
-        )
-        for s in summaries
-    ]
-
-
 class TimerStatusResponse(BaseModel):
     timer_running: bool
     project_id: str | None = None
@@ -733,15 +674,13 @@ async def delete_all_signals(
     user_id: CurrentUserId,
     window_repo: FlowWindowRepoDep,
     suggestion_repo: PendingSuggestionRepoDep,
-    summary_repo: SignalSummaryRepoDep,
 ) -> DeleteSignalsResponse:
     """Delete everything the daemon sent for the caller: its readings with the
-    distractions among them, the timers it offered, and the hourly summaries. No
+    distractions among them, and the timers it offered. No
     device may (`DEVICE_REFUSED` in server.py). The folder names and languages a
     session took from the readings as tags stay on the session, what the coach
     wrote from them stays too, and a daemon that is still paired goes on sending."""
     return DeleteSignalsResponse(
         deleted_windows=await window_repo.delete_all(),
         deleted_suggestions=await suggestion_repo.delete_all(),
-        deleted_summaries=await summary_repo.delete_all(),
     )

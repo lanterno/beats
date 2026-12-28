@@ -94,9 +94,7 @@ from beats.infrastructure.signal_repositories import (
     MongoBiometricDayRepository,
     MongoFlowWindowRepository,
     MongoPendingSuggestionRepository,
-    MongoSignalSummaryRepository,
     PendingSuggestionRepository,
-    SignalSummaryRepository,
 )
 from beats.settings import Settings
 
@@ -627,11 +625,7 @@ AssistantRequestsDep = Annotated[AssistantRequests, Depends(get_assistant_reques
 AssistantNoteRepoDep = Annotated[AssistantNoteRepository, Depends(get_assistant_note_repository)]
 
 
-get_signal_summary_repository = _user_scoped(MongoSignalSummaryRepository, "signal_summaries")
-
-
 FlowWindowRepoDep = Annotated[FlowWindowRepository, Depends(get_flow_window_repository)]
-SignalSummaryRepoDep = Annotated[SignalSummaryRepository, Depends(get_signal_summary_repository)]
 
 
 def get_pending_suggestion_repository(

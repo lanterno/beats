@@ -910,15 +910,16 @@ class TestUserIndexes:
 class TestDropRetiredCollections:
     """Everybody's rows go for good, so what it leaves matters as much as what it drops."""
 
-    async def test_the_five_go_and_nothing_else_does(self, db, mongo):
+    async def test_the_retired_go_and_nothing_else_does(self, db, mongo):
         retired = {
             "daily_notes",
             "intentions",
             "recurring_intentions",
             "review_answers",
+            "signal_summaries",
             "weekly_reviews",
         }
-        near = {"weekly_plans", "weekly_digests", "daily_briefs", "coach_memory"}
+        near = {"weekly_plans", "weekly_digests", "daily_briefs", "coach_memory", "flow_windows"}
         for name in retired | near:
             mongo[name].insert_one({"user_id": "retired-test"})
         before = set(mongo.list_collection_names())

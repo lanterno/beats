@@ -266,7 +266,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     await date_mcp_tokens(Database.get_db())
     # The address invented for an account a provider made named the provider.
     await unname_invented_addresses(Database.get_db())
-    # What people typed into features taken out in July 2026 was kept and shown nowhere.
+    # What features taken out of the app had stored was kept and shown nowhere.
     await drop_retired_collections(Database.get_db())
     if not email_signs_in(get_mail()):
         await call_off_while_closed(Database.get_db())

@@ -853,12 +853,14 @@ async def unname_invented_addresses(db: AsyncDatabase) -> int:
 
 # What the daily intentions, the daily notes, the weekly reviews and Pete's evening
 # review stored. All were taken out on 2026-07-30, and nothing has written or read
-# these since.
+# these since. Then the hourly summaries of the daemon's readings, which no daemon
+# ever sent: their routes went on 2026-12-28, once no companion asked for them.
 RETIRED_COLLECTIONS = (
     "daily_notes",
     "intentions",
     "recurring_intentions",
     "review_answers",
+    "signal_summaries",
     "weekly_reviews",
 )
 
@@ -866,9 +868,11 @@ RETIRED_COLLECTIONS = (
 async def drop_retired_collections(db: AsyncDatabase) -> list[str]:
     """Drop the collections of features that are gone, for everybody, for good.
 
-    What people typed there is shown nowhere, so nobody could read it or take it away
-    but by erasing the account. Decided by the owner on 2026-12-24. A name is never to
-    be used again while it is listed here: every start would empty it.
+    What was stored there is shown nowhere, so nobody could read it or take it away
+    but by erasing the account. Decided by the owner on 2026-12-24, and for the hourly
+    summaries on 2026-12-28: with their routes gone, *Delete all signals* no longer
+    reaches a row somebody still has. A name is never to be used again while it is
+    listed here: every start would empty it.
 
     A database whose login may not drop a collection is left as it is, with a warning:
     a start should not fail over tidying up. Idempotent: what is gone is not found.

@@ -105,7 +105,6 @@ USER_COLLECTIONS = (
     "report_links",
     "webhooks",
     "flow_windows",
-    "signal_summaries",
     "biometric_days",
     "credentials",
     "device_registrations",

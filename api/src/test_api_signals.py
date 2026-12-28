@@ -1,4 +1,4 @@
-"""Flow windows and signal summaries: the device token's write, the
+"""Flow windows: the device token's write, the
 editor context, the filters, the summary, the CSV export and the
 delete.
 
@@ -12,7 +12,7 @@ from api_helpers import _pair_device
 
 
 class TestSignalsAPI:
-    """Flow windows and signal summaries over HTTP."""
+    """Flow windows over HTTP."""
 
     def test_post_flow_window_with_device_token(self, client, auth_headers):
         """Device token can POST a flow window."""
@@ -510,85 +510,6 @@ class TestSignalsAPI:
         assert len(windows) >= 1
         assert any(w["flow_score"] == 0.8 for w in windows)
 
-    def test_post_signal_summary(self, client, auth_headers):
-        """Device token can POST signal summaries."""
-        _, device_headers = _pair_device(client, auth_headers)
-        now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
-
-        resp = client.post(
-            "/api/signals/summaries",
-            json={
-                "hour": now.isoformat(),
-                "categories": {"coding": 50, "browser": 10},
-                "total_samples": 60,
-                "idle_samples": 5,
-            },
-            headers=device_headers,
-        )
-        assert resp.status_code == 200
-        assert "id" in resp.json()
-
-    def test_read_signal_summaries(self, client, auth_headers):
-        """Session token can read signal summaries."""
-        _, device_headers = _pair_device(client, auth_headers)
-        now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
-
-        # Post a summary
-        client.post(
-            "/api/signals/summaries",
-            json={
-                "hour": now.isoformat(),
-                "categories": {"coding": 42},
-                "total_samples": 42,
-                "idle_samples": 0,
-            },
-            headers=device_headers,
-        )
-
-        # Read back
-        resp = client.get(
-            "/api/signals/summaries",
-            params={
-                "start": (now - timedelta(hours=1)).isoformat(),
-                "end": (now + timedelta(hours=1)).isoformat(),
-            },
-            headers=auth_headers,
-        )
-        assert resp.status_code == 200
-        summaries = resp.json()
-        assert len(summaries) >= 1
-
-    def test_summary_upsert(self, client, auth_headers):
-        """Posting the same hour twice upserts (updates, not duplicates)."""
-        _, device_headers = _pair_device(client, auth_headers)
-        now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
-
-        # First post
-        client.post(
-            "/api/signals/summaries",
-            json={"hour": now.isoformat(), "categories": {"coding": 10}, "total_samples": 10},
-            headers=device_headers,
-        )
-        # Second post (same hour, different data)
-        client.post(
-            "/api/signals/summaries",
-            json={"hour": now.isoformat(), "categories": {"coding": 20}, "total_samples": 20},
-            headers=device_headers,
-        )
-
-        # Should have exactly one summary for this hour
-        resp = client.get(
-            "/api/signals/summaries",
-            params={
-                "start": (now - timedelta(minutes=1)).isoformat(),
-                "end": (now + timedelta(minutes=1)).isoformat(),
-            },
-            headers=auth_headers,
-        )
-        summaries = resp.json()
-        matching = [s for s in summaries if s["total_samples"] == 20]
-        assert len(matching) == 1
-
     def test_delete_all_takes_everything_the_daemon_sent(
         self, client, auth_headers, other_auth_headers
     ):
@@ -612,7 +533,6 @@ class TestSignalsAPI:
             "duration_seconds": 40,
             "bundle_id": "com.spotify.client",
         }
-        summary = {"hour": now.isoformat(), "categories": {"coding": 5}, "total_samples": 5}
         for headers in (auth_headers, other_auth_headers):
             client.post(
                 "/api/projects/",
@@ -623,7 +543,6 @@ class TestSignalsAPI:
             for path, body in (
                 ("flow-windows", window),
                 ("drift", drift),
-                ("summaries", summary),
                 ("suggest-timer", window),
             ):
                 assert client.post(f"/api/signals/{path}", json=body, headers=device).is_success
@@ -641,7 +560,6 @@ class TestSignalsAPI:
                 "flow-windows/summary": read("flow-windows/summary").json()["count"],
                 "flow-windows.csv": len(read("flow-windows.csv").text.splitlines()) - 1,
                 "recent-drift": len(read("recent-drift").json()["events"]),
-                "summaries": len(read("summaries").json()),
                 "pending-suggestions": len(read("pending-suggestions").json()["suggestions"]),
             }
 
@@ -654,7 +572,6 @@ class TestSignalsAPI:
         assert resp.json() == {
             "deleted_windows": before["flow-windows"],
             "deleted_suggestions": before["pending-suggestions"],
-            "deleted_summaries": before["summaries"],
         }
         assert set(left(auth_headers).values()) == {0}, left(auth_headers)
         assert left(other_auth_headers) == others

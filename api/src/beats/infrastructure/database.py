@@ -113,9 +113,6 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         "expires_at", expireAfterSeconds=ASSISTANT_REQUEST_KEPT_DAYS * 24 * 60 * 60
     )
     await db.flow_windows.create_index([("user_id", 1), ("window_start", -1)])
-    await db.signal_summaries.create_index(
-        [("user_id", 1), ("device_id", 1), ("hour", 1)], unique=True
-    )
     await db.biometric_days.create_index([("user_id", 1), ("date", 1), ("source", 1)], unique=True)
     await db.fitbit_integrations.create_index("user_id", unique=True)
     await db.oura_integrations.create_index("user_id", unique=True)

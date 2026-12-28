@@ -208,8 +208,6 @@ class TestInstants:
                 headers=auth_headers,
             )
             _refused(resp, "window_start", "window_end")
-        resp = client.post("/api/signals/summaries", json={"hour": at}, headers=auth_headers)
-        _refused(resp, "hour")
         resp = client.post(
             "/api/signals/drift",
             json={"started_at": at, "duration_seconds": 60, "bundle_id": "x"},
@@ -232,7 +230,7 @@ class TestInstants:
 
     def test_signals_are_read_up_to_the_calendars_ends(self, client, auth_headers):
         """A bound is only read by, so it may be the first instant or the last."""
-        ranges = ("flow-windows", "flow-windows.csv", "flow-windows/summary", "summaries")
+        ranges = ("flow-windows", "flow-windows.csv", "flow-windows/summary")
         for path in ranges:
 
             def read(start: str, end: str, path: str = path):
