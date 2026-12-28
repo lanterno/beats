@@ -2,7 +2,7 @@ import { ArrowRight, Clock, KeyRound, Scale, Send } from "lucide-react";
 import { useEffect } from "react";
 import { BrandMark, Button, CodeBlock, Pete, SkyBackdrop } from "@/shared/ui";
 import "./HomePage.css";
-import { APP_NAME, ASSISTANT_NAME, CONTACT_EMAIL, config } from "@/shared/config";
+import { APP_NAME, ASSISTANT_NAME, CONTACT_EMAIL, config, SEAT_PRICE } from "@/shared/config";
 import { loadLandingAnalytics } from "@/shared/lib";
 // Made-up people in the real app, photographed by `scripts/home-pictures.mjs`.
 import balancePicture from "./pictures/balance.webp";
@@ -437,17 +437,17 @@ function PricingSection() {
 				<div className="homepage-price-card">
 					<h3 className="homepage-card-title">Organisations</h3>
 					<p className="homepage-price-figure">
-						<s className="homepage-price-struck">€8</s>{" "}
+						<s className="homepage-price-struck">€{SEAT_PRICE.yearly}</s>{" "}
 						<span className="homepage-price-beta">Free during beta</span>
 					</p>
 					<p className="homepage-card-text">
-						Free for up to five people; from the sixth on, €8 a month for each person, the first
-						five too.
+						Free for up to five people; from the sixth on, €{SEAT_PRICE.yearly} a month for each
+						person, the first five too.
 					</p>
 					<p className="homepage-card-text">
-						That is with a yearly bill; with a monthly one it is €10. Nobody pays before the beta
-						ends, and you are told in advance. Everybody who has joined counts, whatever they do in
-						it.
+						That is with a yearly bill; with a monthly one it is €{SEAT_PRICE.monthly}. Nobody pays
+						before the beta ends, and you are told in advance. Everybody who has joined counts,
+						whatever they do in it.
 					</p>
 					<p className="homepage-card-text">
 						Everybody signs in with a passkey, a code by email, Google or GitHub.

@@ -105,3 +105,4 @@ export const config: AppConfig = {
 export const HOSTED_WEB = "https://lifepete.com";
 
 export { APP_NAME, ASSISTANT_NAME, CONTACT_EMAIL } from "./brand";
+export { FREE_SEATS, SEAT_PRICE } from "./price";

@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Membership, OrgRole } from "@/entities/organisation";
 import { ApiError } from "@/shared/api";
+import { config } from "@/shared/config";
 import Organisation from "./Organisation";
 
 const { state, idle, list } = vi.hoisted(() => ({
@@ -219,6 +220,36 @@ describe("Organisation", () => {
 		setMembership(unpaid("admin"));
 		renderPage();
 		expect(screen.getByRole("status")).toHaveTextContent(/You can still remove members/);
+	});
+
+	it("tells an owner alone what the seats will cost, and on lifepete.com alone", () => {
+		const { docsUrl } = config;
+		const seats = () => screen.queryByRole("region", { name: "Seats" });
+		state.members = Array.from({ length: 6 }, (_, n) => ({
+			userId: `u-${n}`,
+			name: `Member ${n}`,
+			email: `m${n}@example.com`,
+			role: "member",
+			joinedAt: "2026-01-05T09:00:00Z",
+		}));
+		try {
+			for (const [role, docs] of [
+				["owner", ""],
+				["admin", "/docs"],
+			] as const) {
+				config.docsUrl = docs;
+				setMembership(membership(role));
+				renderPage();
+				expect(seats()).not.toBeInTheDocument();
+				cleanup();
+			}
+			setMembership(membership("owner"));
+			renderPage();
+			expect(seats()).toHaveTextContent(/6 seats.*€48 a month.*Free during the beta/);
+		} finally {
+			config.docsUrl = docsUrl;
+			state.members = [];
+		}
 	});
 
 	it("wears what waits on the tab it is decided on", () => {

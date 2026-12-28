@@ -38,7 +38,7 @@ import {
 	useWaitingDecisions,
 } from "@/entities/organisation";
 import { ApiError, describeError } from "@/shared/api";
-import { ASSISTANT_NAME } from "@/shared/config";
+import { ASSISTANT_NAME, config } from "@/shared/config";
 import { cn, formatDateOnly } from "@/shared/lib";
 import { Button, Chip, Panel, TabPanel, Tabs, useConfirm } from "@/shared/ui";
 import { AboutYouLog } from "./AboutYouLog";
@@ -51,6 +51,7 @@ import { MembersSection } from "./MembersSection";
 import { MyTimesheetsSection } from "./MyTimesheetsSection";
 import { OrganisationForm } from "./OrganisationForm";
 import { ProjectsSection } from "./ProjectsSection";
+import { SeatsSection } from "./SeatsSection";
 import { Section } from "./Section";
 import { CRUMB, DANGER_HOVER, LEAD, LINKISH, PAGE, PAGE_TITLE, PAGEBAR } from "./styles";
 import { TeamsSection } from "./TeamsSection";
@@ -338,6 +339,10 @@ export default function Organisation() {
 							<TeamsSection organisationId={id} />
 							<InvitesSection organisationId={id} />
 							<JoinRequestsSection organisationId={id} />
+							{/* `docsUrl` is set on lifepete.com alone, which is where seats have a price. */}
+							{data.role === "owner" && config.docsUrl !== "" && (
+								<SeatsSection organisationId={id} />
+							)}
 						</div>
 					</div>
 				</TabPanel>
