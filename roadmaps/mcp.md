@@ -133,6 +133,10 @@ schema of 2025-12-11. It is named `io.github.lanterno/lifepete`, because a name
 under a GitHub account is proved by signing in to GitHub and by nothing else: no
 DNS record, no file to serve and no key to keep. `com.lifepete/…` would need one
 of those. Choose before publishing, since a published name is not changed later.
+A name under the GitHub account proves that account and nothing about the server's
+address, and the registry advises a name under the domain for a server on a domain
+of one's own. Neither name keeps somebody else from listing the same address under
+theirs (read 2026-12-28).
 The registry's own search matches the name alone, by any part of it. So the
 name is the only thing a stranger can find there: one that says what is ours is
 found by that word, and `lifepete` by nobody who does not know it. Read in full

@@ -23,7 +23,8 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 - [ ] **Owner:** a [Chrome Web Store](https://chrome.google.com/webstore/devconsole) developer
   account (a one-time fee, and two-step verification on), and one for
   [Edge Add-ons](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/create-dev-account)
-  (free). The one with Mozilla exists. Chrome shows a trader's name, address and phone number on the listing, and it never lets the account's e-mail address change.
+  (free). Microsoft's page says that the account type, individual or company, cannot be changed after enrolment
+  (read 2026-12-28), so it is opened as what will publish. The one with Mozilla exists. Chrome shows a trader's name, address and phone number on the listing, and it never lets the account's e-mail address change.
 - [ ] **Owner:** try both builds by hand, above all Connect. Chrome's own permission
   question is the one thing no test here has seen; Firefox's was answered in a driven Firefox 162 on 2026-12-25.
 - [ ] **Owner:** submit them to Chrome and Edge (Firefox has it since 2026-12-25 and is looking at it), from `pnpm package` and `browser-extension/store/listing.md`.

@@ -71,7 +71,7 @@ only names the same places as the visitor counts.
 | German, from signing in to the monthly sheet (L) | The count on step 9's month sheet, or organisations that say the language stopped them |
 | A break in a logged session (M) | Employees who stay ask for it |
 | The importer ([docs/time-import.md](../docs/time-import.md)) on real files. It was written from the columns the trackers name and tried on files made up from them, never on a real export; headings are read in English alone | Somebody writes that theirs is refused or read wrongly, or a real file is at hand |
-| A sheet of one's own in German (*Datum, Beginn, Ende, Pause*, no column for a project) read into a project the person picks (M). The importer refuses it twice over, and it is the cheapest widening of what it reads ([add-ons.md](add-ons.md), *What the second reading found*). How many people keep such a sheet is not counted | Somebody writes that theirs is refused, or the API's log shows files refused: `POST /api/time-import/preview` answering 422 |
+| A sheet of one's own in German (*Datum, Beginn, Ende, Pause*, no column for a project) read into a project the person picks (M). The importer refuses it twice over, and it is the cheapest widening of what it reads ([add-ons.md](add-ons.md), *What was learned*). How many people keep such a sheet is not counted | Somebody writes that theirs is refused, or the API's log shows files refused: `POST /api/time-import/preview` answering 422 |
 | A script that turns a Traggo database into our own backup file, and a page that says how (M). Its maintainer archived it in November 2026. Its code is GPL, so read its data model only | People who run their own ask for it, or a post to them is agreed |
 | An expiry for the daemon's readings, about 65 MB a person and year (S) | The database past half its limit |
 
@@ -79,8 +79,8 @@ only names the same places as the visitor counts.
 
 - **A shared demo account.** Anybody could write in it, spend Pete's budget and leave words for the next
   visitor. Real pictures, a sample report link and the extension answer the same question.
-- **Unblocking the training crawlers.** The agents that search and answer get in; they find a page without
-  words. Step 9's pages have words for them, and the home page gets some once it is real HTML (*Later*).
+- **Unblocking the training crawlers.** The agents that search and answer get in. The home page has its words
+  without a script since 2026-12-27, and step 9's pages have theirs.
 - **Tours, checklists and onboarding mails.** One good first screen does the work, and PRIVACY.md promises no
   reminders.
 - **Counting self-hosted copies.** No ping home, by promise.

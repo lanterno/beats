@@ -48,8 +48,8 @@ not filed as one (decided 2026-11-04).
 **What does not belong here**, since the repository is public: when and where
 something is announced, targets and stop rules, drafts of posts, whom we might
 write to, and figures about lifepete.com's accounts. That half of
-[marketing.md](marketing.md) is private, and is to live in the back office
-([backoffice.md](backoffice.md)). Nor does a fault of the live product that the
+[marketing.md](marketing.md) is private, and the back office shows it as its *Plan* page
+([docs/backoffice.md](../docs/backoffice.md) § *The plan*). Nor does a fault of the live product that the
 law, an attacker, an employer or a competitor could use, until it is mended: the
 entry names the fix and leaves out the fault, as [SECURITY.md](../SECURITY.md)
 asks of others. Commit subjects follow the same line.
