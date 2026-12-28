@@ -445,16 +445,38 @@ function PricingSection() {
 						person, the first five too.
 					</p>
 					<p className="homepage-card-text">
-						That is with a yearly bill; with a monthly one it is €{SEAT_PRICE.monthly}. Nobody pays
-						before the beta ends, and you are told in advance. Everybody who has joined counts,
-						whatever they do in it.
+						That is with a yearly bill; with a monthly one it is €{SEAT_PRICE.monthly}. Both are
+						plus VAT where it applies. Nobody pays before the beta ends, and you are told in
+						advance. Everybody who has joined counts, whatever they do in it.
 					</p>
 					<p className="homepage-card-text">
 						Everybody signs in with a passkey, a code by email, Google or GitHub.
 					</p>
+					<p className="homepage-card-text">
+						A question about the price, or about using {APP_NAME} in your firm? Write to <WriteTo />
+						.
+					</p>
 				</div>
 			</div>
 		</section>
+	);
+}
+
+/**
+ * The address to write to, shown as it is. Cloudflare, in front of lifepete.com, hides every
+ * address it finds in a page and adds a script that shows it again. Between these two comments
+ * it leaves one alone, as on the documentation's pages (scripts/site_page.py), so a firm that
+ * reads the price can copy the address, with scripts or without. JSX has no way to write a
+ * comment, hence the markup as a string; it is made of constants alone.
+ */
+function WriteTo() {
+	return (
+		<span
+			// biome-ignore lint/security/noDangerouslySetInnerHtml: constants of ours, and the only way to write a comment
+			dangerouslySetInnerHTML={{
+				__html: `<!--email_off--><a class="homepage-address" href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a><!--/email_off-->`,
+			}}
+		/>
 	);
 }
 

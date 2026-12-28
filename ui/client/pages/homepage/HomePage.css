@@ -58,6 +58,7 @@
 .homepage-nav-signin:focus-visible,
 .homepage-cta-secondary:focus-visible,
 .homepage-link:focus-visible,
+.homepage-address:focus-visible,
 .homepage-footer-col a:focus-visible {
 	outline: 3px solid hsl(var(--ring));
 	outline-offset: 2px;
@@ -454,6 +455,14 @@
 }
 .homepage-card .homepage-link:not(:last-child) {
 	margin-top: 0;
+}
+/* the address to write to, inside a sentence */
+.homepage-address {
+	font-weight: 700;
+	color: hsl(var(--accent-ink));
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	overflow-wrap: anywhere;
 }
 /* a link on the bare sky sits on a cloud, where its colour reads at either hour */
 .homepage-after .homepage-link,

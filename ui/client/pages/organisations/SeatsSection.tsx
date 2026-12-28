@@ -37,15 +37,15 @@ function Seats({ count }: { count: number }) {
 				<p className={TEXT}>
 					After the beta, your {seats(count)} cost {euros(cost.yearly)} a month with a yearly bill (
 					{euros(SEAT_PRICE.yearly)} for each seat), or {euros(cost.monthly)} a month with a monthly
-					bill ({euros(SEAT_PRICE.monthly)} for each seat). Up to {FREE_SEATS} seats are free; with
-					more, every seat is paid, the first {FREE_SEATS} too.
+					bill ({euros(SEAT_PRICE.monthly)} for each seat), plus VAT where it applies. Up to{" "}
+					{FREE_SEATS} seats are free; with more, every seat is paid, the first {FREE_SEATS} too.
 				</p>
 			) : (
 				<p className={TEXT}>
 					Up to {FREE_SEATS} seats are free, also after the beta. With more, every seat is paid once
 					the beta is over, the first {FREE_SEATS} too: {seats(FREE_SEATS + 1)} then cost{" "}
 					{euros(next?.yearly ?? 0)} a month with a yearly bill, or {euros(next?.monthly ?? 0)} a
-					month with a monthly bill.
+					month with a monthly bill, plus VAT where it applies.
 				</p>
 			)}
 			<p className={TEXT}>Nobody pays before the beta ends, and you are told in advance.</p>
