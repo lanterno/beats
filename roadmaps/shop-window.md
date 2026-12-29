@@ -14,7 +14,7 @@ so most of what was found had been wrong for weeks with every test green.
 | A small employer | About 20, across two people | At the price: nothing on the page shows what an employer sees |
 | For comparison, the browser extension | 4 | In no store yet |
 
-The employee's row has changed since, in both columns: the home page opens on the balance, and the first run
+The employee's row has changed since, in both columns: the home page has the balance in its third section, and the first run
 asks three things in place of the form with 15 inputs. Counted again from the code on 2026-12-29, an employee
 reaches a running clock in about nine presses from the home page. A freelancer with two clients reaches the
 month's amounts and a link for a client in about four presses to make the account and twenty-five more

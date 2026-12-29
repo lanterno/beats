@@ -40,9 +40,9 @@ Claude's steps of 2026-12-29 in *Work* mend what one person meets, which is list
 
 **What one person meets today** (read from the code on 2026-12-29; nobody outside has been watched yet):
 
-- The home page says on its first screen that it is for everyone's time, since 2026-12-29 (*Decided*). The
-  picture and the three cards there still show one thing, a job with a contract. Clients and an employer
-  follow further down.
+- The home page says on its first screen that it is for everyone's time, since 2026-12-29 (*Decided*),
+  and shows one person's week with a job, a course, a guitar and a podcast. The first page of a new account,
+  the balance, clients and an employer follow further down.
 - It links to neither of the two things a stranger could open with no account: the month sheet, and a report
   as a client reads it. No such sample report exists yet.
 - An employee reaches a running clock in about nine presses from the home page, and then sees a balance of
@@ -85,8 +85,6 @@ and the minutes of each are on the *Plan* page.
   that a trial is open. After the watching the owner may ask a few people they know, who already keep their
   hours, to use the product. Nothing else is asked of them: no review, no vote and no star. They came because
   the owner asked, so they are not strangers who stayed (*Counting it*).
-- [ ] The owner looks at the home page's next step and says yes or no: a first picture of one person's whole
-  week, with a job, a course and a hobby in it, and the balance in a section of its own below.
 - [ ] The owner says whether two more words go on the home page's first screen: a link to the month sheet,
   which says that the sheet is for Switzerland and Germany, and the sentence that the web app works on a
   phone. That sentence moves up only after the install on an iPhone, below, has worked.
@@ -119,12 +117,10 @@ and the minutes of each are on the *Plan* page.
   zero (S).
 - [ ] Once the owner approves the link: the home page leads to the month sheet (S). It leads to the sample
   report too, once the owner has made that report.
-- [ ] Two more pictures from the script that takes the home page's: the first screen with a timer running,
-  and one page at dusk (S). They go on the home page and into the README. The extension's listings keep their
-  own pictures, which show the extension alone: a picture of the web app there would show more than the
-  extension does ([store-apps.md](store-apps.md), *What must not happen*). Today the home page shows three
-  panels in one theme. Expect nobody new from the pictures. The freelancer in them is also in
-  `api/scripts/sample_freelancer.py`, so a change to that person is made in both.
+- [ ] One picture at dusk, on the home page and in the README (S). Today every picture is in one theme. Expect
+  nobody new from it. The extension's listings keep their own pictures, which show the extension alone: a
+  picture of the web app there would show more than the extension does ([store-apps.md](store-apps.md), *What
+  must not happen*).
 - [ ] Once the owner has chosen the word (*Still the owner's*): the German month sheet's title gets a word
   that people type into a search (S). Expect nothing from search for weeks.
 - [ ] The pages a person uses are run through the accessibility checker that the back office's pages pass,
@@ -193,8 +189,8 @@ will have its own (*Still the owner's*):
 > **Know where your hours went, and whether you are owed any.**
 
 Its second half is about a contract with its percentage, its region's public holidays, its days off and a
-balance that says every day whether you are ahead or behind, which works in any browser today. The first
-screen shows that, and the flow score is further down, in the section on the terminal and the editor.
+balance that says every day whether you are ahead or behind, which works in any browser today. A section of
+its own on the home page shows that, and the flow score is further down, in the section on the terminal and the editor.
 
 Who would pay and who would use it are not the same people, so each has a place of its own. One person pays
 nothing here, so what the first three places bring is people, and no idea is ranked down for that (*Decided*).
