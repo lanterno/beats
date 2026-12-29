@@ -84,7 +84,7 @@ I also see figures across everyone: each account's addresses, when each was conf
 
 ## Where you heard of LifePete
 
-In your first two weeks, once you have finished a session, the home page of the web app asks where you heard of LifePete: a fixed list, and Skip. An answer adds one to that week's count of the place. It is not kept with your account, and nothing I keep says which answer was yours. The count is deleted after about 13 months. That you answered or skipped is remembered in your browser only, so another browser may ask again. Skip sends nothing, and you are not asked if your browser asks not to be tracked. A LifePete you host yourself never asks.
+In your first two weeks, once you have finished a session, the home page of the web app asks where you heard of LifePete: a fixed list of places, one of them a report or a sheet somebody sent you, and Skip. An answer adds one to that week's count of the place. It is not kept with your account, and nothing I keep says which answer was yours. The count is deleted after about 13 months. That you answered or skipped is remembered in your browser only, so another browser may ask again. Skip sends nothing, and you are not asked if your browser asks not to be tracked. A LifePete you host yourself never asks.
 
 ## Logs
 
