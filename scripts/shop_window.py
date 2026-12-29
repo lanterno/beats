@@ -27,6 +27,8 @@ from pathlib import Path
 REPOSITORY = "lanterno/beats"
 SITE = "https://lifepete.com"
 ARCHIVE = "beatsd-linux-amd64.tar.gz"
+# The pages beside the home page (ui/client/pages/homepage/besidePages.ts).
+BESIDE = ("/hobbies.html", "/overtime.html", "/freelance.html", "/teams.html")
 TITLE = re.compile(rb"<title>[^<]*")
 
 problems: list[str] = []
@@ -171,8 +173,12 @@ def pages() -> None:
     check(b"<h1" in home, "the home page says what it says without a script")
     # Cloudflare hides an address unless the page marks it (docs/pricing.md, *The beta*).
     check(b'href="mailto:' in home, "the home page gives the address to write to without a script")
-    for path in ("/month.html", "/monat.html"):
+    for path in ("/month.html", "/monat.html", *BESIDE):
         check(b"<h1" in get(f"{SITE}{path}")[2], f"{path} says what it says without a script")
+    for path in BESIDE:
+        # They are built without one, and Cloudflare adds one where it hides an address.
+        loads = re.search(rb"<script[^>]*\ssrc=", get(f"{SITE}{path}")[2])
+        check(loads is None, f"{path} loads no script")
     for path, wanted in (("/sign-in", 200), ("/project/any", 200), ("/no-such-page", 404)):
         status, _, _ = get(f"{SITE}{path}")
         check(status == wanted, f"{path} answers {wanted}", str(status))

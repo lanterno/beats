@@ -47,16 +47,33 @@ export const browser = await chromium.launch({
 	headless: !process.argv.includes("--show"),
 });
 
-/** Somebody new, signed up through the sign-in page, and what they may ask the API. */
-export async function signUp(name) {
+/** A page of somebody the app does not know, in a browser of their own. */
+export async function stranger() {
 	const context = await browser.newContext({
 		timezoneId: TIMEZONE,
 		locale: "en-US",
 		deviceScaleFactor: 2,
 		reducedMotion: "reduce",
 	});
-	const page = await context.newPage();
-	const cdp = await context.newCDPSession(page);
+	return context.newPage();
+}
+
+/** The API takes five sign-ups a minute from one address. */
+let signUps = 0;
+
+/**
+ * Somebody new, signed up through the sign-in page, and what they may ask the API.
+ * `host` keeps apart two of one name.
+ */
+export async function signUp(name, host = "example.com") {
+	if (signUps++ === 5) {
+		console.log("Five have signed up; the next in a minute.");
+		await new Promise((resolve) => setTimeout(resolve, 61_000));
+		signUps = 1;
+	}
+	const email = `${name}@${host}`;
+	const page = await stranger();
+	const cdp = await page.context().newCDPSession(page);
 	await cdp.send("WebAuthn.enable");
 	await cdp.send("WebAuthn.addVirtualAuthenticator", {
 		options: {
@@ -69,7 +86,7 @@ export async function signUp(name) {
 		},
 	});
 	await page.goto(`${APP}/sign-in?new`);
-	await page.getByLabel("Email").fill(`${name}@example.com`);
+	await page.getByLabel("Email").fill(email);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
 	await page.getByRole("button", { name: "Set up a passkey" }).click();
 	await page.waitForFunction(() => localStorage.getItem("beats_session_token"));
@@ -90,7 +107,7 @@ export async function signUp(name) {
 		}
 		return response.status === 204 ? null : response.json();
 	}
-	return { page, ask, email: `${name}@example.com` };
+	return { page, ask, email };
 }
 
 /** A working day in two halves around lunch, `minutes` long together. */

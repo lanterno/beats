@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { APP_NAME, ASSISTANT_NAME, config, SEAT_PRICE } from "@/shared/config";
 import { loadLandingAnalytics } from "@/shared/lib";
 import { CodeBlock, Pete } from "@/shared/ui";
+import { FREELANCE, HOBBIES, OVERTIME, TEAMS } from "./addresses";
 import { Frame } from "./Frame";
 import {
 	BalancePicture,
@@ -66,6 +67,53 @@ function Start() {
 	);
 }
 
+// ───────────────────────── all of it ──────────────────────────
+
+/** Everybody the page is for, and the page of each. Only lifepete.com has those pages. */
+function AllYourTime() {
+	return (
+		<section id="all" className="homepage-section" aria-label="All your time">
+			<SectionHead eyebrow="All your time" title="One account for all the time you track." />
+			<p className="homepage-stop-body is-under-title">
+				{APP_NAME} is for hobbies, for people who like to know where their time goes, for employees,
+				for freelancers and for companies. You may be more than one of these. A guitar after work, a
+				job with a contract, a client on Saturday: they are all projects in one account, side by
+				side in one week. Start with any of them, and add the next when you want.
+			</p>
+			<div className="homepage-cards is-two">
+				<Card title="Something of your own">
+					<p>
+						A hobby, a language, an exam, a side project. Set a goal for the week, or only count,
+						and see the whole year day by day.
+					</p>
+					<DocLink href={HOBBIES}>Hobbies, studying and side projects</DocLink>
+				</Card>
+				<Card title="A job with a contract">
+					<p>
+						Your hours against your contract, with holidays and days off counted, and a balance
+						every day. Your employer doesn't have to use it.
+					</p>
+					<DocLink href={OVERTIME}>Your overtime and your own record</DocLink>
+				</Card>
+				<Card title="Work for clients">
+					<p>
+						A rate and a budget for each client, the month's amount, and a report the client opens
+						without an account.
+					</p>
+					<DocLink href={FREELANCE}>What to bill each client</DocLink>
+				</Card>
+				<Card title="A team and its projects">
+					<p>
+						Give people projects, see the hours on them and approve the month. What else they track
+						stays theirs.
+					</p>
+					<DocLink href={TEAMS}>A team's hours, month by month</DocLink>
+				</Card>
+			</div>
+		</section>
+	);
+}
+
 // ───────────────────────── the balance ──────────────────────────
 
 function Balance() {
@@ -119,7 +167,7 @@ function Clients() {
 	return (
 		<section id="clients" className="homepage-stop" aria-label="Clients">
 			<div className="homepage-stop-text">
-				<h2 className="homepage-section-title">What each client owes you this month.</h2>
+				<h2 className="homepage-section-title">What to bill each client this month.</h2>
 				<p className="homepage-stop-body">
 					Give a client a rate, and a project one of its own where it differs. The month then adds
 					itself up from your timers, in the client's currency.
@@ -202,7 +250,7 @@ function Employer() {
 			/>
 			<div className="homepage-stop is-inside">
 				<div className="homepage-cards is-one">
-					<Card title="It sees, on its own projects">
+					<Card title="It sees, on its own projects, once you accept its invitation">
 						<ul className="homepage-list">
 							<li>your name and an email address</li>
 							<li>when each session started and ended, and its note</li>
@@ -237,7 +285,10 @@ function Employer() {
 function RunYourOwn() {
 	return (
 		<section id="own" className="homepage-section" aria-label="Run it yourself">
-			<SectionHead eyebrow="Run it yourself" title="All of it runs on a machine of yours." />
+			<SectionHead
+				eyebrow="Run it yourself"
+				title="All of it can also run on a machine of yours."
+			/>
 			<div className="homepage-cards is-narrow">
 				<Card title="With Docker, on amd64 or arm64">
 					<CodeBlock prose label="Paste this" code={RUN_YOUR_OWN} />
@@ -394,13 +445,17 @@ function Developers() {
 export default function HomePage() {
 	useEffect(() => {
 		loadLandingAnalytics();
+		// For whoever has been here before, the service worker answers with the empty shell, so a
+		// link to a section from another page finds none until this has drawn.
+		const section = window.location.hash.slice(1);
+		if (section && window.scrollY === 0) document.getElementById(section)?.scrollIntoView();
 	}, []);
 
 	return (
-		<Frame>
+		<Frame isHome>
 			<Hero
 				title="Know where your hours went, and whether you are owed any."
-				second={{ href: "#own", label: "Run it yourself" }}
+				second={{ href: "#own", label: "Run it on your own server" }}
 				picture={<WeekPicture first />}
 			>
 				A time tracking app for everyone: for hobbies, side projects, studying or your full-time
@@ -408,6 +463,7 @@ export default function HomePage() {
 				says how far over or under you are.
 			</Hero>
 			<Start />
+			{config.docsUrl && <AllYourTime />}
 			<Balance />
 			<Clients />
 			<Assistant />

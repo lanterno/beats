@@ -22,7 +22,7 @@ See `CLAUDE.md` for runtime + testing conventions, and the repo-root `README.md`
 pnpm install
 pnpm dev                  # Vite dev server on :8080
 pnpm build                # production build → dist/spa/
-pnpm build:home           # then lifepete.com's home page as HTML (its deploy alone; needs VITE_API_URL)
+pnpm build:home           # then lifepete.com's home page and the pages beside it as HTML (its deploy alone; needs VITE_API_URL and VITE_DOCS_URL)
 pnpm build:month          # lifepete.com's month sheet, its words as HTML (its deploy alone)
 
 # Quality

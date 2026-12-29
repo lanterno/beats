@@ -32,7 +32,9 @@ state, no webhook from a processor. The marketing page
 (`ui/client/pages/homepage/HomePage.tsx`) shows the price struck through and
 says who pays it, and an owner's *Seats* panel
 (`ui/client/pages/organisations/SeatsSection.tsx`) what their organisation will
-pay. Both speak of the beta, so both change on the day it ends.
+pay. The page about teams (`ui/client/pages/homepage/TeamsPage.tsx`) says the price too. All three
+speak of the beta, so all three change on the day it ends, and the other pages beside the home page say
+*also after the beta*.
 
 Two pieces that need no provider were built ahead of it on 2026-12-27:
 

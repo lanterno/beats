@@ -151,6 +151,18 @@ addresses in `firebase.json`, which a new route has to be in (`app/addresses.tes
 service worker, and as `404.html`, which Firebase sends with a real 404. A copy somebody runs
 has no home page, and there `index.html` stays the shell.
 
+Beside it are four pages, each about one thing: `/hobbies.html`, `/overtime.html`, `/freelance.html`
+and `/teams.html` (`besidePages.ts`; the parts they share with the home page are `parts.tsx` and
+`Frame.tsx`). `pnpm build:home` writes them as plain HTML with the app's stylesheet and no script but
+the one that stamps the hour, so nothing on them may need one: no button, no state, no `CodeBlock`. The
+app never imports them, only `app/prerender.tsx` does, so no copy somebody runs has them or their
+pictures, and the home page links them only where `config.docsUrl` is set. Their rules go in
+`HomePage.css` or in Tailwind classes, since a stylesheet of their own would be in no build that is
+served. `pnpm dev` does not show them: build with `VITE_API_URL`, `VITE_DOCS_URL=/docs` and
+`VITE_IMPRINT_URL=/imprint.html` set, then `pnpm exec vite preview`. A new one also goes into `LISTED` in
+`scripts/gen_pages.py`, `BESIDE` in `scripts/shop_window.py`, `scripts/home-hosts.mjs`, the footer in
+`Frame.tsx`, and the sentence of PRIVACY.md that names these pages (*The website*).
+
 `node scripts/made-up-organisation.mjs` makes an organisation of eight the same way, to look
 at on a copy of your own: contracts, one of which counts its own project alone, days off,
 months approved and one waiting. With `--show` it leaves the owner's window and an employee's

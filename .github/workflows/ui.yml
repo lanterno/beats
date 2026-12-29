@@ -44,6 +44,9 @@ jobs:
         env:
           # A copy without one has no home page.
           VITE_API_URL: https://api.lifepete.com
+          # What only lifepete.com links, as the deploy below does.
+          VITE_IMPRINT_URL: /imprint.html
+          VITE_DOCS_URL: /docs
 
   # Deploys the SPA to Firebase Hosting, which is what serves lifepete.com.
   #

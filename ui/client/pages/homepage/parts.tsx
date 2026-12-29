@@ -98,9 +98,16 @@ export function Card({ title, children }: { title: string; children: ReactNode }
 	);
 }
 
+/** To where it is written down: a page of the site's own opens in this tab, any other beside it. */
 export function DocLink({ href, children }: { href: string; children: string }) {
+	const away = href.startsWith("http");
 	return (
-		<a href={href} target="_blank" rel="noreferrer" className="homepage-link">
+		<a
+			href={href}
+			target={away ? "_blank" : undefined}
+			rel={away ? "noreferrer" : undefined}
+			className="homepage-link"
+		>
 			{children}
 			<ArrowRight className="w-3.5 h-3.5" aria-hidden />
 		</a>
@@ -253,8 +260,8 @@ export function ClientsPicture({
 			wide={clientsPicture}
 			phone={clientsPhone}
 			size={[1392, 702]}
-			phoneSize={[764, 780]}
-			alt="A client called Studio Kite in November: 21.75 billable hours at 95 euros, 2,066.25 euros, with a line for the newsletter and one for the website."
+			phoneSize={[764, 855]}
+			alt="A client called Studio Kite in November: 21.75 billable hours at 95 euros, 2,066.25 euros, with a line for the newsletter and one for the website, and buttons to share a report and to save the month as CSV."
 			caption={caption}
 		/>
 	);

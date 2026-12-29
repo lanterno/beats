@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { APP_NAME, CONTACT_EMAIL, config } from "@/shared/config";
 import { BrandMark, SkyBackdrop } from "@/shared/ui";
 import "./HomePage.css";
+import { FREELANCE, HOBBIES, OVERTIME, TEAMS } from "./addresses";
 import { GITHUB_URL } from "./parts";
 
 // lucide-react removed brand-mark icons (trademark policy), so we ship our own
@@ -35,16 +36,16 @@ function Github({
 // Falls back to "dev" locally so the footer never reads as fake metric.
 const DEPLOY_SHA = (import.meta.env.VITE_GIT_SHA as string | undefined)?.slice(0, 7) ?? "dev";
 
-function Nav() {
+function Nav({ home }: { home: string }) {
 	return (
 		<nav className="homepage-nav">
 			<div className="homepage-nav-inner">
-				<a href="#top" className="homepage-wordmark">
+				<a href={home || "#top"} className="homepage-wordmark">
 					<BrandMark className="w-6 h-6 shrink-0" />
 					<span>{APP_NAME}</span>
 				</a>
 				<div className="homepage-nav-links">
-					<a href="#pricing" className="homepage-nav-link">
+					<a href={`${home}#pricing`} className="homepage-nav-link">
 						Pricing
 					</a>
 					<a
@@ -66,7 +67,7 @@ function Nav() {
 	);
 }
 
-function Footer() {
+function Footer({ home }: { home: string }) {
 	return (
 		<footer className="homepage-footer">
 			<div className="homepage-footer-cols">
@@ -74,9 +75,18 @@ function Footer() {
 					title="Product"
 					links={[
 						{ label: "Sign in", href: "/sign-in" },
-						{ label: "Pricing", href: "#pricing" },
-						{ label: "Run it yourself", href: "#own" },
-						{ label: "Terminal and editor", href: "#developers" },
+						{ label: "Pricing", href: `${home}#pricing` },
+						// The pages only lifepete.com has, as the documentation is.
+						...(config.docsUrl
+							? [
+									{ label: "Hobbies and studying", href: HOBBIES },
+									{ label: "Overtime and days off", href: OVERTIME },
+									{ label: "Work for clients", href: FREELANCE },
+									{ label: "Teams", href: TEAMS },
+								]
+							: []),
+						{ label: "Run it yourself", href: `${home}#own` },
+						{ label: "Terminal and editor", href: `${home}#developers` },
 						...(config.docsUrl
 							? [{ label: "Documentation", href: `${config.docsUrl}/index.html` }]
 							: []),
@@ -148,15 +158,22 @@ function FooterCol({ title, links }: { title: string; links: { label: string; hr
 	);
 }
 
-export function Frame({ children }: { children: ReactNode }) {
+type FrameProps = {
+	/** Whether this is the home page, whose sections the links in the bar and the footer are to. */
+	isHome?: boolean;
+	children: ReactNode;
+};
+
+export function Frame({ isHome = false, children }: FrameProps) {
+	const home = isHome ? "" : "/";
 	return (
 		// No background on the root: the sky sits at z-index -1 and a painted
 		// ancestor would cover it (see the `.sky` note in global.css).
 		<div className="homepage-root">
 			<SkyBackdrop />
-			<Nav />
-			{children}
-			<Footer />
+			<Nav home={home} />
+			<main>{children}</main>
+			<Footer home={home} />
 		</div>
 	);
 }

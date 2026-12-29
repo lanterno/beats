@@ -28,7 +28,16 @@ SITE = "https://lifepete.com"
 
 # What a search engine should list. The app's other addresses are behind a sign-in.
 # `build:month` in ui/ writes the month sheet, in the two languages it speaks.
-LISTED = ["/", "/privacy.html", "/month.html", "/monat.html"]
+LISTED = [
+    "/",
+    "/hobbies.html",
+    "/overtime.html",
+    "/freelance.html",
+    "/teams.html",
+    "/privacy.html",
+    "/month.html",
+    "/monat.html",
+]
 
 # (file in `site/`, title, what a search engine shows). The file is the page's body, in which
 # `{name}` is the product's. The figures in the overtime article are the app's own: they are

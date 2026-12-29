@@ -56,6 +56,7 @@
 .homepage-wordmark:focus-visible,
 .homepage-nav-link:focus-visible,
 .homepage-nav-signin:focus-visible,
+.homepage-cta-primary:focus-visible,
 .homepage-cta-secondary:focus-visible,
 .homepage-link:focus-visible,
 .homepage-address:focus-visible,
@@ -171,6 +172,14 @@
 		display: none;
 	}
 }
+@media (max-width: 359px) {
+	.homepage-nav-inner {
+		white-space: nowrap;
+	}
+	.homepage-nav-github span {
+		display: none;
+	}
+}
 
 /* copy set straight on the sky glows in the sky's colour (`.on-sky` in global.css) */
 .homepage-hero-title,
@@ -251,8 +260,8 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.5rem;
-	height: 2.75rem;
-	padding: 0 1.25rem;
+	min-height: 2.75rem;
+	padding: 0.5rem 1.25rem;
 	border-radius: 999px;
 	background: var(--hp-panel);
 	box-shadow: var(--hp-shadow);
@@ -336,8 +345,12 @@
 	font-size: 0.8125rem;
 	font-weight: 500;
 	line-height: 1.5;
-	color: var(--hp-sky-ink-2);
+	color: var(--hp-ink);
 	text-align: center;
+}
+/* a table to its edges, which the round corners would cut into */
+.homepage-paper img {
+	border-radius: 0.5rem;
 }
 
 /* ─── sections and cards ─── */
@@ -403,6 +416,9 @@
 .homepage-list {
 	padding-left: 1.1rem;
 	list-style: disc;
+}
+ol.homepage-list {
+	list-style: decimal;
 }
 .homepage-list li + li {
 	margin-top: 0.25rem;
@@ -515,6 +531,14 @@
 	padding: 0;
 	gap: 1.625rem 2.25rem;
 }
+.homepage-stop.is-wide {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 2rem;
+}
+.homepage-stop.is-wide .homepage-picture {
+	width: 100%;
+	max-width: 836px;
+}
 .homepage-stop-text {
 	display: flex;
 	flex-direction: column;
@@ -532,6 +556,12 @@
 .homepage-stop-body.is-centred {
 	max-width: 64ch;
 	margin: 2rem auto 0;
+	text-align: center;
+}
+/* between a section's heading and its cards */
+.homepage-stop-body.is-under-title {
+	max-width: 64ch;
+	margin: -2rem auto 2.5rem;
 	text-align: center;
 }
 @media (max-width: 900px) {
@@ -554,6 +584,9 @@
 	}
 	.homepage-section-head {
 		margin-bottom: 2rem;
+	}
+	.homepage-stop-body.is-under-title {
+		margin-top: -1rem;
 	}
 }
 

@@ -61,7 +61,8 @@ only names the same places as the visitor counts.
 
 - [ ] **9. Pages beside the app** (M). The imprint, `sitemap.xml` and the documentation under `/docs/` are built since
   2026-12-24, written by `scripts/gen_pages.py` in the `deploy` job (CLAUDE.md, *The imprint*), and the next pages go the same way,
-  each into the sitemap's list too:
+  each into the sitemap's list too. The four pages beside the home page (ui/CLAUDE.md, *The home page*) are written by
+  `pnpm build:home` instead, since they are made of its parts.
   - The month sheet's next step, once people use it: taking its days along into an account, which starts
     empty today. The sheet itself is live since 2026-12-24 (`ui/client/month/`, lifepete.com/month.html
     and /monat.html), and has the German states since 2026-12-26.

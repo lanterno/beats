@@ -1,6 +1,7 @@
 /**
  * Opens the live home page as somebody new does, reads it to its end, and fails when it
- * asks a host that is not on the list below, or when the page does not draw. PRIVACY.md
+ * asks a host that is not on the list below, or when the page does not draw. Then the pages
+ * beside it, which ask nobody but lifepete.com and load no script. PRIVACY.md
  * (The website) says whom the page talks to, so a host is added there first.
  *
  *   node scripts/home-hosts.mjs
@@ -45,6 +46,20 @@ try {
 	if (strangers.length > 0) {
 		console.error(`not on the list: ${strangers.join(", ")}`);
 		process.exitCode = 1;
+	}
+
+	// The service worker is there by now, and must not answer these with the app.
+	for (const name of ["hobbies", "overtime", "freelance", "teams"]) {
+		asked.clear();
+		await page.goto(`${HOME}${name}.html`);
+		await page.getByRole("link", { name: "Imprint" }).scrollIntoViewIfNeeded();
+		await page.waitForLoadState("networkidle");
+		const scripts = await page.locator("script[src]").count();
+		console.log(`${name}.html asked: ${[...asked].join(", ")}`);
+		if ([...asked].join() !== "lifepete.com" || scripts > 0) {
+			console.error(`${name}.html asks another site or loads a script (${scripts})`);
+			process.exitCode = 1;
+		}
 	}
 } finally {
 	await browser.close();

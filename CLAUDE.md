@@ -182,7 +182,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1515 of them across 184 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1520 of them across 185 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
 - **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 47 of them, run by
   `.github/workflows/e2e.yml` on a push that touches `ui/` or `api/`, outside the deploy,
   which does not wait for them. By hand they need the API on :7999 and a
@@ -211,7 +211,7 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 - **The shop window** is what a stranger meets, looked at from outside once a day by
   `.github/workflows/shop-window.yml`: `scripts/shop_window.py` (the newest release, the
   daemon in it, the advisories it must have the fixes of, www, the preview picture, the pages
-  in the sitemap and the imprint, the home page's and the month sheet's words without a script, and a 404 for an
+  in the sitemap and the imprint, the words of the home page, the pages beside it and the month sheet without a script, and a 404 for an
   address that is none), `ui/scripts/home-hosts.mjs` (the live home page asks no host off
   its list; PRIVACY.md comes before a new one) and the README's commands for a copy of one's own. By
   hand, `gh workflow run shop-window.yml -f tag=v0.9.1` must come out red.
@@ -256,7 +256,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
 - **The imprint** and `sitemap.xml` are in no build but lifepete.com's: the `deploy` job of
   `ui.yml` runs `scripts/gen_pages.py` on the built site, with the name and the address from
   repository secrets, and `VITE_IMPRINT_URL` shows the links. The same script writes the articles of `site/`, whose
-  figures are checked against the app's own arithmetic. Never put a page of ours into
+  figures are checked against the app's own arithmetic. The pages beside
+  the home page, one a topic, are written by `pnpm build:home` (ui/CLAUDE.md, *The home page*). Never put a page of ours into
   `ui/public/`, which everybody's own copy carries. The month sheet, `ui/client/month/`, is the one such page
   with a script: `pnpm build:month` in the same job, which also writes the page's words into its HTML
   (ui/CLAUDE.md, *The month sheet*). Its holidays and the balances its tests are held to come

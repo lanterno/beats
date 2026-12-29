@@ -58,7 +58,8 @@ the price from `ui/client/shared/config/price.ts`). Both say *plus VAT where it 
 approved words do. Beside the price, both also give the address to write to, for a firm that wants
 to ask: an account's address is sent codes and security notices and nothing else (PRIVACY.md,
 *Mail*), so nobody writes first to a firm that tries an organisation in silence, and it has to be
-told that it can write. On the home page the address is written out between two
+told that it can write. lifepete.com/teams.html (`ui/client/pages/homepage/TeamsPage.tsx`) says the same in
+its section on the price, not struck through, with the same address. On these pages the address is written out between two
 `email_off` comments: Cloudflare, in front of lifepete.com, hides every other address in a page from
 a reader that runs no script. **The beta ends by 2027-06-30** (decided by the owner 2026-12-08).
 When it ends:
