@@ -917,7 +917,10 @@ cannot keep.
     never a zero, and it is "18 of 41", never a percentage.
   - Then, each only where there is something to show: **where they heard of it**
     (`GET /api/operator/heard-of`), one tap after a first finished session, by place from five up and the
-    smaller places as one figure; how many paired each app of ours, and how many who logged time in
+    smaller places as one figure (one place, `report`, is a report or a sheet somebody sent: the only
+    count of anybody the "Made with" line under one brought, since a report's link to the site carries
+    no referrer, a printed month names the site without a link, and a report link counts no reader);
+    how many paired each app of ours, and how many who logged time in
     the last four weeks have a day job or do freelance work, from five up; and the presses on the
     **month sheet's three links** (`GET /api/operator/sheet-presses`), from one up, since they come from
     visitors. The first and the last are kept as numbers alone (`infrastructure/weekly_counts.py`). So
