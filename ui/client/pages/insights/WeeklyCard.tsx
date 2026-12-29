@@ -56,13 +56,14 @@ export function WeeklyCard() {
 				.reduce((sum, s) => sum + s.duration, 0);
 		});
 
-		// Goals
-		const goalsMetCount = (projects ?? []).filter((p) => {
-			if (!p.weeklyGoal || p.archived) return false;
-			const projectMinutes = byProject.get(p.id) ?? 0;
-			return projectMinutes >= p.weeklyGoal * 60;
-		}).length;
-		const goalsTotal = (projects ?? []).filter((p) => p.weeklyGoal && !p.archived).length;
+		// Goals. A cap is none: its hours are to stay under, not to reach.
+		const goals = (projects ?? []).filter(
+			(p) => p.weeklyGoal && !p.archived && p.goalType !== "cap",
+		);
+		const goalsMetCount = goals.filter(
+			(p) => (byProject.get(p.id) ?? 0) >= (p.weeklyGoal ?? 0) * 60,
+		).length;
+		const goalsTotal = goals.length;
 
 		return {
 			totalMinutes,

@@ -456,6 +456,27 @@ describe("Standing on a side project", () => {
 		expect(screen.queryByText("Goal")).toBeNull();
 	});
 
+	it("says how far a week is under its cap, or over it", () => {
+		const capped = {
+			project: { ...loom, goalType: "cap" as const },
+			currentWeek: undefined,
+			openWeek: undefined,
+			ledger: {
+				...ledger,
+				weeks: ledger.weeks.map((w) => ({ ...w, effectiveGoalType: "cap" as const })),
+			},
+		};
+		renderStanding(capped);
+		expect(figure("Under cap")).toBe("3.2 h");
+		cleanup();
+		renderStanding({ ...capped, openWeekOf: "2026-08-17" });
+		expect(figure("Over cap")).toBe("1.0 h");
+		cleanup();
+		renderStanding({ ...capped, openWeekOf: "2026-08-24" });
+		const region = screen.getByRole("region", { name: "Where you stand" });
+		expect(region).toHaveTextContent("closed 2.1 h under");
+	});
+
 	it("shows the four-week average and the week against the goal", () => {
 		const props = renderStanding({
 			project: loom,

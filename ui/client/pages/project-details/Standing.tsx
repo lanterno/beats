@@ -481,6 +481,7 @@ export function Standing(props: StandingProps) {
 				: (project.effectiveGoal ?? project.weeklyGoal ?? null);
 	const goalType =
 		ledgerWeek?.effectiveGoalType ?? project.effectiveGoalType ?? project.goalType ?? "target";
+	const isCap = !governed && goalType === "cap";
 	// Without a contract, a week from before the project began has no goal to miss.
 	const begun = !ledger?.firstWeek || ledger.since !== null || openWeekOf >= ledger.firstWeek;
 	const goalApplies =
@@ -527,7 +528,7 @@ export function Standing(props: StandingProps) {
 				tone === "over"
 					? `closed ${formatSignedHours(over)} over`
 					: tone === "owed"
-						? `closed ${Math.abs(over).toFixed(1)} h short`
+						? `closed ${Math.abs(over).toFixed(1)} h ${isCap ? "under" : "short"}`
 						: "closed even";
 		}
 	}
@@ -538,6 +539,9 @@ export function Standing(props: StandingProps) {
 			: goalApplies && goal !== null && worked !== undefined
 				? Math.max(goal - worked, 0)
 				: null;
+
+	// Said in words once the week is over its cap, where "Under cap" could only read 0.
+	const overCap = isCap && goal !== null && worked !== undefined ? worked - goal : 0;
 
 	const elsewhere = weekPending ? 0 : (openWeek?.workedElsewhere ?? 0);
 	const timer = running ? "Timer running" : runningOn ? `Timer running on ${runningOn}` : null;
@@ -634,9 +638,9 @@ export function Standing(props: StandingProps) {
 							{remaining !== null && (
 								<div>
 									<dt className={FIG_K}>
-										{!governed && goalType === "cap" ? "Under cap" : "Remaining"}
+										{!isCap ? "Remaining" : overCap >= 0.05 ? "Over cap" : "Under cap"}
 									</dt>
-									<dd className={FIG_V}>{hours1(remaining)}</dd>
+									<dd className={FIG_V}>{hours1(overCap >= 0.05 ? overCap : remaining)}</dd>
 								</div>
 							)}
 						</dl>

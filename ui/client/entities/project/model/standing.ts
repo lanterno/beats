@@ -273,7 +273,7 @@ function goalSentence(
 	goal: number | null | undefined,
 	goalType: "target" | "cap",
 ): string | null {
-	// A cap has nothing "to go"; the label reads "Under cap" and says it.
+	// A cap has nothing "to go"; the label reads "Under cap" or "Over cap" and says it.
 	if (goal == null || goalType === "cap") return null;
 	const remaining = goal - week.worked;
 	const done = doneSentence(remaining);

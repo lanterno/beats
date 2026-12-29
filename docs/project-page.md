@@ -155,7 +155,7 @@ the line *"No contract on a side project — no balance, nothing owed. The
 goal is yours."* The average and the ledger go back to the week the project
 began in, the ledger's `first_week`, and no further: the weeks before it are
 no missed goals. The week runs against the personal goal (Goal · Worked ·
-Remaining; a cap reads "Under cap"). Days show worked only. The ledger has
+Remaining; a cap reads "Under cap", and "Over cap" once the week is over it). Days show worked only. The ledger has
 Goal instead of Expected and no Balance; the goal cell opens the override
 popover; an overridden goal is italic, "No goal" when an override says so.
 The rail's first panel is **Goal** (the goal in force, its dated history
