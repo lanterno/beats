@@ -56,8 +56,9 @@ is the same file.
   the most work on this page, and it may bring few people: of 190 hours apps drawn by lot from Google's own list,
   half have fewer than 150 installs, and 22 to 33% of those old enough had 1,000 after a year. Of the 65 that are
   free and without ads, half have fewer than 30 (counted 2026-12-22). So it waits until people on the month sheet
-  of [shop-window.md](shop-window.md), step 9, ask for it. A desktop app with no account is left out: on a
-  computer the extension is that.
+  of [shop-window.md](shop-window.md), step 9, ask for it. Whether it still waits is the owner's to say since
+  2026-12-29, when individuals were put first ([marketing.md](marketing.md), *Still the owner's*). A desktop
+  app with no account is left out: on a computer the extension is that.
 
 ## Decided
 

@@ -14,6 +14,12 @@ so most of what was found had been wrong for weeks with every test green.
 | A small employer | About 20, across two people | At the price: nothing on the page shows what an employer sees |
 | For comparison, the browser extension | 4 | In no store yet |
 
+The employee's row has changed since, in both columns: the home page opens on the balance, and the first run
+asks three things in place of the form with 15 inputs. Counted again from the code on 2026-12-29, an employee
+reaches a running clock in about nine presses from the home page. A freelancer with two clients reaches the
+month's amounts and a link for a client in about four presses to make the account and twenty-five more
+([marketing.md](marketing.md), *Where it stands*).
+
 What already worked in any browser, and was hardly told: a day job's contract with its overtime
 balance, regional holidays and vacation ([docs/work-contracts.md](../docs/work-contracts.md)); what
 each client owes ([docs/billing.md](../docs/billing.md)); the assistant connection
@@ -78,9 +84,11 @@ only names the same places as the visitor counts.
 ## Left out
 
 - **A shared demo account.** Anybody could write in it, spend Pete's budget and leave words for the next
-  visitor. Real pictures, a sample report link and the extension answer the same question.
+  visitor. Real pictures, a sample report link and the extension answer the same question. The sample report
+  is not made yet ([marketing.md](marketing.md), *Work*).
 - **Unblocking the training crawlers.** The agents that search and answer get in. The home page has its words
-  without a script since 2026-12-27, and step 9's pages have theirs.
+  without a script since 2026-12-27. Step 9's pages have theirs, all but the month sheet, which a script draws
+  ([marketing.md](marketing.md), *Work*).
 - **Tours, checklists and onboarding mails.** One good first screen does the work, and PRIVACY.md promises no
   reminders.
 - **Counting self-hosted copies.** No ping home, by promise.

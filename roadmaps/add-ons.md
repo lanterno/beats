@@ -205,8 +205,10 @@ Grouped by who gives the sign. Inside a group, the one most likely to be worth m
   - **Know:** they serve customers we have. Zapier takes no beta. Without a listing each of them can already
     be told by a webhook of ours when a timer starts or stops ([docs/webhooks.md](../docs/webhooks.md)), and can
     fetch figures with a key. Our API for scripts only reads, so none could log an hour. Zapier's own article
-    on the best time trackers is something else: it needs no integration, and Zapier is said to take
-    suggestions for it by a form.
+    on the best time trackers is something else: it takes no money and has two forms for suggestions (read
+    2026-12-29). Expect nothing from the two forms: each of the five apps the article picks has a Zapier
+    integration and an app for a desktop or a phone. LifePete has no Zapier integration, and its apps for a
+    desktop and a phone are in no store yet.
 - **The month in a form somebody demands**: a research funder's time record, the public sector's form for IT
   services, the file a staffing agency's system imports (S to M each).
   - **Sign:** a firm brings the form.
