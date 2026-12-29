@@ -49,7 +49,7 @@ const about = {
 	name: shell.match(/property="og:site_name" content="([^"]+)"/)[1],
 	url: "https://lifepete.com/",
 	description: said("description"),
-	applicationCategory: "BusinessApplication",
+	applicationCategory: "UtilitiesApplication",
 	operatingSystem: "Any, in a browser",
 	offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
 };

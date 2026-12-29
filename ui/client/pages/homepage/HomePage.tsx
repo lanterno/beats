@@ -72,9 +72,6 @@ function Nav() {
 					<span>{APP_NAME}</span>
 				</a>
 				<div className="homepage-nav-links">
-					<a href="#employer" className="homepage-nav-link">
-						For employers
-					</a>
 					<a href="#pricing" className="homepage-nav-link">
 						Pricing
 					</a>
@@ -188,9 +185,9 @@ function Hero() {
 						Know where your hours went, and whether you are owed any.
 					</h1>
 					<p className="homepage-hero-subtitle">
-						Start a timer when you start work. {APP_NAME} holds your hours against your contract,
-						the public holidays where you work and your time off, and says how far over or under you
-						are.
+						A time tracking app for everyone: for hobbies, side projects, studying or your full-time
+						job. Start a timer when you begin. Give {APP_NAME} your contract, if you have one, and
+						it says how far over or under you are.
 					</p>
 					<div className="homepage-hero-cta">
 						<GetStarted />
@@ -336,13 +333,13 @@ function Assistant() {
 	);
 }
 
-// ───────────────────────── the employer ──────────────────────────
+// ───────────────────────── who sees what ──────────────────────────
 
 function Employer() {
 	return (
-		<section id="employer" className="homepage-section" aria-label="For employers">
+		<section id="employer" className="homepage-section" aria-label="Who sees what">
 			<SectionHead
-				eyebrow="With an employer"
+				eyebrow="Who sees what"
 				title="Your employer sees its own projects, and none of yours."
 			/>
 			<div className="homepage-stop is-inside">
@@ -374,9 +371,9 @@ function Employer() {
 				/>
 			</div>
 			<p className="homepage-stop-body is-centred">
-				For the firm, that is each person's hours, months to approve, requests for time off, teams
-				with their managers, and the record as CSV. People keep one account, and take it with them
-				when they leave.
+				The firm gets each person's hours on its projects, months to approve, requests for time off,
+				teams with their managers, and the record as CSV. People keep one account, and take it with
+				them when they leave.
 			</p>
 			<p className="homepage-after">
 				<DocLink href={`${GITHUB_URL}/blob/main/docs/organisations.md`}>The four rules</DocLink>
@@ -510,12 +507,15 @@ function WhoMakesIt() {
 	);
 }
 
-// ───────────────────────── for developers ──────────────────────────
+// ───────────────────────── the terminal and the editor ──────────────────────────
 
 function Developers() {
 	return (
-		<section id="developers" className="homepage-section" aria-label="For developers">
-			<SectionHead eyebrow="For developers" title="Your timer, from the terminal and the editor." />
+		<section id="developers" className="homepage-section" aria-label="Outside the browser">
+			<SectionHead
+				eyebrow="Outside the browser"
+				title="Your timer, from the terminal and the editor."
+			/>
 			<div className="homepage-cards is-two">
 				<Card title="beatsd, in the background">
 					<p>
@@ -565,9 +565,7 @@ function FinalCta() {
 	return (
 		<section className="homepage-final-cta">
 			<h2 className="homepage-section-title">Start with today.</h2>
-			<p className="homepage-final-sub">
-				One project and one button. Your contract can wait until you want the balance.
-			</p>
+			<p className="homepage-final-sub">One project and one button. Everything else can wait.</p>
 			<div className="homepage-final-actions">
 				<GetStarted />
 			</div>
@@ -585,7 +583,7 @@ function FooterNew() {
 						{ label: "Sign in", href: "/sign-in" },
 						{ label: "Pricing", href: "#pricing" },
 						{ label: "Run it yourself", href: "#own" },
-						{ label: "For developers", href: "#developers" },
+						{ label: "Terminal and editor", href: "#developers" },
 						...(config.docsUrl
 							? [{ label: "Documentation", href: `${config.docsUrl}/index.html` }]
 							: []),
