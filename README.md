@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Know where your hours went, and whether you are owed any.</strong><br>
-  A timer that knows your contract, your clients and your days off.
+  A time tracking app for everyone: hobbies, side projects, studying or your full-time job.
 </p>
 
 <p align="center">
