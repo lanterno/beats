@@ -3,6 +3,7 @@
  * Appearance, notifications, data export, API info, and developer tools.
  */
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	Download,
 	FileJson,
@@ -84,6 +85,7 @@ function isSettingsTab(value: string | null): value is SettingsTab {
 
 export default function Settings() {
 	const { data: projects } = useProjects();
+	const queryClient = useQueryClient();
 	const [importing, setImporting] = useState(false);
 	const { theme, setTheme, density, setDensity, layout, setLayout } = useTheme();
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -170,6 +172,8 @@ export default function Settings() {
 		} catch (err) {
 			toast.error(`Import failed — ${describeError(err, "check the file format")}`);
 		} finally {
+			// A backup holds what nearly every page reads, so all of it is read again.
+			void queryClient.invalidateQueries();
 			setImporting(false);
 			e.target.value = "";
 		}
