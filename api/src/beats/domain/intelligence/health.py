@@ -57,7 +57,10 @@ async def get_project_health(
 
         # Alert logic
         alert = None
-        goal, _ = p.effective_goal(_monday_of(today))
+        goal, goal_type = p.effective_goal(_monday_of(today))
+        # Few hours under a cap are what the cap is for.
+        if goal_type == "cap":
+            goal = None
         if goal and days_since is not None and days_since >= 14:
             alert = f"No activity in {days_since} days despite {goal}h weekly goal"
         elif goal and len(weekly_hours) >= 3:

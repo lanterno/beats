@@ -93,9 +93,14 @@ def suggest_daily_plan(
         # Unmet goal weight
         week_goal = goals.get(pid)
         goal = week_goal.hours if week_goal is not None else None
+        is_cap = week_goal is not None and week_goal.goal_type == "cap"
+        # Less than the shortest suggestion is left under it.
+        if is_cap and goal and goal - week_hours.get(pid, 0) < 0.25:
+            continue
         unmet_weight = 0.0
         remaining_reason = ""
-        if goal and goal > 0:
+        # A cap is hours to stay under: none of them are missing.
+        if goal and goal > 0 and not is_cap:
             remaining = goal - week_hours.get(pid, 0)
             if remaining > 0:
                 unmet_weight = min(remaining / goal, 1.0)

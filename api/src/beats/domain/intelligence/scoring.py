@@ -19,14 +19,14 @@ NEUTRAL_GOAL_SCORE = 13
 def _goal_score(projects: list[Project], project_hours: Mapping[str, float], monday: date) -> int:
     """The goal component (0-25) for one week: mean progress towards each
     project's goal for that week, or the neutral 13 when no project's week has
-    one — a project whose only goal is a contract that has not started, or an
-    override saying "no goal", counts as none that week. `project_hours` are
-    `hours_in_week`'s, so a contract that counts hours on other projects is
-    met by those too."""
+    one — a cap, which is not to be reached, a project whose only goal is a
+    contract that has not started, or an override saying "no goal", counts as
+    none that week. `project_hours` are `hours_in_week`'s, so a contract that
+    counts hours on other projects is met by those too."""
     progresses = []
     for p in projects:
-        goal, _ = p.effective_goal(monday)
-        if goal and goal > 0:
+        goal, goal_type = p.effective_goal(monday)
+        if goal and goal > 0 and goal_type == "target":
             progresses.append(min(project_hours.get(p.id or "", 0) / goal, 1.0))
     if not progresses:
         return NEUTRAL_GOAL_SCORE

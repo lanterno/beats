@@ -8,9 +8,12 @@ the shared fakes and factories are `domain_fakes.py`'s.
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from beats.domain.intelligence import find_peak_block, focus_score_for_beat
 from beats.domain.models import (
     Beat,
+    GoalType,
 )
 from beats.domain_fakes import (
     _intel_service,
@@ -383,9 +386,12 @@ class TestGetProjectHealth:
         assert result[0]["alert"] is not None
         assert "20 days" in result[0]["alert"]
 
-    async def test_stale_without_goal_no_alert(self):
-        """No weekly goal → no stale alert even after a long gap.
-        A casual project the user works on intermittently shouldn't
+    @pytest.mark.parametrize(
+        "goal", [{"weekly_goal": None}, {"weekly_goal": 5.0, "goal_type": GoalType.CAP}]
+    )
+    async def test_stale_without_goal_no_alert(self, goal):
+        """No weekly goal, or a cap → no stale alert even after a long
+        gap. A casual project the user works on intermittently shouldn't
         nag."""
         today = datetime.now(UTC).date()
         old = today - timedelta(days=20)
@@ -397,7 +403,7 @@ class TestGetProjectHealth:
                 end=self._at(old, 10),
             )
         ]
-        projects = [_project("p1", "Casual", weekly_goal=None)]
+        projects = [_project("p1", "Casual", **goal)]
         svc = _intel_service(beats=beats, projects=projects)
         result = await svc.get_project_health()
         assert result[0]["alert"] is None

@@ -154,7 +154,8 @@ def detect_stale_projects(
         if p.archived:
             continue
         week_goal = goals.get(p.id or "")
-        if week_goal is None or not week_goal.hours:
+        # A cap asks for no hours, so a project under one is never missing any.
+        if week_goal is None or not week_goal.hours or week_goal.goal_type != "target":
             continue
         goal, by_contract = week_goal.hours, week_goal.source == "contract"
         last = last_beat.get(p.id or "")

@@ -432,6 +432,28 @@ class TestSuggestDailyPlan:
         # capped by remaining (10h = 600m), so stays at 60.
         assert result[0]["suggested_minutes"] == 60
 
+    async def test_a_cap_is_not_hours_to_reach(self):
+        """Nothing asks for hours under a cap: untouched it is no suggestion,
+        a habit is suggested as a habit and no longer than what is left, and
+        a week at its cap is left alone."""
+
+        def friday(id_: str, weeks_ago: int, hours: int) -> Beat:
+            start = self._at(self.FRIDAY - timedelta(weeks=weeks_ago), 9)
+            return Beat(id=id_, project_id="p1", start=start, end=start + timedelta(hours=hours))
+
+        capped = [_project("p1", "Games", weekly_goal=3.0, goal_type=GoalType.CAP)]
+        assert await _intel_service(projects=capped).suggest_daily_plan(self.FRIDAY) == []
+
+        habit = [friday(f"b{n}", n, 4) for n in range(1, 9)]
+        [suggestion] = await _intel_service(beats=habit, projects=capped).suggest_daily_plan(
+            self.FRIDAY
+        )
+        assert suggestion["reasoning"].startswith("On Fridays you usually spend")
+        assert suggestion["suggested_minutes"] == 180
+
+        full = _intel_service(beats=[*habit, friday("b0", 0, 3)], projects=capped)
+        assert await full.suggest_daily_plan(self.FRIDAY) == []
+
     async def test_what_runs_counts_towards_the_week(self):
         """As it does on the project's page beside it."""
         project = Project(id="p1", name="Acme", weekly_goal=1, goal_type=GoalType.TARGET)

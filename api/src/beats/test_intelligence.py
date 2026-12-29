@@ -108,6 +108,12 @@ class TestProductivityScore:
         # Goal score should be at the max (25) — progress capped at 1.0.
         assert result["components"]["goals"] == 25
 
+    async def test_a_cap_is_no_goal_to_score(self):
+        """Few hours under a cap scored as a goal missed."""
+        projects = [_project("p1", "Games", weekly_goal=5.0, goal_type=GoalType.CAP)]
+        result = await _intel_service(projects=projects).compute_productivity_score()
+        assert result["components"]["goals"] == 13
+
     async def test_quality_long_sessions_no_fragmentation(self):
         """A clean day of 60-90 min sessions → high quality (length
         bucket 18-23, no fragmentation penalty)."""
@@ -528,6 +534,11 @@ class TestPatternDetectorsStaleProjects:
     async def test_skips_projects_without_weekly_goal(self):
         today = datetime.now(UTC).date()
         projects = [_project("p1", "Casual", weekly_goal=None)]
+        assert detect_stale_projects([], projects, today) == []
+
+    async def test_skips_a_project_under_a_cap(self):
+        today = datetime.now(UTC).date()
+        projects = [_project("p1", "Games", weekly_goal=5.0, goal_type=GoalType.CAP)]
         assert detect_stale_projects([], projects, today) == []
 
     async def test_skips_archived_even_with_goal(self):

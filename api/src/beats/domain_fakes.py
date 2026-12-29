@@ -151,6 +151,7 @@ def _project(
     name: str = "Project",
     *,
     weekly_goal: float | None = None,
+    goal_type: GoalType = GoalType.TARGET,
     archived: bool = False,
 ):
     """Quick project factory for IntelligenceService tests."""
@@ -158,7 +159,7 @@ def _project(
         id=id_,
         name=name,
         weekly_goal=weekly_goal,
-        goal_type=GoalType.TARGET,
+        goal_type=goal_type,
         archived=archived,
     )
 
