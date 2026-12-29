@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 	await expect(page.getByLabel("What are you working on?")).toBeVisible();
 });
 
-for (const width of [390, 1440]) {
+for (const width of [360, 1440]) {
 	test.describe(`at ${width} px`, () => {
 		test.use({ viewport: { width, height: 844 } });
 
@@ -46,7 +46,7 @@ for (const width of [390, 1440]) {
 
 			await expect(page.getByRole("button", { name: "Stop the timer on Garden shed" })).toHaveCount(
 				// The sidebar's row and the page's; on a phone the sidebar is a drawer.
-				width === 390 ? 1 : 2,
+				width === 360 ? 1 : 2,
 			);
 
 			// Stopped, the project stays picked: Start goes on with it.
@@ -59,6 +59,12 @@ for (const width of [390, 1440]) {
 			await page.waitForLoadState("networkidle");
 			expect(scored).toEqual([]);
 
+			// The narrowest phone in common use: the first screen, with the question under it,
+			// must not slide sideways.
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+			).toBeLessThanOrEqual(0);
+
 			// Asked once a session is finished, and once only.
 			await main.getByRole("button", { name: "A friend" }).click();
 			await expect(main.getByText("Thank you, that helps.")).toBeVisible();
@@ -66,7 +72,7 @@ for (const width of [390, 1440]) {
 			await expect(main.getByRole("heading", { name: "Projects" })).toBeVisible();
 			await expect(main.getByText(/Where did you hear of/)).toHaveCount(0);
 
-			if (width === 390) await page.getByRole("button", { name: "Open menu" }).click();
+			if (width === 360) await page.getByRole("button", { name: "Open menu" }).click();
 			await expect(
 				page.getByRole("button", { name: "Start", exact: true }).filter({ visible: true }),
 			).toBeEnabled();
