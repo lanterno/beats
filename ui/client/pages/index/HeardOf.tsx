@@ -8,13 +8,13 @@
  * somebody whose browser asks not to be tracked.
  */
 import { useId, useState } from "react";
-import { post } from "@/shared/api";
+import { post, type Schemas } from "@/shared/api";
 import { APP_NAME, config } from "@/shared/config";
 import { visitorDeclined } from "@/shared/lib";
 import { useSessionUserKey } from "@/shared/session";
 import { Panel } from "@/shared/ui";
 
-/** The API's `Place` (domain/heard_of.py). */
+/** The API's `Place` (domain/heard_of.py): an id it does not take fails the typecheck. */
 const PLACES = [
 	["friend", "A friend"],
 	["work", "Work"],
@@ -26,7 +26,7 @@ const PLACES = [
 	["store", "An app store"],
 	["obsidian", "Obsidian"],
 	["elsewhere", "Somewhere else"],
-] as const;
+] as const satisfies ReadonlyArray<readonly [Schemas["Place"], string]>;
 
 const PILL =
 	"rounded-full px-3.5 py-1.5 text-[13px] font-bold focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring";
@@ -58,7 +58,7 @@ export function HeardOf() {
 	if (asked(account)) return null;
 
 	const remember = () => window.localStorage.setItem(keyFor(account), "1");
-	const answer = (place: string) => {
+	const answer = (place: Schemas["Place"]) => {
 		remember();
 		setState("thanked");
 		// A lost answer is one tap fewer: nobody is asked twice for it.
