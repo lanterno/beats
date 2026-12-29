@@ -479,7 +479,7 @@ retention ended.
 
 `/api/export` returns the authenticated user's data. Nothing is held back behind a tier.
 
-- **`/full`**, a JSON backup (version `1.4`), holds everything a day job's balance and a
+- **`/full`**, a JSON backup (version `1.5`), holds everything a day job's balance and a
   client's bill are made of: every project, archived ones too, with its contract; every
   session; every absence, including one kept from when its project was a day job; every
   balance adjustment; every client, archived ones too; every project's billing; every
@@ -510,10 +510,11 @@ database until deleted. Nor are an authenticator app and its recovery codes, whi
 somebody's way past it in a file, connected assistants, API keys, what assistants asked you to approve and
 what they changed, which expire as above.
 
-`POST /api/export/import` takes a `/full` file back, a `1.3` one from before assistants'
-notes were exported, a `1.2` one from before billing budgets were, a `1.1` one from before
-billing was or a `1.0` one from before absences and adjustments were, into the account that
-sends it. Re-importing is safe: projects, sessions, clients and assistants' notes are
+`POST /api/export/import` takes a `/full` file back, a `1.4` one from before the biometric
+days were exported, a `1.3` one from before assistants' notes were, a `1.2` one from before
+billing budgets were, a `1.1` one from before billing was or a `1.0` one from before absences
+and adjustments were, into the account that sends it.
+Re-importing is safe: projects, sessions, clients and assistants' notes are
 matched by id, a billing by its project, a billing budget by its client or project, a
 billable mark by its session, an absence or an adjustment by its project and date. An import
 never deletes, so the account's own billing budgets survive a file without them. The file is

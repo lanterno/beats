@@ -456,12 +456,14 @@ the import refuse a kind change on a billed project (409
 
 ## The backup
 
-`GET /api/export/full` is version `1.4`. Since 1.2, beside the projects,
+`GET /api/export/full` is version `1.5`. Since 1.2, beside the projects,
 sessions, absences and adjustments it carries `clients` (archived ones
 too, ids kept), `project_billing` and `billable_overrides`; 1.3 added
 `billing_budgets`, every budget whose scope still exists (a client, or a
-project that is still billed), archived scopes included, and 1.4 the notes
-assistants left ([mcp.md](mcp.md)), which no bill is made of. The sessions CSV
+project that is still billed), archived scopes included, 1.4 the notes
+assistants left ([mcp.md](mcp.md)), which no bill is made of, and 1.5 the
+daily health figures ([body-data.md](body-data.md)), which an import
+leaves out. The sessions CSV
 keeps its columns, which are a contract with spreadsheets, and billing has
 its own report; its days and times are those of the `tz` asked for (UTC
 without one) and its minutes go to the hundredth, so that a sum of them
