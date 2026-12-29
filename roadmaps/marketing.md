@@ -128,10 +128,6 @@ and the minutes of each are on the *Plan* page.
   `api/scripts/sample_freelancer.py`, so a change to that person is made in both.
 - [ ] Once the owner has chosen the word (*Still the owner's*): the German month sheet's title gets a word
   that people type into a search (S). Expect nothing from search for weeks.
-- [ ] One more answer to *Where did you hear of LifePete?*: a report or a sheet somebody sent me (S).
-  PRIVACY.md first. This answer is the only way to learn whether the line under a report ever brings a person.
-  Expect it to stay at zero for a long time: the question is put only to somebody who has made an account and
-  finished a session, and a client who reads a report is asked nothing.
 - [ ] The pages a person uses are run through the accessibility checker that the back office's pages pass,
   and the daily look from outside measures one speed figure for the home page (M). This brings nobody. It
   tells us when a page becomes harder to use or slower.
@@ -457,7 +453,9 @@ pages, by the job they serve*). What an employer would check in the record is in
   visitor's device.
 - **Three doors for one person cannot be counted** inside the promises: the month sheet loads no counter, and
   only presses on its links are counted; a report link keeps no count of who opens it; and the link under a
-  report carries no referrer. So the tap above gets one more answer (*Work*), and nothing else is added.
+  report carries no referrer. So the tap above has an answer for them, *A report or sheet sent to me*, and
+  nothing else is added. Expect that count to stay at zero for a long time: the question is put only to
+  somebody who has made an account and finished a session, and a client who reads a report is asked nothing.
 - **GitHub:** stars, and views and referrers, which it keeps for 14 days. Not clones, which follow our own CI
   runs almost exactly.
 - **Stores and the image registry** show their own totals. Copies people run themselves cannot be counted. A
