@@ -8718,7 +8718,7 @@ export interface components {
          * Place
          * @enum {string}
          */
-        Place: "friend" | "work" | "search" | "assistant" | "forum" | "article" | "github" | "store" | "obsidian" | "elsewhere";
+        Place: "friend" | "report" | "work" | "search" | "assistant" | "forum" | "article" | "github" | "store" | "obsidian" | "elsewhere";
         /** PlanAskedInfo */
         PlanAskedInfo: {
             /** Targets */

@@ -7830,6 +7830,7 @@
       "Place": {
         "enum": [
           "friend",
+          "report",
           "work",
           "search",
           "assistant",
