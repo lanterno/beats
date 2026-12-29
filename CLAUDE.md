@@ -205,7 +205,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   docker run -d --name beats-dev-mongo -p 27019:27017 mongo:9
   cd api && DB_DSN=mongodb://localhost:27019 DB_NAME=beats_dev JWT_SECRET=<32+ bytes> \
     FORWARDED_ALLOW_IPS=127.0.0.1 uv run uvicorn --app-dir src server:app --port 7999 --no-proxy-headers &
-  cd ui && DB_DSN=mongodb://localhost:27019 DB_NAME=beats_dev JWT_SECRET=<same> pnpm e2e
+  cd ui && DB_DSN=mongodb://localhost:27019 DB_NAME=beats_dev JWT_SECRET=<same> \
+    FORWARDED_ALLOW_IPS=127.0.0.1 pnpm e2e
   ```
 - **The shop window** is what a stranger meets, looked at from outside once a day by
   `.github/workflows/shop-window.yml`: `scripts/shop_window.py` (the newest release, the
