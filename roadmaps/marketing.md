@@ -142,9 +142,6 @@ and the minutes of each are on the *Plan* page.
   PRIVACY.md first. This answer is the only way to learn whether the line under a report ever brings a person.
   Expect it to stay at zero for a long time: the question is put only to somebody who has made an account and
   finished a session, and a client who reads a report is asked nothing.
-- [ ] The first run is looked at in a browser as narrow as a small phone, 360 px wide, and what does not fit
-  there is mended (S). The home page, both month sheets and the page for a new account fit that width without
-  sliding sideways (lifepete.com, looked at on 2026-12-29).
 - [ ] The pages a person uses are run through the accessibility checker that the back office's pages pass,
   and the daily look from outside measures one speed figure for the home page (M). This brings nobody. It
   tells us when a page becomes harder to use or slower.
