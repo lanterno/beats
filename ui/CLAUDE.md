@@ -154,7 +154,10 @@ has no home page, and there `index.html` stays the shell.
 `node scripts/made-up-organisation.mjs` makes an organisation of eight the same way, to look
 at on a copy of your own: contracts, one of which counts its own project alone, days off,
 months approved and one waiting. With `--show` it leaves the owner's window and an employee's
-open. Both scripts take their people from `scripts/people.mjs`.
+open. Both scripts take their people from `scripts/people.mjs`. The freelance half of the
+person in the home page's pictures is also written as a backup file by
+`api/scripts/sample_freelancer.py`, for the sample report a visitor opens, so a change to the
+clients, rates or sessions is made in both.
 
 ## The month sheet
 

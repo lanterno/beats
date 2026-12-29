@@ -143,6 +143,9 @@ async function sam() {
 	const month = iso(lastMonth).slice(0, 7);
 	const from = iso(new Date(today.getFullYear(), 0, 1));
 	const days = workdays(lastMonth, new Date(today.getFullYear(), today.getMonth(), 1));
+	// These clients, rates and sessions are also in api/scripts/sample_freelancer.py, which
+	// writes them as a backup file for the sample report and is held to November 2026's
+	// figures by test_api_reports.py. Change them in both.
 	const clients = [
 		{ name: "Studio Kite", rate: 9500, projects: ["Website", "Newsletter"], limit: 40 },
 		{ name: "Harbour Books", rate: 8000, projects: ["Online shop"], limit: null },
