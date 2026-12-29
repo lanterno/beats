@@ -235,7 +235,7 @@ function Hero() {
 				</Card>
 				<Card title="A month to hand over">
 					<p>
-						Any month downloads as a CSV file with a row for each day you worked. The rest exports
+						Any month of your job downloads as a CSV file with a row for each day. The rest exports
 						too, as CSV or JSON.
 					</p>
 				</Card>
@@ -366,7 +366,7 @@ function Employer() {
 					phone={employerPhone}
 					size={[1392, 940]}
 					phoneSize={[764, 940]}
-					alt="The page an employee opens to see what the employer sees: the project, the month's 136.83 hours, a balance of 2.2 hours ahead, and each session's start, end and length."
+					alt="The page an employee opens to see what the employer sees: the project, the month's 153.13 hours, a balance of 10.5 hours ahead, and each session's start, end and length."
 					caption="Every member can open this page. It is the employer's own view, narrowed to them."
 				/>
 			</div>
