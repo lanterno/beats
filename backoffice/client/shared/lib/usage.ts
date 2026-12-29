@@ -205,6 +205,7 @@ export function doorName({ kind, provider }: Pick<OnlyDoor, "kind" | "provider">
 /** The API's places (domain/heard_of.py) as a reader says them. */
 const PLACES: Record<string, string> = {
 	friend: "a friend",
+	report: "a report or sheet sent to them",
 	work: "work",
 	search: "a search",
 	assistant: "an AI assistant",
