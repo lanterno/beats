@@ -8,6 +8,7 @@ from enum import StrEnum
 
 class Place(StrEnum):
     FRIEND = "friend"
+    REPORT = "report"
     WORK = "work"
     SEARCH = "search"
     ASSISTANT = "assistant"
