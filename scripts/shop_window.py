@@ -171,6 +171,8 @@ def pages() -> None:
     check(b"<h1" in home, "the home page says what it says without a script")
     # Cloudflare hides an address unless the page marks it (docs/pricing.md, *The beta*).
     check(b'href="mailto:' in home, "the home page gives the address to write to without a script")
+    for path in ("/month.html", "/monat.html"):
+        check(b"<h1" in get(f"{SITE}{path}")[2], f"{path} says what it says without a script")
     for path, wanted in (("/sign-in", 200), ("/project/any", 200), ("/no-such-page", 404)):
         status, _, _ = get(f"{SITE}{path}")
         check(status == wanted, f"{path} answers {wanted}", str(status))
