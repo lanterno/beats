@@ -5,7 +5,11 @@ Split out of `test_api.py` at the size ceiling (CLAUDE.md § Conventions); the
 harness is `conftest.py`'s and the shared fixtures `api_helpers.py`'s.
 """
 
+import json
+import runpy
 from datetime import date, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -28,6 +32,7 @@ from api_helpers import (
 )
 
 DAY = timedelta(days=1)
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 
 
 class TestReportLinksAPI:
@@ -347,6 +352,46 @@ class TestReportLinksAPI:
         report = _read_report(client, link["token"]).json()
 
         assert report["billable_hours"] == 3.0
+
+    def test_the_made_up_freelancers_file_reads_as_the_home_page_says(self, client, auth_headers):
+        """`scripts/sample_freelancer.py` writes the backup behind the sample
+        report. Imported whole, a link over its November 2026 reads what the
+        alt text of the Studio Kite picture in HomePage.tsx states, so a change
+        here means the picture is retaken and the sample made again."""
+        script = runpy.run_path(str(SCRIPTS / "sample_freelancer.py"))
+        november, zurich = date(2026, 11, 1), ZoneInfo("Europe/Zurich")
+        backup = script["backup"](november, zurich)
+
+        imported = client.post(
+            "/api/export/import",
+            params={"tz": "Europe/Zurich"},
+            files={"file": ("backup.json", json.dumps(backup), "application/json")},
+            headers=auth_headers,
+        )
+
+        assert imported.status_code == 200, imported.text
+        assert imported.json()["skipped"] == []
+        counts = imported.json()["imported"]
+        assert (counts["projects"], counts["beats"]) == (3, 13)
+        assert (counts["clients"], counts["project_billing"]) == (2, 3)
+        # By its id in the file: the account holds other clients of the name.
+        kite = next(c["id"] for c in backup["clients"] if c["name"] == "Studio Kite")
+        link = _mint_link(
+            client, auth_headers, kite, first="2026-11-01", last="2026-11-30", tz="Europe/Zurich"
+        )
+        report = _read_report(client, link["token"]).json()
+        assert report["billable_hours"] == 21.75
+        assert report["amount_minor"] == 206625
+        assert report["unpriced_hours"] == 0.0
+        assert len(report["entries"]) == 9
+        assert [line["project_name"] for line in report["lines"]] == ["Newsletter", "Website"]
+        # What the script prints for whoever runs it is what the link then reads.
+        printed = script["report"](november, zurich)
+        assert (float(printed.billable_hours), printed.amount_minor, len(printed.entries)) == (
+            report["billable_hours"],
+            report["amount_minor"],
+            len(report["entries"]),
+        )
 
 
 def _whole(month: date) -> dict:
