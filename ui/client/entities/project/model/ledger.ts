@@ -11,7 +11,7 @@
  * "·· 3 weeks away · Jul 6 – 26 · vacation ··".
  */
 
-import { addIsoDays, formatShortDate, longDate, mondayOfIso } from "@/shared/lib";
+import { addIsoDays, csvCell, formatShortDate, longDate, mondayOfIso } from "@/shared/lib";
 import {
 	balanceIsFinal,
 	formatHours,
@@ -360,12 +360,6 @@ export function ledgerRows(
 		rows.push(...inWeek.filter((r) => !isEnded(r)).sort(newestFirst));
 	}
 	return collapseQuiet(rows);
-}
-
-function csvCell(value: string | number | null): string {
-	if (value === null) return "";
-	const text = String(value);
-	return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 /**

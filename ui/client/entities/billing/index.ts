@@ -43,6 +43,8 @@ export {
 	billingBudgetState,
 	type ClientBilling,
 	type CurrencyTotal,
+	clientMonthCsv,
+	clientMonthFilename,
 	describeBillingBudget,
 	type EntryBillable,
 	entryBillable,

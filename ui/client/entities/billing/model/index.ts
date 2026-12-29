@@ -3,6 +3,8 @@
 // The Clients page's month navigator
 export { isFutureMonth, monthOf, monthTitle, nextMonth, prevMonth } from "./billingMonth";
 export { type BillingBudgetWords, billingBudgetState, describeBillingBudget } from "./budget";
+// A client's month as a file, written here
+export { clientMonthCsv, clientMonthFilename } from "./clientMonthFile";
 // Mappers
 export {
 	toApiBillingBudgetInput,

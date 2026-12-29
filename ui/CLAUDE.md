@@ -456,8 +456,9 @@ already returned in `totals`), the index to the panels beside the sentence
 to no one. An overview row is a fragment link to that client's panel (`anchors.ts`), not
 a `?client=` that shows one at a time: the month is read by comparing clients, so every
 figure stays on the page. Each panel's header carries its actions — Edit, *Share a
-report* (which opens `ReportLinksBlock`, still reading nothing until it is open), Budget,
-Archive, Delete — and a state is always a word on a wash (`Chip`), never a colour alone. The sidebar offers it once there is a client or a freelance project
+report* (which opens `ReportLinksBlock`, still reading nothing until it is open), *Month as
+CSV* once the month has a line, Budget, Archive, Delete — and a state is always a word on a
+wash (`Chip`), never a colour alone. The sidebar offers it once there is a client or a freelance project
 (`useShowClients`). Every hour and amount is the API's `/api/billing/month`; the SPA
 never prices. Money is integer minor units with the API's `minor_units`
 (`shared/lib/money.ts`: `formatMoney`; `parseAmount` reads the string, never
@@ -495,6 +496,19 @@ link fails, because the API answers one 404 for all of them. Its `<title>` is th
 the range, never the app's name. It reads through
 `getPublic`, a GET that never attaches the session, so the page cannot read differently
 for its owner than for the client they sent it to.
+
+*Month as CSV* is a file the browser writes, not one the API sends (docs/billing.md, *The
+month as a file*): `clientMonthCsv` in `entities/billing/model/clientMonthFile.ts` turns the
+`ClientBilling` the panel already holds into the text, so the file is what the page shows.
+It prices and sums nothing: hours are the API's hundredths, written with two decimals as the
+panel's table writes a line's, and money is the API's minor units with the decimal point put
+into the string (`minorToInput`). The file's name (`clientMonthFilename`) says where a month
+stops that had not ended when the page read it. The pieces
+any such file needs are in `shared/lib`: `csvCell` and `typedCsvCell` (`csv.ts`; a cell of
+text somebody typed gets an apostrophe where a spreadsheet would run it as a formula),
+`fileSlug` for a typed name inside a file's name, which the timesheet's name uses too, and
+`saveFile` beside `downloadFile`, for text that needs no request. The byte order mark is
+written as its escape, never as the character.
 
 ## Organisations
 

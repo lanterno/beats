@@ -16,9 +16,13 @@
  * projects', each a sentence and a meter with a pencil that opens
  * `BillingBudgetDialog` for that scope. Without a budget of its own the
  * panel offers a quiet "Set a budget", and nothing more.
+ *
+ * *Month as CSV* saves the month the panel shows as a file
+ * (`clientMonthCsv`): written here from the figures already read, so it
+ * asks the API nothing and is offered once the month has a line.
  */
 
-import { ChevronRight, Gauge, Pencil, Share2 } from "lucide-react";
+import { ChevronRight, Download, Gauge, Pencil, Share2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -33,6 +37,8 @@ import {
 	BillableSwitch,
 	BillingBudgetDialog,
 	BillingBudgetRow,
+	clientMonthCsv,
+	clientMonthFilename,
 	entryBillable,
 	inForceOn,
 	ReportLinksBlock,
@@ -48,6 +54,7 @@ import {
 	hoursText,
 	parseIsoDate,
 	parseUtcIso,
+	saveFile,
 } from "@/shared/lib";
 import { Button, Chip, Panel } from "@/shared/ui";
 import { clientSectionId } from "./anchors";
@@ -326,6 +333,16 @@ export function ClientPanel({
 		});
 	};
 
+	const handleMonthFile = () => {
+		const filename = clientMonthFilename(billing.name, monthFirst, monthLast, todayIso);
+		saveFile(
+			clientMonthCsv(billing, { first: monthFirst, last: monthLast, tz, nameOf }),
+			filename,
+			"text/csv;charset=utf-8",
+		);
+		toast.success(`Downloaded ${filename}`);
+	};
+
 	const handleDelete = () =>
 		remove.mutate(billing.clientId, {
 			onSuccess: () => toast.success("Client deleted"),
@@ -404,6 +421,19 @@ export function ClientPanel({
 								<Share2 className="w-3 h-3" aria-hidden="true" />
 								Share a report
 							</button>
+							{/* The file is the lines and the entries behind them, so
+							    a month with no line has none to save. */}
+							{billing.lines.length > 0 && (
+								<button
+									type="button"
+									aria-label={`Month as CSV for ${billing.name}`}
+									onClick={handleMonthFile}
+									className={PILL}
+								>
+									<Download className="w-3 h-3" aria-hidden="true" />
+									Month as CSV
+								</button>
+							)}
 							{budgetOffered && (
 								<button
 									ref={clientBudgetButton}

@@ -1356,3 +1356,130 @@ Each addable later without migrating data:
   (stage 2, [organisations.md](organisations.md)). Stage 2 settled the notes
   question for both: an organisation reads an entry's note, a report link
   still does not.
+
+---
+
+## The month as a file
+
+> A freelancer who writes the invoice somewhere else wants the month to take
+> along: what was worked for one client, day by day, and what it comes to.
+
+*Month as CSV*, in the header of a client's panel on the Clients page, saves
+that client's month as one file. A report link is for the client to read;
+this is for the owner to keep, to paste into an invoice or to hand to
+whoever does the books.
+
+### Decisions
+
+"Decision N" in this section means one of its own.
+
+1. **The browser writes it**, from the client's month the page already holds
+   (`clientMonthCsv`, `ui/client/entities/billing/model/clientMonthFile.ts`).
+   There is no route for it and no request: the file is what the panel
+   shows, to the hundredth and to the minor unit, and it cannot be refused.
+   Nothing is priced, summed or rounded on the way: the hours are the
+   API's, and the money is the API's integer minor units with the decimal
+   point put into the string (`minorToInput`), never through a float.
+2. **CSV only**, in the house format of the timesheet's file
+   ([work-contracts.md](work-contracts.md), *The file*): RFC 4180,
+   comma-separated, a dot for decimals, CRLF line ends, one header row and
+   no other metadata.
+3. **It starts with a byte order mark**, which the timesheet's does not.
+   This file carries names somebody typed ("Büro Müller"), and a
+   spreadsheet that opens a CSV by a double click reads one without the mark
+   in the machine's own code page.
+4. **One header, three kinds of row**, told apart by the first column,
+   `kind`: an `entry` row for each billable entry, oldest first; a `line` row
+   for each of the month's lines, in the order of the panel's table; one
+   `total` row, last, as the timesheet ends. The lines and the total are the
+   money; the entries are the days behind them.
+5. **Billable entries only**, as a report link shows (1c, *What a link
+   shows*). The file's next reader is the client or an accountant, so
+   nothing has to be deleted from it first. What is not billed stays on the
+   page.
+6. **No note and no tag.** The month's entries carry neither (1c
+   decision 6), and the file adds nothing the page was not given.
+7. **Money is decimal text** with exactly the currency's `minor_units`
+   decimals, no symbol and no thousands separator, and `currency` on every
+   row: `2550.00` in EUR, `2550` in JPY, `25.500` in KWD. There is no
+   `amount_minor` column: someone adding up a column wants 2550.00, not
+   255000.
+8. **Hours are the API's, to 0.01.** An entry row has its rate and no
+   amount: an amount is rounded once per line (*Lines and rounding*), so an
+   entry has none. Each entry's hours are rounded on their own, so a line's
+   entries can differ from the line by hundredths, as on a report link; the
+   lines are the figures.
+9. **`date` is the local day the entry started on**, the day the API put it
+   on, and `start` and `end` are `HH:MM` in the timezone the page read the
+   month in, as the panel's entries show them.
+10. **A typed cell cannot start a formula.** A client's or a project's name
+    that begins with `=`, `+`, `-`, `@`, a tab or a carriage return gets an
+    apostrophe in front (`typedCsvCell`, `ui/client/shared/lib/csv.ts`).
+    Both names are the owner's own, since an organisation's project is never
+    billed here; the guard is the habit for any file with typed text in it.
+    A figure is never guarded: an apostrophe would make it text.
+11. **Offered once the month has a line.** A month with entries and nothing
+    billable has no file. An archived client keeps it, and so does a month
+    already over.
+12. **The file's name** is `LifePete-billing-{client}-{YYYY-MM}.csv`, and
+    `…-{YYYY-MM}-through-{DD}.csv` while the month runs, as the timesheet's:
+    a finished month keeps one name, and one that will still grow says where
+    it stopped. The day in the name is the last one the page read, so a month
+    read on the 15th and saved after it ended still says `through-15`
+    (`clientMonthFilename`).
+13. **PRIVACY.md says what it holds**, beside the timesheet, under *Export
+    and deletion*.
+
+### The file
+
+The columns, in this order; a new one goes last:
+
+`kind,client,project,date,through,start,end,hours,rate,amount,currency`
+
+| `kind` | `project` | `date` | `through` | `start`, `end` | `hours` | `rate` | `amount` |
+|---|---|---|---|---|---|---|---|
+| `entry` | its name | the local day it started on | blank | `HH:MM` | the entry's | the entry's, blank with no rate | blank |
+| `line` | its name | the line's first day | its last | blank | the line's | the line's, blank with no rate | the line's, blank with no rate |
+| `total` | blank | the month's first day | its last, today while it runs | blank | the month's billable hours | blank | the month's amount, blank when no line has one |
+
+`client` and `currency` are on every row. Studio Kite's October, in EUR,
+with Website at €85.00 an hour and €95.00 from the 15th (entries abridged):
+
+```
+kind,client,project,date,through,start,end,hours,rate,amount,currency
+entry,Studio Kite,Website,2026-10-02,,09:00,11:30,2.50,85.00,,EUR
+entry,Studio Kite,Website,2026-10-15,,13:00,17:15,4.25,95.00,,EUR
+line,Studio Kite,Website,2026-10-01,2026-10-14,,,30.00,85.00,2550.00,EUR
+line,Studio Kite,Website,2026-10-15,2026-10-31,,,11.50,95.00,1092.50,EUR
+total,Studio Kite,,2026-10-01,2026-10-31,,,41.50,,3642.50,EUR
+```
+
+- **A sum filters on `kind`.** The `hours` column holds the entries, the
+  lines and the total, so adding all of it up counts the month three times:
+  the `line` rows add up to the `total` row.
+- **Under a German locale** a spreadsheet expects semicolons and a decimal
+  comma. Its import dialog reads this file, with the comma as the separator
+  and the point as the decimal sign, as it reads the timesheet's; left to
+  guess, it may read `11.12` hours as a date.
+- **The file is the page's month as it was read.** It is made from what is
+  on the screen, so a month read a while ago gives the figures of then;
+  nothing is versioned.
+
+### Left out of the file
+
+Each addable later:
+
+- **Other formats**: xlsx, PDF, a page to print for a client's month, and a
+  semicolon or decimal-comma variant.
+- **Notes and tags** (decision 6).
+- **What is not billed**: non-billable entries and the hours not billed.
+- **More of an entry or a line**: where a rate came from, whether an entry
+  was marked by hand, an amount per entry, an `amount_minor` column,
+  internal ids.
+- **Another cut**: every client in one file, or a range other than a month.
+- **An invoice's own fields**: a number, tax, a due date, addresses, the
+  client's contact.
+- **Other places**: a route in the API, `/api/v1`, an assistant's resource,
+  and the public report page (1c's cut stays). A script reads the same
+  figures as JSON from `/api/v1/billing` and `/api/v1/billing/sessions`
+  ([public-api.md](public-api.md)).

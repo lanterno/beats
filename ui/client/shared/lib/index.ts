@@ -2,6 +2,8 @@
 export { shortBundleLabel } from "./bundleLabel";
 // Class name utility
 export { cn } from "./cn";
+// Cells of a CSV the page writes itself
+export { csvCell, typedCsvCell } from "./csv";
 // Date utilities
 export {
 	addIsoDays,
@@ -30,8 +32,10 @@ export {
 	toIsoDate,
 	toLocalDatetimeLocalString,
 } from "./date";
-// Authenticated file download
-export { downloadFile } from "./downloadFile";
+// A file to keep: fetched with the session, or written by the page
+export { downloadFile, saveFile } from "./downloadFile";
+// A typed name inside a file's name
+export { fileSlug } from "./fileSlug";
 // Flow-window aggregation (insights)
 export {
 	aggregateFlowBy,

@@ -11,7 +11,7 @@
  */
 
 import { APP_NAME } from "@/shared/config";
-import { addIsoDays, earlierIso, formatDateShort, parseIsoDate } from "@/shared/lib";
+import { addIsoDays, earlierIso, fileSlug, formatDateShort, parseIsoDate } from "@/shared/lib";
 import { sortTerms } from "./contract";
 import type { Contract } from "./types";
 
@@ -74,21 +74,13 @@ export function timesheetMonthLabel({ month, last, partial }: TimesheetMonth): s
 	return partial ? `${name} (through ${formatDateShort(parseIsoDate(last) ?? new Date(0))})` : name;
 }
 
-/** "Acme AG" → "acme-ag"; a name with nothing to keep reads "project". */
-function slug(name: string): string {
-	const kept = name
-		.toLowerCase()
-		.replace(/[^\p{L}\p{N}]+/gu, "-")
-		.replace(/^-+|-+$/g, "");
-	return kept || "project";
-}
-
 /**
  * "LifePete-timesheet-acme-ag-2026-09.csv", and "…-2026-10-through-15.csv"
  * for a month cut short: a re-download of a finished month keeps one name,
- * and one that will still grow says where it stopped.
+ * and one that will still grow says where it stopped. A name with nothing
+ * to keep reads "project".
  */
 export function timesheetFilename(projectName: string, sheet: TimesheetMonth): string {
 	const through = sheet.partial ? `-through-${sheet.last.slice(8, 10)}` : "";
-	return `${APP_NAME}-timesheet-${slug(projectName)}-${sheet.month}${through}.csv`;
+	return `${APP_NAME}-timesheet-${fileSlug(projectName, "project")}-${sheet.month}${through}.csv`;
 }

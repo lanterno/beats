@@ -8,7 +8,8 @@
  * and meter, the header's Budget control setting the client's first one,
  * nothing at all in a month already over, and a line of its own when the
  * budgets cannot be read. The header also carries the shared reports, which
- * still read nothing until they are opened.
+ * still read nothing until they are opened, and the month as a file, once
+ * the month has a line to put in it.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -150,6 +151,40 @@ describe("ClientPanel", () => {
 		await userEvent.click(share);
 		expect(share).toHaveAttribute("aria-expanded", "true");
 		expect(within(panel).getByText("Shared reports")).toBeVisible();
+	});
+
+	it("offers the month as a file once it has a line, and not for entries that bill nothing", () => {
+		const entry = {
+			beatId: "b1",
+			projectId: "p1",
+			day: "2026-10-02",
+			start: "2026-10-02T07:00:00Z",
+			end: "2026-10-02T09:30:00Z",
+			hours: 2.5,
+			billable: false,
+			overridden: true,
+		};
+		const unbilled = renderPanel({ ...KITE, nonBillableHours: 2.5, entries: [entry] });
+		expect(within(unbilled).queryByRole("button", { name: /Month as CSV/ })).toBeNull();
+		cleanup();
+
+		const line = {
+			projectId: "p1",
+			projectName: "Website",
+			first: "2026-10-02",
+			last: "2026-10-02",
+			hours: 2.5,
+		};
+		const billed = renderPanel({
+			...KITE,
+			billableHours: 2.5,
+			unpricedHours: 2.5,
+			lines: [line],
+			entries: [{ ...entry, billable: true, overridden: false }],
+		});
+		expect(
+			within(billed).getByRole("button", { name: "Month as CSV for Studio Kite" }),
+		).toBeVisible();
 	});
 
 	it("draws each budget's row, and offers one for the client while it has none", () => {
