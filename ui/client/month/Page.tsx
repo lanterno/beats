@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { APP_NAME } from "../shared/config/brand";
 import { Contract } from "./Contract";
 import { length } from "./fields";
@@ -37,21 +37,7 @@ export function Page({ language }: { language: Language }) {
 	const shown = [month, settings?.from ?? month].sort()[1]!;
 
 	return (
-		<main>
-			<nav className="screen">
-				<a href="/">{APP_NAME}</a>
-				<a
-					href={language === "de" ? "/month.html" : "/monat.html"}
-					hrefLang={language === "de" ? "en" : "de"}
-				>
-					{words.other}
-				</a>
-			</nav>
-			<header className="screen">
-				<h1>{words.title}</h1>
-				<p>{words.lead}</p>
-				<p className="soft">{words.kept}</p>
-			</header>
+		<Frame language={language}>
 			{refused && (
 				<p role="alert" className="panel screen">
 					{words.notSaved}
@@ -81,6 +67,34 @@ export function Page({ language }: { language: Language }) {
 				/>
 			)}
 			<Backup sheet={sheet} today={today} language={language} onRead={keep} />
+		</Frame>
+	);
+}
+
+/**
+ * The page around the sheet, the same for everybody. Alone it is what the HTML holds before
+ * the script has run (unscripted.tsx), so nothing in it may read the clock, the storage or
+ * the browser, and a word added here is in the HTML too.
+ */
+export function Frame({ language, children }: { language: Language; children?: ReactNode }) {
+	const words = wordsFor(language);
+	return (
+		<main className={children === undefined ? "unscripted" : undefined}>
+			<nav className="screen">
+				<a href="/">{APP_NAME}</a>
+				<a
+					href={language === "de" ? "/month.html" : "/monat.html"}
+					hrefLang={language === "de" ? "en" : "de"}
+				>
+					{words.other}
+				</a>
+			</nav>
+			<header className="screen">
+				<h1>{words.title}</h1>
+				<p>{words.lead}</p>
+				<p className="soft">{words.kept}</p>
+			</header>
+			{children}
 			<Links language={language} />
 			<footer className="screen soft">
 				<a href="/overtime-balance.html">{words.how}</a>

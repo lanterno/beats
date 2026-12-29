@@ -23,6 +23,7 @@ pnpm install
 pnpm dev                  # Vite dev server on :8080
 pnpm build                # production build → dist/spa/
 pnpm build:home           # then lifepete.com's home page as HTML (its deploy alone; needs VITE_API_URL)
+pnpm build:month          # lifepete.com's month sheet, its words as HTML (its deploy alone)
 
 # Quality
 pnpm lint                 # biome check

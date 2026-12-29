@@ -258,7 +258,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   repository secrets, and `VITE_IMPRINT_URL` shows the links. The same script writes the articles of `site/`, whose
   figures are checked against the app's own arithmetic. Never put a page of ours into
   `ui/public/`, which everybody's own copy carries. The month sheet, `ui/client/month/`, is the one such page
-  with a script: `pnpm build:month` in the same job. Its holidays and the balances its tests are held to come
+  with a script: `pnpm build:month` in the same job, which also writes the page's words into its HTML
+  (ui/CLAUDE.md, *The month sheet*). Its holidays and the balances its tests are held to come
   from `api/scripts/dump_month_sheet.py`. `scripts/site_page.py` is the frame both
   page scripts fill. Only the standard library in `gen_pages.py`: the job has no `uv`.
 - **The documentation** on lifepete.com, `/docs/`, is Markdown in `site/docs/`, rendered by

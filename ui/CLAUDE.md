@@ -156,6 +156,18 @@ at on a copy of your own: contracts, one of which counts its own project alone, 
 months approved and one waiting. With `--show` it leaves the owner's window and an employee's
 open. Both scripts take their people from `scripts/people.mjs`.
 
+## The month sheet
+
+`client/month/` is lifepete.com/month.html and /monat.html, a page beside the app with a build
+of its own (`vite.month.config.ts`), in no copy somebody runs. `Frame` in `Page.tsx` is the page
+around the sheet, the same for everybody: `pnpm build:month` renders it alone in Node
+(`unscripted.tsx`, `scripts/prerender-month.mjs`) and writes it into both files, for readers
+that run no script. Unlike the home page, the browser does not go on from it: `main.tsx` draws
+the page anew, since the sheet comes from the browser's storage and its months from the clock.
+So nothing in `Frame` may read the clock, the storage or the browser, and a word added to it is
+in the HTML too. Until the script has drawn, `month.css` holds back what stands below the sheet
+(`.unscripted`). `pnpm dev:month` shows the page without these words.
+
 ## The timer and the first screen
 
 `useTimer` lives once, in `Layout`; calling it again would be a second clock. A page reaches

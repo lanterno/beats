@@ -269,6 +269,24 @@ tbody th button:hover {
 .paper {
 	display: none;
 }
+/* Before the script has drawn the sheet (unscripted.tsx): what stands below it waits, so that
+   it is not shown where the sheet will be, with buttons that do nothing yet. A reader that
+   runs no script is shown all of it. */
+@media (scripting: enabled) {
+	.unscripted > .more,
+	.unscripted > footer {
+		visibility: hidden;
+	}
+}
+/* The sentence such a reader is shown after the page (month.html), in the page's column. */
+@media (scripting: none) {
+	noscript {
+		display: block;
+		max-width: 56rem;
+		margin: 0 auto;
+		padding: 0 1rem 1.25rem;
+	}
+}
 @media (max-width: 40rem) {
 	.wide {
 		display: none;
