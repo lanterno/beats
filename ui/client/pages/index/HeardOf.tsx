@@ -17,6 +17,7 @@ import { Panel } from "@/shared/ui";
 /** The API's `Place` (domain/heard_of.py): an id it does not take fails the typecheck. */
 const PLACES = [
 	["friend", "A friend"],
+	["report", "A report or sheet sent to me"],
 	["work", "Work"],
 	["search", "A search"],
 	["assistant", "An AI assistant"],
