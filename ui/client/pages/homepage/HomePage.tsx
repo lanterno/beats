@@ -414,7 +414,7 @@ function Employer() {
 				<div className="homepage-cards is-one">
 					<Card title="It sees, on its own projects">
 						<ul className="homepage-list">
-							<li>your name or email address</li>
+							<li>your name and an email address</li>
 							<li>when each session started and ended, and its note</li>
 							<li>days off: the date and the kind</li>
 							<li>the contract, and the balance it comes to</li>
@@ -423,7 +423,6 @@ function Employer() {
 					<Card title="It never sees">
 						<ul className="homepage-list">
 							<li>your own projects, not even that you have any</li>
-							<li>whether your timer is running now</li>
 							<li>which apps you use, or how focused you were</li>
 							<li>your calendar, or what you ask an assistant</li>
 						</ul>
