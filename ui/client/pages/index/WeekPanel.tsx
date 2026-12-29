@@ -42,7 +42,7 @@ export function WeekPanel() {
 				: `${formatDateShort(start)} — ${formatDateShort(end)}`;
 
 	return (
-		<Panel padding="p-0" className="overflow-hidden">
+		<Panel role="region" aria-label="Week" padding="p-0" className="overflow-hidden">
 			{/* Navigation row */}
 			<div className="flex flex-wrap items-center gap-2 px-5 pt-4 pb-2">
 				<button

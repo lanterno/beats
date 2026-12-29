@@ -11,6 +11,10 @@ import clientsPicture from "./pictures/clients.webp";
 import clientsPhone from "./pictures/clients-phone.webp";
 import employerPicture from "./pictures/employer.webp";
 import employerPhone from "./pictures/employer-phone.webp";
+import startPicture from "./pictures/start.webp";
+import startPhone from "./pictures/start-phone.webp";
+import weekPicture from "./pictures/week.webp";
+import weekPhone from "./pictures/week-phone.webp";
 
 /*
  * What this page says is what works for whoever reads it: every claim has a picture of
@@ -174,7 +178,7 @@ function DocLink({ href, children }: { href: string; children: string }) {
 	);
 }
 
-// ───────────────────────── the balance ──────────────────────────
+// ───────────────────────── the first screen ──────────────────────────
 
 function Hero() {
 	return (
@@ -212,6 +216,69 @@ function Hero() {
 				</div>
 				<Picture
 					first
+					wide={weekPicture}
+					phone={weekPhone}
+					size={[1072, 768]}
+					phoneSize={[732, 996]}
+					alt="One person's week in the app, a row for each day: an office job from Monday to Thursday, a guitar, a Spanish course and a podcast, each with its hours, and 43 hours 12 minutes for the week."
+					caption="One person's week: a job, a course, a guitar and a podcast. The person is made up; the page is the app's."
+				/>
+			</div>
+		</section>
+	);
+}
+
+// ───────────────────────── the first timer ──────────────────────────
+
+function Start() {
+	return (
+		<section id="start" className="homepage-stop" aria-label="Start">
+			<div className="homepage-stop-text">
+				<h2 className="homepage-section-title">Give it a name and start the clock.</h2>
+				<p className="homepage-stop-body">
+					A guitar, an exam, a garden, a job: each one is a project. Start with one, and add the
+					next when you want.
+				</p>
+				<p className="homepage-stop-body">
+					Your hours from another tracker can come along as a CSV file.
+				</p>
+				{config.docsUrl ? (
+					<DocLink href={`${config.docsUrl}/switching.html`}>Coming from another tracker</DocLink>
+				) : (
+					<DocLink href={`${GITHUB_URL}/blob/main/docs/time-import.md`}>
+						Coming from another tracker
+					</DocLink>
+				)}
+			</div>
+			<Picture
+				wide={startPicture}
+				phone={startPhone}
+				size={[1104, 810]}
+				phoneSize={[764, 944]}
+				alt="The question What are you working on? with Guitar written under it, three kinds to pick from, Day job, Freelance and Side project, with Side project picked, and the button Start the clock."
+				caption="The first page of a new account."
+			/>
+		</section>
+	);
+}
+
+// ───────────────────────── the balance ──────────────────────────
+
+function Balance() {
+	return (
+		<section id="balance" className="homepage-section" aria-label="The balance">
+			<div className="homepage-stop is-inside">
+				<div className="homepage-stop-text">
+					<h2 className="homepage-section-title">
+						Are you owed any? Your balance tells you every day.
+					</h2>
+					<p className="homepage-stop-body">
+						Make your job a project and give it your contract. {APP_NAME} holds your hours against
+						it, the public holidays where you work and your time off, and says how far over or under
+						you are.
+					</p>
+				</div>
+				<Picture
 					wide={balancePicture}
 					phone={balancePhone}
 					size={[1392, 562]}
@@ -301,8 +368,9 @@ function Assistant() {
 				</Card>
 				<Card title="Then ask">
 					<ul className="homepage-asks">
-						<li>“How is my week against the contract?”</li>
+						<li>“How many hours of Spanish did I do last week?”</li>
 						<li>“What did I work on last Tuesday?”</li>
+						<li>“How is my week against the contract?”</li>
 						<li>“What does Studio Kite owe for November?”</li>
 					</ul>
 					<p>
@@ -669,6 +737,8 @@ export default function HomePage() {
 			<SkyBackdrop />
 			<Nav />
 			<Hero />
+			<Start />
+			<Balance />
 			<Clients />
 			<Assistant />
 			<Employer />

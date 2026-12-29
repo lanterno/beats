@@ -4,7 +4,7 @@
  *   node scripts/home-pictures.mjs            # the app on http://localhost:8080
  *
  * It needs the web app and an API behind it with an empty database of its own
- * (CLAUDE.md § Testing Strategy has the commands), with no mail set up. Three people
+ * (CLAUDE.md § Testing Strategy has the commands), with no mail set up. Four people
  * sign up with a passkey as anybody would, their history is written through the API's
  * own routes, and the pages are photographed. Nothing here reaches the database, so a
  * picture can only show what the app shows.
@@ -42,11 +42,12 @@ const SIZES = [
 	{ suffix: "-phone", width: 390 },
 ];
 
-/** Photographs what `find` answers, with a little of the sky around it. */
-async function picture(page, path, name, find, { height } = {}) {
-	for (const { suffix, width } of SIZES) {
+/** Photographs what `find` answers, with a little of the sky around it, once `prepare` is done. */
+async function picture(page, path, name, find, { height, sizes = SIZES, prepare } = {}) {
+	for (const { suffix, width } of sizes) {
 		await page.setViewportSize({ width, height: 2400 });
 		await page.goto(`${APP}${path}`);
+		await prepare?.(page);
 		const target = find(page);
 		await target.waitFor();
 		// The bar at the top of a narrow page floats over what is under it.
@@ -90,6 +91,70 @@ async function write(file, png, type, quality) {
 	console.log(
 		`${file.split("/").pop()}  ${width}×${height}  ${Math.round(bytes.length / 1024)} KB`,
 	);
+}
+
+// ───────────────── Alex: a job, a course, a guitar and a podcast ─────────────────
+
+/** The week of the first screen: last week, which has no day still to come. */
+async function alex() {
+	const { page, ask } = await signUp("alex");
+	await picture(
+		page,
+		"/",
+		"start",
+		(p) => p.locator(".panel", { has: p.getByRole("button", { name: "Start the clock" }) }),
+		{
+			prepare: async (p) => {
+				await p.getByLabel("What are you working on?").fill("Guitar");
+				await p.evaluate(() => document.activeElement?.blur());
+			},
+		},
+	);
+
+	const week = addDays(monday, -7);
+	const make = (name, color, more = {}) => ask("POST", "/projects/", { name, color, ...more });
+	const office = await make("Office", "#5b8bd8", {
+		kind: "day_job",
+		contract: {
+			terms: [{ effective_from: iso(week), schedule_type: "full_time", full_time_hours: 40 }],
+			holiday_country: "CH",
+			holiday_subdivision: "ZH",
+		},
+	});
+	const years = [...new Set([week, addDays(week, 6)].map((day) => day.getFullYear()))];
+	const holidays = await Promise.all(
+		years.map((year) => ask("GET", `/meta/holidays?country=CH&subdivision=ZH&year=${year}`)),
+	);
+	const off = new Set(holidays.flat().map((holiday) => holiday.date));
+	for (const [n, day] of workdays(week, addDays(week, 7)).entries()) {
+		if (!off.has(iso(day))) await workDay(ask, office.id, day, n, 480 + wobble(n, 18));
+	}
+
+	const spanish = await make("Spanish course", "#e08a6d");
+	const guitar = await make("Guitar", "#a78bca");
+	const podcast = await make("Podcast", "#4f9d8a");
+	// The day of the week, the hour it began and its minutes.
+	for (const [project, day, hour, minutes] of [
+		[guitar, 0, 19, 40],
+		[spanish, 1, 19, 90],
+		[guitar, 2, 20, 35],
+		[spanish, 3, 19, 45],
+		[guitar, 4, 19, 70],
+		[podcast, 5, 10, 200],
+		[guitar, 5, 17, 50],
+		[podcast, 6, 14, 110],
+		[spanish, 6, 18, 60],
+	]) {
+		await session(ask, project.id, addDays(week, day), hour * 60, minutes);
+	}
+	await picture(page, "/", "week", (p) => p.getByRole("region", { name: "Week", exact: true }), {
+		// Narrower than 640 px the week is a row a day, where a project's name has room.
+		sizes: [
+			{ suffix: "", width: 560 },
+			{ suffix: "-phone", width: 390 },
+		],
+		prepare: (p) => p.getByRole("button", { name: "Previous week" }).click(),
+	});
 }
 
 // ───────────────── Sam: a day job at 80 %, and two clients ─────────────────
@@ -257,6 +322,7 @@ async function preview() {
 mkdirSync(OUT, { recursive: true });
 try {
 	const only = process.argv[2];
+	if (!only || only === "alex") await alex();
 	if (!only || only === "sam") await sam();
 	if (!only || only === "robin") await robin();
 	if (!only || only === "preview") await preview();

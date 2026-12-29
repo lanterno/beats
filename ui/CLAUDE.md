@@ -134,7 +134,7 @@ flash, and repeats the keys and the dusk sky's hex — change them in both place
 
 `pages/homepage` is what a stranger reads at `/`. Every claim on it has a picture of the
 app, a line to paste or a link beside it, and nothing is told that is not built. It calls
-no other host but for the status file and the visitor counter. Its three pictures, each
+no other host but for the status file and the visitor counter. Its five pictures, each
 once wide and once for a phone, are made-up people in the real app, taken by
 `node scripts/home-pictures.mjs` (its head says what it needs), which also draws the card
 a shared link shows, `public/social-preview.jpg`. Take them again when the pages in them
