@@ -40,9 +40,9 @@ Claude's steps of 2026-12-29 in *Work* mend what one person meets, which is list
 
 **What one person meets today** (read from the code on 2026-12-29; nobody outside has been watched yet):
 
-- The home page speaks to an employee on its first screen and to somebody who bills clients in its second
-  section. The word *freelance* is nowhere on it, and its top bar has a link for employers and none for
-  freelancers.
+- The home page says on its first screen that it is for everyone's time, since 2026-12-29 (*Decided*). The
+  picture and the three cards there still show one thing, a job with a contract. Clients and an employer
+  follow further down.
 - It links to neither of the two things a stranger could open with no account: the month sheet, and a report
   as a client reads it. No such sample report exists yet.
 - An employee reaches a running clock in about nine presses from the home page, and then sees a balance of
@@ -51,7 +51,7 @@ Claude's steps of 2026-12-29 in *Work* mend what one person meets, which is list
 - At the end of a month a freelancer has figures on a screen, a link for the client and, since 2026-12-29,
   one client's month as a file ([docs/billing.md](../docs/billing.md), *The month as a file*). The month to
   print is for a day job alone.
-- That the web app works on a phone and installs from the browser is said once, in the section for developers.
+- That the web app works on a phone and installs from the browser is said once, in the section on the terminal and the editor.
 
 The research of 2026-12-29 found almost no place that brings individuals or freelancers to a product like this
 (*Not worth it now*). What it found is repairs to our own pages. They are in *Work*, and most of them are
@@ -85,12 +85,11 @@ and the minutes of each are on the *Plan* page.
   that a trial is open. After the watching the owner may ask a few people they know, who already keep their
   hours, to use the product. Nothing else is asked of them: no review, no vote and no star. They came because
   the owner asked, so they are not strangers who stayed (*Counting it*).
-- [ ] The owner approves the words for one person on the home page, which Claude drafted on 2026-12-29 (the
-  draft is private): a link *For freelancers* in the top bar; the word *freelancer* in the section on
-  clients; a third link on the first screen, to the month sheet, which says that the sheet is for Switzerland
-  and Germany; and the sentence that the web app works on a phone, moved up from the section for developers.
-  That sentence moves only after the install on an iPhone, below, has worked. Once approved, the words are
-  kept with the approved words in the plan (*Decided*).
+- [ ] The owner looks at the home page's next step and says yes or no: a first picture of one person's whole
+  week, with a job, a course and a hobby in it, and the balance in a section of its own below.
+- [ ] The owner says whether two more words go on the home page's first screen: a link to the month sheet,
+  which says that the sheet is for Switzerland and Germany, and the sentence that the web app works on a
+  phone. That sentence moves up only after the install on an iPhone, below, has worked.
 - [ ] A sample report. The owner makes an account on lifepete.com and brings into it, through Settings, the
   backup of a made-up freelancer that `api/scripts/sample_freelancer.py` writes. A few presses on the Clients
   page then make the link a client would get. The owner adds that account to the accounts that Results leaves out
@@ -118,8 +117,8 @@ and the minutes of each are on the *Plan* page.
 - [ ] What stopped the person who was watched is mended, before anybody else is asked. One guess waits for
   the watching: that the first run should ask for the balance a person brings, since it starts everybody at
   zero (S).
-- [ ] Once the owner approves the words: the home page names the freelancer and leads to the month sheet (S).
-  It leads to the sample report too, once the owner has made that report.
+- [ ] Once the owner approves the link: the home page leads to the month sheet (S). It leads to the sample
+  report too, once the owner has made that report.
 - [ ] Two more pictures from the script that takes the home page's: the first screen with a timer running,
   and one page at dusk (S). They go on the home page and into the README. The extension's listings keep their
   own pictures, which show the extension alone: a picture of the web app there would show more than the
@@ -135,7 +134,7 @@ and the minutes of each are on the *Plan* page.
 - [ ] The note in `release-vscode.yml` on why nothing is published there is corrected (S). The note says that
   publishing needs a stored token. Publishing is said not to need one any more, so Claude reads the
   marketplaces' pages again before changing the note.
-- [ ] Once the owner says so: **a page for employers** (M). The home page has a section *For employers* already.
+- [ ] Once the owner says so: **a page for employers** (M). The home page has a section *Who sees what* already.
   It tells an employee what the employer sees and never sees, and the price and the address to write to are
   below it. A page of its own says the same to an employer, with the price and the address, and adds a first
   sentence for employers, the month to print, the made-up organisation, how a month becomes the lines of a bill today
@@ -146,8 +145,8 @@ and the minutes of each are on the *Plan* page.
 
 - **The first sentence of a page for employers.**
 - **When that page is built**: before the trial, where the page could bring a firm, or after the trial. After
-  the trial means that the first firm came some other way. Until then a firm reads the home page's section *For
-  employers*, the price and the address further down that page, and, once it has made an organisation, the
+  the trial means that the first firm came some other way. Until then a firm reads the home page's section *Who
+  sees what*, the price and the address further down that page, and, once it has made an organisation, the
   *Seats* panel on its *People* tab. Whenever the page is built, its words are held to *Words to avoid* and to
   `docs/`.
 - **A client and a rate on an organisation's project**: designed before a firm is asked to pay, or the firm is
@@ -187,13 +186,15 @@ and the minutes of each are on the *Plan* page.
 
 It is for whoever becomes a customer, not for developers first, and since 2026-12-29 the people who choose
 for themselves come first: individuals who keep their own hours, and freelancers (both under *Decided*). The
-home page says one sentence to all of them, and a page for employers will have its own (*Still the owner's*):
+home page is for everyone's time, whether a hobby, a side project, studying or a full-time job, and says so
+right under its headline (*Decided*). The headline is one sentence to all of them, and a page for employers
+will have its own (*Still the owner's*):
 
 > **Know where your hours went, and whether you are owed any.**
 
-It is about the part that works in any browser today: a contract with its percentage, its region's public
-holidays, its days off and a balance that says every day whether you are ahead or behind. The first screen
-says that, and the flow score is further down, in a section for developers.
+Its second half is about a contract with its percentage, its region's public holidays, its days off and a
+balance that says every day whether you are ahead or behind, which works in any browser today. The first
+screen shows that, and the flow score is further down, in the section on the terminal and the editor.
 
 Who would pay and who would use it are not the same people, so each has a place of its own. One person pays
 nothing here, so what the first three places bring is people, and no idea is ranked down for that (*Decided*).
@@ -259,6 +260,8 @@ it. That the product is easy is still our own word: nobody outside has been watc
 
 **Words to avoid:**
 
+- *for employers*, *for freelancers* or *for developers* as a link, a heading or a label on our own pages. A
+  heading says what a section does, and the reader sees whom it helps (*Decided*).
 - *flow*, *beat*, *daemon* and *surface* on a first screen.
 - Anything that says the timer starts by itself: the daemon offers, and a person starts it.
 - Anything about privacy that does not say exactly what the daemon sends.
@@ -480,6 +483,11 @@ What to press on the day is in the back office, in the runbook *Many people come
   channels here. It overrules an earlier line of this file, that we do not go looking for somebody who works
   alone and bills clients, and no idea is ranked down because the people it reaches pay nothing. The price is
   as it was, and firms are still who would pay.
+- **The home page is for everyone** (2026-12-29). The owner: the first goal is people who want to measure their
+  own time, on side projects, hobbies or studying as much as in a full-time job. Naming employers or
+  freelancers in the top bar would make the app look limited to them. Sections about clients and an employer
+  may stand further down, and nothing stresses whom they are for. At sign-up every person is equal. This does
+  not change the entry above: freelancers keep their place in the plan, and no label on the page.
 - **Where articles live**: on lifepete.com (2026-12-08), as static pages beside the app (2026-12-22,
   shop-window.md, step 9).
 - **Publishing the VS Code extension** (2026-12-08): yes, later. `beatsd` never goes to homebrew-core: it is to
