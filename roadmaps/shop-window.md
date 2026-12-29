@@ -87,8 +87,7 @@ only names the same places as the visitor counts.
   visitor. Real pictures, a sample report link and the extension answer the same question. The sample report
   is not made yet ([marketing.md](marketing.md), *Work*).
 - **Unblocking the training crawlers.** The agents that search and answer get in. The home page has its words
-  without a script since 2026-12-27. Step 9's pages have theirs, all but the month sheet, which a script draws
-  ([marketing.md](marketing.md), *Work*).
+  without a script since 2026-12-27. Step 9's pages have theirs, the month sheet since 2026-12-29.
 - **Tours, checklists and onboarding mails.** One good first screen does the work, and PRIVACY.md promises no
   reminders.
 - **Counting self-hosted copies.** No ping home, by promise.

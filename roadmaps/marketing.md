@@ -36,8 +36,7 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
 - **Not begun:** every form, post and list, and the trial with a firm.
 
 So the next hour is better spent on putting out what exists than on building another thing to put out.
-Claude's steps of 2026-12-29 in *Work* mend what one person meets, which is listed next. One of them builds
-something new: one client's month as a file.
+Claude's steps of 2026-12-29 in *Work* mend what one person meets, which is listed next.
 
 **What one person meets today** (read from the code on 2026-12-29; nobody outside has been watched yet):
 
@@ -49,9 +48,9 @@ something new: one client's month as a file.
 - An employee reaches a running clock in about nine presses from the home page, and then sees a balance of
   zero. A freelancer with two clients needs about four presses to make the account and about twenty-five more
   to reach the month's amounts and a link for a client.
-- At the end of a month a freelancer has figures on a screen and a link for the client. The only file is the
-  *Sessions CSV* in Settings: every session a project ever had, in minutes, with no month, no client and no
-  amount. The month to print and the month as a file are for a day job alone.
+- At the end of a month a freelancer has figures on a screen, a link for the client and, since 2026-12-29,
+  one client's month as a file ([docs/billing.md](../docs/billing.md), *The month as a file*). The month to
+  print is for a day job alone.
 - That the web app works on a phone and installs from the browser is said once, in the section for developers.
 
 The research of 2026-12-29 found almost no place that brings individuals or freelancers to a product like this
@@ -93,8 +92,8 @@ and the minutes of each are on the *Plan* page.
   That sentence moves only after the install on an iPhone, below, has worked. Once approved, the words are
   kept with the approved words in the plan (*Decided*).
 - [ ] A sample report. The owner makes an account on lifepete.com and brings into it, through Settings, the
-  backup of a made-up freelancer that Claude makes (*Claude's*). Four presses then make the link a client
-  would get. The owner adds that account to the accounts that Results leaves out
+  backup of a made-up freelancer that `api/scripts/sample_freelancer.py` writes. A few presses on the Clients
+  page then make the link a client would get. The owner adds that account to the accounts that Results leaves out
   ([docs/backoffice.md](../docs/backoffice.md), *What Results counts*).
 - [ ] The web app is installed once on an iPhone from the browser, to see that it can be.
 - [ ] The two add-ons that are built ([add-ons.md](add-ons.md), *Work*).
@@ -121,23 +120,14 @@ and the minutes of each are on the *Plan* page.
   zero (S).
 - [ ] Once the owner approves the words: the home page names the freelancer and leads to the month sheet (S).
   It leads to the sample report too, once the owner has made that report.
-- [ ] A backup file of a made-up freelancer, with two clients and a month of hours, for the owner's sample
-  report (S).
 - [ ] Two more pictures from the script that takes the home page's: the first screen with a timer running,
   and one page at dusk (S). They go on the home page and into the README. The extension's listings keep their
   own pictures, which show the extension alone: a picture of the web app there would show more than the
   extension does ([store-apps.md](store-apps.md), *What must not happen*). Today the home page shows three
-  panels in one theme. Expect nobody new from the pictures.
-- [ ] One client's month as a file the freelancer downloads (M), since the only file of a freelance project
-  today holds every session it ever had, with no month, no client and no amount (Settings, *Sessions CSV*). A
-  file comes before a page to print: of the 235 reviews that a word search took for people who work alone (203
-  were, when read), 14 name an export and 12 a spreadsheet file, against one that names a print and one a PDF
-  (counted 2026-12-29). The file is not an invoice: it has no invoice number and no tax.
-- [ ] The month sheet's words without a script, as the home page has them (S to M). Today a program that reads
-  the page gets its title and its description and none of its words (lifepete.com/monat.html, read
-  2026-12-29).
-- [ ] After that, and once the owner has chosen the word (*Still the owner's*): the German sheet's title gets a
-  word that people type into a search (S). Expect nothing from search for weeks.
+  panels in one theme. Expect nobody new from the pictures. The freelancer in them is also in
+  `api/scripts/sample_freelancer.py`, so a change to that person is made in both.
+- [ ] Once the owner has chosen the word (*Still the owner's*): the German month sheet's title gets a word
+  that people type into a search (S). Expect nothing from search for weeks.
 - [ ] One more answer to *Where did you hear of LifePete?*: a report or a sheet somebody sent me (S).
   PRIVACY.md first. This answer is the only way to learn whether the line under a report ever brings a person.
   Expect it to stay at zero for a long time: the question is put only to somebody who has made an account and
@@ -226,7 +216,7 @@ nothing here, so what the first three places bring is people, and no idea is ran
    trackers give one person no hourly rate (Toggl, Clockify and solidtime, pricing pages read 2026-12-29).
    Others do: at least twelve tools give one person rates for nothing, and Toggl's free plan has a link for a
    client too, so none of this is ours alone. What is not there: an invoice, by decision, with a hand-over
-   to GrandTotal in its place ([add-ons.md](add-ons.md)); a file of one client's month (*Work*); a day rate; a
+   to GrandTotal in its place ([add-ons.md](add-ons.md)); a day rate; a
    phone app in a store; German. People ask a tracker for invoices: 21% of the reviewers below name them, one
    of the four forum threads read was about them, and a reader asked for them under an article on a free
    tracker. So *it writes no invoice* is said early.
