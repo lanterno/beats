@@ -7,7 +7,7 @@
  *
  *   alex      start, week
  *   guitar    goal, year
- *   sam       balance
+ *   sam       balance, and the README's two: docs/images/web-app.webp and its evening
  *   clients   clients, report
  *   robin     employer
  *   team      approvals, paper: the organisation of made-up-organisation.mjs
@@ -52,7 +52,8 @@ import {
 } from "./people.mjs";
 
 const OUT = fileURLToPath(new URL("../client/pages/homepage/pictures/", import.meta.url));
-const PREVIEW = fileURLToPath(new URL("../../docs/images/social-preview.html", import.meta.url));
+const IMAGES = fileURLToPath(new URL("../../docs/images/", import.meta.url));
+const PREVIEW = `${IMAGES}social-preview.html`;
 
 /** The widths the app is photographed at: a column of the page, and a phone. */
 const SIZES = [
@@ -101,21 +102,44 @@ async function picture(
 	}
 }
 
-/** Playwright writes no webp, and a canvas does. */
-async function write(file, png, type, quality) {
+/** The whole window at a desk, in the afternoon and in the evening, for the README. */
+async function atBothHours(page, path) {
+	await page.setViewportSize({ width: 1366, height: 854 });
+	for (const [hour, name] of [
+		["dusk", "web-app-dusk"],
+		["afternoon", "web-app"],
+	]) {
+		await page.goto(`${APP}${path}`);
+		await page.evaluate((hour) => localStorage.setItem("beats_theme", hour), hour);
+		await page.reload();
+		await page
+			.getByRole("region", { name: "Days" })
+			.getByText(/session/)
+			.first()
+			.waitFor();
+		await page.waitForLoadState("networkidle");
+		await page.evaluate(() => document.fonts.ready);
+		await write(`${IMAGES}${name}.webp`, await page.screenshot(), "image/webp", 0.86, 1640);
+	}
+}
+
+/** Playwright writes no webp, and a canvas does. `wide` makes it smaller than it was taken. */
+async function write(file, png, type, quality, wide) {
 	const page = await browser.newPage();
 	const [data, width, height] = await page.evaluate(
-		async ([source, type, quality]) => {
+		async ([source, type, quality, wide]) => {
 			const image = new Image();
 			image.src = source;
 			await image.decode();
 			const canvas = document.createElement("canvas");
-			canvas.width = image.naturalWidth;
-			canvas.height = image.naturalHeight;
-			canvas.getContext("2d").drawImage(image, 0, 0);
+			canvas.width = wide ?? image.naturalWidth;
+			canvas.height = Math.round((image.naturalHeight * canvas.width) / image.naturalWidth);
+			const context = canvas.getContext("2d");
+			context.imageSmoothingQuality = "high";
+			context.drawImage(image, 0, 0, canvas.width, canvas.height);
 			return [canvas.toDataURL(type, quality).split(",")[1], canvas.width, canvas.height];
 		},
-		[`data:image/png;base64,${png.toString("base64")}`, type, quality],
+		[`data:image/png;base64,${png.toString("base64")}`, type, quality, wide],
 	);
 	await page.close();
 	const bytes = Buffer.from(data, "base64");
@@ -316,13 +340,22 @@ async function sam() {
 		});
 	}
 	const minutes = now.getHours() * 60 + now.getMinutes();
-	if (minutes > 14 * 60) await session(ask, job.id, today, 8 * 60 + 34, 221);
+	// Over at a quarter past twelve, before the timer that has run for 48 minutes began.
+	if (minutes > 13 * 60 + 10) await session(ask, job.id, today, 8 * 60 + 34, 221);
 	await ask("POST", `/projects/${job.id}/start`, {
 		time: new Date(now.getTime() - 48 * 60_000).toISOString(),
 	});
 	await picture(page, `/project/${job.id}`, "balance", (p) =>
 		p.getByRole("region", { name: "Where you stand" }),
 	);
+
+	for (const [name, color] of [
+		["Spanish", "#4f9d8a"],
+		["Field Notes", "#a78bca"],
+		["Studio Kite", "#e08a6d"],
+	])
+		await ask("POST", "/projects/", { name, color });
+	await atBothHours(page, `/project/${job.id}`);
 }
 
 /** Sam's clients, on an account of their own: what they show has nothing of the day job. */

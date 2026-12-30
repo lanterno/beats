@@ -18,7 +18,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/web-app.webp" alt="A day job's page in LifePete's web app: a running timer, 7.5 hours over the contract, this week's hours day by day with Christmas Day taken out, and the vacation and public holidays to come" width="820">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/web-app-dusk.webp">
+    <img src="docs/images/web-app.webp" alt="A day job's page in LifePete's web app: a running timer, 14.8 hours over the contract, this week's hours day by day with New Year's Day taken out, and the vacation and public holidays to come" width="820">
+  </picture>
 </p>
 
 LifePete (the codebase is called **Beats**) gives you one place for the hours you
