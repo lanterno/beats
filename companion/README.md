@@ -14,7 +14,7 @@ work under the *Companion: native & device* milestone).
 On a Mac it is a window with a sidebar and a menu bar item, drawn in the web
 app's sky (afternoon or dusk):
 
-- **Today** — the running timer (Stop, Pause, switch, "Started earlier?"), today against
+- **Today** — the running timer (Stop, Pause, switch, "Started earlier?", "Stopped earlier?"), today against
   the week's targets, the day's sessions, flow and calendar on one strip, and the
   week, Pete's brief and the body in a card each
 - **Flow** — the day's best stretch in a sentence, five-minute flow bars to pick
@@ -53,7 +53,8 @@ floating tab bar instead of the sidebar:
 - **Tab bar** — Today, Flow, Pete and Body, with a gold start button in the middle;
   away from Today the running timer rides above it as a pill with Stop
 - **Today** — the day ring first: today against the target, the running clock inside
-  it and the sun where the arc ends, then one big Stop, Pause, Switch and "Started earlier?"
+  it and the sun where the arc ends, then one big Stop, Pause, Switch, "Started earlier?"
+  and "Stopped earlier?", which asks for the time and stops the timer then
 - **Start sheet** (the gold button) — the projects as tiles with their week, and the
   quick-start field above them, with a card saying what a typed time will do
 - **Focus mode** — a Stop to press, and a tap anywhere leaves
@@ -136,7 +137,7 @@ flutter build appbundle --release --dart-define-from-file=config/lifepete.json
 flutter build macos --release --dart-define-from-file=config/lifepete.json
 
 flutter analyze             # zero issues expected
-flutter test                # widget + unit tests (458)
+flutter test                # widget + unit tests (466)
 
 # A debug build opens on any surface, for looking at one without clicking:
 open --env LIFEPETE_SECTION=flow   build/macos/Build/Products/Debug/beats_companion.app

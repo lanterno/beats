@@ -449,7 +449,10 @@ class _TodayScreenState extends State<TodayScreen> {
           Expanded(child: _HalfPill(label: 'Switch', onPressed: widget.onFind ?? _pickProject)),
         ]),
         const SizedBox(height: 4),
-        Center(child: LinkButton(label: 'Started earlier?', onPressed: _startedEarlier)),
+        Wrap(alignment: WrapAlignment.center, children: [
+          LinkButton(label: 'Started earlier?', onPressed: _startedEarlier),
+          LinkButton(label: 'Stopped earlier?', onPressed: () => TimerActions.stopEarlier(context, timer)),
+        ]),
       ]);
     } else {
       final stopped = timer.lastStopped;
@@ -599,6 +602,7 @@ class _TodayScreenState extends State<TodayScreen> {
         ),
         SkyButton(label: 'Switch project', large: true, onPressed: _pickProject),
         LinkButton(label: 'Started earlier?', onPressed: _startedEarlier),
+        LinkButton(label: 'Stopped earlier?', onPressed: () => TimerActions.stopEarlier(context, timer)),
       ]),
     ]);
   }

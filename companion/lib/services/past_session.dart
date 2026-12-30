@@ -43,3 +43,14 @@ String? pastSessionProblem(
   if (!end.isAfter(start)) end = DateTime(day.year, day.month, day.day + 1, to.$1, to.$2);
   return (start, end);
 }
+
+/// The moment a timer running since [since] was meant to stop, from a clock
+/// time alone: the first [hour]:[minute] after the start, so a timer left on
+/// overnight still ends the evening before. Null when that has not happened
+/// by [now].
+DateTime? stopTimeAt(DateTime since, int hour, int minute, DateTime now) {
+  final start = since.toLocal();
+  var end = DateTime(start.year, start.month, start.day, hour, minute);
+  if (!end.isAfter(start)) end = DateTime(start.year, start.month, start.day + 1, hour, minute);
+  return end.isAfter(now) ? null : end;
+}

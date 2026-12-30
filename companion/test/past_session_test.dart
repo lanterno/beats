@@ -44,4 +44,31 @@ void main() {
       expect(end.difference(start), const Duration(minutes: 90));
     });
   });
+
+  group('stopTimeAt', () {
+    test('a time since the start is that time today', () {
+      expect(stopTimeAt(at(9), 12, 30, now), at(12, 30));
+    });
+
+    test('a start in UTC is read in local time', () {
+      expect(stopTimeAt(at(9).toUtc(), 12, 30, now), at(12, 30));
+    });
+
+    test('before the start, at it, or still to come is no time to stop', () {
+      expect(stopTimeAt(at(9), 8, 59, now), isNull);
+      expect(stopTimeAt(at(9), 9, 0, now), isNull);
+      expect(stopTimeAt(at(9), 15, 1, now), isNull);
+      expect(stopTimeAt(at(9), 15, 0, now), now);
+    });
+
+    test('a timer left on overnight stops on the evening or the morning picked', () {
+      final evening = DateTime(2026, 10, 13, 20);
+      expect(stopTimeAt(evening, 22, 15, now), DateTime(2026, 10, 13, 22, 15));
+      expect(stopTimeAt(evening, 0, 30, now), at(0, 30));
+    });
+
+    test('a timer left on for days stops on the day it started', () {
+      expect(stopTimeAt(DateTime(2026, 10, 11, 14), 17, 30, now), DateTime(2026, 10, 11, 17, 30));
+    });
+  });
 }

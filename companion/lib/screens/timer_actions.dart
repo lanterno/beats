@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/past_session.dart';
 import '../services/time_format.dart';
 import '../state/timer_controller.dart';
 
@@ -21,6 +22,34 @@ class TimerActions {
     } catch (e) {
       _fail(messenger, 'Couldn\'t stop the timer', e);
     }
+  }
+
+  /// Asks when the work ended ("Stopped earlier?") and stops the timer then.
+  static Future<void> stopEarlier(BuildContext context, TimerController timer) async {
+    final project = timer.current;
+    final since = timer.since;
+    if (project == null || since == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+      helpText: 'When did you stop?',
+      confirmText: 'Stop',
+    );
+    if (picked == null || !context.mounted) return;
+    void refuse(String why) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(content: Text(why)));
+    }
+
+    // Another device may have stopped, switched or moved it meanwhile, and
+    // the time was picked for the session that ran when the question opened.
+    if (timer.current?.id != project.id || timer.since?.isAtSameMomentAs(since) != true) {
+      return refuse('The timer changed in the meantime, so nothing was stopped.');
+    }
+    final at = stopTimeAt(since, picked.hour, picked.minute, DateTime.now());
+    if (at == null) return refuse('Pick a time between ${formatTimeOfDay(since)}, when it started, and now.');
+    await stop(context, timer, at: at);
   }
 
   /// Stops, and leaves the screen offering to go on.
