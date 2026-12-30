@@ -46,10 +46,15 @@ export function AnimatedDigits({ value, className, colonClassName }: AnimatedDig
 			{/* The per-character spans exist to animate each digit; read the value
 			    once as text rather than letting it be spelled out. */}
 			<span className="sr-only">{value}</span>
-			<span aria-hidden="true" className="inline-flex items-baseline">
+			{/* Centred, not on the baseline: a digit's box cuts off what it rolls past, and so
+			    has its baseline at its foot, where a colon beside it would hang. */}
+			<span aria-hidden="true" className="inline-flex items-center">
 				{value.split("").map((char, i) =>
 					char === ":" ? (
-						<span key={i} className={cn("w-[0.35em] text-center opacity-60", colonClassName)}>
+						<span
+							key={i}
+							className={cn("flex w-[0.35em] justify-center opacity-60", colonClassName)}
+						>
 							:
 						</span>
 					) : (
