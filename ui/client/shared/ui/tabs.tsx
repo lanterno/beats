@@ -99,7 +99,8 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, className
 							"focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
 							selected
 								? "bg-card text-foreground shadow-soft"
-								: "text-muted-foreground hover:text-foreground",
+								: // Ink, not muted: the strip is a wash, and what shows through may be the open sky.
+									"text-foreground hover:bg-card/50",
 						)}
 					>
 						{tab.label}

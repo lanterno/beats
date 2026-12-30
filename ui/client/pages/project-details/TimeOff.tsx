@@ -200,7 +200,7 @@ function RequestList({ organisationId, projectId }: { organisationId: string; pr
 
 	return (
 		<div className="mt-2.5 pt-2.5 border-t border-border">
-			<h4 className={LABEL}>Requests</h4>
+			<h3 className={LABEL}>Requests</h3>
 			<ul className="mt-1 flex flex-col" aria-label="Time off requests">
 				{mine.map((run) => {
 					const r = run.first;
@@ -321,9 +321,9 @@ export function TimeOff({
 	return (
 		<Panel role="region" aria-label="Time off" padding="px-6 py-[22px]">
 			<div className="flex items-baseline gap-x-3 gap-y-2 flex-wrap">
-				<h3 className={LABEL}>
+				<h2 className={LABEL}>
 					Time off <span className={SUB}>upcoming</span>
-				</h3>
+				</h2>
 				{!bookedThere && (
 					<button
 						ref={bookButtonRef}

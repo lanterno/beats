@@ -149,20 +149,18 @@ export function ProjectHeader({ project, todayIso, onOpenSettings }: ProjectHead
 			)}
 
 			{organisation ? (
-				<span className={NAME}>{project.name}</span>
+				<h1 className={NAME}>{project.name}</h1>
 			) : (
-				<button
-					type="button"
-					onClick={() => onOpenSettings("name")}
-					className={cn(
-						NAME,
-						"text-left hover:text-accent-ink transition-colors rounded-lg",
-						FOCUS,
-					)}
-					title="Edit project"
-				>
-					{project.name}
-				</button>
+				<h1 className={NAME}>
+					<button
+						type="button"
+						onClick={() => onOpenSettings("name")}
+						className={cn("text-left hover:text-accent-ink transition-colors rounded-lg", FOCUS)}
+						title="Edit project"
+					>
+						{project.name}
+					</button>
+				</h1>
 			)}
 
 			{!project.archived && (

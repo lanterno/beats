@@ -19,6 +19,7 @@ export { LocalTimeInput, type LocalTimeInputProps } from "./local-time-input";
 export { Panel, type PanelProps } from "./panel";
 export { Pete, type PeteCrop, type PeteMood } from "./pete";
 
+export { Scroller, type ScrollerProps } from "./scroller";
 export { SkyBackdrop } from "./sky-backdrop";
 export { Toaster } from "./sonner";
 export { SyncStatus } from "./sync-status";

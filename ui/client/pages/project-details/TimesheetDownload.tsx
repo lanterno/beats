@@ -55,7 +55,7 @@ export function TimesheetDownload({
 
 	return (
 		<div className="mt-4">
-			<h4 className={LABEL}>Timesheet</h4>
+			<h3 className={LABEL}>Timesheet</h3>
 			<div className="mt-2 flex flex-wrap items-center gap-2">
 				<select
 					aria-label="Timesheet month"

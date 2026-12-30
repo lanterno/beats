@@ -242,9 +242,9 @@ function Billed({
 	return (
 		<>
 			<div className="flex items-baseline gap-x-3 gap-y-2 flex-wrap">
-				<h3 className={LABEL}>
+				<h2 className={LABEL}>
 					Billing <span className={SUB}>{client?.name ?? "…"}</span>
-				</h3>
+				</h2>
 				<button
 					type="button"
 					onClick={() => open({ kind: "client" })}
@@ -493,14 +493,14 @@ export function BillingPanel({
 		<Panel role="region" aria-label="Billing" padding="px-6 py-[22px]">
 			{error ? (
 				<>
-					<h3 className={LABEL}>Billing</h3>
+					<h2 className={LABEL}>Billing</h2>
 					<p role="alert" className="mt-2.5 text-[12.5px] text-muted-foreground font-medium">
 						Billing isn't available right now.
 					</p>
 				</>
 			) : loading ? (
 				<>
-					<h3 className={LABEL}>Billing</h3>
+					<h2 className={LABEL}>Billing</h2>
 					<p className="mt-2.5 text-[12.5px] text-muted-foreground">Loading…</p>
 				</>
 			) : billing ? (
@@ -512,7 +512,7 @@ export function BillingPanel({
 				/>
 			) : (
 				<>
-					<h3 className={LABEL}>Billing</h3>
+					<h2 className={LABEL}>Billing</h2>
 					<p className="mt-2.5 font-heading text-[15px] font-extrabold text-foreground">
 						Who is this work for?
 					</p>

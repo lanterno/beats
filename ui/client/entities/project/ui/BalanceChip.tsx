@@ -10,9 +10,11 @@
 import { cn } from "@/shared/lib";
 import { type BalanceTone, balanceTone, describeBalance, formatSignedHours } from "../model";
 
+// Mixed with the panel rather than laid over it: a row under the pointer has a wash of its
+// own, and on the two together the ink is too faint.
 const TONE_CLASS: Record<BalanceTone, string> = {
-	over: "bg-success/15 text-success-ink",
-	owed: "bg-destructive/15 text-destructive-ink",
+	over: "bg-[color-mix(in_srgb,var(--color-success)_15%,var(--color-card))] text-success-ink",
+	owed: "bg-[color-mix(in_srgb,var(--color-destructive)_15%,var(--color-card))] text-destructive-ink",
 	even: "bg-secondary text-muted-foreground",
 };
 

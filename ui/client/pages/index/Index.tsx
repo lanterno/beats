@@ -83,10 +83,12 @@ export default function Index() {
 
 	return (
 		<div className="max-w-6xl mx-auto px-6 py-6">
-			{firstRef.current && (
+			{firstRef.current ? (
 				<h1 ref={takeFocus} tabIndex={-1} className="sr-only">
 					{timer?.runningProjectId ? "The clock is running" : "Today"}
 				</h1>
+			) : (
+				<h1 className="sr-only">Today</h1>
 			)}
 			{figures ? (
 				<>

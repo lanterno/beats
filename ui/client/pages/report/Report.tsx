@@ -93,7 +93,7 @@ function ReportBody({ report }: { report: ReportData }) {
 				<h1 className="font-heading text-3xl font-extrabold tracking-[-0.02em] text-foreground">
 					{report.clientName}
 				</h1>
-				<p className="mt-1 text-[13px] font-medium text-muted-foreground">
+				<p className="mt-1 text-[13px] font-medium text-foreground/90">
 					{range(report.first, report.last)}
 				</p>
 			</header>

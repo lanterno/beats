@@ -477,7 +477,7 @@ function ContractVariant({
 
 	return (
 		<Panel role="region" aria-label="Contract" padding="px-6 py-[22px]">
-			<h3 className={LABEL}>Contract</h3>
+			<h2 className={LABEL}>Contract</h2>
 			{shown && (
 				<div className="mt-3">
 					<p className={BIG2}>{termHeadline(shown)}</p>
@@ -589,7 +589,7 @@ function ContractVariant({
 
 			{(project.goalOverrides ?? []).length > 0 && (
 				<div className="mt-4">
-					<h4 className={LABEL}>Goal overrides</h4>
+					<h3 className={LABEL}>Goal overrides</h3>
 					<OverrideList project={project} todayIso={todayIso} />
 				</div>
 			)}
@@ -725,7 +725,7 @@ function GoalVariant({
 	return (
 		<Panel role="region" aria-label="Goal" padding="px-6 py-[22px]">
 			<div className="flex items-baseline gap-x-3 gap-y-2 flex-wrap">
-				<h3 className={LABEL}>Goal</h3>
+				<h2 className={LABEL}>Goal</h2>
 				<button
 					type="button"
 					onClick={() => onOpenSettings("weeklyGoal")}
@@ -830,7 +830,7 @@ export function ContractRegister({
 	if (project.kind === "day_job" && !hasPersonalGoal) {
 		return (
 			<Panel role="region" aria-label="Contract" padding="px-6 py-[22px]">
-				<h3 className={LABEL}>Contract</h3>
+				<h2 className={LABEL}>Contract</h2>
 				{/* The standing says what a contract brings; the rail only names the state. */}
 				<p className="mt-2.5 text-xs text-muted-foreground font-medium leading-[1.6]">
 					<NoContract project={project} todayIso={todayIso} onOpenSettings={onOpenSettings} />

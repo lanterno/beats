@@ -57,12 +57,12 @@ export function AssistantNotesPanel({
 
 	return (
 		<Panel role="region" aria-label="Notes from assistants" padding="px-6 py-[22px]">
-			<h3 className={LABEL}>
+			<h2 className={LABEL}>
 				Notes from assistants
 				{project.organisation && (
 					<span className={SUB}>{project.organisation.name} can't read these</span>
 				)}
-			</h3>
+			</h2>
 			<AssistantNoteList read={notes} where={where} time={clock} />
 		</Panel>
 	);

@@ -144,7 +144,7 @@ describe("ClientPanel", () => {
 
 	it("opens the shared reports from the header, and shows nothing of them before", async () => {
 		const panel = renderPanel(KITE, { budgets: [] });
-		const share = within(panel).getByRole("button", { name: "Shared reports for Studio Kite" });
+		const share = within(panel).getByRole("button", { name: "Share a report with Studio Kite" });
 		expect(share).toHaveAttribute("aria-expanded", "false");
 		expect(within(panel).queryByText("Shared reports")).toBeNull();
 

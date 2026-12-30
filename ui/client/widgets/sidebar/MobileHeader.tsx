@@ -119,10 +119,12 @@ export function MobileHeader(props: MobileHeaderProps) {
 					<button
 						type="button"
 						onClick={() => setDrawerOpen(true)}
-						aria-label={`Timer running on ${selectedProject.name}, open the timer`}
 						aria-expanded={drawerOpen}
 						className="flex items-center gap-2 h-8 rounded-full bg-secondary pl-2.5 pr-3 hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 					>
+						<span className="sr-only">
+							Timer running on {selectedProject.name}, open the timer:{" "}
+						</span>
 						<span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
 						<span
 							className="w-2 h-2 rounded-full shrink-0"

@@ -18,5 +18,7 @@ export function useOrganisationAttention(): { count: number; label: string } | n
 		joinRequests: waiting.reduce((sum, w) => sum + w.joinRequests, 0),
 	};
 	const count = all.invitations + all.absences + all.timesheets + all.joinRequests;
-	return count > 0 ? { count, label: `Organisations, waiting: ${describeWaiting(all)}` } : null;
+	return count > 0
+		? { count, label: `Organisations, ${count} waiting: ${describeWaiting(all)}` }
+		: null;
 }

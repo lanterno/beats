@@ -99,7 +99,7 @@ function TimesheetsBlock({
 
 	return (
 		<div className="mt-3 pt-2.5 border-t border-border">
-			<h4 className={LABEL}>Timesheets</h4>
+			<h3 className={LABEL}>Timesheets</h3>
 			<p className="mt-1 text-xs text-muted-foreground font-medium leading-normal">
 				Approval freezes the month and locks its days; a decider can reopen it.
 				{countedBy && ` ${describeCountedBy(countedBy)}`}

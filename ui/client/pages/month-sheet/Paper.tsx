@@ -14,6 +14,7 @@ import {
 } from "@/entities/month-sheet";
 import { APP_NAME, HOSTED_WEB } from "@/shared/config";
 import { cn, formatDateOnly, parseIsoDate } from "@/shared/lib";
+import { Scroller } from "@/shared/ui";
 
 const TH = "px-1.5 py-1 text-left align-bottom font-bold";
 const TD = "px-1.5 py-[3px] align-top print:py-[2px]";
@@ -96,7 +97,10 @@ export function Paper({
 					</div>
 				))}
 			</dl>
-			<div className="mt-4 overflow-x-auto print:mt-2 print:overflow-visible">
+			<Scroller
+				label={`The days of ${monthTitle(sheet.month)}`}
+				className="mt-4 print:mt-2 print:overflow-visible"
+			>
 				<table className="w-full min-w-[44rem] border-collapse print:min-w-0">
 					<thead>
 						<tr className="border-b-2 border-black">
@@ -145,7 +149,7 @@ export function Paper({
 						)}
 					</tbody>
 				</table>
-			</div>
+			</Scroller>
 			<p className="mt-2 text-neutral-600">
 				{sheet.worked_elsewhere > 0 &&
 					`${hoursCell(sheet.worked_elsewhere)} of the hours worked were on other projects${sheet.organisation ? ` of ${sheet.organisation}` : ""}. `}

@@ -105,7 +105,10 @@ export function Sidebar(props: SidebarProps) {
 		prefix ? location.pathname.startsWith(to) : location.pathname === to;
 
 	return (
-		<aside className="hidden lg:flex fixed top-0 left-0 bottom-0 w-72 p-3 z-40">
+		<aside
+			aria-label="Pages and timer"
+			className="hidden lg:flex fixed top-0 left-0 bottom-0 w-72 p-3 z-40"
+		>
 			<div className="flex-1 min-w-0 min-h-0 flex flex-col rounded-[1.625rem] bg-sidebar shadow-soft">
 				{/* Brand */}
 				<div className="flex items-center justify-between gap-2 px-5 pt-5 pb-3">

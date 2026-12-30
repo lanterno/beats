@@ -56,7 +56,7 @@ import {
 	parseUtcIso,
 	saveFile,
 } from "@/shared/lib";
-import { Button, Chip, Panel } from "@/shared/ui";
+import { Button, Chip, Panel, Scroller } from "@/shared/ui";
 import { clientSectionId } from "./anchors";
 
 export interface ClientPanelProps {
@@ -414,7 +414,7 @@ export function ClientPanel({
 							<button
 								type="button"
 								aria-expanded={linksOpen}
-								aria-label={`Shared reports for ${billing.name}`}
+								aria-label={`Share a report with ${billing.name}`}
 								onClick={() => setLinksOpen((open) => !open)}
 								className={PILL}
 							>
@@ -495,7 +495,7 @@ export function ClientPanel({
 					{budgetBlock}
 
 					{billing.lines.length > 0 && (
-						<div className="mt-3 -mx-1 overflow-x-auto">
+						<Scroller label={`${billing.name} in ${monthName}`} className="mt-3 -mx-1">
 							<table className="w-full text-[12.5px] border-collapse">
 								<caption className="sr-only">
 									{billing.name} in {monthName}, by project and rate
@@ -566,7 +566,7 @@ export function ClientPanel({
 									))}
 								</tbody>
 							</table>
-						</div>
+						</Scroller>
 					)}
 
 					{[...unpriced].map(([projectId, { name, hours }]) => (

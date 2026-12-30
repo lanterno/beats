@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useHeatmap } from "@/entities/session";
 import type { HeatmapDay } from "@/shared/api";
 import { cn, todayIso, toIsoDate } from "@/shared/lib";
-import { Panel, Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui";
+import { Panel, Scroller, Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui";
 import { NAV_BUTTON } from "./styles";
 
 const DAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", ""];
@@ -176,7 +176,7 @@ export function ContributionHeatmap({ projectId, tag }: ContributionHeatmapProps
 			</div>
 
 			{/* Grid */}
-			<div className="mt-3 overflow-x-auto">
+			<Scroller label={`Hours a day in ${year}`} className="mt-3">
 				{isLoading ? (
 					<div className="h-24 flex items-center justify-center text-muted-foreground text-xs">
 						Loading...
@@ -272,7 +272,7 @@ export function ContributionHeatmap({ projectId, tag }: ContributionHeatmapProps
 						)}
 					</div>
 				)}
-			</div>
+			</Scroller>
 		</Panel>
 	);
 }

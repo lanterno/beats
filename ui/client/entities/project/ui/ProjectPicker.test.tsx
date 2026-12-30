@@ -61,7 +61,7 @@ describe("ProjectPicker", () => {
 			<ProjectPicker value={null} onChange={vi.fn()} projects={PROJECTS} />,
 		);
 		// No selection → bare label.
-		expect(screen.getByRole("button", { name: "Project" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Project: Select project…" })).toBeInTheDocument();
 
 		// Selection → label : name.
 		rerender(<ProjectPicker value="b" onChange={vi.fn()} projects={PROJECTS} />);
@@ -83,7 +83,7 @@ describe("ProjectPicker", () => {
 				ariaLabel="Filter by project"
 			/>,
 		);
-		expect(screen.getByRole("button", { name: "Filter by project" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /^Filter by project: / })).toBeInTheDocument();
 	});
 
 	it("FF.3: scrolls the highlighted option into view as the user arrow-keys", async () => {
@@ -93,7 +93,7 @@ describe("ProjectPicker", () => {
 		Element.prototype.scrollIntoView = scrollSpy;
 
 		render(<ProjectPicker value={null} onChange={vi.fn()} projects={PROJECTS} />);
-		await userEvent.click(screen.getByRole("button", { name: "Project" }));
+		await userEvent.click(screen.getByRole("button", { name: "Project: Select project…" }));
 		// One call on open for the already-highlighted first option.
 		const initialCalls = scrollSpy.mock.calls.length;
 
@@ -104,7 +104,7 @@ describe("ProjectPicker", () => {
 
 	it("filters as the user types", async () => {
 		render(<ProjectPicker value={null} onChange={vi.fn()} projects={PROJECTS} />);
-		await userEvent.click(screen.getByRole("button", { name: "Project" }));
+		await userEvent.click(screen.getByRole("button", { name: "Project: Select project…" }));
 		const input = screen.getByRole("combobox");
 		await userEvent.type(input, "bet");
 		// Only Beta is left; Alpha + Gamma are gone.
@@ -114,7 +114,7 @@ describe("ProjectPicker", () => {
 	it("ArrowDown / ArrowUp move highlight (aria-activedescendant); Enter selects + closes", async () => {
 		const onChange = vi.fn();
 		render(<ProjectPicker value={null} onChange={onChange} projects={PROJECTS} />);
-		await userEvent.click(screen.getByRole("button", { name: "Project" }));
+		await userEvent.click(screen.getByRole("button", { name: "Project: Select project…" }));
 		const input = screen.getByRole("combobox");
 
 		// First option ("Alpha") is highlighted on open.
@@ -135,7 +135,7 @@ describe("ProjectPicker", () => {
 	it("Escape closes without selecting", async () => {
 		const onChange = vi.fn();
 		render(<ProjectPicker value={null} onChange={onChange} projects={PROJECTS} />);
-		await userEvent.click(screen.getByRole("button", { name: "Project" }));
+		await userEvent.click(screen.getByRole("button", { name: "Project: Select project…" }));
 
 		fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
 		expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
@@ -146,7 +146,7 @@ describe("ProjectPicker", () => {
 		const onChange = vi.fn();
 		render(<ProjectPicker value={null} onChange={onChange} projects={PROJECTS} />);
 
-		await userEvent.click(screen.getByRole("button", { name: "Project" }));
+		await userEvent.click(screen.getByRole("button", { name: "Project: Select project…" }));
 		await userEvent.click(screen.getByRole("option", { name: /Beta/ }));
 
 		expect(onChange).toHaveBeenCalledWith("b");
@@ -168,7 +168,7 @@ describe("ProjectPicker", () => {
 			}),
 		];
 		render(<ProjectPicker value={null} onChange={vi.fn()} projects={projects} />);
-		await userEvent.click(screen.getByRole("button", { name: "Project" }));
+		await userEvent.click(screen.getByRole("button", { name: "Project: Select project…" }));
 
 		expect(screen.getByRole("option", { name: /Backend/ })).toHaveTextContent("Acme");
 		expect(screen.getByRole("option", { name: /Alpha/ })).not.toHaveTextContent("Acme");
@@ -176,7 +176,7 @@ describe("ProjectPicker", () => {
 
 	it("surfaces archived rows when showArchived=true", async () => {
 		render(<ProjectPicker value={null} onChange={vi.fn()} projects={PROJECTS} showArchived />);
-		await userEvent.click(screen.getByRole("button", { name: "Project" }));
+		await userEvent.click(screen.getByRole("button", { name: "Project: Select project…" }));
 		const row = screen.getByRole("option", { name: /OldProject/ });
 		expect(row).toBeInTheDocument();
 		// The Archived chip is rendered inline so an SR user knows the row's state.

@@ -282,7 +282,10 @@ export default function ProjectDetails() {
 						/>
 					</div>
 
-					<aside className="flex flex-col gap-6 @min-[860px]/content:sticky @min-[860px]/content:top-4 @min-[860px]/content:self-start">
+					<aside
+						aria-label="About the project"
+						className="flex flex-col gap-6 @min-[860px]/content:sticky @min-[860px]/content:top-4 @min-[860px]/content:self-start"
+					>
 						<ContractRegister
 							project={project}
 							todayIso={today}

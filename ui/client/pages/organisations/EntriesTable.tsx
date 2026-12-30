@@ -8,6 +8,7 @@
 
 import type { RecordEntry } from "@/entities/organisation";
 import { formatDateOnly, formatTime, hoursText, parseUtcIso } from "@/shared/lib";
+import { Scroller } from "@/shared/ui";
 
 /** Whether the entry ends on a later local day than it starts — a night shift. */
 function crossesMidnight(entry: RecordEntry): boolean {
@@ -29,7 +30,7 @@ export interface EntriesTableProps {
 
 export function EntriesTable({ entries, label }: EntriesTableProps) {
 	return (
-		<div className="overflow-x-auto">
+		<Scroller label={label}>
 			<table className="w-full border-collapse" aria-label={label}>
 				<thead>
 					<tr className="border-b border-border">
@@ -74,6 +75,6 @@ export function EntriesTable({ entries, label }: EntriesTableProps) {
 					))}
 				</tbody>
 			</table>
-		</div>
+		</Scroller>
 	);
 }

@@ -132,7 +132,7 @@ export function OrgProjectDialog({ organisationId, project, onClose }: OrgProjec
 						<button
 							type="button"
 							onClick={() => setPickerOpen((o) => !o)}
-							aria-labelledby={`${id}-color-label`}
+							aria-labelledby={`${id}-color-label ${id}-color-value`}
 							aria-haspopup="dialog"
 							aria-expanded={pickerOpen}
 							className="inline-flex items-center gap-2 min-h-9 px-3 rounded-full bg-secondary text-sm font-bold text-foreground hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -142,7 +142,9 @@ export function OrgProjectDialog({ organisationId, project, onClose }: OrgProjec
 								style={{ backgroundColor: color }}
 								aria-hidden="true"
 							/>
-							<span className="font-mono text-xs">{color.toUpperCase()}</span>
+							<span id={`${id}-color-value`} className="font-mono text-xs">
+								{color.toUpperCase()}
+							</span>
 						</button>
 						{pickerOpen && (
 							<ColorPicker value={color} onChange={setColor} onClose={() => setPickerOpen(false)} />

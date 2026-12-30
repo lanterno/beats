@@ -179,7 +179,7 @@ export function ProjectPicker({
 	// was chosen, so AT users had no way to tell what the picker held.
 	const triggerAriaLabel = selectedProject
 		? `${ariaLabel}: ${selectedProject.name}${selectedProject.archived ? " (archived)" : ""}`
-		: ariaLabel;
+		: `${ariaLabel}: ${triggerPlaceholder}`;
 
 	return (
 		<div ref={containerRef} className={cn("relative", className)}>
@@ -274,7 +274,16 @@ export function ProjectPicker({
 						className="max-h-64 overflow-y-auto py-1"
 					>
 						{items.length === 0 ? (
-							<li className="px-3 py-2 text-sm text-muted-foreground">No projects match</li>
+							// biome-ignore lint/a11y/useFocusableInteractive: as the options below, and it cannot be picked.
+							<li
+								// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a listbox holds options and nothing else.
+								role="option"
+								aria-disabled="true"
+								aria-selected={false}
+								className="px-3 py-2 text-sm text-muted-foreground"
+							>
+								No projects match
+							</li>
 						) : (
 							items.map((p, i) => {
 								const isHighlighted = i === highlight;

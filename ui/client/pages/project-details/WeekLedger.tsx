@@ -184,7 +184,6 @@ function AdjustmentPill({
 		<button
 			type="button"
 			onClick={onOpen}
-			aria-label={`Change adjustment: ${row.text}${row.sub ? `, ${row.sub}` : ""}`}
 			className={cn(
 				"w-full flex items-baseline gap-2 rounded-full px-3.5 py-[9px] font-body text-[12.5px] font-bold text-left",
 				"bg-secondary text-foreground hover:bg-sidebar-accent",
@@ -192,6 +191,7 @@ function AdjustmentPill({
 			)}
 		>
 			<span className="min-w-0">
+				<span className="sr-only">Change adjustment: </span>
 				{row.text}
 				{row.sub && " "}
 				{row.sub && <span className="text-muted-foreground ml-2 font-medium">{row.sub}</span>}
@@ -202,13 +202,14 @@ function AdjustmentPill({
 					inlineDelta === "narrow" && "hidden @max-[640px]/content:inline",
 				)}
 			>
-				<Delta delta={row.delta} />
+				<Delta delta={row.delta} inked />
 			</span>
 		</button>
 	);
 }
 
-function Delta({ delta }: { delta: number | null }) {
+/** `inked` where it stands on a wash, on which the tones are too faint: the sign says it. */
+function Delta({ delta, inked = false }: { delta: number | null; inked?: boolean }) {
 	if (delta === null) return <span className="text-muted-foreground font-medium">—</span>;
 	const tone = balanceTone(delta);
 	const text =
@@ -217,7 +218,7 @@ function Delta({ delta }: { delta: number | null }) {
 		<span
 			className={cn(
 				"whitespace-nowrap",
-				tone === "even" ? "text-muted-foreground font-medium" : TONE[tone],
+				tone === "even" ? "text-muted-foreground font-medium" : !inked && TONE[tone],
 			)}
 		>
 			{text}
@@ -345,9 +346,9 @@ export function WeekLedger({
 	return (
 		<Panel role="region" aria-label="Earlier weeks" padding="px-6 py-[22px]">
 			<div className="flex items-baseline gap-x-3 gap-y-2 flex-wrap">
-				<h3 className={LABEL}>
+				<h2 className={LABEL}>
 					Earlier weeks <span className={SUB}>newest first</span>
-				</h3>
+				</h2>
 				<div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
 					<span className={`@max-[640px]/content:hidden`}>
 						day cells scale to the largest day shown · tints:{" "}
@@ -418,7 +419,9 @@ export function WeekLedger({
 					<thead className={`@max-[640px]/content:hidden`}>
 						<tr>
 							<th className={cn(TH, "text-left")}>Week</th>
-							<th className={cn(TH, "text-left")} aria-label="Days" />
+							<th className={cn(TH, "text-left")}>
+								<span className="sr-only">Days</span>
+							</th>
 							<th className={TH}>{withBalance ? "Expected" : "Goal"}</th>
 							<th className={TH}>Worked</th>
 							<th className={TH}>+/−</th>

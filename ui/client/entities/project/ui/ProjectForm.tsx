@@ -428,7 +428,7 @@ export function ProjectForm({
 						type="button"
 						onClick={() => setPickerOpen((o) => !o)}
 						disabled={locked}
-						aria-labelledby="project-form-color-label"
+						aria-labelledby="project-form-color-label project-form-color-value"
 						aria-haspopup="dialog"
 						aria-expanded={pickerOpen}
 						className="inline-flex items-center gap-2 min-h-9 px-3 rounded-full bg-secondary text-sm font-bold text-foreground hover:bg-sidebar-accent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-secondary"
@@ -438,7 +438,9 @@ export function ProjectForm({
 							style={{ backgroundColor: values.color }}
 							aria-hidden="true"
 						/>
-						<span className="font-mono text-xs tabular-nums">{values.color.toUpperCase()}</span>
+						<span id="project-form-color-value" className="font-mono text-xs tabular-nums">
+							{values.color.toUpperCase()}
+						</span>
 					</button>
 					{pickerOpen && (
 						<ColorPicker

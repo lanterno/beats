@@ -177,6 +177,7 @@ export default function SsoCallback() {
 
 	return (
 		<Shell>
+			<h1 className="sr-only">Signing in</h1>
 			<Panel className="w-full max-w-md text-center" padding="p-6 sm:p-8" aria-live="polite">
 				{failure ? (
 					<>

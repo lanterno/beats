@@ -17,10 +17,10 @@ export function ProjectHealth() {
 
 	return (
 		<Panel padding="px-6 py-[22px]">
-			<h3 className={cn(LABEL, "flex items-center gap-2 mb-3")}>
+			<h2 className={cn(LABEL, "flex items-center gap-2 mb-3")}>
 				<Activity className="w-3.5 h-3.5" />
 				Project Health
-			</h3>
+			</h2>
 
 			<div className="space-y-1">
 				{projects.map((p) => (

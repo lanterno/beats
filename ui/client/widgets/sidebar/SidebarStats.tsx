@@ -71,7 +71,7 @@ export function SidebarStats() {
 					<p className="text-muted-foreground text-[9px] font-bold uppercase tracking-[0.14em] mb-0.5">
 						This week
 					</p>
-					<p className="font-heading text-lg font-extrabold leading-tight text-accent-ink">
+					<p className="font-heading text-lg font-extrabold leading-tight text-foreground">
 						{weekHours}h
 					</p>
 					{weekChange && (

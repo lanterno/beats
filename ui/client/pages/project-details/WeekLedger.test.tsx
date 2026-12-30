@@ -277,7 +277,7 @@ describe("WeekLedger on a contract that started this week", () => {
 		// What it records this week can still be opened, and more added.
 		expect(
 			within(region).getByRole("button", {
-				name: "Change adjustment: Tue Sep 8 · Adjusted +5.0 h",
+				name: /^Change adjustment: ?Tue Sep 8 · Adjusted \+5\.0 h/,
 			}),
 		).toHaveTextContent("+5.0");
 		await userEvent.click(within(region).getByRole("button", { name: "Adjust balance" }));

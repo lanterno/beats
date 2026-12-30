@@ -449,12 +449,12 @@ export function WeekDays({
 	return (
 		<Panel role="region" aria-label="Days" padding="px-6 py-[22px]">
 			<div className="flex items-baseline gap-x-3 gap-y-2 flex-wrap">
-				<h3 className={LABEL}>
+				<h2 className={LABEL}>
 					Days{" "}
 					<span className={SUB}>
 						{weekRange(weekOf)} · {weekNumber(weekOf)}
 					</span>
-				</h3>
+				</h2>
 				<div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
 					{!isCurrent && (
 						<button type="button" onClick={() => onWeekChange(thisMonday)} className={LINKISH}>
