@@ -18,6 +18,7 @@ import '../theme/sky.dart';
 import '../ui/kit.dart';
 import '../ui/pete.dart';
 import '../ui/sync_note.dart';
+import '../ui/update_note.dart';
 import 'log_session_dialog.dart';
 import 'timer_actions.dart';
 
@@ -233,6 +234,7 @@ class _TodayScreenState extends State<TodayScreen> {
               const SizedBox(height: 10),
               SyncNote(widget.timer.syncLine, color: p.inkOnSky),
             ],
+            UpdateNote(),
             if (widget.timer.sync?.refused case final refused? when refused.isNotEmpty) ...[
               const SizedBox(height: 18),
               RefusedNote(

@@ -60,6 +60,10 @@ floating tab bar instead of the sidebar:
 - **Focus mode** — a Stop to press, and a tap anywhere leaves
 - **Pairing** — type the code from the web's Settings → Daemon; the phone can scan the QR
   the web draws beside the code
+- **New versions** — on Android, Today says when Google Play has a newer version for this
+  phone, and *Update* installs it through Play without leaving the app
+  (`services/app_updates.dart`). *Not now* holds until the version after. A build Play
+  didn't install is never told of one
 - **Sample data** — "Look around with sample data" on the pairing screen opens every place on
   a made-up account held in memory (`services/sample_api.dart`), for Play's reviewers and the
   curious; nothing is stored and a banner says so
@@ -137,7 +141,7 @@ flutter build appbundle --release --dart-define-from-file=config/lifepete.json
 flutter build macos --release --dart-define-from-file=config/lifepete.json
 
 flutter analyze             # zero issues expected
-flutter test                # widget + unit tests (466)
+flutter test                # widget + unit tests (469)
 
 # A debug build opens on any surface, for looking at one without clicking:
 open --env LIFEPETE_SECTION=flow   build/macos/Build/Products/Debug/beats_companion.app

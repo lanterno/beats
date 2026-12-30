@@ -172,6 +172,11 @@ shows from the person's own server isn't collected by the app.
   - **App info and performance → Diagnostics**
   - **Device or other IDs** (already above, with *Analytics* among its purposes)
 
+  Google Play's in-app updates library (`in_app_update`) sends Google the app's
+  version and device metadata, to say whether an update is there
+  ([its disclosure](https://developer.android.com/guide/playcore/in-app-updates)).
+  That is **App info and performance → Diagnostics** again, for *App functionality* too.
+
   Switching scanner versions, or to the unbundled model, changes this list;
   check the disclosure page again when you do.
 
