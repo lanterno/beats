@@ -172,6 +172,10 @@ beyond draining the queue is this work's change to argue.
   that organisation owns.
 - **No card data in Mongo.** The provider holds the instrument; we hold a
   customer id and a subscription id. This is not a thing to be clever about.
+- **The first payment must not find an old answer in a store.** Google Play and the Chrome Web Store each ask
+  whether the owner is a trader. Both were answered on 2026-12-30, while nothing is sold. Both answers are read
+  again before LifePete charges anybody, since a trader's contact details are shown on the listing, and that takes
+  a phone number and an address ready to be public.
 - **The provider is a new recipient, so PRIVACY.md changes first.** Its
   list of who can see your data ends *"No one else. Beats does not sell,
   share, or syndicate your data"*, and a payment provider is someone else:

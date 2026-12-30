@@ -1,7 +1,7 @@
 # Apps from the stores
 
-**Blocks:** nothing. **Due by 2027-02-01**, and waiting for nothing else here: the trader's question, first in *Work*.
-**Blocked by:** for the browser extension, the owner's accounts with Chrome and Edge.
+**Blocks:** nothing.
+**Blocked by:** for the browser extension, the reviews of Firefox and Chrome, and the owner's account with Edge.
 
 Small apps somebody finds in a store and uses at once, with no account, that make LifePete
 known (asked for on 2026-12-22, as marketing: [marketing.md](marketing.md)). The browser
@@ -13,21 +13,16 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
 
 ## Work
 
-- [ ] **Owner, by 2027-02-01, and waiting for nothing below:** Google Play asks every developer account whether its
-  owner is a trader ([Google](https://support.google.com/googleplay/android-developer/answer/17594752?hl=en)).
-  Ours has a closed test (`companion/store/README.md`). An account that has not answered can have its updates
-  blocked and its app removed.
-
 ### Publish the browser extension
 
-- [ ] **Owner:** a [Chrome Web Store](https://chrome.google.com/webstore/devconsole) developer
-  account (a one-time fee, and two-step verification on), and one for
+- [ ] **Owner:** a developer account for
   [Edge Add-ons](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/create-dev-account)
   (free). Microsoft's page says that the account type, individual or company, cannot be changed after enrolment
-  (read 2026-12-28), so it is opened as what will publish. The one with Mozilla exists. Chrome shows a trader's name, address and phone number on the listing, and it never lets the account's e-mail address change.
+  (read 2026-12-28), so it is opened as what will publish. Those with Mozilla and Chrome exist.
 - [ ] **Owner:** try both builds by hand, above all Connect. Chrome's own permission
   question is the one thing no test here has seen; Firefox's was answered in a driven Firefox 162 on 2026-12-25.
-- [ ] **Owner:** submit them to Chrome and Edge (Firefox has it since 2026-12-25 and is looking at it), from `pnpm package` and `browser-extension/store/listing.md`.
+- [ ] **Owner:** submit it to Edge, from `pnpm package` and `browser-extension/store/listing.md`. Firefox has it since
+  2026-12-25 and Chrome since 2026-12-30, and both are looking at it.
   A change to the extension's screens before that needs its pictures taken again (`pnpm store-images`).
   Edge takes the Chrome zip as it is. PRIVACY.md's section has to be live on lifepete.com before any upload,
   since every listing links to it.

@@ -4,9 +4,7 @@
 owner's accounts and words, for other people's answers, and, for firms, for the first one that wants to try it.
 A few of Claude's steps wait for nothing.
 
-**Next:** the owner's steps, in *Work*, and Claude's steps there that wait for nothing. **One has a date:**
-Google Play asks whether the account's owner is a trader, by 2027-02-01 ([store-apps.md](store-apps.md),
-*Work*). **Decisions that wait for the owner** are in *Still the owner's*. The week and the minutes of each
+**Next:** the owner's steps, in *Work*, and Claude's steps there that wait for nothing. **Decisions that wait for the owner** are in *Still the owner's*. The week and the minutes of each
 step are on the back office's *Plan* page.
 
 Last brought up to date on 2026-12-29. On 2026-12-28 it was checked a second time against the research, the
@@ -71,10 +69,7 @@ and the minutes of each are on the *Plan* page.
 - [ ] Two numbers are read once, which takes two minutes: how many people visit the home page in a week, and
   how many accounts there are. Several steps below serve *those who come*, and nobody has looked at how many
   come.
-- [ ] The extension to Chrome, then to Edge ([store-apps.md](store-apps.md), *Work*).
-- [ ] By 2027-02-01: Google Play's question whether the account's owner is a trader
-  ([store-apps.md](store-apps.md), *Work*). It waits for nothing, and an account that has not answered can lose
-  its app.
+- [ ] The extension to Edge ([store-apps.md](store-apps.md), *Work*). Firefox and Chrome have it and are looking at it.
 - [ ] Ask how long registering a business in Switzerland takes. The last day on which a trial with a firm can
   still start depends on it (*Selling to organisations*).
 - [ ] The spreadsheet for a bill is opened once in a German Excel. It was tried in other programs only.
@@ -276,11 +271,11 @@ A listing or a form is quiet and needs no particular day. A post brings a crowd,
 
 - **A month sheet with no account.** Live in German and English, with a page on how a balance is counted. It
   waits for a German speaker who reads it once. Results over a year, not a week.
-- **Firefox's store.** The extension is sent, and Mozilla is looking at it.
+- **Firefox's and Chrome's stores.** The extension is sent, and both are looking at it.
 
 **Ready, and the owner's to send**
 
-- **Chrome's and Edge's stores.** Not sent. They wait for the owner's accounts. A listing brings few people by
+- **Edge's store.** Not sent. It waits for the owner's account. A listing brings few people by
   itself; it is a place to link to ([store-apps.md](store-apps.md)).
 - **Add-ons in other programs.** GrandTotal: a download in our documentation, in no list yet. Its maker's
   list holds very small trackers (19 trackers on 2026-12-29). Other invoicing programs' lists hold some too,
