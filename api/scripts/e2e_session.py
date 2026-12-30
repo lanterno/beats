@@ -6,6 +6,9 @@ token in localStorage. This prints one, for an account it fills with what they
 look at. The passkey ceremony that normally gives a session has a spec of its
 own (`ui/e2e/signing-up.spec.ts`).
 
+With an address, `e2e_session.py someone@example.test`, the account is that one, and
+has nothing in it: `ui/e2e/pages.setup.ts` fills its own through the API's routes.
+
 It talks to the same database and signs with the same secret as the running
 API, so the token it mints is an ordinary session, not a bypass. Nothing in the
 application changes to accommodate it.
@@ -39,7 +42,7 @@ from beats.domain.models import (
 )
 from beats.infrastructure.repositories import serialize_to_document
 
-EMAIL = "e2e@example.test"
+SEEDED = "e2e@example.test"
 
 
 def _seed_content(db, user_id: str) -> None:
@@ -251,6 +254,7 @@ def main() -> int:
         print("JWT_SECRET must be set to the same value the API is running with", file=sys.stderr)
         return 2
 
+    email = sys.argv[1] if len(sys.argv) > 1 else SEEDED
     client = MongoClient(dsn)
     try:
         users = client[db_name].users
@@ -258,11 +262,11 @@ def main() -> int:
         # news in a browser that has never seen the account. Put back on every run: one
         # that failed may have left an address of its own.
         proved = [
-            {"address": EMAIL, "proved_at": (datetime.now(UTC) - timedelta(days=60)).isoformat()}
+            {"address": email, "proved_at": (datetime.now(UTC) - timedelta(days=60)).isoformat()}
         ]
         existing = users.find_one_and_update(
-            {"$or": [{"email": EMAIL}, {"emails.address": EMAIL}]},
-            {"$set": {"email": EMAIL, "emails": proved}},
+            {"$or": [{"email": email}, {"emails.address": email}]},
+            {"$set": {"email": email, "emails": proved}},
         )
         if existing:
             user_id = str(existing["_id"])
@@ -271,21 +275,22 @@ def main() -> int:
             users.insert_one(
                 {
                     "_id": ObjectId(user_id),
-                    "email": EMAIL,
+                    "email": email,
                     "display_name": "E2E",
                     "emails": proved,
                     "created_at": datetime.now(UTC),
                 }
             )
-        _seed_content(client[db_name], user_id)
-        _seed_flow(client[db_name], user_id)
-        _seed_billing(client[db_name], user_id)
-        _seed_billing_budgets(client[db_name], user_id)
+        if email == SEEDED:
+            _seed_content(client[db_name], user_id)
+            _seed_flow(client[db_name], user_id)
+            _seed_billing(client[db_name], user_id)
+            _seed_billing_budgets(client[db_name], user_id)
     finally:
         client.close()
 
     token = SessionManager(secret).create_session_token(user_id)
-    print(json.dumps({"token": token, "userId": user_id, "email": EMAIL}))
+    print(json.dumps({"token": token, "userId": user_id, "email": email}))
     return 0
 
 
