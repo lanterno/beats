@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -788,7 +789,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   for (final s in placedSessions)
                     Positioned(
                       left: w * s.left,
-                      width: (w * s.width).clamp(3, w).toDouble(),
+                      width: _atLeast(3, w * s.width, w),
                       top: 3,
                       bottom: 3,
                       child: Tooltip(
@@ -839,7 +840,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     for (final e in placedEvents)
                       Positioned(
                         left: w * e.left,
-                        width: (w * e.width).clamp(3, w).toDouble(),
+                        width: _atLeast(3, w * e.width, w),
                         top: 0,
                         bottom: 0,
                         child: Tooltip(
@@ -879,7 +880,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   window.fractionOf(DateTime(window.start.year, window.start.month,
                                       window.start.day, h)) -
                               8)
-                          .clamp(0, box.maxWidth - 16)
+                          .clamp(0, math.max(0, box.maxWidth - 16))
                           .toDouble(),
                       child: Text('$h', style: SkyType.figure(11, weight: FontWeight.w500).copyWith(color: p.inkMuted)),
                     ),
@@ -896,6 +897,10 @@ class _TodayScreenState extends State<TodayScreen> {
       ]),
     );
   }
+
+  /// [width], at least [least] so it can be seen, and never past [strip]:
+  /// Android can lay out a first frame before the window has any width.
+  double _atLeast(double least, double width, double strip) => math.min(math.max(least, width), strip);
 
   Color _flowColor(SkyPalette p, double? f) {
     if (f == null) return p.wash;
