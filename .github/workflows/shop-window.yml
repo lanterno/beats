@@ -33,7 +33,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
   home:
-    name: Whom the home page asks
+    name: Whom the home page asks, and how fast it is
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -52,6 +52,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/home-hosts.mjs
+      - if: ${{ !cancelled() }}
+        run: node scripts/home-speed.mjs
 
   own:
     name: A copy of one's own

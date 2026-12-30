@@ -182,8 +182,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   Dropping and rebuilding them per class is what previously exhausted mongod's
   file descriptors and crashed the database partway through a run.
   The pytest suite covers the HTTP contract end-to-end (TestClient, real Mongo).
-- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1520 of them across 185 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
-- **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 47 of them, run by
+- **UI unit tests** are in `client/**/*.test.{ts,tsx}` (Vitest, jsdom env) — 1522 of them across 185 files. The `.ts` files cover pure helpers and stores — `shared/lib/`, the entity models and query helpers, the auth store; the `.tsx` files cover React components and hooks via `@testing-library/react`. Both globs are wired in `vitest.config.ts`.
+- **E2E tests** are in `ui/e2e/` (Playwright, Chromium only) — 188 of them, run by
   `.github/workflows/e2e.yml` on a push that touches `ui/` or `api/`, outside the deploy,
   which does not wait for them. By hand they need the API on :7999 and a
   MongoDB behind it; the dev server starts itself. A `setup` project
@@ -200,6 +200,10 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   assertions are about UI that only exists once there is data.
   Layout is what the suite is for that the unit tests cannot be: jsdom draws
   nothing, so a bar at no height or a panel's failure state is checked here.
+  `pages.spec.ts` opens every route of the app and the dialogs people use most, at 360 px at
+  dusk and at 1,440 px in the afternoon, and fails on a page that breaks a rule of axe, slides
+  sideways, has no title or two, or logs an error: a new route fails there until it is listed.
+  Its people come from `pages.setup.ts`, new ones on every run, made through the API's routes.
 
   ```bash
   docker run -d --name beats-dev-mongo -p 27019:27017 mongo:9
@@ -213,7 +217,8 @@ Install: `lefthook install` (from repo root). Source of truth is [`lefthook.yml`
   daemon in it, the advisories it must have the fixes of, www, the preview picture, the pages
   in the sitemap and the imprint, the words of the home page, the pages beside it and the month sheet without a script, and a 404 for an
   address that is none), `ui/scripts/home-hosts.mjs` (the live home page asks no host off
-  its list; PRIVACY.md comes before a new one) and the README's commands for a copy of one's own. By
+  its list; PRIVACY.md comes before a new one), `ui/scripts/home-speed.mjs` (how soon its first
+  screen shows on a slow phone; it prints the figure and fails above four seconds) and the README's commands for a copy of one's own. By
   hand, `gh workflow run shop-window.yml -f tag=v0.9.1` must come out red.
 - **The back office's pages** are opened by `backoffice/e2e/` (Playwright, in CI): every
   route on three made-up days, a quiet one, a busy one and one with the database away, at

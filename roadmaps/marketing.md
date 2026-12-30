@@ -124,9 +124,6 @@ and the minutes of each are on the *Plan* page.
   must not happen*).
 - [ ] Once the owner has chosen the word (*Still the owner's*): the German month sheet's title gets a word
   that people type into a search (S). Expect nothing from search for weeks.
-- [ ] The pages a person uses are run through the accessibility checker that the back office's pages pass,
-  and the daily look from outside measures one speed figure for the home page (M). This brings nobody. It
-  tells us when a page becomes harder to use or slower.
 - [ ] The evening before a post, everything in *A busy day*.
 - [ ] The four pages beside the home page are read again whenever something they name as missing is built: a list
   of limits that is out of date turns people away for nothing (S).
