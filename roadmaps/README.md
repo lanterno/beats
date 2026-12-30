@@ -21,7 +21,6 @@ built, and why.
 | [mcp.md](mcp.md) | The MCP server's version 2: a review of the first cut, the features worth adding, the two listings the owner has to publish, the owner's decisions of 2026-12-15 and the security each needs. The first cut, the timer on the person's word, the notes assistants leave, the changes the person approves, connecting by signing in, the billing reads and the views drawn in the conversation are built ([docs/mcp.md](../docs/mcp.md)) |
 | [rest-api.md](rest-api.md) | The API for a person's own scripts is built ([docs/public-api.md](../docs/public-api.md)) and only reads: starting the timer with a key, once somebody asks |
 | [billing.md](billing.md) | Invoices — the one unbuilt idea left from billing, and the two decisions already made that shape it |
-| [companion-smoke-test.md](companion-smoke-test.md) | The companion's smoke test on Android opens the pairing screen in place of every screen, and passes |
 | [legal/](legal/) | Legal drafts, put away for now and not reviewed by counsel: for #352 a processing agreement, a works-council sheet and a DPIA template; and the terms of service, which the product does not show yet |
 
 Five pieces were split out of `organisations.md` on 2026-10-31. The test
