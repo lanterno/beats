@@ -10,7 +10,9 @@ import { config } from "@/shared/config";
 const ADDRESSES = [
 	// Firefox: the SHA-1 of the id in the manifest, `timer@lifepete.com`.
 	"https://7a713a4c6b484734ea63f7f9fa671dd69a6082d1.extensions.allizom.org/",
-	// Chrome and Edge: `https://<id>.chromiumapp.org/`, once each store has given its id.
+	// Chrome: the id its store gave the first upload.
+	"https://pbhpjmjpeigafngofialnidghmpjfkki.chromiumapp.org/",
+	// Edge: `https://<id>.chromiumapp.org/` too, once its store has given an id.
 ];
 
 /** An unpacked extension's id comes from its folder. */

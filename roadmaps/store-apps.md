@@ -31,9 +31,10 @@ nags for one, or counts its users. PRIVACY.md is the listing's strongest line.
   A change to the extension's screens before that needs its pictures taken again (`pnpm store-images`).
   Edge takes the Chrome zip as it is. PRIVACY.md's section has to be live on lifepete.com before any upload,
   since every listing links to it.
-- [ ] After the first upload to Chrome and to Edge, and before the listing goes live: each store shows the id it
+- [ ] After the first upload to Edge, and before the listing goes live: the store shows the id it
   gave. Put `https://<id>.chromiumapp.org/` into `ui/client/pages/connect-browser/extension.ts`. Until then the
-  page Connect opens doesn't know the extension, and only a typed code works. Firefox's address is in it already.
+  page Connect opens doesn't know the extension, and only a typed code works. Firefox's and Chrome's addresses are
+  in it already.
 - [ ] Once they are listed: links from the home page and the README (which says "not in the stores
   yet"), and Settings → Daemon naming the extension. That tab's text speaks only of `beatsd` and the
   phone (`ui/client/pages/settings/DaemonSection.tsx`), and it is where the extension sends people
