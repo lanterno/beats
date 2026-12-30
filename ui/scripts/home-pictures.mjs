@@ -6,7 +6,7 @@
  *   node scripts/home-pictures.mjs clients    # one run of them, by its name:
  *
  *   alex      start, week
- *   guitar    goal, year
+ *   guitar    goal, year, evening
  *   sam       balance, and the README's two: docs/images/web-app.webp and its evening
  *   clients   clients, report
  *   robin     employer
@@ -299,6 +299,28 @@ async function guitar() {
 			},
 		},
 	);
+
+	// The whole page at dusk, with the guitar in hand.
+	await ask("POST", `/projects/${id}/start`, {
+		time: new Date(now.getTime() - 25 * 60_000).toISOString(),
+	});
+	await page.evaluate(() => localStorage.setItem("beats_theme", "dusk"));
+	for (const [suffix, width, height] of [
+		["", 1366, 800],
+		["-phone", 390, 700],
+	]) {
+		await page.setViewportSize({ width, height });
+		await page.goto(`${APP}/project/${id}`);
+		await page
+			.getByRole("region", { name: "Days" })
+			.getByText(/session/)
+			.first()
+			.waitFor();
+		await page.waitForLoadState("networkidle");
+		await page.evaluate(() => document.fonts.ready);
+		const wide = suffix ? undefined : 2000;
+		await write(`${OUT}evening${suffix}.webp`, await page.screenshot(), "image/webp", 0.86, wide);
+	}
 }
 
 // ───────────────── Sam: a day job at 80 %, and two clients ─────────────────

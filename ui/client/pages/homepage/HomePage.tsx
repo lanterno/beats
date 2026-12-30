@@ -11,6 +11,7 @@ import {
 	ClientsPicture,
 	DocLink,
 	EmployerPicture,
+	EveningPicture,
 	FinalCta,
 	GITHUB_URL,
 	Hero,
@@ -110,6 +111,23 @@ function AllYourTime() {
 					</p>
 					<DocLink href={TEAMS}>A team's hours, month by month</DocLink>
 				</Card>
+			</div>
+		</section>
+	);
+}
+
+// ───────────────────────── the evening ──────────────────────────
+
+function Evening() {
+	return (
+		<section id="evening" className="homepage-section" aria-label="In the evening">
+			<SectionHead title="A light sky by day, a dark one for the evening." />
+			<p className="homepage-stop-body is-under-title">
+				You pick the sky in Settings, on a computer or on a phone. Every page is checked for text
+				that is hard to read in both.
+			</p>
+			<div className="mt-8">
+				<EveningPicture />
 			</div>
 		</section>
 	);
@@ -466,6 +484,7 @@ export default function HomePage() {
 			</Hero>
 			<Start />
 			{config.docsUrl && <AllYourTime />}
+			<Evening />
 			<Balance />
 			<Clients />
 			<Assistant />

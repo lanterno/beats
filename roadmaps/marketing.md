@@ -118,10 +118,6 @@ and the minutes of each are on the *Plan* page.
   zero (S).
 - [ ] Once the owner approves the link: the home page leads to the month sheet (S). It leads to the sample
   report too, once the owner has made that report.
-- [ ] One picture at dusk on the home page, once the owner has seen it (S). Every picture there is in one theme. Expect
-  nobody new from it. The extension's listings keep their own pictures, which show the extension alone: a
-  picture of the web app there would show more than the extension does ([store-apps.md](store-apps.md), *What
-  must not happen*).
 - [ ] Once the owner has chosen the word (*Still the owner's*): the German month sheet's title gets a word
   that people type into a search (S). Expect nothing from search for weeks.
 - [ ] The evening before a post, everything in *A busy day*.

@@ -12,6 +12,8 @@ import clientsPicture from "./pictures/clients.webp";
 import clientsPhone from "./pictures/clients-phone.webp";
 import employerPicture from "./pictures/employer.webp";
 import employerPhone from "./pictures/employer-phone.webp";
+import eveningPicture from "./pictures/evening.webp";
+import eveningPhone from "./pictures/evening-phone.webp";
 import startPicture from "./pictures/start.webp";
 import startPhone from "./pictures/start-phone.webp";
 import weekPicture from "./pictures/week.webp";
@@ -246,6 +248,20 @@ export function BalancePicture({ first }: Shown) {
 			phoneSize={[764, 952]}
 			alt="A day job at 80 percent: 8.3 hours over, made of the hours worked since October less the hours expected, beside this week's 26.9 hours expected, with Christmas Day already taken off."
 			caption="An 80 % job in Zürich, in Christmas week. The person is made up; the page is the app's."
+		/>
+	);
+}
+
+export function EveningPicture({ first }: Shown) {
+	return (
+		<Picture
+			first={first}
+			wide={eveningPicture}
+			phone={eveningPhone}
+			size={[2000, 1171]}
+			phoneSize={[780, 1400]}
+			alt="A guitar's page under a dark evening sky: the timer running for 25 minutes, 3.1 hours a week on average and a goal of 3 hours met in 3 of the last 4 weeks."
+			caption="A guitar with a goal of three hours a week. The person is made up; the page is the app's."
 		/>
 	);
 }
