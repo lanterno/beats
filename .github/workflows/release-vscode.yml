@@ -8,9 +8,10 @@ name: Release VS Code Extension
 #     https://github.com/<repo>/releases/download/<tag>/beats-vscode-<version>.vsix
 #   code --install-extension beats-vscode.vsix
 #
-# Marketplace publish (vsce publish) is intentionally out of scope —
-# uploading the artifact alongside daemon releases gets us most of the
-# value without needing a personal access token.
+# It is published in no marketplace yet, which waits for the owner's account there
+# (roadmaps/add-ons.md). From this workflow neither needs a stored token: Visual Studio's takes
+# `vsce publish --oidc` once its publisher page trusts this file, and Open VSX
+# `ovsx publish --trusted-publishing`. The first version there goes up with a token, by hand.
 
 on:
   push:

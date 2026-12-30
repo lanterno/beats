@@ -128,9 +128,6 @@ and the minutes of each are on the *Plan* page.
   and the daily look from outside measures one speed figure for the home page (M). This brings nobody. It
   tells us when a page becomes harder to use or slower.
 - [ ] The evening before a post, everything in *A busy day*.
-- [ ] The note in `release-vscode.yml` on why nothing is published there is corrected (S). The note says that
-  publishing needs a stored token. Publishing is said not to need one any more, so Claude reads the
-  marketplaces' pages again before changing the note.
 - [ ] The four pages beside the home page are read again whenever something they name as missing is built: a list
   of limits that is out of date turns people away for nothing (S).
 - [ ] On the four pages, *Pricing* and the other links to a section of the home page take somebody who is signed in
