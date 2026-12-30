@@ -114,6 +114,9 @@ flash, and repeats the keys and the dusk sky's hex — change them in both place
   separators inside a list are the hairline (`border-border`), highlights are washes
   (`bg-secondary`). A wash vanishes on the bare sky, so a control there sits on the
   card surface.
+- **What a control shows is in its name**: an `aria-label` that leaves out the visible words
+  cannot be said aloud to it, so it repeats them or is an `sr-only` prefix instead. A box that
+  scrolls sideways is `Scroller` (`shared/ui`), which the keyboard reaches while it scrolls.
 - **The accent is sunlight** and marks today, the running timer and a page's primary
   action. As text it is `text-accent-ink`, never the raw accent, which is under 2:1
   on a panel by day; small text in a tone takes `--success-ink` or
@@ -604,7 +607,9 @@ The rules (`parseNudge`, `nudgeSwitchFor`, `nudgesToRaise`, `nudgeTarget`) are p
 - E2E tests: `e2e/` (Playwright, Chromium only, auto-starts dev server). Needs a
   running API and Mongo; `e2e/auth.setup.ts` mints and plants a session because
   every page under test is behind `ProtectedRoute`. See the repo-root CLAUDE.md
-  for the exact commands.
+  for the exact commands. `pages.spec.ts` looks at every route and at the dialogs people use
+  most (`looks.ts` has what it looks for): a route is added to its list, and a dialog worth
+  keeping readable to `OPENED`.
 - Mocking pattern: see `client/features/auth/components/SignInForm.test.tsx`
   for the canonical setup — vi.mock the API module and the auth store; assert on visible DOM via
   `screen.findByRole` / `findByText`. Layout.test.tsx mirrors this shape for a
