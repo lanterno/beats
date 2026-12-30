@@ -356,7 +356,7 @@ class TestReportLinksAPI:
     def test_the_made_up_freelancers_file_reads_as_the_home_page_says(self, client, auth_headers):
         """`scripts/sample_freelancer.py` writes the backup behind the sample
         report. Imported whole, a link over its November 2026 reads what the
-        alt text of the Studio Kite picture in HomePage.tsx states, so a change
+        alt text of the Studio Kite picture in parts.tsx states, so a change
         here means the picture is retaken and the sample made again."""
         script = runpy.run_path(str(SCRIPTS / "sample_freelancer.py"))
         november, zurich = date(2026, 11, 1), ZoneInfo("Europe/Zurich")
