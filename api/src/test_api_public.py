@@ -214,7 +214,8 @@ class TestTheTwoDoors:
         assert (nowhere.status_code, nowhere.json()["code"]) == (404, "NOT_FOUND")
         written = client.post("/api/v1/projects", json={}, headers=key)
         assert (written.status_code, written.json()["code"]) == (405, "METHOD_NOT_ALLOWED")
-        assert written.headers["Allow"] == "GET"
+        # A HEAD reads too, and whether it is offered is the framework's.
+        assert set(written.headers["Allow"].split(", ")) - {"HEAD"} == {"GET"}
 
     def test_a_key_past_a_minutes_calls_waits(self, client, auth_headers):
         """Counted over all the addresses together."""
