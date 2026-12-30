@@ -35,8 +35,9 @@ const content = home();
 if (!content.includes("<h1")) throw new Error("the home page came out without its heading");
 
 // Somebody with a session is on the way to their own page, so theirs starts empty, and what
-// has arrived of this one until then is not shown.
-const holds = 'localStorage.getItem("beats_session_token")';
+// has arrived of this one until then is not shown. Unless the address names a section, which
+// is read signed in too (HomeOrDashboard in App.tsx).
+const holds = 'location.hash.length < 2 && localStorage.getItem("beats_session_token")';
 const hide = `<script>try { if (${holds}) document.documentElement.style.visibility = "hidden"; } catch (e) {}</script>`;
 const empty = `<script>
       try {

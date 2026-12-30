@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { holdsSession } from "@/features/auth";
 import { APP_NAME, ASSISTANT_NAME, config, SEAT_PRICE } from "@/shared/config";
 import { loadLandingAnalytics } from "@/shared/lib";
 import { CodeBlock, Pete } from "@/shared/ui";
@@ -444,7 +445,8 @@ function Developers() {
 
 export default function HomePage() {
 	useEffect(() => {
-		loadLandingAnalytics();
+		// It counts who comes, and somebody with an account who reads a section is none of them.
+		if (!holdsSession()) loadLandingAnalytics();
 		// For whoever has been here before, the service worker answers with the empty shell, so a
 		// link to a section from another page finds none until this has drawn.
 		const section = window.location.hash.slice(1);

@@ -130,8 +130,6 @@ and the minutes of each are on the *Plan* page.
 - [ ] The evening before a post, everything in *A busy day*.
 - [ ] The four pages beside the home page are read again whenever something they name as missing is built: a list
   of limits that is out of date turns people away for nothing (S).
-- [ ] On the four pages, *Pricing* and the other links to a section of the home page take somebody who is signed in
-  to their own first page, since `/` never shows them the home page. S
 
 ## Still the owner's
 

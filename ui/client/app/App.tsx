@@ -96,7 +96,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Public-or-dashboard route: shows homepage if logged out, dashboard if logged in.
+ * Public-or-dashboard route: shows homepage if logged out, dashboard if logged in, but for
+ * an address that names a section of the homepage, such as `/#pricing` from a page beside it:
+ * whoever follows that wants to read it, signed in or not.
  * A copy somebody runs themselves has no use for a page that sells lifepete.com, so it
  * opens on signing in. It is the build whose API is on its own origin (ui/Dockerfile).
  */
@@ -104,21 +106,22 @@ function HomeOrDashboard() {
 	const { isAuthenticated, isLoading } = useAuth();
 	const navigate = useNavigate();
 	const left = useRef(false);
+	const ownCopy = config.apiBaseUrl === "";
+	const reading = useLocation().hash.length > 1 && !ownCopy;
 
 	// Signed in, on arrival or in another tab since: on to where the visitor was
 	// going, else the dashboard, leaving the landing page's analytics behind
 	// (leaveLanding says why it matters how). Once only: the return path is
 	// taken as it is read, and a second pass would land on /app instead.
 	useEffect(() => {
-		if (isLoading || !isAuthenticated || left.current) return;
+		if (isLoading || !isAuthenticated || reading || left.current) return;
 		left.current = true;
 		leaveLanding(takeReturnTo() ?? "/app", navigate);
-	}, [isLoading, isAuthenticated, navigate]);
+	}, [isLoading, isAuthenticated, reading, navigate]);
 
-	const ownCopy = config.apiBaseUrl === "";
 	// Whoever holds no session reads the page at once: it is in the HTML already where the
 	// deploy wrote it there (scripts/prerender-home.mjs), and "Loading..." would blank it.
-	if (isAuthenticated || (isLoading && (ownCopy || holdsSession()))) {
+	if (!reading && (isAuthenticated || (isLoading && (ownCopy || holdsSession())))) {
 		return (
 			<div className="min-h-screen bg-background flex items-center justify-center">
 				<div className="text-muted-foreground">Loading...</div>

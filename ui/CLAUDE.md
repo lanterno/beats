@@ -151,6 +151,10 @@ addresses in `firebase.json`, which a new route has to be in (`app/addresses.tes
 service worker, and as `404.html`, which Firebase sends with a real 404. A copy somebody runs
 has no home page, and there `index.html` stays the shell.
 
+`/` sends somebody who is signed in on to the app, but an address that names a section, such as the
+four pages' `/#pricing`, is read signed in too and not counted (`HomeOrDashboard`; the script
+`prerender-home.mjs` writes into the page has the same rule).
+
 Beside it are four pages, each about one thing: `/hobbies.html`, `/overtime.html`, `/freelance.html`
 and `/teams.html` (`besidePages.ts`; the parts they share with the home page are `parts.tsx` and
 `Frame.tsx`). `pnpm build:home` writes them as plain HTML with the app's stylesheet and no script but
