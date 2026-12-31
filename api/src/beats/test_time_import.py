@@ -39,6 +39,27 @@ def clockify(*rows: tuple[str, str, str, str]) -> str:
 
 
 class TestTheLayouts:
+    @pytest.mark.parametrize("delimiter", [";", "\t"])
+    def test_blank_lines_before_the_heading(self, delimiter):
+        text = "\r\n  \rDate;Project;Hours\r2026-03-15;Web;2,0\r"
+        (entry,) = read(text.replace(";", delimiter)).entries
+        assert entry.length == timedelta(hours=2)
+
+    def test_the_numbers_set_the_order_of_dotted_dates(self):
+        text = "Date,Project,Hours\n03.04.2026,Web,1\n03.15.2026,Web,2\n"
+        assert [e.begins.day for e in read(text).entries] == [4, 15]
+        (entry,) = read("Date,Project,Hours\n03.04.2026,Web,1\n").entries
+        assert entry.begins.day == 3
+        with pytest.raises(NotATimeExport, match="more than one way"):
+            read(text + "16.03.2026,Web,1\n")
+
+    @pytest.mark.parametrize("duration", ["01:60", "01:59:60", "8784:00:01", "99999:00:00"])
+    def test_invalid_clock_durations_are_left_out(self, duration):
+        text = f"Date,Project,Hours\n2010-01-01,Web,{duration}\n2012-01-01,Web,8784:00\n"
+        export = read(text)
+        assert export.left_out == 1
+        assert [e.length for e in export.entries] == [timedelta(days=366)]
+
     def test_clockify(self):
         (entry,) = read(
             clockify(("12/25/2026", "11:30:00 AM", "12/25/2026", "01:00:00 PM"))
