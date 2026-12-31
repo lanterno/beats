@@ -28,8 +28,8 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
   images to run your own; the way for assistants to sign in; an API that a person's own scripts read with a key,
   with recipes for a status bar and a dashboard; hours brought along from another tracker; and the back
   office's counts of who came and who stayed.
-- **Built, and not out:** the browser extension, which is sent to Firefox's store alone, where Mozilla is
-  looking at it; the add-on for GrandTotal, which our documentation offers and its maker's list does not; the
+- **Built, and not out:** the browser extension, which Firefox's and Chrome's stores have and are
+  looking at; the add-on for GrandTotal, which our documentation offers and its maker's list does not; the
   one for Obsidian; the listing for Claude's directory.
 - **Not begun:** every form, post and list, and the trial with a firm.
 
