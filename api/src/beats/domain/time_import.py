@@ -59,7 +59,7 @@ _NOT_BILLABLE = {"no", "n", "false", "0", "non-billable", "not billable"}
 
 _DATE = re.compile(r"^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})$")
 _TIME = re.compile(r"^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?\.?(?:m\.?)?$", re.IGNORECASE)
-_CLOCK = re.compile(r"^(\d{1,5}):(\d{2})(?::(\d{2}))?$")
+_CLOCK = re.compile(r"^(\d{1,5}):([0-5]\d)(?::([0-5]\d))?$")
 
 
 class NotATimeExport(DomainException):
@@ -180,7 +180,8 @@ def _read_rows(text: str, delimiter: str) -> Iterator[list[str]]:
 def _rows(raw: bytes) -> tuple[dict[str, int], list[list[str]]]:
     """Where each column is, and the rows under the headings."""
     text = _text(raw)
-    first = text[:ROW_LENGTH].split("\n", 1)[0]
+    lines = io.StringIO(text[:ROW_LENGTH], newline="")
+    first = next((line for line in lines if line.strip()), "")
     reader = _read_rows(text, max(",;\t", key=first.count))
     heads = [cell.strip().lower() for cell in next(reader, [])]
     if not heads:
@@ -212,20 +213,21 @@ def _rows(raw: bytes) -> tuple[dict[str, int], list[list[str]]]:
 def _day_first(dates: Iterable[str]) -> tuple[bool | None, str | None]:
     """Whether the day stands before the month, and a date that leaves it open."""
     unclear = None
-    day = month = False
+    day = month = dotted = False
     for text in dates:
         found = _DATE.match(text)
         if not found or len(found[1]) == 4:
             continue
         a, b = int(found[1]), int(found[2])
-        day = day or a > 12 or "." in text
+        dotted = dotted or "." in text
+        day = day or a > 12
         month = month or b > 12
         if a != b:
             unclear = unclear or text
     if day and month:
         raise NotATimeExport("The dates in this file are written in more than one way.")
-    if day or month:
-        return day, None
+    if day or month or dotted:
+        return not month, None
     return None, unclear
 
 
@@ -266,7 +268,8 @@ def _time(text: str) -> time | None:
 def _length(text: str) -> timedelta | None:
     """Hours, as 1.5 or 1,5, or a clock, as 1:30 or 01:30:00."""
     if found := _CLOCK.match(text):
-        return timedelta(hours=int(found[1]), minutes=int(found[2]), seconds=int(found[3] or 0))
+        length = timedelta(hours=int(found[1]), minutes=int(found[2]), seconds=int(found[3] or 0))
+        return length if length <= timedelta(days=366) else None
     try:
         hours = float(text.replace(",", "."))
     except ValueError:
