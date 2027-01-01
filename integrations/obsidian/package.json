@@ -15,12 +15,12 @@
 	"devDependencies": {
 		"@types/node": "^26.6.12",
 		"esbuild": "^0.28.2",
-		"eslint": "^9.39.5",
+		"eslint": "^10.0.0",
 		"eslint-plugin-obsidianmd": "^0.6.0",
 		"jiti": "^2.7.0",
 		"obsidian": "^1.16.0",
 		"prettier": "^3.10.3",
-		"typescript": "^5.9.3",
+		"typescript": "^7.0.0",
 		"typescript-eslint": "^8.77.0"
 	},
 	"overrides": {

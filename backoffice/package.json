@@ -26,8 +26,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "@fontsource/m-plus-rounded-1c": "^5.3.1",
-    "@fontsource/zen-maru-gothic": "^5.3.2",
+    "@fontsource/m-plus-rounded-1c": "^6.0.0",
+    "@fontsource/zen-maru-gothic": "^6.0.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
