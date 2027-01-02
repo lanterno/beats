@@ -686,6 +686,8 @@ what only matters past a handful of people. Decisions 21–30:
     their days off with the type in `day_off` and the share of the day in `days`. The spreadsheet
     `docs/files/month-to-bill.xlsx` turns that file into lines for a bill, a rate per
     project typed into it and kept there (`scripts/gen_bill_sheet.py` writes it); a day off is on no line.
+    A note or a name that a spreadsheet would run as a formula has an apostrophe in front, in every
+    CSV file the API writes (`domain/csv_cells.py`).
 27. **Reminders are the surfaces, not emails.** The API mails nobody about
     an organisation (decision 11); what is missing or waiting shows where people already
     look — the member's timesheet list offers the ended months still to

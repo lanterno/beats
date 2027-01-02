@@ -4,8 +4,10 @@ An account may register URLs that are told when its timer starts and stops
 (Settings → Webhooks, `/api/webhooks`). Each is a POST of
 `{event, timestamp, data}` as JSON, sent from a background task after the
 request that started or stopped the timer has answered, with 10 seconds to
-answer and no redirect followed. Neither the answer nor whether there was one is
-told to anybody; a failure is a line in the log.
+answer, no redirect followed and the body of the answer not read, since it could
+be of any length. Neither the answer nor whether there was one is
+told to anybody; a failure is a line in the log, which names the host and not the
+rest of the URL, often the key to somebody's channel.
 
 The operator can turn one account's webhooks off (`webhooks_disabled`,
 [account-controls.md](account-controls.md)) or pause them everywhere

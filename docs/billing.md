@@ -1421,7 +1421,8 @@ whoever does the books.
     apostrophe in front (`typedCsvCell`, `ui/client/shared/lib/csv.ts`).
     Both names are the owner's own, since an organisation's project is never
     billed here; the guard is the habit for any file with typed text in it.
-    A figure is never guarded: an apostrophe would make it text.
+    A figure is never guarded: an apostrophe would make it text. The files the
+    API writes have the same rule (`domain/csv_cells.py`).
 11. **Offered once the month has a line.** A month with entries and nothing
     billable has no file. An archived client keeps it, and so does a month
     already over.

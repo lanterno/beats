@@ -55,6 +55,7 @@ src/beats/
 │   ├── billing.py       Pure billing arithmetic: rate and flag resolution, lines as runs of days, Decimal half-up per line, the closed-past check (`past_change`)
 │   ├── billing_budgets.py Pure billing budget arithmetic: the current period, spend summed month by month over `assemble_client`, the integer state, a running timer's crossing instants, the guarded projection
 │   ├── billing_service.py BillingService: clients, project billing, billable overrides, billing budgets and report links, their write-time rules, the month report, one client's range for a link (`client_period`), the budgets' reading, the backup's dry run
+│   ├── csv_cells.py     Typed text in a CSV file the API writes, kept from starting a formula
 │   ├── currencies.py    The ISO 4217 table: the one source of a currency's minor units
 │   ├── organisations.py OrganisationService: membership, roles, invites and requests, the organisation's projects and assignments, connecting a project, leaving, and who may read the record
 │   ├── project_merge.py One of an organisation's projects folded into another: each member's assignment, and the order rows and documents go in
@@ -159,7 +160,7 @@ uv run --group dev pytest src/ -v   # Tests (auto-starts MongoDB via testcontain
 
 ## Testing
 
-One hundred and twenty-eight test files cover different layers; the full run takes about 40
+One hundred and twenty-nine test files cover different layers; the full run takes about 40
 seconds, and the root CLAUDE.md carries the count. Four of them were carved
 into the rest on 2026-11-06 at the size ceiling (root CLAUDE.md § Conventions)
 (`test_api.py`, `test_domain.py`, `test_coach.py`, `test_organisations.py`),
