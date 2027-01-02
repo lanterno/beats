@@ -258,7 +258,11 @@ class TestMergingAProject:
         merged = self._merge(client, auth_headers, org["id"], sides["source"], sides["target"])
         assert merged.status_code == 200, merged.text
 
-        off = client.get(f"/api/projects/{sides['target']}/absences", headers=member).json()
+        off = client.get(
+            f"/api/projects/{sides['target']}/absences",
+            params={"start": "2026-03-01", "end": "2026-03-31"},
+            headers=member,
+        ).json()
         kept = {"source": "sick", "target": "vacation"}[contract_on]
         assert {a["date"]: a["type"] for a in off} == {
             "2026-03-06": kept,
