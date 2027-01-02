@@ -68,6 +68,28 @@ class TestDelivery:
         assert response.status_code == 307
         assert len(seen) == 1
 
+    @pytest.mark.parametrize("to_private", [False, True])
+    async def test_the_answers_body_is_not_read(self, to_private):
+        """It can be of any length: one of 290 KB unpacked to 300 MB in memory."""
+        closed: list[bool] = []
+
+        class Endless(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                raise AssertionError("the body was read")
+                yield b""
+
+            async def aclose(self) -> None:
+                closed.append(True)
+
+        look_up, _ = _answering("93.184.215.14")
+        answer = httpx.Response(200, headers={"content-encoding": "gzip"}, stream=Endless())
+        response = await deliver(
+            URL, BODY, to_private=to_private, look_up=look_up, transport=_recording([], answer)
+        )
+        assert response is not None
+        assert response.status_code == 200
+        assert closed
+
     async def test_with_private_addresses_allowed_it_is_sent_as_written(self):
         seen: list[httpx.Request] = []
 
