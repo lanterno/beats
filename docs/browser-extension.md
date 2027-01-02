@@ -8,6 +8,10 @@ It is a product of its own and a way to meet the bigger one (decided 2026-12-22:
 find in a store, where signing in is optional and the timer works regardless). That order
 settles most of what follows: the timer comes first, the account is offered and never pressed.
 
+It is in [Chrome's store](https://chromewebstore.google.com/detail/time-tracker-for-work-hou/pbhpjmjpeigafngofialnidghmpjfkki)
+and in [Firefox's](https://addons.mozilla.org/firefox/addon/lifepete/). What it does, for whoever uses it, is
+[site/docs/browser-timer.md](../site/docs/browser-timer.md): a change to a label or a rule here changes that page too.
+
 The code is in `browser-extension/`; its [README](../browser-extension/README.md) says how to
 build, test and publish it.
 

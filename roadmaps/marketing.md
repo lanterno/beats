@@ -28,8 +28,8 @@ Sizes are Claude's work: S is one short session, M a long one, L several.
   images to run your own; the way for assistants to sign in; an API that a person's own scripts read with a key,
   with recipes for a status bar and a dashboard; hours brought along from another tracker; and the back
   office's counts of who came and who stayed.
-- **Built, and not out:** the browser extension, which Firefox's and Chrome's stores have and are
-  looking at; the add-on for GrandTotal, which our documentation offers and its maker's list does not; the
+- **Out:** the browser extension, in Chrome's and Firefox's stores (seen there on 2027-01-02).
+- **Built, and not out:** the add-on for GrandTotal, which our documentation offers and its maker's list does not; the
   one for Obsidian; the listing for Claude's directory.
 - **Not begun:** every form, post and list, and the trial with a firm.
 
@@ -69,7 +69,7 @@ and the minutes of each are on the *Plan* page.
 - [ ] Two numbers are read once, which takes two minutes: how many people visit the home page in a week, and
   how many accounts there are. Several steps below serve *those who come*, and nobody has looked at how many
   come.
-- [ ] The extension to Edge ([store-apps.md](store-apps.md), *Work*). Firefox and Chrome have it and are looking at it.
+- [ ] The extension to Edge ([store-apps.md](store-apps.md), *Work*). Chrome's and Firefox's stores have it.
 - [ ] Ask how long registering a business in Switzerland takes. The last day on which a trial with a firm can
   still start depends on it (*Selling to organisations*).
 - [ ] The spreadsheet for a bill is opened once in a German Excel. It was tried in other programs only.
@@ -107,7 +107,7 @@ and the minutes of each are on the *Plan* page.
 
 **Claude's:**
 
-- [ ] Once a store has the extension: links from the home page, the README and Settings ([store-apps.md](store-apps.md)).
+- [ ] Once the owner approves the words: the home page leads to the timer for the browser ([store-apps.md](store-apps.md)).
 - [ ] What stopped the person who was watched is mended, before anybody else is asked. One guess waits for
   the watching: that the first run should ask for the balance a person brings, since it starts everybody at
   zero (S).
@@ -272,7 +272,8 @@ A listing or a form is quiet and needs no particular day. A post brings a crowd,
 
 - **A month sheet with no account.** Live in German and English, with a page on how a balance is counted. It
   waits for a German speaker who reads it once. Results over a year, not a week.
-- **Firefox's and Chrome's stores.** The extension is sent, and both are looking at it.
+- **Firefox's and Chrome's stores.** The extension is in both. A listing brings few people by
+  itself, so our own pages lead to it: [the page on it](../site/docs/browser-timer.md).
 
 **Ready, and the owner's to send**
 

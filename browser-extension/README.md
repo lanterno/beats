@@ -2,7 +2,8 @@
 
 A timer in the toolbar of Chrome, Edge and Firefox. It needs no account: projects and sessions
 stay in the browser. Whoever wants their time elsewhere can connect a LifePete account, and
-the same popup then runs the account's timer. The decisions are in
+the same popup then runs the account's timer. How to add it and use it is
+[on lifepete.com](https://lifepete.com/docs/browser-timer.html). The decisions are in
 [docs/browser-extension.md](../docs/browser-extension.md).
 
 ## Building it
