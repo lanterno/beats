@@ -27,7 +27,7 @@ export function withPolicy(
 	const bare = html.replace(META, "");
 	if (bare.split(CHARSET).length !== 2) throw new Error(`the page needs one ${CHARSET}`);
 	// A script of data, such as the one search engines read, is never run and needs no hash.
-	const written = [...bare.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+	const written = [...bare.matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi)].map(
 		([, script]) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`,
 	);
 	const counted = Boolean(env.VITE_CF_WEB_ANALYTICS_TOKEN);
