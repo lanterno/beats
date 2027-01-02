@@ -57,6 +57,12 @@ PAGES = [
         "bar (tmux, Waybar, SwiftBar, xbar, Argos) or on a Glance or Homepage dashboard.",
     ),
     (
+        "browser-timer",
+        "Browser timer",
+        "A timer in the toolbar of Chrome or Firefox that needs no account: how to add it, where "
+        "your time is kept, and how to connect an account.",
+    ),
+    (
         "switching",
         "Switching",
         f"Bring your hours from Clockify, Harvest, Toggl Track or another time tracker to {NAME}, "
