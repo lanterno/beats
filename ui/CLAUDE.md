@@ -321,6 +321,14 @@ requests answers 404 on the list, which is none.
 No site may frame the app (`frame-ancestors 'none'` in `firebase.json` and in
 `nginx.conf`): a hidden frame could have somebody press Approve without seeing it.
 
+What a page may run and reach is a policy written into the page as it is built, by
+`scripts/content-policy.ts`: the app's own scripts, the hash of each one written into the
+page, the API, the status file and, with its token, the visitor counter. The session's token
+is in localStorage, so a script that got onto a page would have the account. Both deployments
+get it with the page, and the dev server's page has none: a new host works in `pnpm dev` and
+is stopped in the build until it is on that list. The month sheet and the pages
+`gen_pages.py` writes have no policy.
+
 ## Connecting an assistant
 
 An assistant that signs in sends the browser to `/connect-assistant`
