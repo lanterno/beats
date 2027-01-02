@@ -8,7 +8,7 @@ last sync*). Each entry there says what it waits for.
 
 | # | What | Blocked by | Start when |
 |---|------|-----------|------------|
-| 340 | Money behind the organisation's own roles | No organisation-side money exists to guard | Organisation-side money is designed |
+| 340 | Money behind the organisation's own roles | Nothing any more: the design is [organisation-billing.md](organisation-billing.md), which the owner has not decided on yet | A firm asks for a client and a rate, or the owner says so |
 | 341 | Verified email domains for joining | Nothing any more: lifepete.com sends mail since 2026-12-17, so an address can be proved there | Somebody asks for it |
 | 345 | Per-seat billing | No payment machinery anywhere ([subscriptions.md](subscriptions.md)) | After the pilot, if that shows somebody would pay ([marketing.md](marketing.md), *Selling to organisations*): payment has to work by 2027-06-30, when the beta ends at the latest |
 | 351 | Telling people what is missing or waiting | No channel: server push is #298 ([server-push.md](server-push.md)) | #298 ships |
@@ -145,8 +145,9 @@ say what stays this epic's when it lands.
 
 There is no organisation-side money at all: billing stayed personal, and an
 organisation's project is billed by nobody (`ORGANISATION_PROJECT`, raised
-in `domain/billing_service.py`). So there is nothing to guard yet, and this
-waits on a design that does not exist rather than on a dependency.
+in `domain/billing_service.py`). So there is nothing to guard yet. The design
+is [organisation-billing.md](organisation-billing.md), written 2027-01-02. It
+holds the steps, and this section keeps who reads the money and why.
 
 **Decided 2026-10-31 by the owner: money is read by owners and admins.**
 The epic had carried "seeing money is its own permission, independent of
@@ -255,10 +256,10 @@ checked.
 ## Related, outside the epic
 
 - **A note input in the companion** (#316, "Writing Tools on the post-stop
-  note", macOS). The companion has no note input. If one comes back, it
-  ships with the marker the web's input carries ("Acme can read this note"
-  on an organisation's project, following the project picked), because the
-  organisation reads an entry's note (decision 1).
+  note", macOS). The companion has one line to add to the note, which its Mac
+  shortcut opens, and it carries the marker the web's input does ("Acme can
+  read this note" on an organisation's project). Any other input ships with it
+  too, because the organisation reads an entry's note (decision 1).
 - **Server push** (#298): the channel #351 waits on, and now the only one
   it will use — no reminder goes by email (decision 11, and the owner again
   on 2026-10-31).

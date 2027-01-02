@@ -13,7 +13,7 @@ on purpose. One was deferred rather than cut, and belongs to the
 organisations epic: an organisation's project is billed by nobody
 (`ORGANISATION_PROJECT`, raised in `api/src/beats/domain/billing_service.py`),
 and money on one is [#340](https://github.com/lanterno/beats/issues/340),
-with its reasoning in [organisations.md](organisations.md).
+planned in [organisation-billing.md](organisation-billing.md).
 
 ## Invoices
 

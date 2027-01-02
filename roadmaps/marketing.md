@@ -121,10 +121,11 @@ and the minutes of each are on the *Plan* page.
 
 ## Still the owner's
 
-- **A client and a rate on an organisation's project**: designed before a firm is asked to pay, or the firm is
-  told at the start what the price does not buy yet. It is the piece that decides whether our €8 a seat a month
-  ([docs/pricing.md](../docs/pricing.md)) is an ordinary price (*Whom it is for*), and nobody has designed it
-  ([organisations.md](organisations.md), #340).
+- **A client and a rate on an organisation's project**: built before a firm is asked to pay, or the firm is told at
+  the start what the price does not buy yet. It is the piece that decides whether our €8 a seat a month
+  ([docs/pricing.md](../docs/pricing.md)) is an ordinary price (*Whom it is for*). The plan is written since
+  2027-01-02, with its steps and the questions it puts to the owner
+  ([organisation-billing.md](organisation-billing.md)). It recommends telling the firm, and building when it asks.
 - **What the end of the beta means if no firm has asked by then**: the beta goes on, or the price comes off the
   home page until somebody can pay it. Nothing forces either: a deployment with no payment provider makes
   nothing read-only ([subscriptions.md](subscriptions.md), *What must not happen*). It is decided before the
@@ -201,7 +202,7 @@ nothing here, so what the first three places bring is people, and no idea is ran
    half: €3.80 a person at Clockodo and from €4.50 at ZEP (read 2026-12-28). Their €9 and more buys hours on
    projects with a client, a rate and lines for a bill. Here a firm gets hours on projects, days off and the
    balance, which lies between the two. So €8 is an ordinary price for hours with rates and a bill, and about
-   double the price of hours without them. Whether the missing piece is designed before a firm is asked to pay
+   double the price of hours without them. Whether the missing piece is built before a firm is asked to pay
    is the owner's (*Still the owner's*). See *Selling to organisations*.
 5. **Developers and people who run their own software** are the first to read and test it in public. They can be
    reached in English now, they check what they are told, and what they find wrong is mended before others are
@@ -380,8 +381,8 @@ rely on this and pay for it, and a few small ones answer it before anything larg
      organisation's *People* tab, which tells the organisation's owners what the seats will cost
      ([docs/pricing.md](../docs/pricing.md)).
    - **Not built, each until an organisation asks for it:** rates and budgets on an organisation's projects,
-     handing over to bookkeeping, an importer for a whole team, and German. Nobody has designed the rates and
-     budgets yet: #340 says only who may read them ([organisations.md](organisations.md)).
+     handing over to bookkeeping, an importer for a whole team, and German. The rates are planned in
+     [organisation-billing.md](organisation-billing.md), which leaves budgets for later.
    - **What a firm is expected to ask for first** (read on 2026-12-28): a client and a rate on an
      organisation's project, and the organisation's month for each client, with the firm's name and what was
      done. A proof of hours that a client signs and a bill are two layouts of that month. No firm has been
