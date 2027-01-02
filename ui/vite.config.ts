@@ -2,16 +2,17 @@ import { copyFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react-swc";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 // Imported by path, not through the `@/shared/config` barrel: the barrel reads
 // `import.meta.env`, which does not exist while Vite loads this file.
 import { APP_NAME } from "./client/shared/config/brand";
+import { withPolicy } from "./scripts/content-policy";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // https://vitejs.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => ({
 	server: {
 		host: "::",
 		port: 8080,
@@ -32,6 +33,15 @@ export default defineConfig(() => ({
 			transformIndexHtml: {
 				order: "pre",
 				handler: (html: string) => html.split("%APP_NAME%").join(APP_NAME),
+			},
+		},
+		// What the browser may run and reach, last, when the page's scripts are all in it.
+		{
+			name: "content-policy",
+			apply: "build",
+			transformIndexHtml: {
+				order: "post",
+				handler: (html: string) => withPolicy(html, loadEnv(mode, __dirname)),
 			},
 		},
 		// /version.json: the commit this bundle was built from, so the back

@@ -16,6 +16,7 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import { withPolicy } from "./content-policy.ts";
 
 const path = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 const HOME = path("dist/spa/index.html");
@@ -61,13 +62,15 @@ const about = {
 // By functions: a `$` in the text would mean something to replace() otherwise.
 writeFileSync(
 	HOME,
-	shell
-		.replace(EMPTY, () => `<div id="root">${content}</div>\n    ${empty}`)
-		.replace(
-			"</head>",
-			() =>
-				`${hide}\n  <link rel="canonical" href="https://lifepete.com/">\n  <script type="application/ld+json">${JSON.stringify(about)}</script>\n</head>`,
-		),
+	withPolicy(
+		shell
+			.replace(EMPTY, () => `<div id="root">${content}</div>\n    ${empty}`)
+			.replace(
+				"</head>",
+				() =>
+					`${hide}\n  <link rel="canonical" href="https://lifepete.com/">\n  <script type="application/ld+json">${JSON.stringify(about)}</script>\n</head>`,
+			),
+	),
 );
 copyFileSync(path("dist/spa/app.html"), path("dist/spa/404.html"));
 console.log(`wrote the home page (${Math.round(content.length / 1024)} KB), and 404.html`);

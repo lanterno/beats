@@ -1,6 +1,7 @@
 /**
  * Opens the live home page as somebody new does, reads it to its end, and fails when it
- * asks a host that is not on the list below, or when the page does not draw. Then the pages
+ * asks a host that is not on the list below, when the page does not draw, or when its content
+ * policy (scripts/content-policy.ts) stops something it asked for. Then the pages
  * beside it, which ask nobody but lifepete.com and load no script. PRIVACY.md
  * (The website) says whom the page talks to, so a host is added there first.
  *
@@ -29,12 +30,17 @@ try {
 		Object.defineProperty(navigator, "globalPrivacyControl", { value: true });
 	});
 	const asked = new Set();
+	const stopped = [];
 	context.on("request", (request) => {
 		const url = new URL(request.url());
 		if (url.protocol.startsWith("http")) asked.add(url.hostname);
 	});
 
 	const page = await context.newPage();
+	page.on("console", (message) => {
+		if (message.type() === "error" && message.text().includes("Content Security Policy"))
+			stopped.push(message.text());
+	});
 	await page.goto(HOME);
 	await page.getByRole("heading", { level: 1 }).waitFor();
 	// The footer's link is the last thing drawn, and only this site has it.
@@ -45,6 +51,11 @@ try {
 	console.log(`asked: ${[...asked].join(", ")}`);
 	if (strangers.length > 0) {
 		console.error(`not on the list: ${strangers.join(", ")}`);
+		process.exitCode = 1;
+	}
+
+	if (stopped.length > 0) {
+		console.error(`stopped by the page's policy:\n${stopped.join("\n")}`);
 		process.exitCode = 1;
 	}
 
