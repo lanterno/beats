@@ -141,7 +141,10 @@ async def deliver(
     """POST the body to a webhook's URL, and None where it was not sent. Unless
     private addresses are allowed, the host is looked up again, since it may
     have been pointed elsewhere since it was registered, and the connection goes
-    to an address that was checked. No redirect is followed."""
+    to an address that was checked. No redirect is followed.
+
+    The answer's body is never read: it is a stranger's, of any length, and a few
+    hundred KB of gzip unpack to more than an instance has memory for."""
     target = _host_and_port(url)
     if target is None:
         return None
@@ -149,7 +152,7 @@ async def deliver(
     async with asyncio.timeout(DELIVERY_SECONDS):
         if to_private:
             async with httpx.AsyncClient(transport=transport, timeout=DELIVERY_SECONDS) as http:
-                return await http.post(url, json=body)
+                return await _post(http, http.build_request("POST", url, json=body))
         # No proxy taken from the environment: it would look the name up again.
         async with httpx.AsyncClient(
             transport=transport, trust_env=False, timeout=DELIVERY_SECONDS
@@ -158,14 +161,21 @@ async def deliver(
             addresses = public_internet.checked(host, found)
             for address in addresses[:-1]:
                 try:
-                    return await http.send(
-                        public_internet.pinned(http, "POST", url, host, address, json=body)
+                    return await _post(
+                        http, public_internet.pinned(http, "POST", url, host, address, json=body)
                     )
                 except httpx.ConnectError:
                     continue
-            return await http.send(
-                public_internet.pinned(http, "POST", url, host, addresses[-1], json=body)
+            return await _post(
+                http, public_internet.pinned(http, "POST", url, host, addresses[-1], json=body)
             )
+
+
+async def _post(http: httpx.AsyncClient, request: httpx.Request) -> httpx.Response:
+    """The status and the headers of the answer, and the connection closed on the rest."""
+    response = await http.send(request, stream=True)
+    await response.aclose()
+    return response
 
 
 @router.delete("/{webhook_id}")
@@ -233,7 +243,9 @@ async def dispatch_webhook_event(
         except public_internet.NotPublic as exc:
             logger.warning("Webhook delivery refused for %s: %s", event, exc)
         except Exception:  # noqa: BLE001
-            logger.warning("Webhook delivery failed for %s to %s", event, url)
+            # The host alone: what follows it is often the key to somebody's channel.
+            host, _ = _host_and_port(url) or ("an address with no host", 0)
+            logger.warning("Webhook delivery failed for %s to %s", event, host)
 
     # Detach delivery so the request that triggered the dispatch
     # returns to the user without waiting on each webhook URL's
