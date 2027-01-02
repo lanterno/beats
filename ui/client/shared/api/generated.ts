@@ -2501,7 +2501,8 @@ export interface paths {
          *     answer. An assistant's note is put back on the session or the project it
          *     names when the account has it by then, and is listed under `skipped` when
          *     it does not. Billing, budgets included, is never skipped: its rules ran
-         *     before the first write.
+         *     before the first write. On an organisation's project it is left out before
+         *     that, and not listed.
          */
         post: operations["import_full_json_api_export_import_post"];
         delete?: never;
