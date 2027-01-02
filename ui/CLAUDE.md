@@ -254,7 +254,7 @@ proof, or a side project's pace, beside the open week), `WeekDays` ("Days") and
 `AdjustmentDialog`); the rail holds `ContractRegister` (the contract with
 its step chart and the month's timesheet download, `TimesheetDownload`, or the
 goal), `TimeOff` on a day job (whose tally reads the vacation entitlement's year
-when the contract has one), `BillingPanel` on a freelance project (its client and
+when the contract has one), `BillingPanel` on a freelance project that is no organisation's (its client and
 dated billing terms, edited through `BillingDialog`, and its billing budget; the page
 reads the billing and the entry marks and hands them to it and to `WeekDays`, whose
 finished sessions then carry a Billable pill), and `QuietFacts`. Last in the main column,
@@ -478,7 +478,7 @@ figure stays on the page. Each panel's header carries its actions — Edit, *Sha
 report* (which opens `ReportLinksBlock`, still reading nothing until it is open), *Month as
 CSV* once the month has a line, Budget, Archive, Delete — and a state is always a word on a
 wash (`Chip`), never a colour alone. The sidebar offers it once there is a client or a freelance project
-(`useShowClients`). Every hour and amount is the API's `/api/billing/month`; the SPA
+of one's own (`useShowClients`). Every hour and amount is the API's `/api/billing/month`; the SPA
 never prices. Money is integer minor units with the API's `minor_units`
 (`shared/lib/money.ts`: `formatMoney`; `parseAmount` reads the string, never
 `parseFloat`, and `parseMoney` and `parseHours` are made of it). The one billing rule

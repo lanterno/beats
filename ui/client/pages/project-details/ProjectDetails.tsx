@@ -304,7 +304,9 @@ export default function ProjectDetails() {
 								onOpenWeek={openWeekFromLedger}
 							/>
 						)}
-						{project.kind === "freelance" && (
+						{/* An organisation's can't be billed: the panel is there only to stop what an older
+						    import left on one. */}
+						{project.kind === "freelance" && (!project.organisation || billing) && (
 							<BillingPanel
 								project={project}
 								todayIso={today}
