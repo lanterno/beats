@@ -28,6 +28,7 @@ from beats.domain.contracts import (
     worked_by_local_day,
     worked_through,
 )
+from beats.domain.csv_cells import typed_cell
 from beats.domain.exceptions import (
     UnknownHolidayRegion,
 )
@@ -628,19 +629,19 @@ def archive_csv(archive: Archive) -> str:
         for e in project.entries:
             writer.writerow(
                 [
-                    project.name,
+                    typed_cell(project.name),
                     e.day.isoformat(),
                     "entry",
                     e.start.isoformat(),
                     e.end.isoformat(),
                     f"{e.hours:.2f}",
-                    e.note or "",
+                    typed_cell(e.note),
                 ]
             )
         for a in project.absences:
             writer.writerow(
                 [
-                    project.name,
+                    typed_cell(project.name),
                     a.date.isoformat(),
                     a.type,
                     "",
@@ -671,13 +672,13 @@ def record_csv(record: Record) -> str:
             for e in member.entries:
                 writer.writerow(
                     [
-                        project.project.name,
-                        member.name,
+                        typed_cell(project.project.name),
+                        typed_cell(member.name),
                         e.day.isoformat(),
                         e.start.astimezone(tz).isoformat(),
                         e.end.astimezone(tz).isoformat(),
                         f"{e.hours:.2f}",
-                        e.note or "",
+                        typed_cell(e.note),
                         "",
                         "",
                     ]
@@ -685,8 +686,8 @@ def record_csv(record: Record) -> str:
             for a in member.absences:
                 writer.writerow(
                     [
-                        project.project.name,
-                        member.name,
+                        typed_cell(project.project.name),
+                        typed_cell(member.name),
                         a.date.isoformat(),
                         "",
                         "",

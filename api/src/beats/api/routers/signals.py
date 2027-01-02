@@ -19,6 +19,7 @@ from beats.api.dependencies import (
 from beats.api.instants import Bound, Instant, dated_everywhere
 from beats.api.rate_limits import account_key, signals_writes_limit, signals_writes_off
 from beats.api.routers.auth import limiter
+from beats.domain.csv_cells import typed_cell
 from beats.domain.exceptions import NoObjectMatched
 from beats.domain.flow import flow_figures
 from beats.domain.models import FlowWindow, PendingSuggestion, Project
@@ -270,13 +271,13 @@ async def export_flow_windows_csv(
                 f"{w.coherence_score:.4f}",
                 f"{w.category_fit_score:.4f}",
                 f"{w.idle_fraction:.4f}",
-                w.dominant_bundle_id or "",
-                w.dominant_category or "",
+                typed_cell(w.dominant_bundle_id),
+                typed_cell(w.dominant_category),
                 w.context_switches,
                 w.active_project_id or "",
-                w.editor_repo or "",
-                w.editor_branch or "",
-                w.editor_language or "",
+                typed_cell(w.editor_repo),
+                typed_cell(w.editor_branch),
+                typed_cell(w.editor_language),
             ]
         )
 

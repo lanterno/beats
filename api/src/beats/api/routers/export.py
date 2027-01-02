@@ -37,6 +37,7 @@ from beats.api.instants import Instant
 from beats.api.rate_limits import account_key, imports_limit, imports_off
 from beats.api.routers.auth import limiter
 from beats.api.schemas import ImportCounts, ImportResponse, ImportSkip
+from beats.domain.csv_cells import typed_cell
 from beats.domain.exceptions import (
     BeatNotFound,
     DomainException,
@@ -106,13 +107,13 @@ async def export_sessions_csv(
         writer.writerow(
             [
                 start.date().isoformat(),
-                project_map.get(beat.project_id, "Unknown"),
+                typed_cell(project_map.get(beat.project_id, "Unknown")),
                 start.isoformat(),
                 end.isoformat(),
                 # To the hundredth, so that a sum of them agrees with the app's hours.
                 f"{beat.duration.total_seconds() / 60:.2f}".rstrip("0").rstrip("."),
-                beat.note or "",
-                ";".join(beat.tags) if beat.tags else "",
+                typed_cell(beat.note),
+                typed_cell(";".join(beat.tags)),
             ]
         )
 

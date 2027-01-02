@@ -21,6 +21,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
 
+from beats.domain.csv_cells import typed_cell
 from beats.domain.organisation_record import Record, RecordEntry, organisation_zone
 
 _EPSILON = 1e-9  # exactly at a limit is within the law
@@ -199,8 +200,8 @@ def compliance_csv(record: Record, around: Mapping[str, list[RecordEntry]]) -> s
                 minutes = sum((end - start).total_seconds() for start, end in breaks) / 60
                 writer.writerow(
                     [
-                        member.name,
-                        project.project.name,
+                        typed_cell(member.name),
+                        typed_cell(project.project.name),
                         day.isoformat(),
                         clock(min(e.start for e in own)),
                         clock(max(e.end for e in own)),
