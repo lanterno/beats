@@ -51,14 +51,15 @@ first, then the model was built on them.
 1. **The note crosses; tags do not.** Rule 3 names the entry's note, and the
    organisation reads it. The marker the epic asked for goes wherever a
    note is *shown* on an organisation's project — beside it, "Acme can read
-   this note" (`TodayFeed`, `WeekDays`) — and, since #348, on the one input
-   that writes one: the web app's session editor, where the marker describes
+   this note" (`TodayFeed`, `WeekDays`) — and, since #348, on the inputs
+   that write one: the web app's session editor, where the marker describes
    the input itself and follows the project picked, so nobody writes
-   something personal without seeing who reads it. (The companion's "How did
-   it go?" sheet went with the last free-text inputs and has not returned;
-   the API's wire rule — a string sets, an empty string clears, omitted
-   keeps — means a client without the input cannot erase a note.) Any other
-   surface that brings a note input back ships the marker the same way.
+   something personal without seeing who reads it. (The companion's
+   "How did it go?" sheet went; the one line its Mac shortcut opens, to add to
+   the note, carries the marker since 2026-11-16. The API's wire rule —
+   a string sets, an empty string clears, omitted keeps — means a client
+   without the input cannot erase a note.) Any other surface that brings a
+   note input back ships the marker the same way.
    The contract's free text carries it too, since a decider reads the whole
    contract on an organisation's project (decision 32): a term's note says
    "Acme can read this note" and the company holidays "Acme can read these
@@ -256,7 +257,9 @@ Then the model's own:
     document. A project that was personal in the file and was connected since
     is an organisation's here too, by what it is now and not by what the file
     says: otherwise it would come in as a new project and take its sessions
-    out of the record.
+    out of the record. Billing on an organisation's project, and a billing
+    budget on one, are left out of the import, whether the account still
+    holds the project or not; the rest of the file comes in.
 14. **No device reaches `/api/organisations`.** A paired device tracks on an
     organisation's project through `/api/projects` like any other — the
     project document it is handed carries the organisation's name and logo,

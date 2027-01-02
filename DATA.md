@@ -521,7 +521,8 @@ never deletes, so the account's own billing budgets survive a file without them.
 checked whole first, and a file that fails writes nothing: a malformed record, a malformed
 id included, is a 422; a billing whose project or client, a billing
 budget whose client or project, or a mark whose session, is in neither the file nor the
-account is a 422 naming it; and a client, a billing or a billing budget that its own route
+account is a 422 naming it, but for billing on a project that is an organisation's now,
+which is left out first; and a client, a billing or a billing budget that its own route
 would refuse, against the file laid on the account (an unknown currency, billing on a
 project that is not freelance, a budget on a project billed nowhere, and the rest in
 [docs/billing.md](docs/billing.md)), is that route's error, naming the record. A restore is

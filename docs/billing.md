@@ -326,8 +326,9 @@ yet — is not in billing at all.
   entry's `overridden` says a mark decides it, not the project's term.
 - Archived projects that have hours. A billing whose project no longer
   exists is skipped: it has no name to report under.
-- `unattached`: every freelance project, archived or not, with finished
-  hours in the range and no billing. Those hours are in no figure, and the
+- `unattached`: every freelance project of the person's own, archived or
+  not, with finished hours in the range and no billing. An organisation's
+  is not listed, since nobody can bill one. Those hours are in no figure, and the
   page says so.
 - No notes and no tags. Whether a client's report shows notes is a
   decision for report links.
@@ -485,6 +486,9 @@ The import checks the whole file before writing anything:
    billing budget's client or project, must be in the file or the account;
    otherwise a 422 names the record (`project_billing.0.client_id`,
    `billing_budgets.0.scope_id`).
+   Billing, marks and budgets on an organisation's project are left out
+   before this, and not listed: billed when the file was made and
+   connected since, and a project is one or the other.
 4. A dry run of the client and billing writes' rules over the file laid on
    the account (`BillingService.check_restore`): a currency the table does
    not know, on a client that is new or whose currency changes; a currency
@@ -547,7 +551,7 @@ is safe.
   before the first client too. The month is the URL's
   `?month=`, stepped with ‹ ›; next stops at the current month.
 - **The nav offers Clients** once there is a client, archived or not, or a
-  freelance project. Before that the page would only say "add a client",
+  freelance project of one's own. Before that the page would only say "add a client",
   and most people never bill anyone.
 - **The SPA never prices anything.** Every hour and amount on screen is the
   API's. The one rule it runs itself is the flag, `entryBillable` with

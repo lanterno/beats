@@ -162,8 +162,8 @@ The rail's first panel is **Goal** (the goal in force, its dated history
 as the same step chart when there are two or more steps, the override list
 with remove, *Edit goal* → drawer). No Time off panel.
 
-**Freelance, billed.** A freelance project's rail also holds **Billing**,
-after Goal (the decisions are in [billing.md](billing.md)):
+**Freelance, billed.** The rail of a freelance project, unless it is an
+organisation's, also holds **Billing**, after Goal (the decisions are in [billing.md](billing.md)):
 
 ```
 Rail        BILLING    Studio Kite                                   Change client

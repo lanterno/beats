@@ -99,7 +99,8 @@ Collecting the money — a payment provider, tax, invoices, dunning — is the
 first money flowing *to* us and is its own project
 ([roadmaps/subscriptions.md](../roadmaps/subscriptions.md)). Nothing here
 obliges a provider choice. Organisation-side money (rates, costs, budgets
-inside an organisation) is a separate, undesigned space, read by owners and
-admins when it exists — a capability on the role, decided 2026-10-31, where
+inside an organisation) is a separate space, planned in
+[roadmaps/organisation-billing.md](../roadmaps/organisation-billing.md) and
+not built, read by owners and admins when it exists — a capability on the role, decided 2026-10-31, where
 the epic had long assumed a permission of its own (#340) — and this file
 prices seats, not that.
