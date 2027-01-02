@@ -19,7 +19,7 @@ const { get, post, del, toastSuccess, toastError, appConfig, reauthenticate } = 
 	del: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
-	appConfig: { apiBaseUrl: "", isDev: true },
+	appConfig: { apiBaseUrl: "", isDev: true, docsUrl: "" },
 }));
 
 vi.mock("@/shared/api", async () => {
@@ -61,6 +61,7 @@ beforeEach(() => {
 	post.mockResolvedValue({ code: "ABC234", expires_in_seconds: 300 });
 	// The dev server's API, which is loopback: no QR unless a test says so.
 	appConfig.apiBaseUrl = "http://localhost:7999";
+	appConfig.docsUrl = "";
 });
 
 afterEach(() => {
@@ -156,6 +157,23 @@ describe("DaemonSection for the daemon", () => {
 		expect(screen.getAllByText("mac")).toHaveLength(3);
 		expect(screen.getByText("browser extension")).toBeInTheDocument();
 		expect(screen.queryByText("toaster")).not.toBeInTheDocument();
+	});
+});
+
+describe("DaemonSection for the browser extension", () => {
+	it("names the stores' extension on lifepete.com alone, the one server it talks to", async () => {
+		render(<DaemonSection />);
+		await flush();
+		expect(screen.queryByText(/Chrome and Firefox/)).not.toBeInTheDocument();
+		cleanup();
+
+		appConfig.docsUrl = "/docs";
+		render(<DaemonSection />);
+		await flush();
+		expect(screen.getByRole("link", { name: "timer for Chrome and Firefox" })).toHaveAttribute(
+			"href",
+			"/docs/browser-timer.html",
+		);
 	});
 });
 

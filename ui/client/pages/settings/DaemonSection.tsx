@@ -171,6 +171,17 @@ export function DaemonSection() {
 					Pair the <code className="font-code text-foreground">beatsd</code> daemon to this account
 					for ambient flow tracking, or the companion on your phone. A code for either is made here.
 				</p>
+				{/* The stores' extension talks to lifepete.com alone, so a copy somebody runs says nothing. */}
+				{config.docsUrl && (
+					<p className={LEAD}>
+						There is a{" "}
+						<a href={`${config.docsUrl}/browser-timer.html`} className={LINKISH}>
+							timer for Chrome and Firefox
+						</a>{" "}
+						too. It connects from its own settings, or with a code from here under “Type a code
+						instead” there.
+					</p>
+				)}
 				<details className="text-[12.5px]">
 					<summary className={cn(LINKISH, "cursor-pointer")}>Install the daemon</summary>
 					<div className="mt-2 space-y-2">
