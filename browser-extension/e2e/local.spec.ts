@@ -26,6 +26,15 @@ test("tracks with no account, and asks no server for anything", async ({ extensi
 	expect(asked).toEqual([]);
 });
 
+test("has its key from the start, one the browser does not keep for itself", async ({
+	extension,
+}) => {
+	const options = await extension.open("options");
+	await expect(options.getByText("starts the last project, or stops the timer")).toContainText(
+		"Alt+Shift+K",
+	);
+});
+
 test("switches with one click, and says what it will not do", async ({ extension }) => {
 	const popup = await extension.open("popup");
 	await popup.getByLabel("Project name").fill("Writing");

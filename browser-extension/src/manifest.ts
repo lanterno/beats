@@ -62,7 +62,8 @@ export function manifest({ target, version, apiUrl, granted }: ManifestOptions) 
 		...(granted ? { host_permissions: origins } : { optional_host_permissions: origins }),
 		commands: {
 			"toggle-timer": {
-				suggested_key: { default: "Alt+Shift+T" },
+				// Not T: Chrome keeps Alt+Shift+T for its own toolbar and then gives no key at all.
+				suggested_key: { default: "Alt+Shift+K" },
 				description: "Start the last project, or stop the timer",
 			},
 		},

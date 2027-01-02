@@ -17,7 +17,7 @@ the Chrome answers below; the text never names a browser, so it is the same for 
 > • Your time stays in your browser. Nothing is sent anywhere.
 > • Today's sessions, and this week beside the last with the hours of each project.
 > • Left it running overnight? It says so, and you slide the end to when you stopped.
-> • Alt+Shift+T starts the last project or stops the timer. You can change the keys.
+> • Alt+Shift+K starts the last project or stops the timer. You can change the keys.
 > • Download everything as a CSV whenever you like.
 > • Light and dark, as your system is.
 >
