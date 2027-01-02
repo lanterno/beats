@@ -28,9 +28,9 @@ overrides:
   # minimatch's pattern-amplification DoS (GHSA-g3hv-75wg-m249) is fixed only in
   # 11, and glob 11 reads minimatch 10's RegExp parts, so lifting minimatch alone
   # would leave the PWA precaching nothing. workbox-build calls globSync alone,
-  # which glob 14 (on minimatch 11) keeps; its ignores start with no "/", the one
-  # case 14 reads differently. Checked by the same precache list in dist/spa/sw.js.
-  "workbox-build>glob": ">=14.0.6 <15"
+  # which glob 15 (on minimatch 11) keeps; its ignores start with no "/", the one
+  # case 14 and later read differently. Checked by the same precache list in dist/spa/sw.js.
+  "workbox-build>glob": ">=15.0.14 <16"
 
 # Postinstall build scripts. These ship prebuilt platform binaries via optional
 # deps, so their build scripts are not needed (matches prior pnpm 10 behavior
