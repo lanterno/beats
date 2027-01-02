@@ -9,6 +9,8 @@ Split at the size ceiling (CLAUDE.md § Conventions); the shared fixtures are
 `organisation_helpers.py`'s.
 """
 
+import csv
+import io
 import json
 from datetime import date
 
@@ -1070,6 +1072,32 @@ class TestTeamsAndRoles:
             headers=inside,
         )
         assert refused.status_code == 403
+
+    def test_a_members_note_runs_as_no_formula_in_the_employers_files(self, client, auth_headers):
+        member = _new_user()
+        org, project, _ = _employed(client, auth_headers, member)
+        note = '=HYPERLINK("https://evil.example","Payslip")'
+        _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+        # The app takes no note; a backup the member edited does.
+        backup = client.get("/api/export/full", headers=member).json()
+        [beat] = backup["beats"]
+        beat["note"] = note
+        restored = client.post(
+            "/api/export/import",
+            files={"file": ("backup.json", json.dumps(backup), "application/json")},
+            headers=member,
+        )
+        assert restored.status_code == 200, restored.text
+        for path, headers in (("record.csv", auth_headers), ("archive.csv", member)):
+            sheet = client.get(
+                f"/api/organisations/{org['id']}/{path}",
+                params={"month": "2026-03", "tz": "UTC"},
+                headers=headers,
+            )
+            assert sheet.status_code == 200, sheet.text
+            [row] = csv.DictReader(io.StringIO(sheet.text))
+            assert row["note"] == f"'{note}"
+            assert row["hours"] == "1.00"
 
     def test_the_audit_log_reads_newest_first_for_admins(self, client, auth_headers):
         member = _new_user()
