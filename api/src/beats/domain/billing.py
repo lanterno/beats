@@ -363,7 +363,7 @@ def assemble_billing(
 ) -> BillingPeriod:
     """Every client's figures for the days `first` through `last` in `tz`, one
     `assemble_client` each, with per-currency totals and the freelance hours
-    no client is billed for.
+    of the person's own that no client is billed for.
 
     Listed: every active client, with hours or without, and an archived one
     with entries in the range. A currency has a totals row when a listed
@@ -426,6 +426,8 @@ def assemble_billing(
             or beat.project_id in billed
             or project is None
             or project.kind is not ProjectKind.FREELANCE
+            # Nobody bills one here (docs/organisations.md, decision 8).
+            or project.organisation is not None
             or not first <= local_date(beat.start, tz) <= last
         ):
             continue

@@ -779,6 +779,75 @@ class TestBackupsAndOrganisations:
         assert "2026-03-03T09:00:00" in record.text
         assert member_id in record.text
 
+    def test_a_backup_from_before_a_connect_does_not_bill_it_again(self, client, auth_headers):
+        """Billed when the file was made, and the organisation's since: the
+        billing stays out and the rest comes back."""
+        org = _create_org(client, auth_headers)
+        member = _new_user()
+        _member_of(client, auth_headers, org["id"], member)
+        site = client.post(
+            "/api/projects/", json={"name": "Site", "kind": "freelance"}, headers=member
+        ).json()
+        _beat(client, member, site["id"], "2026-03-03T09:00:00", 60)
+        kite = client.post(
+            "/api/clients/",
+            json={
+                "name": "Kite",
+                "currency": "EUR",
+                "rates": [{"effective_from": "2026-01-01", "rate_minor": 9000}],
+                "contact_name": None,
+                "contact_email": None,
+            },
+            headers=member,
+        ).json()
+        billed = f"/api/billing/projects/{site['id']}"
+        terms = [{"effective_from": "2026-03-01", "billable": True}]
+        put = client.put(
+            billed,
+            params={"tz": "UTC"},
+            json={"client_id": kite["id"], "rewrite_past": False, "terms": terms},
+            headers=member,
+        )
+        assert put.status_code == 200, put.text
+        budget = client.put(
+            f"/api/billing/budgets/projects/{site['id']}",
+            json={
+                "unit": "hours",
+                "period": "monthly",
+                "limit_hours": 10,
+                "limit_minor": None,
+                "starts_on": None,
+                "warn_at_percent": 80,
+            },
+            headers=member,
+        )
+        assert budget.status_code == 200, budget.text
+        backup = client.get("/api/export/full", headers=member).json()
+        assert (len(backup["project_billing"]), len(backup["billing_budgets"])) == (1, 1)
+        stopped = client.delete(
+            billed,
+            params={"tz": "UTC", "rewrite_past": True, "remove_billing_budget": True},
+            headers=member,
+        )
+        assert stopped.status_code == 204, stopped.text
+        connected = client.post(
+            f"/api/organisations/{org['id']}/connect",
+            params={"tz": "UTC"},
+            json={"project_id": site["id"], "share_from": "2026-01-01"},
+            headers=member,
+        )
+        assert connected.status_code == 200, connected.text
+
+        # With the project in the file, and with only what is billed on it.
+        for file in (backup, {**backup, "projects": [], "beats": []}):
+            restored = self._import(client, member, file)
+            assert restored.status_code == 200, restored.text
+            imported = restored.json()["imported"]
+            assert (imported["project_billing"], imported["billing_budgets"]) == (0, 0)
+            assert imported["clients"] == 1
+        assert client.get("/api/billing/projects", headers=member).json() == []
+        assert client.delete(f"/api/clients/{kite['id']}", headers=member).status_code == 204
+
     def test_an_entry_the_file_moves_to_a_personal_project_leaves_the_record(
         self, client, auth_headers
     ):

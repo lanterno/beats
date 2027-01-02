@@ -502,6 +502,17 @@ class TestOrganisationProjects:
         assert billed.status_code == 409, billed.text
         assert billed.json()["code"] == "ORGANISATION_PROJECT"
 
+        # So its hours are not among the freelance hours still to be billed either.
+        own = client.post(
+            "/api/projects/", json={"name": "Logo", "kind": "freelance"}, headers=member
+        ).json()
+        _beat(client, member, project["id"], "2026-03-03T09:00:00", 60)
+        _beat(client, member, own["id"], "2026-03-04T09:00:00", 60)
+        month = client.get(
+            "/api/billing/month", params={"month": "2026-03", "tz": "UTC"}, headers=member
+        )
+        assert [row["name"] for row in month.json()["unattached"]] == ["Logo"]
+
     def test_unassigning_takes_the_project_off_the_list_and_keeps_the_hours(
         self, client, auth_headers
     ):

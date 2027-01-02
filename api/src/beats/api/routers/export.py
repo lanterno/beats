@@ -281,9 +281,17 @@ async def _split_organisation_projects(
     personal half; the rest, and every session, absence, adjustment and
     assistant's note on them, go to `skipped`, each with
     ORGANISATION_PROJECT. Left in, one connected since would come in as a new
-    project and take its sessions out of the organisation's record."""
+    project and take its sessions out of the organisation's record. Billing on
+    any of them stays out, those still seen included: a project is an
+    organisation's or billed, never both."""
+    billed = [b.project_id for b in backup.project_billing]
+    billed += [b.scope_id for b in backup.billing_budgets]
     connected = await project_repo.ids_of_organisations(
-        p.id for p in backup.projects if p.id is not None
+        {
+            *(p.id for p in backup.projects if p.id is not None),
+            # Not held to an id's form where the file is read.
+            *(project_id for project_id in billed if ObjectId.is_valid(project_id)),
+        }
     )
     held: list[_BackupProject] = []
     dropped: set[str] = set()
@@ -319,8 +327,22 @@ async def _split_organisation_projects(
                 ),
             )
         )
+    not_billed = {*connected, *dropped, *(project.id for project in held)}
+    on_not_billed = {b.id for b in backup.beats if b.project_id in not_billed}
+    backup = backup.model_copy(
+        update={
+            "projects": personal,
+            "project_billing": [
+                b for b in backup.project_billing if b.project_id not in not_billed
+            ],
+            "billing_budgets": [b for b in backup.billing_budgets if b.scope_id not in not_billed],
+            "billable_overrides": [
+                o for o in backup.billable_overrides if o.beat_id not in on_not_billed
+            ],
+        }
+    )
     if not dropped:
-        return held, backup.model_copy(update={"projects": personal})
+        return held, backup
 
     def keep[T: Beat | Absence | BalanceAdjustment | AssistantNote](
         records: list[T],
@@ -346,16 +368,8 @@ async def _split_organisation_projects(
                 kept.append(record)
         return kept
 
-    # Billed when the file was made and connected since: a project is one or the other.
-    on_dropped = {b.id for b in backup.beats if b.project_id in dropped}
     return held, backup.model_copy(
         update={
-            "projects": personal,
-            "project_billing": [b for b in backup.project_billing if b.project_id not in dropped],
-            "billing_budgets": [b for b in backup.billing_budgets if b.scope_id not in dropped],
-            "billable_overrides": [
-                o for o in backup.billable_overrides if o.beat_id not in on_dropped
-            ],
             "beats": keep(backup.beats, "beats"),
             "absences": keep(backup.absences, "absences"),
             "balance_adjustments": keep(backup.balance_adjustments, "balance_adjustments"),
@@ -539,7 +553,8 @@ async def import_full_json(
     answer. An assistant's note is put back on the session or the project it
     names when the account has it by then, and is listed under `skipped` when
     it does not. Billing, budgets included, is never skipped: its rules ran
-    before the first write."""
+    before the first write. On an organisation's project it is left out before
+    that, and not listed."""
     raw = await file.read()
     # The one record kept of how big a restore was: the Abuse page reads the
     # spread of these through the `import_bytes` metric in

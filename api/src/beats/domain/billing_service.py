@@ -496,9 +496,9 @@ class BillingService:
         """Every client's figures for the days `first` through `last` in `tz`
         (`assemble_billing`). One read each of the clients, the billings,
         the projects (archived ones too), the beats started in the range and
-        their overrides. The beats read are those of every billed or
-        freelance project, so the freelance hours no client is billed for
-        can be listed as `unattached`."""
+        their overrides. The beats read are those of every billed project and
+        every freelance one of the person's own, so the freelance hours no
+        client is billed for can be listed as `unattached`."""
         clients = await self.clients.list_all()
         projects = {
             project.id: project
@@ -513,7 +513,7 @@ class BillingService:
         wanted = {billing.project_id for billing in billings} | {
             project_id
             for project_id, project in projects.items()
-            if project.kind is ProjectKind.FREELANCE
+            if project.kind is ProjectKind.FREELANCE and project.organisation is None
         }
         start, end = utc_range(first, last, tz)
         beats = await self.beats.list_started_between(sorted(wanted), start, end)

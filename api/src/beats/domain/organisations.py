@@ -942,7 +942,10 @@ class OrganisationService:
                 raise OrganisationProject()
             raise ProjectNotFound(project_id)
         if await self.billing.exists(project_id):
-            raise ProjectHasBilling()
+            raise ProjectHasBilling(
+                "A project billed to a client cannot be connected. Keep it for the months it "
+                "billed, and connect a new one for the work from now on"
+            )
         check_organisation_project_fits(await self.store.list_projects(organisation_id))
         now = self._now()
         today = local_date(now, tz)
