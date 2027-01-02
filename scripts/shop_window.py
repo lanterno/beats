@@ -129,7 +129,11 @@ def daemon(tag: str) -> None:
         said = says("version")
         check(tag.removeprefix("v") in said, "the daemon runs and says its version", said.strip())
         said = says("config", "--json")
-        check("https://api.lifepete.com" in said, "the daemon talks to lifepete.com", said.strip())
+        check(
+            re.search(r'"https://api\.lifepete\.com/?"', said) is not None,
+            "the daemon talks to lifepete.com",
+            said.strip(),
+        )
 
 
 def www() -> None:
